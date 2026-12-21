@@ -1,3 +1,5 @@
+extern void CRenderSortRecord_Swap();
+extern int CRenderSortRecord_CompareDepth();
 #include "PORT/STORAGE_VIEW.H"
 extern void Instcol_TestEntityContact(void *, void *, void *);
 #include "COMMON/BOX_CONTACT.H"
@@ -85,141 +87,51 @@ s32 CInstanceCollision_TestBoxFaces(BoxContactRay *ray, void *unused, BoxContact
             if ((edge.x * offset.x + edge.y * offset.y + edge.z * offset.z) < 0.0f) { inside = 0; break; }
         }
         if (!inside) continue;
-#if __SIZEOF_POINTER__ > 4
-        if (InstHdr_UsesDefaultDefinitionHandling(actor)) polygon.kind = GUEST_GET(ray->material, BoxContactMaterial *)->alternateKind;
-#else
-#line 85
-        if (InstHdr_UsesDefaultDefinitionHandling(actor)) polygon.kind = ray->material->alternateKind;
-#endif
+        if (InstHdr_UsesDefaultDefinitionHandling(actor)) polygon.kind = ((BoxContactMaterial *)(ray->material))->alternateKind;
 #line 86
-#if __SIZEOF_POINTER__ > 4
-        else polygon.kind = GUEST_GET(ray->material, BoxContactMaterial *)->kind;
-#else
-#line 86
-        else polygon.kind = ray->material->kind;
-#endif
+        else polygon.kind = ((BoxContactMaterial *)(ray->material))->kind;
 #line 87
         polygon.type = 8;
-#if __SIZEOF_POINTER__ > 4
-        polygon.response = GUEST_GET(ray->material, BoxContactMaterial *)->response;
-#else
-#line 88
-        polygon.response = ray->material->response;
-#endif
+        polygon.response = ((BoxContactMaterial *)(ray->material))->response;
 #line 89
         polygon.count = 0; polygon.flags = 0;
         polygon.normal = normal; polygon.valid = 1; polygon.point = *corners[0];
         if (!CCollision_TestSegmentPolygon(ray, &polygon, 1)) continue;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(ray->nearest.actor, actor); ray->nearest.index = index;
-#else
-#line 92
-        ray->nearest.actor = actor; ray->nearest.index = index;
-#endif
+        ((ray->nearest.actor) = (actor)); ray->nearest.index = index;
 #line 93
         if (transform) ray->nearest.transform = *transform;
         found = 1;
-#if __SIZEOF_POINTER__ > 4
-        projectile = GUEST_GET(ray->projectile, ContactProjectile *);
-#else
-#line 95
-        projectile = ray->projectile;
-#endif
+        projectile = ((ContactProjectile *)(ray->projectile));
 #line 96
         if (projectile->type != 2 || (projectile->kind != 1044 && projectile->kind != 1069)) continue;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(projectile->owner, BoxContactActor *)== actor) {
-#else
-#line 97
-        if (projectile->owner == actor) {
-#endif
+        if (((BoxContactActor *)(projectile->owner))== actor) {
 #line 98
-#if __SIZEOF_POINTER__ > 4
-            Player_ReleaseObjectHandles(GUEST_GET(actor->widget, struct ItemsHandleOwner *));
-#else
-#line 98
-            Player_ReleaseObjectHandles(actor->widget);
-#endif
+            Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(actor->widget)));
 #line 99
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(ray->projectile, ContactProjectile *)->contactState = found;
-#else
-#line 99
-            ray->projectile->contactState = found;
-#endif
+            ((ContactProjectile *)(ray->projectile))->contactState = found;
 #line 100
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(projectile->lastHit, BoxContactActor *)== actor) continue;
-#else
-#line 102
-        if (projectile->lastHit == actor) continue;
-#endif
+        if (((BoxContactActor *)(projectile->lastHit))== actor) continue;
 #line 103
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(projectile->lastHit, actor);
-#else
-#line 103
-        projectile->lastHit = actor;
-#endif
+        ((projectile->lastHit) = (actor));
 #line 104
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(ray->projectile, ContactProjectile *)->ticks = 0;
-#else
-#line 104
-        ray->projectile->ticks = 0;
-#endif
+        ((ContactProjectile *)(ray->projectile))->ticks = 0;
 #line 105
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_InterpolateVector(&effectPosition, ray->nearest.t, &GUEST_GET(ray->projectile, ContactProjectile *)->position, &ray->end);
-#else
-#line 105
-        Graphu64_InterpolateVector(&effectPosition, ray->nearest.t, &ray->projectile->position, &ray->end);
-#endif
+        Graphu64_InterpolateVector(&effectPosition, ray->nearest.t, &((ContactProjectile *)(ray->projectile))->position, &ray->end);
 #line 106
         style.kind = 5; style.flags = 0x2300; style.mode = 5;
-#if __SIZEOF_POINTER__ > 4
-        style.red = GUEST_GET(ray->projectile, ContactProjectile *)->color.x;
-#else
-#line 107
-        style.red = ray->projectile->color.x;
-#endif
+        style.red = ((ContactProjectile *)(ray->projectile))->color.x;
 #line 108
-#if __SIZEOF_POINTER__ > 4
-        style.green = GUEST_GET(ray->projectile, ContactProjectile *)->color.y;
-#else
-#line 108
-        style.green = ray->projectile->color.y;
-#endif
+        style.green = ((ContactProjectile *)(ray->projectile))->color.y;
 #line 109
-#if __SIZEOF_POINTER__ > 4
-        style.blue = GUEST_GET(ray->projectile, ContactProjectile *)->color.z;
-#else
-#line 109
-        style.blue = ray->projectile->color.z;
-#endif
+        style.blue = ((ContactProjectile *)(ray->projectile))->color.z;
 #line 110
-#if __SIZEOF_POINTER__ > 4
-        Events_DeliverContactEffect(actor, GUEST_GET(ray->projectile, void *), 2, -1, effectPosition, style);
-#else
-#line 110
-        Events_DeliverContactEffect(actor, ray->projectile, 2, -1, effectPosition, style);
-#endif
+        Events_DeliverContactEffect(actor, ((void *)(ray->projectile)), 2, -1, effectPosition, style);
 #line 111
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(actor->kind, s32 *) == 11 && GUEST_GET(ray->projectile, ContactProjectile *)->kind == 1069) {
-#else
-#line 111
-        if (*actor->kind == 11 && ray->projectile->kind == 1069) {
-#endif
+        if (*((s32 *)(actor->kind)) == 11 && ((ContactProjectile *)(ray->projectile))->kind == 1069) {
 #line 112
-#if __SIZEOF_POINTER__ > 4
-            Particle_GetEffectResource(GUEST_GET(ray->projectile, void *));
-#else
-#line 112
-            Particle_GetEffectResource(ray->projectile);
-#endif
+            Particle_GetEffectResource(((void *)(ray->projectile)));
 #line 113
             Player_AddImpulse(actor, 2.0f);
         }
@@ -234,7 +146,7 @@ s32 CInstanceCollision_TestBoxFaces(BoxContactRay *ray, void *unused, BoxContact
 
 s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out);
 
-void **Gobjinst_RequestAnimatedModelVariant(MenuPanelRoot *actor, s32 variantIndex);
+void **Gobjinst_RequestAnimatedModelVariant(void *actor, s32 variantIndex);
 
 void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 
@@ -269,30 +181,15 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
     PackedMatrixWords *bone;
 
     driven = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(ray->material, BoxContactMaterial *)->flags & 0x20000) {
-#else
-#line 161
-    if (ray->material->flags & 0x20000) {
-#endif
+    if (((BoxContactMaterial *)(ray->material))->flags & 0x20000) {
 #line 162
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(actor->kind, s32 *) == 1 || *GUEST_GET(actor->kind, s32 *) == 4) {
-#else
-#line 162
-        if (*actor->kind == 1 || *actor->kind == 4) {
-#endif
+        if (*((s32 *)(actor->kind)) == 1 || *((s32 *)(actor->kind)) == 4) {
 #line 163
             driven = 1;
         }
     }
     soft = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(actor->bones)!= 0) {
-#else
-#line 167
-    if (actor->bones != 0) {
-#endif
+    if (((uintptr_t)(actor->bones))!= 0) {
 #line 168
         resource = Gobjinst_RequestAnimatedModelVariant(actor, actor->animation);
     } else {
@@ -307,12 +204,7 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
         if (!(big <= size)) {
             size = big;
         }
-#if __SIZEOF_POINTER__ > 4
-        table = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 5);
-#else
-#line 180
-        table = GetPackSection(*resource, 5);
-#endif
+        table = GetPackSection(((void *)(*(void **)resource)), 5);
 #line 181
         count = table->count;
         for (i = 0; i < count; i++) {
@@ -328,12 +220,7 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
                 }
             }
             /* lh 0x18/0x1A/0x1C: the integer halves of elements 12, 13 (word 6, high then low) and 14 (word 7, high) */
-#if __SIZEOF_POINTER__ > 4
-            bone = &GUEST_GET(actor->bones, struct PackedMatrixWords *)[i];
-#else
-#line 196
-            bone = &actor->bones[i];
-#endif
+            bone = &((struct PackedMatrixWords *)(actor->bones))[i];
 #line 197
             center.x = (s16)(bone->upper[6] >> 16);
             center.y = (s16)bone->upper[6];
@@ -351,12 +238,7 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
             if (bounds->min.x < box.max.x && box.min.x < bounds->max.x && bounds->min.z < box.max.z &&
                 box.min.z < bounds->max.z && bounds->min.y < box.max.y && box.min.y < bounds->max.y &&
                 CCollision_IntersectSegmentBox(ray, &box, &t)) {
-#if __SIZEOF_POINTER__ > 4
-                Graphu64_ConvertMatrixToFloat(matrix, &GUEST_GET(actor->bones, struct PackedMatrixWords *)[i]);
-#else
-#line 213
-                Graphu64_ConvertMatrixToFloat(matrix, &actor->bones[i]);
-#endif
+                Graphu64_ConvertMatrixToFloat(matrix, &((struct PackedMatrixWords *)(actor->bones))[i]);
 #line 214
                 if (soft) {
                     ScaleMatrixLocal(matrix, 1.5f, 1.5f, 1.5f);
@@ -370,12 +252,7 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
     }
     shape = Cache_RequestResource(0, actor->shapeId, actor->shapeId, actor->shapeBank, 4, 0, 0, "anim object info", 1);
     if (shape != 0) {
-#if __SIZEOF_POINTER__ > 4
-        extent = GetPackSection(GUEST_GET(*(N64cGuestPtr *)shape, void *), 0);
-#else
-#line 225
-        extent = GetPackSection(*shape, 0);
-#endif
+        extent = GetPackSection(((void *)(*(void **)shape)), 0);
 #line 226
         corners[0].x = extent[0];
         corners[0].y = extent[1];
@@ -435,73 +312,33 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
 }
 
 /* Collect overlapping actors, sort their contact distances, and dispatch each contact within range. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct SortedCandidate { N64cGuestPtr object; f32 distance; } SortedCandidate;
-#else
-#line 286
-typedef struct SortedCandidate { LevelActor *object; f32 distance; } SortedCandidate;
-#endif
+typedef struct SortedCandidate { void *object; f32 distance; } SortedCandidate;
 typedef struct HitState {
     u32 flags;
     s8 mode;
 } HitState;
-#if __SIZEOF_POINTER__ > 4
 typedef struct HitOwner {
     u8 kind;
     u8 pad1[0x117];
-    N64cGuestPtr rules; /* 0x118 */
+    void *rules; /* 0x118 */
     u8 pad11C[0x10];
-    N64cGuestPtr target; /* 0x12C */
+    void *target; /* 0x12C */
 } HitOwner;
-#else
-#line 289
-typedef struct HitOwner {
-    u8 kind;
-    u8 pad1[0x117];
-    u32 *rules; /* 0x118 */
-    u8 pad11C[0x10];
-    LevelActor *target; /* 0x12C */
-} HitOwner;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct HitSelf {
-    N64cGuestPtr owner; /* 0 */
+    void *owner; /* 0 */
     u8 pad4[0x3C];
-    N64cGuestPtr state; /* 0x40 */
+    void *state; /* 0x40 */
     u8 pad44[0x40];
     Box box; /* 0x84 */
     u8 pad9C[0xE0];
     f32 range; /* 0x17C */
 } HitSelf;
-#else
-#line 296
-typedef struct HitSelf {
-    HitOwner *owner; /* 0 */
-    u8 pad4[0x3C];
-    HitState *state; /* 0x40 */
-    u8 pad44[0x40];
-    Box box; /* 0x84 */
-    u8 pad9C[0xE0];
-    f32 range; /* 0x17C */
-} HitSelf;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 456
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, LevelActor **)
-#endif
+extern void * g_collisionCurrentActor;
 extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareSortedContacts[];
 extern void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(void *, void *), void (*swap)(void *, void *));
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
 void InstCol_ProcessEntityContacts(HitSelf *self) {
-#if __SIZEOF_POINTER__ > 4
-    HitState *state = GUEST_GET(self->state, HitState *);
-#else
-#line 461
-    HitState *state = self->state;
-#endif
+    HitState *state = ((HitState *)(self->state));
     u8 scratch[48];
     SortedCandidate list[32];
     SortedCandidate *entry;
@@ -520,58 +357,28 @@ void InstCol_ProcessEntityContacts(HitSelf *self) {
     }
     entry = list;
     count = i = 0;
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(self->owner, HitOwner *);
-#else
-#line 480
-    owner = self->owner;
-#endif
+    owner = ((HitOwner *)(self->owner));
     ownerPosition = (u8 *)owner + 8;
     world = &g_world;
     total = world->moverCount;
     for (; i < total; i++) {
         if (count >= 32) break;
-#if __SIZEOF_POINTER__ > 4
-        candidate = GUEST_GET(world->movers[i], LevelActor *);
-#else
-#line 336
-        candidate = world->movers[i];
-#endif
+        candidate = ((LevelActor *)(world->movers[i]));
 #line 337
         if ((LevelActor *)owner == candidate) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (state->mode == 7 && GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_collisionCurrentActor, void *), void *) == candidate) {
-#else
-#line 340
-        if (state->mode == 7 && *g_collisionCurrentActor == candidate) {
-#endif
+        if (state->mode == 7 && ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == candidate) {
             continue;
         }
         if ((state->flags & 0x8000) && candidate->type == 1615) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (owner->kind == 2 && GUEST_GET(owner->target, LevelActor *) == candidate) {
-#else
-#line 346
-        if (owner->kind == 2 && owner->target == candidate) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(owner->rules, u32 *) & 0x40) {
-#else
-#line 347
-            if (*owner->rules & 0x40) {
-#endif
+        if (owner->kind == 2 && ((LevelActor *)(owner->target)) == candidate) {
+            if (*((u32 *)(owner->rules)) & 0x40) {
                 continue;
             }
-#if __SIZEOF_POINTER__ > 4
-            kind = *GUEST_GET(candidate->definition, s32 *);
-#else
-#line 350
-            kind = *(s32 *)candidate->definition;
-#endif
+            kind = *((s32 *)(candidate->definition));
 #line 351
             if (kind == 1 || kind == 4) {
                 continue;
@@ -584,11 +391,7 @@ void InstCol_ProcessEntityContacts(HitSelf *self) {
         if (!(self->box.max.y > candidate->bounds.min.y)) continue;
         if (!(self->box.min.y < candidate->bounds.max.y)) continue;
         if (CCollision_IntersectSegmentBox(self, &candidate->bounds, &distance) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(entry->object, candidate);
-#else
-            entry->object = candidate;
-#endif
+            ((entry->object) = (candidate));
             entry->distance = distance;
             count++;
             entry++;
@@ -597,17 +400,13 @@ void InstCol_ProcessEntityContacts(HitSelf *self) {
     if (count == 0) {
         return;
     }
-    PpDecom_QuickSortRecords(list, count, 8, CInstanceCollision_CompareSortedContacts, CInstanceCollision_SwapSortedContacts);
+    PpDecom_QuickSortRecords(list, count, sizeof list[0], CRenderSortRecord_CompareDepth, CRenderSortRecord_Swap);
     entry = list;
     for (contactIndex = 0; contactIndex < count; contactIndex++, entry++) {
         if (!(entry->distance < self->range)) {
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        candidate = GUEST_GET(entry->object, LevelActor *);
-#else
-        candidate = entry->object;
-#endif
+        candidate = ((LevelActor *)(entry->object));
         if ((candidate->flags & 0x300000) && (game = &g_gameSettings)->local == 0) {
             CInstanceCollision_BuildSweepQuery(self, scratch);
             Instcol_TestEntityContact(self, scratch, candidate);
@@ -634,10 +433,6 @@ float k_InstcolProcessentitycontactsEncodedWordsBlock1[3] = {
     1.0f, -1.0f, 1.0f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_UNICOL_INSTCOL_INSTCOL_PROCESSENTITYCONTACTS_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_UNICOL_INSTCOL_INSTCOL_PROCESSENTITYCONTACTS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

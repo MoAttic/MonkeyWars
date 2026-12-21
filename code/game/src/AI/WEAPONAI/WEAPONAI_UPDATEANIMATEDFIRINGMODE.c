@@ -60,12 +60,7 @@ static inline s32 released(void *actor, Player *player) {
         return 1;
     }
     if ((((Shared_Actor *)actor)->weaponFlags & 0x300000) && player->computer != 0) {
-#if __SIZEOF_POINTER__ > 4
-        control = GUEST_GET(player->controller, AiController *);
-#else
-#line 58
-        control = player->controller;
-#endif
+        control = ((AiController *)(player->controller));
 #line 59
         latch = control->fireRequested;
         control->fireRequested = 0;
@@ -85,19 +80,9 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
     CVector3 *position;
     PlayerCameraTargetView *target;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, Player *);
-#else
-#line 77
-    player = actor->entity;
-#endif
+    player = ((Player *)(actor->entity));
 #line 78
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(player->camera, PlayerCameraTargetView *);
-#else
-#line 78
-    target = player->camera;
-#endif
+    target = ((PlayerCameraTargetView *)(player->camera));
 #line 79
     if (target != 0) {
         position = &target->position;
@@ -108,12 +93,7 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-#if __SIZEOF_POINTER__ > 4
-        SoundElement_PlaySoundAtPosition(2424, *position, GUEST_WORD(s32, position), -1);
-#else
-#line 88
-        SoundElement_PlaySoundAtPosition(2424, *position, (s32)position, -1);
-#endif
+        SoundElement_PlaySoundAtPosition(2424, *position, ((position)), -1);
 #line 89
         return;
     }
@@ -122,20 +102,10 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
         if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode)) {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->entity, struct AimPlayer *), 1019);
-#else
-#line 96
-            Playerai_DispatchWeaponFireEffect(actor->entity, 1019);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->entity)), 1019);
 #line 97
         } else {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->entity, struct AimPlayer *), 1229);
-#else
-#line 98
-            Playerai_DispatchWeaponFireEffect(actor->entity, 1229);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->entity)), 1229);
 #line 99
         }
     }
@@ -150,12 +120,7 @@ void Weaponai_SettleSpinToThirdTurn(Shared_Actor *actor, WeaponFireState *fireSt
     Player *entity;
     void *weaponAnimation;
 
-#if __SIZEOF_POINTER__ > 4
-    entity = GUEST_GET(actor->entity, Player *);
-#else
-#line 112
-    entity = (Player *)actor->entity;
-#endif
+    entity = ((Player *)(actor->entity));
 #line 113
     if (fireState->variant != 4) {
         spin = fireState->spin;
@@ -185,12 +150,7 @@ void Weaponai_SettleSpinToThirdTurn(Shared_Actor *actor, WeaponFireState *fireSt
     }
     fireState->spinStep += (fireState->spin * g_frameElapsedTime) * 2.0f;
     remainingSpin = fireState->spin;
-#if __SIZEOF_POINTER__ > 4
-    weaponAnimation = GUEST_GET(entity->weaponAnimation, void *);
-#else
-#line 141
-    weaponAnimation = entity->weaponAnimation;
-#endif
+    weaponAnimation = ((void *)(entity->weaponAnimation));
 #line 142
     if (!(remainingSpin < 0.0f
               ? g_weaponNegativeSpinSpeedLimit < (-remainingSpin * g_weaponNegativeSpinSpeedScale)
@@ -240,19 +200,9 @@ static inline s32 can_fire(Player *player) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot * 400], player->selectedAction);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->camera)!= 0) {
-#else
-#line 188
-        if (player->camera != 0) {
-#endif
+        if (((uintptr_t)(player->camera))!= 0) {
 #line 189
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->camera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
-#else
-#line 189
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, player->camera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #line 190
                           1.0f);
         }
@@ -263,12 +213,7 @@ void Weaponai_UpdateAnimatedFiringMode(Shared_Actor *actor, WeaponFireState *fir
     Player *player;
     s32 action;
     s32 single;
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, Player *);
-#else
-#line 199
-    player = actor->entity;
-#endif
+    player = ((Player *)(actor->entity));
 #line 200
     action = g_weaponActionRecords[player->pose].action;
     if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
@@ -288,19 +233,9 @@ void Weaponai_UpdateAnimatedFiringMode(Shared_Actor *actor, WeaponFireState *fir
             fireState->mode = 2;
             if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
                 SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(player->camera)!= 0) {
-#else
-#line 218
-                if (player->camera != 0) {
-#endif
+                if (((uintptr_t)(player->camera))!= 0) {
 #line 219
-#if __SIZEOF_POINTER__ > 4
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, GUEST_GET(player->camera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.object.language), void *),
-#else
-#line 219
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, player->camera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.object.language), void *),
-#endif
+                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.object.language))),
 #line 220
                                   Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
                 }

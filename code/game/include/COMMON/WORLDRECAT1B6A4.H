@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_WORLDRECAT1B6A4_H
 #define COMMON_WORLDRECAT1B6A4_H
@@ -25,12 +25,7 @@ typedef struct ObjectSceneRegisterActorInSceneLists ObjectSceneRegisterActorInSc
 struct SceneActorLinkGroupView;
 struct SceneActorLinkGroupView {
     char pad[0xC50];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actors[128];
-#else
-#line 26
-    ActorLinkedControllerView *actors[128];
-#endif
+    void *actors[128];
 #line 27
     int count;
 };
@@ -44,12 +39,7 @@ extern ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGrou
 struct ScenePlayerObjectListView;
 struct ScenePlayerObjectListView {
     char pad0[0x1B664];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objects[16];
-#else
-#line 39
-    Player *objects[16];
-#endif
+    void *objects[16];
 #line 40
     s32 count;
 };
@@ -88,12 +78,7 @@ struct SceneNearestActorView {
     f32 y;
     f32 z;
     u8 pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kind;
-#else
-#line 77
-    s32 *kind;
-#endif
+    void *kind;
 #line 78
     u8 pad1C[0xC8];
     u16 team;
@@ -111,12 +96,7 @@ struct SceneNearestActorView;
 struct WorldSceneFindNearestMatchingActor;
 struct WorldSceneFindNearestMatchingActor {
     u8 pad0[0x138];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objects;
-#else
-#line 94
-    struct SceneNearestActorView *objects;
-#endif
+    void *objects;
 #line 95
     u8 pad13C[0x4];
     s32 count;
@@ -127,12 +107,7 @@ extern SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNeare
 struct SceneDefinitionActorView;
 struct SceneDefinitionActorView {
     char pad[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr def;
-#else
-#line 104
-    MenuActorInputView *def;
-#endif
+    void *def;
 #line 105
 };
 
@@ -142,12 +117,7 @@ typedef struct SceneDefinitionActorView SceneDefinitionActorView;
 struct SceneTypeFourteenActorListView;
 struct SceneTypeFourteenActorListView {
     char pad[0x1B664];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list[16];
-#else
-#line 113
-    SceneDefinitionActorView *list[16];
-#endif
+    void *list[16];
 #line 114
     s32 count;
 };
@@ -177,12 +147,7 @@ struct ScenePositionEntry;
 struct SceneListedEntryOwnerView;
 struct SceneListedEntryOwnerView {
     char pad[0x1024];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entries[32];
-#else
-#line 142
-    struct ScenePositionEntry *entries[32];
-#endif
+    void *entries[32];
 #line 143
     s32 count;
 };
@@ -204,12 +169,7 @@ struct ObjectSceneRegisterActorInSceneLists;
 struct MemoryUsageStats;
 struct ObjectSceneRegisterActorInSceneLists {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 163
-    struct MemoryUsageStats *descriptor;
-#endif
+    void *descriptor;
 #line 164
     char pad1C[0xE4 - 0x1C];
     u16 model;
@@ -224,70 +184,30 @@ struct ObjectSceneRegisterActorInSceneLists {
 struct SceneActorCategoryListsView;
 struct SceneActorCategoryListsView {
     char pad0[0x144];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr listA[512];
-#else
-#line 177
-    ObjectSceneRegisterActorInSceneLists *listA[512];
-#endif
+    void *listA[512];
 #line 178
     s32 countA;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr listB[128];
-#else
-#line 179
-    ObjectSceneRegisterActorInSceneLists *listB[128];
-#endif
+    void *listB[128];
 #line 180
     s32 countB;
     char padB4C[0xC50 - 0xB4C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr all[128];
-#else
-#line 182
-    ObjectSceneRegisterActorInSceneLists *all[128];
-#endif
+    void *all[128];
 #line 183
     s32 countAll;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr type1[64];
-#else
-#line 184
-    ObjectSceneRegisterActorInSceneLists *type1[64];
-#endif
+    void *type1[64];
 #line 185
     s32 countType1;
     s32 padF58;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr flagged[32];
-#else
-#line 187
-    ObjectSceneRegisterActorInSceneLists *flagged[32];
-#endif
+    void *flagged[32];
 #line 188
     s32 countFlagged;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr type5[16];
-#else
-#line 189
-    ObjectSceneRegisterActorInSceneLists *type5[16];
-#endif
+    void *type5[16];
 #line 190
     s32 countType5;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model64F[32];
-#else
-#line 191
-    ObjectSceneRegisterActorInSceneLists *model64F[32];
-#endif
+    void *model64F[32];
 #line 192
     s32 count64F;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model64D[4];
-#else
-#line 193
-    ObjectSceneRegisterActorInSceneLists *model64D[4];
-#endif
+    void *model64D[4];
 #line 194
     s32 count64D;
 };
@@ -298,20 +218,10 @@ struct SceneActorCategoryListsView {
 struct SceneTriggerCounterOwnerView;
 struct SceneTriggerCounterOwnerView {
     u8 pad0[0x80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 203
     void *resource;
-#endif
 #line 204
     u8 pad84[0x2C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
-#line 205
-    Table *list;
-#endif
+    void *list;
 #line 206
 };
 
@@ -348,11 +258,7 @@ struct LevelBitRecord {
 };
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_WORLDRECAT1B6A4_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_WORLDRECAT1B6A4_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

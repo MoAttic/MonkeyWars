@@ -286,12 +286,7 @@ reswitch:
             base = 16;
             xdigs = g_printfLowercaseHexDigits;
             flags &= ~4;
-#if __SIZEOF_POINTER__ > 4
-            ulval = GUEST_WORD(u32, va_arg(ap, void *));
-#else
-#line 289
-            ulval = (u32)va_arg(ap, void *);
-#endif
+            ulval = ((u32)(va_arg(ap, void *)));
 #line 290
             ch = 'x';
             if (prec < 0) {

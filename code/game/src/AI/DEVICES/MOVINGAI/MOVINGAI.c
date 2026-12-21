@@ -41,12 +41,7 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     f64 unsignedDelayPercent;
     f32 scaled;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(actor->definition, void *);
-#else
-#line 42
-    resource = (void *)actor->definition;
-#endif
+    resource = ((void *)(actor->definition));
 #line 43
     base = &resource->trigger;
     result = Graphu64_RandomBetween(base->delayMinimum, base->delayMaximum);
@@ -73,12 +68,7 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, ActorMotionState *motionStat
     s32 flags;
     s32 interactionGuard;
 
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(actor->definition, void *);
-#else
-#line 68
-    definition = (void *)actor->definition;
-#endif
+    definition = ((void *)(actor->definition));
 #line 69
     triggerDefinition = &definition->trigger;
     if (triggerDefinition->enabled == 0) {
@@ -120,7 +110,7 @@ void MovingAI_RequestInactiveOnEvent(void *a, struct WeaponEventSource *b) {
 }
 
 int MovingAI_IsActorStateActive(int actor) {
-    return Rumble_TestActorStateBit(&g_world, GUEST_PTR(actor, void *)) == 1;
+    return Rumble_TestActorStateBit(&g_world, ((void *)(actor))) == 1;
 #line 110
 }
 
@@ -188,12 +178,7 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, ActorMotionState *ow
         }
     }
     if (kind == 5000 && g_gameSettings.controllerMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-        kind = *GUEST_GET(g_currentStagePreset, u8 *) + 5000;
-#else
-#line 167
-        kind = *g_currentStagePreset + 5000;
-#endif
+        kind = *((u8 *)(g_currentStagePreset)) + 5000;
         if (kind == 5000) {
             return;
         }
@@ -234,29 +219,14 @@ s32 MovingAI_CanSpawnActorKind(s32 actorKind) {
     SpawnDispatchActor *node;
 
     if (actorKind == 2127) {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(g_spawnedActorList.head, SpawnDispatchActor *);
-#else
-#line 208
-        node = g_spawnedActorList.head;
-#endif
+        node = ((SpawnDispatchActor *)(g_spawnedActorList.head));
 #line 209
         while (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(node->definition, char *) == 4) {
-#else
-#line 210
-            if (*node->definition == 4) {
-#endif
+            if (*((char *)(node->definition)) == 4) {
 #line 211
                 return 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, SpawnDispatchActor *);
-#else
-#line 213
-            node = node->next;
-#endif
+            node = ((SpawnDispatchActor *)(node->next));
 #line 214
         }
         return Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
@@ -276,19 +246,9 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
     s32 flags;
     s32 flags2;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->table, &g_movingMotionDispatchTable);
-#else
-#line 232
-    motionState->table = &g_movingMotionDispatchTable;
-#endif
+    ((motionState->table) = (&g_movingMotionDispatchTable));
 #line 233
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(motionState->update, &g_movingCallbackRomEntry);
-#else
-#line 233
-    motionState->update = &g_movingCallbackRomEntry;
-#endif
+    ((motionState->update) = (&MovingAI_InvokeOwnerCallback));
 #line 234
     flags = actor->flags;
     flags |= 0x01000000;
@@ -299,23 +259,13 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
         actor->flags = flags2 | 0x10000000;
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(motionState->secondaryUpdate, &g_triggeredVariantDrawRomEntry);
-#else
-#line 243
-        motionState->secondaryUpdate = &g_triggeredVariantDrawRomEntry;
-#endif
+        ((motionState->secondaryUpdate) = (&Triggered_DrawAnimatedVariants));
 #line 244
     }
 }
 
 void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
-#if __SIZEOF_POINTER__ > 4
-    deviceState->definitionHealth = (GUEST_GET(actor->definition, ActorHealthDefinition *))->health;
-#else
-#line 248
-    deviceState->definitionHealth = ((ActorHealthDefinition *)actor->definition)->health;
-#endif
+    deviceState->definitionHealth = (((ActorHealthDefinition *)(actor->definition)))->health;
 #line 249
     Actor_RequestActorState(actor, deviceState, 0);
     deviceState->charge = k_deviceInitialCharge;
@@ -327,20 +277,10 @@ void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
 }
 
 void MovingAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_CallbackHook *obj = GUEST_GET(callbackOwner->hook, Shared_CallbackHook *);
-#else
-#line 259
-    Shared_CallbackHook *obj = callbackOwner->hook;
-#endif
+    Shared_CallbackHook *obj = ((Shared_CallbackHook *)(callbackOwner->hook));
 #line 260
     if (obj != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Shared_VoidCallback fn = GUEST_GET_CB(obj->callback, Shared_VoidCallback);
-#else
-#line 261
-        Shared_VoidCallback fn = obj->callback;
-#endif
+        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->callback));
 #line 262
         if (fn != 0) {
             ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);

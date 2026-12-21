@@ -34,36 +34,21 @@ extern void Nav_AddGoalNode(struct ObjNavAddGoalNode *, int);
 
 s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
     s32 *base;
-    NavigationSearchNodeView *node;
+    NavigationSearchNode *node;
     void *record;
     s32 count;
     s32 i;
 
     base = (void *)&g_navigationGraph;
     count = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(((NavigationSearchGraphView *)base)->nodes, NavigationSearchNodeView *); node != 0; node = GUEST_GET(node->next, NavigationSearchNodeView *)) {
-#else
-#line 44
-    for (node = (NavigationSearchNodeView *)((NavigationSearchGraphView *)base)->nodes; node != 0; node = node->next) {
-#endif
+    for (node = ((NavigationSearchNode *)(((CNavData *)base)->nodes)); node != 0; node = ((NavigationSearchNode *)(node->next))) {
 #line 45
         record = Portal_GetGraphPoint(base, node->key);
         if (navigation_point_flags((NavigationPoint *)record) & 1) {
             for (i = 0; i < 30; i++) {
-#if __SIZEOF_POINTER__ > 4
-                if (navigation_point_object_id((NavigationPoint *)record) == ids[i] && GUEST_GET_WORD(node->owner)!= 0
-#else
-#line 48
-                if (navigation_point_object_id((NavigationPoint *)record) == ids[i] && node->owner != 0
-#endif
+                if (navigation_point_object_id((NavigationPoint *)record) == ids[i] && ((uintptr_t)(node->object))!= 0
 #line 49
-#if __SIZEOF_POINTER__ > 4
-                    && (GUEST_GET(node->owner, NavigationNodeOwnerView *))->active != 0) {
-#else
-#line 49
-                    && ((NavigationNodeOwnerView *)node->owner)->active != 0) {
-#endif
+                    && (((NavigationNodeOwnerView *)(node->object)))->active != 0) {
 #line 50
                     Nav_AddGoalNode(base, node->key);
                     count++;
@@ -72,12 +57,7 @@ s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
         }
     }
     if (count == 0) {
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(((NavigationSearchGraphView *)base)->nodes, NavigationSearchNodeView *); node != 0; node = GUEST_GET(node->next, NavigationSearchNodeView *)) {
-#else
-#line 57
-        for (node = (NavigationSearchNodeView *)((NavigationSearchGraphView *)base)->nodes; node != 0; node = node->next) {
-#endif
+        for (node = ((NavigationSearchNode *)(((CNavData *)base)->nodes)); node != 0; node = ((NavigationSearchNode *)(node->next))) {
 #line 58
             record = Portal_GetGraphPoint(base, node->key);
             if (navigation_point_flags((NavigationPoint *)record) & 1) {
@@ -131,12 +111,7 @@ s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
     } while (count >= 0);
     data[0] = 3031;
     if (Nav_AddPickupGoalsByObjectIds(data) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(closeAttackBrain->routeObject, 0);
-#else
-#line 110
-        closeAttackBrain->routeObject = 0;
-#endif
+        ((closeAttackBrain->routeObject) = (void *)(0));
 #line 111
         closeAttackBrain->routeState = -1;
         return 1;
@@ -148,21 +123,11 @@ s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
     if (current != value) {
         entry = Portal_FindSearchNode(global, current);
         closeAttackBrain->destination = global->result;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(closeAttackBrain->routeObject, GUEST_GET_WORD(entry->object));
-#else
-#line 121
-        closeAttackBrain->routeObject = entry->object;
-#endif
+        ((closeAttackBrain->routeObject) = (void *)(((uintptr_t)(entry->object))));
 #line 122
         Route_ReconstructSearchPath(global, &closeAttackBrain->routeNodes[0], 4);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(closeAttackBrain->routeObject, 0);
-#else
-#line 124
-        closeAttackBrain->routeObject = 0;
-#endif
+        ((closeAttackBrain->routeObject) = (void *)(0));
 #line 125
         closeAttackBrain->routeState = current;
     }
@@ -189,12 +154,7 @@ s32 Nav_SelectChaseObjectGoal(void *controller) {
     } while (count >= 0);
     data[0] = 1619;
     if (Nav_AddPickupGoalsByObjectIds(data) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(((RouteChaseBot *)controller)->target, 0);
-#else
-#line 150
-        ((RouteChaseBot *)controller)->target = 0;
-#endif
+        ((((RouteChaseBot *)controller)->target) = (void *)(0));
 #line 151
         ((RouteChaseBot *)controller)->targetId = -1;
         return 1;
@@ -224,12 +184,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
     Portal_ResetSearchState(global);
     Route_ClearGoalList(global);
     count = 0;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(g_pickupNavigationGoalList, void *);
-#else
-#line 179
-    node = g_pickupNavigationGoalList;
-#endif
+    node = ((void *)(g_navigationGraph.nodes));
     scanbase = global;
     if (node != 0) {
         type = 1614;
@@ -237,32 +192,17 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
             result = Portal_GetGraphPoint(scanbase, node->key);
             if ((navigation_point_flags(result) & 1) &&
                 navigation_point_object_id(result) == type &&
-#if __SIZEOF_POINTER__ > 4
-                ((ActorMotionState *)GUEST_GET(node->object, struct Player *)->motion)->mode == 0) {
-#else
-#line 187
-                ((ActorMotionState *)node->object->motion)->mode == 0) {
-#endif
+                ((ActorMotionState *)((struct Player *)(node->object))->motion)->mode == 0) {
 #line 188
                 Nav_AddGoalNode(scanbase, node->key);
                 count += 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 191
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 192
         } while (node != 0);
     }
     if (count == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(controller->routeObject, 0);
-#else
-#line 195
-        controller->routeObject = 0;
-#endif
+        ((controller->routeObject) = (void *)(0));
 #line 196
         controller->routeState = -1;
         return 1;
@@ -307,11 +247,7 @@ s32 Nav_GetWeaponPickupGoalClass(void **pickupHandle) {
     s32 weaponClassIdResult;
     void *pickupObject;
 
-#if __SIZEOF_POINTER__ > 4
-    pickupObject = GUEST_GET(*(N64cGuestPtr *)pickupHandle, void *);
-#else
-    pickupObject = *pickupHandle;
-#endif
+    pickupObject = ((void *)(*(void **)pickupHandle));
     weaponClassIdResult = Playerai_GetWeaponClassId(pickupObject, (s32) ((struct PlayerWeaponClassView *)(pickupObject))->value);
     switch (weaponClassIdResult) {
         case 0:
@@ -332,12 +268,7 @@ s32 Nav_AddInactiveObjectGoals(void) {
     s32 count;
 
     base = (void *)&g_navigationGraph;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((CNavData *)base)->nodes, NavigationSearchNode *);
-#else
-#line 260
-    node = ((CNavData *)base)->nodes;
-#endif
+    node = ((NavigationSearchNode *)(((CNavData *)base)->nodes));
 #line 261
     count = 0;
     if (node != 0) {
@@ -345,22 +276,12 @@ s32 Nav_AddInactiveObjectGoals(void) {
             result = Portal_GetGraphPoint(base, node->key);
             if ((navigation_point_flags((NavigationPoint *)result) & 1) &&
                 navigation_point_object_id((NavigationPoint *)result) == 1614 &&
-#if __SIZEOF_POINTER__ > 4
-                (s8)(GUEST_GET(node->object, LevelActor *))->pad1A4 == 0) {
-#else
-#line 267
-                (s8)((LevelActor *)node->object)->pad1A4 == 0) {
-#endif
+                (s8)(((LevelActor *)(node->object)))->pad1A4 == 0) {
 #line 268
                 Nav_AddGoalNode(base, node->key);
                 count += 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 271
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 272
         } while (node != 0);
     }

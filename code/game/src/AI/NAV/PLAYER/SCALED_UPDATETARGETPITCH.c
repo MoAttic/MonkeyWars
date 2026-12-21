@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -25,13 +26,7 @@ extern void *Portal_GetGraphPoint(void *, s32);
 extern CNavData g_navigationGraph;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 27
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, void **)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern s32 CCollision_SweepPoint(void *actorStorage, CVector3 startPosition, CVector3 desired, void *motionSettings);
 
@@ -51,86 +46,50 @@ extern s32 CCollision_SweepPoint(void *actorStorage, CVector3 startPosition, CVe
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 
 void Scaled_UpdateTargetPitch(Brain *object) {
-    void *memory = object;
-    PitchBrain *brain = memory;
+    AiController *brain = (AiController *)object;
     CVector3 origin, delta;
     f32 ownHeight, targetHeight, correction, vertical, horizontal, zero;
-    PitchPlayer *target;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(brain->target)) {
-#else
-#line 52
-    if (brain->target) {
-#endif
+    Shared_ActorView *target;
+    if (((uintptr_t)(brain->target))) {
 #line 53
-#if __SIZEOF_POINTER__ > 4
-        origin = GUEST_GET(brain->player, struct PitchPlayer *)->position;
-#else
-#line 53
-        origin = brain->player->position;
-#endif
+        origin = ((LevelActor *)brain->player)->position0;
 #line 54
-#if __SIZEOF_POINTER__ > 4
-        Player_GetPlayerViewTranslation(GUEST_GET(brain->player, void *), &delta.x);
-#else
-#line 54
-        Player_GetPlayerViewTranslation(brain->player, &delta.x);
-#endif
+        Player_GetPlayerViewTranslation(((void *)(brain->player)), &delta.x);
 #line 55
-#if __SIZEOF_POINTER__ > 4
-        ownHeight = delta.y - GUEST_GET(brain->player, struct PitchPlayer *)->position.y;
-#else
-#line 55
-        ownHeight = delta.y - brain->player->position.y;
-#endif
+        ownHeight = delta.y - ((LevelActor *)brain->player)->position0.y;
 #line 56
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(GUEST_GET(brain->target, struct TrackerAimActorView *)->player, PitchPlayer *);
-#else
-#line 56
-        target = brain->target->player;
-#endif
+        target = ((LevelActor *)brain->target)->controller;
 #line 57
-        if (target->transformed) {
+        if (target->remote) {
             Player_GetPlayerViewTranslation(target, &delta.x);
-            targetHeight = delta.y - target->position.y;
-#if __SIZEOF_POINTER__ > 4
-        } else targetHeight = GUEST_GET(target->model, PitchModel *)->height - target->position.y;
-#else
-#line 60
-        } else targetHeight = target->model->height - target->position.y;
-#endif
+            targetHeight = delta.y - target->position.vector.y;
+        } else targetHeight = ((PitchModel *)(target->message))->height - target->position.vector.y;
 #line 61
         targetHeight *= g_targetPitchHeightScale;
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameSettings.counters.m_bFragTagOn && GUEST_GET(target->profile, struct PitchProfile *)->scaled) targetHeight *= g_fragTagTargetHeightScale;
-#else
-#line 62
-        if (g_gameSettings.counters.m_bFragTagOn && target->profile->scaled) targetHeight *= g_fragTagTargetHeightScale;
-#endif
+        if (g_gameSettings.counters.m_bFragTagOn && ((struct PitchProfile *)(target->controls))->scaled) targetHeight *= g_fragTagTargetHeightScale;
 #line 63
         delta = brain->targetPosition;
         delta.x -= origin.x;
         delta.y -= origin.y;
         delta.z -= origin.z;
         correction = targetHeight - ownHeight;
-        brain->distance = Gu_Sqrtf(delta.x*delta.x + delta.y*delta.y + delta.z*delta.z);
+        brain->distance = R_Sqrtf(delta.x*delta.x + delta.y*delta.y + delta.z*delta.z);
         vertical = delta.y;
         delta.y = 0.0f;
         vertical += correction;
         zero = delta.y;
-        horizontal = Gu_Sqrtf(delta.x*delta.x + delta.z*delta.z);
+        horizontal = R_Sqrtf(delta.x*delta.x + delta.z*delta.z);
         if (horizontal == zero) {
-            if (vertical < zero) brain->angle = g_targetPitchDownAngle;
-            else brain->angle = g_targetPitchUpAngle;
-        } else brain->angle = XMath_EvaluateArcTangentTwo(vertical, horizontal) * g_targetPitchRadiansToDegrees;
-    } else brain->angle = 0.0f;
-    brain->previousAngle = brain->angle;
+            if (vertical < zero) brain->speed[0] = g_targetPitchDownAngle;
+            else brain->speed[0] = g_targetPitchUpAngle;
+        } else brain->speed[0] = XMath_EvaluateArcTangentTwo(vertical, horizontal) * g_targetPitchRadiansToDegrees;
+    } else brain->speed[0] = 0.0f;
+    brain->speed[1] = brain->speed[0];
 }
 
 /* Stores the player, then resets its AI state using the same pointer. */
-void Scaled_InitPlayerState(int *state, int player) {
-    *state = player;
+void Scaled_InitPlayerState(int *state, void *player) {
+    ((AiController *)state)->player = player;
     Nav_ResetPlayerState(state);
 }
 
@@ -161,12 +120,7 @@ s32 Scaled_AdvanceNodeQueue(AiController *queue) {
 
 /** Store the second argument at byte offset 0x214 in the first argument. */
 void Scaled_SetBehaviorTable(AiController *object, AiBehaviourTable *value) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(object->table, value);
-#else
-#line 115
-    object->table = value;
-#endif
+    ((object->table) = (value));
 #line 116
 }
 
@@ -176,12 +130,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     AiBehaviourEntry *found;
     void (*callback)(Player *, s32);
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(controller->table, AiBehaviourTable *);
-#else
-#line 124
-    node = controller->table;
-#endif
+    node = ((AiBehaviourTable *)(controller->table));
 #line 125
     found = 0;
     controller->state = behaviourId;
@@ -197,35 +146,15 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
                 entry++;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        if (node != 0) node = GUEST_GET(node->next, AiBehaviourTable *);
-#else
-#line 139
-        if (node != 0) node = node->next;
-#endif
+        if (node != 0) node = ((AiBehaviourTable *)(node->next));
 #line 140
     }
     if (found == 0) return 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(controller->behaviour, found);
-#else
-#line 142
-    controller->behaviour = found;
-#endif
+    ((controller->behaviour) = (found));
 #line 143
-#if __SIZEOF_POINTER__ > 4
-    callback = GUEST_GET_CB(found->enter, void (*)(Player *, s32));
-#else
-#line 143
-    callback = found->enter;
-#endif
+    callback = ((void (*)(Player *, s32))(found->enter));
 #line 144
-#if __SIZEOF_POINTER__ > 4
-    if (callback != 0) callback(GUEST_GET(controller->player, Player *), 0);
-#else
-#line 144
-    if (callback != 0) callback(controller->player, 0);
-#endif
+    if (callback != 0) callback(((Player *)(controller->player)), 0);
 #line 145
     return 1;
 }
@@ -233,33 +162,18 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
 void Scaled_SetPitchFromAngle(AiController *controller, float amount) {
     float result = amount * g_difficultyAimAmountScale;
     if (controller != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(controller->player, Player *)->pitch = -result;
-#else
-#line 151
-        controller->player->pitch = -result;
-#endif
+        ((Shared_ActorView *)controller->player)->pitchInput = -result;
 #line 152
     }
 }
 
 CVector3 *Scaled_GetControllerPosition(AiController *controller) {
-#if __SIZEOF_POINTER__ > 4
-    return &GUEST_GET(controller->player, Player *)->pos;
-#else
-#line 156
-    return &controller->player->pos;
-#endif
+    return &((LevelActor *)controller->player)->position0;
 #line 157
 }
 
 f32 Scaled_DistanceToNode(AiController *controller, s32 nodeId) {
-#if __SIZEOF_POINTER__ > 4
-    return Graphu64_GetPointDistance(&GUEST_GET(controller->player, Player *)->pos.x, Portal_GetGraphPoint(&g_navigationGraph, nodeId));
-#else
-#line 160
-    return Graphu64_GetPointDistance(&controller->player->pos.x, Portal_GetGraphPoint(&g_navigationGraph, nodeId));
-#endif
+    return Graphu64_GetPointDistance(&((LevelActor *)controller->player)->position0.x, Portal_GetGraphPoint(&g_navigationGraph, nodeId));
 #line 161
 }
 
@@ -288,29 +202,17 @@ s32 Scaled_HasLineOfSight(Player **fromRef, Player *target) {
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
     {
-        Player *from = GUEST_GET(*(N64cGuestPtr *)fromRef, Player *);
+        Player *from = ((Player *)(*(void **)fromRef));
         first = from->pos;
         second = target->pos;
         first.y += g_difficultyAimHeightOffset;
         second.y += g_difficultyAimHeightOffset;
         if (CCollision_SweepPoint(from, first, second, &g_particleCollisionProbeResult) != 0) {
-            return GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_collisionCurrentActor, void *), void *) == target;
+            return ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == target;
         }
         return 1;
     }
-#else
-    first = (*fromRef)->pos;
-    second = target->pos;
-    first.y += g_difficultyAimHeightOffset;
-    second.y += g_difficultyAimHeightOffset;
-    if (CCollision_SweepPoint(*fromRef, first, second, &g_particleCollisionProbeResult) != 0) {
-#line 193
-        return *g_collisionCurrentActor == target;
-    }
-    return 1;
-#endif
 }
 
 s32 Scaled_MatchesBehaviorStateFilter(AiController *controller) {
@@ -349,26 +251,11 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
   u8 state;
   f32 difficultyMultiplier;
   f32 engagementAdjustment;
-#if __SIZEOF_POINTER__ > 4
-  object = GUEST_GET(controller->player, Player *);
-#else
-#line 234
-  object = controller->player;
-#endif
+  object = ((Player *)(controller->player));
 #line 235
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(object->definition, AiCharacterDefinition *);
-#else
-#line 235
-    definition = object->definition;
-#endif
+    definition = ((AiCharacterDefinition *)(((LevelActor *)object)->definition));
 #line 236
-#if __SIZEOF_POINTER__ > 4
-  state = GUEST_GET(object->profile, AiProfile *)->difficulty;
-#else
-#line 236
-  state = object->profile->difficulty;
-#endif
+  state = ((AiProfile *)(((Shared_ActorView *)object)->controls))->difficulty;
 #line 237
   engagementAdjustment = definition->engagement;
   engagementAdjustment = engagementAdjustment * g_difficultyEngagementScale;
@@ -378,12 +265,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
       goto done;
 
     default:
-#if __SIZEOF_POINTER__ > 4
-      GUEST_GET(GUEST_GET(controller->player, Player *)->profile, AiProfile *)->difficulty = 0;
-#else
-#line 245
-      controller->player->profile->difficulty = 0;
-#endif
+      ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
 #line 246
 
     case 0:
@@ -408,26 +290,11 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
     Player *player;
     AiCharacterDefinition *definition;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(controller->player, Player *);
-#else
-#line 269
-    player = controller->player;
-#endif
+    player = ((Player *)(controller->player));
 #line 270
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(player->definition, AiCharacterDefinition *);
-#else
-#line 270
-    definition = player->definition;
-#endif
+    definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 271
-#if __SIZEOF_POINTER__ > 4
-    difficulty = GUEST_GET(player->profile, AiProfile *)->difficulty;
-#else
-#line 271
-    difficulty = player->profile->difficulty;
-#endif
+    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
 #line 272
     value = definition->aggression;
     value *= g_aiAggressionBaseScale;
@@ -435,12 +302,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
     case 1:
         break;
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(controller->player, Player *)->profile, AiProfile *)->difficulty = 0;
-#else
-#line 278
-        controller->player->profile->difficulty = 0;
-#endif
+        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
 #line 279
     case 0:
         value *= g_aiAggressionEasyScale;
@@ -459,26 +321,11 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     Player *player;
     AiCharacterDefinition *definition;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(controller->player, Player *);
-#else
-#line 296
-    player = controller->player;
-#endif
+    player = ((Player *)(controller->player));
 #line 297
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(player->definition, AiCharacterDefinition *);
-#else
-#line 297
-    definition = player->definition;
-#endif
+    definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 298
-#if __SIZEOF_POINTER__ > 4
-    difficulty = GUEST_GET(player->profile, AiProfile *)->difficulty;
-#else
-#line 298
-    difficulty = player->profile->difficulty;
-#endif
+    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
 #line 299
     value = definition->characterSetting;
     value *= g_aiCharacterSettingBaseScale;
@@ -486,12 +333,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     case 1:
         goto done;
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(controller->player, Player *)->profile, AiProfile *)->difficulty = 0;
-#else
-#line 305
-        controller->player->profile->difficulty = 0;
-#endif
+        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
 #line 306
     case 0:
         difficultyScale = g_aiCharacterSettingEasyScale;
@@ -512,26 +354,11 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     Player *player;
     AiCharacterDefinition *definition;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(controller->player, Player *);
-#else
-#line 325
-    player = controller->player;
-#endif
+    player = ((Player *)(controller->player));
 #line 326
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(player->definition, AiCharacterDefinition *);
-#else
-#line 326
-    definition = player->definition;
-#endif
+    definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 327
-#if __SIZEOF_POINTER__ > 4
-    difficulty = GUEST_GET(player->profile, AiProfile *)->difficulty;
-#else
-#line 327
-    difficulty = player->profile->difficulty;
-#endif
+    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
 #line 328
     value = definition->attackRange;
     value *= g_aiAttackRangeBaseScale;
@@ -539,12 +366,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     case 1:
         break;
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(controller->player, Player *)->profile, AiProfile *)->difficulty = 0;
-#else
-#line 334
-        controller->player->profile->difficulty = 0;
-#endif
+        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
 #line 335
     case 0:
         difficultyScale = g_aiAttackRangeEasyScale;
@@ -563,10 +385,9 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
     Controls *controls;
     CGameStatus *session;
     s8 mode;
-#if __SIZEOF_POINTER__ > 4
-    SharedPlayer *player = GUEST_GET(*(N64cGuestPtr *)brain, SharedPlayer *);
+    SharedPlayer *player = ((SharedPlayer *)(*(void **)brain));
     if (g_gameSettings.counters.enabled != 0) {
-        mode = GUEST_GET(player->views5D8.view5D8_2.controls, struct Controls *)->mode;
+        mode = ((struct Controls *)(player->views5D8.view5D8_2.controls))->mode;
         if (mode == 12 || mode == 15) {
             limit = 900;
         } else {
@@ -581,7 +402,7 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
             player->views1340.view1340_2.timer = 0;
         } while (0);
         if (session->enabled != 0) {
-            controls = GUEST_GET(player->views5D8.view5D8_2.controls, Controls *);
+            controls = ((Controls *)(player->views5D8.view5D8_2.controls));
             if (controls->team == 0) {
                 if (controls->active == 0 || session->m_nTalsetLives == 3) {
                     Player_PlacePlayerForRound(player);
@@ -597,44 +418,6 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
         }
     }
 }
-#else
-    if (g_gameSettings.counters.enabled != 0) {
-#line 354
-        mode = (*brain)->views5D8.view5D8_2.controls->mode;
-#line 355
-        if (mode == 12 || mode == 15) {
-            limit = 900;
-        } else {
-            limit = 30;
-        }
-    } else {
-        limit = 30;
-    }
-    if (limit < (*brain)->views1340.view1340_2.timer) {
-        session = &g_gameSettings.counters;
-        do {
-            (*brain)->views1340.view1340_2.timer = 0;
-        } while (0);
-        if (session->enabled != 0) {
-#line 369
-            controls = (*brain)->views5D8.view5D8_2.controls;
-#line 370
-            if (controls->team == 0) {
-                if (controls->active == 0 || session->m_nTalsetLives == 3) {
-                    Player_PlacePlayerForRound(*brain);
-                }
-            } else {
-                mode = controls->mode;
-                if (mode == 12 || mode == 15) {
-                    Player_PlacePlayerForRound(*brain);
-                }
-            }
-        } else {
-            Player_PlacePlayerForRound(*brain);
-        }
-    }
-}
-#endif
 
 f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     AiController *brain = aiController;
@@ -642,21 +425,11 @@ f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     f32 aimLimit;
     u8 difficulty;
 
-#if __SIZEOF_POINTER__ > 4
-    difficulty = GUEST_GET(GUEST_GET(brain->player, Player *)->profile, AiProfile *)->difficulty;
-#else
-#line 392
-    difficulty = brain->player->profile->difficulty;
-#endif
+    difficulty = ((AiProfile *)(((Shared_ActorView *)brain->player)->controls))->difficulty;
 #line 393
     switch (difficulty) {
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(brain->player, Player *)->profile, AiProfile *)->difficulty = 0;
-#else
-#line 395
-        brain->player->profile->difficulty = 0;
-#endif
+        ((AiProfile *)(((Shared_ActorView *)brain->player)->controls))->difficulty = 0;
 #line 396
     case 0:
         aimLimit = (1.2217305898666382f);

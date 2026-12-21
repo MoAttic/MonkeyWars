@@ -33,12 +33,7 @@ s32 Portal_CollectDirectedNeighbors(CNavData *graph, s32 nodeKey, s32 preferredN
     NavigationPortal *portal;
 
     if (preferredNodeKey != -1) {
-#if __SIZEOF_POINTER__ > 4
-        points = GUEST_GET(graph->points, NavigationBuffer *);
-#else
-#line 36
-        points = graph->points;
-#endif
+        points = ((NavigationBuffer *)(graph->points));
 #line 37
         point = navigationRecord(points, preferredNodeKey);
     } else {
@@ -54,12 +49,7 @@ s32 Portal_CollectDirectedNeighbors(CNavData *graph, s32 nodeKey, s32 preferredN
         s32 forwardExcludedKind = 6;
         neighborCursor = neighborsOut;
         do {
-#if __SIZEOF_POINTER__ > 4
-            m_pusNavLinksValue = GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *);
-#else
-#line 51
-            m_pusNavLinksValue = graph->m_pusNavLinks;
-#endif
+            m_pusNavLinksValue = ((NavigationBuffer *)(graph->m_pusNavLinks));
 #line 52
             portal = navigationRecord(m_pusNavLinksValue, k);
             if (reverseDirection != 0) {
@@ -139,12 +129,7 @@ block_32:
     if (point != 0) {
             for (j = 0; j < neighborCount - 1; j++) {
                 for (i = j + 1; i < neighborCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-                    NavigationBuffer *table = GUEST_GET(graph->points, NavigationBuffer *);
-#else
-#line 130
-                    NavigationBuffer *table = graph->points;
-#endif
+                    NavigationBuffer *table = ((NavigationBuffer *)(graph->points));
 #line 131
                     s32 firstIndex = neighborsOut[j] * table->stride;
                     s32 secondIndex = neighborsOut[i] * table->stride;
@@ -162,19 +147,14 @@ block_32:
     return neighborCount;
 }
 
-s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 requested, void *owner) {
-    NavigationSearchNodeView *node;
+s32 Portal_SearchRelatedGoalPath(CNavData *obj, s32 key, s32 requested, void *owner) {
+    NavigationSearchNode *node;
     s32 found;
 
     {
-        NavigationSearchNodeView *reset;
+        NavigationSearchNode *reset;
 
-#if __SIZEOF_POINTER__ > 4
-        reset = GUEST_GET(obj->nodes, NavigationSearchNodeView *);
-#else
-#line 154
-        reset = obj->nodes;
-#endif
+        reset = ((NavigationSearchNode *)(obj->nodes));
 #line 155
         while (reset != 0) {
             reset->value = g_portalResetSearchValue;
@@ -186,12 +166,7 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
             reset->open = 0;
             reset->goal = 0;
             reset->parent = 0;
-#if __SIZEOF_POINTER__ > 4
-            reset = GUEST_GET(reset->next, NavigationSearchNodeView *);
-#else
-#line 165
-            reset = reset->next;
-#endif
+            reset = ((NavigationSearchNode *)(reset->next));
 #line 166
         }
     }
@@ -209,7 +184,7 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
         u32 mask;
 
         i = found;
-        count = obj->count;
+        count = obj->m_nNavNodes;
         if (count > 0) {
             mask = 0x04300000;
             do {
@@ -218,26 +193,11 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
 
             product = i * count;
             if (i != requested) {
-#if __SIZEOF_POINTER__ > 4
-                if (((struct PortalLinkAvailabilityView *) (GUEST_GET(obj->links, NavigationStridedTableView *)->data + ((product + requested) * GUEST_GET(obj->links, NavigationStridedTableView *)->stride)))->available != 0) {
-#else
-#line 191
-                if (((struct PortalLinkAvailabilityView *) (obj->links->data + ((product + requested) * obj->links->stride)))->available != 0) {
-#endif
+                if (((struct PortalLinkAvailabilityView *) (((NavigationStridedTableView *)(obj->links))->data + ((product + requested) * ((NavigationStridedTableView *)(obj->links))->stride)))->available != 0) {
 #line 192
-#if __SIZEOF_POINTER__ > 4
-                    record = GUEST_GET(obj->records, char *) +
-#else
-#line 192
-                    record = (char *)obj->records +
-#endif
+                    record = ((char *)(obj->points)) +
 #line 193
-#if __SIZEOF_POINTER__ > 4
-                             (i * GUEST_GET(obj->records, NavigationStridedTableView *)->stride + 8);
-#else
-#line 193
-                             (i * obj->records->stride + 8);
-#endif
+                             (i * ((NavigationStridedTableView *)(obj->points))->stride + 8);
 #line 194
                     if (record != 0 && (((NavigationNodeFlagsView *)(record))->flags.v0 & mask) == 0) {
                         Nav_AddGoalNode(obj, i);
@@ -246,37 +206,22 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
                 }
             }
                 i++;
-                count = obj->count;
+                count = obj->m_nNavNodes;
             } while (i < count);
         }
 
         if (found == 0) {
-            for (i = 0; i < obj->count; i++) {
+            for (i = 0; i < obj->m_nNavNodes; i++) {
                 char *record;
                 s32 product;
 
-                product = i * obj->count;
+                product = i * obj->m_nNavNodes;
                 if (i != requested) {
-#if __SIZEOF_POINTER__ > 4
-                    if (((struct PortalLinkAvailabilityView *) (GUEST_GET(obj->links, NavigationStridedTableView *)->data + ((product + requested) * GUEST_GET(obj->links, NavigationStridedTableView *)->stride)))->available != 0) {
-#else
-#line 212
-                    if (((struct PortalLinkAvailabilityView *) (obj->links->data + ((product + requested) * obj->links->stride)))->available != 0) {
-#endif
+                    if (((struct PortalLinkAvailabilityView *) (((NavigationStridedTableView *)(obj->links))->data + ((product + requested) * ((NavigationStridedTableView *)(obj->links))->stride)))->available != 0) {
 #line 213
-#if __SIZEOF_POINTER__ > 4
-                        record = GUEST_GET(obj->records, char *) +
-#else
-#line 213
-                        record = (char *)obj->records +
-#endif
+                        record = ((char *)(obj->points)) +
 #line 214
-#if __SIZEOF_POINTER__ > 4
-                                 (i * GUEST_GET(obj->records, NavigationStridedTableView *)->stride + 8);
-#else
-#line 214
-                                 (i * obj->records->stride + 8);
-#endif
+                                 (i * ((NavigationStridedTableView *)(obj->points))->stride + 8);
 #line 215
                         if (record != 0 && ((((NavigationNodeFlagsView *)(record))->flags.v0 >> 16) & 0x400) == 0) {
                             Nav_AddGoalNode(obj, i);
@@ -287,12 +232,7 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
         }
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(obj->nodes, NavigationSearchNodeView *);
-#else
-#line 224
-    node = obj->nodes;
-#endif
+    node = ((NavigationSearchNode *)(obj->nodes));
 #line 225
     if (node == 0) {
         goto not_found;
@@ -301,12 +241,7 @@ s32 Portal_SearchRelatedGoalPath(NavigationSearchGraphView *obj, s32 key, s32 re
         if (node->key == key) {
             goto search_done;
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, NavigationSearchNodeView *);
-#else
-#line 232
-        node = node->next;
-#endif
+        node = ((NavigationSearchNode *)(node->next));
 #line 233
     } while (node != 0);
 not_found:
@@ -323,12 +258,7 @@ static __inline__ s32 navigationNeighbors(CNavData *graph, s32 key, s32 *out, s3
     s32 i;
     s32 count = 0;
     for (i = 0; i < graph->m_nNavLinks; i++) {
-#if __SIZEOF_POINTER__ > 4
-        NavigationPortal *portal = navigationRecord(GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *), i);
-#else
-#line 248
-        NavigationPortal *portal = navigationRecord(graph->m_pusNavLinks, i);
-#endif
+        NavigationPortal *portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), i);
 #line 249
         if (portal->first == key) {
             out[count] = portal->second;
@@ -360,30 +290,15 @@ s32 Portal_FindPortalRoute(CNavData *graph, s32 startNode, u8 portalKind, s32 ma
     result = -1;
     bestDistance = g_portalFirstGoalEmptyDistance;
     for (index = 0; index < graph->m_nNavLinks; index++) {
-#if __SIZEOF_POINTER__ > 4
-        portal = navigationRecord(GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *), index);
-#else
-#line 279
-        portal = navigationRecord(graph->m_pusNavLinks, index);
-#endif
+        portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), index);
 #line 280
         if (portal->first == startNode && portal->kind == portalKind) return startNode;
     }
-#if __SIZEOF_POINTER__ > 4
-    origin = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), startNode);
-#else
-#line 282
-    origin = navigationRecord(graph->points, startNode);
-#endif
+    origin = navigationRecord(((NavigationBuffer *)(graph->points)), startNode);
 #line 283
     neighborCount = navigationNeighbors(graph, startNode, neighborNodes, neighborLinks);
     for (index = 0; index < neighborCount; index++) {
-#if __SIZEOF_POINTER__ > 4
-        distance = Graphu64_GetSquaredDistance(origin, navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), neighborNodes[index]));
-#else
-#line 285
-        distance = Graphu64_GetSquaredDistance(origin, navigationRecord(graph->points, neighborNodes[index]));
-#endif
+        distance = Graphu64_GetSquaredDistance(origin, navigationRecord(((NavigationBuffer *)(graph->points)), neighborNodes[index]));
 #line 286
         foundNode = Portal_SearchPortalRoute(graph, startNode, neighborNodes[index], portalKind, maxDepth - 1, &distance, bestDistance);
         if (foundNode != -1) {
@@ -413,31 +328,16 @@ s32 Portal_SearchPortalRoute(CNavData *graph, s32 previousNode, s32 currentNode,
     bestDistance = g_portalRelatedGoalEmptyDistance;
     result = -1;
     for (index = 0; index < graph->m_nNavLinks; index++) {
-#if __SIZEOF_POINTER__ > 4
-        portal = navigationRecord(GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *), index);
-#else
-#line 314
-        portal = navigationRecord(graph->m_pusNavLinks, index);
-#endif
+        portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), index);
 #line 315
         if (portal->first == currentNode && portal->kind == portalKind) return currentNode;
     }
     if (remainingDepth == 0) return -1;
-#if __SIZEOF_POINTER__ > 4
-    previousPosition = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), previousNode);
-#else
-#line 318
-    previousPosition = navigationRecord(graph->points, previousNode);
-#endif
+    previousPosition = navigationRecord(((NavigationBuffer *)(graph->points)), previousNode);
 #line 319
     neighborCount = navigationNeighbors(graph, previousNode, neighborNodes, neighborLinks);
     for (index = 0; index < neighborCount; index++) {
-#if __SIZEOF_POINTER__ > 4
-        f32 *point = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), neighborNodes[index]);
-#else
-#line 321
-        f32 *point = navigationRecord(graph->points, neighborNodes[index]);
-#endif
+        f32 *point = navigationRecord(((NavigationBuffer *)(graph->points)), neighborNodes[index]);
 #line 322
         if (point != previousPosition) {
             candidateDistance = *routeDistance + Graphu64_GetSquaredDistance(previousPosition, point);
@@ -484,12 +384,7 @@ f32 Portal_EstimateGoalDistance(CNavData *graph, NavigationSearchNode *node)
     NavigationPoint *exitPoint;
     best = g_portalEstimateEmptyDistance;
     empty = best;
-#if __SIZEOF_POINTER__ > 4
-    origin = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), node->key);
-#else
-#line 367
-    origin = navigationRecord(graph->points, node->key);
-#endif
+    origin = navigationRecord(((NavigationBuffer *)(graph->points)), node->key);
 #line 368
     for (goalIndex = 0; goalIndex < 64; goalIndex++)
     {
@@ -498,12 +393,7 @@ f32 Portal_EstimateGoalDistance(CNavData *graph, NavigationSearchNode *node)
         {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        goalPoints = GUEST_GET(graph->points, NavigationBuffer *);
-#else
-#line 375
-        goalPoints = graph->points;
-#endif
+        goalPoints = ((NavigationBuffer *)(graph->points));
 #line 376
         distance = Graphu64_GetPointDistance(&origin->position.x, navigationRecord(goalPoints, goal));
         if ((distance < best) || (best == empty))
@@ -534,12 +424,7 @@ f32 Portal_EstimateGoalDistance(CNavData *graph, NavigationSearchNode *node)
             neighborOut = neighborBase;
             do
             {
-#if __SIZEOF_POINTER__ > 4
-                links = GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *);
-#else
-#line 405
-                links = graph->m_pusNavLinks;
-#endif
+                links = ((NavigationBuffer *)(graph->m_pusNavLinks));
 #line 406
                 link = navigationRecord(links, portalIndex);
                 if (link->first == key)
@@ -567,22 +452,12 @@ f32 Portal_EstimateGoalDistance(CNavData *graph, NavigationSearchNode *node)
     {
         for (neighborIndex = 0; neighborIndex < neighborCount; neighborIndex++)
         {
-#if __SIZEOF_POINTER__ > 4
-            portalTable = GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *);
-#else
-#line 432
-            portalTable = graph->m_pusNavLinks;
-#endif
+            portalTable = ((NavigationBuffer *)(graph->m_pusNavLinks));
 #line 433
             portal = navigationRecord(portalTable, portalIds[neighborIndex]);
             if ((portal->kind == 9) && (portal->first == node->key))
             {
-#if __SIZEOF_POINTER__ > 4
-                exitPoints = GUEST_GET(graph->points, NavigationBuffer *);
-#else
-#line 436
-                exitPoints = graph->points;
-#endif
+                exitPoints = ((NavigationBuffer *)(graph->points));
 #line 437
                 exitPoint = navigationRecord(exitPoints, portal->second);
                 for (goalIndex = 0; goalIndex < 64; goalIndex++)
@@ -592,12 +467,7 @@ f32 Portal_EstimateGoalDistance(CNavData *graph, NavigationSearchNode *node)
                     {
                         continue;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    exitGoalPoints = GUEST_GET(graph->points, NavigationBuffer *);
-#else
-#line 445
-                    exitGoalPoints = graph->points;
-#endif
+                    exitGoalPoints = ((NavigationBuffer *)(graph->points));
 #line 446
                     exitDistance = Graphu64_GetPointDistance(&exitPoint->position.x, navigationRecord(exitGoalPoints, exitGoal));
                     if ((exitDistance < best) || (best == g_portalExitEstimateEmptyDistance))
@@ -618,41 +488,21 @@ extern f32 g_portalSearchInitialMinimum;
 extern f32 g_portalFlaggedNodeCost;
 
 static inline s32 navHasOpenNode(CNavData *graph, s32 status) {
-#if __SIZEOF_POINTER__ > 4
-    NavigationSearchNode *node = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 465
-    NavigationSearchNode *node = graph->nodes;
-#endif
+    NavigationSearchNode *node = ((NavigationSearchNode *)(graph->nodes));
 #line 466
     while (node) {
         if (node->open == status) return 1;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 468
-        node = node->next;
-#endif
+        node = ((NavigationSearchNode *)(node->next));
 #line 469
     }
     return 0;
 }
 static inline NavigationSearchNode *navFindNode(CNavData *graph, s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    NavigationSearchNode *node = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 473
-    NavigationSearchNode *node = graph->nodes;
-#endif
+    NavigationSearchNode *node = ((NavigationSearchNode *)(graph->nodes));
 #line 474
     while (node) {
         if (node->key == key) return node;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 476
-        node = node->next;
-#endif
+        node = ((NavigationSearchNode *)(node->next));
 #line 477
     }
     return 0;
@@ -686,22 +536,12 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
     start->cost = 0.0f;
     initialEstimate = Portal_EstimateGoalDistance(graph, start);
     start->estimate = initialEstimate;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(start->parent, 0);
-#else
-#line 509
-    start->parent = 0;
-#endif
+    ((start->parent) = (void *)(0));
 #line 510
     start->open = open;
     start->total = start->cost + initialEstimate;
     while (navHasOpenNode(graph, open)) {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 513
-        node = graph->nodes;
-#endif
+        node = ((NavigationSearchNode *)(graph->nodes));
 #line 514
         best = 0;
         minimum = g_portalSearchInitialMinimum;
@@ -715,22 +555,12 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
                     minimum = node->total;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 526
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 527
         }
         if (best) best->open = 0;
         current = best;
-#if __SIZEOF_POINTER__ > 4
-        origin = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), current->key);
-#else
-#line 530
-        origin = navigationRecord(graph->points, current->key);
-#endif
+        origin = navigationRecord(((NavigationBuffer *)(graph->points)), current->key);
 #line 531
         if (current->goal != 0) {
             graph->result = current->key;
@@ -744,20 +574,10 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
         for (index = 0; index < count; index++) {
             f32 minimumCost = 0.0f;
             neighborKey = neighbors[index];
-#if __SIZEOF_POINTER__ > 4
-            destination = navigationRecord(GUEST_GET(graph->points, NavigationBuffer *), neighborKey);
-#else
-#line 543
-            destination = navigationRecord(graph->points, neighborKey);
-#endif
+            destination = navigationRecord(((NavigationBuffer *)(graph->points)), neighborKey);
 #line 544
             next = navFindNode(graph, neighborKey);
-#if __SIZEOF_POINTER__ > 4
-            portal = navigationRecord(GUEST_GET(graph->m_pusNavLinks, NavigationBuffer *), portals[index]);
-#else
-#line 545
-            portal = navigationRecord(graph->m_pusNavLinks, portals[index]);
-#endif
+            portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portals[index]);
 #line 546
             switch (portal->kind) {
                 case 1:
@@ -793,12 +613,7 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
                 }
             } else {
 update_neighbor:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(next->parent, current);
-#else
-#line 580
-                next->parent = current;
-#endif
+                ((next->parent) = (current));
 #line 581
                 next->cost = cost;
                 estimate = Portal_EstimateGoalDistance(graph, next);

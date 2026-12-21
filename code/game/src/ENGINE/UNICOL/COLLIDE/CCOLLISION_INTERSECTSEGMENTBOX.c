@@ -29,12 +29,7 @@ s32 CCollision_ApplyMotionResponse(ActorMotion *a) {
     CVector3 *delta;
     f32 step, highest, d, scale, damping, fraction;
     s32 i, active, type, timer;
-#if __SIZEOF_POINTER__ > 4
-    settings=GUEST_GET(a->surface, CCollisionInfo2_t *);
-#else
-#line 32
-    settings=a->surface;
-#endif
+    settings=((CCollisionInfo2_t *)(a->surface));
 #line 33
     if (a->collisionState!=0) {
     Graphu64_NormalizeVec3(&a->normal.x);

@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "COMMON/LEVEL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
@@ -10,6 +11,7 @@
 #include "SYSTEM/LIST.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
+#include "PORT/PACK_TABLE.H"
 
 /* Spawns the pickups of a level: between Cinema_ClearPlaybackFlag and Cinema_SetPlaybackFlag it passes every item of both item tables whose kind is 1, 2, 4 or 10 to Scene_DispatchEnabledEntityTrigger. */
 
@@ -29,12 +31,7 @@ void Scene_DispatchSelectedEntityKinds(Level *level) {
     Cinema_ClearPlaybackFlag();
     n = level->counts[0];
     for (i = 0; i < n; i++) {
-#if __SIZEOF_POINTER__ > 4
-        item = &GUEST_GET(level->items[0], ItemOvlSceneDispatchSelectedEntityKinds *)[i];
-#else
-#line 32
-        item = &level->items[0][i];
-#endif
+        item = &((ItemOvlSceneDispatchSelectedEntityKinds *)(level->items[0]))[i];
 #line 33
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
             Scene_DispatchEnabledEntityTrigger(level, item);
@@ -42,12 +39,7 @@ void Scene_DispatchSelectedEntityKinds(Level *level) {
     }
     n = level->counts[1];
     for (i = 0; i < n; i++) {
-#if __SIZEOF_POINTER__ > 4
-        item = &GUEST_GET(level->items[1], ItemOvlSceneDispatchSelectedEntityKinds *)[i];
-#else
-#line 39
-        item = &level->items[1][i];
-#endif
+        item = &((ItemOvlSceneDispatchSelectedEntityKinds *)(level->items[1]))[i];
 #line 40
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
             Scene_DispatchEnabledEntityTrigger(level, item);
@@ -60,27 +52,12 @@ void Scene_DispatchAndRecycleQueuedTriggers(SceneTriggerQueueOwner *scene) {
     EntryOvlSceneDispatchAndRecycleQueuedTriggers *entry;
     EntryOvlSceneDispatchAndRecycleQueuedTriggers *next;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(scene->active, EntryOvlSceneDispatchAndRecycleQueuedTriggers *);
-#else
-#line 51
-    entry = scene->active;
-#endif
+    entry = ((EntryOvlSceneDispatchAndRecycleQueuedTriggers *)(scene->active));
 #line 52
     while (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(entry->next, EntryOvlSceneDispatchAndRecycleQueuedTriggers *);
-#else
-#line 53
-        next = entry->next;
-#endif
+        next = ((EntryOvlSceneDispatchAndRecycleQueuedTriggers *)(entry->next));
 #line 54
-#if __SIZEOF_POINTER__ > 4
-        Link_DispatchTrigger(GUEST_PTR(entry->handle, struct Trigger *));
-#else
-#line 54
-        Link_DispatchTrigger(GUEST_PTR(entry->handle, void *));
-#endif
+        Link_DispatchTrigger(((struct Trigger *)(entry->handle)));
 #line 55
         List_RemoveIntrusive(&scene->active, entry);
         List_PrependIntrusive(&scene->spare, entry);
@@ -88,7 +65,7 @@ void Scene_DispatchAndRecycleQueuedTriggers(SceneTriggerQueueOwner *scene) {
     }
 }
 
-void Scene_RelocateParticleEffectData(s32 world, void ***handle) {
+void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
     void *obj;
     PieceGroup *group;
     Piece *piece;
@@ -97,29 +74,28 @@ void Scene_RelocateParticleEffectData(s32 world, void ***handle) {
     s32 i;
 
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
+        obj = ((void *)(*((void **)(*(void **)handle))));
+        /* The cartridge's weapon impact sounds sit on the wrong templates of five effects: repaired once, on the offsets. */
 #if __SIZEOF_POINTER__ > 4
-        obj = GUEST_GET(*GUEST_GET(*(N64cGuestPtr *)handle, N64cGuestPtr *), void *);
+        {
+            unsigned int packTotal;
+            if (pack_pack_ram_total(obj, &packTotal)) pack_particle_sounds_repair_resident(obj, packTotal);
+        }
 #else
-#line 70
-        obj = **handle;
+        pack_particle_sounds_repair_resident(obj, (unsigned int)((s32 *)obj)[((s32 *)obj)[0] + 1]);
 #endif
         group = GetPackSection(obj, 2);
         count = group->count;
         piece = group->pieces;
         i = 0;
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_WORD(s32, GetPackSection(obj, i));
-#else
-#line 75
-        base = (s32) GetPackSection(obj, i);
-#endif
+        base = ((s32)(GetPackSection(obj, i)));
 #line 76
         if (count > 0) {
             do {
                 if (piece[i].tag == -1) {
                     piece[i].tag = 0;
                 } else {
-                    piece[i].tag = Scene_GetIndexedModelResource(GUEST_PTR(world, void *), piece[i].tag);
+                    piece[i].tag = Scene_GetIndexedModelResource(((void *)(world)), piece[i].tag);
                 }
                 piece[i].relocatedOffset18 = base + piece[i].relocatedOffset18;
                 piece[i].relocatedOffset1C = base + piece[i].relocatedOffset1C;
@@ -145,12 +121,7 @@ void Scene_ScaleDefinitionFields(s32 unused0, void ***handle) {
 
     scale = k_sceneDefinitionFieldScale_de;
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        obj = GUEST_GET(*GUEST_GET(*(N64cGuestPtr *)handle, N64cGuestPtr *), void *);
-#else
-#line 107
-        obj = **handle;
-#endif
+        obj = ((void *)(*((void **)(*(void **)handle))));
         count = *(s32 *) obj;
         for (i = 0; i < count; i++) {
             ent = GetPackSection(obj, i);
@@ -183,7 +154,7 @@ void Scene_ScaleDefinitionFields(s32 unused0, void ***handle) {
     }
 }
 
-void Scene_ResolveFrameItemReferences(SceneTriggerQueueOwner *scene, void ***handle) {
+void Scene_ResolveFrameItemReferences(Shared_World *scene, void ***handle) {
     void *obj;
     ParticleEffectRelocationFrame *frame;
     SceneFrameItemBank *bank;
@@ -197,12 +168,7 @@ void Scene_ResolveFrameItemReferences(SceneTriggerQueueOwner *scene, void ***han
     s32 index;
 
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        obj = GUEST_GET(*GUEST_GET(*(N64cGuestPtr *)handle, N64cGuestPtr *), void *);
-#else
-#line 154
-        obj = **handle;
-#endif
+        obj = ((void *)(*((void **)(*(void **)handle))));
         count = *(s32 *) obj;
         for (i = 0; i < count; i++) {
             frame = GetPackSection(GetPackSection(obj, i), 1);
@@ -213,12 +179,7 @@ void Scene_ResolveFrameItemReferences(SceneTriggerQueueOwner *scene, void ***han
                 do {
                     index = slot->item;
                     if (index != -1) {
-#if __SIZEOF_POINTER__ > 4
-                        bank = GetPackSection(GUEST_GET(scene->modelBankData, void *), 2);
-#else
-#line 165
-                        bank = GetPackSection(scene->modelBankData, 2);
-#endif
+                        bank = GetPackSection(((void *)(scene->modelSections)), 2);
 #line 166
                         items = bank->items;
                         if ((index < 0) || (index >= bank->count)) {
@@ -226,12 +187,7 @@ void Scene_ResolveFrameItemReferences(SceneTriggerQueueOwner *scene, void ***han
                         } else {
                             item = &items[index];
                         }
-#if __SIZEOF_POINTER__ > 4
-                        slot->item = GUEST_WORD(s32, item);
-#else
-#line 172
-                        slot->item = (s32) item;
-#endif
+                        slot->item = ((s32)(item));
 #line 173
                     } else {
                         slot->item = 0;
@@ -241,12 +197,7 @@ void Scene_ResolveFrameItemReferences(SceneTriggerQueueOwner *scene, void ***han
                 } while (j < inner);
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(scene->frameResourceData, obj);
-#else
-#line 181
-        scene->frameResourceData = obj;
-#endif
+        ((scene->routeCount) = (obj));
 #line 182
     }
 }

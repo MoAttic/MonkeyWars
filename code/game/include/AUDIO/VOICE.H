@@ -7,5 +7,5 @@ extern void Audio_SetScaledVoiceVolume(void *voice, s32 volume);
 extern void Audio_SetScaledVoicePitch(void *voice, f32 pitch);
 extern s16 Audio_RandomizeSignedRange(s16 center, s16 spread);
 extern void Audio_UpdateVoicePool(void **pool);
-extern void Audio_ClearVoiceFlags(s32 a);
+extern void Audio_ClearVoiceFlags(void *context);
 #endif

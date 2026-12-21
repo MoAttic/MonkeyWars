@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_VIEWFLAGS_H
 #define COMMON_VIEWFLAGS_H
@@ -49,12 +49,7 @@ typedef struct CShake_t CShake;
 struct CShake_t;
 struct CShake_t {
     s32 m_pLast;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 50
-    CShake *next;
-#endif
+    void *next;
 #line 51
     CVector3 m_vPos;
     f32 m_Radius;
@@ -95,17 +90,14 @@ typedef struct UnitVp UnitVp;
 struct RacerViewport;
 struct RacerViewport {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 90
-    struct RacerViewport *next;
-#endif
+    void *next;
 #line 91
     char pad8[4];
     f32 screenScaleX; /* 0xC */
     f32 screenScaleY; /* 0x10 */
-    char pad14[0x50];
+    char pad14[0x44];
+    void *floorPoly;
+    f32 zoomBlend, zoomFov;
     s32 visibilityFlags; /* 0x64 */
     u16 perspectiveNorm; /* 0x68 */
     char pad6A[0xA6];
@@ -137,9 +129,8 @@ struct RacerViewport {
     s8 mode548; /* 0x548 */
     s8 mode549; /* 0x549 */
     char pad54A[0xA];
-    char sound[64];
-    char pad594[0xE40 - 0x594];
-    IntrusiveList activeMessages; /* 0xE40 */
+    _Alignas(void *) char sound[64];
+    char pad594[0xE40 - 0x594 + sizeof(void *) + sizeof(IntrusiveList)];
 };
 
 struct WorldCameraDrawActiveViews;
@@ -205,11 +196,7 @@ extern f32 g_cameraViewportLeftInset;
 extern Box g_cameraClipBounds;
 
 extern s32 Cinema_IsSequenceActive(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_VIEWFLAGS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_VIEWFLAGS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

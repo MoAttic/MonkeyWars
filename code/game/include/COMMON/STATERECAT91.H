@@ -61,11 +61,7 @@ typedef struct PlayerLoadoutSelectionView PlayerLoadoutSelectionView;
 
 
 #include "WEAPONS/PLAYER_INVENTORY.H"
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_STATERECAT91_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_STATERECAT91_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

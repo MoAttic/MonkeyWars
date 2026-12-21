@@ -1,3 +1,4 @@
+#include <stdint.h>
 
 #if defined(VERSION_US_REV1)
 /* Widget IDs occupy the second halfword; kind and event fields remain words. */
@@ -28,23 +29,13 @@ extern char g_selection_ReturnCharacterEventZeroCEntry[];
 extern char g_selection_ReturnCharacterEventZeroDEntry[];
 extern char g_selection_CancelCharacterConfirmationEntry[];
 extern char g_selection_ReadSelectionSlotEntry[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_eventHandlers_us_rev1, 4, 156)
-".long 0x00000E07,0x00000007,g_selection_ActivateCharacterSelectionModeEntry,0x00000E08,0x00000007,g_character_UpdateCharacterPreviewEntry,0x0000000A,0x00000007\n"
-".long g_selection_HandleCharacterVariantCycleEntry,0x00000E0A,0x00000007,g_menu_RenderPlayerCharacterPreviewsEntry,0x00000E06,0x00000007,g_cCharacterSelection_OpenCharacterSelectionScreenEntry,0x00000E03\n"
-".long 0x00000007,g_selection_DestroyCharacterSelectionMenuEntry_GSelectionlayouttailusrevone,0x00000002,0x00000007,g_selection_CancelCharacterConfirmationEntry,0x00000001,0x00000007,g_selection_ReadSelectionSlotEntry\n"
-".long 0x00000008,0x00000007,g_selection_ReturnCharacterEventZeroAEntry,0x00000007,0x00000007,g_selection_ReturnCharacterEventZeroBEntry,0x00000005,0x00000007\n"
-".long g_selection_ReturnCharacterEventZeroCEntry,0x00000006,0x00000007,g_selection_ReturnCharacterEventZeroDEntry,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 31
-unsigned int g_eventHandlers_us_rev1[39] = {
-    0x00000E07, 0x00000007, (unsigned int)g_selection_ActivateCharacterSelectionModeEntry, 0x00000E08, 0x00000007, (unsigned int)g_character_UpdateCharacterPreviewEntry, 0x0000000A, 0x00000007,
-    (unsigned int)g_selection_HandleCharacterVariantCycleEntry, 0x00000E0A, 0x00000007, (unsigned int)g_menu_RenderPlayerCharacterPreviewsEntry, 0x00000E06, 0x00000007, (unsigned int)g_cCharacterSelection_OpenCharacterSelectionScreenEntry, 0x00000E03,
-    0x00000007, (unsigned int)g_selection_DestroyCharacterSelectionMenuEntry_GSelectionlayouttailusrevone, 0x00000002, 0x00000007, (unsigned int)g_selection_CancelCharacterConfirmationEntry, 0x00000001, 0x00000007, (unsigned int)g_selection_ReadSelectionSlotEntry,
-    0x00000008, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroAEntry, 0x00000007, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroBEntry, 0x00000005, 0x00000007,
-    (unsigned int)g_selection_ReturnCharacterEventZeroCEntry, 0x00000006, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroDEntry, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_eventHandlers_us_rev1[39] = {
+    0x00000E07, 0x00000007, (uintptr_t)g_selection_ActivateCharacterSelectionModeEntry, 0x00000E08, 0x00000007, (uintptr_t)g_character_UpdateCharacterPreviewEntry, 0x0000000A, 0x00000007,
+    (uintptr_t)g_selection_HandleCharacterVariantCycleEntry, 0x00000E0A, 0x00000007, (uintptr_t)g_menu_RenderPlayerCharacterPreviewsEntry, 0x00000E06, 0x00000007, (uintptr_t)g_cCharacterSelection_OpenCharacterSelectionScreenEntry, 0x00000E03,
+    0x00000007, (uintptr_t)g_selection_DestroyCharacterSelectionMenuEntry_GSelectionlayouttailusrevone, 0x00000002, 0x00000007, (uintptr_t)g_selection_CancelCharacterConfirmationEntry, 0x00000001, 0x00000007, (uintptr_t)g_selection_ReadSelectionSlotEntry,
+    0x00000008, 0x00000007, (uintptr_t)g_selection_ReturnCharacterEventZeroAEntry, 0x00000007, 0x00000007, (uintptr_t)g_selection_ReturnCharacterEventZeroBEntry, 0x00000005, 0x00000007,
+    (uintptr_t)g_selection_ReturnCharacterEventZeroCEntry, 0x00000006, 0x00000007, (uintptr_t)g_selection_ReturnCharacterEventZeroDEntry, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 38
 #endif

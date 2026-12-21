@@ -24,9 +24,9 @@ extern f32 Region_GetPolygonHeight(void *node, f32 positionX, f32 positionZ);
 
 
 void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 lensFlareInputOne, f32 lensFlareInputTwo, f32 lensFlareInputThree, f32 lensFlareInputFour, f32 floorSampleX,
-                   f32 floorSampleY, f32 floorSampleZ, f32 floorHeightOffset, Shared_Quad floorSampleData, s32 floorPolygon, f32 requestedZoomBlend,
+                   f32 floorSampleY, f32 floorSampleZ, f32 floorHeightOffset, Shared_Quad floorSampleData, void *floorPolygon, f32 requestedZoomBlend,
                    f32 requestedZoomFov) {
-    s32 object;
+    void *object;
     f32 value;
     f32 x;
     f32 y;
@@ -43,26 +43,14 @@ void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 le
     camera->floorSampleZ = floorSampleZ;
     camera->floorHeightOffset = floorHeightOffset;
     camera->floorSampleData = floorSampleData;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(camera->floorPoly, GUEST_PTR(floorPolygon, void *));
-#else
-#line 46
-    camera->floorPoly = (void *)floorPolygon;
-#endif
+    ((camera->floorPoly) = (((void *)(floorPolygon))));
 #line 47
     camera->zoomBlend = requestedZoomBlend;
     camera->zoomFov = requestedZoomFov;
     if (Cinema_IsSequenceInWindow() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(camera->floorPoly, GUEST_PTR(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX), void *));
+        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
     }
-    object = ((s32)GUEST_GET_WORD(camera->floorPoly));
-#else
-#line 50
-        camera->floorPoly = (void *)Scene_FindFloorPolygon(&g_world, &camera->floorSampleX);
-    }
-    object = (s32)camera->floorPoly;
-#endif
+    object = camera->floorPoly;
 #line 53
     x = camera->floorSampleX;
     y = camera->floorSampleY;
@@ -70,14 +58,9 @@ void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 le
     w = camera->floorHeightOffset;
     camera->floorSurface = g_defaultCameraSurfaceType;
     if (object != 0 && Cinema_IsSequenceInWindow() == 0) {
-        value = ((y + w) - Region_GetPolygonHeight(GUEST_PTR(object, void *), x, z)) * k_cameraInputSurfaceDistanceScale;
+        value = ((y + w) - Region_GetPolygonHeight(((void *)(object)), x, z)) * k_cameraInputSurfaceDistanceScale;
         if (value < k_cameraInputSurfaceUpperDistance && k_cameraInputSurfaceLowerDistance < value) {
-#if __SIZEOF_POINTER__ > 4
-            camera->floorSurface = (GUEST_PTR((object), MenuRules *))->locked;
-#else
-#line 61
-            camera->floorSurface = ((MenuRules *)(object))->locked;
-#endif
+            camera->floorSurface = (((MenuRules *)((object))))->locked;
 #line 62
         }
     }

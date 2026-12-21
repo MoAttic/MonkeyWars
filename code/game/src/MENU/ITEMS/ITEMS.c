@@ -18,109 +18,24 @@ extern u8 g_europeanMenuToggleRow6;
 extern u8 g_europeanMenuToggleRow7;
 extern u8 g_europeanMenuToggleRow8;
 extern u8 g_europeanMenuToggleRow9;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow2EnabledText[];
-#else
-#line 21
-extern char *g_europeanMenuToggleRow2EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow2DisabledText[];
-#else
-#line 22
-extern char *g_europeanMenuToggleRow2DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow3EnabledText[];
-#else
-#line 23
-extern char *g_europeanMenuToggleRow3EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow3DisabledText[];
-#else
-#line 24
-extern char *g_europeanMenuToggleRow3DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow4EnabledText[];
-#else
-#line 25
-extern char *g_europeanMenuToggleRow4EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow4DisabledText[];
-#else
-#line 26
-extern char *g_europeanMenuToggleRow4DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow5EnabledText[];
-#else
-#line 27
-extern char *g_europeanMenuToggleRow5EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow5DisabledText[];
-#else
-#line 28
-extern char *g_europeanMenuToggleRow5DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow6EnabledText[];
-#else
-#line 29
-extern char *g_europeanMenuToggleRow6EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow6DisabledText[];
-#else
-#line 30
-extern char *g_europeanMenuToggleRow6DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow7EnabledText[];
-#else
-#line 31
-extern char *g_europeanMenuToggleRow7EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow7DisabledText[];
-#else
-#line 32
-extern char *g_europeanMenuToggleRow7DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow8EnabledText[];
-#else
-#line 33
-extern char *g_europeanMenuToggleRow8EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow8DisabledText[];
-#else
-#line 34
-extern char *g_europeanMenuToggleRow8DisabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow9EnabledText[];
-#else
-#line 35
-extern char *g_europeanMenuToggleRow9EnabledText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_europeanMenuToggleRow9DisabledText[];
-#else
-#line 36
-extern char *g_europeanMenuToggleRow9DisabledText[];
-#endif
+extern void *g_europeanMenuToggleRow2EnabledText[];
+extern void *g_europeanMenuToggleRow2DisabledText[];
+extern void *g_europeanMenuToggleRow3EnabledText[];
+extern void *g_europeanMenuToggleRow3DisabledText[];
+extern void *g_europeanMenuToggleRow4EnabledText[];
+extern void *g_europeanMenuToggleRow4DisabledText[];
+extern void *g_europeanMenuToggleRow5EnabledText[];
+extern void *g_europeanMenuToggleRow5DisabledText[];
+extern void *g_europeanMenuToggleRow6EnabledText[];
+extern void *g_europeanMenuToggleRow6DisabledText[];
+extern void *g_europeanMenuToggleRow7EnabledText[];
+extern void *g_europeanMenuToggleRow7DisabledText[];
+extern void *g_europeanMenuToggleRow8EnabledText[];
+extern void *g_europeanMenuToggleRow8DisabledText[];
+extern void *g_europeanMenuToggleRow9EnabledText[];
+extern void *g_europeanMenuToggleRow9DisabledText[];
 /* Picks the label for each of the eight option rows (ids 2..9): the first text when the row's flag is set, else the second. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct { s32 id; u8 pad4[0x10]; N64cGuestPtr text; } OptionRowEu;
-#else
-#line 38
-typedef struct { s32 id; u8 pad4[0x10]; char ***text; } OptionRowEu;
-#endif
+typedef struct { s32 id; u8 pad4[0x10]; void *text; } OptionRowEu;
 s32 Items_SelectOptionRowLabel(OptionRowEu *row) {
     switch (row->id) {
     default:

@@ -33,20 +33,10 @@ extern char g_musicPreviewValueFormat_eu[];
 s32 Pak_FormatMusicPreview(LayeredText *field) {
     char *text;
     if (g_menuMusicPreviewSelection == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_musicPreviewFixedValueText);
-#else
-#line 35
-        field->text = &g_musicPreviewFixedValueText;
-#endif
+        ((field->text) = (&g_musicPreviewFixedValueText));
 #line 36
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, VALUE_TEXT);
-#else
-#line 37
-        field->text = VALUE_TEXT;
-#endif
+        ((field->text) = (VALUE_TEXT));
 #line 38
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         text = (char *)field->text[g_languageIndex[0]];
@@ -100,12 +90,7 @@ s32 Pak_OpenMusicPreviewMenu(void *first, void *second, void *third) {
    at 0x5D0, leaving any other state alone; returns zero. */
 
 s32 Pak_ToggleOwnerMode(void *unused, struct Holder *holder) {
-#if __SIZEOF_POINTER__ > 4
-    struct MusicPreviewOwnerView *owner = GUEST_GET(holder->owner, struct MusicPreviewOwnerView *);
-#else
-#line 90
-    struct MusicPreviewOwnerView *owner = holder->owner;
-#endif
+    struct MusicPreviewOwnerView *owner = ((struct MusicPreviewOwnerView *)(holder->owner));
 #line 91
 
     if (owner == 0) {
@@ -124,36 +109,16 @@ s32 Pak_ToggleOwnerMode(void *unused, struct Holder *holder) {
    owner. */
 
 s32 Pak_UpdateOwnerModeText(struct PakActionLabelView *field, struct Holder *holder) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)== 0) {
-#else
-#line 108
-    if (holder->owner == 0) {
-#endif
+    if (((uintptr_t)(holder->owner))== 0) {
 #line 109
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(holder->owner, struct MusicPreviewOwnerView *)->value == 1) {
-#else
-#line 111
-    if (holder->owner->value == 1) {
-#endif
+    if (((struct MusicPreviewOwnerView *)(holder->owner))->value == 1) {
 #line 112
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_ownerModeOneText);
-#else
-#line 112
-        field->text = g_ownerModeOneText;
-#endif
+        ((field->text) = (g_ownerModeOneText));
 #line 113
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_ownerModeOtherText);
-#else
-#line 114
-        field->text = g_ownerModeOtherText;
-#endif
+        ((field->text) = (g_ownerModeOtherText));
 #line 115
     }
     return 0;

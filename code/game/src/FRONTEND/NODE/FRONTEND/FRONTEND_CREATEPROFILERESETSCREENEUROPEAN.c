@@ -32,39 +32,19 @@ s32 Frontend_SelectPakActionLabel(struct PakActionLabelView *field) {
         case 4: goto case_2;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, s_nodeDefaultFieldText);
-#else
-#line 34
-    field->text = s_nodeDefaultFieldText;
-#endif
+    ((field->text) = (s_nodeDefaultFieldText));
 #line 35
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, s_nodeDefaultFieldText);
-#else
-#line 37
-    field->text = s_nodeDefaultFieldText;
-#endif
+    ((field->text) = (s_nodeDefaultFieldText));
 #line 38
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, s_nodeDefaultFieldText);
-#else
-#line 40
-    field->text = s_nodeDefaultFieldText;
-#endif
+    ((field->text) = (s_nodeDefaultFieldText));
 #line 41
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, s_nodeAlternateFieldText);
-#else
-#line 43
-    field->text = s_nodeAlternateFieldText;
-#endif
+    ((field->text) = (s_nodeAlternateFieldText));
 #line 44
 done:
     return 0;
@@ -90,12 +70,7 @@ unsigned int k_FrontendCreateprofileresetscreeneuropeanEncodedWords[1] = {
 #include "COMMON/WORLD.H"
 extern void *Cache_AllocateMemory(s32 size);
 extern void Player_InitializeProfile(Profile *);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileResetScreen;
-#else
-#line 92
-extern Pulse *g_profileResetScreen;
-#endif
+extern void *g_profileResetScreen;
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
@@ -111,12 +86,7 @@ s32 Frontend_CreateProfileResetScreenEuropean(MenuWidget *tree) {
     Shared_PlayerSettingsRecord *record;
     Shared_MenuObject *object;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_profileResetScreen, Cache_AllocateMemory(sizeof(*GUEST_GET(g_profileResetScreen, Pulse *))));
-#else
-#line 108
-    g_profileResetScreen = Cache_AllocateMemory(sizeof(*g_profileResetScreen));
-#endif
+    ((g_profileResetScreen) = (Cache_AllocateMemory(sizeof(*((Pulse *)(g_profileResetScreen))))));
     object = &g_playerViewRenderContext.object;
     Pools_ResetActorPools(object, 0);
     Player_InitializePlayerPool(&g_playerViewRenderContext, 0, 0);
@@ -133,19 +103,9 @@ s32 Frontend_CreateProfileResetScreenEuropean(MenuWidget *tree) {
         i--;
         record--;
     } while (i >= 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileResetScreen, Pulse *)->widget = Node_FindWidgetByResourceId(tree, 919);
-#else
-#line 125
-    g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 919);
-#endif
+    ((Pulse *)(g_profileResetScreen))->widget = Node_FindWidgetByResourceId(tree, 919);
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 919));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;
-#else
-#line 126
-    g_profileResetScreen->phase = 0;
-#endif
+    ((Pulse *)(g_profileResetScreen))->phase = 0;
     settings = &g_gameSettings;
     settings->laps = 10;
     settings->players = 10;

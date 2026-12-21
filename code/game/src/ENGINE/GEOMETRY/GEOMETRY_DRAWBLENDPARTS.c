@@ -21,7 +21,7 @@
 #include "RSP/GEOMETRY_DRAWBLENDPARTS.H"
 /* 8026AC38_5.CPP */
 #include "RENDER/NATIVE_MODEL.H"
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 extern unsigned char g_tintedModelSharedMaterial[];
 #define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, SharedModelTintMaterial)
 extern s32 Geometry_ApplyMaterialLighting(void *matrix, void *lights, void *material);
@@ -53,7 +53,7 @@ void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, 
     if (Geometry_SetupMaterial(shared, pass) != 0) {
         R_CaptureMaterialRender(0x0C184DD8, 0);
         Geometry_SetCombineMode(1);
-        header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+        header = ((void *)(*(void * *)resource));
         Cache_MarkResourceInUse(0, resource);
         base = textures;
         if (base == 0) {
@@ -68,21 +68,21 @@ void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, 
                 Geometry_ApplyMaterialLighting(matrix, lights, material);
             }
             if ((((unsigned char *)material)[6] & 0x38) == 0x38 && Geometry_SetupMaterial(material, pass) != 0) {
-                R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment ? 0u : 1u, lights != 0, base);
+                R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, base);
             }
         }
     }
     g_menuModelFillEnabled = 0;
 }
-extern void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel);
-void Geometry_ExpandBasicModel(s32 unused, s32 modelResource) {
-    Geometry_ExpandModelCommands(unused, GUEST_PTR(modelResource, struct CacheResourceBlockView **), 0, 0);
+extern void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel);
+void Geometry_ExpandBasicModel(uintptr_t unused, void *modelResource) {
+    Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 0, 0);
 }
-void Geometry_ExpandModelWithSentinel(s32 unused, s32 modelResource) {
-    Geometry_ExpandModelCommands(unused, GUEST_PTR(modelResource, struct CacheResourceBlockView **), 0, 1);
+void Geometry_ExpandModelWithSentinel(uintptr_t unused, void *modelResource) {
+    Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 0, 1);
 }
-void Geometry_ExpandExtendedModel(s32 unused, s32 modelResource) {
-    Geometry_ExpandModelCommands(unused, GUEST_PTR(modelResource, struct CacheResourceBlockView **), 1, 0);
+void Geometry_ExpandExtendedModel(uintptr_t unused, void *modelResource) {
+    Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 1, 0);
 }
 void Geometry_AlternateNoOperation(void) {
 }
@@ -92,9 +92,7 @@ void Geometry_NoOperation(void) {
 /* Geometry_InitializeModelRenderState_GeometryDrawblendparts.CPP */
 extern void Graphu64_BuildScaleMatrix(void *, float, float, float);
 extern void GraphU64_PackFixedMatrix(void *, void *);
-extern GUEST_FIELD(void *) g_modelBatchResource;
-extern unsigned char g_modelInstanceQueue[];
-#define g_modelInstanceQueue STORAGE_VIEW(g_modelInstanceQueue, QueuedModelInstance [])
+extern void * g_modelBatchResource;
 extern void Cache_LockResource(void *cacheContext, CacheResourceNode *resource);
 extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass, s32 direct);
 extern s32 Geometry_SetModePreset(s32 mode);
@@ -127,13 +125,13 @@ void Geometry_BeginModelBatch(void) {
     g_materialGroupCount = 0;
     g_materialInstanceCount = 0;
     g_modelBatchResourceCount = 0;
-    GUEST_SET(g_opaqueMaterialGroupList, 0);
-    GUEST_SET(g_opaqueMaterialGroupTree, 0);
-    GUEST_SET(g_translucentMaterialGroupList, 0);
-    GUEST_SET(g_translucentMaterialGroupTree, 0);
+    ((g_opaqueMaterialGroupList) = (0));
+    ((g_opaqueMaterialGroupTree) = (0));
+    ((g_translucentMaterialGroupList) = (0));
+    ((g_translucentMaterialGroupTree) = (0));
 }
 void Geometry_FlushModelBatch(void) {
-    s32 resourceHandle;
+    void *resourceHandle;
     s32 i;
     Geometry_GroupModelInstances();
     i = 0;
@@ -141,8 +139,8 @@ void Geometry_FlushModelBatch(void) {
     if (g_modelBatchResourceCount > 0) {
         do {
             resourceHandle = g_modelBatchResources[i];
-            Cache_MarkResourceInUse(0, GUEST_PTR(resourceHandle, struct CacheResourceNode *));
-            Cache_UnlockResource(0, GUEST_PTR(resourceHandle, struct CacheResourceNode *));
+            Cache_MarkResourceInUse(0, ((struct CacheResourceNode *)(uintptr_t)(resourceHandle)));
+            Cache_UnlockResource(0, ((struct CacheResourceNode *)(uintptr_t)(resourceHandle)));
             i += 1;
         } while (i < g_modelBatchResourceCount);
     }
@@ -156,7 +154,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     s32 count;
     s32 i;
 
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     Cache_MarkResourceInUse(0, resource);
     base = textures;
     if (base == 0) {
@@ -171,7 +169,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
         if (Geometry_SetupMaterial(material, pass) != 0) {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment ? 0u : 1u, lights != 0, textures);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, textures);
         }
     }
 }
@@ -183,37 +181,37 @@ void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32
     s32 *countp;
     s32 count;
     s32 *queue_countp;
-    modelHeader = GUEST_GET(*(N64cGuestPtr *)a, void *);
+    modelHeader = ((void *)(*(void * *)a));
     vertexBase = e;
     if (vertexBase == 0) {
         vertexBase = GetPackSection(modelHeader, 0);
     }
-    if ((GUEST_WORD(u32, g_modelBatchResource) != GUEST_WORD(u32, a)) || (g_modelBatchPass != f) || (g_modelInstanceQueueCount == 32)) {
+    if ((((uintptr_t)(g_modelBatchResource)) != ((uintptr_t)(a))) || (g_modelBatchPass != f) || (g_modelInstanceQueueCount == 32)) {
         Geometry_GroupModelInstances();
         if (g_modelBatchResourceCount != 256) {
-            Cache_LockResource(0, GUEST_PTR(GUEST_WORD(s32, a), CacheResourceNode *));
+            Cache_LockResource(0, ((CacheResourceNode *)(((uintptr_t)(a)))));
             countp = &g_modelBatchResourceCount;
             count = *countp;
-            g_modelBatchResources[count] = GUEST_WORD(s32, a);
+            g_modelBatchResources[count] = a;
             *countp = count + 1;
             goto block_7;
         }
     } else {
 block_7:
-        g_modelBatchResource = GUEST_WORD(GUEST_FIELD(void *), a);
+        g_modelBatchResource = ((void *)(a));
         g_modelBatchPass = f;
         queue_countp = &g_modelInstanceQueueCount;
         instanceCount = *queue_countp;
         queuedInstance = &g_modelInstanceQueue[instanceCount];
         instanceCount += 1;
         *queue_countp = instanceCount;
-        GUEST_SET(queuedInstance->matrix, b);
+        ((queuedInstance->matrix) = (b));
         queuedInstance->segmented = c;
-        GUEST_SET(queuedInstance->lights, d);
-        GUEST_SET(queuedInstance->vertices, vertexBase);
+        ((queuedInstance->lights) = (d));
+        ((queuedInstance->vertices) = (vertexBase));
     }
 }
-void Geometry_DrawBlendParts(void **resource, s32 unused, s32 matrix, s32 segment, s32 lights, void *textures, s32 pass) {
+void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
     void *base;
     void **parts;
@@ -222,7 +220,7 @@ void Geometry_DrawBlendParts(void **resource, s32 unused, s32 matrix, s32 segmen
     s32 count;
     s32 i;
 
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     Cache_MarkResourceInUse(0, resource);
     base = textures;
     if (base == 0) {
@@ -234,10 +232,10 @@ void Geometry_DrawBlendParts(void **resource, s32 unused, s32 matrix, s32 segmen
         part = GetPackSection(parts, i);
         material = GetPackSection(part, 0);
         if (i == 0) {
-            Geometry_ApplyMaterialLighting(GUEST_PTR(matrix, void *), GUEST_PTR(lights, void *), material);
+            Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
         if ((((unsigned char *)material)[6] & 0x38) == 0x38 && Geometry_SetupMaterial(material, pass) != 0) {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, GUEST_PTR(matrix, void *), segment ? 0u : 1u, lights != 0, base);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, base);
         }
     }
 }
@@ -247,7 +245,7 @@ void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textur
 void Geometry_QueueDeferredModel(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass) {
     Geometry_QueueModelById(modelIndex, matrix, lights, textures, pass, 0);
 }
-void Geometry_DrawWithMaterialOverride(void *shared, s32 mode, void **resource, s32 matrix, s32 segment, s32 lights, void *textures, s32 pass) {
+void Geometry_DrawWithMaterialOverride(void *shared, s32 mode, void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
     void *base;
     void **parts;
@@ -263,7 +261,7 @@ void Geometry_DrawWithMaterialOverride(void *shared, s32 mode, void **resource, 
         Geometry_SetModePreset(mode);
     }
     Cache_MarkResourceInUse(0, resource);
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     base = textures;
     if (base == 0) {
         base = GetPackSection(header, 0);
@@ -274,10 +272,10 @@ void Geometry_DrawWithMaterialOverride(void *shared, s32 mode, void **resource, 
         part = GetPackSection(parts, i);
         material = GetPackSection(part, 0);
         if (i == 0) {
-            Geometry_ApplyMaterialLighting(GUEST_PTR(matrix, void *), GUEST_PTR(lights, void *), material);
+            Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
         {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, GUEST_PTR(matrix, void *), segment ? 0u : 1u, lights != 0, base);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, base);
         }
     }
 }
@@ -287,18 +285,18 @@ void Geometry_UnlockMaterialResources(void **modelResource) {
     s32 i;
     void *rec;
     s32 result;
-    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
+    packSectionResult = GetPackSection(((void *)(*(void * *)modelResource)), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
         rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
         if (((ResourceSectionReference *)rec)->resource == 0) {
             continue;
         }
-        result = GUEST_WORD(s32, Textload_RequestTextureVariationSync(&((ResourceSectionReference *)rec)->resource, -1));
+        result = ((uintptr_t)(Textload_RequestTextureVariationSync(&((ResourceSectionReference *)rec)->resource, -1)));
         if (result == 0) {
             continue;
         }
-        Cache_UnlockResource(0, GUEST_PTR(result, struct CacheResourceNode *));
+        Cache_UnlockResource(0, ((struct CacheResourceNode *)(uintptr_t)(result)));
     }
 }
 /* 8026AC38_6.CPP */
@@ -309,7 +307,7 @@ void Geometry_RefreshMaterialResources(void **resource) {
     s32 count;
     s32 i;
     void *rec;
-    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
+    packSectionResult = GetPackSection(((void *)(*(void * *)resource)), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
         rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
@@ -319,22 +317,22 @@ void Geometry_RefreshMaterialResources(void **resource) {
         Cache_TouchResourceByKey(0, ((struct ResourceSectionReference *)(rec))->resource);
     }
 }
-s32 *Geometry_CollectMaterialResources(void **modelResource, s32 variation, s32 *resourcesOut) {
+void **Geometry_CollectMaterialResources(void **modelResource, s32 variation, void **resourcesOut) {
     void *packSectionResult;
     s32 count;
     s32 i;
-    s32 *out;
+    void **out;
     void *rec;
-    s32 result;
+    void *result;
     out = resourcesOut;
-    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
+    packSectionResult = GetPackSection(((void *)(*(void * *)modelResource)), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
         rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
         if (((struct ResourceSectionReference *)(rec))->resource == 0) {
             continue;
         }
-        result = GUEST_WORD(s32, Textload_RequestTextureVariationSync(&((struct ResourceSectionReference *)(rec))->resource, variation));
+        result = ((void *)(Textload_RequestTextureVariationSync(&((struct ResourceSectionReference *)(rec))->resource, variation)));
         if (result != 0) {
             *out = result;
             out += 1;
@@ -368,17 +366,17 @@ void Geometry_ResetDisplayListState(int *state) {
 }
 /** Clear four related global state words. */
 void Geometry_ClearMaterialGroups(void) {
-    GUEST_SET(g_opaqueMaterialGroupList, 0);
-    GUEST_SET(g_opaqueMaterialGroupTree, 0);
-    GUEST_SET(g_translucentMaterialGroupList, 0);
-    GUEST_SET(g_translucentMaterialGroupTree, 0);
+    ((g_opaqueMaterialGroupList) = (0));
+    ((g_opaqueMaterialGroupTree) = (0));
+    ((g_translucentMaterialGroupList) = (0));
+    ((g_translucentMaterialGroupTree) = (0));
 }
 void *Geometry_FindMaterialNodeOrParent(MaterialTreeNode **root, u32 materialKey)
 {
   u32 nodeKey;
   MaterialTreeNode *parent;
   MaterialTreeNode *node;
-  node = GUEST_GET(*(N64cGuestPtr *)root, MaterialTreeNode *);
+  node = ((MaterialTreeNode *)(*(void * *)root));
   parent = 0;
   if (node != 0)
   {
@@ -396,11 +394,11 @@ void *Geometry_FindMaterialNodeOrParent(MaterialTreeNode **root, u32 materialKey
     {
       if (materialKey < nodeKey)
       {
-        node = GUEST_GET(parent->left, MaterialTreeNode *);
+        node = ((MaterialTreeNode *)(parent->left));
       }
       else
       {
-        node = GUEST_GET(parent->right, MaterialTreeNode *);
+        node = ((MaterialTreeNode *)(parent->right));
       }
       if (node == 0)
       {
@@ -420,33 +418,33 @@ void *Geometry_FindMaterialNodeOrParent(MaterialTreeNode **root, u32 materialKey
 void Geometry_InsertMaterialNode(TreeNode **root, TreeNode **empty_root, TreeNode *node, TreeNode *current) {
     if (current != 0) {
         if (node->key < current->key) {
-            GUEST_SET(current->link18, node);
-            GUEST_SET_WORD(node->link1c, 0);
-            GUEST_SET_WORD(node->link18, 0);
-            GUEST_SET(node->link14, current);
+            ((current->link18) = (node));
+            ((node->link1c) = (void *)(uintptr_t)(0));
+            ((node->link18) = (void *)(uintptr_t)(0));
+            ((node->link14) = (current));
             node->link10 = current->link10;
-            if (GUEST_GET_WORD(current->link10)!= 0)
-                GUEST_SET(GUEST_GET(current->link10, struct TreeNode *)->link14, node);
-            GUEST_SET(current->link10, node);
-            if (GUEST_GET(*(N64cGuestPtr *)root, TreeNode *) == current)
-                GUEST_SET(*(N64cGuestPtr *)root, node);
+            if (((uintptr_t)(current->link10))!= 0)
+                ((((struct TreeNode *)(current->link10))->link14) = (node));
+            ((current->link10) = (node));
+            if (((TreeNode *)(*(void * *)root)) == current)
+                ((*(void * *)root) = (node));
         } else {
-            GUEST_SET(current->link1c, node);
-            GUEST_SET_WORD(node->link1c, 0);
-            GUEST_SET_WORD(node->link18, 0);
+            ((current->link1c) = (node));
+            ((node->link1c) = (void *)(uintptr_t)(0));
+            ((node->link18) = (void *)(uintptr_t)(0));
             node->link14 = current->link14;
-            if (GUEST_GET_WORD(current->link14)!= 0)
-                GUEST_SET(GUEST_GET(current->link14, struct TreeNode *)->link10, node);
-            GUEST_SET(node->link10, current);
-            GUEST_SET(current->link14, node);
+            if (((uintptr_t)(current->link14))!= 0)
+                ((((struct TreeNode *)(current->link14))->link10) = (node));
+            ((node->link10) = (current));
+            ((current->link14) = (node));
         }
     } else {
-        GUEST_SET(*(N64cGuestPtr *)empty_root, node);
-        GUEST_SET(*(N64cGuestPtr *)root, node);
-        GUEST_SET_WORD(node->link1c, 0);
-        GUEST_SET_WORD(node->link18, 0);
-        GUEST_SET_WORD(node->link14, 0);
-        GUEST_SET_WORD(node->link10, 0);
+        ((*(void * *)empty_root) = (node));
+        ((*(void * *)root) = (node));
+        ((node->link1c) = (void *)(uintptr_t)(0));
+        ((node->link18) = (void *)(uintptr_t)(0));
+        ((node->link14) = (void *)(uintptr_t)(0));
+        ((node->link10) = (void *)(uintptr_t)(0));
     }
 }
 #if defined(VERSION_US)

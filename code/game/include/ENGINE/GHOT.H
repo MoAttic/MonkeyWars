@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef ENGINE_GHOT_H
 #define ENGINE_GHOT_H
@@ -24,24 +24,14 @@ struct AttachmentTable {
 };
 struct AttachmentEffectActorView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 25
-    s32 *definition;
-#endif
+    void *definition;
 #line 26
     char pad18[0x188];
     s8 action;
     char pad1A4[0xB];
     f32 effectThresholdValue;
     char pad1B0[0x24];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 31
-    PlayerWeaponStateView *player;
-#endif
+    void *player;
 #line 32
     char pad1D8[0x6C];
     Triple attachmentPosition;
@@ -50,11 +40,7 @@ struct AttachmentEffectActorView {
     char pad268[0x74];
     s32 attachmentEffectMask;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_ENGINE_GHOT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_ENGINE_GHOT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -11,13 +11,7 @@
    g_playModeMenuState points to to 0x1C and calls SmpSlider_SetTransitionMode on its first word with 2. Returns zero. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playModeMenuState;
-#else
-#line 13
-extern GUEST_PTR_FIELD(void *) g_playModeMenuState;
-#define g_playModeMenuState STORAGE_VIEW(g_playModeMenuState, struct StateFrontendHandlePlayModeShortcut *)
-#endif
+extern void *g_playModeMenuState;
 
 extern void MarkMenuEventHandled(void);
 
@@ -38,19 +32,9 @@ s32 Frontend_HandlePlayModeShortcut(void *first, void *second, u32 event, s32 va
     }
     if ((event >> 16) == 3 && value == 10) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_playModeMenuState, struct StateFrontendHandlePlayModeShortcut *);
-#else
-#line 30
-        state = g_playModeMenuState;
-#endif
+        state = ((struct StateFrontendHandlePlayModeShortcut *)(g_playModeMenuState));
         state->value = 28;
-#if __SIZEOF_POINTER__ > 4
-        SmpSlider_SetTransitionMode(GUEST_GET(state->first, void *), 2);
-#else
-#line 32
-        SmpSlider_SetTransitionMode(state->first, 2);
-#endif
+        SmpSlider_SetTransitionMode(((void *)(state->first)), 2);
 #line 33
     }
     return 0;
@@ -116,13 +100,8 @@ static s32 start_main_menu_whoosh(s32 target) {
     if (s_mainMenuWhooshTarget != 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_playModeMenuState, struct StateFrontendHandlePlayModeShortcut *);
-    fade = state != 0 ? GUEST_GET(state->first, void *) : 0;
-#else
-    state = g_playModeMenuState;
-    fade = state != 0 ? state->first : 0;
-#endif
+    state = ((struct StateFrontendHandlePlayModeShortcut *)(g_playModeMenuState));
+    fade = state != 0 ? ((void *)(state->first)) : 0;
     if (fade != 0) {
         mode = SmpSlider_GetTransitionMode(fade);
         if (mode == 2 || mode == 4) {
@@ -251,34 +230,19 @@ s32 Frontend_DispatchPlayModeEvent(void *eventTarget, s32 event, s32 itemId, s32
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 47
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 48
         do {
             if (row->event == event) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, event, itemId, value, context);
-#else
-#line 53
-                    return row->handler(eventTarget, event, itemId, value, context);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, event, itemId, value, context);
 #line 54
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 57
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 58
     }
     return 0;

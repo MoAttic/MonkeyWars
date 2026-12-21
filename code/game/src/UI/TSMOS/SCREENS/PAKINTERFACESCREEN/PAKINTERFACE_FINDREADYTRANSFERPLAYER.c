@@ -13,23 +13,13 @@ int PAKInterface_FindReadyTransferPlayer(void) {
     int state;
 
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state;
-#else
-#line 16
-        state = g_pakProfileScreenState->players[i].state;
-#endif
+        state = ((struct PakMenuController *)(g_pakProfileScreenState))->players[i].state;
         if (state != 0 && state != 17 && state != 14) {
             return -1;
         }
     }
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state == 14) {
-#else
-#line 22
-        if (g_pakProfileScreenState->players[i].state == 14) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->players[i].state == 14) {
             return i;
         }
     }

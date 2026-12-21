@@ -6,7 +6,10 @@
    equals the second argument and whose first word equals the first, or -1 when none does. */
 
 
-extern struct LinkedProfileOwnerRecord g_profileSlotResetWord[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetWord ((struct LinkedProfileOwnerRecord *)(ProfileStorage() + 0x8))
+
 
 s32 Frontend_FindProfileOwner(s32 id, s32 kind) {
     s32 i;

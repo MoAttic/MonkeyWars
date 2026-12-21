@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_NAVIGATION_ACTOR_SEARCH_VIEWS_H
 #define COMMON_NAVIGATION_ACTOR_SEARCH_VIEWS_H
@@ -69,12 +69,7 @@ extern float g_pickupCategoryNodeCost;
 struct NavigationActorSearchStateView;
 struct NavigationActorSearchStateView {
     char pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resourceKeyRecord;
-#else
-#line 71
-    char * resourceKeyRecord;
-#endif
+    void *resourceKeyRecord;
 #line 72
 };
 
@@ -99,12 +94,7 @@ typedef struct NavigationActorListEntryView NavigationActorListEntryView;
 struct Actor1DC;
 struct Actor1DC {
     char pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr info;
-#else
-#line 95
-    char **info;
-#endif
+    void *info;
 #line 96
 };
 
@@ -153,12 +143,7 @@ extern float g_linkedActorNodeDefaultCost;
 struct NavigationActorListEntryView;
 struct NavigationActorListEntryView {
     unsigned char padding_0[60];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 143
-    Actor1DC *actor;
-#endif
+    void *actor;
 #line 144
 };
 
@@ -170,11 +155,7 @@ typedef struct WeaponSelectionDefinition {
     u8 reserved0[0x8C];
     s32 ammoGroups[3][8];
 } WeaponSelectionDefinition;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_NAVIGATION_ACTOR_SEARCH_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_NAVIGATION_ACTOR_SEARCH_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

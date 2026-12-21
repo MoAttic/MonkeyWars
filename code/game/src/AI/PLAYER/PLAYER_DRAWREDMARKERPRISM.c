@@ -24,7 +24,7 @@ extern s32 g_lightingBufferIndex;
 
 extern s32 Geometry_SetModePreset(s32);
 extern void Geometry_SetCombineMode(u32);
-extern void Fx_DrawRedParticleQuad(u32);
+extern void Fx_DrawRedParticleQuad(const void *);
 
 void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
     s32 red;
@@ -124,13 +124,13 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
         g_playerDeathEffectVertices[7].a = low;
         static const uint16_t indices[] = {0, 1, 4, 1, 4, 5, 1, 2, 5, 2, 5, 6, 2, 3, 6, 3, 6, 7, 3, 0, 7, 0, 7, 4};
         R_CaptureMaterialUntextured();
-        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+        SubmitEffect(((const void *)(g_displayListCursor)),
                      R_CaptureModelSubmitVertices(g_playerDeathEffectVertices, 8, indices, 24));
         if (player->second != 0) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 1, 0,
                                             (uintptr_t)&player->markers[g_lightingBufferIndex],
                                             &player->markers[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-            Fx_DrawRedParticleQuad(GUEST_WORD(u32, &player->markers[g_lightingBufferIndex]));
+            Fx_DrawRedParticleQuad(((const void *)(&player->markers[g_lightingBufferIndex])));
         }
     }
 }

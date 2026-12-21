@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ITEMRECAT20V1_H
 #define COMMON_ITEMRECAT20V1_H
@@ -29,12 +29,7 @@ typedef struct FontGlyphCountView FontGlyphCountView;
 struct NavigationActorBrainView;
 struct NavigationActorBrainView {
     char pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr brain;
-#else
-#line 30
-    void * brain;
-#endif
+    void *brain;
 #line 31
 };
 
@@ -62,26 +57,11 @@ typedef struct FftTables FftTables;
 
 struct FftTables;
 struct FftTables {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sines;
-#else
-#line 57
-    f32 *sines;
-#endif
+    void *sines;
 #line 58
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cosines;
-#else
-#line 58
-    f32 *cosines;
-#endif
+    void *cosines;
 #line 59
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr order;
-#else
-#line 59
-    s32 *order;
-#endif
+    void *order;
 #line 60
     s32 size;
 };
@@ -117,15 +97,25 @@ struct ActorDefinitionFlagsView {
 struct ChoiceMenuCellView;
 
 struct ChoiceMenuCellView;
+struct Element {
+    void *parent, *left, *right;
+    s16 id;
+    u16 kind;
+    union { u16 reservedHalfword10; struct { u8 alpha, alpha2; }; };
+    u16 flags;
+    s16 rect[6];
+    f32 scaleX, scaleY;
+    u32 scaled;
+    union { void *links[4]; u32 words[8]; };
+    s32 linked_id;
+    void *handler;
+    void *defaultFocus;
+};
+
 struct MenuFrontendUpdatePlayModeMenu;
 struct MenuFrontendUpdatePlayModeMenu {
-    char pad[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
-#line 97
-    struct ChoiceMenuCellView *list;
-#endif
+    char pad[__builtin_offsetof(struct Element, defaultFocus)];
+    void *list;
 #line 98
 };
 
@@ -152,26 +142,11 @@ typedef struct Clip Clip;
 
 struct RumbleEffectNode;
 struct RumbleEffectNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr previous;
-#else
-#line 123
-    struct RumbleEffectNode *previous;
-#endif
+    void *previous;
 #line 124
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 124
-    struct RumbleEffectNode *next;
-#endif
+    void *next;
 #line 125
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr key;
-#else
-#line 125
-    Clip *key;
-#endif
+    void *key;
 #line 126
     CVector3 position;
     f32 value0;
@@ -180,12 +155,7 @@ struct RumbleEffectNode {
     char pad24[8];
     u32 lifetimeHandle; /* 0x2C */
     char pad30[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 133
-    struct RumbleEffectNode **owner;
-#endif
+    void *owner;
 #line 134
 };
 
@@ -242,26 +212,11 @@ union func_8020E674_S1_U8 {
 
 struct ALPlayer_s14;
 struct ALPlayer_s14 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 189
-    struct ALPlayer_s14 *next;
-#endif
-#line 190
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr clientData;
-#else
+    void *next;
 #line 190
     void *clientData;
-#endif
 #line 191
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
-#line 191
-    ALVoiceHandler handler;
-#endif
+    void *handler;
 #line 192
     s32 callTime;
     s32 samplesLeft;
@@ -288,19 +243,9 @@ typedef struct ALEvent ALEvent;
 
 struct ListLink;
 struct ListLink {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 217
-    struct ListLink *next;
-#endif
+    void *next;
 #line 218
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 218
-    struct ListLink *prev;
-#endif
+    void *prev;
 #line 219
 };
 struct ListLink;
@@ -342,23 +287,24 @@ typedef struct AttachmentEventTableView AttachmentEventTableView;
 
 struct NavigationBrainView;
 struct NavigationBrainView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 259
-    struct Shared_ActorView *player;
-#endif
+    void *player;
 #line 260
     s32 node;
     char pad8[4];
     s32 nextNode;
-    char pad10[0x210];
+    char pad10[0x3C - 0x10];
+    void *candidates[10], *target, *routeObject;
+    char pad6C[0x214 - 0x6C];
+    void *table, *behaviour;
+    s32 behaviourId;
     s32 state;
     char pad224[8];
     s32 goal;
     char pad230[0xC];
     s32 triggerLatch; /* 0x23C */
-    char pad240[0xBC];
+    char pad240[0x28C - 0x240];
+    void *preferred;
+    char pad290[0x2FC - 0x290];
     s32 postRouteInitReset;
     char pad300[0x14];
     s32 busy;
@@ -391,19 +337,9 @@ struct MatrixF {
 struct MenuWidget;
 struct MenuWidget {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sibling;
-#else
-#line 302
-    struct MenuWidget *sibling;
-#endif
+    void *sibling;
 #line 303
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr child;
-#else
-#line 303
-    struct MenuWidget *child;
-#endif
+    void *child;
 #line 304
     s16 resource;
     u16 kind;
@@ -416,28 +352,13 @@ struct MenuWidget {
     s16 height;
     char pad1C[0x2C - 0x1C];
     s32 value;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 315
-    struct MenuWidget *next;
-#endif
+    void *next;
 #line 316
     s32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    union { N64cGuestPtr text; s32 image; s32 word38; };
-#else
-#line 317
     union { void *text; s32 image; s32 word38; };
-#endif
 #line 318
     char pad3C[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cells;
-#else
-#line 319
     void *cells;
-#endif
 #line 320
     u8 cellWidth;
     u8 cellHeight;
@@ -470,26 +391,11 @@ struct ALVoice_s;
 struct AudioAllocatedPhysicalVoiceView;
 struct ALVoice_s {
     ListLink node;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pvoice;
-#else
-#line 351
-    struct AudioAllocatedPhysicalVoiceView *pvoice;
-#endif
-#line 352
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
+    void *pvoice;
 #line 352
     void *table;
-#endif
-#line 353
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr clientPrivate;
-#else
 #line 353
     void *clientPrivate;
-#endif
 #line 354
     s16 state;
     s16 priority;
@@ -518,12 +424,7 @@ struct FadedActorRenderView {
     u32 pad28[13];
     CQuatern rotation;
     char pad6C[0xB4 - 0x6C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animation;
-#else
-#line 381
     void *animation;
-#endif
 #line 382
     char padB8[0x140 - 0xB8];
     Shared_ParticleLighting lighting[2];
@@ -531,7 +432,7 @@ struct FadedActorRenderView {
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct ResourceSmpFlickerCreateFlickerWidget {
-    char pad[0x10];
+    char pad[3 * sizeof(void *) + 4];
     unsigned char value;
     char pad11[0x1B];
     signed int frame;
@@ -558,12 +459,7 @@ struct ControllerPortView;
 struct ControllerPortOwnerView;
 struct ControllerPortOwnerView {
     u8 pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 415
-    struct ControllerPortView *controller;
-#endif
+    void *controller;
 #line 416
 };
 
@@ -657,14 +553,8 @@ typedef union ObjectLinks4_3 ObjectLinks4_3;
 
 union ObjectLinks4_3;
 union ObjectLinks4_3 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr v0;
-    N64cGuestPtr v1;
-#else
-#line 486
-    void * v0;
-    char * v1;
-#endif
+    void *v0;
+    void *v1;
 #line 488
 };
 
@@ -707,29 +597,13 @@ struct Handler {
     s16 id;
     char pad6[6];
     union {
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr targeted;
-        N64cGuestPtr plain;
-#else
-#line 529
-        s32 (*targeted)(void *actor, struct Handler *entry, s32 target);
-        s32 (*plain)(void *actor, struct Handler *entry);
-#endif
+        void *targeted;
+        void *plain;
 #line 531
     } handleC;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle10;
-#else
-#line 554
-    s32 (*handle10)(void *actor, struct Handler *entry);
-#endif
+    void *handle10;
 #line 555
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle14;
-#else
-#line 555
-    s32 (*handle14)(void *actor, struct Handler *entry);
-#endif
+    void *handle14;
 #line 556
 };
 
@@ -751,26 +625,11 @@ typedef struct ALFilter_s14 ALFilter_s14;
 
 struct ALFilter_s14;
 struct ALFilter_s14 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 576
-    struct ALFilter_s14 *source;
-#endif
+    void *source;
 #line 577
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
-#line 577
-    ALCmdHandler handler;
-#endif
-#line 578
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr setParam;
-#else
+    void *handler;
 #line 578
     void *setParam;
-#endif
 #line 579
     s16 inp;
     s16 outp;
@@ -788,13 +647,8 @@ struct Key {
 struct Key;
 struct SmpButtonOwnerView;
 struct SmpButtonOwnerView {
-    char pad[0x38];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr selected;
-#else
-#line 596
-    struct Key *selected;
-#endif
+    char pad[__builtin_offsetof(struct Element, links[3])];
+    void *selected;
 #line 597
 };
 
@@ -827,12 +681,7 @@ struct Field_u16_14 {
 struct WidgetLabelTextView;
 struct WidgetLabelTextView {
     char pad0[0x38];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 628
-    void * text;
-#endif
+    void *text;
 #line 629
 };
 
@@ -903,12 +752,7 @@ struct PlayerSettingsOwnerView;
 struct PlayerOptions;
 struct PlayerSettingsOwnerView {
     char pad[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr settings;
-#else
-#line 698
-    struct PlayerOptions *settings; /* its name text comes first */
-#endif
+    void *settings;
 #line 699
 };
 
@@ -933,12 +777,7 @@ struct RecGobjinstSampleBoneTranslation {
 
 struct StateFrontendUpdateOptionsPageExit;
 struct StateFrontendUpdateOptionsPageExit {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr menu;
-#else
-#line 722
     void *menu;
-#endif
 #line 723
     char pad4[0x20 - 4];
     s32 value;
@@ -956,26 +795,11 @@ struct Node75;
 struct Node75 {
     u16 reservedHalf;
     u16 flags; /* +0x02: Scene_FindFloorPolygon, mask0x40 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 739
-    CVector3 *prev;
-#endif
+    void *prev;
 #line 740
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cur;
-#else
-#line 740
-    CVector3 *cur;
-#endif
+    void *cur;
 #line 741
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 741
-    CVector3 *next;
-#endif
+    void *next;
 #line 742
     u8 reserved10[0x10]; /* ROM advances terrain records by0x20 */
 };
@@ -1095,18 +919,10 @@ struct TeamInfo;
 
 struct ALHeap;
 struct ALHeap {
-#if __SIZEOF_POINTER__ > 4
-    u32 base;
-    u32 cur;
-    s32 len;
-    s32 count;
-#else
-#line 860
     u8 *base;
     u8 *cur;
     s32 len;
     s32 count;
-#endif
 #line 864
 };
 
@@ -1126,12 +942,7 @@ struct MenuStyle {
     s16 x; /* 0x02 */
     s16 y; /* 0x04 */
     char pad6[6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entries;
-#else
-#line 882
-    struct TextBoundsText *entries; /* 0x0C */
-#endif
+    void *entries;
 #line 883
     s32 count; /* 0x10 */
     char pad14[0x1C - 0x14];
@@ -1153,12 +964,7 @@ struct Holder;
 struct MusicPreviewOwnerView;
 struct Holder {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 903
-    struct MusicPreviewOwnerView *owner;
-#endif
+    void *owner;
 #line 904
 };
 
@@ -1168,18 +974,13 @@ typedef struct CallbackStateC_4 CallbackStateC_4;
 struct Field_void_4;
 struct Field_void_4 {
     char pad[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 912
-    void * value;
-#endif
+    void *value;
 #line 913
 };
 
 struct SequenceTicksPerQuarterView;
 struct SequenceTicksPerQuarterView {
-    char pad18[0x18];
+    char pad18[__builtin_offsetof(struct Element, rect[2])];
     s16 ticksPerQuarter;
 };
 
@@ -1230,12 +1031,7 @@ typedef struct Extra Extra;
 
 struct AudioSynthVoiceAllocatorView;
 struct AudioSynthVoiceAllocatorView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 968
     void *head;
-#endif
 #line 969
     ListLink pFreeList;
     ListLink pAllocList;
@@ -1316,12 +1112,7 @@ struct OwnerCMenuProfileUpdateProfileModeLabel;
 struct RecordCMenuProfileUpdateProfileModeLabel;
 struct OwnerCMenuProfileUpdateProfileModeLabel {
     char pad[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr record;
-#else
-#line 1048
-    struct RecordCMenuProfileUpdateProfileModeLabel *record;
-#endif
+    void *record;
 #line 1049
 };
 struct MenuCMenuProfileUpdateProfileModeLabel;
@@ -1330,7 +1121,7 @@ struct OwnerCMenuProfileUpdateProfileModeLabel;
 
 struct ChoiceMenuCellView;
 struct ChoiceMenuCellView {
-    char pad[0x16];
+    char pad[__builtin_offsetof(struct Element, rect[1])];
     s16 transitionTimer;
     s16 reservedHalf;
     s16 transitionDuration;
@@ -1339,33 +1130,18 @@ struct ChoiceMenuCellView {
 struct ChoiceMenuCellView;
 struct ObjMenuUpdateSixChoiceMenu;
 struct ObjMenuUpdateSixChoiceMenu {
-    char pad[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr transitionCell;
-#else
-#line 1066
-    struct ChoiceMenuCellView *transitionCell;
-#endif
+    char pad[__builtin_offsetof(struct Element, defaultFocus)];
+    void *transitionCell;
 #line 1067
 };
 struct ChoiceMenuCellView;
 struct ObjMenuUpdateSixChoiceMenu;
 struct ChoiceMenuState;
 struct ChoiceMenuState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slider;
-#else
-#line 1072
-    struct ObjMenuUpdateSixChoiceMenu *slider;
-#endif
+    void *slider;
 #line 1073
     s32 labelFlicker;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr transitionCell;
-#else
-#line 1074
-    struct ChoiceMenuCellView *transitionCell;
-#endif
+    void *transitionCell;
 #line 1075
     s32 transitionTimer;
     s32 nextScreen;
@@ -1401,45 +1177,20 @@ typedef struct __OSDir __OSDir;
 struct FrontendResourceScreenEntryView;
 struct FrontendResourceScreenEntryView {
     char pad0[0x8];
-#if __SIZEOF_POINTER__ > 4
     u32 reservedPointer;
-#else
-#line 1109
-    void * reservedPointer;
-#endif
 #line 1110
 };
 
 struct BufferPool;
 struct BufferPool {
     s16 count;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr primary;
-#else
-#line 1115
-    FrontendResourceScreenEntryView *primary;
-#endif
+    void *primary;
 #line 1116
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondary;
-#else
-#line 1116
-    FrontendResourceScreenEntryView *secondary;
-#endif
+    void *secondary;
 #line 1117
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr flags;
-#else
-#line 1117
-    u16 *flags;
-#endif
+    void *flags;
 #line 1118
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr refs;
-#else
-#line 1118
-    s16 *refs;
-#endif
+    void *refs;
 #line 1119
     s32 dirty;
 };
@@ -1449,12 +1200,7 @@ typedef struct NodeGskyActivateMessagePool NodeGskyActivateMessagePool;
 
 struct NodeGskyActivateMessagePool;
 struct NodeGskyActivateMessagePool {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 1127
-    struct NodeGskyActivateMessagePool *next;
-#endif
+    void *next;
 #line 1128
 };
 
@@ -1502,12 +1248,7 @@ struct __OSContRequesFormat {
 
 struct WeaponInfo;
 struct WeaponInfo {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 1174
-    void **resource;
-#endif
+    void *resource;
 #line 1175
     u16 model;
     char pad6[2];
@@ -1517,42 +1258,17 @@ struct WeaponInfo {
     char padE[0xA];
     f32 chargeRate; /* 0x18 */
     char pad1C[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr weaponClass;
-#else
-#line 1183
-    s16 *weaponClass;
-#endif
+    void *weaponClass;
 #line 1184
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr alternateClass;
-#else
-#line 1184
-    s16 *alternateClass;
-#endif
+    void *alternateClass;
 #line 1185
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr thirdClass;
-#else
-#line 1185
-    s16 *thirdClass;
-#endif
+    void *thirdClass;
 #line 1186
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr computerClasses[3];
-#else
-#line 1186
-    s16 *computerClasses[3];
-#endif
+    void *computerClasses[3];
 #line 1187
-    char pad38[0xC];
+    CVector3 handOffset;
     f32 scopeBounds[4]; /* 0x44 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animation;
-#else
-#line 1189
-    struct AiBehaviourTable *animation; /* 0x54 */
-#endif
+    void *animation;
 #line 1190
     s32 animationCount;
 };
@@ -1624,12 +1340,7 @@ struct PlayerFrontendCountOpenPlayerSlots {
 struct TextEntry;
 struct TextEntry {
     s32 id;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 1260
-    char **text;
-#endif
+    void *text;
 #line 1261
 };
 
@@ -1637,12 +1348,7 @@ struct TextEntry {
 struct Label;
 struct Label {
     char pad0[0x38];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 1267
-    char *text;
-#endif
+    void *text;
 #line 1268
 };
 
@@ -1741,12 +1447,7 @@ typedef struct EffectColorContribution EffectColorContribution;
 struct EntryPakCreateMenuFromParameters;
 struct Dialog;
 struct Dialog {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entries;
-#else
-#line 1365
-    struct EntryPakCreateMenuFromParameters *entries;
-#endif
+    void *entries;
 #line 1366
     s16 count;
     char pad6[0x1A];
@@ -1805,26 +1506,11 @@ typedef struct ALPlayer_s ALPlayer_s;
 
 struct ALPlayer_s;
 struct ALPlayer_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 1423
-    struct ALPlayer_s *next;
-#endif
-#line 1424
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr clientData;
-#else
+    void *next;
 #line 1424
     void *clientData;
-#endif
-#line 1425
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
 #line 1425
     void *handler;
-#endif
 #line 1426
     s32 callTime;
     s32 samplesLeft;
@@ -1842,20 +1528,10 @@ struct Queue {
 struct HashNode;
 struct HashNode {
     s32 key;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 1442
     void *value;
-#endif
 #line 1443
     s32 reservedWord1;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 1444
-    struct HashNode *next;
-#endif
+    void *next;
 #line 1445
 };
 
@@ -1878,13 +1554,8 @@ struct OSMesgQueue;
 
 struct MenuRules;
 struct MenuRules {
-    char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr message;
-#else
-#line 1467
-    void *message; /* osCreateMesgQueue single-message backing store */
-#endif
+    OSMesgQueue queue;
+    OSMesg message;
 #line 1468
     s32 locked;
 };
@@ -1934,7 +1605,7 @@ typedef struct ActorInstanceHeader ActorInstanceHeader;
 
 struct DamagePacketWords;
 struct DamagePacketWords {
-    s32 source;
+    void *source;
     char pad0[0x4 - 0x0 - sizeof(s32)];
     s32 damage;
     char pad4[0x8 - 0x4 - sizeof(s32)];
@@ -1942,7 +1613,7 @@ struct DamagePacketWords {
     char pad8[0xC - 0x8 - sizeof(s32)];
     s32 damageFlags;
     char padC[0x10 - 0xC - sizeof(s32)];
-    s32 shield;
+    void *shield;
 };
 
 struct UnitVtx;
@@ -1988,12 +1659,7 @@ extern int g_resourceLoadBusyPriority;
 struct NavigationActorWordBrainView;
 struct NavigationActorWordBrainView {
     char pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr brainWords;
-#else
-#line 1570
-    s32 * brainWords;
-#endif
+    void *brainWords;
 #line 1571
 };
 
@@ -2022,12 +1688,7 @@ struct World {
     s32 state;
     s32 resultFlagsF;
     char pad104[0x34];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr placedActors;
-#else
-#line 1598
     void *placedActors;
-#endif
 #line 1599
     signed int createdActorCount;
     signed int actorCapacity;
@@ -2043,12 +1704,7 @@ struct World {
     float spawnOffsetX;
     float spawnOffsetY;
     float spawnOffsetZ;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list[16];
-#else
-#line 1613
-    struct SceneDefinitionActorView *list[16];
-#endif
+    void *list[16];
 #line 1614
     signed int count;
 };
@@ -2058,12 +1714,7 @@ typedef struct World World;
 struct Field;
 struct Field {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 1622
-    char **text;
-#endif
+    void *text;
 #line 1623
     char pad18[0x4];
     signed int value;
@@ -2074,12 +1725,7 @@ struct PlayerBodyPositionYawView {
     char pad0[0x8];
     CVector3 position;
     char pad14[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 1632
-    struct Model *model; /* +0x18: actor definition */
-#endif
+    void *model;
 #line 1633
     char pad1C[0x1C];
     u32 flags; /* +0x38 */
@@ -2113,12 +1759,7 @@ struct MenuPromptKindView;
 struct TargetPakSelectPromptKindEight;
 struct MenuPromptKindView {
     char pad[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 1665
-    struct TargetPakSelectPromptKindEight *target;
-#endif
+    void *target;
 #line 1666
 };
 
@@ -2143,12 +1784,7 @@ typedef struct Vec3Words Vec3Words;
 
 struct StateMenuCancelSixChoiceMenu;
 struct StateMenuCancelSixChoiceMenu {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr first;
-#else
-#line 1689
     void *first;
-#endif
 #line 1690
     char pad4[0x10 - 4];
     s32 value;
@@ -2176,15 +1812,8 @@ typedef struct Shield Shield;
 
 struct SmpControlItemView;
 struct SmpControlItemView {
-    s32 pad0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 1717
-    struct SmpControlItemView *next;
-#endif
-#line 1718
-    char pad8[0xE - 8];
+    void *parent, *next, *child;
+    s16 id;
     u16 kind;
     u8 alpha;
 };
@@ -2247,26 +1876,11 @@ typedef struct ControllerAxesView ControllerAxesView;
 
 struct AudioVoiceChannelFilterView;
 struct AudioVoiceChannelFilterView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 1781
-    struct AudioVoiceChannelFilterView *source;
-#endif
-#line 1782
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
+    void *source;
 #line 1782
     void *handler;
-#endif
 #line 1783
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr setParam;
-#else
-#line 1783
-    ALSetParam setParam;
-#endif
+    void *setParam;
 #line 1784
 };
 
@@ -2279,19 +1893,9 @@ struct AudioVoiceChannelFilterView;
 struct AudioAllocatedPhysicalVoiceView;
 struct AudioAllocatedPhysicalVoiceView {
     ListLink node;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vvoice;
-#else
-#line 1795
-    struct ALVoice_s *vvoice;
-#endif
+    void *vvoice;
 #line 1796
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr channelKnob;
-#else
-#line 1796
-    struct AudioVoiceChannelFilterView *channelKnob;
-#endif
+    void *channelKnob;
 #line 1797
     char pad10[0xD8 - 0x10];
     s32 offset;
@@ -2301,12 +1905,7 @@ struct AudioAllocatedPhysicalVoiceView {
 struct PakActionLabelView;
 struct PakActionLabelView {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 1805
-    char *text;
-#endif
+    void *text;
 #line 1806
 };
 
@@ -2332,12 +1931,7 @@ struct Image;
 struct ImageHeader;
 struct Image {
     char pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 1830
-    struct ImageHeader *header;
-#endif
+    void *header;
 #line 1831
     s32 primaryData;
     s32 secondaryData;
@@ -2365,12 +1959,7 @@ struct ObjalAuxBusParam {
     char pad14[0x14];
     s32 count;
     char pad18[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 1857
-    s32 *base;
-#endif
+    void *base;
 #line 1858
 };
 
@@ -2390,12 +1979,7 @@ struct CachedPlayerModelView {
     char padD0[0x100 - 0xD0 - sizeof(s32)];
     s32 renderFlags;
     char pad100[0x1D8 - 0x100 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 1876
-    void * player;
-#endif
+    void *player;
 #line 1877
 };
 
@@ -2415,22 +1999,12 @@ typedef struct PreviewRotationView PreviewRotationView;
 
 struct Work56EC8;
 struct Work56EC8 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 1895
     void *owner;
-#endif
 #line 1896
     s16 id;
     char pad6[2];
     char payload[64];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 1899
     void *base;
-#endif
 #line 1900
     s32 offset;
 };
@@ -2456,12 +2030,7 @@ struct MenuTextOwnerView {
 struct ResourceHandleLinkView;
 struct ResourceHandleLinkView {
     char pad0[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resourceHandle;
-#else
-#line 1924
-    void * resourceHandle;
-#endif
+    void *resourceHandle;
 #line 1925
 };
 
@@ -2478,12 +2047,7 @@ struct MenuOptionLabelView {
     char a[8];
     s32 flags;
     char b[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 1940
-    char *label;
-#endif
+    void *label;
 #line 1941
 };
 
@@ -2544,12 +2108,7 @@ typedef struct Request Request;
 
 struct ListPreviousLinkView;
 struct ListPreviousLinkView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr previous;
-#else
-#line 2000
-    void * previous;
-#endif
+    void *previous;
 #line 2001
 };
 struct ALEndEvent {
@@ -2568,39 +2127,19 @@ struct ALTempoEvent {
     u8 byte3;
 };
 struct ALNoteEvent {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr voice;
-#else
-#line 2018
-    struct ALVoice_s *voice;
-#endif
+    void *voice;
 #line 2019
 };
 struct ALVolumeEvent {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr voice;
-#else
-#line 2021
-    struct ALVoice_s *voice;
-#endif
+    void *voice;
 #line 2022
     s32 delta;
     u8 vol;
 };
 struct ALOscEvent {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vs;
-#else
-#line 2026
-    struct ALVoiceState *vs;
-#endif
-#line 2027
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr oscState;
-#else
+    void *vs;
 #line 2027
     void *oscState;
-#endif
 #line 2028
     u8 chan;
 };
@@ -2631,12 +2170,7 @@ typedef struct DamagePacketWords DamagePacketWords;
 struct ActorKindDefinitionPointerView;
 struct ActorKindDefinitionPointerView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 2057
-    s32 * definition;
-#endif
+    void *definition;
 #line 2058
 };
 
@@ -2657,34 +2191,14 @@ typedef struct MenuOptionLabelView MenuOptionLabelView;
 
 struct BoneRotationTrackView;
 struct BoneRotationTrackView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr boneIndexPairs;
-#else
-#line 2077
-    char * boneIndexPairs;
-#endif
+    void *boneIndexPairs;
 #line 2078
     /* The two adjacent pointers are prepared together for the native sampler. */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr initialOrientations;
-#else
-#line 2079
-    char * initialOrientations;
-#endif
+    void *initialOrientations;
 #line 2080
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr translationFrames;
-#else
-#line 2080
-    void * translationFrames;
-#endif
+    void *translationFrames;
 #line 2081
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rotationFrames;
-#else
-#line 2081
-    void * rotationFrames;
-#endif
+    void *rotationFrames;
 #line 2082
     /* The sample indices follow the four host pointers. */
     s32 rotationFirst;
@@ -2712,12 +2226,7 @@ struct CollisionInfo {
 struct MenuLabelPointerView;
 struct MenuLabelPointerView {
     char pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 2108
-    void * label;
-#endif
+    void *label;
 #line 2109
 };
 
@@ -2733,12 +2242,7 @@ typedef struct NavigationActorWordBrainView NavigationActorWordBrainView;
 struct SmpOverlaySlotsView;
 struct SmpOverlaySlotsView {
     char pad[0x4C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr values[1];
-#else
-#line 2123
-    struct WidgetNode *values[1];
-#endif
+    void *values[1];
 #line 2124
 };
 
@@ -2810,12 +2314,7 @@ struct List {
 struct ParticleRibbonStorageView;
 struct ParticleRibbonStorageView {
     char pad0[0x7528];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ribbonStorage;
-#else
-#line 2194
-    void * ribbonStorage;
-#endif
+    void *ribbonStorage;
 #line 2195
 };
 
@@ -2898,12 +2397,7 @@ struct Draw {
     s32 drawModel;
     s32 updateAnimation;
     s32 allocationMode; /* 0x08: resource allocation request */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 2276
-    void **model;
-#endif
+    void *model;
 #line 2277
     char reserved10[0x10];
     IntrusiveList recycled; /* 0x20 */
@@ -2927,12 +2421,7 @@ struct SynthOutputRateView {
 struct TextEntryBufferView;
 struct TextEntryBufferView {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr textBuffer;
-#else
-#line 2299
-    u8 **textBuffer;
-#endif
+    void *textBuffer;
 #line 2300
 };
 
@@ -2947,19 +2436,9 @@ struct TrackRequestIds {
 struct WorldSceneDispatchEnabledEntityTrigger;
 struct WorldSceneDispatchEnabledEntityTrigger {
     u8 padding000[0x80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr levels;
-#else
-#line 2313
-    void *levels; /* 0x80 */
-#endif
+    void *levels;
 #line 2314
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondaryLevels;
-#else
-#line 2314
-    void *secondaryLevels; /* 0x84 */
-#endif
+    void *secondaryLevels;
 #line 2315
     u8 padding088[0x1B384];
     s32 level; /* 0x1B40C */
@@ -2971,7 +2450,7 @@ typedef struct Field_void_80 Field_void_80;
 
 struct CacheResourceNode;
 struct CacheResourceNode {
-    s32 data;
+    void *data;
     s32 reservedWord;
     s32 references;
     u32 flags;
@@ -3073,15 +2552,8 @@ struct Query {
 struct SmpControlItemView;
 struct SmpControlItemListView;
 struct SmpControlItemListView {
-    char pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr items;
-#else
-#line 2428
-    struct SmpControlItemView *items;
-#endif
-#line 2429
-    char padC[0x54 - 0xC];
+    void *parent, *next, *items;
+    char padC[__builtin_offsetof(struct Element, defaultFocus) + 16 - 3 * sizeof(void *)];
     s32 state;
 };
 
@@ -3120,12 +2592,7 @@ struct BarrelTrackActorView {
 struct CallbackStateC_4;
 struct CallbackStateC_4 {
     char pad0[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 2468
-    void (*callback)(void *, s32, void *);
-#endif
+    void *callback;
 #line 2469
 };
 
@@ -3203,25 +2670,15 @@ typedef struct CROMEventEntry_t CROMEventEntry;
 struct AnimationResourceHandleView;
 struct AnimationResourceHandleView {
     char pad0[0x10];
-    s32 resourceHandle;
+    void *resourceHandle;
 };
 
 struct NumericWidgetChildView;
 struct NumericWidgetChildView {
     char pad0[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr firstChild;
-#else
-#line 2551
-    void * firstChild;
-#endif
+    void *firstChild;
 #line 2552
-#if __SIZEOF_POINTER__ > 4
-    char pad8[0x12 - 0x8 - sizeof(N64cGuestPtr)];
-#else
-#line 2552
-    char pad8[0x12 - 0x8 - sizeof(void*)];
-#endif
+    char pad8[0x12 - 0x8 - sizeof(void *)];
 #line 2553
     u16 flags;
 };
@@ -3281,11 +2738,7 @@ struct PlayerRecord {
 
 struct MenuCreationOwnerView;
 typedef struct MenuCreationOwnerView MenuCreationOwnerView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ITEMRECAT20V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ITEMRECAT20V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

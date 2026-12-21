@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_COLORENTRY_H
 #define COMMON_COLORENTRY_H
@@ -57,12 +57,7 @@ struct SceneActorMatchRecord;
 struct SceneActorMatchDescriptor;
 struct SceneActorMatchRecord {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kindDescriptor;
-#else
-#line 58
-    struct SceneActorMatchDescriptor *kindDescriptor;
-#endif
+    void *kindDescriptor;
 #line 59
     char pad1C[0xC8];
     u16 modelId;
@@ -127,11 +122,7 @@ typedef struct AnimationPoseFrame {
     u8 poseData[0x38 - sizeof(CVector3)];
 } AnimationPoseFrame;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_COLORENTRY_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_COLORENTRY_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

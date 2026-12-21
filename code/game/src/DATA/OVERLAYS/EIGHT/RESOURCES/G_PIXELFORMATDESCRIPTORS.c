@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "DATA/GFXDATA/EVENT_HANDLER_CODE_TARGETS.H"
 #include "include_asm.h"
 #include "COMMON/FORMAT.H"
@@ -5,20 +6,12 @@
 
 /* 800E2AD0.CPP */
 #if defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_EventHandlersPointerWords1, 4, 72)
-".long 0x00000005,0x00007530,g_eventHandlerCodeTargetId5,0x00000006,0x00007530,g_eventHandlerCodeTargetId6,0x00000007,0x00007530\n"
-".long g_eventHandlerCodeTargetId7,0x00000008,0x00007530,g_eventHandlerCodeTargetId8,0x00000E03,0x00007530,g_eventHandlerCodeTargetIdE03,0x00000000\n"
-".long 0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 8
-unsigned int g_EventHandlersPointerWords1[18] = {
-    0x00000005, 0x00007530, (unsigned int)g_eventHandlerCodeTargetId5, 0x00000006, 0x00007530, (unsigned int)g_eventHandlerCodeTargetId6, 0x00000007, 0x00007530,
-    (unsigned int)g_eventHandlerCodeTargetId7, 0x00000008, 0x00007530, (unsigned int)g_eventHandlerCodeTargetId8, 0x00000E03, 0x00007530, (unsigned int)g_eventHandlerCodeTargetIdE03, 0x00000000,
+uintptr_t g_EventHandlersPointerWords1[18] = {
+    0x00000005, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId5, 0x00000006, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId6, 0x00000007, 0x00007530,
+    (uintptr_t)g_eventHandlerCodeTargetId7, 0x00000008, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId8, 0x00000E03, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetIdE03, 0x00000000,
     0x00000000, 0x00000000,
 };
-#endif
 #line 13
 #endif
 
@@ -80,15 +73,9 @@ char s_GPixelformatdescriptorsALBOWTText[16] =
 /* 800E3270.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E2AD0_unclaimed_E3718_unclaimed_E3E70 */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_GPixelformatdescriptorsPointerWords1, 4, 16)
-".long g_pixelFormatPointerWordsCodeTarget,0x00000000,0x00000089,0x0000008A\n"
-N64C_ASM_DATA_END);
-#else
 #line 73
-unsigned int g_GPixelformatdescriptorsPointerWords1[4] = {
-    (unsigned int)g_pixelFormatPointerWordsCodeTarget, 0x00000000, 0x00000089, 0x0000008A,
+uintptr_t g_GPixelformatdescriptorsPointerWords1[4] = {
+    (uintptr_t)g_pixelFormatPointerWordsCodeTarget, 0x00000000, 0x00000089, 0x0000008A,
 };
-#endif
 #line 76
 #endif

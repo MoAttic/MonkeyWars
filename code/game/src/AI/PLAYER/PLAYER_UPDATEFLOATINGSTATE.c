@@ -25,7 +25,7 @@ extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateFloatingStat
 
 extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, BodyPlayerUpdateFloatingState *, Tuning *);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 /* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
 static CVector3 soundPositionFromWords(const s32 *words) {
     CVector3 position;
@@ -44,9 +44,9 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
         player->views5E8.view650_18.mode = 12;
     }
     Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters);
-    player->views5E8.view730_79.sway[0] = 2.0f * Gu_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.017453294f;
-    player->views5E8.view730_79.sway[1] = 2.0f * Gu_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.017453294f;
-    player->views5E8.view730_79.sway[2] = 2.0f * Gu_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.017453294f;
+    player->views5E8.view730_79.sway[0] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.017453294f;
+    player->views5E8.view730_79.sway[1] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.017453294f;
+    player->views5E8.view730_79.sway[2] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
     if (!(body->flags & 0x1000) && 2.0f < player->views5E8.view658_24.swimTime) {
         TeamSelect_EmptyWeaponWheelHook();

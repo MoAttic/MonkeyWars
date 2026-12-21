@@ -61,12 +61,7 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
 
     target = 0;
     if (actor != 0 && *(u8 *)actor == 1) {
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(((LevelActor *)(actor))->lockOn, char *);
-#else
-#line 61
-        target = ((LevelActor *)(actor))->lockOn;
-#endif
+        target = ((char *)(((LevelActor *)(actor))->lockOn));
 #line 62
         aim = Gobjinst_BuildActorAimQuaternion(actor);
         MatrixFromQuaternion(&aim, matrix);
@@ -98,12 +93,12 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
     Graphu64_CrossVectors(&axis, &forward, &dir);
     Graphu64_NormalizeVec3(&axis);
     angle = Graphu64_ArcCos(forward.x * dir.x + forward.y * dir.y + forward.z * dir.z) * 0.5f;
-    scale = Gu_Sinf(angle);
+    scale = R_Sinf(angle);
     turn.x = axis.x * scale;
     turn.y = axis.y * scale;
     turn.z = axis.z * scale;
     g_turretAimSine = scale;
-    turn.w = Math_Cosf(angle);
+    turn.w = R_Cosf(angle);
     if (actor != 0 && *(u8 *)actor == 1) {
         MultiplyQuaternions(&result, &aim, &turn);
     } else {
@@ -112,7 +107,7 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
     return result;
 }
 
-CQuatern Gobjinst_BuildActorDirectionTilt(ActorDirectionTiltInput *input) {
+CQuatern Gobjinst_BuildActorDirectionTilt(LevelActor *input) {
     CVector3 source;
     CVector3 up;
     CVector3 axis;
@@ -121,7 +116,7 @@ CQuatern Gobjinst_BuildActorDirectionTilt(ActorDirectionTiltInput *input) {
     f32 scale;
     int state;
 
-    state = input->state;
+    state = input->kind;
     if (state == 0) {
         goto default_source;
     }
@@ -137,7 +132,7 @@ default_source:
     source.z = 0.0f;
     goto source_ready;
 input_source:
-    source = input->direction;
+    source = input->floorDirection;
 source_ready:
 
     up.x = 0.0f;
@@ -150,12 +145,12 @@ source_ready:
                           (up.y * source.y) +
                           (up.z * source.z));
     angle *= g_actorBoneAimAngleScale;
-    scale = Gu_Sinf(angle);
+    scale = R_Sinf(angle);
     result.x = axis.x * scale;
     result.y = axis.y * scale;
     result.z = axis.z * scale;
     g_turretAimSine = scale;
-    result.w = Math_Cosf(angle);
+    result.w = R_Cosf(angle);
 
     return result;
 }

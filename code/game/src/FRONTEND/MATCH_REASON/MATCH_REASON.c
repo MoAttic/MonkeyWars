@@ -25,12 +25,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "FRONTEND/MENUIMAGE.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResultBadgeScreen;
-#else
-#line 25
-extern MatchScoreScreen *g_matchResultBadgeScreen;
-#endif
+extern void *g_matchResultBadgeScreen;
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, Shared_Rec3 [8])
 extern void Widget_SetWidgetFlag08(void *, s32);
@@ -62,7 +57,7 @@ extern void Stage_StartConfiguredMatch(void);
    rule set 1), or otherwise whether the last-player-standing check reached its end. */
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MatchResultsGameSettingsView)
 
 
@@ -265,12 +260,7 @@ void Frontend_AwardResultAchievements(void)
   {
     s32 val;
     absentPlayer = -1;
-#if __SIZEOF_POINTER__ > 4
-    obj = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *);
-#else
-#line 252
-    obj = g_matchResultBadgeScreen;
-#endif
+    obj = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
     recs = g_playerSettings;
     val = obj->players[i];
     if (val == absentPlayer)
@@ -294,12 +284,7 @@ void Frontend_AwardResultMilestones(void) {
     Shared_Rec3 *record;
 
     for (i = 0; i < 8; i += 1) {
-#if __SIZEOF_POINTER__ > 4
-        id = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->players[i];
-#else
-#line 276
-        id = g_matchResultBadgeScreen->players[i];
-#endif
+        id = ((MatchScoreScreen *)(g_matchResultBadgeScreen))->players[i];
         if (id == -1) {
             continue;
         }
@@ -307,29 +292,14 @@ void Frontend_AwardResultMilestones(void) {
         if (record->flag != 0) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->selection = Achieve_AwardMilestoneCompletion(id);
-#else
-#line 284
-        g_matchResultBadgeScreen->selection = Achieve_AwardMilestoneCompletion(id);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Achieve_AwardAllMilestoneAchievement(id, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->icons[id]);
-#else
-#line 285
-        Achieve_AwardAllMilestoneAchievement(id, g_matchResultBadgeScreen->icons[id]);
-#endif
+        ((MatchScoreScreen *)(g_matchResultBadgeScreen))->selection = Achieve_AwardMilestoneCompletion(id);
+        Achieve_AwardAllMilestoneAchievement(id, ((MatchScoreScreen *)(g_matchResultBadgeScreen))->icons[id]);
         Achieve_UpdateUnlockTiers(id);
     }
 }
 
 void Frontend_DrawResultSelectionPreview(void) {
-#if __SIZEOF_POINTER__ > 4
-    MatchScoreScreen *state = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *);
-#else
-#line 291
-    MatchScoreScreen *state = g_matchResultBadgeScreen;
-#endif
+    MatchScoreScreen *state = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
     f32 *level;
 
     if (state->selection != -1 && state->dirty != 0) {
@@ -354,12 +324,7 @@ void Frontend_ShowResultRankBadge(s32 player, s32 kind, unsigned short group) {
     s32 id;
     s32 frame;
     record = &g_playerSettings[player];
-#if __SIZEOF_POINTER__ > 4
-    parent = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->window, void *), group);
-#else
-#line 316
-    parent = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, group);
-#endif
+    parent = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->window)), group);
 #line 317
     switch (kind) {
     case 0:
@@ -433,12 +398,7 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
     s32 badgeIndex;
     s32 playerIndex;
 
-#if __SIZEOF_POINTER__ > 4
-    root = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->window, void *), screenAddress & 0xFFFF);
-#else
-#line 389
-    root = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, screenAddress & 0xFFFF);
-#endif
+    root = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->window)), screenAddress & 0xFFFF);
 #line 390
     playerIndex = 0;
     do {
@@ -457,18 +417,8 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
 s32 Frontend_DestroyMatchResults(void) {
     CL_QuickMatch_StopNextGameCountdown();
     UI_Options_ReleaseQuickmatchResults();
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
-#else
-#line 405
-    Cache_FreeMemory(g_matchResultBadgeScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_matchResultBadgeScreen, 0);
-#else
-#line 406
-    g_matchResultBadgeScreen = 0;
-#endif
+    Cache_FreeMemory(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
+    ((g_matchResultBadgeScreen) = (0));
     return 0;
 }
 
@@ -499,45 +449,15 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    state = Frontend_GetMenuImageState(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
-#else
-#line 418
-    state = Frontend_GetMenuImageState(g_matchResultBadgeScreen);
-#endif
+    state = Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
     if (state == event) {
-#if __SIZEOF_POINTER__ > 4
-        Frontend_DrawMenuImage(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
-#else
-#line 420
-        Frontend_DrawMenuImage(g_matchResultBadgeScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_AdvanceMenuImageTransition(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
-#else
-#line 421
-        Frontend_AdvanceMenuImageTransition(g_matchResultBadgeScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)) != 2) {
-#else
-#line 422
-        if (Frontend_GetMenuImageState(g_matchResultBadgeScreen) != 2) {
-#endif
+        Frontend_DrawMenuImage(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
+        Frontend_AdvanceMenuImageTransition(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
+        if (Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen))) != 2) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->active != 0) {
-#else
-#line 425
-        if (g_matchResultBadgeScreen->active != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->active != state) {
-#else
-#line 426
-            if (g_matchResultBadgeScreen->active != state) {
-#endif
+        if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->active != 0) {
+            if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->active != state) {
                 return 0;
             }
             Frontend_RequestScreenMode(0);
@@ -577,35 +497,15 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
     return 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
 s32 Frontend_HandleResultsConfirmation(void *context) {
-#else
-#line 543
-s32 Frontend_HandleResultsConfirmation(s32 context) {
-#endif
     s32 *choice;
     s32 taken;
     s32 message;
 
     if (g_selectionMessageStage <= 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->phase == 0) {
-#else
-#line 467
-        if (g_matchResultBadgeScreen->phase == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->phase = 1;
-#else
-#line 468
-            g_matchResultBadgeScreen->phase = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
+        if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->phase == 0) {
+            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->phase = 1;
             if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(context, CONFIRM_MESSAGE)) == 0) {
-#else
-#line 469
-            if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(GUEST_PTR(context, void *), CONFIRM_MESSAGE)) == 0) {
-#endif
 #line 470
                 message = CONFIRM_MESSAGE;
             } else {
@@ -619,36 +519,16 @@ s32 Frontend_HandleResultsConfirmation(s32 context) {
         if (taken == 1) {
             choice[0] = 0;
             if (choice[-1] != -1) {
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08(GUEST_PTR(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->buttonAddress, void *), 0);
-#else
-#line 482
-                Widget_SetWidgetFlag08(GUEST_PTR(g_matchResultBadgeScreen->buttonAddress, void *), 0);
-#endif
+                Widget_SetWidgetFlag08(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->buttonAddress)), 0);
 #line 483
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->dirty = 0;
-#else
-#line 483
-                g_matchResultBadgeScreen->dirty = 0;
-#endif
+                ((MatchScoreScreen *)(g_matchResultBadgeScreen))->dirty = 0;
                 MarkMenuEventHandled();
                 SmXlate_SwitchScreen(choice[-1]);
                 return 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_PTR(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->buttonAddress, void *), 1);
-#else
-#line 488
-            Widget_SetWidgetFlag08(GUEST_PTR(g_matchResultBadgeScreen->buttonAddress, void *), 1);
-#endif
+            Widget_SetWidgetFlag08(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->buttonAddress)), 1);
 #line 489
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->dirty = taken;
-#else
-#line 489
-            g_matchResultBadgeScreen->dirty = taken;
-#endif
+            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->dirty = taken;
         }
     }
     return 0;

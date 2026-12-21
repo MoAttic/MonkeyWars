@@ -33,7 +33,7 @@ void ENG_GetClipBounds(s32 *leftOut, s32 *topOut, s32 *rightOut, s32 *bottomOut)
     *bottomOut = g_numericWidgetClipBottom;
 }
 
-f64 ENG_GetTimeSeconds(void) {
+f64 Frontend_GetTimeSeconds(void) {
     return
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 Gfx_GetConvertedCounterRatio
@@ -65,7 +65,7 @@ void ENG_AdvanceFrameCounter(void) {
 }
 
 void ENG_RegisterNumericWidgetClass(void) {
-    SmSmngr_RegisterElementHandlers(2917, ENG_DispatchNumericWidgetEvent_Address, ENG_DrawNumericWidgetChildren_Address, 3);
+    SmSmngr_RegisterElementHandlers(2917, ENG_DispatchNumericWidgetEvent, ENG_DrawNumericWidgetChildren, 3);
 }
 
 /* ROM-grounded data: rodata/writable/800D2C18 */

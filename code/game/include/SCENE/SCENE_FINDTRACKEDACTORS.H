@@ -6,7 +6,7 @@
 #include "ENGINE/SCENE_SETLEVELACTORSTATEBIT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern void Scene_ReleaseCachedGeometry(void *);
-extern void Scene_CollectVisibleEffects(s32);
+extern void Scene_CollectVisibleEffects(void *world);
 extern void Scene_ClearTransparentInstanceCount(void *object);
 extern void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *);
 extern s32 Scene_GetLevelActorIndex(void *container, void *);
@@ -19,7 +19,7 @@ extern s32 Scene_TestSecondaryLevelBit(void *, s32 index, s32);
 extern s32 Scene_TestActorBitForLevel(Field_void_80 *, s32 index, s32);
 extern s32 Scene_TestRecordBitForLevel(Field_void_80 *, s32 index, s32);
 extern s32 Scene_TestTriggerBitForLevel(Field_void_80 *, s32 index, s32);
-extern s32 Scene_GetTriggerCounterAddress(Shared_World *world, s32);
+extern u8 *Scene_GetTriggerCounterAddress(Shared_World *world, s32);
 extern void Scene_SwapDistanceSortEntries(void *, void *);
 extern s32 Scene_CompareDistanceAscending(WorldSortEntry *, WorldSortEntry *);
 extern s32 Scene_CompareDistanceDescending(void *, void *);

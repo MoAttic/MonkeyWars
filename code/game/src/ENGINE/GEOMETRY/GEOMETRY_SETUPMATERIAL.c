@@ -6,7 +6,7 @@
 #include "RENDER/RANGENODE.H"
 #include "TYPES.H"
 #include "RENDER/NATIVE_MODEL.H"
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 void Geometry_SetCombineMode(u32 mode) {
     if (mode > 41)
         abort();
@@ -158,7 +158,7 @@ void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
     R_CaptureMaterialScale(0x8000u, 0x8000u);
     R_CaptureMaterialZbuffer(0);
     R_CaptureViewModelview(matrix);
-    SubmitParticleQuad(GUEST_GET(g_displayListCursor, const void *), g_particleQuadVertices);
+    SubmitParticleQuad(((const void *)(g_displayListCursor)), g_particleQuadVertices);
     R_CaptureMaterialZbuffer(1);
     g_geometryPreviousCombineMode = -1;
     g_geometryPreviousModePreset = -1;
@@ -183,7 +183,6 @@ struct GeometryMaterialRecord {
 };
 extern u32 g_gameLoopFrameCount;
 void *Textload_RequestTextureVariation(s32 *, s32);
-void Textload_ReadTextureAnimationInfo(void *, struct Shared_AnimInfo *);
 void Geometry_SetCombineMode(u32);
 s32 Geometry_SetModePreset(s32);
 void Cache_UnlockResource(void *, void *);
@@ -221,7 +220,7 @@ s32 Geometry_SetupMaterial(struct GeometryMaterialRecord *mat, s32 pass) {
                     b = 0;
                     break;
                 }
-                idx = (u8)(g_gameLoopFrameCount / GUEST_GET(info.frame, struct Shared_AnimFrame *)->frameDuration);
+                idx = (u8)(g_gameLoopFrameCount / ((struct Shared_AnimFrame *)(info.frame))->frameDuration);
                 if (mat->cachedTextureIndex != idx) {
 a = Graphu64_NextRandom() % info.count;
  if (info.variationCount != 0) { b = a; if (b >= info.variationCount) { b = 0; } } else { b = 0; }
@@ -232,7 +231,7 @@ a = Graphu64_NextRandom() % info.count;
                 }
                 break;
             case -1:
-                idx = g_gameLoopFrameCount / GUEST_GET(info.frame, struct Shared_AnimFrame *)->frameDuration;
+                idx = g_gameLoopFrameCount / ((struct Shared_AnimFrame *)(info.frame))->frameDuration;
                 a = idx % info.count;
                 b = (info.variationCount == 0) ? 0 : idx % info.variationCount;
                 break;
@@ -246,8 +245,8 @@ a = Graphu64_NextRandom() % info.count;
                 break;
         }
         if (flags & 0x10) {
-            maskS = 1 << (GUEST_GET(info.frame, struct Shared_AnimFrame *)->shiftS + 6);
-            maskT = 1 << (GUEST_GET(info.frame, struct Shared_AnimFrame *)->shiftT + 6);
+            maskS = 1 << (((struct Shared_AnimFrame *)(info.frame))->shiftS + 6);
+            maskT = 1 << (((struct Shared_AnimFrame *)(info.frame))->shiftT + 6);
         } else {
             maskS = mat->textureMaskS;
             maskT = mat->textureMaskT;
@@ -293,7 +292,7 @@ a = Graphu64_NextRandom() % info.count;
             Cache_UnlockResource(0, node);
         } else if (flags & 2) {
             if (flags & 0x2000) {
-                switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->materialCombineKind) {
+                switch (((struct Shared_AnimFrame *)(info.frame))->materialCombineKind) {
                     case 4:
                     case 5:
                         { R_CaptureMaterialEnv(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
@@ -333,7 +332,7 @@ a = Graphu64_NextRandom() % info.count;
             Cache_UnlockResource(0, node);
         } else {
             if (flags & 0x2000) {
-                switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->materialCombineKind) {
+                switch (((struct Shared_AnimFrame *)(info.frame))->materialCombineKind) {
                     case 4:
                         { R_CaptureMaterialEnv(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
                         Geometry_SetCombineMode(37);
@@ -462,10 +461,6 @@ a = Graphu64_NextRandom() % info.count;
     }
     return 1;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_GEOMETRY_GEOMETRY_SETUPMATERIAL_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_GEOMETRY_GEOMETRY_SETUPMATERIAL_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_CHANNEL_H
 #define COMMON_CHANNEL_H
@@ -137,42 +137,40 @@ extern void Gsky_ViewportUpdateNoOp(void);
 
 
 /* Allocation buffer used by message storage constructors. */
+#include "COMMON/GAMEPLAY_CAMERA.H"
 typedef struct MessageBuffer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr allocation;
-#else
-#line 139
-    s32 *allocation;
-#endif
+    void *allocation;
 #line 140
-    s32 first;
+    void *first;
     s32 count;
 } MessageBuffer;
 
 /* On-screen message recycling and distribution share these list owners. */
+typedef struct CameraPoolEntry {
+    void *prev, *next;
+    s32 a, b, c;
+    f32 value;
+    IntrusiveList lists[3];
+} CameraPoolEntry;
+
 struct ScreenMessageOwner {
-    s32 allocation; /* 0x00 */
-    s32 allocationSize; /* 0x04 */
-    s32 count; /* 0x08 */
-    u8 padding00C[0x40 - 0xC];
-    u8 rendering; /* 0x40 */
-    u8 padding041[0xF18 - 0x41];
-    MessageBuffer storage; /* 0xF18 */
-    IntrusiveList activeMessages; /* 0xF24 */
-    u8 paddingF38[0x1200 - 0xF38];
-    s32 state; /* 0x1200 */
-    s32 reservedWord; /* the owner initialized by Pools_ResetPlayers_Channel is0x1208 */
+    void **allocation;
+    GameplayCamera *actors;
+    s32 count;
+    IntrusiveList active, available;
+    s32 word34, word38, word3C;
+    GameplayCamera rendering;
+    MessageBuffer storage;
+    IntrusiveList activeMessages;
+    CameraPoolEntry entries[8];
+    IntrusiveList entryList, spareList;
+    s32 state, reservedWord;
 };
 struct ScreenMessagePool {
     u8 padding000[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 160
-    struct ScreenMessagePool *next; /* 0x04, g_gameplayCameraList_Channel chain */
-#endif
+    void *next;
 #line 161
-    u8 padding008[0xE38];
+    u8 padding008[__builtin_offsetof(GameplayCamera, objects) - 2 * sizeof(void *)];
     IntrusiveList freeMessages; /* 0xE40 */
 };
 
@@ -180,11 +178,7 @@ struct CCameraText_t;
 extern CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool, u8 *text);
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CHANNEL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CHANNEL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

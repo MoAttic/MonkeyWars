@@ -11,14 +11,14 @@
 
 /* 8025E280.CPP */
 extern void Audio_SetVoiceMixValue(GameAudioContext *context, int mixValue);
-extern void Audio_SetListenerCamera(GameAudioContext *object, int value);
+extern void Audio_SetListenerCamera(GameAudioContext *object, void *value);
 extern void Audio_SetMusicGainScalingEnabled(GameAudioContext *object, int value);
-extern void Audio_FadeOutContextMusic(int contextAddress);
+extern void Audio_FadeOutContextMusic(GameAudioContext *contextAddress);
 extern void Audio_SetPeriodicSoundEnabled(char *object, int value);
-extern void Audio_StopContextMusic(int contextAddress);
-extern void Audio_EnableContextMusicGainOverride(int contextAddress);
-extern void Audio_DisableContextMusicGainOverride(int contextAddress);
-extern void Audio_ClearContextVoiceFlags(int contextAddress);
+extern void Audio_StopContextMusic(GameAudioContext *contextAddress);
+extern void Audio_EnableContextMusicGainOverride(GameAudioContext *contextAddress);
+extern void Audio_DisableContextMusicGainOverride(GameAudioContext *contextAddress);
+extern void Audio_ClearContextVoiceFlags(GameAudioContext *context);
 
 /** Read the global word at VRAM 0x8010DE0C. */
 
@@ -45,12 +45,12 @@ void SoundElement_SetVoiceMixValue(s32 mixValue) {
 }
 
 int SoundElement_GetMusicPlaybackEnabled(void) {
-    return g_musicPlaybackEnabled;
+    return g_soundElementContext.panel.requestedSequence;
 }
 
 void SoundElement_SetMusicPlaybackEnabled(s32 a) {
     if (g_gameSession.transitionBlocked == 0) {
-        s32 *p = &g_musicPlaybackEnabled;
+        s32 *p = &g_soundElementContext.panel.requestedSequence;
         if (*p != a) {
             *p = a;
             if (a == 0) {
@@ -61,42 +61,22 @@ void SoundElement_SetMusicPlaybackEnabled(s32 a) {
 }
 
 void SoundElement_FadeOutMusic(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_FadeOutContextMusic(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 64
-    Audio_FadeOutContextMusic((s32) &g_soundElementContext);
-#endif
+    Audio_FadeOutContextMusic(&g_soundElementContext);
 #line 65
 }
 
 void SoundElement_StopMusic(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_StopContextMusic(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 68
-    Audio_StopContextMusic((s32) &g_soundElementContext);
-#endif
+    Audio_StopContextMusic(&g_soundElementContext);
 #line 69
 }
 
 void SoundElement_EnableMusicGainOverride(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_EnableContextMusicGainOverride(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 72
-    Audio_EnableContextMusicGainOverride((s32) &g_soundElementContext);
-#endif
+    Audio_EnableContextMusicGainOverride(&g_soundElementContext);
 #line 73
 }
 
 void SoundElement_DisableMusicGainOverride(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_DisableContextMusicGainOverride(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 76
-    Audio_DisableContextMusicGainOverride((s32) &g_soundElementContext);
-#endif
+    Audio_DisableContextMusicGainOverride(&g_soundElementContext);
 #line 77
 }
 
@@ -108,7 +88,7 @@ void SoundElement_EnablePeriodicSound(void) {
     Audio_SetPeriodicSoundEnabled(&g_soundElementContext, 1);
 }
 
-void SoundElement_SetListenerCamera(s32 listenerCameraAddress) {
+void SoundElement_SetListenerCamera(void *listenerCameraAddress) {
     Audio_SetListenerCamera(&g_soundElementContext, listenerCameraAddress);
 }
 
@@ -121,12 +101,7 @@ void SoundElement_SetClampedAudioLevel(f32 level) {
 }
 
 void SoundElement_ClearVoiceFlags(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_ClearContextVoiceFlags(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 100
-    Audio_ClearContextVoiceFlags((s32) &g_soundElementContext);
-#endif
+    Audio_ClearContextVoiceFlags(&g_soundElementContext);
 #line 101
 }
 

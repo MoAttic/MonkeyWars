@@ -45,12 +45,7 @@ s32 Barrel_GetImpactSlot(void *actorObject)
                 }
                 audio = &g_gameSettings.counters;
                 if (audio->enabled != 0 &&
-#if __SIZEOF_POINTER__ > 4
-                    (GUEST_GET(((ActorProfileImpulseFlagsView *) actor)->characterProfile, struct PlayerCharacterKindView *))->characterKind == 11 &&
-#else
-#line 48
-                    ((struct PlayerCharacterKindView *) ((ActorProfileImpulseFlagsView *) actor)->characterProfile)->characterKind == 11 &&
-#endif
+                    (((struct PlayerCharacterKindView *)(((ActorProfileImpulseFlagsView *) actor)->characterProfile)))->characterKind == 11 &&
 #line 49
                     audio->m_nBastilleShield > 0) {
                     return 9;

@@ -7,20 +7,10 @@
 
 
 /* Read the descriptor's runtime value type and format the scaled value. */
-char *Multi_FormatTypedMenuVariable(Shared_DebugWidget *widget) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_DebugField *field = GUEST_GET(widget->field, Shared_DebugField *);
-#else
-#line 11
-    Shared_DebugField *field = widget->field;
-#endif
+char *Menu_GetDynamicItemText(Shared_DebugWidget *widget) {
+    Shared_DebugField *field = ((Shared_DebugField *)(widget->field));
 #line 12
-#if __SIZEOF_POINTER__ > 4
-    void *value = GUEST_GET_CB(field->get, void * (*)(void))();
-#else
-#line 12
-    void *value = field->get();
-#endif
+    void *value = ((void * (*)(void))(field->get))();
 #line 13
     f32 number;
     switch (field->type) {
@@ -36,17 +26,12 @@ char *Multi_FormatTypedMenuVariable(Shared_DebugWidget *widget) {
     case 8: { u32 *p = value; number = (f64)*p; break; }
     }
     number /= field->scale;
-    Libc_FormatString(g_debugVariableValueBuffer, g_debugVariableValueFormat, (f64)number);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(field->name)!= 0) {
-#else
-#line 28
-    if (field->name != 0) {
-#endif
+    native_sprintf(g_debugVariableValueBuffer, g_debugVariableValueFormat, (f64)number);
+    if (((uintptr_t)(field->name))!= 0) {
 #line 29
-        Libc_FormatString(g_debugVariableLabelBuffer, g_debugVariableNamedFormat, field->name, g_debugVariableValueBuffer);
+        native_sprintf(g_debugVariableLabelBuffer, g_debugVariableNamedFormat, field->name, g_debugVariableValueBuffer);
     } else {
-        Libc_FormatString(g_debugVariableLabelBuffer, g_debugVariableUnnamedFormat, g_debugVariableValueBuffer);
+        native_sprintf(g_debugVariableLabelBuffer, g_debugVariableUnnamedFormat, g_debugVariableValueBuffer);
     }
     return g_debugVariableLabelBuffer;
 }
@@ -64,19 +49,9 @@ s32 Multi_AdjustTypedMenuVariable(TypedMenuVariableView *widget, Shared_MenuInpu
     struct Variable *readDescriptor;
     struct Variable *writeDescriptor;
 
-#if __SIZEOF_POINTER__ > 4
-    readDescriptor = GUEST_GET(widget->variable, struct Variable *);
-#else
-#line 49
-    readDescriptor = widget->variable;
-#endif
+    readDescriptor = ((struct Variable *)(widget->variable));
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    readValue = GUEST_GET_CB(readDescriptor->accessor, void * (*)())();
-#else
-#line 50
-    readValue = readDescriptor->accessor();
-#endif
+    readValue = ((void * (*)())(readDescriptor->accessor))();
 #line 51
     readValueType = readDescriptor->valueType;
     switch (readValueType) {
@@ -107,26 +82,16 @@ s32 Multi_AdjustTypedMenuVariable(TypedMenuVariableView *widget, Shared_MenuInpu
         adjustedValue = (float)*(unsigned int *)readValue;
         break;
     }
-    if (Control_IsLeftPressed(GUEST_PTR(menuInput->buttons, struct ControllerProfile *)) != 0) {
+    if (Control_IsLeftPressed(((struct ControllerProfile *)(menuInput->buttons))) != 0) {
         adjustedValue -= readDescriptor->step;
         if (adjustedValue < readDescriptor->minimum) adjustedValue = readDescriptor->minimum;
-    } else if (Control_IsRightPressed(GUEST_PTR(menuInput->buttons, struct ControllerProfile *)) != 0) {
+    } else if (Control_IsRightPressed(((struct ControllerProfile *)(menuInput->buttons))) != 0) {
         adjustedValue += readDescriptor->step;
         if (adjustedValue > readDescriptor->maximum) adjustedValue = readDescriptor->maximum;
     }
-#if __SIZEOF_POINTER__ > 4
-    writeDescriptor = GUEST_GET(widget->variable, struct Variable *);
-#else
-#line 87
-    writeDescriptor = widget->variable;
-#endif
+    writeDescriptor = ((struct Variable *)(widget->variable));
 #line 88
-#if __SIZEOF_POINTER__ > 4
-    writeValue = GUEST_GET_CB(writeDescriptor->accessor, void * (*)())(widget);
-#else
-#line 88
-    writeValue = writeDescriptor->accessor(widget);
-#endif
+    writeValue = ((void * (*)())(writeDescriptor->accessor))(widget);
 #line 89
     writeValueType = writeDescriptor->valueType;
     switch (writeValueType) {

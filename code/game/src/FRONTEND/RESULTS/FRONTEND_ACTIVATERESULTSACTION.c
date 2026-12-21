@@ -18,12 +18,7 @@
 #include "FRONTEND/PAKINTERFACE_SETSCREENPHASE.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "PORT/UI_OPTIONS.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResultBadgeScreen;
-#else
-#line 18
-extern MatchScoreScreen *g_matchResultBadgeScreen;
-#endif
+extern void *g_matchResultBadgeScreen;
 
 /* Handles the answer on the screen g_matchResultBadgeScreen. */
 
@@ -35,12 +30,7 @@ extern void MarkMenuEventHandled(void);
 
 extern s32 Frontend_GetMenuImageState(void *);
 
-#if __SIZEOF_POINTER__ > 4
 extern s16 Menu_GetFocusedElementId(void);
-#else
-#line 35
-extern short Menu_GetFocusedElementId(void);
-#endif
 
 extern void Frontend_StartMenuImageTransition(void *);
 
@@ -75,12 +65,7 @@ extern unsigned char g_simpleObjectPauseState[];
 s32 Frontend_ActivateResultsAction(void) {
     s32 *paused;
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (Frontend_GetMenuImageState(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)) == 1) {
-#else
-#line 64
-    if (Frontend_GetMenuImageState(g_matchResultBadgeScreen) == 1) {
-#endif
+    if (Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen))) == 1) {
         return 0;
     }
     paused = &g_simpleObjectPauseState;
@@ -94,18 +79,8 @@ s32 Frontend_ActivateResultsAction(void) {
     case 574 - 2:
 #endif
         if (g_gameSettings.controllerMode == 0) {
-#if __SIZEOF_POINTER__ > 4
-            Frontend_StartMenuImageTransition(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
-#else
-#line 78
-            Frontend_StartMenuImageTransition(g_matchResultBadgeScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *)->active = 0;
-#else
-#line 79
-            g_matchResultBadgeScreen->active = 0;
-#endif
+            Frontend_StartMenuImageTransition(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
+            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->active = 0;
         } else {
             g_resultReplayPending = 0;
             g_resultExitPending = 0;
@@ -155,12 +130,7 @@ s32 Frontend_ScrollResultsBackward(void *first, void *second, void *third, s32 f
 
     if (fourth == 1) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *);
-#else
-#line 129
-        state = g_matchResultBadgeScreen;
-#endif
+        state = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
         if (state->first > 0) {
             state->first--;
             ScenarioSetup_FillResultRows();
@@ -176,12 +146,7 @@ s32 Frontend_ScrollResultsForward(void *first, void *second, void *third, s32 fo
 
     if (fourth == 1) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *);
-#else
-#line 145
-        state = g_matchResultBadgeScreen;
-#endif
+        state = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
         position = state->first;
         if (position + 4 < state->count) {
             state->first = position + 1;
@@ -197,34 +162,19 @@ s32 Frontend_DispatchResultsEvent(void *eventObject, s32 eventId, s32 eventPaylo
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_resultsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 161
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 162
         do {
             if (row->event == eventId) {
                 actor = eventObject;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#else
-#line 167
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventObject, eventId, eventPayload, eventValue, eventExtra);
 #line 168
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 171
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 172
     }
     return 0;

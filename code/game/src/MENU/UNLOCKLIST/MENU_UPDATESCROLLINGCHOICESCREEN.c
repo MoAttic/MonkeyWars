@@ -5,12 +5,7 @@
 #include "COMMON/OWNERRECAT8V1.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_unlockGatedListScreen;
-#else
-#line 8
-extern struct StateMenuUpdateScrollingChoiceScreen *g_unlockGatedListScreen;
-#endif
+extern void *g_unlockGatedListScreen;
 extern void SmpSlider_SetTransitionMode(void *, s32);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
@@ -49,9 +44,18 @@ extern void SmXlate_SwitchScreen(s32);
 
 /* Handles menu selection and updates the active menu state. */
 
-extern u8 g_profileCharacterSelections;
-extern u8 g_profileModeOnePlayedLevels;
-extern u8 g_activeProfileCharacterSelections;
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileCharacterSelections (*((u8 *)(ProfileStorage() + 0xf)))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeOnePlayedLevels (*((u8 *)(ProfileStorage() + 0x7e)))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_activeProfileCharacterSelections (*((u8 *)(SettingsStorage() + 0x150)))
+
 
  void MarkMenuEventHandled(void);
 
@@ -62,18 +66,8 @@ extern u8 g_activeProfileCharacterSelections;
 
 
 s32 Menu_FreeScrollingChoiceScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *));
-#else
-#line 60
-    Cache_FreeMemory(g_unlockGatedListScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_unlockGatedListScreen, 0);
-#else
-#line 61
-    g_unlockGatedListScreen = 0;
-#endif
+    Cache_FreeMemory(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen)));
+    ((g_unlockGatedListScreen) = (0));
     return 0;
 }
 
@@ -99,78 +93,33 @@ s32 Menu_UpdateScrollingChoiceScreen(void) {
     s32 result;
     s32 target;
 
-#if __SIZEOF_POINTER__ > 4
-    switch (result = SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->menu, struct MenuFrontendUpdatePlayModeMenu *))) {
-#else
-#line 87
-    switch (result = SmpSlider_GetTransitionMode(g_unlockGatedListScreen->menu)) {
-#endif
+    switch (result = SmpSlider_GetTransitionMode(((struct MenuFrontendUpdatePlayModeMenu *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->menu)))) {
 #line 88
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->seen != 0) {
-#else
-#line 89
-        if (g_unlockGatedListScreen->seen != 0) {
-#endif
+        if (((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->seen != 0) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->seen = result;
-#else
-#line 92
-        g_unlockGatedListScreen->seen = result;
-#endif
+        ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->seen = result;
         if (Defs_TestBit(((Profile *)g_localPlayerProfiles)->levelFlags[0], 0) != 0) {
             return 0;
         }
         Menu_SetFocusedElement(MENU_RESOURCE);
         return 0;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->delay <= 0) {
-#else
-#line 99
-        if (--g_unlockGatedListScreen->delay <= 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->list, struct ChoiceMenuCellView *)->transitionTimer--;
-#else
-#line 100
-            g_unlockGatedListScreen->list->transitionTimer--;
-#endif
+        if (--((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->delay <= 0) {
+            ((struct ChoiceMenuCellView *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->list))->transitionTimer--;
 #line 101
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->list, struct ChoiceMenuCellView *)->transitionTimer + GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->list, struct ChoiceMenuCellView *)->transitionDuration < 0) {
-#else
-#line 101
-            if (g_unlockGatedListScreen->list->transitionTimer + g_unlockGatedListScreen->list->transitionDuration < 0) {
-#endif
+            if (((struct ChoiceMenuCellView *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->list))->transitionTimer + ((struct ChoiceMenuCellView *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->list))->transitionDuration < 0) {
 #line 102
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->list, struct ChoiceMenuCellView *)->transitionTimer = GUEST_GET(GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->menu, struct MenuFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionDuration;
-#else
-#line 102
-                g_unlockGatedListScreen->list->transitionTimer = g_unlockGatedListScreen->menu->list->transitionDuration;
-#endif
+                ((struct ChoiceMenuCellView *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->list))->transitionTimer = ((struct ChoiceMenuCellView *)(((struct MenuFrontendUpdatePlayModeMenu *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->menu))->list))->transitionDuration;
 #line 103
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->delay = result;
-#else
-#line 104
-            g_unlockGatedListScreen->delay = result;
-#endif
+            ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->delay = result;
         }
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->target;
-#else
-#line 109
-        target = g_unlockGatedListScreen->target;
-#endif
+        target = ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->target;
         if (target == -1) {
             target = 3;
         }
@@ -186,19 +135,9 @@ s32 Menu_CancelScrollingChoiceScreen(void) {
     struct StateMenuUpdateScrollingChoiceScreen *state;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *);
-#else
-#line 125
-    state = g_unlockGatedListScreen;
-#endif
+    state = ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen));
     state->target = -1;
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(state->menu, void *), 2);
-#else
-#line 127
-    SmpSlider_SetTransitionMode(state->menu, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(state->menu)), 2);
 #line 128
     return 0;
 }
@@ -216,12 +155,7 @@ s32 Menu_HandleScrollingChoice(void) {
 #elif defined(VERSION_EU_X)
     case 318 + 2:
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->target = -1;
-#else
-#line 144
-        g_unlockGatedListScreen->target = -1;
-#endif
+        ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->target = -1;
         break;
 #if defined(VERSION_DE)
     case 312 + 1:
@@ -231,19 +165,9 @@ s32 Menu_HandleScrollingChoice(void) {
     case 318 + 1:
 #endif
         if (Defs_TestBit(&g_profileModeOnePlayedLevels, 0) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->target = 7;
-#else
-#line 154
-            g_unlockGatedListScreen->target = 7;
-#endif
+            ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->target = 7;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->target = 30;
-#else
-#line 156
-            g_unlockGatedListScreen->target = 30;
-#endif
+            ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->target = 30;
         }
         break;
 #if defined(VERSION_DE)
@@ -254,20 +178,10 @@ s32 Menu_HandleScrollingChoice(void) {
     case 318:
 #endif
         g_activeProfileCharacterSelections = g_profileCharacterSelections;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->target = 10;
-#else
-#line 167
-        g_unlockGatedListScreen->target = 10;
-#endif
+        ((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->target = 10;
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_unlockGatedListScreen, struct StateMenuUpdateScrollingChoiceScreen *)->menu, void *), 2);
-#else
-#line 170
-    SmpSlider_SetTransitionMode(g_unlockGatedListScreen->menu, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(((struct StateMenuUpdateScrollingChoiceScreen *)(g_unlockGatedListScreen))->menu)), 2);
 #line 171
     return 0;
 }

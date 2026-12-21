@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
@@ -7,21 +8,17 @@
 /* Sets the resource transition state and sound, while its adjacent helper refreshes the controller-option bit. */
 
 
-extern void Scene_LoadSceneLight(SceneLightLoadView *);
-void Scene_SetSelection(ItemsSelectionState *state,int selection,int mode) {
- state->active=1;
- state->mode=mode;
- state->selection=selection;
+extern void Scene_LoadSceneLight(Shared_World *);
+void Scene_SetSelection(void *storage, int selection, int mode) {
+ Shared_World *state = storage;
+ state->frozen = 1;
+ state->selectionState = mode;
+ state->selectionValues[1] = selection;
  if(mode==2 && selection!=999)SoundElement_PlayFlatSound(540);
 }
-void Scene_LoadSelectionLighting(ItemsSelectionState *state) {
- Scene_LoadSceneLight((SceneLightLoadView *)state);
-#if __SIZEOF_POINTER__ > 4
- g_geometryFogEffectEnabled=(GUEST_GET(state->input, ResourceSmpFlickerCreateFlickerWidget *)->value>>2)&1;
-#else
-#line 19
- g_geometryFogEffectEnabled=(state->input->value>>2)&1;
-#endif
+void Scene_LoadSelectionLighting(Shared_World *state) {
+ Scene_LoadSceneLight((Shared_World *)state);
+ g_geometryFogEffectEnabled=(((ResourceSmpFlickerCreateFlickerWidget *)(((Shared_World *)state)->levelInfo))->value>>2)&1;
 #line 20
 }
 
@@ -31,12 +28,12 @@ void Cinema_SetPlaybackFlag(void);                                  /* extern */
 void Cinema_ClearPlaybackFlag(void);                                  /* extern */
 void Scene_DispatchEnabledEntityTrigger(void *, void *);                       /* extern */
 
-void Scene_UpdatePendingObjects(ItemsPendingState *pendingWorld) {
+void Scene_UpdatePendingObjects(Shared_World *pendingWorld) {
  s32 i,n;
  Cinema_ClearPlaybackFlag();
- n=pendingWorld->firstPendingCount;
- for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,GUEST_PTR(pendingWorld->firstPendingEntries+i*20, void *));
- n=pendingWorld->secondPendingCount;
- for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,GUEST_PTR(pendingWorld->secondPendingEntries+i*20, void *));
+ n=pendingWorld->recordCount;
+ for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,((void *)(pendingWorld->recordArray+i*20)));
+ n=pendingWorld->alternateRecordCount;
+ for(i=0;i<n;i++) Scene_DispatchEnabledEntityTrigger(pendingWorld,((void *)(pendingWorld->alternateRecordArray+i*20)));
  Cinema_SetPlaybackFlag();
 }

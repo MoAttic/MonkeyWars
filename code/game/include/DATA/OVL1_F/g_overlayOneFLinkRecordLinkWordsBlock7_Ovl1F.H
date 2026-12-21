@@ -1,4 +1,4 @@
 #ifndef DATA_OVL1_F_G_OVERLAYONEFLINKRECORDLINKWORDSBLOCK7_OVL1F_H
 #define DATA_OVL1_F_G_OVERLAYONEFLINKRECORDLINKWORDSBLOCK7_OVL1F_H
-extern char addrLow_Weapon_SetDelayAndRequestStateEight[];
+extern char Weapon_SetDelayAndRequestStateEight[];
 #endif

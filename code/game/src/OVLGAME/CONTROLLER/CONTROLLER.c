@@ -25,32 +25,28 @@
 extern char g_controllerRumblePool;
 #define g_controllerRumblePool STORAGE_VIEW(g_controllerRumblePool, char [])
 extern signed char g_controllerPakFrontendState;
-extern char g_controllerSiMessageQueue[];
+extern OSMesgQueue g_controllerSiMessageQueue;
 
 
 
-extern signed char g_controllerInputReady;
+extern u8 g_controllerInputReady;
 
 extern void Rumble_InitPoolNodes(char *, char *, s32);
-extern void osSetEventMesg(s32, char *, s32);
+extern void osSetEventMesg(s32, OSMesgQueue *, s32);
 extern void in_cont_init(char *, char *, char *);
 extern void Control_DisableControllerPak(s32);
 
-/* The original resets "profile 4" after its loop through g_controllerProfiles[i], with i left at -1: the record it
- * clears is the 0x224 bytes just before g_controllerProfiles (the tail of g_combinedControllerProfile and the
- * controller globals up to it). The recomp oracle clears the same bytes, so the port keeps the write, through this
- * name for that record (versions/us-rev1/aliases.txt) instead of a -1 index into the four profiles. */
-extern ControllerProfile g_controllerProfileUnderrun;
+extern ControllerProfile g_combinedControllerProfile;
 
 s16 Ovlgame_InitializeControllerSession(void) {
     s32 i;
 
     Rumble_InitPoolNodes(g_controllerRumblePool, g_controllerRumbleNodes, 8);
     g_controllerPakFrontendState = 2;
-    osCreateMesgQueue(g_controllerSiMessageQueue, g_controllerSiMessageBuffer, 1);
+    osCreateMesgQueue(&g_controllerSiMessageQueue, g_controllerSiMessageBuffer, 1);
     osCreateMesgQueue(&g_controllerReadMessageQueue, g_controllerAccessMessages, 1);
-    osSetEventMesg(5, g_controllerSiMessageQueue, 1);
-    in_cont_init(g_controllerSiMessageQueue, g_controllerPresenceBits, g_controllerQueryStatus);
+    osSetEventMesg(5, &g_controllerSiMessageQueue, 1);
+    in_cont_init(&g_controllerSiMessageQueue, g_controllerPresenceBits, g_controllerQueryStatus);
     osGetThreadId(0);
     g_controllerAudioThreadId = -1;
     osSendMesg(&g_controllerReadMessageQueue, 0, 1);
@@ -66,7 +62,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
             g_connectedControllerProfileCount++;
         }
     }
-    Ovlgame_ResetControllerProfile(&g_controllerProfileUnderrun, 4); /* i is -1 here: see g_controllerProfileUnderrun */
+    Ovlgame_ResetControllerProfile(&g_combinedControllerProfile, 4);
     g_controllerInputReady = 1;
     return g_firstConnectedControllerPort;
 }
@@ -99,7 +95,7 @@ s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
         profile->buttonHistory[i].repeat = 48;
         profile->buttonHistory[i].held = 0;
     }
-    connected = ((g_controllerReadStatusBytes[port * 4] >> 3) ^ 1) & 1;
+    connected = port < 4 && ((g_controllerQueryStatus[port * 4 + 3] >> 3) ^ 1) & 1;
     profile->pakAmount = 0;
     profile->pakTimer = 0;
     profile->connected = connected;

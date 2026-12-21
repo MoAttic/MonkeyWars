@@ -38,7 +38,7 @@ extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_Damage
 
 
 
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, Carrier)
 
 
@@ -92,18 +92,9 @@ extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 extern void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableNodeFlag);
 #line 85
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameplayCameraList;
-#else
-#line 86
 extern void *g_gameplayCameraList;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
-#else
-extern s32 Gsky_ContainsVisiblePoint(int cameraAddress, Triple testPoint);
-#endif
 
 
 f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
@@ -125,12 +116,7 @@ f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *targe
     scale = k_damageEuropeanFalloffScale[1];
     scaled = 1;
     if (self->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(self->player, PlayerDamageFlagsView *);
-#else
-#line 110
-        player = self->player;
-#endif
+        player = ((PlayerDamageFlagsView *)(self->player));
 #line 111
     }
     if (g_gameSettings.local != 0 && (flags & 0x200)) {
@@ -140,12 +126,7 @@ f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *targe
         if (target->type == 1028 || target->type == 1026) {
             special = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (target->kind == 2 && GUEST_GET(g_currentActorInstance.owner, ActorEventsComputeDamageScale *)== self && g_currentActorInstance.slot != -1 && !special) {
-#else
-#line 119
-        if (target->kind == 2 && g_currentActorInstance.owner == self && g_currentActorInstance.slot != -1 && !special) {
-#endif
+        if (target->kind == 2 && ((ActorEventsComputeDamageScale *)(g_currentActorInstance.owner))== self && g_currentActorInstance.slot != -1 && !special) {
 #line 120
             shield = &g_currentActorInstance.shield;
             falloff = 0;
@@ -193,46 +174,21 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     CQuatern rotation;
     s32 unused;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(target->views5DC.view5DC_5.rider)== 0) {
-#else
-#line 166
-    if (target->views5DC.view5DC_5.rider == 0) {
-#endif
+    if (((uintptr_t)(target->views5DC.view5DC_5.rider))== 0) {
 #line 167
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->player, SharedPlayer *);
-#else
-#line 169
-    player = actor->player;
-#endif
+    player = ((SharedPlayer *)(actor->player));
 #line 170
     v.x = -direction.x;
     v.y = direction.y;
     v.z = direction.z;
     Player_TransformPointByViewOrOwnerMatrix(player, &v);
-#if __SIZEOF_POINTER__ > 4
-    v.x -= GUEST_GET(player->views5DC.view5DC_5.rider, struct TurretRiderTargetView *)->position.x;
-#else
-#line 174
-    v.x -= player->views5DC.view5DC_5.rider->position.x;
-#endif
+    v.x -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.x;
 #line 175
-#if __SIZEOF_POINTER__ > 4
-    v.y -= GUEST_GET(player->views5DC.view5DC_5.rider, struct TurretRiderTargetView *)->position.y;
-#else
-#line 175
-    v.y -= player->views5DC.view5DC_5.rider->position.y;
-#endif
+    v.y -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.y;
 #line 176
-#if __SIZEOF_POINTER__ > 4
-    v.z -= GUEST_GET(player->views5DC.view5DC_5.rider, struct TurretRiderTargetView *)->position.z;
-#else
-#line 176
-    v.z -= player->views5DC.view5DC_5.rider->position.z;
-#endif
+    v.z -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.z;
 #line 177
     rotation = Graphu64_BuildDirectionQuaternion(&v);
     InstHdr_CopyActorPositionAndModel(actor, position, &point, &unused, 0, 1);
@@ -245,7 +201,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     point.x = 0;
     point.y = 0;
     point.z = 0;
-    CScene_StartEventClips(&g_world, &((ControllerProfile *)GUEST_GET(player->views5E8.view698_37.emitter, ControllerProfile *))->effectPool, 3, *(CVector3 *)&point, k_playerEventClipHeightAndAngle[1], k_playerEventClipScale);
+    CScene_StartEventClips(&g_world, &((ControllerProfile *)((ControllerProfile *)(player->views5E8.view698_37.emitter)))->effectPool, 3, *(CVector3 *)&point, k_playerEventClipHeightAndAngle[1], k_playerEventClipScale);
 #line 189
 }
 
@@ -288,37 +244,19 @@ void Events_RunSecondNodeOperation(void *actor, void *unusedTarget, s32 unusedKi
   Events_UpdateNodeAtPosition(actor, input, 0);
 }
 
-#if __SIZEOF_POINTER__ > 4
 _Static_assert(sizeof(CEventValueFormat7a) <= sizeof(ContactEffectStyle), "Events_StartCameraFadeAtPoint payload fits in the handler payload");
 void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CVector3 testPoint, ContactEffectStyle fadeParamsBits) {
     CEventValueFormat7a fadeParams;
     __builtin_memcpy(&fadeParams, &fadeParamsBits, sizeof fadeParams);
-#else
-void Events_StartCameraFadeAtPoint(s32 unused0, s32 unused1, s32 unused2, Triple testPoint, CEventValueFormat7a fadeParams) {
-#endif
     NodeEventsStartCameraFadeAtPoint *node;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(g_gameplayCameraList, void *);
-#else
-#line 231
-    node = g_gameplayCameraList;
-#endif
+    node = ((void *)(g_gameplayCameraList));
     while (node != 0) {
-#if __SIZEOF_POINTER__ > 4
         if (Gsky_ContainsVisiblePoint(node, testPoint) != 0) {
-#else
-        if (Gsky_ContainsVisiblePoint((int)node, testPoint) != 0) {
-#endif
             Gsky_StartFade(node, fadeParams.a, fadeParams.b, fadeParams.c, fadeParams.m_u8_Value4,
                           fadeParams.m_u8_Value5, fadeParams.f, fadeParams.m_u8_Value7);
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, NodeEventsStartCameraFadeAtPoint *);
-#else
-#line 237
-        node = node->next;
-#endif
+        node = ((NodeEventsStartCameraFadeAtPoint *)(node->next));
 #line 238
     }
 }
@@ -335,18 +273,8 @@ void Events_RequestActorPosition(void *source, void *target, s32 kind, CVector3 
     __builtin_memcpy(&positionParams, &positionParamsBits, sizeof positionParams);
     s32 mode = positionParams.first;
     LevelActor *actor = (LevelActor *)target;
-#if __SIZEOF_POINTER__ > 4
-    (GUEST_GET(actor->controller, Player *))->requestedPosition = position;
-#else
-#line 250
-    ((Player *)actor->controller)->requestedPosition = position;
-#endif
+    (((Player *)(actor->controller)))->requestedPosition = position;
 #line 251
-#if __SIZEOF_POINTER__ > 4
-    Weapon_SpawnTargetPlayerFireEffect(actor, GUEST_WORD(s32, &actor->behaviorFlags), mode);
-#else
-#line 251
-    Weapon_SpawnTargetPlayerFireEffect(actor, (s32) &actor->behaviorFlags, mode);
-#endif
+    Weapon_SpawnTargetPlayerFireEffect(actor, ((s32)(&actor->behaviorFlags)), mode);
 #line 252
 }

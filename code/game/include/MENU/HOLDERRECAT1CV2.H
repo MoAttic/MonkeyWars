@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_HOLDERRECAT1CV2_H
 #define MENU_HOLDERRECAT1CV2_H
@@ -25,12 +25,7 @@ struct PlayerSettingsTextHolder;
 struct PlayerSettingsOwnerView;
 struct PlayerSettingsTextHolder {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 24
-    struct PlayerSettingsOwnerView *owner;
-#endif
+    void *owner;
 #line 25
 };
 struct SceneMaskLabelItem;
@@ -38,12 +33,7 @@ struct SceneMaskLabelItem {
     char pad0[8];
     u32 flags;
     char padC[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 31
     void *table;
-#endif
 #line 32
 };
 
@@ -54,24 +44,10 @@ typedef struct SceneMaskLabelItem SceneMaskLabelItem;
 s32 Items_FormatPackedGameOption(struct LayeredText *field);
 #endif
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_packedGameOptionZeroText[];
-#else
-#line 55
-extern u8 *g_packedGameOptionZeroText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_packedGameOptionSixteenText[];
-#else
-#line 56
-extern u8 *g_packedGameOptionSixteenText[];
-#endif
+extern void *g_packedGameOptionZeroText[];
+extern void *g_packedGameOptionSixteenText[];
 extern char g_fmtDec2Pad[];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_HOLDERRECAT1CV2_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_HOLDERRECAT1CV2_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

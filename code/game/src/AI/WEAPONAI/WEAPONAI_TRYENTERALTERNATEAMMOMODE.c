@@ -52,19 +52,9 @@ static inline s32 can_fire(char *player) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 50
-        if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 51
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#else
-#line 51
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
 #line 52
                           g_alternateAmmoFirstMessageDuration);
         }
@@ -76,12 +66,7 @@ void Weaponai_TryEnterAlternateAmmoMode(Shared_Actor *actor, WeaponFireState *fi
     char *player;
     s32 action;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, char *);
-#else
-#line 62
-    player = actor->entity;
-#endif
+    player = ((char *)(actor->entity));
 #line 63
     action = g_weaponActionRecords[((SharedPlayer *)(player))->views5E8.view650_15.actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon) == 0) {
@@ -94,19 +79,9 @@ void Weaponai_TryEnterAlternateAmmoMode(Shared_Actor *actor, WeaponFireState *fi
             return;
         } else {
             SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 74
-            if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+            if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 75
-#if __SIZEOF_POINTER__ > 4
-                Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]), void *),
-#else
-#line 75
-                Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]), void *),
-#endif
+                Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
 #line 76
                               Player_GetPlayerIndex(g_playerViewRenderContext, player), g_alternateAmmoSecondMessageDuration);
             }

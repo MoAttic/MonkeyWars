@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_BALLISTICPARAMS_H
 #define COMMON_BALLISTICPARAMS_H
@@ -18,12 +18,7 @@ struct ParticleAttractionActorView {
     char pad14[0x5C];
     f32 baseHeightOffset; /* +0x70: src/Particle_UpdateTypedMotion_Ballisticparams.c */
     char pad74[0x166C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 18
-    void * next; /* +0x16E0: src/Particle_UpdateTypedMotion_Ballisticparams.c */
-#endif
+    void *next;
 #line 19
 };
 
@@ -37,12 +32,7 @@ typedef struct BallisticParams BallisticParams;
 struct BallisticParams { u16 gravityHi; u16 gravityLo; u16 speedHi; u16 speedLo; char pad8[8]; u16 motionSpeedHi; u16 speedLimitHi; };
 
 typedef struct BallisticParamsHolder BallisticParamsHolder;
-#if __SIZEOF_POINTER__ > 4
-struct BallisticParamsHolder { u32 flags; char pad4[0xA]; s16 steeringAngleLimit; char pad10[0x20]; N64cGuestPtr parameters; char pad34[8]; };
-#else
-#line 31
-struct BallisticParamsHolder { u32 flags; char pad4[0xA]; s16 steeringAngleLimit; char pad10[0x20]; BallisticParams *parameters; char pad34[8]; };
-#endif
+struct BallisticParamsHolder { u32 flags; char pad4[0xA]; s16 steeringAngleLimit; char pad10[0x20]; void *parameters; char pad34[8]; };
 #line 32
 
 /* Phase-1 candidate; target/descriptor layouts and helper ABI remain unresolved. */
@@ -78,18 +68,14 @@ extern void MatrixFromQuaternion(f32 *, f32 *);
 
 
 void Particle_UpdateSineMotion(void *, f32);
-f32 Gu_Sqrtf(f32);
+f32 R_Sqrtf(f32);
 CQuatern Graphu64_BuildDirectionQuaternion(f32 *);            /* extern */
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
 #define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, Shared_MenuData)
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
+extern void * g_transientPlayerList;
 #define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, Shared_GlobalRuntimeState)
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_BALLISTICPARAMS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_BALLISTICPARAMS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

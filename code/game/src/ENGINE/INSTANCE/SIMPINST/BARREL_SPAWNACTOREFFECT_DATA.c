@@ -17,12 +17,7 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /** Clear the word at object offset 0x1C4. */
 void Simpinst_ClearCachedResource(void *staticObject) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((StaticObject *)(staticObject))->cached, 0);
-#else
-#line 19
-    ((StaticObject *)(staticObject))->cached = 0;
-#endif
+    ((((StaticObject *)(staticObject))->cached) = (void *)(0));
 #line 20
 }
 
@@ -50,21 +45,11 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
     f32 final_value;
 
     ((StaticObject *)(o))->model = Simpinst_SelectModelVariant(staticObject);
-#if __SIZEOF_POINTER__ > 4
-    ((StaticObject *)(o))->material = (GUEST_GET((((StaticObject *)(o))->type), PropGeometry *))->material;
-#else
-#line 44
-    ((StaticObject *)(o))->material = ((PropGeometry *)(((StaticObject *)(o))->type))->material;
-#endif
+    ((StaticObject *)(o))->material = (((PropGeometry *)((((StaticObject *)(o))->type))))->material;
 #line 45
 
     if (g_simpleObjectPauseState.paused == 0) {
-#if __SIZEOF_POINTER__ > 4
-        char *state = GUEST_GET(((StaticObject *)(o))->type, char *);
-#else
-#line 47
-        char *state = ((StaticObject *)(o))->type;
-#endif
+        char *state = ((char *)(((StaticObject *)(o))->type));
 #line 48
         if (*(s32 *)state == 12) {
             ((StaticObject *)(o))->frameDelta = g_frameElapsedTime * ((PropGeometry *)(state))->speed;
@@ -81,19 +66,9 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
             }
         }
 
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((StaticObject *)(o))->room)!= 0) {
-#else
-#line 63
-        if (((StaticObject *)(o))->room != 0) {
-#endif
+        if (((uintptr_t)(((StaticObject *)(o))->room))!= 0) {
 #line 64
-#if __SIZEOF_POINTER__ > 4
-            ((StaticObject *)(o))->scene = (GUEST_GET((((StaticObject *)(o))->room), MenuRules *))->locked;
-#else
-#line 64
-            ((StaticObject *)(o))->scene = ((MenuRules *)(((StaticObject *)(o))->room))->locked;
-#endif
+            ((StaticObject *)(o))->scene = (((MenuRules *)((((StaticObject *)(o))->room))))->locked;
 #line 65
         } else {
             ((StaticObject *)(o))->scene = g_defaultCameraSurfaceType.value;
@@ -125,12 +100,7 @@ void Simpinst_UpdateScaleTransition(StaticObject *staticObject) {
 /** Stores g_frameElapsedTime times the float at 0x20 of the object at 0x18 in the float at 0x1A4. */
 
 void Simpinst_UpdateAnimationFrameDelta(StaticObject *staticObject) {
-#if __SIZEOF_POINTER__ > 4
-    void *p = GUEST_GET(staticObject->type, void *);
-#else
-#line 95
-    void *p = staticObject->type;
-#endif
+    void *p = ((void *)(staticObject->type));
 #line 96
     staticObject->frameDelta = (g_frameElapsedTime) * (((PropGeometry *)(p))->speed);
 }
@@ -146,12 +116,7 @@ void Simpinst_BuildObjectTransform(void *staticObject) {
     char *o = (char *) staticObject;
     f32 matrix[16];
 
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(((StaticObject *)o)->type, s32 *) == 8) {
-#else
-#line 110
-    if (*(s32 *)((StaticObject *)o)->type == 8) {
-#endif
+    if (*((s32 *)(((StaticObject *)o)->type)) == 8) {
 #line 111
         BuildYawMatrix(matrix, g_world.elapsed);
     } else {
@@ -173,7 +138,7 @@ extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
-extern char g_simpleModelResourceCallbackAddress;
+extern void Geometry_ExpandModelWithSentinel();
 
 void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
     void *modelIndexResource;
@@ -186,34 +151,17 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
                                 ((Access_s32_50 *)(staticObject))->field, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), ((Access_s32_50 *)(staticObject))->field, 1);
+            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), ((Access_s32_50 *)(staticObject))->field, 1);
             Cache_ReleaseResource(0, resource);
-            found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1));
-#else
-#line 144
-            key = GetDirectoryEntry(*resource, ((Access_s32_50 *)(staticObject))->field, 1);
-            Cache_ReleaseResource(0, resource);
-            found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1));
-#endif
+            found = ((s32)(Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1)));
 #line 147
             if (found != 0) {
-#if __SIZEOF_POINTER__ > 4
                 ((StaticObject *)(staticObject))->resource = LocatePackSection(modelIndexResource, key,
-#else
-#line 148
-                ((StaticObject *)(staticObject))->resource = LocatePackSection(GUEST_PTR(modelIndexResource, void *), key,
-#endif
 #line 149
                                                     modelVariant % *(s32 *)modelIndexResource,
                                                     &((Access_s32_5C *)(staticObject))->field);
                 ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
-#if __SIZEOF_POINTER__ > 4
-                Cache_ReleaseResource(0, GUEST_PTR(found, void *));
-#else
-#line 152
-                Cache_ReleaseResource(0, (void *)found);
-#endif
+                Cache_ReleaseResource(0, ((void *)(found)));
 #line 153
             }
         }
@@ -221,7 +169,7 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
     if (((StaticObject *)(staticObject))->resource != 0) {
         return Cache_RequestResource(0, ((StaticObject *)(staticObject))->resource,
                              ((StaticObject *)(staticObject))->resource, ((Access_s32_5C *)(staticObject))->field,
-                             0, 0, &g_simpleModelResourceCallbackAddress, g_simpModelText, 0);
+                             0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     }
     return 0;
 }
@@ -236,12 +184,7 @@ s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
     s32 value;
     s32 index;
 
-#if __SIZEOF_POINTER__ > 4
-    obj = GUEST_GET(staticObject->type, void *);
-#else
-#line 173
-    obj = staticObject->type;
-#endif
+    obj = ((void *)(staticObject->type));
 #line 174
     if (*(s32 *)obj == 12) {
         return 0;
@@ -263,24 +206,13 @@ s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
     return value;
 }
 
-#if __SIZEOF_POINTER__ > 4
 extern void Cache_ReplaceResourcePairFirst(s32 a, void *b, void *c);
-#else
-#line 196
-extern void Cache_ReplaceResourcePairFirst(s32 a, s32 **b, void *c);
-#endif
 #line 197
 
 void Simpinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair) {
-    s32 sourceGeometryResource;
-#if __SIZEOF_POINTER__ > 4
-    sourceGeometryResource = GUEST_GET_WORD(*GUEST_GET(*(N64cGuestPtr *)resourcePair, N64cGuestPtr *));
-    Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(Lighting_BuildLitModel(sourceGeometryResource, GUEST_PTR(*GUEST_GET(((StaticObject *)(wanted))->renderResource, s32 *), void *), &((StaticObject *)(wanted))->effect[0], &((StaticObject *)wanted)->matrices[g_lightingBufferIndex], 0, wanted), void *));
-#else
-#line 198
-    sourceGeometryResource = **resourcePair;
-    Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(Lighting_BuildLitModel(sourceGeometryResource, GUEST_PTR(*((StaticObject *)(wanted))->renderResource, void *), &((StaticObject *)(wanted))->effect[0], GUEST_PTR(((char *)&((StaticObject *)wanted)->matrices[g_lightingBufferIndex]), void *), 0, wanted), void *));
-#endif
+    void *sourceGeometryResource;
+    sourceGeometryResource = **(void ***)resourcePair;
+    Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(Lighting_BuildLitModel(sourceGeometryResource, ((void *)(*((void **)(((StaticObject *)(wanted))->renderResource)))), &((StaticObject *)(wanted))->effect[0], &((StaticObject *)wanted)->matrices[g_lightingBufferIndex], 0, wanted))));
 #line 200
 }
 

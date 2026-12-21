@@ -46,7 +46,7 @@ void SelectSpawnAfterCredits(void *scene, s32 spawnIndex) {
 }
 
 /* Initializes the game state for a new game phase with sessionAddress as the phase identifier. */
-void InitializeMode16Credits(s32 sessionAddress) {
+void Session_InitializeMode16Credits(void *sessionAddress) {
     g_creditsReturnToFrontend = 0;
     g_creditsCurrentLine = 0;
     g_creditsScrollPosition = (f32)g_hudReferenceViewportHeight;
@@ -57,16 +57,11 @@ void InitializeMode16Credits(s32 sessionAddress) {
     ResetPlayerItems(sessionAddress, 130);
 }
 
-void HandleMode16CreditsInput(s32 session) {
+void Session_HandleMode16CreditsInput(void *session) {
     s32 *p;
 
     if (g_creditsReturnToFrontend != 0) {
-#if __SIZEOF_POINTER__ > 4
-        HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 1, 1);
-#else
-#line 64
-        HandleSessionTransitionInput(GUEST_PTR(session, void *), 1, 1);
-#endif
+        HandleSessionTransitionInput(((GameSession *)(session)), 1, 1);
 #line 65
         return;
     }
@@ -78,20 +73,15 @@ void HandleMode16CreditsInput(s32 session) {
     }
 }
 
-void DrawMode16Credits(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    DrawSessionWithAttractTimeout(GUEST_PTR(session, void *));
-#else
-#line 76
-    DrawSessionWithAttractTimeout((void *)session);
-#endif
+void Session_DrawMode16Credits(void *session) {
+    DrawSessionWithAttractTimeout(((void *)(session)));
 #line 77
     DrawCreditsLines();
-    CCredits_UpdateScroll(GUEST_PTR(session, void *));
+    CCredits_UpdateScroll(((void *)(session)));
 }
 
 /* Initializes the game state for a new game phase with sessionAddress and updates the game state flag. */
-void InitializeMode17Credits(s32 sessionAddress) {
+void Session_InitializeMode17Credits(void *sessionAddress) {
     Shared_Game *game = &g_playerViewRenderContext.game;
 
     game->local = 0;
@@ -107,14 +97,9 @@ void InitializeMode17Credits(s32 sessionAddress) {
     g_creditsSelectSpawnOnExit = 0;
 }
 
-void HandleMode17CreditsInput(s32 session) {
+void Session_HandleMode17CreditsInput(void *session) {
     if (g_creditsReturnToFrontend != 0) {
-#if __SIZEOF_POINTER__ > 4
-        HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 1, 1);
-#else
-#line 100
-        HandleSessionTransitionInput(GUEST_PTR(session, void *), 1, 1);
-#endif
+        HandleSessionTransitionInput(((GameSession *)(session)), 1, 1);
 #line 101
         return;
     }
@@ -125,16 +110,11 @@ void HandleMode17CreditsInput(s32 session) {
     }
 }
 
-void DrawMode17Credits(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    DrawSessionWithAttractTimeout(GUEST_PTR(session, void *));
-#else
-#line 111
-    DrawSessionWithAttractTimeout((void *)session);
-#endif
+void Session_DrawMode17Credits(void *session) {
+    DrawSessionWithAttractTimeout(((void *)(session)));
 #line 112
     DrawCreditsLines();
-    CCredits_UpdateScroll(GUEST_PTR(session, void *));
+    CCredits_UpdateScroll(((void *)(session)));
 }
 
 #if defined(VERSION_US)

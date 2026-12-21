@@ -1,3 +1,6 @@
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "n64c_guest_os.h"
 #include "COMMON/HOST_LIBC.H"
@@ -28,7 +31,7 @@ extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 cache, void *
 extern void *Scene_GetActorDefinition(void *world, s32 id);
 
 
-extern s32 Scene_FindNearestPlacedObject(World *world, void *data, s32 group, void *buf);
+extern s32 Scene_FindNearestPlacedObject(Shared_World *world, void *data, s32 group, void *buf);
 
 /* Loads every still-empty cell of the level's tile grid: for each row and column whose cell
    record has no resource, fetches the cell's block through LocatePackSection and Cache_RequestResource,
@@ -53,7 +56,7 @@ extern void *Simpinst_RequestModelVariant(ObjB *obj, s32 type);
 
 extern void Statinst_RegisterGeometryResources(ObjA *obj);
 
-extern void *Statinst_AcquireGeometry(ResourceOwner *owner,s32 index);
+extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 
 extern void Cache_UnlockResource(void *, void *);
@@ -69,9 +72,9 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern unsigned char g_menuOptionAvailabilityFlags[];
 #define g_menuOptionAvailabilityFlags STORAGE_VIEW(g_menuOptionAvailabilityFlags, struct MemoryUsageStats)
 
-extern void Scene_LoadPreviewBufferA(ItemsPreviewStateA *);
+extern void Scene_LoadPreviewBufferA(SceneLoadResourcesView *);
 
-extern void Scene_LoadPreviewBufferB(char *);
+extern void Scene_LoadPreviewBufferB(SceneLoadResourcesView *);
 
 /* The state of the placed actor build between its runs. One level load builds at a time. The pins are the handles of the
    model resources of the actors, held so none is evicted before the build uses it. The old pins are the ones of the run
@@ -140,7 +143,7 @@ static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
     return restart;
 }
 
-void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handle) {
+void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView **handle) {
     PlacedActorBuild *build = &s_placedActorBuild;
     Shared_Placed *spawns = build->spawns;
     Shared_Placed extra;
@@ -161,7 +164,7 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
     LevelPlacedActorRecord *rec;
     LevelPlacedActorRecord *recWalk;
     LevelActor *objWalk;
-    SlotSelectionPlayerConfig *slot;
+    Shared_PlayerSettingsRecord *slot;
     s16 value;
     LevelActor *obj;
     LevelActor *other;
@@ -184,55 +187,35 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
             objects = build->objects;
         } else {
         mode = Scene_GetModelSectionTwoRecord(world, 0);
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)handle, struct CacheResourceBlockView *)->data, LevelNode *);
-#else
-#line 105
-        node = (*handle)->data;
-#endif
+        node = ((LevelNode *)(((struct CacheResourceBlockView *)(*(void **)handle))->data));
 #line 106
         n = node->count;
         block = Cache_AllocResourceBlock(0, handle, n * (sizeof(LevelActor)) + 8);
         }
         if (block != 0) {
           if (build->active == 0) {
-#if __SIZEOF_POINTER__ > 4
-            TransposeRecords(node, GUEST_GET(block->data, void *), 1);
-#else
-#line 109
-            TransposeRecords(node, block->data, 1);
-#endif
+            TransposeRecords(node, ((void *)(block->data)), 1);
 #line 110
-#if __SIZEOF_POINTER__ > 4
-            hdr = GUEST_GET(block->data, LevelBlock *);
-#else
-#line 110
-            hdr = block->data;
-#endif
+            hdr = ((LevelBlock *)(block->data));
 #line 111
             hdr->size = sizeof(LevelActor);
             hdr->count = n;
             records = node->records;
             objects = hdr->objects;
-            if (world->placementInitialized == 0) {
-                world->nearestPlacedObjectKey = Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->placedObjectGroup, world->pad1B420);
-                if (world->nearestPlacedObjectKey != 0) {
-                    world->placementInitialized = 1;
+            if (world->selectionFlags == 0) {
+                world->selectionValues[0] = Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->level, &world->selectionSpawn);
+                if (world->selectionValues[0] != 0) {
+                    world->selectionFlags = 1;
                 }
             }
             spawnIndex = 0;
             nspawns = 0;
-            if (world->placementInitialized != 0) {
-                nspawns = Scene_FindPlacedObjectsByKey(world, world->placedObjectGroup, world->nearestPlacedObjectKey, spawns, 8);
+            if (world->selectionFlags != 0) {
+                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, 8);
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->placedActors, objects);
-#else
-#line 126
-            world->placedActors = objects;
-#endif
+            ((world->actors) = (objects));
 #line 127
-            world->actorCapacity = n;
+            world->actorCount = n;
             i = 0;
             if (i < n) {
                 objWalk = objects;
@@ -241,12 +224,7 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                     rec = recWalk;
                     obj = objWalk;
                     i++;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(obj->definition, Scene_GetActorDefinition(world, rec->resource22));
-#else
-#line 136
-                    obj->definition = Scene_GetActorDefinition(world, rec->resource22);
-#endif
+                    ((obj->definition) = (Scene_GetActorDefinition(world, rec->resource22)));
 #line 137
                     objWalk = obj + 1;
                     recWalk = rec + 1;
@@ -266,7 +244,7 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                 return;
             }
             spawnIndex = 0;
-            world->createdActorCount = 0;
+            world->actorCapacity = 0;
             for (i = 0; i < n; i++) {
                 rec = &records[i];
                 obj = &objects[i];
@@ -276,22 +254,17 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                 if (*definition != 11 && i != 0) {
                     continue;
                 }
-                world->createdActorCount++;
+                world->actorCapacity++;
                 memcpy(&g_spawnReferencePosition, rec->vec4, sizeof(CVector3));
                 g_spawnReferencePosition.y += 204.79998779296875f;
                 g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, rec->vec4);
                 playerIndex = 0;
-                if (playerIndex < g_playerCount) {
-                    slot = g_playerSettings;
+                if (playerIndex < g_gameSession.menu->count) {
+                    slot = g_gameSettings.playerSettings;
                     do {
-#if __SIZEOF_POINTER__ > 4
-                        player = &GUEST_GET(g_gamePlayerAndMenuState, SharedPlayer *)[playerIndex];
-#else
-#line 159
-                        player = &g_gamePlayerAndMenuState[playerIndex];
-#endif
+                        player = (SharedPlayer *)&((Shared_ActorView *)g_gameSession.menu->m_Players)[playerIndex];
                         if (nspawns != 0) {
-                            if (slot->kind == 12 && player->views1450.view1450_1.computer != 0 && world->placedObjectGroup == 9) {
+                            if (slot->character == 12 && ((Shared_ActorView *)player)->remote != 0 && world->level == 9) {
                                 Scene_FindPlacedObjectsByKey(world, 9, specialSet, &extra, 1);
                                 spawn = &extra;
                             } else {
@@ -315,9 +288,9 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                             }
                             rec->amount24 = value;
                             memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
-                            world->spawnOffsetX = 0;
-                            world->spawnOffsetY = 0;
-                            world->spawnOffsetZ = 0;
+                            world->offset.x = 0;
+                            world->offset.y = 0;
+                            world->offset.z = 0;
                             spawnIndex++;
                             if (spawnIndex >= nspawns) {
                                 spawnIndex = 0;
@@ -326,56 +299,31 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                         Player_InitActorParts(player, rec, mode, i);
                         slot++;
                         playerIndex++;
-                    } while (playerIndex < g_playerCount);
+                    } while (playerIndex < g_gameSession.menu->count);
                 }
             }
-            for (i = world->createdActorCount; i < n; i++) {
+            for (i = world->actorCapacity; i < n; i++) {
                 obj = &objects[i];
                 best = 3.4028235e38f;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(obj->controller, 0);
-#else
-#line 202
-                obj->controller = 0;
-#endif
+                ((obj->controller) = (void *)(0));
 #line 203
                 if (Insthdr_GetModelPropertyFlag2(obj) == 0) {
                     continue;
                 }
-                for (peerIndex = world->createdActorCount; peerIndex < n; peerIndex++) {
+                for (peerIndex = world->actorCapacity; peerIndex < n; peerIndex++) {
                     other = &objects[peerIndex];
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(obj->definition, struct ActorDefinitionFlagsView *)->kind == GUEST_GET(other->definition, struct ActorDefinitionFlagsView *)->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other) {
-#else
-#line 208
-                    if (obj->definition->kind == other->definition->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other) {
-#endif
+                    if (((struct ActorDefinitionFlagsView *)(obj->definition))->kind == ((struct ActorDefinitionFlagsView *)(other->definition))->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other) {
 #line 209
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET_WORD(obj->controller)!= 0) {
-#else
-#line 209
-                        if (obj->controller != 0) {
-#endif
+                        if (((uintptr_t)(obj->controller))!= 0) {
 #line 210
                             dist = Barrel_GetEyeDistanceSquared(obj, other->position0);
                             if (dist < best) {
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_SET(obj->controller, other);
-#else
-#line 212
-                                obj->controller = other;
-#endif
+                                ((obj->controller) = (other));
 #line 213
                                 best = dist;
                             }
                         } else {
-#if __SIZEOF_POINTER__ > 4
-                            GUEST_SET(obj->controller, other);
-#else
-#line 216
-                            obj->controller = other;
-#endif
+                            ((obj->controller) = (other));
 #line 217
                             best = Barrel_GetEyeDistanceSquared(obj, other->position0);
                         }
@@ -414,27 +362,12 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
     ObjB *b;
     void *handle;
 
-#if __SIZEOF_POINTER__ > 4
-    width = ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 0))->count;
-#else
-#line 252
-    width = ((ResourceManagerState *) GetPackSection(level->grid, 0))->count;
-#endif
+    width = ((ResourceManagerState *) GetPackSection(((void *)(level->grid)), 0))->count;
 #line 253
     row = 0;
-#if __SIZEOF_POINTER__ > 4
-    rows = ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 2))->count;
-#else
-#line 254
-    rows = ((ResourceManagerState *) GetPackSection(level->grid, 2))->count;
-#endif
+    rows = ((ResourceManagerState *) GetPackSection(((void *)(level->grid)), 2))->count;
 #line 255
-#if __SIZEOF_POINTER__ > 4
-    cells = (DraftStreamCell *) ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 4) + 1);
-#else
-#line 255
-    cells = (DraftStreamCell *) ((ResourceManagerState *) GetPackSection(level->grid, 4) + 1);
-#endif
+    cells = (DraftStreamCell *) ((ResourceManagerState *) GetPackSection(((void *)(level->grid)), 4) + 1);
 #line 256
     lastRow = rows - 1;
     lastCol = width - 1;
@@ -446,23 +379,13 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
             if (cell->occupied != 0) {
                 continue;
             }
-            key = LocatePackSection(GUEST_PTR(level->file, void *), level->key, col + row * width, &size);
-#if __SIZEOF_POINTER__ > 4
-            block = Cache_RequestResource(0, key, key, size, 4, GUEST_WORD(s32, level), g_scene_BuildPlacedInstancesEntry, s_gridSectionText, 1);
-#else
-#line 267
-            block = Cache_RequestResource(0, key, key, size, 4, GUEST_WORD(int, level), g_scene_BuildPlacedInstancesEntry, s_gridSectionText, 1);
-#endif
+            key = LocatePackSection(((void *)(level->file)), level->key, col + row * width, &size);
+            block = Cache_RequestResource(0, key, key, size, 4, (uintptr_t)level, Scene_BuildPlacedInstances, s_gridSectionText, 1);
 #line 268
             if (block == 0) {
                 continue;
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-#line 272
-            node = *block;
-#endif
+            node = ((void *)(*(void **)block));
 #line 273
             if (*(s32 *) node != 0) {
                 list = GetPackSection(node, 0);
@@ -470,12 +393,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
                 objsA = (ObjA *) (list + 1);
                 for (i = 0; i < n; i++) {
                     a = &objsA[i];
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(a->block, block);
-#else
-#line 278
-                    a->block = block;
-#endif
+                    ((a->block) = (block));
 #line 279
                     Statinst_RegisterGeometryResources(a);
                     handle = Statinst_AcquireGeometry(a, a->type);
@@ -489,12 +407,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
                 objsB = (ObjB *) (list + 1);
                 for (i = 0; i < m; i++) {
                     b = &objsB[i];
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(b->block, block);
-#else
-#line 291
-                    b->block = block;
-#endif
+                    ((b->block) = (block));
 #line 292
                     Simpinst_RegisterModelVariantResources(b, 0);
                     handle = Simpinst_RequestModelVariant(b, b->type);
@@ -510,8 +423,8 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
 }
 
 void Scene_InitPreview(Shared_World *world, s32 level) {
-    Scene_LoadPreviewBufferA((ItemsPreviewStateA *)world);
-    Scene_LoadPreviewBufferB((char *)world);
+    Scene_LoadPreviewBufferA((SceneLoadResourcesView *)world);
+    Scene_LoadPreviewBufferB((SceneLoadResourcesView *)world);
     world->previewState = 0;
     world->previewTimer = 21;
     world->previewStart = g_menuOptionAvailabilityFlags.value;
@@ -526,26 +439,21 @@ struct ItemsPreviewStateA;
 /* extern */
 extern s32 Control_IsSnapshotActive(void); /* extern */
 
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, char)
+
+extern void CResource_UnpackRequest();
+
 extern const char g_loadSavePersistentData[26];
 #define g_loadSavePersistentData STORAGE_VIEW(g_loadSavePersistentData, char)
 
-void Scene_LoadPreviewBufferA(ItemsPreviewStateA *previewToLoad) {
-    s32 *persistentDataResource;
+void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
+    void **persistentDataResource;
     s32 bufferSize;
 
     if (Control_IsSnapshotActive() == 0) {
-        persistentDataResource = Cache_RequestResource(0, previewToLoad->directoryKey, previewToLoad->directoryKey, previewToLoad->resourceFlags, 0, 0, &g_cResource_UnpackRequestEntry, &g_loadSavePersistentData, 1);
-#if __SIZEOF_POINTER__ > 4
-        Libc_CopyBytes(&g_worldSnapshotNoteData, GUEST_PTR(*persistentDataResource, const void *), 22528);
-#else
-#line 331
-        Libc_CopyBytes(&g_worldSnapshotNoteData, (const void *)*persistentDataResource, 22528);
-#endif
+        persistentDataResource = Cache_RequestResource(0, previewToLoad->sectionSixAddress, previewToLoad->sectionSixAddress, previewToLoad->sectionSixSize, 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
+        native_copy_bytes(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
 #line 332
         Cache_ReleaseResource(0, persistentDataResource);
-        previewToLoad->loaded = 1;
+        previewToLoad->reservedWord1 = 1;
     }
 }

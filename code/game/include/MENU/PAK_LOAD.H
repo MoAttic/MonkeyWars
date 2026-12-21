@@ -11,28 +11,15 @@ extern unsigned char g_playerViewRenderContext[];
 #define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, Shared_MenuData)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern struct Saved g_pakLoadedProfileEuropean;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileGameNames[], g_pakSnapshotGameNames[], g_pakCompanyCodes[], g_pakLegacySnapshotGameNames[], g_pakDefaultNoteNamesLocalized[];
-extern N64cGuestPtr g_localizedPakStatusHeading[];
+extern void *g_pakProfileGameNames[], *g_pakSnapshotGameNames[], *g_pakCompanyCodes[], *g_pakLegacySnapshotGameNames[], *g_pakDefaultNoteNamesLocalized[];
+extern void *g_localizedPakStatusHeading[];
 extern struct Dialog g_pakLoadedBlockDialogEuropean, g_pakSelectedBlockDialogEuropean, g_pakLoadedProfileDialogEuropean, g_pakSelectedProfileDialogEuropean, g_pakOtherNoteDialogEuropean, g_pakLoadErrorDialogEuropean;
-static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return GUEST_GET(g_pakProfileGameNames[settings->language], char *); }
-static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return GUEST_GET(g_pakSnapshotGameNames[settings->language], char *); }
-static __inline__ char *rw_pak_company(Shared_Game *settings) { return GUEST_GET(g_pakCompanyCodes[settings->language], char *); }
-static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return GUEST_GET(g_pakLegacySnapshotGameNames[settings->language], char *); }
-static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return GUEST_GET(g_pakDefaultNoteNamesLocalized[settings->language], char *); }
-static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return GUEST_GET(g_localizedPakStatusHeading[settings->language], u8 *); }
-#else
-#line 11
-extern char *g_pakProfileGameNames[], *g_pakSnapshotGameNames[], *g_pakCompanyCodes[], *g_pakLegacySnapshotGameNames[], *g_pakDefaultNoteNamesLocalized[];
-extern u8 *g_localizedPakStatusHeading[];
-extern struct Dialog g_pakLoadedBlockDialogEuropean, g_pakSelectedBlockDialogEuropean, g_pakLoadedProfileDialogEuropean, g_pakSelectedProfileDialogEuropean, g_pakOtherNoteDialogEuropean, g_pakLoadErrorDialogEuropean;
-static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return g_pakProfileGameNames[settings->language]; }
-static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return g_pakSnapshotGameNames[settings->language]; }
-static __inline__ char *rw_pak_company(Shared_Game *settings) { return g_pakCompanyCodes[settings->language]; }
-static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return g_pakLegacySnapshotGameNames[settings->language]; }
-static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return g_pakDefaultNoteNamesLocalized[settings->language]; }
-static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return g_localizedPakStatusHeading[settings->language]; }
-#endif
+static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return ((char *)(g_pakProfileGameNames[settings->language])); }
+static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return ((char *)(g_pakSnapshotGameNames[settings->language])); }
+static __inline__ char *rw_pak_company(Shared_Game *settings) { return ((char *)(g_pakCompanyCodes[settings->language])); }
+static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return ((char *)(g_pakLegacySnapshotGameNames[settings->language])); }
+static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return ((char *)(g_pakDefaultNoteNamesLocalized[settings->language])); }
+static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return ((u8 *)(g_localizedPakStatusHeading[settings->language])); }
 static __inline__ struct Dialog *rw_pak_loaded_block_dialog(void) { return &g_pakLoadedBlockDialogEuropean; }
 static __inline__ struct Dialog *rw_pak_selected_block_dialog(void) { return &g_pakSelectedBlockDialogEuropean; }
 static __inline__ struct Dialog *rw_pak_loaded_profile_dialog(void) { return &g_pakLoadedProfileDialogEuropean; }
@@ -42,28 +29,15 @@ static __inline__ struct Dialog *rw_pak_load_error_dialog(void) { return &g_pakL
 static __inline__ struct Saved *rw_pak_loaded_profile(void) { return &g_pakLoadedProfileEuropean; }
 #else
 extern struct Saved g_pakLoadedProfile;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileGameNameFixed, g_pakSnapshotGameNameFixed, g_pakLegacySnapshotGameNameFixed, g_pakDefaultNoteNameFixed;
-extern N64cGuestPtr g_pakCompanyCodeFixed;
+extern void *g_pakProfileGameNameFixed, *g_pakSnapshotGameNameFixed, *g_pakLegacySnapshotGameNameFixed, *g_pakDefaultNoteNameFixed;
+extern void *g_pakCompanyCodeFixed;
 extern struct Dialog g_pakLoadedBlockDialog, g_pakSelectedBlockDialog, g_pakLoadedProfileDialog, g_pakSelectedProfileDialog, g_pakOtherNoteDialog, g_pakLoadErrorDialog;
-static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return GUEST_GET(g_pakProfileGameNameFixed, char *); }
-static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return GUEST_GET(g_pakSnapshotGameNameFixed, char *); }
-static __inline__ char *rw_pak_company(Shared_Game *settings) { return GUEST_GET(g_pakCompanyCodeFixed, char *); }
-static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return GUEST_GET(g_pakLegacySnapshotGameNameFixed, char *); }
-static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return GUEST_GET(g_pakDefaultNoteNameFixed, char *); }
-static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return GUEST_GET(g_pakDefaultPreviewTypeLabel, u8 *); }
-#else
-#line 29
-extern char *g_pakProfileGameNameFixed, *g_pakSnapshotGameNameFixed, *g_pakLegacySnapshotGameNameFixed, *g_pakDefaultNoteNameFixed;
-extern u8 *g_pakCompanyCodeFixed;
-extern struct Dialog g_pakLoadedBlockDialog, g_pakSelectedBlockDialog, g_pakLoadedProfileDialog, g_pakSelectedProfileDialog, g_pakOtherNoteDialog, g_pakLoadErrorDialog;
-static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return g_pakProfileGameNameFixed; }
-static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return g_pakSnapshotGameNameFixed; }
-static __inline__ char *rw_pak_company(Shared_Game *settings) { return (char *)g_pakCompanyCodeFixed; }
-static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return g_pakLegacySnapshotGameNameFixed; }
-static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return g_pakDefaultNoteNameFixed; }
-static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return g_pakDefaultPreviewTypeLabel; }
-#endif
+static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return ((char *)(g_pakProfileGameNameFixed)); }
+static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return ((char *)(g_pakSnapshotGameNameFixed)); }
+static __inline__ char *rw_pak_company(Shared_Game *settings) { return ((char *)(g_pakCompanyCodeFixed)); }
+static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return ((char *)(g_pakLegacySnapshotGameNameFixed)); }
+static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return ((char *)(g_pakDefaultNoteNameFixed)); }
+static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return ((u8 *)(g_pakDefaultPreviewTypeLabel)); }
 static __inline__ struct Dialog *rw_pak_loaded_block_dialog(void) { return &g_pakLoadedBlockDialog; }
 static __inline__ struct Dialog *rw_pak_selected_block_dialog(void) { return &g_pakSelectedBlockDialog; }
 static __inline__ struct Dialog *rw_pak_loaded_profile_dialog(void) { return &g_pakLoadedProfileDialog; }

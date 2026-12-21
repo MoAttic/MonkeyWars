@@ -41,19 +41,9 @@ void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit
     s32 kind;
     Damage *damage;
 
-#if __SIZEOF_POINTER__ > 4
-    flags = GUEST_GET(obj->desc, struct Descriptor *)->damage.flags;
-#else
-#line 44
-    flags = obj->desc->damage.flags;
-#endif
+    flags = ((struct Descriptor *)(obj->desc))->damage.flags;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    damage = &GUEST_GET(obj->desc, struct Descriptor *)->damage;
-#else
-#line 45
-    damage = &obj->desc->damage;
-#endif
+    damage = &((struct Descriptor *)(obj->desc))->damage;
 #line 46
     bestIndex = canHit;
     if (flags & 1) {
@@ -82,12 +72,7 @@ void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit
         obj->stage = damage->model[bestIndex];
         if (health->health == 0) {
             kind = 1;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(obj->desc, struct Descriptor *)->damage.flags & 0x40) {
-#else
-#line 73
-            if (obj->desc->damage.flags & 0x40) {
-#endif
+            if (((struct Descriptor *)(obj->desc))->damage.flags & 0x40) {
 #line 74
                 kind = 2;
             }
@@ -235,33 +220,13 @@ typedef struct Owner Owner;
 
 /** Initialize the dest record's vtable-like fields from source's flag byte. */
 void DamageAI_InitializeDispatch(LevelActor *source, void *dest) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((SpawnDispatchOwner *)dest)->callbacks, &g_damageDispatchTable);
-#else
-#line 220
-    ((SpawnDispatchOwner *)dest)->callbacks = &g_damageDispatchTable;
-#endif
+    ((((SpawnDispatchOwner *)dest)->callbacks) = (&g_damageDispatchTable));
 #line 221
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(((SpawnDispatchOwner *)dest)->update, &g_damageUpdateRomEntry);
-#else
-#line 221
-    ((SpawnDispatchOwner *)dest)->update = &g_damageUpdateRomEntry;
-#endif
+    ((((SpawnDispatchOwner *)dest)->update) = (&DamageAI_InvokeOwnerCallback));
 #line 222
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(((SpawnDispatchOwner *)dest)->draw, &g_deviceDrawRomEntry);
-#else
-#line 222
-    ((SpawnDispatchOwner *)dest)->draw = &g_deviceDrawRomEntry;
-#endif
+    ((((SpawnDispatchOwner *)dest)->draw) = (&Device_DrawSpawnedModel));
 #line 223
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(((SpawnDispatchOwner *)dest)->hit, &g_damageHitRomEntry);
-#else
-#line 223
-    ((SpawnDispatchOwner *)dest)->hit = &g_damageHitRomEntry;
-#endif
+    ((((SpawnDispatchOwner *)dest)->hit) = (&DamageAI_ApplyHitEuropeanExtended));
 #line 224
     ((SpawnDispatchOwner *)dest)->spawn = 0;
     ((SpawnDispatchOwner *)dest)->remaining = source->renderPass;
@@ -277,20 +242,10 @@ void DamageAI_RequestCurrentActorState(LevelActor *actor, void *requestContext) 
 }
 
 void DamageAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-#if __SIZEOF_POINTER__ > 4
-    void *obj = GUEST_GET(callbackOwner->hook, void *);
-#else
-#line 238
-    void *obj = callbackOwner->hook;
-#endif
+    void *obj = ((void *)(callbackOwner->hook));
 #line 239
     if (obj != 0) {
-#if __SIZEOF_POINTER__ > 4
-        FuncPtr fn = GUEST_GET_CB(((Shared_CallbackHook *)(obj))->callback, FuncPtr);
-#else
-#line 240
-        FuncPtr fn = ((Shared_CallbackHook *)(obj))->callback;
-#endif
+        FuncPtr fn = ((FuncPtr)(((Shared_CallbackHook *)(obj))->callback));
 #line 241
         if (fn != 0) {
             ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);
@@ -300,12 +255,7 @@ void DamageAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *c
 
 /** Return the nested record's field, or a fallback constant when zero. */
 int DamageAI_GetActivationSound(void *owner) {
-#if __SIZEOF_POINTER__ > 4
-    int activationSound = (GUEST_GET(((Owner *)owner)->track, Hold5324 *))->r.sound;
-#else
-#line 249
-    int activationSound = ((Hold5324 *)((Owner *)owner)->track)->r.sound;
-#endif
+    int activationSound = (((Hold5324 *)(((Owner *)owner)->track)))->r.sound;
 #line 250
     if (activationSound != 0) {
         return activationSound;
@@ -314,12 +264,7 @@ int DamageAI_GetActivationSound(void *owner) {
 }
 
 int DamageAI_GetActivationMode(void *actor) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(((Obj5324 *)actor)->holder, Hold54E0 *)->r.activationMode;
-#else
-#line 257
-    return ((Obj5324 *)actor)->holder->r.activationMode;
-#endif
+    return ((Hold54E0 *)(((Obj5324 *)actor)->holder))->r.activationMode;
 #line 258
 }
 
@@ -328,12 +273,7 @@ void DamageAI_ActivateActor(Obj5324 *actor, s32 *activationContext) {
     Rec5324 *rec;
     Shared_World *pFlag;
 
-#if __SIZEOF_POINTER__ > 4
-    rec = &GUEST_GET(actor->holder, Hold54E0 *)->r;
-#else
-#line 265
-    rec = &actor->holder->r;
-#endif
+    rec = &((Hold54E0 *)(actor->holder))->r;
 #line 266
     pFlag = &g_world;
     Rumble_SetActorStateBit(pFlag, actor, 1);
@@ -356,12 +296,7 @@ void DamageAI_ActivateActor(Obj5324 *actor, s32 *activationContext) {
         Barrel_SpawnFlaggedEffects(actor, activationContext, 4, rec->primaryEffectMask, rec->secondaryEffectMask);
         /* Fx_RecycleOwnerParticles unlinks the walker by the object's 32-bit identity;
          * the registry holds those identities as s32. */
-#if __SIZEOF_POINTER__ > 4
-        Fx_RecycleOwnerParticles(&g_actorParticleScene, GUEST_WORD(s32, actor));
-#else
-#line 287
-        Fx_RecycleOwnerParticles(&g_actorParticleScene, (s32)actor);
-#endif
+        Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
 #line 288
         if (pFlag->mode != mode) {
             goto block_10;
@@ -374,12 +309,7 @@ block_10:
 
 /** Clear two flags when the controlling byte and nested flag are set. */
 void DamageAI_ClearCollisionFlagsOnHit(BreakableHitContext *breakableHitContext, BreakableHitStateView *hitState) {
-#if __SIZEOF_POINTER__ > 4
-    char *nested = GUEST_GET(breakableHitContext->descriptor, char *);
-#else
-#line 299
-    char *nested = breakableHitContext->descriptor;
-#endif
+    char *nested = ((char *)(breakableHitContext->descriptor));
 #line 300
     if (hitState->active != 0 &&
         (((struct Descriptor *)nested)->damage.flags & 0x4) != 0) {
@@ -392,11 +322,6 @@ void DamageAI_ClearCollisionFlagsOnHit(BreakableHitContext *breakableHitContext,
 
 /** Return the word at offset 0x40 through the pointer stored at offset 0x18. */
 int DamageAI_GetDefinitionValue(void *object) {
-#if __SIZEOF_POINTER__ > 4
-    return (GUEST_GET(((Owner *) object)->track, struct Access_s32_40 *))->field;
-#else
-#line 311
-    return ((struct Access_s32_40 *) ((Owner *) object)->track)->field;
-#endif
+    return (((struct Access_s32_40 *)(((Owner *) object)->track)))->field;
 #line 312
 }

@@ -51,12 +51,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
     s32 count, width;
     f32 size, w, boxW, boxH, sx, sy, x, y;
 
-#if __SIZEOF_POINTER__ > 4
-    data = Menu_GetListContext(GUEST_GET(GUEST_GET(text->descriptor, struct TextBoundsDescriptor *)->listContextKey, s8 *));
-#else
-#line 54
-    data = Menu_GetListContext(text->descriptor->listContextKey);
-#endif
+    data = Menu_GetListContext(((s8 *)(((struct TextBoundsDescriptor *)(text->descriptor))->listContextKey)));
 #line 55
     metrics->m_ScaleY = g_menuTextDefaultScale;
     metrics->m_ScaleX = g_menuTextDefaultScale;
@@ -69,12 +64,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
             if (text->mode == 5) {
                 string = Menu_GetDynamicItemText(text);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                string = GUEST_GET(GUEST_GET(text->text, N64cGuestPtr *)[MENU_LANGUAGE], u8 *);
-#else
-#line 66
-                string = ((u8 **)text->text)[MENU_LANGUAGE];
-#endif
+                string = ((u8 *)(((void **)(text->text))[MENU_LANGUAGE]));
 #line 67
             }
             w = Menu_MeasureLine(string, size, size);
@@ -83,12 +73,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
             if (text->mode == 5) {
                 string = Menu_GetDynamicItemText(text);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                string = GUEST_GET(GUEST_GET(text->text, N64cGuestPtr *)[MENU_LANGUAGE], u8 *);
-#else
-#line 74
-                string = ((u8 **)text->text)[MENU_LANGUAGE];
-#endif
+                string = ((u8 *)(((void **)(text->text))[MENU_LANGUAGE]));
 #line 75
             }
             while (string != 0 && *string != 0 && *string != '\n') {
@@ -118,12 +103,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
             metrics->width = 284;
             metrics->height = 222;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            OnScreen_GetImageDimensions(((s32)GUEST_GET_WORD(text->text)), 0, &metrics->width, &metrics->height);
-#else
-#line 103
-            OnScreen_GetImageDimensions((s32)text->text, 0, &metrics->width, &metrics->height);
-#endif
+            OnScreen_GetImageDimensions(((s32)((uintptr_t)(text->text))), 0, &metrics->width, &metrics->height);
 #line 104
         }
         if ((text->flags & 0x10000000) && (boxW = metrics->width) != 0.0f && (boxH = metrics->height) != 0.0f) {
@@ -144,23 +124,13 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
         second = *metrics;
         part = *text;
         part.mode = 1;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(part.text, 0);
-#else
-#line 123
-        part.text = 0;
-#endif
+        ((part.text) = (void *)(0));
 #line 124
         Menu_MeasureMenuText(&part, &second);
         third = *metrics;
         part = *text;
         part.mode = 1;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(part.text, 0);
-#else
-#line 128
-        part.text = 0;
-#endif
+        ((part.text) = (void *)(0));
 #line 129
         Menu_MeasureMenuText(&part, &third);
         width = second.width + third.width;
@@ -171,12 +141,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
         metrics->height = first.height + second.height + (third.height - second.height) / 2;
         break;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        box = GUEST_GET(text->text, TextBoundsRecord23 *);
-#else
-#line 138
-        box = text->text;
-#endif
+        box = ((TextBoundsRecord23 *)(text->text));
 #line 139
         metrics->width = box->width * data->width / g_hudReferenceViewportWidth;
         metrics->height = box->height * data->height / g_hudReferenceViewportHeight;

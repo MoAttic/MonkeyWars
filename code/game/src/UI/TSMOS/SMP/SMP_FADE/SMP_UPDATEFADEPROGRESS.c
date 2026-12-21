@@ -9,12 +9,7 @@ s32 Smp_UpdateFadeProgress(MenuFadeWidget *object) {
     if (object->running == 1) {
         switch (object->phase) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            frame = GUEST_GET(object->frame, MenuFadeWidget *);
-#else
-#line 12
-            frame = object->frame;
-#endif
+            frame = ((MenuFadeWidget *)(object->frame));
 #line 13
             target = g_fadeProgressTarget;
             value = frame->progressX;
@@ -30,12 +25,7 @@ s32 Smp_UpdateFadeProgress(MenuFadeWidget *object) {
                 if (value != target) {
                     if (value < target) {
                         frame->progressY = value + object->scaleY;
-#if __SIZEOF_POINTER__ > 4
-                        object = GUEST_GET(object->frame, MenuFadeWidget *);
-#else
-#line 27
-                        object = object->frame;
-#endif
+                        object = ((MenuFadeWidget *)(object->frame));
 #line 28
                         if (target < object->progressY) object->progressY = g_fadeProgressMinimum;
                     } else {
@@ -46,12 +36,7 @@ s32 Smp_UpdateFadeProgress(MenuFadeWidget *object) {
             }
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            frame = GUEST_GET(object->frame, MenuFadeWidget *);
-#else
-#line 37
-            frame = object->frame;
-#endif
+            frame = ((MenuFadeWidget *)(object->frame));
 #line 38
             target = g_fadeProgressAlternateTarget;
             value = frame->progressY;

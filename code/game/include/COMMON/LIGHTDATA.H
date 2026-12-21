@@ -16,7 +16,7 @@ typedef struct LightData LightData;
 
 struct LightNode;
 
-extern int Defs_IsAddressInBufferRanges(u32 address);
+extern int Defs_IsAddressInBufferRanges(const void *pointer);
 
 struct UnitLight;
 typedef struct UnitLight UnitLight;
@@ -45,11 +45,7 @@ extern float g_cosineEaseOutputConstants[2];
 extern f32 Defs_CosineEase(f32 fraction);
 
 extern void Defs_NoOperation(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LIGHTDATA_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LIGHTDATA_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

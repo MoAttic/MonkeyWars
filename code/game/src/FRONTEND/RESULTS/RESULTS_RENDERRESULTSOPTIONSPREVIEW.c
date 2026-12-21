@@ -17,13 +17,7 @@ extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "FRONTEND/RESULTS_LOADTRIALCOMPLETIONFLAGS.H"
 #include "FRONTEND/RESULTS.H"
 #include "ui/preview_ready.h"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_trialCatalogueScreen;
-#else
-#line 18
-extern GUEST_PTR_FIELD(void *) g_trialCatalogueScreen;
-#define g_trialCatalogueScreen STORAGE_VIEW(g_trialCatalogueScreen, ResultsOptionsScreen *)
-#endif
+extern void *g_trialCatalogueScreen;
 
 /* Draw callback of the results screen g_trialCatalogueScreen: on draw event 1 in states 3, 8 or 9 it resets
    the fill colour g_menuModelFillEnabled to opaque white, and for each of the one or two viewports clips the
@@ -81,13 +75,8 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
     s32 alpha;
     s32 k;
 
-#if __SIZEOF_POINTER__ > 4
     /* The bust and the arena bay are alive in every state the page has its panels in, not only the settled ones. */
-    if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state)) {
-#else
-#line 71
-    if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(g_trialCatalogueScreen->state)) {
-#endif
+    if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->state)) {
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
@@ -100,123 +89,42 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
         R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         for (i = 0, k = 0; i < views; i++, k = 2) {
             R_CaptureScissor((g_menuPlayerScissorRects[k].left) * 4, (g_menuPlayerScissorRects[k].top) * 4, (g_menuPlayerScissorRects[k].right) * 4, (g_menuPlayerScissorRects[k].bottom) * 4);
-#if __SIZEOF_POINTER__ > 4
-            Preview_DrawModelPreview(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->panels[i]);
-#else
-#line 83
-            Preview_DrawModelPreview(g_trialCatalogueScreen->panels[i]);
-#endif
+            Preview_DrawModelPreview(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->panels[i]);
             R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
         }
         if (g_gameSettings.controllerMode != 2 && GetMenuScreenOwner() != 25) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames < 20) {
-#else
-#line 87
-            if (g_trialCatalogueScreen->frames < 20) {
-#endif
+            if (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames < 20) {
                 /* The arena preview is asked for on the page's first drawn frame, not after twenty of them: the cartridge
                  * waited so its slide in and sound could finish first, which left the arena bay black for a third of a
                  * second after the page showed. The banner and its sound keep the twentieth frame. */
-#if __SIZEOF_POINTER__ > 4
-                if (trial_preview_arena_due(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames)) {
-                    Menu_SetOptionsSceneSelection(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection + 601);
+                if (trial_preview_arena_due(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->state, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames)) {
+                    Menu_SetOptionsSceneSelection(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection + 601);
                 }
-#else
-                if (trial_preview_arena_due(g_trialCatalogueScreen->state, g_trialCatalogueScreen->frames)) {
-                    Menu_SetOptionsSceneSelection(g_trialCatalogueScreen->selection + 601);
-                }
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (++GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames == 20) {
-#else
-#line 88
-                if (++g_trialCatalogueScreen->frames == 20) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinkDelay = 0;
-#else
-#line 91
-                    g_trialCatalogueScreen->blinkDelay = 0;
-#endif
+                if (++((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames == 20) {
+                    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinkDelay = 0;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinkDelay != -1) {
-#else
-#line 94
-            if (g_trialCatalogueScreen->blinkDelay != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (++GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinkDelay >= 6) {
-#else
-#line 95
-                if (++g_trialCatalogueScreen->blinkDelay >= 6) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinking = 1;
-#else
-#line 96
-                    g_trialCatalogueScreen->blinking = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinkDelay = -1;
-#else
-#line 97
-                    g_trialCatalogueScreen->blinkDelay = -1;
-#endif
+            if (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinkDelay != -1) {
+                if (++((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinkDelay >= 6) {
+                    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinking = 1;
+                    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinkDelay = -1;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinking == 1) {
-#else
-#line 100
-            if (g_trialCatalogueScreen->blinking == 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                alpha = GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->banner, MenuWidget *)->alpha;
-#else
-#line 101
-                alpha = g_trialCatalogueScreen->banner->alpha;
-#endif
+            if (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinking == 1) {
+                alpha = ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->banner))->alpha;
 #line 102
                 alpha -= 30;
                 if (alpha <= 0) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinking = 0;
-#else
-#line 104
-                    g_trialCatalogueScreen->blinking = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->bannerShadow, struct WidgetFlagsView *), 0);
-#else
-#line 105
-                    Widget_SetWidgetFlag08(g_trialCatalogueScreen->bannerShadow, 0);
-#endif
+                    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinking = 0;
+                    Widget_SetWidgetFlag08(((struct WidgetFlagsView *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->bannerShadow)), 0);
 #line 106
-#if __SIZEOF_POINTER__ > 4
-                    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->banner, struct WidgetFlagsView *), 0);
-#else
-#line 106
-                    Widget_SetWidgetFlag08(g_trialCatalogueScreen->banner, 0);
-#endif
+                    Widget_SetWidgetFlag08(((struct WidgetFlagsView *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->banner)), 0);
 #line 107
                     alpha = 0xFF;
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->banner, MenuWidget *)->alpha = alpha;
-#else
-#line 109
-                g_trialCatalogueScreen->banner->alpha = alpha;
-#endif
+                ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->banner))->alpha = alpha;
 #line 110
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->bannerShadow, MenuWidget *)->alpha = alpha;
-#else
-#line 110
-                g_trialCatalogueScreen->bannerShadow->alpha = alpha;
-#endif
+                ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->bannerShadow))->alpha = alpha;
 #line 111
             }
         }
@@ -229,84 +137,50 @@ void Results_LoadTrialCompletionFlags(void) {
 
     i = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, 0);
-#else
-#line 122
-        Defs_SetBitValue(g_trialCatalogueScreen->owned, i, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->pending, i, 0);
-#else
-#line 123
-        Defs_SetBitValue(g_trialCatalogueScreen->pending, i, 0);
-#endif
+        Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, 0);
+        Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, i, 0);
         i++;
     } while (i < 36);
     switch (g_gameSettings.controllerMode) {
     case 1:
         i = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player].single, i));
-#else
-#line 130
-            Defs_SetBitValue(g_trialCatalogueScreen->owned, i, Defs_TestBit(g_localPlayerProfiles[g_trialCatalogueScreen->player].single, i));
-#endif
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, Defs_TestBit(g_localPlayerProfiles[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].single, i));
             i++;
         } while (i < 36);
         break;
     case 2:
         i = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player].versus, i));
-#else
-#line 137
-            Defs_SetBitValue(g_trialCatalogueScreen->owned, i, Defs_TestBit(g_localPlayerProfiles[g_trialCatalogueScreen->player].versus, i));
-#endif
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, Defs_TestBit(g_localPlayerProfiles[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].versus, i));
             i++;
         } while (i < 36);
         break;
     case 3:
         i = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player].three, i));
-#else
-#line 144
-            Defs_SetBitValue(g_trialCatalogueScreen->owned, i, Defs_TestBit(g_localPlayerProfiles[g_trialCatalogueScreen->player].three, i));
-#endif
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, Defs_TestBit(g_localPlayerProfiles[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].three, i));
             i++;
         } while (i < 36);
         break;
     case 4:
         i = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player].four, i));
-#else
-#line 151
-            Defs_SetBitValue(g_trialCatalogueScreen->owned, i, Defs_TestBit(g_localPlayerProfiles[g_trialCatalogueScreen->player].four, i));
-#endif
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, Defs_TestBit(g_localPlayerProfiles[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].four, i));
             i++;
         } while (i < 36);
         break;
     }
     if (mwui_enable_all_unlocks()) {
         for (i = 0; i < 36; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, 1);
-#else
-            Defs_SetBitValue(g_trialCatalogueScreen->owned, i, 1);
-#endif
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, 1);
         }
     }
     Results_RefreshTrialCatalogueWidgets();
 }
 
-extern unsigned char g_trialCatalogueStages[];
-#define g_trialCatalogueStages STORAGE_VIEW(g_trialCatalogueStages, struct ProfileWeaponRowEntry [])
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+extern struct ResultsOptionEntry g_trialCatalogueStages[];
 
 /* Backtracking search over the 36 unlock nodes of g_trialCatalogueStages: while any node is still set in the
    remaining bit set, appends to the -1-terminated path the first remaining node linked to the
@@ -337,7 +211,7 @@ s32 Results_FindUnlockPath(u8 *remaining, s32 *path) {
             if (Defs_TestBit(remaining, node) == 0) {
                 node++;
             } else {
-                linked = Results_IsUnlockLinked(g_trialCatalogueStages[path[last]].value, g_trialCatalogueStages[node].value);
+                linked = Results_IsUnlockLinked(g_trialCatalogueStages[path[last]].id, g_trialCatalogueStages[node].id);
                 if (linked == 1) {
                     last++;
                     path[last] = node;

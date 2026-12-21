@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "AI/SOURCE.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/NAV/TARGETFOLLOW.H"
@@ -10,17 +11,12 @@
 /* 80212C90_3.CPP */
 #if !(defined(VERSION_DE) || defined(VERSION_EU))
 void Nav_InitTargetFollowing(struct TargetFollowingActorView *actor) {
-#if __SIZEOF_POINTER__ > 4
-    NavigationBrainView *brain = GUEST_GET(GUEST_GET(actor->player, struct NavigationPlayerStateView *)->brain, NavigationBrainView *);
-#else
-#line 13
-    NavigationBrainView *brain = actor->player->brain;
-#endif
+    AiController *brain = ((Shared_ActorView *)actor)->owner;
 #line 14
 
-    brain->state = 0;
+    brain->handlerIndex = 0;
     Scaled_ResetBehaviorState(brain);
-    brain->postRouteInitReset = 0;
+    brain->behaviorResetFlag = 0;
 }
 #endif
 
@@ -49,30 +45,15 @@ void Nav_UpdateTargetRouteFollow(void *actorObject)
     AiController *peer_state;
     s32 value;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(GUEST_GET(actor->player, Player *)->controller, AiController *);
-#else
-#line 46
-    state = actor->player->controller;
-#endif
+    state = ((Shared_ActorView *)actor)->owner;
 #line 47
-#if __SIZEOF_POINTER__ > 4
-    peer = GUEST_GET(state->target, AiTarget *);
-#else
-#line 47
-    peer = state->target;
-#endif
+    peer = ((AiTarget *)(state->target));
 #line 48
     if (peer == 0) {
         Nav_RunBehaviorHandler(state);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    peer_state = GUEST_GET(GUEST_GET(peer->player, Player *)->controller, AiController *);
-#else
-#line 52
-    peer_state = peer->player->controller;
-#endif
+    peer_state = ((Shared_ActorView *)peer)->owner;
 #line 53
     value = peer_state->current;
     if (value != state->fallback) {

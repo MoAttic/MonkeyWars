@@ -1,4 +1,5 @@
 #include "PORT/VALUE_BITS.H"
+#include "COMMON/SHAREDPLAYER.H"
 #include "MATH/CORE_ENG.H"
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -43,7 +44,7 @@ extern void Node_ReleaseReferencedBuffer(s32 bufferId);
 #include "COMMON/WIDGETRECAT1A.H"
 extern void Widget_DrawVisibleWidgetClipped(void *, DrawArgsFrontendDrawVisibleWidgetClipped);
 
-extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, MenuDrawEventArgs *);
+extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, MenuDrawEventArgs *);
 
 /* Moves menu focus and sends leave and enter events through menu and element callbacks. */
 
@@ -57,12 +58,7 @@ static inline s32 send_event(s32 value, s32 event, s32 source, s32 amount, s32 c
     s32 result;
 
     if (Node_IsValidScreenIndex(value) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (value != GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner) {
-#else
-#line 53
-        if (value != g_screenManager->screens[g_screenManager->current].owner) {
-#endif
+        if (value != ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner) {
 #line 54
             return 0;
         }
@@ -74,21 +70,11 @@ static inline s32 send_event(s32 value, s32 event, s32 source, s32 amount, s32 c
     if ((value == locked) || (index == minusOne)) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_screenManager->callback)!= 0) {
-#else
-#line 64
-    if (g_screenManager->callback != 0) {
-#endif
+    if (((uintptr_t)(g_screenManager->callback))!= 0) {
 #line 65
         saved = g_screenManager->handled;
         g_screenManager->handled = 0;
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32, s32, s32, s32))(event, source, amount, context);
-#else
-#line 67
-        result = g_screenManager->callback(event, source, amount, context);
-#endif
+        result = ((s32 (*)(s32, s32, s32, s32))(g_screenManager->callback))(event, source, amount, context);
 #line 68
         if (g_screenManager->handled == 1) {
             g_screenManager->handled = saved;
@@ -96,12 +82,7 @@ static inline s32 send_event(s32 value, s32 event, s32 source, s32 amount, s32 c
         }
         g_screenManager->handled = saved;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (value == GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, struct Element *)->id) {
-#else
-#line 74
-    if (value == g_screenManager->screens[g_screenManager->current].primary->id) {
-#endif
+    if (value == ((struct Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))->id) {
 #line 75
         result = SmSmngr_DispatchPrimaryScreenEvent(event, source, amount, context);
     } else {
@@ -120,58 +101,23 @@ void Menu_PopScreen(void) {
     s32 index;
     UI_PointerClear();
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary)!= 0) {
-#else
-#line 94
-    if (g_screenManager->screens[g_screenManager->current].primary != 0) {
-#endif
+    if (((uintptr_t)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))!= 0) {
 #line 95
-#if __SIZEOF_POINTER__ > 4
-        SmSmngr_DeactivateCurrentScreen(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current - 1].owner);
-#else
-#line 95
-        SmSmngr_DeactivateCurrentScreen(g_screenManager->screens[g_screenManager->current - 1].owner);
-#endif
+        SmSmngr_DeactivateCurrentScreen(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current - 1].owner);
 #line 96
-#if __SIZEOF_POINTER__ > 4
-        StreamBufferFree(&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].data);
-#else
-#line 96
-        StreamBufferFree(&g_screenManager->screens[g_screenManager->current].data);
-#endif
+        StreamBufferFree(&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].data);
 #line 97
         {
-#if __SIZEOF_POINTER__ > 4
-            Element *element = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, Element *);
-#else
-#line 98
-            Element *element = g_screenManager->screens[g_screenManager->current].primary;
-#endif
+            Element *element = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary));
 #line 99
             Node_ReleaseReferencedBuffer(element->id);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, 0);
-#else
-#line 102
-    g_screenManager->screens[g_screenManager->current].primary = 0;
-#endif
+    ((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary) = (void *)(0));
 #line 103
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner = 0;
-#else
-#line 103
-    g_screenManager->screens[g_screenManager->current].owner = 0;
-#endif
+    ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner = 0;
 #line 104
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, 0);
-#else
-#line 104
-    g_screenManager->screens[g_screenManager->current].focus = 0;
-#endif
+    ((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].focus) = (void *)(0));
 #line 105
     index = g_screenManager->current - 1;
     g_screenManager->current = index;
@@ -198,12 +144,7 @@ enum PointerRole {
 
 extern void SmpOverlay_ShowSlotNode(sm_dlmultiuser *, s32, NodeMenuShowSlotById *);
 extern void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_equipmentAndResultsScreen;
-#else
-#line 202
-extern FourPlayerResultsScreen *g_equipmentAndResultsScreen;
-#endif
+extern void *g_equipmentAndResultsScreen;
 extern StateFlags g_equipmentSecondaryWidgetIds[][19];
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 extern int Frontend_ArenaPointerIndex(const Element *element);
@@ -231,37 +172,17 @@ static float pointerX, pointerY;
 
 static sm_dlmultiuser *pointer_overlay(void)
 {
-#if __SIZEOF_POINTER__ > 4
-    if (pointerOwner == PLAYER_STATISTICS && GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *) && GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->menuPhase == 3)
-#else
-#line 226
-    if (pointerOwner == PLAYER_STATISTICS && g_profileStatisticsScreen && g_profileStatisticsScreen->menuPhase == 3)
-#endif
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_PTR(GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->list, void *);
-#else
-#line 227
-        return GUEST_PTR(g_profileStatisticsScreen->list, void *);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (pointerOwner == CONTROLLER_PAK && GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) && GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->ready == 3)
-#else
-#line 228
-    if (pointerOwner == CONTROLLER_PAK && g_pakProfileScreenState && g_pakProfileScreenState->ready == 3)
-#endif
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->list, sm_dlmultiuser *);
-#else
-#line 229
-        return g_pakProfileScreenState->list;
-#endif
+    if (pointerOwner == PLAYER_STATISTICS && ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen)) && ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->menuPhase == 3)
+        return ((void *)(((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->list));
+    if (pointerOwner == CONTROLLER_PAK && ((struct PakMenuController *)(g_pakProfileScreenState)) && ((struct PakMenuController *)(g_pakProfileScreenState))->ready == 3)
+        return ((sm_dlmultiuser *)(((struct PakMenuController *)(g_pakProfileScreenState))->list));
     return 0;
 }
 
 static s32 overlay_cell(const Widget *widget, const sm_dlmultiuser *overlay)
 {
-    const Widget *shown = (const Widget *)GUEST_GET(overlay->shown[0], const Widget *);
-    return shown && GUEST_GET(widget->parent, const Widget *) == GUEST_GET(shown->parent, const Widget *) && widget->kind == shown->kind &&
+    const Widget *shown = (const Widget *)((const Widget *)(overlay->shown[0]));
+    return shown && ((const Widget *)(widget->parent)) == ((const Widget *)(shown->parent)) && widget->kind == shown->kind &&
         (widget->flags & 0x10);
 }
 
@@ -270,7 +191,7 @@ static s32 pointer_cue(const Widget *widget, s32 imageId)
     const Widget *child;
     if (widget->kind == 3) return widget->id == imageId;
     if (widget->kind != 1) return 0;
-    for (child = GUEST_GET(widget->child, const Widget *); child; child = GUEST_GET(child->next, const Widget *)) {
+    for (child = ((const Widget *)(widget->child)); child; child = ((const Widget *)(child->next))) {
         if (child->kind == 3 && child->id == imageId) return 1;
     }
     return 0;
@@ -282,21 +203,11 @@ static enum PointerRole pointer_role(const Element *element, s32 *slot)
     const Widget *widget = (const Widget *)element;
     switch (pointerOwner) {
     case CHARACTER_SELECT:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *) && GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[0].selectionState == 1) {
-#else
-#line 257
-        if (g_characterSelectionMenu && g_characterSelectionMenu->players[0].selectionState == 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            const sm_dlmultiuser *overlay = (const sm_dlmultiuser *)GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay, const sm_dlmultiuser *);
-#else
-#line 258
-            const sm_dlmultiuser *overlay = (const sm_dlmultiuser *)GUEST_GET(g_characterSelectionMenu->slotOverlay, const sm_dlmultiuser *);
-#endif
-            const Widget *card = (const Widget *)GUEST_GET(overlay->shown[0], const Widget *);
+        if (((SelectionScreenState *)(g_characterSelectionMenu)) && ((SelectionScreenState *)(g_characterSelectionMenu))->players[0].selectionState == 1) {
+            const sm_dlmultiuser *overlay = (const sm_dlmultiuser *)((const sm_dlmultiuser *)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay));
+            const Widget *card = (const Widget *)((const Widget *)(overlay->shown[0]));
             const SlotSelectionLayout *layout = &g_characterSelectionMenuEntries[0];
-            if (card && widget == GUEST_GET(card->parent, const Widget *)) return POINTER_CHARACTER_GRID;
+            if (card && widget == ((const Widget *)(card->parent))) return POINTER_CHARACTER_GRID;
             if (overlay_cell(widget, overlay)) return POINTER_CHARACTER_CARD;
             for (i = 0; i < 3; ++i) {
                 if (element->id == layout->cells[i].id) {
@@ -308,12 +219,7 @@ static enum PointerRole pointer_role(const Element *element, s32 *slot)
         }
         break;
     case EQUIPMENT_SELECT:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *) && GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[0].state == 1) {
-#else
-#line 274
-        if (g_equipmentAndResultsScreen && g_equipmentAndResultsScreen->panels[0].state == 1) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen)) && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[0].state == 1) {
             for (i = 0; i < 6; ++i) {
                 if (element->id == g_equipmentSecondaryWidgetIds[0][i].value) {
                     *slot = i;
@@ -383,20 +289,20 @@ typedef struct {
 
 static s32 pointer_target_current(const MenuPointerTarget *target)
 {
-    ScreenEntry *screens = target->manager ? GUEST_GET(target->manager->screens, ScreenEntry *) : 0;
+    ScreenEntry *screens = target->manager ? ((ScreenEntry *)(target->manager->screens)) : 0;
     return target->root && target->manager == g_screenManager && target->index == target->manager->current &&
         target->owner == screens[target->index].owner &&
-        target->root == GUEST_GET(screens[target->index].primary, Element *);
+        target->root == ((Element *)(screens[target->index].primary));
 }
 
 static s32 pointer_fade_closing(const struct ScreenEventTreeNode *node)
 {
     enum { FADE_CLOSING = 2 };
-    for (; node; node = GUEST_GET(node->left, const struct ScreenEventTreeNode *)) {
+    for (; node; node = ((const struct ScreenEventTreeNode *)(node->left))) {
         const struct ScreenEventTreeNode *right;
         if (node->type == MENU_KIND_FADE && ((const MenuFadeWidget *)node)->phase == FADE_CLOSING)
             return 1;
-        right = GUEST_GET(node->right, const struct ScreenEventTreeNode *);
+        right = ((const struct ScreenEventTreeNode *)(node->right));
         if (right && pointer_fade_closing(right)) return 1;
     }
     return 0;
@@ -406,22 +312,12 @@ static MenuPointerTarget update_pointer_target(void)
 {
     ScreenManager *manager = g_screenManager;
     const s32 index = manager ? manager->current : -1;
-    const ScreenEntry *screen = index >= 0 ? &GUEST_GET(manager->screens, ScreenEntry *)[index] : 0;
-    Element *root = screen ? GUEST_GET(screen->primary, Element *) : 0;
+    const ScreenEntry *screen = index >= 0 ? &((ScreenEntry *)(manager->screens))[index] : 0;
+    Element *root = screen ? ((Element *)(screen->primary)) : 0;
     const s32 blocked = !root || UI_Options_PointerFocusLocked(screen->owner) ||
-        pointer_fade_closing(GUEST_GET(root->right, const struct ScreenEventTreeNode *)) ||
-#if __SIZEOF_POINTER__ > 4
-        (screen->owner == CHARACTER_SELECT && (!GUEST_GET(g_characterSelectionMenu, SelectionScreenState *) || GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase != 3)) ||
-#else
-#line 369
-        (screen->owner == CHARACTER_SELECT && (!g_characterSelectionMenu || g_characterSelectionMenu->phase != 3)) ||
-#endif
-#if __SIZEOF_POINTER__ > 4
-        (screen->owner == EQUIPMENT_SELECT && (!GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *) || GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->state != 3));
-#else
-#line 370
-        (screen->owner == EQUIPMENT_SELECT && (!g_equipmentAndResultsScreen || g_equipmentAndResultsScreen->state != 3));
-#endif
+        pointer_fade_closing(((const struct ScreenEventTreeNode *)(root->right))) ||
+        (screen->owner == CHARACTER_SELECT && (!((SelectionScreenState *)(g_characterSelectionMenu)) || ((SelectionScreenState *)(g_characterSelectionMenu))->phase != 3)) ||
+        (screen->owner == EQUIPMENT_SELECT && (!((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen)) || ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->state != 3));
     UI_PointerTarget(index, root, blocked);
     return (MenuPointerTarget){manager, index, screen ? screen->owner : 0, blocked ? 0 : root};
 }
@@ -439,7 +335,7 @@ static void route_pointer(void *context, s32 event, s32 pressed)
         if (!pressed) event = EVENT_BUTTON_RELEASE;
         magnitude = 0;
     }
-    Menu_RouteElementEvent(GUEST_GET(target->manager->screens, ScreenEntry *)[target->index].owner, event, 3 << 16, control, magnitude);
+    Menu_RouteElementEvent(((ScreenEntry *)(target->manager->screens))[target->index].owner, event, 3 << 16, control, magnitude);
 }
 
 static void pointer_press(MenuPointerTarget *target, s32 event)
@@ -456,18 +352,9 @@ static void pointer_shortcut(MenuPointerTarget *target, s32 control)
 
 static void character_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
-#if __SIZEOF_POINTER__ > 4
-    SelectionScreenPlayer *player = &GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[0];
-#else
-    SelectionScreenPlayer *player = &g_characterSelectionMenu->players[0];
-#endif
-#if __SIZEOF_POINTER__ > 4
-    sm_dlmultiuser *overlay = (sm_dlmultiuser *)GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay, sm_dlmultiuser *);
-#else
-#line 407
-    sm_dlmultiuser *overlay = (sm_dlmultiuser *)GUEST_GET(g_characterSelectionMenu->slotOverlay, sm_dlmultiuser *);
-#endif
-    Widget *shown = (Widget *)GUEST_GET(overlay->shown[0], Widget *);
+    SelectionScreenPlayer *player = &((SelectionScreenState *)(g_characterSelectionMenu))->players[0];
+    sm_dlmultiuser *overlay = (sm_dlmultiuser *)((sm_dlmultiuser *)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay));
+    Widget *shown = (Widget *)((Widget *)(overlay->shown[0]));
     if (!shown || overlay->locked[0]) return;
 
     if (pointerRole == POINTER_CHARACTER_VARIANT) {
@@ -475,14 +362,8 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
         if (player->kind < 0) return;
         if (pointerSlot >= 0) {
             const SlotSelectionLayout *layout = &g_characterSelectionMenuEntries[0];
-#if __SIZEOF_POINTER__ > 4
-            const MenuWidget *cover = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *),
+            const MenuWidget *cover = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)),
                                                                   layout->options[pointerSlot].id);
-#else
-#line 416
-            const MenuWidget *cover = Node_FindWidgetByResourceId(GUEST_GET(g_characterSelectionMenu->screen, void *),
-                                                                  layout->options[pointerSlot].id);
-#endif
             if (!cover || (cover->flags & 8)) return;
             if (player->choice != pointerSlot) Menu_SelectPlayerCharacterVariant(0, pointerSlot);
         } else {
@@ -494,9 +375,9 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
     if (UI_PointerDelta(action)) {
         /* Row links can lead through locked portraits. Traverse the live sibling list for wheel steps. */
         Widget *node, *first = 0, *last = 0, *previous = 0, *next = 0;
-        Widget *parent = GUEST_GET(shown->parent, Widget *);
+        Widget *parent = ((Widget *)(shown->parent));
         if (!parent) return;
-        for (node = GUEST_GET(parent->child, Widget *); node; node = GUEST_GET(node->next, Widget *)) {
+        for (node = ((Widget *)(parent->child)); node; node = ((Widget *)(node->next))) {
             if ((node->flags & 0x118) != 0x18 || node->kind != shown->kind) continue;
             if (!first) first = node;
             if (node != shown && !next && last == shown) next = node;
@@ -519,11 +400,7 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
 
 static void equipment_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
-#if __SIZEOF_POINTER__ > 4
-    const struct ResultsPlayerPanel *player = &GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[0];
-#else
-    const struct ResultsPlayerPanel *player = &g_equipmentAndResultsScreen->panels[0];
-#endif
+    const struct ResultsPlayerPanel *player = &((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[0];
     if ((player->mode == 0 && pointerSlot != 5) ||
         (player->mode == 1 && pointerSlot >= 3 && pointerSlot != 5)) return;
     if (player->selection != pointerSlot) Equip_SelectEquipmentColumn(0, pointerSlot);
@@ -545,7 +422,7 @@ static void overlay_pointer(MenuPointerTarget *target, enum PointerAction action
         pointer_press(target, direction);
         return;
     }
-    if (GUEST_GET(overlay->shown[0], void *) != (void *)pointerHit) {
+    if (((void *)(overlay->shown[0])) != (void *)pointerHit) {
         SmpOverlay_ShowSlotNode(overlay, 0, (void *)pointerHit);
         if (pointerOwner == CONTROLLER_PAK) Frontend_PakPointerRefresh();
     }
@@ -598,8 +475,8 @@ static void finish_pointer(MenuPointerTarget *target)
 {
     const MenuPointerTarget current = update_pointer_target();
     if (!current.root || !pointer_target_current(target)) return;
-    const ScreenEntry *screen = &GUEST_GET(target->manager->screens, ScreenEntry *)[target->index];
-    Element *focusEl = GUEST_GET(screen->focus, Element *);
+    const ScreenEntry *screen = &((ScreenEntry *)(target->manager->screens))[target->index];
+    Element *focusEl = ((Element *)(screen->focus));
     const s32 focused = focusEl ? focusEl->id : -1;
     enum PointerAction action = menuPointer.action;
     if (action == POINTER_HOVER || !UI_PointerArmed()) scrubRow = -1; /* a gesture is over, or a pad took over */
@@ -704,11 +581,10 @@ void Menu_SyncDrawViewportBounds(void) {
 
 void Menu_DrawScreenStack(void) {
     MenuDrawEventArgs args;
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
     s32 delta;
     s32 index;
-    s32 offset;
     s32 now;
 
     Menu_SyncDrawViewportBounds();
@@ -724,7 +600,7 @@ void Menu_DrawScreenStack(void) {
     args.word1C = g_screenDrawWidth - 1;
     args.word24 = g_screenDrawHeight - 1;
 
-    now = (s32)(ENG_GetTimeSeconds() * g_menuTimeTickScale);
+    now = (s32)(Frontend_GetTimeSeconds() * g_menuTimeTickScale);
     if (s_smackFormat == 0) {
         s_smackFormat = now;
     }
@@ -744,64 +620,37 @@ void Menu_DrawScreenStack(void) {
         pointerX = menuPointer.x * width;
         pointerY = menuPointer.y * height;
     }
-    pointerFocus = pointerReady ? GUEST_GET(GUEST_GET(target.manager->screens, ScreenEntry *)[target.index].focus, Element *) : 0;
+    pointerFocus = pointerReady ? ((Element *)(((ScreenEntry *)(target.manager->screens))[target.index].focus)) : 0;
     pointerHit = 0;
     pointerRole = POINTER_NONE;
     pointerOwner = target.owner;
     /* Enhanced Menus: the screens' draws are the menu section the renderer may grade. */
-#if __SIZEOF_POINTER__ > 4
-    R_MarkMenuSection(GUEST_GET(g_currentTaskFrame, Frame *), GUEST_GET(g_displayListCursor, void *), 1);
+    R_MarkMenuSection(((Frame *)(g_currentTaskFrame)), ((void *)(g_displayListCursor)), 1);
     /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/RENDER_SPAN.H). */
     if (UI_MenuZoom() != 1.0f) {
         R_SPAN(R_MARK_MENU_ZOOM_BEGIN, R_SpanFixed(UI_MenuZoom()));
     }
-#else
-#line 260
-    R_MarkMenuSection(g_currentTaskFrame, g_displayListCursor, 1);
-#endif
     if (g_screenManager->current >= index) {
-        offset = index * 28;
         do {
             index++;
             ENG_RenderNoop();
-#if __SIZEOF_POINTER__ > 4
-            R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, void *));
-#else
-#line 266
-            R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
-#endif
+            R_MarkMenuPage(((Element *)(((ScreenEntry *)(g_screenManager->screens))[index - 1].primary)), ((void *)(g_displayListCursor)));
             pointerTracking = pointerReady && index - 1 == target.index
                 && menuPointer.action != POINTER_BACK && UI_PointerInside(menuPointer);
-#if __SIZEOF_POINTER__ > 4
-            Widget_DrawVisibleWidgetClipped(GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 559
-            Widget_DrawVisibleWidgetClipped(*(void **)(offset + (s32)g_screenManager->screens), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+            Widget_DrawVisibleWidgetClipped(((ScreenEntry *)g_screenManager->screens)[index - 1].primary, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 560
             pointerTracking = 0;
             Widget_ResetTextClipBounds();
             ENG_ResetRenderState();
             Widget_ComputeWidgetBounds(&first, &basis,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), &args);
-#else
-#line 566
-                          *(void **)(offset + (s32)g_screenManager->screens), &args);
-#endif
+                          ((ScreenEntry *)g_screenManager->screens)[index - 1].primary, &args);
 #line 567
-            offset += 28;
         } while (g_screenManager->current >= index);
     }
-#if __SIZEOF_POINTER__ > 4
     if (UI_MenuZoom() != 1.0f) {
         R_SPAN(R_MARK_MENU_ZOOM_END, 0);
     }
-    R_MarkMenuSection(GUEST_GET(g_currentTaskFrame, Frame *), GUEST_GET(g_displayListCursor, void *), 0);
-#else
-#line 282
-    R_MarkMenuSection(g_currentTaskFrame, g_displayListCursor, 0);
-#endif
+    R_MarkMenuSection(((Frame *)(g_currentTaskFrame)), ((void *)(g_displayListCursor)), 0);
     DispatchScreenRangeEvent(0, 3594, 1, 0, delta);
     g_menuElementLoadCount = 0;
     if (pointerReady) finish_pointer(&target);
@@ -815,8 +664,8 @@ void Menu_SetFocusedElement(s32 id) {
         return;
     }
     s32 index = manager->current;
-    ScreenEntry *screen = &GUEST_GET(manager->screens, ScreenEntry *)[index];
-    Element *root = GUEST_GET(screen->primary, Element *);
+    ScreenEntry *screen = &((ScreenEntry *)(manager->screens))[index];
+    Element *root = ((Element *)(screen->primary));
     if (root == 0 || GetMenuScreenOwner() != screen->owner) {
         return;
     }
@@ -824,12 +673,12 @@ void Menu_SetFocusedElement(s32 id) {
     if (element == 0 || FindKindHandler(element->kind) == 0) {
         return;
     }
-    previous = GUEST_GET(screen->focus, Element *);
+    previous = ((Element *)(screen->focus));
     if (previous != 0) {
         send_event(previous->id, 16,0,0,0);
         /* A leave handler can switch screens or remove the requested widget. */
         if (g_screenManager != manager || manager->current != index ||
-            GUEST_GET(screen->primary, Element *) != root || GetMenuScreenOwner() != screen->owner) {
+            ((Element *)(screen->primary)) != root || GetMenuScreenOwner() != screen->owner) {
             return;
         }
         element = FindMenuElement(id);
@@ -837,7 +686,7 @@ void Menu_SetFocusedElement(s32 id) {
             return;
         }
     }
-    GUEST_SET(screen->focus, element);
+    ((screen->focus) = (element));
     send_event(id, 15,0,0,0);
 }
 
@@ -856,51 +705,21 @@ void Menu_DestroyScreenManager(void) {
             manager = g_screenManager;
         } while (manager->current >= lowIndex);
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_screenManager->callback)!= 0) {
-#else
-#line 310
-    if (g_screenManager->callback != 0) {
-#endif
+    if (((uintptr_t)(g_screenManager->callback))!= 0) {
 #line 311
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32, s32, s32, s32))(3589, 0, 0, 0);
-#else
-#line 311
-        g_screenManager->callback(3589, 0, 0, 0);
-#endif
+        ((s32 (*)(s32, s32, s32, s32))(g_screenManager->callback))(3589, 0, 0, 0);
 #line 312
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_screenManager->cache)!= 0) {
-#else
-#line 313
-    if (g_screenManager->cache != 0) {
-#endif
+    if (((uintptr_t)(g_screenManager->cache))!= 0) {
 #line 314
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(g_screenManager->cache, void *));
-#else
-#line 314
-        Cache_FreeMemory(g_screenManager->cache);
-#endif
+        Cache_FreeMemory(((void *)(g_screenManager->cache)));
 #line 315
     }
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_screenManager->screens, void *));
-#else
-#line 316
-    Cache_FreeMemory(g_screenManager->screens);
-#endif
+    Cache_FreeMemory(((void *)(g_screenManager->screens)));
 #line 317
     Cache_FreeMemory(g_screenManager);
-#if __SIZEOF_POINTER__ > 4
 /* manual-region: screen-manager-clear */
-    g_screenManagerWord = 0;
-#else
-#line 653
-    g_screenManager = 0;
-#endif
+    g_screenManager = NULL;
 #line 654
     Controller_FreeControllerContext();
     Node_NoOperation();
@@ -908,12 +727,7 @@ void Menu_DestroyScreenManager(void) {
 }
 
 void Menu_SetEventCallback(FuncPtr callback) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(g_screenManager->callback, callback);
-#else
-#line 325
-    g_screenManager->callback = callback;
-#endif
+    ((g_screenManager->callback) = (callback));
 #line 326
     if (callback != 0) {
         callback(3588, 0, 0, 0);
@@ -942,12 +756,7 @@ s32 Menu_RouteElementEvent(s32 value, s32 event, s32 source, s32 control, s32 ex
     Element *element;
 
     if (Node_IsValidScreenIndex(value) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (value != GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner) {
-#else
-#line 353
-        if (value != g_screenManager->screens[g_screenManager->current].owner) {
-#endif
+        if (value != ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner) {
 #line 354
             return 0;
         }
@@ -959,21 +768,11 @@ s32 Menu_RouteElementEvent(s32 value, s32 event, s32 source, s32 control, s32 ex
     if ((value == blockedValue) || (index == minusOne)) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_screenManager->callback)!= 0) {
-#else
-#line 364
-    if (g_screenManager->callback != 0) {
-#endif
+    if (((uintptr_t)(g_screenManager->callback))!= 0) {
 #line 365
         saved = g_screenManager->handled;
         g_screenManager->handled = 0;
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32, s32, s32, s32))(event, source, control, extra);
-#else
-#line 367
-        result = g_screenManager->callback(event, source, control, extra);
-#endif
+        result = ((s32 (*)(s32, s32, s32, s32))(g_screenManager->callback))(event, source, control, extra);
 #line 368
         if (g_screenManager->handled == 1) {
             g_screenManager->handled = saved;
@@ -981,12 +780,7 @@ s32 Menu_RouteElementEvent(s32 value, s32 event, s32 source, s32 control, s32 ex
         }
         g_screenManager->handled = saved;
     }
-#if __SIZEOF_POINTER__ > 4
-    element = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, Element *);
-#else
-#line 374
-    element = g_screenManager->screens[g_screenManager->current].primary;
-#endif
+    element = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary));
 #line 375
     if (value == element->id) {
         result = SmSmngr_DispatchPrimaryScreenEvent(event, source, control, extra);
@@ -1019,28 +813,13 @@ void Menu_SetKindEventHandler(s32 id, s32 mode, MenuElementHandler handler)
     }
     entry = &g_screenManager->handlers[index];
     if (mode == 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(entry->default_handler, handler);
-#else
-#line 406
-        entry->default_handler = handler;
-#endif
+        ((entry->default_handler) = (handler));
 #line 407
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(entry->override_handler, 0);
-#else
-#line 407
-        entry->override_handler = 0;
-#endif
+        ((entry->override_handler) = (void *)(0));
 #line 408
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(entry->override_handler, handler);
-#else
-#line 410
-    entry->override_handler = handler;
-#endif
+    ((entry->override_handler) = (handler));
 #line 411
 }
 
@@ -1049,38 +828,20 @@ void Menu_SetKindEventHandler(s32 id, s32 mode, MenuElementHandler handler)
 MenuElementHandler FindKindHandler(s32 id)
 {
     s32 i;
-    s32 *key;
     struct MenuHandlerEntry *entry;
 
-    key = &g_screenManager->handlers[0].id;
     entry = &g_screenManager->handlers[0];
     for (i = 0; i < 64; i++) {
-        if (*key == id) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(entry->override_handler)!= 0) {
-#else
-#line 425
-            if (entry->override_handler != 0) {
-#endif
+        if (entry->id == id) {
+            if (((uintptr_t)(entry->override_handler))!= 0) {
 #line 426
-#if __SIZEOF_POINTER__ > 4
-                return GUEST_GET_CB(entry->override_handler, MenuElementHandler);
-#else
-#line 426
-                return entry->override_handler;
-#endif
+                return ((MenuElementHandler)(entry->override_handler));
 #line 427
             }
-#if __SIZEOF_POINTER__ > 4
-            return GUEST_GET_CB(entry->default_handler, MenuElementHandler);
-#else
-#line 428
-            return entry->default_handler;
-#endif
+            return ((MenuElementHandler)(entry->default_handler));
 #line 429
         }
         entry++;
-        key += 5;
     }
     return 0;
 }
@@ -1157,12 +918,7 @@ s32 GetMenuScreenOwner(void) {
         if (screenIndex < 0) {
             return -1;
         }
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET(g_screenManager->screens, ScreenEntry *)[screenIndex].owner;
-#else
-#line 508
-        result = g_screenManager->screens[screenIndex].owner;
-#endif
+        result = ((ScreenEntry *)(g_screenManager->screens))[screenIndex].owner;
 #line 509
     }
     return result;
@@ -1174,12 +930,7 @@ s32 Menu_GetPreviousScreenOwner(s32 screenOwner) {
     countMinus1 = g_screenManager->current - 1;
     idx = countMinus1 - screenOwner;
     if (idx >= 0) {
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(g_screenManager->screens, ScreenEntry *)[idx].owner;
-#else
-#line 519
-        return g_screenManager->screens[idx].owner;
-#endif
+        return ((ScreenEntry *)(g_screenManager->screens))[idx].owner;
 #line 520
     }
     return -1;
@@ -1197,12 +948,7 @@ unsigned int Menu_GetBlockedScreenOwner(void) {
 
 s16 Menu_GetFocusedElementId(void) {
     Element *ptr;
-#if __SIZEOF_POINTER__ > 4
-    ptr = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Element *);
-#else
-#line 536
-    ptr = g_screenManager->screens[g_screenManager->current].focus;
-#endif
+    ptr = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].focus));
 #line 537
     if (ptr != 0) {
         return ptr->id;

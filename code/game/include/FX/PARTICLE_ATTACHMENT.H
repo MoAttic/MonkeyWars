@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef FX_PARTICLE_ATTACHMENT_H
 #define FX_PARTICLE_ATTACHMENT_H
@@ -7,12 +7,7 @@
 /* Attachment view of the existing collision state: ROM pointer at0,
  * draw-frame selector at0x14; the scene vector begins at0x08. */
 typedef struct ParticleAttachmentState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr current;
-#else
-#line 8
-    Shared_ParticleTarget *current;
-#endif
+    void *current;
 #line 9
     s32 reserved4;
     CVector3 origin;
@@ -36,11 +31,7 @@ typedef struct ParticleAttachmentState {
     char reservedE4[0xC];
     CVector3 point;
 } ParticleAttachmentState;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FX_PARTICLE_ATTACHMENT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FX_PARTICLE_ATTACHMENT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

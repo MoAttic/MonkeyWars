@@ -4,12 +4,7 @@
 
 typedef void (*FuncPtr)(void);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cameraGameplayModeCallbacks[][2];
-#else
-#line 7
-extern FuncPtr g_cameraGameplayModeCallbacks[][2];
-#endif
+extern void *g_cameraGameplayModeCallbacks[][2];
 
 
 
@@ -26,12 +21,7 @@ void Gsky_SetGameplayMode(void *gameplayCamera, s16 requestedMode) {
         extern void R_MarkCameraCut(const void *camera);
         R_MarkCameraCut(gameplayCamera);
     }
-#if __SIZEOF_POINTER__ > 4
-    fn = GUEST_GET_CB(g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0], FuncPtr);
-#else
-#line 19
-    fn = g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0];
-#endif
+    fn = ((FuncPtr)(g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0]));
     if (fn != 0) {
         ((void (*)(void *))fn)(gameplayCamera);
     }

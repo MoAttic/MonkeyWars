@@ -105,11 +105,7 @@ static __inline__ void PlayerOptions_Reset(CPlayerOptions *player, s8 controller
     player->talsetPosse = 0;
     PLAYER_SET_DEFAULT_NAME((u8 *)player);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../PORT/GUEST_CHECKS/INCLUDE_MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H.H")
-#include "../../PORT/GUEST_CHECKS/INCLUDE_MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

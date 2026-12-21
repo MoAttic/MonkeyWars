@@ -17,8 +17,12 @@
 
 
 extern u8 g_localPlayerProfiles[];
-extern s8 g_profileSlotIndices[];
-extern s8 g_profileSlotEnabledFlags[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
 
 
 
@@ -36,14 +40,8 @@ void PAKInterface_CopyActiveProfilesToPakSlots(s32 player) {
     for (i = 0; i < 4; i++) {
         if (g_profileSlotEnabledFlags[i * 400] == 0 && g_profileSlotIndices[i * 400] == player &&
             globals->status[i].active == 1 && globals->status[i].m_IsBot == 0) {
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyBytes(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots[g_profileSlotResetFlags[i * 400]],
+            XPlus_CopyBytes(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].slots[g_profileSlotResetFlags[i * 400]],
                           &g_localPlayerProfiles[i * 400], size);
-#else
-#line 37
-            XPlus_CopyBytes(g_pakProfileScreenState->players[player].slots[g_profileSlotResetFlags[i * 400]],
-                          &g_localPlayerProfiles[i * 400], size);
-#endif
         }
     }
 }

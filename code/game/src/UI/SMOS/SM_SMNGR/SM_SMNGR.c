@@ -27,24 +27,18 @@ void MoveMenuFocus(s32 direction) {
     Widget **links;
     s32 id;
 
-#if __SIZEOF_POINTER__ > 4
-    widget = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Widget *);
-#else
-#line 29
-    widget = (Widget *)g_screenManager->screens[g_screenManager->current].focus;
-#endif
+    widget = ((Widget *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].focus));
 #line 30
     id = -1;
     if (widget == 0 || !(widget->flags & 0x10)) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *glinks = widget->links;
+        void **glinks = widget->links;
         switch (direction) {
         case 5:
-            while (GUEST_GET_WORD(glinks[0]) != 0) {
-                widget = GUEST_GET(glinks[0], Widget *);
+            while (((uintptr_t)(glinks[0])) != 0) {
+                widget = ((Widget *)(glinks[0]));
                 if (!(widget->flags & 0x100)) {
                     goto found;
                 }
@@ -52,8 +46,8 @@ void MoveMenuFocus(s32 direction) {
             }
             break;
         case 6:
-            while (GUEST_GET_WORD(glinks[1]) != 0) {
-                widget = GUEST_GET(glinks[1], Widget *);
+            while (((uintptr_t)(glinks[1])) != 0) {
+                widget = ((Widget *)(glinks[1]));
                 glinks = widget->links;
                 if (!(widget->flags & 0x100)) {
                     goto found;
@@ -61,8 +55,8 @@ void MoveMenuFocus(s32 direction) {
             }
             break;
         case 7:
-            while (GUEST_GET_WORD(glinks[2]) != 0) {
-                widget = GUEST_GET(glinks[2], Widget *);
+            while (((uintptr_t)(glinks[2])) != 0) {
+                widget = ((Widget *)(glinks[2]));
                 glinks = widget->links;
                 if (!(widget->flags & 0x100)) {
                     goto found;
@@ -73,8 +67,8 @@ void MoveMenuFocus(s32 direction) {
             id = widget->id;
             break;
         case 8:
-            while (GUEST_GET_WORD(glinks[3]) != 0) {
-                widget = GUEST_GET(glinks[3], Widget *);
+            while (((uintptr_t)(glinks[3])) != 0) {
+                widget = ((Widget *)(glinks[3]));
                 glinks = widget->links;
                 if (!(widget->flags & 0x100)) {
                     goto found;
@@ -83,51 +77,6 @@ void MoveMenuFocus(s32 direction) {
             break;
         }
     }
-#else
-#line 34
-    links = widget->links; /* read once the screen has a focused widget: with none, the original's load is unused */
-    switch (direction) {
-    case 5:
-        while (links[0] != 0) {
-            widget = links[0];
-            if (!(widget->flags & 0x100)) {
-                goto found;
-            }
-            links = widget->links;
-        }
-        break;
-    case 6:
-        while (links[1] != 0) {
-            widget = links[1];
-            links = widget->links;
-            if (!(widget->flags & 0x100)) {
-                goto found;
-            }
-        }
-        break;
-    case 7:
-        while (links[2] != 0) {
-            widget = links[2];
-            links = widget->links;
-            if (!(widget->flags & 0x100)) {
-                goto found;
-            }
-        }
-        break;
-    found:
-        id = widget->id;
-        break;
-    case 8:
-        while (links[3] != 0) {
-            widget = links[3];
-            links = widget->links;
-            if (!(widget->flags & 0x100)) {
-                goto found;
-            }
-        }
-        break;
-    }
-#endif
 #line 76
     if (id >= 0) {
         Menu_SetFocusedElement(id);
@@ -259,33 +208,18 @@ s32 DispatchElementEvent(s32 id, s32 event, s32 value, s32 argument, s32 context
             return result;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(owner->handler)) result = GUEST_GET_CB(owner->handler, MenuElementHandler)(element, event, value, argument, context);
-#else
-#line 198
-    if (owner->handler) result = owner->handler(element, event, value, argument, context);
-#endif
+    if (((uintptr_t)(owner->handler))) result = ((MenuElementHandler)(owner->handler))(element, event, value, argument, context);
 #line 199
     if (*handled == 1) { *handled = previous; return result; }
     if (!direct) {
         if (category != 2) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(owner->handler)) result = GUEST_GET_CB(owner->handler, MenuElementHandler)(owner, event, value, argument, context);
-#else
-#line 202
-            if (owner->handler) result = owner->handler(owner, event, value, argument, context);
-#endif
+            if (((uintptr_t)(owner->handler))) result = ((MenuElementHandler)(owner->handler))(owner, event, value, argument, context);
 #line 203
             if (*handled == 1) { *handled = previous; return result; }
         }
         current = FindMenuElement(id);
         handler = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (current) handler = GUEST_GET_CB(current->handler, MenuElementHandler);
-#else
-#line 207
-        if (current) handler = current->handler;
-#endif
+        if (current) handler = ((MenuElementHandler)(current->handler));
 #line 208
         if (handler) result = handler(element, event, value, argument, context);
         if (*handled == 1) { *handled = previous; return result; }
@@ -350,19 +284,9 @@ static inline void Menu_DispatchChildEvents(Element *element, s32 event, s32 val
         treeHandled = &tree->handled;
         treeSaved = tree->handled;
         tree->handled = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(element->left)!= 0) Smos_DispatchDescendantScreenEvent(GUEST_GET(element->left, ScreenEventTreeNode *), event, value, argument, context, 1);
-#else
-#line 271
-        if (element->left != 0) Smos_DispatchDescendantScreenEvent(element->left, event, value, argument, context, 1);
-#endif
+        if (((uintptr_t)(element->left))!= 0) Smos_DispatchDescendantScreenEvent(((ScreenEventTreeNode *)(element->left)), event, value, argument, context, 1);
 #line 272
-#if __SIZEOF_POINTER__ > 4
-        if (tree->handled == 0 && GUEST_GET_WORD(element->right)!= 0) Smos_DispatchDescendantScreenEvent(GUEST_GET(element->right, ScreenEventTreeNode *), event, value, argument, context, 1);
-#else
-#line 272
-        if (tree->handled == 0 && element->right != 0) Smos_DispatchDescendantScreenEvent(element->right, event, value, argument, context, 1);
-#endif
+        if (tree->handled == 0 && ((uintptr_t)(element->right))!= 0) Smos_DispatchDescendantScreenEvent(((ScreenEventTreeNode *)(element->right)), event, value, argument, context, 1);
 #line 273
         *treeHandled = treeSaved;
     }
@@ -373,42 +297,22 @@ s32 DispatchCurrentScreenEvent(s32 recurse, s32 event, s32 value, s32 argument, 
 {
     ScreenManager *table = g_screenManager;
     s32 *handledFlag = &table->handled;
-#if __SIZEOF_POINTER__ > 4
-    Element *element = GUEST_GET(GUEST_GET(table->screens, ScreenEntry *)[table->current].primary, Element *);
-#else
-#line 282
-    Element *element = table->screens[table->current].primary;
-#endif
+    Element *element = ((Element *)(((ScreenEntry *)(table->screens))[table->current].primary));
 #line 283
     MenuElementHandler handler;
     s32 result = 0;
     s32 saved, handled;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(table->callback)!= 0) {
-#else
-#line 286
-    if (table->callback != 0) {
-#endif
+    if (((uintptr_t)(table->callback))!= 0) {
 #line 287
         saved = table->handled;
         table->handled = 0;
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET_CB(table->callback, s32 (*)(s32, s32, s32, s32))(event, value, argument, context);
-#else
-#line 289
-        result = table->callback(event, value, argument, context);
-#endif
+        result = ((s32 (*)(s32, s32, s32, s32))(table->callback))(event, value, argument, context);
 #line 290
         handled = table->handled;
         table->handled = saved;
         if (handled == 1) return result;
     }
-#if __SIZEOF_POINTER__ > 4
-    handler = GUEST_GET_CB(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, struct Element *)->handler, MenuElementHandler);
-#else
-#line 294
-    handler = g_screenManager->screens[g_screenManager->current].primary->handler;
-#endif
+    handler = ((MenuElementHandler)(((struct Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))->handler));
 #line 295
     if (handler != 0) {
         saved = *handledFlag;
@@ -455,21 +359,11 @@ s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, 
     s32 result = 0;
     s32 saved;
     s32 first, last;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(table->callback)!= 0) {
-#else
-#line 329
-    if (table->callback != 0) {
-#endif
+    if (((uintptr_t)(table->callback))!= 0) {
 #line 330
         saved = table->handled;
         table->handled = 0;
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET_CB(table->callback, s32 (*)(s32, s32, s32, s32))(event, value, GUEST_WORD(s32, argument), context);
-#else
-#line 332
-        result = table->callback(event, value, (s32)argument, context);
-#endif
+        result = ((s32 (*)(s32, s32, s32, s32))(table->callback))(event, value, ((s32)(argument)), context);
 #line 333
         if (table->handled == 1) {
             table->handled = saved;
@@ -483,39 +377,19 @@ s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, 
         switch (event) {
         case 3585:
         case 3586:
-#if __SIZEOF_POINTER__ > 4
-            value = GUEST_WORD(s32, &GUEST_GET(g_screenManager->screens, ScreenEntry *)[first].data);
-#else
-#line 345
-            value = (s32)&g_screenManager->screens[first].data;
-#endif
+            value = ((s32)(&((ScreenEntry *)(g_screenManager->screens))[first].data));
 #line 346
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        element = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[first].primary, Element *);
-#else
-#line 348
-        element = g_screenManager->screens[first].primary;
-#endif
+        element = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[first].primary));
 #line 349
-#if __SIZEOF_POINTER__ > 4
-        handler = GUEST_GET_CB(element->handler, MenuElementHandler);
-#else
-#line 349
-        handler = element->handler;
-#endif
+        handler = ((MenuElementHandler)(element->handler));
 #line 350
         if (handler != 0) {
             saved = *handledFlag;
             *handledFlag = 0;
             s_rangeDispatchScreen = first;
-#if __SIZEOF_POINTER__ > 4
-            result = handler(element, event, value, GUEST_WORD(s32, argument), context);
-#else
-#line 353
-            result = handler(element, event, value, (s32)argument, context);
-#endif
+            result = handler(element, event, value, ((s32)(argument)), context);
             s_rangeDispatchScreen = -1;
 #line 354
             if (*handledFlag == 1) {
@@ -525,21 +399,11 @@ s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, 
             *handledFlag = saved;
         }
         if (recurse != 0) {
-#if __SIZEOF_POINTER__ > 4
-            g_dispatchingScreenOwner = GUEST_GET(g_screenManager->screens, ScreenEntry *)[first].owner;
-#else
-#line 361
-            g_dispatchingScreenOwner = g_screenManager->screens[first].owner;
-#endif
+            g_dispatchingScreenOwner = ((ScreenEntry *)(g_screenManager->screens))[first].owner;
 #line 362
             saved = *handledFlag;
             *handledFlag = 0;
-#if __SIZEOF_POINTER__ > 4
-            Menu_DispatchChildEvents(element, event, value, GUEST_WORD(s32, argument), context);
-#else
-#line 364
-            Menu_DispatchChildEvents(element, event, value, (s32)argument, context);
-#endif
+            Menu_DispatchChildEvents(element, event, value, ((s32)(argument)), context);
 #line 365
             g_dispatchingScreenOwner = -1;
             if (*handledFlag == 1) {
@@ -548,12 +412,7 @@ s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, 
             }
             *handledFlag = saved;
         }
-#if __SIZEOF_POINTER__ > 4
-        result = Menu_DispatchDefaultEvent(element, event, GUEST_WORD(s32, argument));
-#else
-#line 372
-        result = Menu_DispatchDefaultEvent(element, event, (s32)argument);
-#endif
+        result = Menu_DispatchDefaultEvent(element, event, ((s32)(argument)));
 #line 373
     }
     return result;

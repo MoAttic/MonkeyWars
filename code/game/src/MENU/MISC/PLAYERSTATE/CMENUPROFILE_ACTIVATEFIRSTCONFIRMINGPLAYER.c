@@ -161,23 +161,13 @@ s32 CMenuProfile_UpdateRoundEndDelay(void) {
 }
 
 s32 CMenuProfile_SetFirstResultLabel(MenuLabelPointerView *labelItem) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(labelItem->label, &g_profileFirstConfirmationLabel);
-#else
-#line 161
-    labelItem->label = &g_profileFirstConfirmationLabel;
-#endif
+    ((labelItem->label) = (&g_profileFirstConfirmationLabel));
 #line 162
     return 0;
 }
 
 s32 CMenuProfile_SetSecondResultLabel(MenuLabelPointerView *labelItem) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(labelItem->label, &g_profileSecondConfirmationLabel);
-#else
-#line 166
-    labelItem->label = &g_profileSecondConfirmationLabel;
-#endif
+    ((labelItem->label) = (&g_profileSecondConfirmationLabel));
 #line 167
     return 0;
 }
@@ -204,27 +194,14 @@ s32 CMenuProfile_ResetPlayerControllerProfile(s32 unused0, PlayerProfileMenuCont
     PakMenuSlot **slot;
 
     g_gameSettings.counters.m_FragTagMode = 0;
-#if __SIZEOF_POINTER__ > 4
     {
-        PakMenuSlot *w = GUEST_GET(menu->widget, PakMenuSlot *);
+        PakMenuSlot *w = ((PakMenuSlot *)(menu->widget));
         Control_DisableControllerPak(w->controllerPort);
         Control_ResetControllerPak(w);
         Control_SetProfileMode(w, 1);
     }
-#else
-#line 192
-    slot = &menu->widget;
-    Control_DisableControllerPak((*slot)->controllerPort);
-    Control_ResetControllerPak(*slot);
-    Control_SetProfileMode(*slot, 1);
-#endif
 #line 196
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(menu->owner, struct PlayerStateDirtyOwnerView *)->playerStateDirty = 0;
-#else
-#line 196
-    menu->owner->playerStateDirty = 0;
-#endif
+    ((struct PlayerStateDirtyOwnerView *)(menu->owner))->playerStateDirty = 0;
 #line 197
     return 1;
 }
@@ -246,19 +223,9 @@ s32 CMenuProfile_AdjustControllerSelection(void *menuItem, void *menuContext) {
     u8 *bytep;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(((PlayerProfileMenuContext *)menuContext)->owner, void *);
-#else
-#line 217
-    p = (void *)((PlayerProfileMenuContext *)menuContext)->owner;
-#endif
+    p = ((void *)(((PlayerProfileMenuContext *)menuContext)->owner));
 #line 218
-#if __SIZEOF_POINTER__ > 4
-    bytep = &GUEST_GET(p->controls, struct Shared_ControlView *)->selection;
-#else
-#line 218
-    bytep = &p->controls->selection;
-#endif
+    bytep = &((struct Shared_ControlView *)(p->controls))->selection;
 #line 219
     result = Menu_AdjustValue(menuContext, *bytep, 1, 0, 10, 0);
     *bytep = (u8)result;

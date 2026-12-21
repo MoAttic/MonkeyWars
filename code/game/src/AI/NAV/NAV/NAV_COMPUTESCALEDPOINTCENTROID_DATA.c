@@ -6,9 +6,9 @@ const float g_pointCentroidUnitScale = 1.0f;
 
 
 #if defined(VERSION_DE)
-extern char addrLow_Nav_RefineBallisticAim[];
+extern char Nav_RefineBallisticAim[];
 void *k_NavComputescaledpointcentroidEncodedWords[1] = {
-    (void *)(addrLow_Nav_RefineBallisticAim + 336),
+    (void *)(Nav_RefineBallisticAim + 336),
 };
 #endif
 

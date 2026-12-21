@@ -6,7 +6,7 @@
 #include "renderer/r_item_place.h"
 #include "renderer/r_queue.h"
 
-#define R_LIST_CURSOR() ((const void *)GUEST_GET(g_displayListCursor, void *))
+#define R_LIST_CURSOR() ((const void *)((void *)(g_displayListCursor)))
 
 #define R_SpanTag(kind_, data_) R_QueueSpan(R_LIST_CURSOR(), (kind_), (data_))
 

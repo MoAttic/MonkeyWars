@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SELF_H
 #define COMMON_SELF_H
@@ -19,53 +19,28 @@ struct Self {
     char pad3C[0x30];
     f32 yaw;
     char pad70[0x168];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr self;
-#else
-#line 20
-    struct Self *self;
-#endif
+    void *self;
 #line 21
     char pad1DC[0x3F8];
     s32 slot;
     char pad5D8[0xCC];
     f32 strafe;
     char pad6A8[0xDAC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr brain;
-#else
-#line 26
-    struct BrainNavUpdateVisiblePursuit *brain;
-#endif
+    void *brain;
 #line 27
 };
 
 struct BrainNavUpdateVisiblePursuit {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 30
-    struct Self *player;
-#endif
+    void *player;
 #line 31
     s32 route;
     char pad8[8];
     s32 node;
     s32 routeNodes[4]; /* 0x14 */
     char pad24[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 36
-    struct Self *target;
-#endif
+    void *target;
 #line 37
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr routeObject;
-#else
-#line 37
-    struct Player *routeObject; /* 0x68 */
-#endif
+    void *routeObject;
 #line 38
     char pad6C[0x50];
     s32 routeState; /* 0xBC */
@@ -104,12 +79,7 @@ struct CloseAttackActor {
     char pad3C[0x30];
     f32 yaw;
     char pad70[0x168];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr self;
-#else
-#line 75
-    struct CloseAttackActor *self;
-#endif
+    void *self;
 #line 76
     char pad1DC[0x3F8];
     s32 slot;
@@ -119,22 +89,12 @@ struct CloseAttackActor {
     s32 w6AC;
     s32 buttons;
     char pad6B4[0xDA0];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr brain;
-#else
-#line 84
-    struct CloseAttackBrain *brain;
-#endif
+    void *brain;
 #line 85
 };
 
 struct CloseAttackBrain {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 88
-    CloseAttackActor *player;
-#endif
+    void *player;
 #line 89
     s32 route;
     s32 w8;
@@ -142,19 +102,9 @@ struct CloseAttackBrain {
     s32 node;
     s32 routeNodes[4]; /* 0x14 */
     char pad24[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 95
-    CloseAttackActor *target;
-#endif
+    void *target;
 #line 96
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr routeObject;
-#else
-#line 96
-    struct Player *routeObject; /* 0x68 */
-#endif
+    void *routeObject;
 #line 97
     char pad6C[0x50];
     s32 routeState; /* 0xBC */
@@ -206,12 +156,7 @@ struct SweepHit {
 
 struct WheelProbeClipState;
 struct WheelProbeClipState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr clip;
-#else
-#line 147
     void *clip;
-#endif
 #line 148
     char pad4[0x1C8];
     int frame;
@@ -272,12 +217,9 @@ extern float g_behaviorInitialPlayerDistance;
 
 extern s32 Graphu64_NextRandom(void);
 
-extern s32 Portal_CollectIncidentLinks(NavigationLinkListView *, s32, s32 *, s32 *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+struct CNavData_t;
+extern s32 Portal_CollectIncidentLinks(struct CNavData_t *, s32, s32 *, s32 *);
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SELF_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SELF_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

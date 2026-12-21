@@ -24,12 +24,7 @@ void Route_SearchSingleGoalPath(void *graph, s32 startKey, s32 goalKey) {
 
 /** Find a keyed node in the object's list and pass it to Portal_SearchPath. */
 void Route_SearchPathByKey(void *graph, s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    NavigationSearchNode *node = GUEST_GET(((CNavData *)graph)->nodes, NavigationSearchNode *);
-#else
-#line 27
-    NavigationSearchNode *node = ((CNavData *)graph)->nodes;
-#endif
+    NavigationSearchNode *node = ((NavigationSearchNode *)(((CNavData *)graph)->nodes));
 #line 28
 
     if (node == 0) {
@@ -39,12 +34,7 @@ loop:
     if (node->key == key) {
         goto found;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 36
-    node = node->next;
-#endif
+    node = ((NavigationSearchNode *)(node->next));
 #line 37
     if (node != 0) {
         goto loop;
@@ -65,12 +55,7 @@ void Route_ReconstructSearchPath(char *owner, s32 *output, s32 count) {
         output[i] = -1;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((CNavData *)owner)->nodes, NavigationSearchNode *);
-#else
-#line 56
-    node = ((CNavData *)owner)->nodes;
-#endif
+    node = ((NavigationSearchNode *)(((CNavData *)owner)->nodes));
 #line 57
     value = ((CNavData *)owner)->result;
     done = 0;
@@ -82,23 +67,13 @@ void Route_ReconstructSearchPath(char *owner, s32 *output, s32 count) {
             owner = (char *)node;
             goto found;
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 67
-        node = node->next;
-#endif
+        node = ((NavigationSearchNode *)(node->next));
 #line 68
     } while (node != 0);
 not_found:
     owner = 0;
 found:
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((NavigationSearchNode *)owner)->parent)== 0) {
-#else
-#line 72
-    if (((NavigationSearchNode *)owner)->parent == 0) {
-#endif
+    if (((uintptr_t)(((NavigationSearchNode *)owner)->parent))== 0) {
 #line 73
         output[0] = ((NavigationSearchNode *)owner)->key;
         return;
@@ -109,19 +84,9 @@ found:
             output[i] = output[i - 1];
         }
         output[0] = ((NavigationSearchNode *)owner)->key;
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(((NavigationSearchNode *)owner)->parent, char *);
-#else
-#line 82
-        owner = (char *)((NavigationSearchNode *)owner)->parent;
-#endif
+        owner = ((char *)(((NavigationSearchNode *)owner)->parent));
 #line 83
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((NavigationSearchNode *)owner)->parent)== 0) {
-#else
-#line 83
-        if (((NavigationSearchNode *)owner)->parent == 0) {
-#endif
+        if (((uintptr_t)(((NavigationSearchNode *)owner)->parent))== 0) {
 #line 84
             done = 1;
         }
@@ -130,12 +95,7 @@ found:
 
 s32 Route_GetRouteRelation(void *relationTable, s32 sourceNode, s32 destinationNode) {
     RouteRelationTableView *table = relationTable;
-#if __SIZEOF_POINTER__ > 4
-    RouteRelationBytes *bytes = GUEST_GET(table->relationBytes, RouteRelationBytes *);
-#else
-#line 91
-    RouteRelationBytes *bytes = (RouteRelationBytes *)table->relationBytes;
-#endif
+    RouteRelationBytes *bytes = ((RouteRelationBytes *)(table->relationBytes));
 #line 92
     s32 index = (sourceNode * table->nodeCount + destinationNode) * bytes->stride;
     return *(index + bytes->entries);

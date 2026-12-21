@@ -17,7 +17,7 @@
 
 extern f32 g_cameraAspectRatios[];
 
-extern GUEST_PTR_FIELD(void *) g_gameplayCameraList;
+extern void * g_gameplayCameraList;
 #define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 
 

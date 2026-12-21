@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_BOX_CONTACT_H
 #define COMMON_BOX_CONTACT_H
@@ -12,24 +12,14 @@ typedef struct BoxContactActor {
     u8 reserved0;
     s8 animation;
     u8 reserved2[0x16];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kind;
-#else
-#line 13
-    s32 *kind;
-#endif
+    void *kind;
 #line 14
     u8 reserved1C[0x34];
     CVector3 scale;
     u8 reserved5C[0x18];
     f32 transform[4][4];
     u8 reservedB4[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bones;
-#else
-#line 19
-    struct PackedMatrixWords *bones;
-#endif
+    void *bones;
 #line 20
     u8 reservedBC[8];
     s32 shapeId;
@@ -40,12 +30,7 @@ typedef struct BoxContactActor {
     u8 reserved100[0x7C];
     u32 partMask;
     u8 reserved180[0x58];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widget;
-#else
-#line 29
-    struct ItemsHandleOwner *widget;
-#endif
+    void *widget;
 #line 30
 } BoxContactActor;
 typedef struct ContactProjectile {
@@ -57,22 +42,12 @@ typedef struct ContactProjectile {
     u8 reserved14[8];
     CVector3 color;
     u8 reserved28[0x104];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 40
-    BoxContactActor *owner;
-#endif
+    void *owner;
 #line 41
     u8 reserved130[4];
     s32 ticks;
     u8 reserved138[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastHit;
-#else
-#line 44
-    BoxContactActor *lastHit;
-#endif
+    void *lastHit;
 #line 45
     u8 reserved140[12];
     u16 contactState;
@@ -102,12 +77,7 @@ typedef struct BoxContactPolygon {
     CVector3 point;
     u8 reserved24[0x24];
     CVector3 normal;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 73
-    BoxContactActor *actor;
-#endif
+    void *actor;
 #line 74
     s32 index;
     BoxContactTransform transform;
@@ -120,20 +90,10 @@ typedef struct BoxContactPartTable {
     s32 count;
 } BoxContactPartTable;
 typedef struct BoxContactRay {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr projectile;
-#else
-#line 85
-    ContactProjectile *projectile;
-#endif
+    void *projectile;
 #line 86
     u8 reserved4[0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr material;
-#else
-#line 87
-    BoxContactMaterial *material;
-#endif
+    void *material;
 #line 88
     CVector3 start, end, direction;
     u8 reserved68[0x18];
@@ -146,11 +106,7 @@ typedef struct ContactEffectStyle {
     s16 kind, flags;
     s8 mode, red, green, blue;
 } __attribute__((aligned(4))) ContactEffectStyle;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_BOX_CONTACT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_BOX_CONTACT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

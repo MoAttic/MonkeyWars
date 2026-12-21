@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_ADDRESS.H"
 #line 1
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
@@ -21,13 +20,7 @@
 u32 LocatePackSection(void *, s32, s32, u32 *);
 
 /* Separate-object views of the menu state words (each access has its own lui; DATA-FRAME-O1 F2b). */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_artsendSelectedTextureResource;
-#else
-#line 23
-extern GUEST_PTR_FIELD(void *) g_artsendSelectedTextureResource;
-#define g_artsendSelectedTextureResource STORAGE_VIEW(g_artsendSelectedTextureResource, struct CacheResourceNode *)
-#endif
+extern void *g_artsendSelectedTextureResource;
 /* Releases the previous texture viewer entry, loads entry g_artsendTextureViewer.selectionIndex from the resident pack,
    wraps the frame selection into its texture/palette tables and prints the "tex N frm F of C" title. */
 void Tengine_LoadSelectedTexture(void) {
@@ -44,40 +37,20 @@ void Tengine_LoadSelectedTexture(void) {
     s32 i;
     Shared_World *world = &g_world;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_artsendSelectedTextureResource, struct CacheResourceNode *) != NULL) {
-#else
-#line 40
-    if (g_artsendSelectedTextureResource != NULL) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Cache_UnlockResource(NULL, GUEST_GET(g_artsendSelectedTextureResource, struct CacheResourceNode *));
-#else
-#line 41
-        Cache_UnlockResource(NULL, g_artsendSelectedTextureResource);
-#endif
+    if (((struct CacheResourceNode *)(g_artsendSelectedTextureResource)) != NULL) {
+        Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(g_artsendSelectedTextureResource)));
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendSelectedTextureResource, NULL);
-#else
-#line 43
-    g_artsendSelectedTextureResource = NULL;
-#endif
+    ((g_artsendSelectedTextureResource) = (NULL));
     g_artsendTextureResetWordOne = 0;
     g_artsendTextureResetWordTwo = 0;
     g_artsendActionMappingSelection = 0;
-    key = LocatePackSection(GUEST_PTR(world->textureDirectory, void *), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
-    resource = Cache_RequestResource(0, key - 1, key, size, 9, -1, &g_artsendTextureResourceCallbackUsRev1, "Artsend Texture", 1);
-#if __SIZEOF_POINTER__ > 4
-    entries = n64c_guest_to_host(resource->data, sizeof(*entries));
+    key = LocatePackSection(((void *)(world->textureDirectory)), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
+    resource = Cache_RequestResource(0, key - 1, key, size, 9, -1, &Textload_PrepareTextureVariation, "Artsend Texture", 1);
+    entries = ((void *)(uintptr_t)(resource->data));
     if (!entries) {
         Cache_UnlockResource(NULL, resource);
         return;
     }
-#else
-#line 47
-    entries = (s32 *)resource->data;
-#endif
 #line 48
     textures = GetPackSection(entries, 1);
     palettes = GetPackSection(entries, 2);
@@ -86,69 +59,34 @@ void Tengine_LoadSelectedTexture(void) {
     }
     texture = g_artsendTextureViewer.selectionValue % *textures;
     palette = g_artsendTextureViewer.selectionValue % *palettes;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.resource, resource);
-#else
-#line 55
-    g_artsendTextureViewer.resource = resource;
-#endif
+    ((g_artsendTextureViewer.resource) = (resource));
 #line 56
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.textureOverride, GetPackSection(textures, texture));
-#else
-#line 56
-    g_artsendTextureViewer.textureOverride = GetPackSection(textures, texture);
-#endif
+    ((g_artsendTextureViewer.textureOverride) = (GetPackSection(textures, texture)));
 #line 57
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.paletteOverride, GetPackSection(palettes, palette));
-#else
-#line 57
-    g_artsendTextureViewer.paletteOverride = GetPackSection(palettes, palette);
-#endif
+    ((g_artsendTextureViewer.paletteOverride) = (GetPackSection(palettes, palette)));
 #line 58
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.selector, GetPackSection(entries, 0));
-#else
-#line 58
-    g_artsendTextureViewer.selector = GetPackSection(entries, 0);
-#endif
+    ((g_artsendTextureViewer.selector) = (GetPackSection(entries, 0)));
 #line 59
     g_artsendTextureViewer.overridesOff = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.entryTable, entries);
-#else
-#line 60
-    g_artsendTextureViewer.entryTable = entries;
-#endif
+    ((g_artsendTextureViewer.entryTable) = (entries));
 #line 61
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.textureTable, textures);
-#else
-#line 61
-    g_artsendTextureViewer.textureTable = textures;
-#endif
+    ((g_artsendTextureViewer.textureTable) = (textures));
 #line 62
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.paletteTable, palettes);
-#else
-#line 62
-    g_artsendTextureViewer.paletteTable = palettes;
-#endif
+    ((g_artsendTextureViewer.paletteTable) = (palettes));
 #line 63
     frame = texture;
     if (*entries == 4) {
         name = GetPackSection(entries, 3);
-        for (i = 0; i < (s32)Libc_StringLength((const char *)name); i++) {
+        for (i = 0; i < (s32)native_string_length((const char *)name); i++) {
             if (name[i] == '.') {
                 name[i] = '\0';
                 break;
             }
         }
-        Libc_FormatString(g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
+        native_sprintf(g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
                          *textures, name);
     } else {
-        Libc_FormatString(g_artsendTextureViewer.displayData, "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture,
+        native_sprintf(g_artsendTextureViewer.displayData, "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture,
                          *textures);
     }
     g_artsendTextureViewer.frameCount = 0;

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef WEAPONS_PLAYERRECAT1450V1_H
 #define WEAPONS_PLAYERRECAT1450V1_H
@@ -11,47 +11,16 @@ typedef struct WeaponPlayerPermissionView WeaponPlayerPermissionView;
 struct WeaponSwitchActionView;
 struct WeaponSwitchActionView {
     char pad0[0x2C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointerA;
-#else
-#line 12
-    char * reservedPointerA;
-#endif
+    void *reservedPointerA;
 #line 13
-#if __SIZEOF_POINTER__ > 4
-    char pad2C[0x108 - 0x2C - sizeof(N64cGuestPtr)];
-#else
-#line 13
-    char pad2C[0x108 - 0x2C - sizeof(char*)];
-#endif
+    char pad2C[0x108 - 0x2C - sizeof(void *)];
 #line 14
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointerB;
-#else
-#line 14
-    char * reservedPointerB;
-#endif
+    void *reservedPointerB;
 #line 15
-#if __SIZEOF_POINTER__ > 4
-    char pad108[GUEST_PAD(0x10C - 0x108 - sizeof(N64cGuestPtr))];
-#else
-#line 15
-    char pad108[GUEST_PAD(0x10C - 0x108 - sizeof(char*))];
-#endif
 #line 16
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointerC;
-#else
-#line 16
-    char * reservedPointerC;
-#endif
+    void *reservedPointerC;
 #line 17
-#if __SIZEOF_POINTER__ > 4
-    char pad10C[0x124 - 0x10C - sizeof(N64cGuestPtr)];
-#else
-#line 17
-    char pad10C[0x124 - 0x10C - sizeof(char*)];
-#endif
+    char pad10C[0x124 - 0x10C - sizeof(void *)];
 #line 18
     s32 reservedWordB;
     char pad124[0x128 - 0x124 - sizeof(s32)];
@@ -91,12 +60,7 @@ struct SourceWeaponApplyScaledSideYaw;
 struct Event {
     int reservedWord;
     int side;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 56
-    struct SourceWeaponApplyScaledSideYaw *source;
-#endif
+    void *source;
 #line 57
 };
 
@@ -113,12 +77,7 @@ struct WeaponPlayerPermissionView {
     char pad0[0x5D4];
     int character;
     char pad5D8[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr hud;
-#else
-#line 72
     void *hud;
-#endif
 #line 73
     char pad5E0[0x62E - 0x5E0];
     short weapon;
@@ -181,11 +140,7 @@ extern void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFir
 extern void YawMatrixLocal(void *, float);
 extern void Playerai_StartPrimaryAttachedSound(struct Shared_ActorView *actor, s32 soundId);
 extern void YawMatrixLocal(void *, f32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_PLAYERRECAT1450V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_PLAYERRECAT1450V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

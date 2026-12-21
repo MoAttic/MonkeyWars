@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_TEXTLAYERMETRICS_H
 #define COMMON_TEXTLAYERMETRICS_H
@@ -37,12 +37,7 @@ struct LayeredText {
     int flags;
     int reservedWord1;
     int reservedWord2;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 38
-    int *text;
-#endif
+    void *text;
 #line 39
     int reservedWord3;
     int spacing;
@@ -56,12 +51,7 @@ struct StyledMenuTextPanel {
     s16 x; /* 0x02 */
     s16 y; /* 0x04 */
     char pad6[6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entries;
-#else
-#line 51
-    struct TextBoundsText *entries; /* 0x0C */
-#endif
+    void *entries;
 #line 52
     s32 count; /* 0x10 */
     char pad14[0x1C];
@@ -69,12 +59,7 @@ struct StyledMenuTextPanel {
     f32 fade; /* 0x34 */
     s32 shadowEnabled;
     s32 shadowClearRequest;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 58
-    struct TextBoundsData *data; /* 0x40 */
-#endif
+    void *data;
 #line 59
 };
 
@@ -95,30 +80,15 @@ struct CMenu_t {
     char pad00[0x8];
     s32 handle;
     char pad0C[0x14 - 0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 78
-    struct TablePakUpdateDialogList *table;
-#endif
+    void *table;
 #line 79
     char pad18[0x20 - 0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 80
-    struct PakMenuInputStateView *state;
-#endif
+    void *state;
 #line 81
     char pad24[0x28 - 0x24];
     s16 kind;
     char pad2A[0x1D4 - 0x2A];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 84
-    struct CMenu_t *next;
-#endif
+    void *next;
 #line 85
 };
 
@@ -126,12 +96,7 @@ struct CMenu_t {
 
 struct TablePakUpdateDialogList {
     char pad00[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
-#line 91
-    void (*handler)(CMenu *, MessageList *);
-#endif
+    void *handler;
 #line 92
 };
 
@@ -157,12 +122,7 @@ struct PakMenuChoiceEntry {
     char pad0C[4];
     s8 back[4];
     char pad14[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 116
-    struct MenuRules *target;
-#endif
+    void *target;
 #line 117
     char pad1C[0xC];
 };
@@ -203,20 +163,10 @@ struct MenuPreviewSelectionView;
 struct PakMenuVirtualNode;
 struct PakMenuVirtualNode {
     char pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vtable;
-#else
-#line 156
-    void **vtable;
-#endif
+    void *vtable;
 #line 157
     char pad18[0x1B8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 158
-    struct PakMenuVirtualNode *next;
-#endif
+    void *next;
 #line 159
 };
 
@@ -244,11 +194,7 @@ struct MenuCreationParameters;
 struct StyledMenuTextEntryView;
 
 struct GamePlayerListView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_TEXTLAYERMETRICS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_TEXTLAYERMETRICS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

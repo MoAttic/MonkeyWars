@@ -23,19 +23,9 @@
 #include "T2SOUNDELEMENT/T2SOUNDELEMENT.H"
 typedef void (*NavPrimaryFn)(NavigationPlatform *, void *, Trigger *);
 typedef void (*NavSecondaryFn)(Trigger *);
-#if __SIZEOF_POINTER__ > 4
-typedef struct NavCallbackPair { N64cGuestPtr primary; N64cGuestPtr secondary; } NavCallbackPair;
-#else
-#line 25
-typedef struct NavCallbackPair { NavPrimaryFn primary; NavSecondaryFn secondary; } NavCallbackPair;
-#endif
+typedef struct NavCallbackPair { void *primary; void *secondary; } NavCallbackPair;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_actorTriggerDispatchTables[];
-#else
-#line 27
-extern NavCallbackPair *g_actorTriggerDispatchTables[];
-#endif
+extern void *g_actorTriggerDispatchTables[];
 
 extern s32 g_gameLoopFrameCount;
 
@@ -52,20 +42,10 @@ void Link_DispatchTrigger(Trigger *trigger) {
     void *fallback;
     u8 index;
     s32 callback;
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(g_actorTriggerDispatchTables[trigger->table], NavCallbackPair *);
-#else
-#line 41
-    table = g_actorTriggerDispatchTables[trigger->table];
-#endif
+    table = ((NavCallbackPair *)(g_actorTriggerDispatchTables[trigger->table]));
     if (table != 0) {
         if (g_frontendScreenStatus.settings.local == 0) {
-#if __SIZEOF_POINTER__ > 4
-            fallback = GUEST_GET(g_frontendScreenStatus.cameras, void *);
-#else
-#line 44
-            fallback = g_frontendScreenStatus.cameras;
-#endif
+            fallback = ((void *)(g_frontendScreenStatus.cameras));
 #line 45
             if (fallback == 0) fallback = &g_frontendScreenStatus.fallbackCamera;
         } else {
@@ -78,7 +58,7 @@ void Link_DispatchTrigger(Trigger *trigger) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                                              g_gameplayEventMessageTable[trigger->sound].sound[g_languageIndex],
 #else
-                                             GUEST_PTR(gameplaySoundValue(index), void *),
+                                             ((void *)(gameplaySoundValue(index))),
 #endif
                                              g_gameLoopFrameCount, triggerSoundWeight());
                 callback = gameplaySoundHook(trigger->sound);
@@ -90,32 +70,21 @@ void Link_DispatchTrigger(Trigger *trigger) {
         if (trigger->owner == g_activeLinkSequenceId) {
             NavPrimaryFn fn;
             NavigationPlatform *actor;
-#if __SIZEOF_POINTER__ > 4
-            fn = GUEST_GET_CB(table->primary, NavPrimaryFn);
-            actor = &GUEST_GET(g_navigationPlatformActors, struct NavigationPlatform *)[trigger->actor];
-#else
-#line 68
-            fn = table->primary;
-            actor = &g_navigationPlatformActors[trigger->actor];
-#endif
+            fn = ((NavPrimaryFn)(table->primary));
+            actor = &((struct NavigationPlatform *)(g_navigationPlatformActors))[trigger->actor];
             if (fn != 0) fn(actor, &actor->motion, trigger);
         } else {
             NavSecondaryFn fn;
-#if __SIZEOF_POINTER__ > 4
-            fn = GUEST_GET_CB(table->secondary, NavSecondaryFn);
-#else
-#line 74
-            fn = table->secondary;
-#endif
+            fn = ((NavSecondaryFn)(table->secondary));
             if (fn != 0) fn(trigger);
         }
     }
 }
 
 
-extern void Scene_FindActorTriggerRange(char *world, void *levelActor, s32 *firstIndex, s32 *lastIndex);
+extern void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *firstIndex, s32 *lastIndex);
 
-extern s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, s32 *firstIndex, s32 *lastIndex);
+extern s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr_t *firstIndex, s32 *lastIndex);
 
 extern void Scene_ResetTransitionViewport(void);
 
@@ -127,39 +96,27 @@ extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 extern void Animpool_ReleaseSceneEffect(struct Shared_Actor *node);
 
 void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 event, void *context) {
-    s32 triggers;
+    uintptr_t triggers;
     s32 triggerCount;
 
     if (!(actor->weaponFlags & 0x80000)) {
         Scene_FindActorTriggerRange(&g_world, actor, &triggers, &triggerCount);
         if (triggerCount != 0) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchMatchingTriggers(GUEST_PTR(triggers, Trigger *), triggerCount, 0, event & 0x3FC1FF, event & 0x400000, 0x400000, context);
-#else
-#line 99
-            Link_DispatchMatchingTriggers(GUEST_PTR(triggers, void *), triggerCount, 0, event & 0x3FC1FF, event & 0x400000, 0x400000, context);
-#endif
+            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, event & 0x3FC1FF, event & 0x400000, 0x400000, context);
 #line 100
         }
     }
 }
 
 void Link_DispatchObjectLinks(void *actorAddress, s32 event, void *actor) {
-    s32 triggers;
+    uintptr_t triggers;
     s32 triggerCount;
 
     if (actorAddress != 0) {
-#if __SIZEOF_POINTER__ > 4
         u16 *triggerIds = actorAddress;
         Scene_FindAlternateTriggerRange(&g_world, triggerIds, &triggers, &triggerCount);
         if (triggerCount != 0) {
-            Link_DispatchMatchingTriggers(GUEST_PTR(triggers, Trigger *), triggerCount, 0, event & 0x7FF, event & 0x3800, 14336, actor);
-#else
-#line 109
-        Scene_FindAlternateTriggerRange(&g_world, actorAddress, &triggers, &triggerCount);
-        if (triggerCount != 0) {
-            Link_DispatchMatchingTriggers(GUEST_PTR(triggers, void *), triggerCount, 0, event & 0x7FF, event & 0x3800, 14336, actor);
-#endif
+            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, event & 0x7FF, event & 0x3800, 14336, actor);
 #line 112
         }
     }
@@ -202,7 +159,6 @@ void Link_SetActorFlagMask(LevelActor *actor) {
     actor->flags = (s32) (actor->flags | 0x2100);
 }
 
-#if __SIZEOF_POINTER__ > 4
 void Link_RequestOwnerTrack(void *owner, void *unused1, void *trackId) {
     (void)unused1;
     if (g_world.mode == 4) {
@@ -217,25 +173,6 @@ void Link_RequestGlobalTrack(void *trackId) {
         Track_RequestTrackByIds(0, (TrackRequestIds *)trackId);
     }
 }
-#else
-void Link_RequestOwnerTrack(s32 owner, s32 unused1, s32 trackId) {
-    if (g_world.mode == 4) {
-        Scene_ResetTransitionViewport();
-#line 156
-        Track_RequestTrackByIds(GUEST_PTR(owner, void *), GUEST_PTR(trackId, void *));
-#line 157
-    }
-}
-
-void Link_RequestGlobalTrack(s32 trackId) {
-    if (g_world.mode == 4) {
-        Scene_ResetTransitionViewport();
-#line 163
-        Track_RequestTrackByIds(0, GUEST_PTR(trackId, void *));
-#line 164
-    }
-}
-#endif
 #line 166
 
 void Link_CaptureActorTransform(void *actor, void *transform) {
@@ -390,12 +327,7 @@ s32 Link_CheckTriggerMessage(void *trigger, struct Player *player) {
 
     if (object->sequenceId == g_activeLinkSequenceId) {
         if (player != 0) {
-#if __SIZEOF_POINTER__ > 4
-            platform = &GUEST_GET(g_navigationPlatformActors, struct NavigationPlatform *)[object->platformIndex];
-#else
-#line 319
-            platform = &g_navigationPlatformActors[object->platformIndex];
-#endif
+            platform = &((struct NavigationPlatform *)(g_navigationPlatformActors))[object->platformIndex];
             if ((object->messageKind == 10) && (object->messageState == 1)) {
                 return Action_ShowTriggerMessage(platform, &platform->motion, player);
             }
@@ -430,10 +362,6 @@ unsigned int k_LinkDispatchmatchingtriggersEncodedWordsBlock1[3] = {
     0xC4400000, 0x24A20001, 0x00402821,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_LINK_LINK_DISPATCHMATCHINGTRIGGERS_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_LINK_LINK_DISPATCHMATCHINGTRIGGERS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

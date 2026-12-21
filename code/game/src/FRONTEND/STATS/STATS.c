@@ -4,7 +4,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
 
-extern s8 g_profileSlotIndices[][400];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ((s8 (*)[400])ProfilePlayerBytes())
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, PlayerStatisticsCountView [])
 

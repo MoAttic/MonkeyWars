@@ -30,22 +30,12 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
    widgetOwner->timer=timer;
    if(timer<=0 && Graphu64_NextRandom()%100<2) {
     widgetOwner->flickering=1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#else
-#line 33
-    widgetOwner->target->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#endif
+    ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[widgetOwner->entryIndex];
 #line 34
     SoundElement_PlayFlatSound(3701);
    }
   } else {
-#if __SIZEOF_POINTER__ > 4
-   GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 37
-   flicker->target->value=flicker->restoreValue;
-#endif
+   ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 38
    flicker->entryHoldCounts[flicker->entryIndex]--;
    entry=flicker->entryIndex;
@@ -53,21 +43,11 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
     next=entry+1; flicker->entryIndex=next;
     if(flicker->entryCount<=next) {
      SmpFlicker_InitFlicker(flicker,-1);
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 44
-     flicker->target->value=flicker->restoreValue;
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 45
      flicker->timer=50;
     } else {
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[next];
-#else
-#line 47
-     widgetOwner->target->value=widgetOwner->entryValues[next];
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[next];
 #line 48
      SoundElement_PlayFlatSound(3701);
     }
@@ -102,22 +82,12 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
    widgetOwner->timer=timer;
    if(timer<=0 && Graphu64_NextRandom()%100<2) {
     widgetOwner->flickering=1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#else
-#line 81
-    widgetOwner->target->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#endif
+    ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[widgetOwner->entryIndex];
 #line 82
     SoundElement_PlayFlatSound(3701);
    }
   } else {
-#if __SIZEOF_POINTER__ > 4
-   GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 85
-   flicker->target->value=flicker->restoreValue;
-#endif
+   ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 86
    flicker->entryHoldCounts[flicker->entryIndex]--;
    entry=flicker->entryIndex;
@@ -125,21 +95,11 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
     next=entry+1; flicker->entryIndex=next;
     if(flicker->entryCount<=next) {
      SmpFlicker_InitFlicker(flicker,-1);
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 92
-     flicker->target->value=flicker->restoreValue;
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 93
      flicker->timer=50;
     } else {
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[next];
-#else
-#line 95
-     widgetOwner->target->value=widgetOwner->entryValues[next];
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[next];
 #line 96
      SoundElement_PlayFlatSound(3701);
     }
@@ -165,22 +125,12 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
    widgetOwner->timer=timer;
    if(timer<=0 && Graphu64_NextRandom()%100<2) {
     widgetOwner->flickering=1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#else
-#line 120
-    widgetOwner->target->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#endif
+    ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[widgetOwner->entryIndex];
 #line 121
     SoundElement_PlayFlatSound(3701);
    }
   } else {
-#if __SIZEOF_POINTER__ > 4
-   GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 124
-   flicker->target->value=flicker->restoreValue;
-#endif
+   ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 125
    flicker->entryHoldCounts[flicker->entryIndex]--;
    entry=flicker->entryIndex;
@@ -188,21 +138,11 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
     next=entry+1; flicker->entryIndex=next;
     if(flicker->entryCount<=next) {
      SmpFlicker_InitFlicker(flicker,-1);
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 131
-     flicker->target->value=flicker->restoreValue;
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 132
      flicker->timer=50;
     } else {
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[next];
-#else
-#line 134
-     widgetOwner->target->value=widgetOwner->entryValues[next];
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[next];
 #line 135
      SoundElement_PlayFlatSound(3701);
     }
@@ -228,22 +168,12 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
    widgetOwner->timer=timer;
    if(timer<=0 && Graphu64_NextRandom()%100<2) {
     widgetOwner->flickering=1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#else
-#line 159
-    widgetOwner->target->value=widgetOwner->entryValues[widgetOwner->entryIndex];
-#endif
+    ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[widgetOwner->entryIndex];
 #line 160
     SoundElement_PlayFlatSound(3701);
    }
   } else {
-#if __SIZEOF_POINTER__ > 4
-   GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 163
-   flicker->target->value=flicker->restoreValue;
-#endif
+   ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 164
    flicker->entryHoldCounts[flicker->entryIndex]--;
    entry=flicker->entryIndex;
@@ -251,21 +181,11 @@ s32 SmpFlicker_UpdateFlicker(FlickerUpdateState *flicker) {
     next=entry+1; flicker->entryIndex=next;
     if(flicker->entryCount<=next) {
      SmpFlicker_InitFlicker(flicker,-1);
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(flicker->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=flicker->restoreValue;
-#else
-#line 170
-     flicker->target->value=flicker->restoreValue;
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(flicker->target))->value=flicker->restoreValue;
 #line 171
      flicker->timer=50;
     } else {
-#if __SIZEOF_POINTER__ > 4
-     GUEST_GET(widgetOwner->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value=widgetOwner->entryValues[next];
-#else
-#line 173
-     widgetOwner->target->value=widgetOwner->entryValues[next];
-#endif
+     ((struct ResourceSmpFlickerCreateFlickerWidget *)(widgetOwner->target))->value=widgetOwner->entryValues[next];
 #line 174
      SoundElement_PlayFlatSound(3701);
     }
@@ -315,7 +235,7 @@ void SmpFlicker_InitFlicker(FlickerUpdateState *flicker, s32 sampleCount) {
 }
 
 void SmpFlicker_RegisterFlickerClass(void) {
-    SmSmngr_RegisterElementHandlers(2914, g_SmpFlicker_DispatchEventAddress, g_SmpFlicker_IgnoreEventAddress, 3);
+    SmSmngr_RegisterElementHandlers(2914, SmpFlicker_DispatchEvent, SmpFlicker_IgnoreEvent, 3);
 }
 
 MenuResourceWidget *SmpFlicker_CreateFlickerWidget(int widgetResourceId, int ownerValue)
@@ -325,25 +245,15 @@ MenuResourceWidget *SmpFlicker_CreateFlickerWidget(int widgetResourceId, int own
   int kind;
   r = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), widgetResourceId & 65535);
   Node_GetScreenData(GetMenuScreenOwner());
-  p = Cache_AllocateMemory(136);
-  XPlus_FillBytes(p, 0, 136);
+  p = Cache_AllocateMemory(sizeof *p);
+  XPlus_FillBytes(p, 0, sizeof *p);
   p->b = (kind = 2914);
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(p->resource, r);
-#else
-#line 235
-  p->resource = r;
-#endif
+  ((p->resource) = (r));
 #line 236
   p->owner.value = ownerValue;
   p->c = 8;
   p->a = kind;
-#if __SIZEOF_POINTER__ > 4
-  GUEST_GET(p->resource, struct ResourceSmpFlickerCreateFlickerWidget *)->value = (u8)p->owner.value; /* the owner word's low byte */
-#else
-#line 239
-  p->resource->value = (u8)p->owner.value; /* the owner word's low byte */
-#endif
+  ((struct ResourceSmpFlickerCreateFlickerWidget *)(p->resource))->value = (u8)p->owner.value; /* the owner word's low byte */
 #line 240
   SmpFlicker_InitFlicker(p, -1);
   SmpFlicker_EnableFlicker(p);
@@ -372,7 +282,7 @@ MenuResourceWidget *SmpFlicker_CreateFlickerWidget(int widgetResourceId, int own
 
 
 void SmpFlicker_EnableFlicker(struct StateBlock *object) {
-    object->flickerPending = 1;
+    ((struct FlickerUpdateState *)object)->armed = 1;
 }
 
 /* Copies the byte at offset 0x83 of an object into offset 0x10 of the object at 0x78, and clears
@@ -382,12 +292,7 @@ void SmpFlicker_EnableFlicker(struct StateBlock *object) {
 
 
 void SmpFlicker_RestoreFlickerValue(struct FlickerRestoreView *source) {
-#if __SIZEOF_POINTER__ > 4
-    struct ResourceSmpFlickerCreateFlickerWidget *target = GUEST_GET(source->target, struct ResourceSmpFlickerCreateFlickerWidget *);
-#else
-#line 277
-    struct ResourceSmpFlickerCreateFlickerWidget *target = source->target;
-#endif
+    struct ResourceSmpFlickerCreateFlickerWidget *target = ((struct ResourceSmpFlickerCreateFlickerWidget *)(source->target));
 #line 278
     u8 value = (u8)source->restoreValue; /* the low byte of the word at 0x80 */
 
@@ -409,12 +314,7 @@ s32 SmpFlicker_IsFlickerIdle(struct FlickerActivityView *object) {
 void SmpFlicker_StartFlicker(struct FlickerStartView *object, s32 count) {
     SmpFlicker_InitFlicker(object, count);
     object->busy = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(object->target, struct ResourceSmpFlickerCreateFlickerWidget *)->value = object->entries[object->index];
-#else
-#line 298
-    object->target->value = object->entries[object->index];
-#endif
+    ((struct ResourceSmpFlickerCreateFlickerWidget *)(object->target))->value = object->entries[object->index];
 #line 299
 }
 
@@ -422,33 +322,18 @@ s32 SmpFlicker_DispatchEvent(void *widget, s32 eventId, s32 eventData0, s32 even
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_flickerWidgetEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 305
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 306
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 310
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 311
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 314
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 315
     }
     return 0;

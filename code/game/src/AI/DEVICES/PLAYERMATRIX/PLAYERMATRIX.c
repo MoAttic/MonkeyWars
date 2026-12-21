@@ -54,12 +54,7 @@ void Device_BuildPlayerMatrix(void *object, void *state) {
 }
 
 void PlayerMatrix_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider) {
-#if __SIZEOF_POINTER__ > 4
-    ActorMotionResource *resource = GUEST_GET(mover->definition, ActorMotionResource *);
-#else
-#line 57
-    ActorMotionResource *resource = mover->definition;
-#endif
+    ActorMotionResource *resource = ((ActorMotionResource *)(mover->definition));
 #line 58
     ActorMotionDefinition *body = &resource->motion;
 
@@ -69,19 +64,9 @@ void PlayerMatrix_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider) 
         return;
     }
     mover->weaponFlags |= 0x10000;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(rider->hooks)!= 0 && GUEST_GET_WORD(GUEST_GET(rider->hooks, ActorMotionHooks *)->onStep)!= 0) {
-#else
-#line 66
-    if (rider->hooks != 0 && rider->hooks->onStep != 0) {
-#endif
+    if (((uintptr_t)(rider->hooks))!= 0 && ((uintptr_t)(((ActorMotionHooks *)(rider->hooks))->onStep))!= 0) {
 #line 67
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(GUEST_GET(rider->hooks, ActorMotionHooks *)->onStep, void (*)(void *, void *))(mover, rider);
-#else
-#line 67
-        rider->hooks->onStep(mover, rider);
-#endif
+        ((void (*)(void *, void *))(((ActorMotionHooks *)(rider->hooks))->onStep))(mover, rider);
 #line 68
     }
     rider->progress += body->progressScale * g_frameElapsedTime;
@@ -92,12 +77,7 @@ void PlayerMatrix_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider) 
 }
 
 void PlayerMatrix_ClearUnsupportedOpenFlag(void *actor, s32 *stateFlags) {
-#if __SIZEOF_POINTER__ > 4
-    if (!((((struct ActorFlagsWordView *) (GUEST_GET(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition, s8 *)))->flags) & 0x40)) {
-#else
-#line 77
-    if (!((((struct ActorFlagsWordView *) ((s8 *) ((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))->flags) & 0x40)) {
-#endif
+    if (!((((struct ActorFlagsWordView *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->flags) & 0x40)) {
 #line 78
         *stateFlags &= 0xFFFEFFFF;
     }
@@ -119,12 +99,7 @@ void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
     s32 transitionAllowed;
     s32 requiredStateFlag;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 98
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 99
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
@@ -153,12 +128,7 @@ void PlayerMatrix_DispatchOpenLinks(void *object, u32 *stateFlags) {
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 126
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 127
     motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x10000, player);
@@ -175,12 +145,7 @@ void PlayerMatrix_AdvanceOpening(void *object, void *state) {
     s32 transitionFlags;
     s32 progressAllowed;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 142
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 143
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
@@ -203,12 +168,7 @@ void PlayerMatrix_AdvanceOpening(void *object, void *state) {
 }
 
 void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags) {
-#if __SIZEOF_POINTER__ > 4
-    if (!((((struct ActorFlagsWordView *) (GUEST_GET(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition, s8 *)))->flags) & 0x80)) {
-#else
-#line 164
-    if (!((((struct ActorFlagsWordView *) ((s8 *) ((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))->flags) & 0x80)) {
-#endif
+    if (!((((struct ActorFlagsWordView *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->flags) & 0x80)) {
 #line 165
         *stateFlags &= 0xFFFDFFFF;
     }
@@ -223,12 +183,7 @@ void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
     s32 transitionAllowed;
     s32 requiredCloseFlag;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 178
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 179
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
@@ -257,12 +212,7 @@ void PlayerMatrix_DispatchCloseLinks(void *object, u32 *stateFlags) {
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 206
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 207
     motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x20000, player);
@@ -279,12 +229,7 @@ void PlayerMatrix_AdvanceClosing(void *object, void *state) {
     s32 transitionFlags;
     s32 progressAllowed;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(player->definition, ActorMotionResource *);
-#else
-#line 222
-    resource = player->definition;
-#endif
+    resource = ((ActorMotionResource *)(player->definition));
 #line 223
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;

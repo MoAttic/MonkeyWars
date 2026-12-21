@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_POOLRECAT28V1_H
 #define RENDER_POOLRECAT28V1_H
@@ -15,7 +15,6 @@ struct RumbleSpatialPoolView;
 struct RumbleSpatialPoolView {
     char pad0[0x14];
     IntrusiveList activeEffects;
-    char pad14[GUEST_PAD(0x28 - 0x14 - sizeof(IntrusiveList))];
     union { s32 baseLevelWord; f32 baseLevel; };
 };
 
@@ -31,26 +30,10 @@ extern float g_spatialEffectFalloffUnitGain;
 struct RumbleSpatialEffectNode;
 struct RumbleSpatialEffectNode {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 32
-    struct RumbleSpatialEffectNode *next;
-#endif
+    void *next;
 #line 33
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr effectClip;
-#else
-#line 33
-    void * effectClip;
-#endif
+    void *effectClip;
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(N64cGuestPtr))];
-#else
-#line 34
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(void*))];
-#endif
 #line 35
     union { Triple positionTriple; CVector3 position; };
     char padC[0x18 - 0xC - sizeof(Triple)];
@@ -66,12 +49,7 @@ struct RumbleSpatialEffectNode {
         struct { unsigned int lifetimeCurveWord; char pad2C[8]; };
         SampledEffectCurveState lifetimeCurve;
     };
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ownerSlot;
-#else
-#line 49
-    void ** ownerSlot;
-#endif
+    void *ownerSlot;
 #line 50
 };
 
@@ -81,11 +59,7 @@ typedef struct RumbleSpatialEffectNode RumbleSpatialEffectNode;
 struct RumbleNodePoolView;
 typedef struct RumbleNodePoolView RumbleNodePoolView;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_POOLRECAT28V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_POOLRECAT28V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

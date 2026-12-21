@@ -10,11 +10,7 @@
 #include "FRONTEND/LAYOUT.H"
 #include "TYPES.H"
 #include "FRONTEND/ARCHIVEDATA.H"
-#if __SIZEOF_POINTER__ > 4
-#define SCREEN_BUFFER(entry) n64c_guest_to_host((entry).reservedPointer, 1)
-#else
-#define SCREEN_BUFFER(entry) (entry).reservedPointer
-#endif
+#define SCREEN_BUFFER(entry) ((void *)(uintptr_t)((entry).data))
 #line 12
 #include "FRONTEND/NODE_RELEASECHUNKIMAGES.H"
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
@@ -24,12 +20,6 @@
 extern BufferPool g_frontendResourceScreenCount;
 extern unsigned char g_frontendResourceFontCount[];
 #define g_frontendResourceFontCount STORAGE_VIEW(g_frontendResourceFontCount, ManagerFrontendReleaseAllChunkImages)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_frontendResourceTextures;
-#else
-#line 25
-extern ArchiveTextureEntry *g_frontendResourceTextures;
-#endif
 /* Releases the buffers of the pool at g_frontendResourceScreenCount: every entry holding a buffer that is not locked
    (flag 1) unless force is set has its reference count forced to one and dropped, and when it
    reaches zero the buffer is freed through Cache_FreeMemory, along with the entry's secondary buffer
@@ -48,19 +38,17 @@ extern s32 g_frontendArchiveResident;
 
 
 /* Returns the texture count g_frontendResourceState.NTextures. */
-extern unsigned char g_frontendResourceTextureCount[];
-#define g_frontendResourceTextureCount STORAGE_VIEW(g_frontendResourceTextureCount, s16)
 
 /* Returns the font count g_frontendResourceState.NFonts. */
 
 
-/* Returns the halfword at offset 0xA of entry i in the 28-byte record table g_frontendResourceTextures points
+/* Returns the halfword at offset 0xA of entry i in the 28-byte record table g_frontendResourceState.Texture points
    to; Node_GetTextureEntryWidth and Node_GetTextureEntryHeight read offsets 0xA and 0xC. */
 
 
 
 
-/* Returns the halfword at offset 0xC of entry i in the 28-byte record table g_frontendResourceTextures points
+/* Returns the halfword at offset 0xC of entry i in the 28-byte record table g_frontendResourceState.Texture points
    to; Node_GetTextureEntryWidth and Node_GetTextureEntryHeight read offsets 0xA and 0xC. */
 
 
@@ -75,12 +63,6 @@ extern unsigned char g_frontendResourceTextureCount[];
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_frontendResourceTextureTimers;
-#else
-#line 70
-extern struct FrontendTextureTimerEntry *g_frontendResourceTextureTimers;
-#endif
 
 
 /* Returns the signed byte at offset 0x9 of entry j in the 8-byte entries that begin record i of
@@ -175,58 +157,18 @@ extern WidgetEventHandler g_typedWidgetEventHandlers;
 void Node_ReleaseUnprotectedBuffers(s32 force) {
     s32 i;
 
-    for (i = 0; i < g_frontendResourceScreenCount.count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer != 0 && (!(GUEST_GET(g_frontendResourceScreenCount.flags, u16 *)[i] & 1) || force != 0)) {
-#else
-#line 160
-        if (g_frontendResourceScreenCount.primary[i].reservedPointer != 0 && (!(g_frontendResourceScreenCount.flags[i] & 1) || force != 0)) {
-#endif
+    for (i = 0; i < g_frontendResourceState.NScreens; i++) {
+        if (((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data != 0 && (!(((u16 *)(g_frontendResourceState.ScreenFlags))[i] & 1) || force != 0)) {
 #line 161
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] = 1;
-#else
-#line 161
-            g_frontendResourceScreenCount.refs[i] = 1;
-#endif
+            ((s16 *)(g_frontendResourceState.RefCount))[i] = 1;
 #line 162
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i]--;
-#else
-#line 162
-            g_frontendResourceScreenCount.refs[i]--;
-#endif
+            ((s16 *)(g_frontendResourceState.RefCount))[i]--;
 #line 163
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer != 0 && GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] == 0) {
-#else
-#line 163
-            if (g_frontendResourceScreenCount.primary[i].reservedPointer != 0 && g_frontendResourceScreenCount.refs[i] == 0) {
-#endif
+            if (((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data != 0 && ((s16 *)(g_frontendResourceState.RefCount))[i] == 0) {
 #line 164
-#if __SIZEOF_POINTER__ > 4
-                Cache_FreeMemory(SCREEN_BUFFER(GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i]));
-#else
-#line 164
-                Cache_FreeMemory(SCREEN_BUFFER(g_frontendResourceScreenCount.primary[i]));
-#endif
+                Cache_FreeMemory(SCREEN_BUFFER(((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i]));
 #line 165
-#if __SIZEOF_POINTER__ <= 4
-#line 165
-                if (g_frontendArchiveResident != 0 && g_frontendResourceScreenCount.secondary != 0 &&
-#line 166
-                    g_frontendResourceScreenCount.secondary[i].reservedPointer != 0) {
-#line 167
-                    Cache_FreeMemory(SCREEN_BUFFER(g_frontendResourceScreenCount.secondary[i]));
-#line 168
-                }
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer = 0;
-#else
-#line 169
-                g_frontendResourceScreenCount.primary[i].reservedPointer = 0;
-#endif
+                ((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data = 0;
 #line 170
             }
         }
@@ -257,38 +199,23 @@ s32 Node_GetFirstResourceScreen(void) {
 }
 
 s16 Node_GetTextureEntryWidth(s32 index) {
-#if __SIZEOF_POINTER__ > 4
     extern int pack_ui_texture_size(u32 texture, s16 *width, s16 *height);
     s16 width = 0, height = 0;
     if (index < 0 || !pack_ui_texture_size((u32)index, &width, &height)) return 0;
     return width;
-#else
-#line 199
-    return g_frontendResourceState.Texture[index].Width;
-#endif
 #line 200
 }
 
 s16 Node_GetTextureEntryHeight(s32 index) {
-#if __SIZEOF_POINTER__ > 4
     extern int pack_ui_texture_size(u32 texture, s16 *width, s16 *height);
     s16 width = 0, height = 0;
     if (index < 0 || !pack_ui_texture_size((u32)index, &width, &height)) return 0;
     return height;
-#else
-#line 203
-    return g_frontendResourceState.Texture[index].Height;
-#endif
 #line 204
 }
 
 s32 Node_GetTextureChromaKey(s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_frontendResourceState.ChromaKey, u32 *)[index];
-#else
-#line 207
-    return g_frontendResourceState.ChromaKey[index];
-#endif
+    return ((u32 *)(g_frontendResourceState.ChromaKey))[index];
 #line 208
 }
 
@@ -300,107 +227,57 @@ int Node_ReturnOne(void) {
 void Node_ReleaseRetainedImageSlot(s32 i) {
     struct FrontendTextureTimerEntry *resource;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_PTR((i * 8 + GUEST_WORD(s32, GUEST_GET(g_frontendResourceTextureTimers, struct FrontendTextureTimerEntry *))), struct FrontendTextureTimerEntry *);
-#else
-#line 218
-    resource = (struct FrontendTextureTimerEntry *)(i * 8 + (s32)g_frontendResourceTextureTimers);
-#endif
+    resource = &((struct FrontendTextureTimerEntry *)g_frontendResourceState.TexTimer)[i];
 #line 219
     if (resource->id != -1) {
         if (resource->retained > 0) {
             resource->retained--;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_frontendResourceTextures, ArchiveTextureEntry *)[i].flags & 1) {
-#else
-#line 223
-            if (g_frontendResourceTextures[i].flags & 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                Image_ReleaseImage(GUEST_PTR(GUEST_GET(g_frontendResourceTextures, ArchiveTextureEntry *)[i].imageHandle, struct OwnedImage *));
-#else
-#line 224
-                Image_ReleaseImage((struct OwnedImage *)g_frontendResourceTextures[i].imageHandle);
-#endif
+            if (((ArchiveTextureEntry *)(g_frontendResourceState.Texture))[i].flags & 1) {
+                Image_ReleaseImage(&((struct OwnedImage *)g_frontendResourceState.VramPool)[i]);
 #line 225
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_frontendResourceTextures, ArchiveTextureEntry *)[i].flags &= ~1;
-#else
-#line 225
-                g_frontendResourceTextures[i].flags &= ~1;
-#endif
+                ((ArchiveTextureEntry *)(g_frontendResourceState.Texture))[i].flags &= ~1;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceTextureTimers, struct FrontendTextureTimerEntry *)[i].id = 0;
-#else
-#line 227
-            g_frontendResourceTextureTimers[i].id = 0;
-#endif
+            ((struct FrontendTextureTimerEntry *)(g_frontendResourceState.TexTimer))[i].id = 0;
         }
     }
 }
 
 signed char Node_GetFontCharacterHeight(int entry, int index) {
-#if __SIZEOF_POINTER__ > 4
     extern int pack_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
     int height = 0, physicalWidth = 0;
     if (index < 0 || !pack_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
     return (signed char)height;
-#else
-#line 233
-    return g_frontendResourceState.Font[index].CharInfo[(unsigned char)entry].height;
-#endif
 #line 234
 }
 
 signed char Node_GetFontCharacterPhysicalWidth(int entry, int index) {
-#if __SIZEOF_POINTER__ > 4
     extern int pack_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
     int height = 0, physicalWidth = 0;
     if (index < 0 || !pack_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
     return (signed char)physicalWidth;
-#else
-#line 237
-    return g_frontendResourceState.Font[index].CharInfo[(unsigned char)entry].PhysicalWidth;
-#endif
 #line 238
 }
 
 extern int mwui_enhanced_menus(void);
 short Node_GetFontBitmapCount(int index) {
     /* Disabled text uses count minus one as its style index. */
-    short count = GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->bitmapCount;
+    short count = ((ArchiveFontRecord *)(((_sm_font *)(g_frontendResourceState.Font))[index].TableEntry))->bitmapCount;
     return count > 0 && !mwui_enhanced_menus() ? count - 1 : count;
 }
 
 short Node_GetFontLetterSpacing(int index) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->letterSpacing;
-#else
-#line 254
-    return g_frontendResourceState.Font[index].TableEntry->letterSpacing;
-#endif
+    return ((ArchiveFontRecord *)(((_sm_font *)(g_frontendResourceState.Font))[index].TableEntry))->letterSpacing;
 #line 255
 }
 
 short Node_GetFontMetricAtA(int index) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->verticalOffset;
-#else
-#line 258
-    return g_frontendResourceState.Font[index].TableEntry->verticalOffset;
-#endif
+    return ((ArchiveFontRecord *)(((_sm_font *)(g_frontendResourceState.Font))[index].TableEntry))->verticalOffset;
 #line 259
 }
 
 short Node_GetFontMetricAtC(int index) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->lineHeight;
-#else
-#line 262
-    return g_frontendResourceState.Font[index].TableEntry->lineHeight;
-#endif
+    return ((ArchiveFontRecord *)(((_sm_font *)(g_frontendResourceState.Font))[index].TableEntry))->lineHeight;
 #line 263
 }
 
@@ -428,12 +305,7 @@ extern const char *frontend_translation(int string_id);
 char *Node_GetStringByIndex(s32 index) {
     const char *translated = frontend_translation(index);
     if (translated != 0) return (char *)translated;
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(GUEST_GET(g_frontendResourceState.StringTable, N64cGuestPtr *)[index], char *);
-#else
-#line 293
-    return g_frontendResourceState.StringTable[index];
-#endif
+    return ((char *)(((void **)(g_frontendResourceState.StringTable))[index]));
 #line 294
 }
 
@@ -453,13 +325,8 @@ void Node_LoadLanguageStringsIfAny(s32 languageIndex) {
 #include "PORT/UI_OPTIONS.H"
 void *Node_GetScreenData(s32 index) {
     if (UI_Options_IsPage(index)) return UI_Options_PageData(index);
-#if __SIZEOF_POINTER__ > 4
-    ArchiveMapEntry *entry = &GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[index];
-    return n64c_guest_to_host(entry->data, entry->size);
-#else
-#line 316
-    return g_frontendResourceState.Screen[index].data;
-#endif
+    ArchiveMapEntry *entry = &((ArchiveMapEntry *)(g_frontendResourceState.Screen))[index];
+    return entry->data;
 #line 317
 }
 
@@ -476,52 +343,18 @@ void Node_ReleaseReferencedBuffer(s32 i) {
         UI_Options_ReleasePage(i);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i]--;
-#else
-#line 336
-    g_frontendResourceScreenCount.refs[i]--;
-#endif
+    ((s16 *)(g_frontendResourceState.RefCount))[i]--;
     if (i == 25 &&
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] == 0
-#else
-        g_frontendResourceScreenCount.refs[i] == 0
-#endif
+        ((s16 *)(g_frontendResourceState.RefCount))[i] == 0
     ) {
         UI_Options_ReleaseRumbleNotice();
     }
 #line 337
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer != 0 && GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] == 0) {
-#else
-#line 337
-    if (g_frontendResourceScreenCount.primary[i].reservedPointer != 0 && g_frontendResourceScreenCount.refs[i] == 0) {
-#endif
+    if (((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data != 0 && ((s16 *)(g_frontendResourceState.RefCount))[i] == 0) {
 #line 338
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(SCREEN_BUFFER(GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i]));
-#else
-#line 338
-        Cache_FreeMemory(SCREEN_BUFFER(g_frontendResourceScreenCount.primary[i]));
-#endif
+        Cache_FreeMemory(SCREEN_BUFFER(((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i]));
 #line 339
-#if __SIZEOF_POINTER__ <= 4
-#line 339
-        if (g_frontendArchiveResident != 0 && g_frontendResourceScreenCount.secondary != 0 &&
-#line 340
-            g_frontendResourceScreenCount.secondary[i].reservedPointer != 0) {
-#line 341
-            Cache_FreeMemory(SCREEN_BUFFER(g_frontendResourceScreenCount.secondary[i]));
-#line 342
-        }
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer = 0;
-#else
-#line 343
-        g_frontendResourceScreenCount.primary[i].reservedPointer = 0;
-#endif
+        ((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data = 0;
 #line 344
     }
 }
@@ -544,10 +377,10 @@ void Node_AcquireAllResourceTextures(void) {
     s32 i;
 
     g_frontendResourceScreenCount.dirty = 1;
-    for (i = 0; i < g_frontendResourceScreenCount.count; i++) {
+    for (i = 0; i < g_frontendResourceState.NScreens; i++) {
         Node_AcquireArchiveEntry(i);
     }
-    for (i = 0; i < g_frontendResourceTextureCount; i++) {
+    for (i = 0; i < g_frontendResourceState.NTextures; i++) {
         Node_GetImageTexture(i, 2);
     }
     for (i = 0; i < g_frontendResourceFontCount.count; i++) {
@@ -556,12 +389,7 @@ void Node_AcquireAllResourceTextures(void) {
 }
 
 GlyphBuffer *Node_GetGlyphBuffer(s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    return (GlyphBuffer *)&GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index];
-#else
-#line 377
-    return (GlyphBuffer *)&g_frontendResourceState.Font[index];
-#endif
+    return (GlyphBuffer *)&((_sm_font *)(g_frontendResourceState.Font))[index];
 #line 378
 }
 
@@ -572,29 +400,19 @@ void Node_ReleaseUnretainedTextureEntries(void) {
     struct FrontendTextureTimerEntry *resource;
 
     i = 0;
-    if (g_frontendResourceTextureCount > 0) {
+    if (g_frontendResourceState.NTextures > 0) {
         invalid = -1;
         offset = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_PTR((offset + GUEST_WORD(s32, GUEST_GET(g_frontendResourceTextures, ArchiveTextureEntry *))), ArchiveTextureEntry *))->flags & 1) {
-#else
-#line 391
-            if (((ArchiveTextureEntry *)(offset + (s32)g_frontendResourceTextures))->flags & 1) {
-#endif
+            if (((ArchiveTextureEntry *)g_frontendResourceState.Texture)[i].flags & 1) {
 #line 392
-#if __SIZEOF_POINTER__ > 4
-                resource = GUEST_GET(g_frontendResourceTextureTimers, struct FrontendTextureTimerEntry *) + i;
-#else
-#line 392
-                resource = g_frontendResourceTextureTimers + i;
-#endif
+                resource = ((struct FrontendTextureTimerEntry *)(g_frontendResourceState.TexTimer)) + i;
                 if (resource->id != invalid && resource->retained == 0) {
                     Node_ReleaseRetainedImageSlot(i);
                 }
             }
             offset += 28;
-        } while (++i < g_frontendResourceTextureCount);
+        } while (++i < g_frontendResourceState.NTextures);
     }
 }
 
@@ -602,34 +420,14 @@ void Node_UpdateWidgetTextureRetention(WidgetTextureRetentionView *widget, s32 l
     if (widget == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(widget->next)!= 0 && siblings != 0) {
-#else
-#line 406
-    if (widget->next != 0 && siblings != 0) {
-#endif
+    if (((uintptr_t)(widget->next))!= 0 && siblings != 0) {
 #line 407
-#if __SIZEOF_POINTER__ > 4
-        Node_UpdateWidgetTextureRetention(GUEST_GET(widget->next, WidgetTextureRetentionView *), load, siblings);
-#else
-#line 407
-        Node_UpdateWidgetTextureRetention(widget->next, load, siblings);
-#endif
+        Node_UpdateWidgetTextureRetention(((WidgetTextureRetentionView *)(widget->next)), load, siblings);
 #line 408
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(widget->child)!= 0) {
-#else
-#line 409
-    if (widget->child != 0) {
-#endif
+    if (((uintptr_t)(widget->child))!= 0) {
 #line 410
-#if __SIZEOF_POINTER__ > 4
-        Node_UpdateWidgetTextureRetention(GUEST_GET(widget->child, WidgetTextureRetentionView *), load, siblings);
-#else
-#line 410
-        Node_UpdateWidgetTextureRetention(widget->child, load, siblings);
-#endif
+        Node_UpdateWidgetTextureRetention(((WidgetTextureRetentionView *)(widget->child)), load, siblings);
 #line 411
     }
     switch (widget->type) {
@@ -637,63 +435,26 @@ void Node_UpdateWidgetTextureRetention(WidgetTextureRetentionView *widget, s32 l
             break;
         case 3:
             if (load != 0) {
-#if __SIZEOF_POINTER__ > 4
-                Node_GetImageTexture(((s32)GUEST_GET_WORD(widget->normal)), 3);
+                Node_GetImageTexture(((s32)((uintptr_t)(widget->normal))), 3);
             } else {
-                Node_ReleaseRetainedImageSlot(((s32)GUEST_GET_WORD(widget->normal)));
-#else
-#line 417
-                Node_GetImageTexture(GUEST_WORD(int, widget->normal), 3);
-            } else {
-                Node_ReleaseRetainedImageSlot(GUEST_WORD(int, widget->normal));
-#endif
+                Node_ReleaseRetainedImageSlot(((s32)((uintptr_t)(widget->normal))));
 #line 420
             }
             break;
         case 8:
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->normal)!= 0) {
-#else
-#line 423
-            if (widget->normal != 0) {
-#endif
+            if (((uintptr_t)(widget->normal))!= 0) {
 #line 424
-#if __SIZEOF_POINTER__ > 4
-                Node_UpdateWidgetTextureRetention(GUEST_GET(widget->normal, WidgetTextureRetentionView *), load, 0);
-#else
-#line 424
-                Node_UpdateWidgetTextureRetention(widget->normal, load, 0);
-#endif
+                Node_UpdateWidgetTextureRetention(((WidgetTextureRetentionView *)(widget->normal)), load, 0);
 #line 425
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->pressed)!= 0) {
-#else
-#line 426
-            if (widget->pressed != 0) {
-#endif
+            if (((uintptr_t)(widget->pressed))!= 0) {
 #line 427
-#if __SIZEOF_POINTER__ > 4
-                Node_UpdateWidgetTextureRetention(GUEST_GET(widget->pressed, WidgetTextureRetentionView *), load, 0);
-#else
-#line 427
-                Node_UpdateWidgetTextureRetention(widget->pressed, load, 0);
-#endif
+                Node_UpdateWidgetTextureRetention(((WidgetTextureRetentionView *)(widget->pressed)), load, 0);
 #line 428
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->highlighted)!= 0) {
-#else
-#line 429
-            if (widget->highlighted != 0) {
-#endif
+            if (((uintptr_t)(widget->highlighted))!= 0) {
 #line 430
-#if __SIZEOF_POINTER__ > 4
-                Node_UpdateWidgetTextureRetention(GUEST_GET(widget->highlighted, WidgetTextureRetentionView *), load, 0);
-#else
-#line 430
-                Node_UpdateWidgetTextureRetention(widget->highlighted, load, 0);
-#endif
+                Node_UpdateWidgetTextureRetention(((WidgetTextureRetentionView *)(widget->highlighted)), load, 0);
 #line 431
             }
             break;
@@ -795,12 +556,7 @@ void Node_ConfigureScrolledTableCell(sm_dllistbox *table, sm_dltext *cell, u32 r
     }
     if (lastCol != -1) {
         for (i = 0; i < n; i++) {
-#if __SIZEOF_POINTER__ > 4
-            x += GUEST_GET(table->widths, s32 *)[i];
-#else
-#line 531
-            x += table->widths[i];
-#endif
+            x += ((s32 *)(table->widths))[i];
 #line 532
         }
     }
@@ -810,73 +566,33 @@ void Node_ConfigureScrolledTableCell(sm_dllistbox *table, sm_dltext *cell, u32 r
     }
     if (lastRow != -1) {
         for (i = 0; i < n; i++) {
-#if __SIZEOF_POINTER__ > 4
-            y += GUEST_GET(table->heights, s32 *)[i];
-#else
-#line 540
-            y += table->heights[i];
-#endif
+            y += ((s32 *)(table->heights))[i];
 #line 541
         }
     }
     if (table->headerCols < lastCol) {
-#if __SIZEOF_POINTER__ > 4
-        x += (lastCol - table->headerCols) * GUEST_GET(table->widths, s32 *)[table->headerCols - 1];
-#else
-#line 544
-        x += (lastCol - table->headerCols) * table->widths[table->headerCols - 1];
-#endif
+        x += (lastCol - table->headerCols) * ((s32 *)(table->widths))[table->headerCols - 1];
 #line 545
     }
     if (table->headerRows < lastRow) {
-#if __SIZEOF_POINTER__ > 4
-        y += (lastRow - table->headerRows) * GUEST_GET(table->heights, s32 *)[table->headerRows - 1];
-#else
-#line 547
-        y += (lastRow - table->headerRows) * table->heights[table->headerRows - 1];
-#endif
+        y += (lastRow - table->headerRows) * ((s32 *)(table->heights))[table->headerRows - 1];
 #line 548
     }
     if (col < table->headerCols) {
-#if __SIZEOF_POINTER__ > 4
-        cell->Hdr.width = GUEST_GET(table->widths, s32 *)[col];
-#else
-#line 550
-        cell->Hdr.width = table->widths[col];
-#endif
+        cell->Hdr.width = ((s32 *)(table->widths))[col];
 #line 551
     } else {
-#if __SIZEOF_POINTER__ > 4
-        cell->Hdr.width = GUEST_GET(table->widths, s32 *)[table->headerCols - 1];
-#else
-#line 552
-        cell->Hdr.width = table->widths[table->headerCols - 1];
-#endif
+        cell->Hdr.width = ((s32 *)(table->widths))[table->headerCols - 1];
 #line 553
     }
     if (row < table->headerRows) {
-#if __SIZEOF_POINTER__ > 4
-        cell->Hdr.height = GUEST_GET(table->heights, s32 *)[row];
-#else
-#line 555
-        cell->Hdr.height = table->heights[row];
-#endif
+        cell->Hdr.height = ((s32 *)(table->heights))[row];
 #line 556
     } else {
-#if __SIZEOF_POINTER__ > 4
-        cell->Hdr.height = GUEST_GET(table->heights, s32 *)[table->headerRows - 1];
-#else
-#line 557
-        cell->Hdr.height = table->heights[table->headerRows - 1];
-#endif
+        cell->Hdr.height = ((s32 *)(table->heights))[table->headerRows - 1];
 #line 558
     }
-#if __SIZEOF_POINTER__ > 4
-    cell->pString = GUEST_GET(table->contents, s32 *)[(entryRow * table->columns + entryCol) * 2];
-#else
-#line 559
-    cell->pString = table->contents[(entryRow * table->columns + entryCol) * 2];
-#endif
+    cell->pString = ((s32 *)(table->contents))[(entryRow * table->columns + entryCol) * 2];
 #line 560
     if (entryRow == table->selectedRow && entryCol == table->selectedCol) {
         cell->FontHighlighted = table->selectedFg;
@@ -893,33 +609,18 @@ s32 Node_DispatchTypedWidgetEvent(void *widget, s32 eventId, s32 eventData0, s32
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_typedWidgetEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 575
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 576
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 580
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 581
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 584
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 585
     }
     return 0;

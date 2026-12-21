@@ -30,12 +30,12 @@ void Gdynlight_AccumulateLightDirections(RangeNode **lightList, CVector3 positio
     RangeNode *node;
     u16 *radius_ptr;
 
-    node = GUEST_GET(*(GUEST_PTR_FIELD(RangeNode *) *)lightList, RangeNode *);
+    node = ((RangeNode *)(*(RangeNode * *)lightList));
     if (node != 0) {
         do {
             if (node->active != 0) {
                 absoluteDeltaX = position.x - (f32)node->x;
-                radius_ptr = GUEST_GET(node->radius, u16 *);
+                radius_ptr = ((u16 *)(node->radius));
                 if (absoluteDeltaX < 0.0f) {
                     absoluteDeltaX = -absoluteDeltaX;
                 }
@@ -64,7 +64,7 @@ void Gdynlight_AccumulateLightDirections(RangeNode **lightList, CVector3 positio
                     *remainingIntensity -= directionWeight;
                 }
             }
-            node = GUEST_GET(node->next, RangeNode *);
+            node = ((RangeNode *)(node->next));
         } while (node != 0);
     }
 }
@@ -76,22 +76,12 @@ void *Gdynlight_AllocateWorldLight(void *intrusiveList, s32 index) {
 void *Gdynlight_AllocateLightNode(void *intrusiveList, void *radiusDescriptor) {
     void *lightNode;
 
-#if __SIZEOF_POINTER__ > 4
-    lightNode = GUEST_GET(((IntrusiveList *)intrusiveList)[1].head, void *);
-#else
-#line 79
-    lightNode = ((IntrusiveList *)intrusiveList)[1].head;
-#endif
+    lightNode = ((void *)(((IntrusiveList *)intrusiveList)[1].head));
 #line 80
     if (lightNode != 0) {
         List_RemoveIntrusive(&((IntrusiveList *)intrusiveList)[1], lightNode);
         List_PrependIntrusive(intrusiveList, lightNode);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((RangeNode *)lightNode)->radius, radiusDescriptor);
-#else
-#line 83
-        ((RangeNode *)lightNode)->radius = radiusDescriptor;
-#endif
+        ((((RangeNode *)lightNode)->radius) = (radiusDescriptor));
 #line 84
         ((RangeNode *)lightNode)->active = 0;
     }
@@ -106,23 +96,13 @@ void Gdynlight_ReleaseLight(IntrusiveList *a, RangeNode *b) {
 
 int Gdynlight_GetFirstLight(void *intrusiveList) {
     IntrusiveList *list = intrusiveList;
-#if __SIZEOF_POINTER__ > 4
-    return ((int)GUEST_GET_WORD(list->head));
-#else
-#line 97
-    return (int)list->head;
-#endif
+    return ((int)((uintptr_t)(list->head)));
 #line 98
 }
 
 int Gdynlight_GetNextLight(void *unused0, void *rangeNode) {
     RangeNode *node = rangeNode;
-#if __SIZEOF_POINTER__ > 4
-    return ((int)GUEST_GET_WORD(node->next));
-#else
-#line 102
-    return (int)node->next;
-#endif
+    return ((int)((uintptr_t)(node->next)));
 #line 103
 }
 

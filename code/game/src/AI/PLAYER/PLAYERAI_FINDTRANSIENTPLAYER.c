@@ -24,7 +24,7 @@
 extern s32 g_lightingBufferIndex;
 
 
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 
 extern s32 Tsmos_IsFrontendActive(void);
 
@@ -54,7 +54,7 @@ extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 #if defined(VERSION_US_REV1)
 #endif
 
-extern void Gsky_LoadProjectionMatrix(u32 cameraAddress);
+extern void Gsky_LoadProjectionMatrix(void *cameraAddress);
 
 extern void Player_DrawHeadsUpDisplay(void *player, void *view);
 
@@ -83,30 +83,15 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
     total2 = 0;
     total1 = 0;
     total0 = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (player = GUEST_GET(game->m_ActiveList.head, char *); player != 0; player = GUEST_GET(((struct Shared_ActorView *)(player))->next, char *)) {
-#else
-#line 85
-    for (player = game->m_ActiveList.head; player != 0; player = (char *)((struct Shared_ActorView *)(player))->next) {
-#endif
+    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((Shared_ActorView *)player)->next) {
 #line 86
-#if __SIZEOF_POINTER__ > 4
-        self = (u32) (player - GUEST_GET(game->m_Players, char *)) / 5864;
-#else
-#line 86
-        self = (u32) (player - game->m_Players) / 5864;
-#endif
+        self = (s32)((Shared_ActorView *)player - (Shared_ActorView *)game->m_Players);
 #line 87
         for (other = 0; other < 8; other++) {
             if (other == self) {
                 continue;
             }
-#if __SIZEOF_POINTER__ > 4
-            stats = GUEST_GET(((struct Shared_ActorView *)(player))->controls, char *);
-#else
-#line 91
-            stats = (char *)((struct Shared_ActorView *)(player))->controls;
-#endif
+            stats = ((char *)(((struct Shared_ActorView *)(player))->controls));
 #line 92
             switch (((Record *)(stats))->team) {
             case 0xFF:
@@ -183,12 +168,7 @@ s32 Playerai_SelectCharacterSound(struct Shared_ActorView *player, s32 baseSound
     } else if (type == types[-1]) {
         offset = 1000;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(player->controls, char *);
-#else
-#line 167
-        state = (char *)player->controls;
-#endif
+        state = ((char *)(player->controls));
 #line 168
         switch (((struct Shared_ControlView *)(state))->mode) {
         default:
@@ -314,7 +294,7 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
         g_playerAimMarkerVertices[4].a = alpha;
         static const uint16_t indices[] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4};
         R_CaptureMaterialUntextured();
-        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+        SubmitEffect(((const void *)(g_displayListCursor)),
                      R_CaptureModelSubmitVertices(g_playerAimMarkerVertices, 5, indices, 12));
     }
 }
@@ -328,24 +308,14 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
     TransientDamagePlayerView *projectileOwner;
     TransientDamagePlayerView *creditedPlayer;
 
-#if __SIZEOF_POINTER__ > 4
-    damageSource = GUEST_GET(damagePacket->source, TransientDamagePlayerView *);
-#else
-#line 308
-    damageSource = damagePacket->source;
-#endif
+    damageSource = ((TransientDamagePlayerView *)(damagePacket->source));
 #line 309
     creditedPlayer = 0;
     if (damageSource != 0) {
         sourceKind = damageSource->actorKind;
         if (sourceKind != 1) {
             if (sourceKind == 2) {
-#if __SIZEOF_POINTER__ > 4
-                projectileOwner = GUEST_GET(damageSource->projectileOwner, TransientDamagePlayerView *);
-#else
-#line 314
-                projectileOwner = damageSource->projectileOwner;
-#endif
+                projectileOwner = ((TransientDamagePlayerView *)(damageSource->projectileOwner));
 #line 315
                 if ((projectileOwner != 0) && (projectileOwner->actorKind == 1)) {
                     if (projectileOwner->flags & 0x300000) {
@@ -354,23 +324,13 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
                             damagePacket->amount = (s32) ((f32) damagePacket->amount * g_playerDamageFixedPointScale * g_playerDamageBaseScale * g_playerDamageDifficultyScale);
                         }
                     } else if (projectileOwner->objectId == 1036) {
-#if __SIZEOF_POINTER__ > 4
-                        creditedPlayer = GUEST_GET(projectileOwner->player, TransientDamagePlayerView *);
-#else
-#line 322
-                        creditedPlayer = projectileOwner->player;
-#endif
+                        creditedPlayer = ((TransientDamagePlayerView *)(projectileOwner->player));
 #line 323
                     }
                 }
             }
         } else if (damageSource->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-            creditedPlayer = GUEST_GET(damageSource->player, TransientDamagePlayerView *);
-#else
-#line 327
-            creditedPlayer = damageSource->player;
-#endif
+            creditedPlayer = ((TransientDamagePlayerView *)(damageSource->player));
 #line 328
         }
     } else {
@@ -378,23 +338,13 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
     }
     if (creditedPlayer != 0) {
         if (creditedPlayer->computerControlled != 0) {
-#if __SIZEOF_POINTER__ > 4
-            difficulty = GUEST_GET(creditedPlayer->profile, struct PlayerProfileView *)->difficulty;
-#else
-#line 334
-            difficulty = creditedPlayer->profile->difficulty;
-#endif
+            difficulty = ((struct PlayerProfileView *)(creditedPlayer->profile))->difficulty;
 #line 335
             switch (difficulty) { /* irregular */
             case 2:
                 break;
             default:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(creditedPlayer->profile, struct PlayerProfileView *)->difficulty = 0U;
-#else
-#line 339
-                creditedPlayer->profile->difficulty = 0U;
-#endif
+                ((struct PlayerProfileView *)(creditedPlayer->profile))->difficulty = 0U;
 #line 340
                 /* fallthrough */
             case 0:
@@ -410,12 +360,7 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
             }
         }
         { CGameStatus *state=(&g_gameSettings.counters);
-#if __SIZEOF_POINTER__ > 4
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (GUEST_GET(damagedPlayer->profile, struct PlayerProfileView *)->reservedByte == GUEST_GET(creditedPlayer->profile, struct PlayerProfileView *)->reservedByte)) {
-#else
-#line 354
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (damagedPlayer->profile->reservedByte == creditedPlayer->profile->reservedByte)) {
-#endif
+        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((struct PlayerProfileView *)(damagedPlayer->profile))->reservedByte == ((struct PlayerProfileView *)(creditedPlayer->profile))->reservedByte)) {
 #line 355
             damagePacket->amount = 0;
         }}
@@ -425,26 +370,11 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
 void Playerai_RotatePlayerPoseBuffers(struct CPlayerPool_t *playerPool) {
     void *node;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(*(N64cGuestPtr *)playerPool) != 0) {
-#else
-#line 363
-    if (*(void **)playerPool != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Cache_MarkResourceInUse(0, GUEST_GET(*(N64cGuestPtr *)playerPool, void *));
-#else
-#line 364
-        Cache_MarkResourceInUse(0, *(void **)playerPool);
-#endif
+    if (((uintptr_t)(*(void **)playerPool)) != 0) {
+        Cache_MarkResourceInUse(0, ((void *)(*(void **)playerPool)));
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(playerPool->m_ActiveList.head, void *);
-#else
-#line 367
-    node = playerPool->m_ActiveList.head;
-#endif
+    node = ((void *)(playerPool->m_ActiveList.head));
 #line 368
     if (node != 0) {
         u8 *base = (u8 *)&g_gameSettings;
@@ -456,73 +386,23 @@ void Playerai_RotatePlayerPoseBuffers(struct CPlayerPool_t *playerPool) {
             if (base[29] != 0) {
                 Gobjinst_BuildAnimatedPose(node, 1);
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(((struct Shared_ActorView *)(node))->next, void *);
-#else
-#line 378
-            node = ((struct Shared_ActorView *)(node))->next;
-#endif
+            node = ((Shared_ActorView *)node)->next;
 #line 379
         } while (node != 0);
     }
 }
 
-void Playerai_UpdatePlayerRenderResources(struct CPlayerPool_t *playerPool, void *world) {
-    void *node;
-    int scale;
-    s32 count1;
-    s32 count2;
-    char *entry;
+#include "COMMON/WORLD.H"
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(playerPool->m_ActiveList.head, void *);
-#else
-#line 390
-    node = playerPool->m_ActiveList.head;
-#endif
-#line 391
-    if (node != 0) {
-        do {
-            ((TransientPlayerResetView *)(node))->floorClearance = 0;
-            ((TransientPlayerResetView *)(node))->scanClearedWord = 0;
-            if (InstHdr_CanActorReceiveInteraction(node) != 0) {
-                if (node) {
-                    count1 = ((TransientPlayerWorldCounts *)(world))->itemCount1;
-                } else {
-                    count1 = ((TransientPlayerWorldCounts *)(world))->itemCount1;
-                }
-                if (count1 != 512) {
-                    scale = 4;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET((GUEST_PTR(((GUEST_WORD(s32, world) + count1 * scale)), TransientWorldPlayerSlotView *))->itemSlots, node);
-#else
-#line 403
-                    ((TransientWorldPlayerSlotView *)(((s32)world + count1 * scale)))->itemSlots = node;
-#endif
-#line 404
-                    ((TransientPlayerWorldCounts *)(world))->itemCount1 = count1 + 1;
-                }
-                count1 = 2888;
-                count2 = ((IntegerStateB4C *)world)->itemCount2;
-                if (count2 != 128) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(((struct TransientWorldItemSlotView *) (entry = GUEST_PTR(((GUEST_WORD(s32, world)) + (count2 * 4)), char *)))->secondItemSlots, node);
-#else
-#line 409
-                    ((struct TransientWorldItemSlotView *) (entry = (char *) (((s32) world) + (count2 * 4))))->secondItemSlots = node;
-#endif
-#line 410
-                    ((IntegerStateB4C *)world)->itemCount2 = count2 + 1;
-                }
-            }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(((TransientPlayerResetView *)(node))->nextPlayer, void *);
-#else
-#line 413
-            node = ((TransientPlayerResetView *)(node))->nextPlayer;
-#endif
-#line 414
-        } while (node != 0);
+void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
+    Shared_World *scene = world;
+    CPlayerPool *players = pool;
+    for (SharedPlayer *node = players->m_ActiveList.head; node; node = ((Shared_ActorView *)node)->next) {
+        ((LevelActor *)node)->eyeHeight = 0;
+        ((Shared_ActorView *)node)->weapon.eyeHeight = 0;
+        if (!InstHdr_CanActorReceiveInteraction(node)) continue;
+        if (scene->interactiveCount < 512) scene->interactive[scene->interactiveCount++] = node;
+        if (scene->moverCount < 128) scene->movers[scene->moverCount++] = node;
     }
 }
 
@@ -533,33 +413,18 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
 
     Geometry_BeginModelBatch();
     object = world;
-#if __SIZEOF_POINTER__ > 4
-    cur = GUEST_GET(object->players, PlayerViewListNode *);
-#else
-#line 425
-    cur = object->players;
-#endif
+    cur = ((PlayerViewListNode *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 426
     if (cur != 0) {
         do {
             argument = view;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(cur->view, void *)!= view ||
-#else
-#line 429
-            if (cur->view != view ||
-#endif
+            if (((void *)(((Shared_ActorView *)cur)->message))!= view ||
 #line 430
                 argument->viewMode == 1 ||
                 Cinema_IsSequenceFlagTwoSet() != 0) {
                 Player_DrawPlayerModel(cur, view);
             }
-#if __SIZEOF_POINTER__ > 4
-            cur = GUEST_GET(cur->next, PlayerViewListNode *);
-#else
-#line 434
-            cur = cur->next;
-#endif
+            cur = ((PlayerViewListNode *)(((Shared_ActorView *)cur)->next));
 #line 435
         } while (cur != 0);
     }
@@ -576,49 +441,34 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
     if (g_playerViewRenderingEnabled != 0) {
         object = world;
         object = world;
-#if __SIZEOF_POINTER__ > 4
-    viewPlayer = GUEST_GET(object->players, PlayerViewRenderListNode *);
-#else
-#line 450
-    viewPlayer = object->players;
-#endif
+    viewPlayer = ((PlayerViewRenderListNode *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 451
         if (viewPlayer != 0) {
             do {
                 argument = view;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(viewPlayer->view, void *)== view &&
-#else
-#line 454
-                if (viewPlayer->view == view &&
-#endif
+                if (((void *)(((Shared_ActorView *)viewPlayer)->message))== view &&
 #line 455
                     argument->viewMode == 0 &&
-                    viewPlayer->modelKind != g_fragTagModelId) {
+                    ((Shared_ActorView *)viewPlayer)->kind != g_fragTagModelId) {
                     Player_DrawHeldWeapon(viewPlayer, view);
                 }
-#if __SIZEOF_POINTER__ > 4
-                viewPlayer = GUEST_GET(viewPlayer->next, PlayerViewRenderListNode *);
-#else
-#line 459
-                viewPlayer = viewPlayer->next;
-#endif
+                viewPlayer = ((PlayerViewRenderListNode *)(((Shared_ActorView *)viewPlayer)->next));
 #line 460
             } while (viewPlayer != 0);
         }
     }
 #else
     object = world;
-    viewPlayer = object->players;
+    viewPlayer = ((CPlayerPool *)object)->m_ActiveList.head;
     if (viewPlayer != 0) {
         do {
             argument = view;
             if (viewPlayer->view == view &&
                 argument->viewMode == 0 &&
-                viewPlayer->modelKind != g_fragTagModelId) {
+                ((Shared_ActorView *)viewPlayer)->kind != g_fragTagModelId) {
                 Player_DrawHeldWeapon(viewPlayer, view);
             }
-            viewPlayer = viewPlayer->next;
+            viewPlayer = ((Shared_ActorView *)viewPlayer)->next;
         } while (viewPlayer != 0);
     }
 #endif
@@ -632,37 +482,17 @@ void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
 #if defined(VERSION_US_REV1)
     if (g_playerViewRenderingEnabled != 0) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        Gsky_LoadProjectionMatrix(GUEST_WORD(u32, entity));
-#else
-#line 488
-        Gsky_LoadProjectionMatrix(GUEST_WORD(int, entity));
-#endif
+        Gsky_LoadProjectionMatrix(entity);
 #line 489
-#if __SIZEOF_POINTER__ > 4
-        viewPlayer = GUEST_GET(round->players, Shared_ActorView *);
-#else
-#line 489
-        viewPlayer = round->players;
-#endif
+        viewPlayer = ((CPlayerPool *)round)->m_ActiveList.head;
 #line 490
         if (viewPlayer != 0) {
             do {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(viewPlayer->message, void *)== entity) {
-#else
-#line 492
-                if (viewPlayer->message == entity) {
-#endif
+                if (((void *)(viewPlayer->message))== entity) {
 #line 493
                     Player_DrawHeadsUpDisplay(viewPlayer, entity);
                 }
-#if __SIZEOF_POINTER__ > 4
-                viewPlayer = GUEST_GET(viewPlayer->next, Shared_ActorView *);
-#else
-#line 495
-                viewPlayer = viewPlayer->next;
-#endif
+                viewPlayer = ((Shared_ActorView *)(((Shared_ActorView *)viewPlayer)->next));
 #line 496
             } while (viewPlayer != 0);
         }
@@ -674,13 +504,8 @@ void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
 void Playerai_DrawViewMatchCountdown(void *roundContext, void *viewState) { Player_DrawMatchCountdown(roundContext, viewState); }
 
 void *Playerai_GetFirstPlayer(void *world) {
-    Context *context = world;
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(context->head, void *);
-#else
-#line 507
-    return (void *)context->head;
-#endif
+    CPlayerPool *pool = world;
+    return pool->m_ActiveList.head;
 #line 508
 }
 
@@ -691,30 +516,15 @@ void *Playerai_FindTransientPlayer(struct Context *context) {
     if (base->m_bFragTagOn != 0 && base->m_FragTagFlipTimer != 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(context->head, void *);
-#else
-#line 517
-    record = (void *)context->head;
-#endif
+    record = ((CPlayerPool *)context)->m_ActiveList.head;
 #line 518
     if (record != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(record->controls, struct Shared_ControlView *)->transientFlag == 1) {
-#else
-#line 520
-            if (record->controls->transientFlag == 1) {
-#endif
+            if (((struct Shared_ControlView *)(record->controls))->transientFlag == 1) {
 #line 521
                 return record;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 523
-            record = record->next;
-#endif
+            record = ((Shared_ActorView *)(record->next));
 #line 524
         } while (record != 0);
     }

@@ -1,4 +1,5 @@
 #include "include_asm.h"
+#include <stddef.h>
 #include "COMMON/OBJB.H"
 #include "OVLGAME/OVLGAME_INITIALIZEDYNAMICLIGHTPOOL.H"
 #include "COMMON/S1.H"
@@ -10,28 +11,18 @@
 
 void Ovlgame_InitializeDynamicLightPool(struct CGameDynamicLight_t *lightPool) {
     f32 initialFade;
-    s32 lightByteOffset;
     s32 i;
     CDLight *light;
-    void *base;
 
-    List_InitializeIntrusive(&lightPool->m_ActiveList, 0, 4);
-    List_InitializeIntrusive(&lightPool->m_FreeList, 0, 4);
+    List_InitializeIntrusive(&lightPool->m_ActiveList, (s32)offsetof(CDLight, m_pPrev), (s32)offsetof(CDLight, m_pNext));
+    List_InitializeIntrusive(&lightPool->m_FreeList, (s32)offsetof(CDLight, m_pPrev), (s32)offsetof(CDLight, m_pNext));
     i = 0;
-    lightByteOffset = 40;
     initialFade = 1.0f;
     do {
-        base = lightPool;
-        light = base + lightByteOffset;
+        light = &lightPool->m_DLights[i];
         List_AppendIntrusive(&lightPool->m_FreeList, light);
-        lightByteOffset += 24;
         i += 1;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(light->m_pROMLight, 0);
-#else
-#line 29
-        light->m_pROMLight = 0;
-#endif
+        ((light->m_pROMLight) = (void *)(0));
 #line 30
         light->m_ColorFade = initialFade;
         light->m_bEnabled = 0;

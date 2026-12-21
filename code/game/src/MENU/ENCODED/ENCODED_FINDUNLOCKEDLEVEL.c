@@ -12,19 +12,14 @@
 
 extern u32 g_encodedCheatCharacterIndex;
 extern MenuPointerEntry g_encodedCheatLabelTable[];
-extern GUEST_FIELD(unsigned char *) g_unlockedLevelResultLabel;
+extern unsigned char * g_unlockedLevelResultLabel;
 extern int mwui_enable_all_cheats(void);
 
 s32 Encoded_SetTextEntryResultLabel(MenuLabelPointerView *labelItem) {
     if (g_encodedCheatCharacterIndex < 12) {
         labelItem->label = g_encodedCheatLabelTable[g_encodedCheatCharacterIndex].ptr;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(labelItem->label, &g_unlockedLevelResultLabel);
-#else
-#line 21
-        labelItem->label = &g_unlockedLevelResultLabel;
-#endif
+        ((labelItem->label) = (&g_unlockedLevelResultLabel));
 #line 22
     }
     return 0;

@@ -1,3 +1,4 @@
+#include "COMMON/AUDIO_CONTEXT.H"
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/OSTHREAD_S.H"
@@ -31,20 +32,11 @@ s32 Audio_LoadMusicSequence(Track *state, s32 index) {
     struct ALCMidiHdr *selected;
     Resource *command;
     f32 duration;
-#if __SIZEOF_POINTER__ > 4
-    selection = Defs_FindSortedValue(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexTable, void *), GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexCount, index);
+    selection = Defs_FindSortedValue(((void *)(((struct GameAudioContext *)(state->context))->sequenceData)), ((struct GameAudioContext *)(state->context))->sequenceCount, index);
     if (selection != -1) {
         selection *= 2;
-        selected = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
-        command = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
-#else
-#line 34
-    selection = Defs_FindSortedValue(GUEST_PTR(state->context->resourceIndexTable, void *), state->context->resourceIndexCount, index);
-    if (selection != -1) {
-        selection *= 2;
-        selected = GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
-        command = GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
-#endif
+        selected = GetPackSection(((void *)(((struct GameAudioContext *)(state->context))->sequenceIndex)), selection | 1);
+        command = GetPackSection(((void *)(((struct GameAudioContext *)(state->context))->sequenceIndex)), selection);
 #line 39
         state->baseVolume = command->baseVolume;
         #if defined(VERSION_EU)
@@ -58,31 +50,26 @@ s32 Audio_LoadMusicSequence(Track *state, s32 index) {
     } else {
         result = NULL;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(state->midiHeader, result);
-#else
-#line 51
-    state->midiHeader = result;
-#endif
+    ((state->midiHeader) = (result));
 #line 52
     return result != NULL;
 }
 
 /* Sets the sound fade state and derives its step from the clamped duration. */
 
-void Audio_FadeOutMusic(MusicFadeState *musicState) {
+void Audio_FadeOutMusic(Track *musicState) {
     f32 fadeDuration;
 
     fadeDuration = musicState->fadeDuration;
-    musicState->fadeMode = 2;
+    musicState->playbackFlags = 2;
     musicState->playbackState = 32;
-    musicState->currentMidiVolume = (s32) (musicState->volume * 32767.0f);
+    musicState->fadeStartVolume = (s32) (musicState->currentVolume * 32767.0f);
     if (!(fadeDuration >= 0.1f)) {
         fadeDuration = 0.1f;
     }
     musicState->fadeDuration = fadeDuration;
     musicState->requestedSequence = 0;
-    musicState->fadeStep = (f32) ((f32) musicState->currentMidiVolume / (fadeDuration * 60.0f));
+    musicState->fadeStep = (f32) ((f32) musicState->fadeStartVolume / (fadeDuration * 60.0f));
 }
 
 void Audio_EnableMusicGainOverride(Track *track) {
@@ -96,15 +83,8 @@ void Audio_DisableMusicGainOverride(Track *track) {
     track->gainOverride = 0;
 }
 
-s32 alCSPStop(void *);
-void Audio_StopMusic(s32 a) {
-#if __SIZEOF_POINTER__ > 4
-    (((struct MusicStopState *) (GUEST_PTR(a, s8 *)))->stopSentinel) = -1;
-    alCSPStop(GUEST_PTR((((struct MusicStopState *) (GUEST_PTR(a, s8 *)))->sequencePlayer), void *));
-#else
-#line 85
-    (((struct MusicStopState *) ((s8 *) a))->stopSentinel) = -1;
-    alCSPStop(GUEST_PTR((((struct MusicStopState *) ((s8 *) a))->sequencePlayer), void *));
-#endif
-#line 87
+s32 rw_audio_csp_stop(void *);
+void Audio_StopMusic(Track *track) {
+    track->requestedSequence = -1;
+    rw_audio_csp_stop(track->sequencePlayer);
 }

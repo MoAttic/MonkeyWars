@@ -92,13 +92,9 @@ struct SceneLightVolume;
 typedef struct SceneLightVolume SceneLightVolume;
 
 
-struct SceneVisibilityGeometryView;
-extern s32 Scene_QueueTriggerTimer(struct SceneVisibilityGeometryView *world, Record14 *trigger);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+struct Shared_World;
+extern s32 Scene_QueueTriggerTimer(struct Shared_World *world, Record14 *trigger);
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LIGHT_VOLUME_AND_TRIGGER_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LIGHT_VOLUME_AND_TRIGGER_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

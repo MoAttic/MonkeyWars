@@ -10,7 +10,7 @@
 #include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
 
 /* 802A8A94_2.CPP */
-extern int Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
+extern void *Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
 extern void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 
@@ -81,7 +81,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     } else {
         rgba |= ((u32)(u8)style->primR << 24) | ((u32)(u8)style->primG << 16) | ((u32)(u8)style->primB << 8);
     }
-    CacheResourceNode *font = GUEST_PTR(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1), void *);
+    CacheResourceNode *font = ((void *)(uintptr_t)(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1)));
     if (!font)
         return;
     while (text && *text && *text != '\n') {

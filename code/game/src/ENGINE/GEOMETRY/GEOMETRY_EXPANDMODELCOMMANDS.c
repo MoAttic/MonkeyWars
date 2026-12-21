@@ -20,11 +20,11 @@ extern _Bool R_CaptureModelRememberOverride(const void *expanded);
 extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* renderer/r_model_capture.h */
 extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
 #include "RENDER/NATIVE_MODEL.H"
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 extern unsigned char g_geometryMaterialIntensityTexture[];
 extern u32 g_geometryEffectGeometryMode;
 extern s32 Geometry_SetModePreset(s32);
-s32 GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
+void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32, void *, s32);
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
 extern s32 g_geometryViewEffect;
@@ -58,7 +58,7 @@ extern s32 Mods_ModelOverrideBuild(u32 rom_offset, void *dst, u32 dst_size,
                                    const void *sec4, u32 len4,
                                    const void *sec5, u32 len5, u32 bone_count);
 /* Keep expanded materials in the resource and decode triangles before replacing the packed bytes. */
-void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
+void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
     s32 len0, len1, len3, len4, len5;
     struct CacheResourceBlockView *allocation;
     struct Pack *old;
@@ -80,12 +80,12 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             u32 mod_bones = 0;
             u32 mod_size;
             __builtin_memcpy(&mod_rom_key, (const char *)res + 8, 4);
-            struct Pack *mod_old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-            GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1);
+            struct Pack *mod_old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
+            GetSizedPackSection(mod_old, 1, &mod_len1);
             if (extra != 0) {
-                GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3);
-                GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4);
-                mod_sec5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
+                GetSizedPackSection(mod_old, 3, &mod_len3);
+                GetSizedPackSection(mod_old, 4, &mod_len4);
+                mod_sec5 = ((void *)(GetSizedPackSection(mod_old, 5, &mod_len5)));
             }
             if (extra != 0 && mod_sec5 != 0 && mod_len5 >= 8) {
                 __builtin_memcpy(&mod_bones, (const char *)mod_sec5 + 4, 4);
@@ -95,14 +95,14 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             if (mod_size != 0) {
                 struct CacheResourceBlockView *mod_alloc = Cache_AllocResourceBlock(0, res, (s32)mod_size);
                 if (mod_alloc != 0) {
-                    void *mod_dst = GUEST_GET(mod_alloc->pack, void *);
-                    mod_old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-                    mod_sec0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 0, &mod_len0), void *);
-                    mod_sec1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1), void *);
+                    void *mod_dst = ((void *)(mod_alloc->pack));
+                    mod_old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
+                    mod_sec0 = ((void *)(uintptr_t)(GetSizedPackSection(mod_old, 0, &mod_len0)));
+                    mod_sec1 = ((void *)(uintptr_t)(GetSizedPackSection(mod_old, 1, &mod_len1)));
                     if (extra != 0) {
-                        mod_sec3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3), void *);
-                        mod_sec4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4), void *);
-                        mod_sec5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
+                        mod_sec3 = ((void *)(GetSizedPackSection(mod_old, 3, &mod_len3)));
+                        mod_sec4 = ((void *)(GetSizedPackSection(mod_old, 4, &mod_len4)));
+                        mod_sec5 = ((void *)(GetSizedPackSection(mod_old, 5, &mod_len5)));
                     }
                     if (Mods_ModelOverrideBuild(mod_rom_key, mod_dst, mod_size, extra, sentinel,
                                                 mod_sec0, (u32)mod_len0,
@@ -123,39 +123,39 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             if (sentinel != 0) parts = 4;
         }
         size = (parts * 4 + 15) & ~7;
-        old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-        GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0);
+        old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
+        GetSizedPackSection(old, 0, &len0);
         size += len0;
-        GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1);
+        GetSizedPackSection(old, 1, &len1);
         size += len1;
         oldList = GetPackSection(old, 2);
         count = oldList->count;
         size += (count * 4 + 15) & ~7;
         size += count * (16 + materialBytes);
         if (extra != 0) {
-            GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3);
+            GetSizedPackSection(old, 3, &len3);
             size += len3;
-            GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4);
+            GetSizedPackSection(old, 4, &len4);
             size += len4;
-            GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5);
+            GetSizedPackSection(old, 5, &len5);
             size += len5;
         }
         if (sentinel != 0) size += 8;
         allocation = Cache_AllocResourceBlock(0, res, size);
         if (allocation != 0) {
             offset = (parts * 4 + 15) & ~7;
-            old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-            dst = GUEST_GET(allocation->pack, struct Pack *);
+            old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
+            dst = ((struct Pack *)(allocation->pack));
             dst->count = parts;
             dst->offsets[0] = offset;
-            copySource0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0), void *);
+            copySource0 = ((void *)(uintptr_t)(GetSizedPackSection(old, 0, &len0)));
             vertices = GetPackSection(dst, 0);
-            Libc_CopyBytes(vertices, copySource0, len0);
+            native_copy_bytes(vertices, copySource0, len0);
             offset += len0;
             dst->offsets[1] = offset;
-            copySource1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1), void *);
+            copySource1 = ((void *)(uintptr_t)(GetSizedPackSection(old, 1, &len1)));
             dstData = GetPackSection(dst, 1);
-            Libc_CopyBytes(dstData, copySource1, len1);
+            native_copy_bytes(dstData, copySource1, len1);
             offset += len1;
             dst->offsets[2] = offset;
             oldList = GetPackSection(old, 2);
@@ -185,19 +185,19 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             offset += total;
             dst->offsets[3] = offset;
             if (extra != 0) {
-                copySource3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3), void *);
+                copySource3 = ((void *)(uintptr_t)(GetSizedPackSection(old, 3, &len3)));
                 dstData = GetPackSection(dst, 3);
-                Libc_CopyBytes(dstData, copySource3, len3);
+                native_copy_bytes(dstData, copySource3, len3);
                 offset += len3;
                 dst->offsets[4] = offset;
-                copySource4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4), void *);
+                copySource4 = ((void *)(uintptr_t)(GetSizedPackSection(old, 4, &len4)));
                 dstData = GetPackSection(dst, 4);
-                Libc_CopyBytes(dstData, copySource4, len4);
+                native_copy_bytes(dstData, copySource4, len4);
                 offset += len4;
                 dst->offsets[5] = offset;
-                copySource5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5), void *);
+                copySource5 = ((void *)(uintptr_t)(GetSizedPackSection(old, 5, &len5)));
                 dstData = GetPackSection(dst, 5);
-                Libc_CopyBytes(dstData, copySource5, len5);
+                native_copy_bytes(dstData, copySource5, len5);
                 offset += len5;
                 dst->offsets[6] = offset;
             }
@@ -262,7 +262,7 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
 
     settings = &g_matchRoundCounters;
     if (settings->enabled != 0) {
-        AiProfile *state = GUEST_GET(owner->profile, AiProfile *);
+        AiProfile *state = ((AiProfile *)(owner->profile));
         if (state->character == 11 && state->enabled != 0) {
             hide = 0 < settings->m_nBastilleShield;
         }
@@ -273,10 +273,10 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
     if (0.0f < owner->glow) {
         glow = 1;
     }
-    if (g_matchRoundCounters.m_bCTFOn != 0 && GUEST_GET(owner->profile, AiProfile *)->bonus == 1) {
+    if (g_matchRoundCounters.m_bCTFOn != 0 && ((AiProfile *)(owner->profile))->bonus == 1) {
         bonus = 1;
     }
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     Cache_MarkResourceInUse(0, resource);
     parts = GetPackSection(header, 2);
     count = parts->count;
@@ -287,7 +287,7 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
         if (i == 0) {
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
-        state = GUEST_GET(owner->profile, AiProfile *);
+        state = ((AiProfile *)(owner->profile));
         if (state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || state->bonus == 0)) {
             u32 bits;
             u32 wanted;
@@ -301,7 +301,7 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
             bits = material->mode & 0x38;
             if (bits == wanted || (bits == 0x38 && hide != 0) || (bits == 0x30 && bonus != 0)) {
                 if (Geometry_SetupMaterial(material, pass) != 0) {
-                    R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment ? 0u : 1u, lights != 0, textures);
+                    R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, textures);
                 }
             }
         } else {
@@ -310,15 +310,11 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
             if (bits == 0x30 && bonus == 0) continue;
             if (bits == 0x10 && glow == 0) continue;
             if (Geometry_SetupMaterial(material, pass) != 0) {
-                R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment ? 0u : 1u, lights != 0, textures);
+                R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, textures);
             }
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_GEOMETRY_GEOMETRY_EXPANDMODELCOMMANDS_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_GEOMETRY_GEOMETRY_EXPANDMODELCOMMANDS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

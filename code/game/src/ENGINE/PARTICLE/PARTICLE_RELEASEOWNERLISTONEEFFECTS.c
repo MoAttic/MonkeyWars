@@ -60,14 +60,14 @@ void Fx_AttachActorRibbon(void *, void *, int);
 
 /* Adds acceleration along a direction and clamps the resulting speed to its configured limit. */
 
-f32 Gu_Sqrtf(f32);
+f32 R_Sqrtf(f32);
 
 void Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
  void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *);
 
 /* Transform the measured attachment position and direction into the target frame. */
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ParticleAttachmentState)
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *out, void *in);
@@ -84,12 +84,7 @@ extern void Particle_SpawnChildEffect(void *, s32, int, s32);
 
 /** Return the word at offset 0xFC68. */
 void *Particle_GetLastSpawnedEffect(struct EffectSystem *effectSystem) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(effectSystem->last, void *);
-#else
-#line 81
-    return (void *)effectSystem->last;
-#endif
+    return ((void *)(effectSystem->last));
 #line 82
 }
 
@@ -101,31 +96,16 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
     ParticleEffect *next;
     ParticleEffect *effect;
 
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(effectSystem->lists[1].head, ParticleEffect *);
-#else
-#line 92
-    effect = effectSystem->lists[1].head;
-#endif
+    effect = ((ParticleEffect *)(effectSystem->lists[1].head));
 #line 93
     if (effect != 0) {
         do {
             kind = effect->kind;
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(effect->next, ParticleEffect *);
-#else
-#line 96
-            next = effect->next;
-#endif
+            next = ((ParticleEffect *)(effect->next));
 #line 97
             if ((kind == 1054) || (kind == 1007)) {
                 flags = effect->flags;
-#if __SIZEOF_POINTER__ > 4
-                if ((flags & 0x100) && (GUEST_GET(effect->owner, void *)== GUEST_PTR(ownerAddress, void *)) && !(flags & 0x800)) {
-#else
-#line 99
-                if ((flags & 0x100) && (effect->owner == (void *)ownerAddress) && !(flags & 0x800)) {
-#endif
+                if ((flags & 0x100) && (((void *)(effect->owner))== ((void *)(ownerAddress))) && !(flags & 0x800)) {
 #line 100
                     Particle_FinishActorEffects(effect);
                     if (effect->releaseRequested != 0) {
@@ -134,39 +114,19 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
                     }
                     light = effect->lightHandle;
                     if (light != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(light, struct RangeNode *));
-#else
-#line 107
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(light, void *));
-#endif
+                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
 #line 108
                         effect->lightHandle = 0;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    referenceCount = GUEST_GET(effect->refCount, s32 *);
-#else
-#line 110
-                    referenceCount = effect->refCount;
-#endif
+                    referenceCount = ((s32 *)(effect->refCount));
 #line 111
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
                     }
                     effect->flags = effect->flags & 0xFDFFFEFF;
-#if __SIZEOF_POINTER__ > 4
-                    List_RemoveIntrusive(GUEST_GET(effect->list, void *), effect);
-#else
-#line 115
-                    List_RemoveIntrusive(effect->list, effect);
-#endif
+                    List_RemoveIntrusive(((void *)(effect->list)), effect);
 #line 116
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(effect->list, 0);
-#else
-#line 116
-                    effect->list = 0;
-#endif
+                    ((effect->list) = (void *)(0));
 #line 117
                     List_PrependIntrusive(&effectSystem->free, effect);
                     if (effect->flags & 0x01000000) {
@@ -184,32 +144,17 @@ s32 Particle_CountOwnerListOneEffects(struct EffectSystem *effectSystem, void *o
     s32 count;
     u16 v;
 
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(effectSystem->lists[1].head, ParticleEffect *);
-#else
-#line 133
-    record = effectSystem->lists[1].head;
-#endif
+    record = ((ParticleEffect *)(effectSystem->lists[1].head));
 #line 134
     count = 0;
     if (record != 0) {
         do {
             v = record->kind;
-#if __SIZEOF_POINTER__ > 4
-            if (((v == 1007) || (v == 1054)) && (GUEST_GET(record->owner, void *) == ownerAddress)) {
-#else
-#line 138
-            if (((v == 1007) || (v == 1054)) && (record->owner == ownerAddress)) {
-#endif
+            if (((v == 1007) || (v == 1054)) && (((void *)(record->owner)) == ownerAddress)) {
 #line 139
                 count += 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, ParticleEffect *);
-#else
-#line 141
-            record = record->next;
-#endif
+            record = ((ParticleEffect *)(record->next));
 #line 142
         } while (record != 0);
     }
@@ -224,30 +169,15 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
     ParticleEffect *next;
     ParticleEffect *effect;
 
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(effectSystem->lists[2].head, ParticleEffect *);
-#else
-#line 155
-    effect = effectSystem->lists[2].head;
-#endif
+    effect = ((ParticleEffect *)(effectSystem->lists[2].head));
 #line 156
     if (effect != 0) {
         do {
             kind = effect->kind;
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(effect->next, ParticleEffect *);
-#else
-#line 159
-            next = effect->next;
-#endif
+            next = ((ParticleEffect *)(effect->next));
 #line 160
             if (((kind == 1044) || (kind == 1069)) &&
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(effect->owner, void *)== GUEST_PTR(ownerAddress, void *))) {
-#else
-#line 161
-                (effect->owner == (void *)ownerAddress)) {
-#endif
+                (((void *)(effect->owner))== ((void *)(ownerAddress)))) {
 #line 162
                 flags = effect->flags;
                 if (flags & 0x100) {
@@ -259,40 +189,20 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
                     }
                     light = effect->lightHandle;
                     if (light != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(light, struct RangeNode *));
-#else
-#line 172
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(light, void *));
-#endif
+                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
 #line 173
                         effect->lightHandle = 0;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    referenceCount = GUEST_GET(effect->refCount, s32 *);
-#else
-#line 175
-                    referenceCount = effect->refCount;
-#endif
+                    referenceCount = ((s32 *)(effect->refCount));
 #line 176
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
                     }
                     effect->flags =
                         effect->flags & 0xFDFFFEFF;
-#if __SIZEOF_POINTER__ > 4
-                    List_RemoveIntrusive(GUEST_GET(effect->list, void *), effect);
-#else
-#line 181
-                    List_RemoveIntrusive(effect->list, effect);
-#endif
+                    List_RemoveIntrusive(((void *)(effect->list)), effect);
 #line 182
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(effect->list, 0);
-#else
-#line 182
-                    effect->list = 0;
-#endif
+                    ((effect->list) = (void *)(0));
 #line 183
                     List_PrependIntrusive(&effectSystem->free, effect);
                     if (effect->flags & 0x01000000) {
@@ -308,12 +218,7 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
 
 int Particle_GetEffectResource(void *particle) {
     ObjParticleInitializeAttachmentsAndSound *actor = particle;
-#if __SIZEOF_POINTER__ > 4
-    return ((int)GUEST_GET_WORD(actor->effectResource));
-#else
-#line 197
-    return (int)actor->effectResource;
-#endif
+    return ((int)((uintptr_t)(actor->effectResource)));
 #line 198
 }
 
@@ -322,12 +227,7 @@ s32 Particle_GetRenderLayer(void *particle) {
     s32 result;
 
     result = 0;
-#if __SIZEOF_POINTER__ > 4
-    if ((*GUEST_GET(object->effectFlags, s32 *)) & 0x02000000) {
-#else
-#line 205
-    if ((*object->effectFlags) & 0x02000000) {
-#endif
+    if ((*((s32 *)(object->effectFlags))) & 0x02000000) {
 #line 206
         if (object->flags & 2) {
             result = 2;
@@ -339,12 +239,7 @@ s32 Particle_GetRenderLayer(void *particle) {
 }
 
 void Particle_InitializeObjectLinks(void *particle) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct ParticleObjectLinkView *) ((s8 *) particle))->actorDefinition), &g_particleActorDefinition);
-#else
-#line 216
-    (((struct ParticleObjectLinkView *) ((s8 *) particle))->actorDefinition) = &g_particleActorDefinition;
-#endif
+    (((((struct ParticleObjectLinkView *) ((s8 *) particle))->actorDefinition)) = (&g_particleActorDefinition));
 #line 217
     (((struct ParticleObjectLinkView *) ((s8 *) particle))->kind) = 2;
     (((struct ParticleObjectLinkView *) ((s8 *) particle))->flags) = 0;
@@ -361,17 +256,12 @@ void Particle_ReleaseObjectAndSound(void *object) {
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 extern unsigned char g_particleSecondaryContactPosition[];
 #define g_particleSecondaryContactPosition STORAGE_VIEW(g_particleSecondaryContactPosition, Triple)
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
     CQuatern q;
     CVector3 pos;
 
-#if __SIZEOF_POINTER__ > 4
-    if ((*GUEST_GET(source->effectFlags, s32 *) & 0x10) != 0) {
-#else
-#line 236
-    if ((*source->effectFlags & 0x10) != 0) {
-#endif
+    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
 #line 237
         pos = g_particleZeroVector;
     } else {
@@ -379,19 +269,9 @@ void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound
     }
     q = Graphu64_BuildDirectionQuaternion(&pos);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(source->effectResource, struct EffectActor *),
-#else
-#line 243
-                  (struct EffectActor *)source->effectResource,
-#endif
+                  ((struct EffectActor *)(source->effectResource)),
 #line 244
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_PTR(source->effectIndex, s32 *),
-#else
-#line 244
-                  (s32 *)source->effectIndex,
-#endif
+                  ((s32 *)(source->effectIndex)),
 #line 245
                   source->effectCount, kind,
                   pos, q, *(CVector3 *)&g_particlePrimaryContactPosition.v, 0, g_particlePrimaryContactPosition.w,
@@ -402,12 +282,7 @@ void Particle_SpawnWithModeMinusThree(ObjParticleInitializeAttachmentsAndSound *
     CQuatern rotation;
     CVector3 position;
 
-#if __SIZEOF_POINTER__ > 4
-    if ((*GUEST_GET(source->effectFlags, s32 *) & 0x10) != 0) {
-#else
-#line 254
-    if ((*source->effectFlags & 0x10) != 0) {
-#endif
+    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
 #line 255
         position = g_particleZeroVector;
     } else {
@@ -415,19 +290,9 @@ void Particle_SpawnWithModeMinusThree(ObjParticleInitializeAttachmentsAndSound *
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(source->effectResource, struct EffectActor *),
-#else
-#line 261
-                  (struct EffectActor *)source->effectResource,
-#endif
+                  ((struct EffectActor *)(source->effectResource)),
 #line 262
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_PTR(source->effectIndex, s32 *),
-#else
-#line 262
-                  (s32 *)source->effectIndex,
-#endif
+                  ((s32 *)(source->effectIndex)),
 #line 263
                   source->effectCount, kind,
                   position, rotation, *(CVector3 *)&g_particleSecondaryContactPosition, 0, -3,
@@ -438,12 +303,7 @@ void Particle_SpawnWithModeMinusTwo(ObjParticleInitializeAttachmentsAndSound *so
     CQuatern rotation;
     CVector3 position;
 
-#if __SIZEOF_POINTER__ > 4
-    if ((*GUEST_GET(source->effectFlags, s32 *) & 0x10) != 0) {
-#else
-#line 272
-    if ((*source->effectFlags & 0x10) != 0) {
-#endif
+    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
 #line 273
         position = g_particleZeroVector;
     } else {
@@ -451,19 +311,9 @@ void Particle_SpawnWithModeMinusTwo(ObjParticleInitializeAttachmentsAndSound *so
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(source->effectResource, struct EffectActor *),
-#else
-#line 279
-                  (struct EffectActor *)source->effectResource,
-#endif
+                  ((struct EffectActor *)(source->effectResource)),
 #line 280
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_PTR(source->effectIndex, s32 *),
-#else
-#line 280
-                  (s32 *)source->effectIndex,
-#endif
+                  ((s32 *)(source->effectIndex)),
 #line 281
                   source->effectCount, kind,
                   position, rotation, *(CVector3 *)&g_particleSecondaryContactPosition, 0, -2,
@@ -474,12 +324,7 @@ void Particle_SpawnWithModeMinusFive(ObjParticleInitializeAttachmentsAndSound *s
     CQuatern rotation;
     CVector3 position;
 
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(source->effectFlags, s32 *) & 0x10) {
-#else
-#line 290
-    if (*source->effectFlags & 0x10) {
-#endif
+    if (*((s32 *)(source->effectFlags)) & 0x10) {
 #line 291
         position = g_particleZeroVector;
     } else {
@@ -487,19 +332,9 @@ void Particle_SpawnWithModeMinusFive(ObjParticleInitializeAttachmentsAndSound *s
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(source->effectResource, struct EffectActor *),
-#else
-#line 297
-                  (struct EffectActor *)source->effectResource,
-#endif
+                  ((struct EffectActor *)(source->effectResource)),
 #line 298
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_PTR(source->effectIndex, s32 *),
-#else
-#line 298
-                  (s32 *)source->effectIndex,
-#endif
+                  ((s32 *)(source->effectIndex)),
 #line 299
                   source->effectCount, kind,
                   position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
@@ -517,7 +352,7 @@ void Particle_InitializeAttachmentsAndSound(ObjParticleInitializeAttachmentsAndS
         Fx_AttachActorRibbon(&g_actorParticleScene, actor, resourceId);
     }
     lightType = parameters->attachmentIndex;
-    actor->soundHandle = lightType == -1 ? 0 : GUEST_WORD(s32, Gdynlight_AllocateWorldLight(&g_dynamicLightPool, lightType));
+    actor->soundHandle = lightType == -1 ? 0 : ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, lightType)));
     if (!(actor->flags & 0x200000) && (soundId = parameters->soundId, (soundId != 0))) {
         switch(actor->modelId) {
         case 34: case 95: case 96:
@@ -537,12 +372,7 @@ void Particle_ReleaseAttachments(void *particle) {
     }
     attachmentLightHandle = ((ObjParticleInitializeAttachmentsAndSound *)particle)->soundHandle;
     if (attachmentLightHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(attachmentLightHandle, struct RangeNode *));
-#else
-#line 335
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(attachmentLightHandle, void *));
-#endif
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(attachmentLightHandle)));
 #line 336
         ((ObjParticleInitializeAttachmentsAndSound *)particle)->soundHandle = 0;
     }
@@ -553,12 +383,7 @@ void Particle_ApplyDirectionalAcceleration(DirectionalAccelerationParticle *part
  CVector3 *velocity, *dir;
  int condition;
  f32 accel, length, limit;
-#if __SIZEOF_POINTER__ > 4
- accel=RW_BITS_TO_FLOAT(GUEST_GET(GUEST_GET(particle->link, struct LinkParticleApplyDirectionalAcceleration *)->params, struct ParamsParticleApplyDirectionalAcceleration *)->accel);
-#else
-#line 345
- accel=RW_BITS_TO_FLOAT(particle->link->params->accel);
-#endif
+ accel=RW_BITS_TO_FLOAT(((struct ParamsParticleApplyDirectionalAcceleration *)(((struct LinkParticleApplyDirectionalAcceleration *)(particle->link))->params))->accel);
 #line 346
  if(accel != 0.0f) {
  dir=&direction;
@@ -566,13 +391,8 @@ void Particle_ApplyDirectionalAcceleration(DirectionalAccelerationParticle *part
  Graphu64_ScaleVector(&delta,dir,accel);
  velocity=&particle->velocity;
  Graphu64_AddVec3(velocity,velocity,&delta);
- length=Gu_Sqrtf(particle->velocity.x*particle->velocity.x+particle->velocity.y*particle->velocity.y+particle->velocity.z*particle->velocity.z);
-#if __SIZEOF_POINTER__ > 4
- limit=RW_BITS_TO_FLOAT(GUEST_GET(GUEST_GET(particle->link, struct LinkParticleApplyDirectionalAcceleration *)->params, struct ParamsParticleApplyDirectionalAcceleration *)->limit);
-#else
-#line 353
- limit=RW_BITS_TO_FLOAT(particle->link->params->limit);
-#endif
+ length=R_Sqrtf(particle->velocity.x*particle->velocity.x+particle->velocity.y*particle->velocity.y+particle->velocity.z*particle->velocity.z);
+ limit=RW_BITS_TO_FLOAT(((struct ParamsParticleApplyDirectionalAcceleration *)(((struct LinkParticleApplyDirectionalAcceleration *)(particle->link))->params))->limit);
 #line 354
  if(accel>0.0f) { if(!(limit<length)) goto done; } else { if(!(length<limit)) goto done; } Graphu64_ScaleVector(velocity,dir,limit); done:;
  }
@@ -603,23 +423,13 @@ void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 a
 
     actor = particle;
     mode = attachmentMode;
-#if __SIZEOF_POINTER__ > 4
-    current = GUEST_GET(g_currentActorInstance.current, Shared_ParticleTarget *);
-#else
-#line 383
-    current = g_currentActorInstance.current;
-#endif
+    current = ((Shared_ParticleTarget *)(g_currentActorInstance.current));
 #line 384
     if (attachmentMatrix != 0) {
         Graphu64_InvertAffineMatrix(matrix, attachmentMatrix);
     } else {
         Graphu64_ConvertMatrixToFloat(source,
-#if __SIZEOF_POINTER__ > 4
-            &GUEST_GET(current->drawMatrices, PackedMatrixWords *)[g_currentActorInstance.frame]);
-#else
-#line 388
-            &current->drawMatrices[g_currentActorInstance.frame]);
-#endif
+            &((PackedMatrixWords *)(current->drawMatrices))[g_currentActorInstance.frame]);
 #line 389
         Graphu64_InvertAffineMatrix(matrix, source);
     }
@@ -630,12 +440,7 @@ void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 a
     direction = scene->direction;
     Graphu64_NormalizeVec3((f32 *)direction_ptr);
     Graphu64_TransformDirection(matrix_ptr, direction_ptr, &((Shared_Particle *)actor)->inst.velocity);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Shared_Particle *)actor)->target, current);
-#else
-#line 398
-    ((Shared_Particle *)actor)->target = current;
-#endif
+    ((((Shared_Particle *)actor)->target) = (current));
 #line 399
     ((Shared_Particle *)actor)->flags |= 0x10000;
     ((Shared_Particle *)actor)->collisionNode = scene->actor_byte;
@@ -664,12 +469,7 @@ void Particle_DispatchActorContactEvents(void *actor) {
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-#if __SIZEOF_POINTER__ > 4
-    particleDescription = GUEST_GET(((Shared_Particle *)actor)->desc, struct Shared_ParticleDesc *);
-#else
-#line 426
-    particleDescription = ((Shared_Particle *)actor)->desc;
-#endif
+    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)actor)->desc));
 #line 427
     if (Particle_HasSurfaceFlag(actor) != 0) {
         surfaceEventIndex = 12;
@@ -677,24 +477,14 @@ void Particle_DispatchActorContactEvents(void *actor) {
         surfaceEventIndex = 10;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-#if __SIZEOF_POINTER__ > 4
-    events = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *);
-#else
-#line 433
-    events = particleDescription->events;
-#endif
+    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
 #line 434
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     model = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-#if __SIZEOF_POINTER__ > 4
-    soundId = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *)->sounds[surfaceEventIndex];
-#else
-#line 439
-    soundId = particleDescription->events->sounds[surfaceEventIndex];
-#endif
+    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
 #line 440
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(actor, actor, effectId, -1,
@@ -721,12 +511,7 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-#if __SIZEOF_POINTER__ > 4
-    particleDescription = GUEST_GET(((Shared_Particle *)particle)->desc, struct Shared_ParticleDesc *);
-#else
-#line 465
-    particleDescription = ((Shared_Particle *)particle)->desc;
-#endif
+    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
 #line 466
     if (Particle_HasSurfaceFlag(particle) != 0) {
         surfaceEventIndex = 13;
@@ -734,24 +519,14 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
         surfaceEventIndex = 11;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-#if __SIZEOF_POINTER__ > 4
-    events = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *);
-#else
-#line 472
-    events = particleDescription->events;
-#endif
+    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
 #line 473
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     childParticleType = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-#if __SIZEOF_POINTER__ > 4
-    soundId = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *)->sounds[surfaceEventIndex];
-#else
-#line 478
-    soundId = particleDescription->events->sounds[surfaceEventIndex];
-#endif
+    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
 #line 479
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, effectId, -1,
@@ -763,12 +538,7 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
     if (soundId != 0xFFFF) {
         SoundElement_PlaySoundAtPosition((s16)soundId,
                       ((Shared_Particle *)particle)->inst.pos,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_WORD(s32, &((Shared_Particle *)particle)->inst.pos), GUEST_WORD(s32, particle));
-#else
-#line 489
-                      (s32)&((Shared_Particle *)particle)->inst.pos, (s32)particle);
-#endif
+                      ((&((Shared_Particle *)particle)->inst.pos)), ((s32)(particle)));
 #line 490
     }
 }
@@ -785,12 +555,7 @@ void Particle_DispatchParticleContactEvents(void *particle) {
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-#if __SIZEOF_POINTER__ > 4
-    particleDescription = GUEST_GET(((Shared_Particle *)particle)->desc, struct Shared_ParticleDesc *);
-#else
-#line 505
-    particleDescription = ((Shared_Particle *)particle)->desc;
-#endif
+    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
 #line 506
     if (Particle_HasSurfaceFlag(particle) != 0) {
         surfaceEventIndex = 12;
@@ -798,24 +563,14 @@ void Particle_DispatchParticleContactEvents(void *particle) {
         surfaceEventIndex = 10;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-#if __SIZEOF_POINTER__ > 4
-    events = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *);
-#else
-#line 512
-    events = particleDescription->events;
-#endif
+    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
 #line 513
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     childParticleType = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-#if __SIZEOF_POINTER__ > 4
-    soundId = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *)->sounds[surfaceEventIndex];
-#else
-#line 518
-    soundId = particleDescription->events->sounds[surfaceEventIndex];
-#endif
+    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
 #line 519
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, effectId, -1,

@@ -1,3 +1,4 @@
+#include "COMMON/SHAREDPLAYER.H"
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -6,7 +7,7 @@
 #include "MATH/CORE_ENG.H"
 
 #if defined(VERSION_US)
-extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, Args *);
 
 extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
@@ -22,25 +23,25 @@ s32 Event_IgnoreWidgetValueUs(s32 unusedValue) {
 
 void Event_DrawClippedWidgetChildren(void *widget, Args args) {
     NumericWidgetChildView *record = widget;
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((record->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
         Widget_DrawVisibleSiblings(record->firstChild, args);
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }

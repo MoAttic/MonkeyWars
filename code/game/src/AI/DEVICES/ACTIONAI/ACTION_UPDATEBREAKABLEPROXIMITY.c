@@ -44,12 +44,7 @@ typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
 void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
-#if __SIZEOF_POINTER__ > 4
-    u8 *state = (u8 *)&((ActorDefinitionHeader *)GUEST_LOAD_AT(self, 24, u8 *))->flags;
-#else
-#line 44
-    u8 *state = (u8 *)&((ActorDefinitionHeader *)LV_FIELD(self, u8 *, 24))->flags;
-#endif
+    u8 *state = (u8 *)&((ActorDefinitionHeader *)(*(u8 * *)((char *)(self) + (24))))->flags;
 #line 45
     u16 kind = LV_FIELD(self, u16, 228);
     u8 *player;
@@ -67,16 +62,9 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
         if (player != 0 && LV_FIELD(player, s32, 1508) != 0 && LV_FIELD(hit, s8, 54) != LV_FIELD(hit, s8, 52)) {
             table = (u8 *)&((Shared_MenuData *)&g_playerViewRenderContext)->game.counters;
             if (LV_FIELD(table, s32, 104) == 0 && LV_FIELD(hit, s32, 300) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 143) == 1) {
-                    LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 143) = 0;
-                    LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 144) = 1;
-#else
-#line 61
-                if (LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 143) == 1) {
-                    LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 143) = 0;
-                    LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 144) = 1;
-#endif
+                if (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 1) {
+                    LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
+                    LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 144) = 1;
 #line 64
                     LV_FIELD(table, s32, 116) = 1;
                     LV_FIELD(hit, s32, 300) = 1;
@@ -93,41 +81,24 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             return;
         }
         player = Playerai_FindTransientPlayer((u8 *)&g_playerViewRenderContext);
-#if __SIZEOF_POINTER__ > 4
-        if (player == 0 || LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 143) == 0) {
-#else
-#line 79
-        if (player == 0 || LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 143) == 0) {
-#endif
+        if (player == 0 || LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 0) {
 #line 80
             return;
         }
         d.x = LV_FIELD(player, f32, 8) - LV_FIELD(self, f32, 8);
         d.y = LV_FIELD(player, f32, 12) - LV_FIELD(self, f32, 12);
         d.z = LV_FIELD(player, f32, 16) - LV_FIELD(self, f32, 16);
-        distance = Gu_Sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        distance = R_Sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
         if ((f32)(s32)distance < 122.88f) {
-#if __SIZEOF_POINTER__ > 4
-            LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 143) = 0;
-            LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 144) = 1;
-            LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u16, 8) += 1;
-#else
-#line 87
-            LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 143) = 0;
-            LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 144) = 1;
-            LV_FIELD(LV_FIELD(player, u8 *, 1496), u16, 8) += 1;
-#endif
+            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
+            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 144) = 1;
+            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u16, 8) += 1;
 #line 90
             Playerai_UpdateTeamScore(player, player, 3);
             table2 = (u8 *)&((Shared_MenuData *)&g_playerViewRenderContext)->game.counters;
             LV_FIELD(table2, s32, 132) = 0;
             LV_FIELD(table2, s32, 128) = 0;
-#if __SIZEOF_POINTER__ > 4
-            switch (LV_FIELD(GUEST_LOAD_AT(player, 1496, u8 *), u8, 146)) {
-#else
-#line 94
-            switch (LV_FIELD(LV_FIELD(player, u8 *, 1496), u8, 146)) {
-#endif
+            switch (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 146)) {
 #line 95
             case 0:
                 SoundElement_PlayFlatSound(742);
@@ -147,12 +118,7 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             }
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
             list = (u8 *)&g_transientPlayerList;
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(*(N64cGuestPtr *)list, u8 *);
-#else
-#line 113
-            node = *(u8 **)list;
-#endif
+            node = ((u8 *)(*(void **)list));
             if (node != 0) {
                 status = list + (((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
                 settings = list + (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
@@ -163,20 +129,11 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
                 }
             }
 #else
-#if __SIZEOF_POINTER__ > 4
-            for (node = GUEST_GET(*(N64cGuestPtr *)&g_transientPlayerList, u8 *); node != 0; node = GUEST_GET(*(N64cGuestPtr *)(node + 5856), u8 *)) {
-                if (GUEST_LOAD_AT(node, 1500, void *) != 0) {
-                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, GUEST_LOAD_AT(node, 1500, void *), GUEST_PTR(g_breakableNotificationText, void *));
+            for (node = ((u8 *)(*(void **)&g_transientPlayerList)); node != 0; node = ((u8 *)(*(void **)(node + 5856)))) {
+                if ((*(void * *)((char *)(node) + (1500))) != 0) {
+                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, (*(void * *)((char *)(node) + (1500))), ((void *)(g_breakableNotificationText)));
                 }
             }
-#else
-#line 124
-            for (node = *(u8 **)&g_transientPlayerList; node != 0; node = LV_FIELD(node, u8 *, 5856)) {
-                if (LV_FIELD(node, void *, 1500) != 0) {
-                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, LV_FIELD(node, void *, 1500), GUEST_PTR(g_breakableNotificationText, void *));
-                }
-            }
-#endif
 #line 129
 #endif
         } else {
@@ -198,24 +155,11 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
     }
 }
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct SoundParent { char pad0[0x5DC]; N64cGuestPtr emitter; } SoundParent;
-#else
-#line 149
 typedef struct SoundParent { char pad0[0x5DC]; void *emitter; } SoundParent;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct SoundActor {
     u8 kind; char pad1[0xFF]; s32 flags;
-    char pad104[0x1D8 - 0x104]; N64cGuestPtr parent;
+    char pad104[0x1D8 - 0x104]; void *parent;
 } SoundActor;
-#else
-#line 150
-typedef struct SoundActor {
-    u8 kind; char pad1[0xFF]; s32 flags;
-    char pad104[0x1D8 - 0x104]; SoundParent *parent;
-} SoundActor;
-#endif
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
 #define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, char)
@@ -228,34 +172,19 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, ActorMotionStat
     void *emitter, *fallback;
     s16 index;
     s32 callback;
-#if __SIZEOF_POINTER__ > 4
-    record = &GUEST_GET(object->resource, struct ActorMotionResource *)->motion;
-#else
-#line 164
-    record = &object->resource->motion;
-#endif
+    record = &((struct ActorMotionResource *)(object->resource))->motion;
 #line 165
     if (record->soundEnabled == 0) goto out1;
     if (guard->mode != 0) goto out1;
     if (((SoundActor *)player)->kind != 1) goto out1;
     if ((((SoundActor *)player)->flags & 0x300000) == 0) goto out1;
     index = record->soundIndex;
-#if __SIZEOF_POINTER__ > 4
-    parent = GUEST_GET(((SoundActor *)player)->parent, SoundParent *);
-#else
-#line 170
-    parent = ((SoundActor *)player)->parent;
-#endif
+    parent = ((SoundParent *)(((SoundActor *)player)->parent));
     if (index != 0) {
-#if __SIZEOF_POINTER__ > 4
-        emitter = GUEST_GET(parent->emitter, void *);
-#else
-#line 172
-        emitter = parent->emitter;
-#endif
+        emitter = ((void *)(parent->emitter));
         fallback = &g_fallbackScreenMessageEmitter;
         if (emitter != 0) fallback = emitter;
-        Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, fallback, GUEST_PTR(gameplaySoundValue(index), void *), GUEST_WORD(int, object), gameplaySoundWeight());
+        Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, fallback, ((void *)(gameplaySoundValue(index))), ((int)(object)), gameplaySoundWeight());
         index = record->soundIndex;
         callback = gameplaySoundHook(index);
         if (callback != 0) SoundElement_PlayDialogGroup(callback);
@@ -273,8 +202,8 @@ extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
 
 extern void Link_DispatchActorLinks(void *actor, s32 eventMask, void *eventSource);
 
-struct ParticleQuadPoolScene;
-extern void Fx_RecycleOwnerParticles(struct ParticleQuadPoolScene *, s32);
+struct RibbonWorld;
+extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, s32);
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
@@ -292,34 +221,14 @@ extern void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *, void 
 void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
     Owner *owner = (void *)ownerRecord;
     ActionTrackCallbackRecord *event = (void *)eventRecord;
-#if __SIZEOF_POINTER__ > 4
-    char *base = &(GUEST_GET(owner->track, struct NavigationTrack *))->segment;
-#else
-#line 212
-    char *base = &((struct NavigationTrack *)owner->track)->segment;
-#endif
+    char *base = &(((struct NavigationTrack *)(owner->track)))->segment;
 #line 213
-#if __SIZEOF_POINTER__ > 4
-    Hook *hook = GUEST_GET(event->callbackHook, Hook *);
-#else
-#line 213
-    Hook *hook = event->callbackHook;
-#endif
+    Hook *hook = ((Hook *)(event->callbackHook));
 #line 214
 
-#if __SIZEOF_POINTER__ > 4
-    if (hook != 0 && GUEST_GET_WORD(hook->fn)!= 0) {
-#else
-#line 215
-    if (hook != 0 && hook->fn != 0) {
-#endif
+    if (hook != 0 && ((uintptr_t)(hook->fn))!= 0) {
 #line 216
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(hook->fn, void (*)(void *, void *))(ownerRecord, eventRecord);
-#else
-#line 216
-        hook->fn(ownerRecord, eventRecord);
-#endif
+        ((void (*)(void *, void *))(hook->fn))(ownerRecord, eventRecord);
 #line 217
     }
     if (eventRecord[52] == 0) {
@@ -332,29 +241,14 @@ void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
 }
 
 void Actionai_InitBreakableMotion(LevelActor *actor, ActorMotionState *motionState) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->table, &g_actionMotionDispatchTable);
-#else
-#line 228
-    motionState->table = &g_actionMotionDispatchTable;
-#endif
+    ((motionState->table) = (&g_actionMotionDispatchTable));
 #line 229
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(motionState->update, &g_actionUpdateRomEntry);
-#else
-#line 229
-    motionState->update = &g_actionUpdateRomEntry;
-#endif
+    ((motionState->update) = (&Actionai_CopyTrackBytes));
 #line 230
     motionState->animation = 0;
     motionState->remainingCount = 0;
     motionState->reservedWord12C = 0;
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(actor->definition, BreakableDefinition *))->flags & 1) {
-#else
-#line 233
-    if (((BreakableDefinition *)actor->definition)->flags & 1) {
-#endif
+    if ((((BreakableDefinition *)(actor->definition)))->flags & 1) {
 #line 234
         actor->flags = actor->flags | 0x10000;
         return;
@@ -387,12 +281,7 @@ void Action_ActivateBreakableState(SharedPlayer *actor, void *state) {
 
 /* The kind-10 actor initializer installs the state table containing this callback. */
 s32 Actionai_UpdateTriggerFlag(LevelActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    void *resource = GUEST_GET(actor->definition, void *);
-#else
-#line 265
-    void *resource = actor->definition;
-#endif
+    void *resource = ((void *)(actor->definition));
 #line 266
     BreakableDefinition *definition = resource;
     s32 val;
@@ -416,12 +305,7 @@ void Action_ClearBreakableState(void *actor, void *actorMotionState) {
 s32 Actionai_UpdateHealthFlag(LevelActor *actor) {
     s32 val;
 
-#if __SIZEOF_POINTER__ > 4
-    val = (GUEST_GET(actor->definition, BreakableDefinition *))->health;
-#else
-#line 288
-    val = ((BreakableDefinition *)actor->definition)->health;
-#endif
+    val = (((BreakableDefinition *)(actor->definition)))->health;
 #line 289
     if (val != 0) {
         actor->flags = actor->flags | 0x2000;
@@ -439,24 +323,14 @@ void Action_SetBreakableState(void *actor) {
     s32 masked;
     Shared_World *pFlag;
 
-#if __SIZEOF_POINTER__ > 4
-    breakableDefinition = GUEST_GET(((LevelActor *)actor)->definition, BreakableDefinition *);
-#else
-#line 305
-    breakableDefinition = (BreakableDefinition *)((LevelActor *)actor)->definition;
-#endif
+    breakableDefinition = ((BreakableDefinition *)(((LevelActor *)actor)->definition));
 #line 306
     pFlag = &g_world;
     Rumble_SetActorStateBit(pFlag, actor, 1);
     if (g_actionStateTransitionPending == 0) {
         Link_DispatchActorLinks(actor, 0x80000, actor);
     }
-#if __SIZEOF_POINTER__ > 4
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, GUEST_WORD(s32, actor));
-#else
-#line 311
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, GUEST_WORD(int, actor));
-#endif
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
 #line 312
     if (pFlag->mode != 4) {
         hitFlags = ((LevelActor *)actor)->flags | 0x08000000;
@@ -466,12 +340,7 @@ void Action_SetBreakableState(void *actor) {
             masked = masked & ~0x100;
             ((LevelActor *)actor)->flags = masked;
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(((LevelActor *)actor)->definition, BreakableDefinition *))->health == 0) {
-#else
-#line 320
-        if (((BreakableDefinition *)((LevelActor *)actor)->definition)->health == 0) {
-#endif
+        if ((((BreakableDefinition *)(((LevelActor *)actor)->definition)))->health == 0) {
 #line 321
             ((LevelActor *)actor)->flags = ((LevelActor *)actor)->flags & ~0x100;
         }
@@ -480,12 +349,7 @@ void Action_SetBreakableState(void *actor) {
 
 void Actionai_SetDrawHandler(void *unused0, void *motionState) {
     Dest *state = motionState;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(state->draw, &g_actionDrawRomEntry);
-#else
-#line 328
-    state->draw = &g_actionDrawRomEntry;
-#endif
+    ((state->draw) = (&Actionai_DrawFadedActor));
 #line 329
 }
 
@@ -548,10 +412,6 @@ const float k_ActionUpdatebreakableproximityFourWords[1] = {
     4.0f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_ACTIONAI_ACTION_UPDATEBREAKABLEPROXIMITY_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_ACTIONAI_ACTION_UPDATEBREAKABLEPROXIMITY_C.H"
-#endif
 #endif
 /* end of guest layout checks */

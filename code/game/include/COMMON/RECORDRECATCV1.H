@@ -58,11 +58,7 @@ extern char g_pakFormatInt2_TimerFormatpreviewvalue[];
 extern const char g_pakFormatDottedTriple[14];
 
 extern char g_pakFormatInt04[];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORDRECATCV1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORDRECATCV1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

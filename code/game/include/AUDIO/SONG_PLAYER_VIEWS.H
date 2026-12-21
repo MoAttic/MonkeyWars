@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AUDIO_SONG_PLAYER_VIEWS_H
 #define AUDIO_SONG_PLAYER_VIEWS_H
@@ -8,12 +8,7 @@ struct SongHeader {
     u16 volume;
 };
 struct DialogGroupPlayer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bank;
-#else
-#line 9
-    struct BankAudioStartDialogGroup *bank;
-#endif
+    void *bank;
 #line 10
     s32 request;
     s32 state;
@@ -25,12 +20,7 @@ struct DialogGroupPlayer {
     s16 id;
 };
 struct DialogPlaybackPlayer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bank;
-#else
-#line 20
-    struct Bank *bank;
-#endif
+    void *bank;
 #line 21
     char pad4[4];
     u32 state;
@@ -44,11 +34,7 @@ struct DialogPlaybackPlayer {
     f32 tempoScale;
     f32 volume;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_AUDIO_SONG_PLAYER_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_AUDIO_SONG_PLAYER_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

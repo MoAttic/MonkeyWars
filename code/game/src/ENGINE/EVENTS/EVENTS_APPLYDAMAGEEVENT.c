@@ -15,26 +15,14 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
-#if __SIZEOF_POINTER__ > 4
 typedef struct DamageActor {
     u8 category; char pad01[3]; u16 kind; char pad06[0x12];
-    N64cGuestPtr definition;
+    void *definition;
     char pad1C[0xC8]; u16 team; char padE6[0x1A]; u32 flags;
-    char pad104[0x14]; N64cGuestPtr properties;
-    char pad11C[0x10]; N64cGuestPtr owner;
-    char pad130[0xA8]; N64cGuestPtr player;
+    char pad104[0x14]; void *properties;
+    char pad11C[0x10]; void *owner;
+    char pad130[0xA8]; void *player;
 } DamageActor;
-#else
-#line 16
-typedef struct DamageActor {
-    u8 category; char pad01[3]; u16 kind; char pad06[0x12];
-    DamageDefinition *definition;
-    char pad1C[0xC8]; u16 team; char padE6[0x1A]; u32 flags;
-    char pad104[0x14]; u32 *properties;
-    char pad11C[0x10]; struct DamageActor *owner;
-    char pad130[0xA8]; struct ReactionPlayer *player;
-} DamageActor;
-#endif
 
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
@@ -58,12 +46,7 @@ static inline s32 canDamage(DamageActor *source, DamageActor *actor) {
     if (g_world.visibilityEnabled && !(actor->flags & 0x300000) && !(source->flags & 0x300000)) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(source->definition, DamageDefinition *)->kind) {
-#else
-#line 47
-    switch (source->definition->kind) {
-#endif
+    switch (((DamageDefinition *)(source->definition))->kind) {
     case 1:
     case 4:
     case 7:
@@ -84,31 +67,16 @@ s32 Events_CanDamageActor(DamageActor *source, DamageActor *target) {
     if (target->category != 1) {
         if (target->category == 2) {
             standIn = target;
-#if __SIZEOF_POINTER__ > 4
-            owner = GUEST_GET(standIn->owner, struct DamageActor *);
-#else
-#line 68
-            owner = standIn->owner;
-#endif
+            owner = ((struct DamageActor *)(standIn->owner));
             if (owner) {
                 if (owner->category == 1 && !canDamage(source, owner)) {
                     return 0;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (source == GUEST_GET(standIn->owner, struct DamageActor *) && (*GUEST_GET(standIn->properties, u32 *) & 0x40)) {
-#else
-#line 73
-                if (source == standIn->owner && (*standIn->properties & 0x40)) {
-#endif
+                if (source == ((struct DamageActor *)(standIn->owner)) && (*((u32 *)(standIn->properties)) & 0x40)) {
                     return 0;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (standIn->kind == 20 && GUEST_GET(source->definition, DamageDefinition *)->kind == 1 && source->team == 202) {
-#else
-#line 77
-            if (standIn->kind == 20 && source->definition->kind == 1 && source->team == 202) {
-#endif
+            if (standIn->kind == 20 && ((DamageDefinition *)(source->definition))->kind == 1 && source->team == 202) {
                 return 0;
             }
         }
@@ -143,28 +111,17 @@ typedef struct ReactionDisplay {
     char pad000[0x128];
     CVector3 origin;
 } ReactionDisplay;
-#if __SIZEOF_POINTER__ > 4
 typedef struct ReactionPlayer {
     char pad000[0x5DC];
-    N64cGuestPtr display;
+    void *display;
     char pad5E0[0xB8];
     s32 sound;
 } ReactionPlayer;
-#else
-#line 111
-typedef struct ReactionPlayer {
-    char pad000[0x5DC];
-    ReactionDisplay *display;
-    char pad5E0[0xB8];
-    s32 sound;
-} ReactionPlayer;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct ReactionActor {
     u8 category; char pad01[7];
     CVector3 position;
     char pad14[4];
-    N64cGuestPtr definition;
+    void *definition;
     CVector3 velocity;
     char pad28[0x44];
     f32 turn;
@@ -175,28 +132,8 @@ typedef struct ReactionActor {
     char pad174[0x38];
     u32 effectFlags;
     char pad1B0[0x28];
-    N64cGuestPtr player;
+    void *player;
 } ReactionActor;
-#else
-#line 117
-typedef struct ReactionActor {
-    u8 category; char pad01[7];
-    CVector3 position;
-    char pad14[4];
-    DamageDefinition *definition;
-    CVector3 velocity;
-    char pad28[0x44];
-    f32 turn;
-    char pad70[0x90];
-    u32 flags;
-    char pad104[0x6C];
-    u32 eventFlags;
-    char pad174[0x38];
-    u32 effectFlags;
-    char pad1B0[0x28];
-    ReactionPlayer *player;
-} ReactionActor;
-#endif
 
 typedef struct ReactionShield {
     char pad00[0x66];
@@ -215,46 +152,16 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
     CVector3 zero;
     CQuatern rotation;
     s32 hit[2];
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->display, ReactionDisplay *)) {
-#else
-#line 152
-    if (player->display) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(target->player, ReactionPlayer *);
-#else
-#line 153
-        player = target->player;
-#endif
+    if (((ReactionDisplay *)(player->display))) {
+        player = ((ReactionPlayer *)(target->player));
         localImpulse.x = -impulse.x;
         localImpulse.y = impulse.y;
         localImpulse.z = impulse.z;
-#if __SIZEOF_POINTER__ > 4
         Player_TransformPointByViewOrOwnerMatrix(player, &localImpulse.x);
-#else
-#line 157
-        Player_TransformPointByViewOrOwnerMatrix(GUEST_PTR(player, void *), &localImpulse.x);
-#endif
 #line 158
-#if __SIZEOF_POINTER__ > 4
-        localImpulse.x -= GUEST_GET(player->display, ReactionDisplay *)->origin.x;
-#else
-#line 158
-        localImpulse.x -= player->display->origin.x;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        localImpulse.y -= GUEST_GET(player->display, ReactionDisplay *)->origin.y;
-#else
-#line 159
-        localImpulse.y -= player->display->origin.y;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        localImpulse.z -= GUEST_GET(player->display, ReactionDisplay *)->origin.z;
-#else
-#line 160
-        localImpulse.z -= player->display->origin.z;
-#endif
+        localImpulse.x -= ((ReactionDisplay *)(player->display))->origin.x;
+        localImpulse.y -= ((ReactionDisplay *)(player->display))->origin.y;
+        localImpulse.z -= ((ReactionDisplay *)(player->display))->origin.z;
         rotation = Graphu64_BuildDirectionQuaternion(&localImpulse.x);
         InstHdr_CopyActorPositionAndModel((TrackerAimActorView *)target, position,
                          &effectPosition, hit, 0, 1);
@@ -266,7 +173,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
                          0, 0, 233, zero, rotation, effectPosition, 0, -1,
                          effectKind == 5 ? 3 : 1);
         effectPosition.x = 0.0f; effectPosition.y = 0.0f; effectPosition.z = 0.0f;
-        CScene_StartEventClips(&g_world, GUEST_PTR(player->sound + 320, void *), 3,
+        CScene_StartEventClips(&g_world, ((void *)(player->sound + 320)), 3,
                          effectPosition, k_damageEffectFirstScale, k_damageEffectSecondScale);
     }
 }
@@ -283,39 +190,19 @@ void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 abso
     if (target->category == 1) {
         DamageActor *victim = (DamageActor *)target;
         target->eventFlags |= 0x8000;
-#if __SIZEOF_POINTER__ > 4
-        if ((source->flags & 0x300000) && GUEST_GET(GUEST_GET(source->player, ReactionPlayer *)->display, ReactionDisplay *)) {
-#else
-#line 189
-        if ((source->flags & 0x300000) && source->player->display) {
-#endif
+        if ((source->flags & 0x300000) && ((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display))) {
             if (target->effectFlags & 0x4000) {
-#if __SIZEOF_POINTER__ > 4
-                Gsky_StartScaledShake((char *)GUEST_GET(GUEST_GET(source->player, ReactionPlayer *)->display, ReactionDisplay *), k_damagePrimaryShakeLevel,
-#else
-#line 191
-                Gsky_StartScaledShake((char *)source->player->display, k_damagePrimaryShakeLevel,
-#endif
+                Gsky_StartScaledShake((char *)((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display)), k_damagePrimaryShakeLevel,
                                  100.0f, k_damagePrimaryShakeLevel, k_damagePrimaryShakeScale, 1, position);
             } else if (target->effectFlags & 0x2000) {
-#if __SIZEOF_POINTER__ > 4
-                Gsky_StartScaledShake((char *)GUEST_GET(GUEST_GET(source->player, ReactionPlayer *)->display, ReactionDisplay *), k_damageSecondaryShakeLevel,
-#else
-#line 194
-                Gsky_StartScaledShake((char *)source->player->display, k_damageSecondaryShakeLevel,
-#endif
+                Gsky_StartScaledShake((char *)((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display)), k_damageSecondaryShakeLevel,
                                  50.0f, k_damageSecondaryShakeLevel, k_damageSecondaryShakeScale, 1, position);
             }
         }
         if (absorb) {
             if (shield && (victim->flags & 0x300000) &&
                 isReflectShield(shield)) {
-#if __SIZEOF_POINTER__ > 4
-                applyShieldReaction(target, GUEST_GET(victim->player, ReactionPlayer *), position, impulse, shield->effectKind);
-#else
-#line 201
-                applyShieldReaction(target, victim->player, position, impulse, shield->effectKind);
-#endif
+                applyShieldReaction(target, ((ReactionPlayer *)(victim->player)), position, impulse, shield->effectKind);
             }
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
@@ -323,12 +210,7 @@ void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 abso
             Link_DispatchActorLinks((struct Shared_Actor *)source, 16, victim);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(source->definition, DamageDefinition *)->kind == 1 || GUEST_GET(source->definition, DamageDefinition *)->kind == 11) {
-#else
-#line 209
-    if (source->definition->kind == 1 || source->definition->kind == 11) {
-#endif
+    if (((DamageDefinition *)(source->definition))->kind == 1 || ((DamageDefinition *)(source->definition))->kind == 11) {
         Graphu64_AddVec3(&source->velocity, &source->velocity, &impulse);
         if (applyTurn) {
             angle = Barrel_GetSignedAngleToPoint((TrackerAimActorView *)source, target->position);
@@ -347,23 +229,14 @@ extern f32 Gobjinst_GetRootMeanSquareScale(void *);
 extern s32 Gobjinst_FindNearestBoneBounds(void *, CVector3, Shield *);
 extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 extern f32 Events_GetActorSizeScale(u8 *);
-#if __SIZEOF_POINTER__ > 4
 extern void Barrel_FillDamagePacket(CDamageInfo *, void *, s32, f32, s32, void *);
-#else
-extern void Barrel_FillDamagePacket(CDamageInfo *, int, s32, float, s32, int);
-#endif
 extern s32 Player_GetMaxHealth(void *);
 struct ActorDamageHookView;
 extern void Barrel_RunDamageHook(void *, struct ActorDamageHookView *, CDamageInfo *);
 extern s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *);
 extern s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *);
 extern s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentActorInstance;
-#else
-#line 241
 extern void *g_currentActorInstance;
-#endif
 extern s32 g_damageShieldSelection;
 extern Shield g_damageFallbackShield;
 static inline void storeActorHealth(Shared_ReactionActor *actor, s32 value) { actor->health = value; }
@@ -373,11 +246,7 @@ static inline void storePlayerHealth(Shared_ReactionPlayer *player, s32 value) {
     storeActorHealth(&player->actor2E8, player->health);
 }
 static inline void buildDamage(CDamageInfo *event, Shared_ReactionActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
-#if __SIZEOF_POINTER__ > 4
     Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, *shield);
-#else
-    Barrel_FillDamagePacket(event, GUEST_WORD(int, target), (s32)damage, radius, flags, GUEST_WORD(int, *shield));
-#endif
 }
 static inline void reflectedProjectile(Shared_ReactionPlayer *player, Shared_ReactionActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
     CDamageInfo event;
@@ -399,12 +268,7 @@ static inline s32 adjustHit(Shared_ReactionActor *target, CVector3 *position) {
     CVector3 body, origin;
         adjusted = 0;
         if ((target->category == 1) && (target->flags & 0x300000)) {
-#if __SIZEOF_POINTER__ > 4
-            owner = GUEST_GET(target->player, Shared_ReactionPlayer *);
-#else
-#line 267
-            owner = target->player;
-#endif
+            owner = ((Shared_ReactionPlayer *)(target->player));
 #line 268
             if (((void *)target == (void *)&owner->actor2E8) && ((ownerState = owner->weaponIndex, (ownerState == 0)) || (ownerState == 17) || (ownerState == 16))) {
                 body = (*position);
@@ -438,7 +302,7 @@ static inline void hitImpulse(Shared_ReactionActor *source, Shared_ReactionActor
 #endif
         target->category == 2) {
         Graphu64_SubtractVectors(&direction, &source->position, &target->position);
-        distance = Gu_Sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+        distance = R_Sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         Graphu64_NormalizeVec3(&direction);
         if (!(radius <= distance)) {
             Graphu64_ScaleVector(out, &direction, (f32)copied.impulse * (((radius - distance) / radius) * k_damageEventScaleConstants[7]));
@@ -464,12 +328,7 @@ static inline f32 scaleHit(Shared_ReactionActor *self, Shared_ReactionActor *tar
     scale = k_damageEventScaleConstants[3];
     scaled = 1;
     if (self->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(self->player, Shared_ReactionPlayer *);
-#else
-#line 326
-        player = self->player;
-#endif
+        player = ((Shared_ReactionPlayer *)(self->player));
 #line 327
     }
     if (g_gameSettings.local != 0 && (flags & 0x200)) {
@@ -479,12 +338,7 @@ static inline f32 scaleHit(Shared_ReactionActor *self, Shared_ReactionActor *tar
         if (target->type == 1028 || target->type == 1026) {
             special = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (target->category == 2 && GUEST_GET(g_currentActorInstance, void *) == (void *)self && g_damageShieldSelection != -1 && !special) {
-#else
-#line 335
-        if (target->category == 2 && g_currentActorInstance == (void *)self && g_damageShieldSelection != -1 && !special) {
-#endif
+        if (target->category == 2 && ((void *)(g_currentActorInstance)) == (void *)self && g_damageShieldSelection != -1 && !special) {
             shield = &g_damageFallbackShield;
             falloff = 0;
             goto have;
@@ -547,12 +401,7 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
 
     attacker = NULL;
     if (source->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-        attacker = GUEST_GET(source->player, Shared_ReactionPlayer *);
-#else
-#line 398
-        attacker = source->player;
-#endif
+        attacker = ((Shared_ReactionPlayer *)(source->player));
 #line 399
     }
     if (Events_CanDamageActor(source, target) != 0) {
@@ -564,29 +413,15 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
         if (!(damage <= 0.0f)) {
             hitImpulse(source, target, params, &impulse);
             event = &hit;
-#if __SIZEOF_POINTER__ > 4
             Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
-#else
-            Barrel_FillDamagePacket(event, GUEST_WORD(int, target), (s32)damage, radius, flags, GUEST_WORD(int, shield));
-#endif
             category = target->category;
             if (category == 2) {
                 projectile = &target->objectKind;
-#if __SIZEOF_POINTER__ > 4
-                owner = GUEST_GET(target->owner, Shared_ReactionActor *);
-#else
-#line 413
-                owner = target->owner;
-#endif
+                owner = ((Shared_ReactionActor *)(target->owner));
 #line 414
                 if ((owner != NULL) && (owner->category == 1)) {
                     if (owner->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-                        ownerPlayer = GUEST_GET(owner->player, Shared_ReactionPlayer *);
-#else
-#line 416
-                        ownerPlayer = owner->player;
-#endif
+                        ownerPlayer = ((Shared_ReactionPlayer *)(owner->player));
 #line 417
                         if (attacker != NULL) {
                             if (ownerPlayer->reactionFlags & 0x40) {
@@ -620,30 +455,17 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                         }
                         if (ownerPlayer->reactionFlags & 0x200) {
                             damage *= k_damageEventScaleConstants[11];
-#if __SIZEOF_POINTER__ > 4
                             Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
-#else
-                            Barrel_FillDamagePacket(&hit, GUEST_WORD(int, target), (s32)damage, radius, flags, GUEST_WORD(int, shield));
-#endif
                         }
                     } else if (target->type == 1063) {
                         carrier = NULL;
                         if (owner->team == 1036) {
-#if __SIZEOF_POINTER__ > 4
-                            carrier = GUEST_GET(owner->player, Shared_ReactionPlayer *);
-#else
-#line 454
-                            carrier = owner->player;
-#endif
+                            carrier = ((Shared_ReactionPlayer *)(owner->player));
 #line 455
                         }
                         if ((carrier != NULL) && (carrier->reactionFlags & 0x200)) {
                             damage *= k_damageEventScaleConstants[11];
-#if __SIZEOF_POINTER__ > 4
                             Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
-#else
-                            Barrel_FillDamagePacket(event, GUEST_WORD(int, target), (s32)damage, radius, flags, GUEST_WORD(int, shield));
-#endif
                         }
                     }
                     if (attacker != NULL) {
@@ -657,12 +479,7 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                 }
             } else if (category == 1) {
                 if (target->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-                    victim = GUEST_GET(target->player, Shared_ReactionPlayer *);
-#else
-#line 472
-                    victim = target->player;
-#endif
+                    victim = ((Shared_ReactionPlayer *)(target->player));
 #line 473
                     if (attacker != NULL) {
                         if (victim->reactionFlags & 0x40) {
@@ -687,11 +504,7 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                     }
                     if (victim->reactionFlags & 0x200) {
                         damage *= k_damageEventScaleConstants[15];
-#if __SIZEOF_POINTER__ > 4
                         Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
-#else
-                        Barrel_FillDamagePacket(&hit, GUEST_WORD(int, target), (s32)damage, radius, flags, GUEST_WORD(int, shield));
-#endif
                     }
                 }
                 if ((attacker != NULL) && (attacker->reactionFlags & 0x400)) {
@@ -726,37 +539,17 @@ extern f32 Gobjinst_GetRootMeanSquareScale(void *target);
 extern unsigned int g_effectCallbackFlags[74];
 #define g_effectCallbackFlags STORAGE_VIEW(g_effectCallbackFlags, EventCallbackEntry [])
 void Events_DispatchCallback(void *sourceActor, void *targetActor, s32 eventKind, CVector3 eventPosition, ResourceManagerState eventParams) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_effectCallbackFlags[eventKind].callback)!= 0) {
-#else
-#line 530
-    if (g_effectCallbackFlags[eventKind].callback != 0) {
-#endif
+    if (((uintptr_t)(g_effectCallbackFlags[eventKind].callback))!= 0) {
 #line 531
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(g_effectCallbackFlags[eventKind].callback, EventsDispatchCallbackCallback)(sourceActor, targetActor, eventKind, eventPosition, eventParams);
-#else
-#line 531
-        g_effectCallbackFlags[eventKind].callback(sourceActor, targetActor, eventKind, eventPosition, eventParams);
-#endif
+        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].callback))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
 #line 532
     }
 }
 
 void Events_ForwardCallback(void *sourceActor, void *targetActor, s32 eventKind, CVector3 eventPosition, ResourceManagerState eventParams) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_effectCallbackFlags[eventKind].callback)!= 0) {
-#else
-#line 536
-    if (g_effectCallbackFlags[eventKind].callback != 0) {
-#endif
+    if (((uintptr_t)(g_effectCallbackFlags[eventKind].callback))!= 0) {
 #line 537
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(g_effectCallbackFlags[eventKind].callback, EventsDispatchCallbackCallback)(sourceActor, targetActor, eventKind, eventPosition, eventParams);
-#else
-#line 537
-        g_effectCallbackFlags[eventKind].callback(sourceActor, targetActor, eventKind, eventPosition, eventParams);
-#endif
+        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].callback))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
 #line 538
     }
 }
@@ -767,16 +560,9 @@ void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableNodeFlag
 
     InstHdr_CopyActorPositionAndModel(actor, input, &output, &value, 0, 0);
     if (enableNodeFlag != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Region_SetNodeGroupFlag(GUEST_PTR(value, void *));
+        Region_SetNodeGroupFlag(((void *)(value)));
     } else {
-        Region_ClearNodeGroupFlag(GUEST_PTR(value, void *));
-#else
-#line 547
-        Region_SetNodeGroupFlag((void *)value);
-    } else {
-        Region_ClearNodeGroupFlag((void *)value);
-#endif
+        Region_ClearNodeGroupFlag(((void *)(value)));
 #line 550
     }
 }
@@ -808,12 +594,7 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
     if (targetActor != 0) {
         switch (targetActor->type) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(targetActor->kind, s32 *) == targetActor->type) {
-#else
-#line 576
-            if (*targetActor->kind == targetActor->type) {
-#endif
+            if (*((s32 *)(targetActor->kind)) == targetActor->type) {
 #line 577
                 if (global[-371] & 0x40) {
                     scale = k_clipEventFlagFortyScale;
@@ -821,24 +602,14 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
                     scale = k_clipEventFlagTwentyScale;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            selected = GUEST_WORD(s32, targetActor);
-#else
-#line 583
-            selected = (s32)targetActor;
-#endif
+            selected = ((s32)(targetActor));
 #line 584
             break;
         case 0:
             selected = targetActor->value;
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            selected = GUEST_WORD(s32, targetActor);
-#else
-#line 589
-            selected = (s32)targetActor;
-#endif
+            selected = ((s32)(targetActor));
 #line 590
             break;
         }
@@ -847,7 +618,6 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
     SoundElement_PlayPositionedSoundWithScale(clipParams.frames, soundPosition, 0, selected, scale);
 }
 
-#if __SIZEOF_POINTER__ > 4
 void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
@@ -861,16 +631,6 @@ void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 i
     __builtin_memcpy(&position, &input, sizeof(position));
     Barrel_SpawnActorEffect(actor, params.first, position, 0);
 }
-#else
-void Events_StopClipEvent(s32 unused0, s32 unused1, s32 unused2, s32 eventPositionWord, s32 unused4, s32 unused5, s32 unused6) {
-    s32 *p = &eventPositionWord;
-    SoundElement_PlayDialogGroup(p[3]);
-}
-
-void Events_SpawnActorEffect(void *actor,int unused1,int unused2,Triple input,int event) {
- Barrel_SpawnActorEffect(actor,event,input,0);
-}
-#endif
 
 s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
     CVector3 first;
@@ -883,12 +643,7 @@ s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
     result = 0;
     if ((object->kind == 1) &&
         ((object->flags & 0x300000) != 0)) {
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(object->controller, Shared_ActorView *);
-#else
-#line 617
-        actor = object->controller;
-#endif
+        actor = ((Shared_ActorView *)(object->controller));
 #line 618
         if (levelActor == &actor->weapon) {
             state = actor->selectedAction;
@@ -923,12 +678,7 @@ s32 Events_CanAffectActor(char *actor, char *target)
     if (g_world.visibilityEnabled != 0 && !(source->flags & 0x300000) && !(flags & 0x300000)) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(destination->definition, struct ActorDefinitionFlagsView *)->kind) {
-#else
-#line 651
-    switch (destination->definition->kind) {
-#endif
+    switch (((struct ActorDefinitionFlagsView *)(destination->definition))->kind) {
 #line 652
     case 1:
     case 4:
@@ -959,17 +709,13 @@ void Events_ComputeRadialImpulse(struct Player *actor, u8 *other, PushStrength s
     if (*other == 2) {
 #endif
         Graphu64_SubtractVectors(&offset, &actor->pos, &((struct Player *)other)->pos);
-        distance = Gu_Sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+        distance = R_Sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         Graphu64_NormalizeVec3(&offset.x);
         if (!(radius <= distance)) {
             Graphu64_ScaleVector(out, &offset, (f32)scale.value * (((radius - distance) / radius) * k_damageEuropeanFalloffScale[0]));
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_APPLYDAMAGEEVENT_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_APPLYDAMAGEEVENT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,7 +1,12 @@
+#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/GAME_SESSION.H"
 #include "PORT/STORAGE_VIEW.H"
-#include <stddef.h>
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/NAVIGATION_GRAPH.H"
+#include <stddef.h>
+extern CNavData g_navigationGraph;
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/SCENERECAT10C0.H"
@@ -14,7 +19,7 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/WORLD.H"
-#include "SCENE/SCENEACTORSTRIDE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "SCENE/SCENEGLOBAL.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
@@ -73,53 +78,28 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 /* 80286050_2.CPP */
 /* Collects up to sixteen switch objects (descriptor type 0xD) of a world into its switch list, first syncing each one's flag 4 with the switch table g_currentStagePreset when its kind is 0xD34 to 0xD37: model 0xD2B follows table byte 1, models 0xD2C to 0xD2E follow their own table byte, and any other model clears the flag; the flag is set when the byte is zero. */
 
-void Scene_CollectLevelSwitches(SceneLevelSwitchCollectionView *world) {
-    SceneSwitchObjectView *object;
+void Scene_CollectLevelSwitches(Shared_World *world) {
+    LevelActor *object;
     SceneSwitchDescriptor *descriptor;
     s32 found;
     s32 i;
 
     found = 0;
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(world->objects, SceneSwitchObjectView *);
-#else
-#line 80
-    object = world->objects;
-#endif
+    object = ((LevelActor *)(world->actors));
 #line 81
-    world->switchCount = 0;
+    world->count = 0;
     for (i = 15; i >= 0; i--) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(world->switches[i], 0);
-#else
-#line 83
-        world->switches[i] = 0;
-#endif
+        ((world->objects[i]) = (void *)(0));
 #line 84
     }
-    for (i = 0; i < world->count; object++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        descriptor = GUEST_GET(object->descriptor, SceneSwitchDescriptor *);
-#else
-#line 86
-        descriptor = object->descriptor;
-#endif
+    for (i = 0; i < world->actorCount; object++, i++) {
+        descriptor = ((SceneSwitchDescriptor *)(object->definition));
 #line 87
         if (descriptor->type == 13) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_currentStagePreset, u8 *) != 0 && (unsigned)(descriptor->kind - 3380) < 4) {
-#else
-#line 88
-            if (g_currentStagePreset != 0 && (unsigned)(descriptor->kind - 3380) < 4) {
-#endif
+            if (((u8 *)(g_currentStagePreset)) != 0 && (unsigned)(descriptor->kind - 3380) < 4) {
                 switch (descriptor->model) {
                 case 3371:
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_currentStagePreset, u8 *)[1] == 0) {
-#else
-#line 91
-                    if (g_currentStagePreset[1] == 0) {
-#endif
+                    if (((u8 *)(g_currentStagePreset))[1] == 0) {
                         descriptor->flags |= 4;
                     } else {
                         descriptor->flags &= ~4;
@@ -128,39 +108,19 @@ void Scene_CollectLevelSwitches(SceneLevelSwitchCollectionView *world) {
                 case 3372:
                 case 3373:
                 case 3374:
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_currentStagePreset, u8 *)[GUEST_GET(object->descriptor, struct SceneSwitchDescriptor *)->model - 3370] == 0) {
-#else
-#line 100
-                    if (g_currentStagePreset[object->descriptor->model - 3370] == 0) {
-#endif
+                    if (((u8 *)(g_currentStagePreset))[((struct SceneSwitchDescriptor *)(object->definition))->model - 3370] == 0) {
 #line 101
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(object->descriptor, struct SceneSwitchDescriptor *)->flags |= 4;
-#else
-#line 101
-                        object->descriptor->flags |= 4;
-#endif
+                        ((struct SceneSwitchDescriptor *)(object->definition))->flags |= 4;
 #line 102
                         break;
                     }
                 default:
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(object->descriptor, struct SceneSwitchDescriptor *)->flags &= ~4;
-#else
-#line 105
-                    object->descriptor->flags &= ~4;
-#endif
+                    ((struct SceneSwitchDescriptor *)(object->definition))->flags &= ~4;
 #line 106
                     break;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->switches[found], object);
-#else
-#line 109
-            world->switches[found] = object;
-#endif
+            ((world->objects[found]) = (object));
 #line 110
             found++;
         }
@@ -168,7 +128,7 @@ void Scene_CollectLevelSwitches(SceneLevelSwitchCollectionView *world) {
             break;
         }
     }
-    world->switchCount = found;
+    world->count = found;
 }
 
 /* SCENE.CPP */
@@ -178,57 +138,54 @@ extern void Nav_ResetPlayerState(s32 *state);
 extern void Portal_AssignPlatformEndpoints(CNavData *graph);
 extern s32 Portal_FindNearestPointIndex(struct NavigationSearchGraphView *pointSet, void *point);
 extern void * Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
-extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state);
+extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
 extern void Gobjinst_UpdateActorRootDisplacement(void *);
 extern void Gobjinst_DispatchActorTypeUpdate(void *);
 extern void Gobjinst_UpdateActorController(void *);
 extern struct CacheResourceBlockView * Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, void *context);
 extern void Cache_DrainAndCompactResources(s32);
-extern s32 Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
+extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
 extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
-#if __SIZEOF_POINTER__ > 4
 extern void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
-#endif
 extern s32 Cache_WaitForResourceLoads(void *);
 extern void SoundVoicePool_Initialize(void *, void *, s32);
 extern void Scene_ShowResultsGoal(void);
 extern s32 Scene_GetModelIdAtIndex(void *world, int modelIndex);
 extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
 extern void Scene_ClearSceneObjectCounts(void *object);
-extern void Scene_UnlockActiveSectionResources(OwnerSceneUnlockActiveSectionResources *owner);
+extern void Scene_UnlockActiveSectionResources(void *owner);
 extern void Scene_ResetTransitionViewport(void);
 extern void Scene_ReleaseCachedLevelData(Shared_World *world);
 extern int GetDirectoryEntry(int *directory, int bankOffset, int level);
 extern s32 XPlus_NextRandomInteger(void);
-extern s32 OnScreen_StartFirstStatusBar(void *widget, s32 owner, s32 target);
-extern void OnScreen_StartSecondStatusBar(struct OverlayScriptSecondaryRangeView *hud, s32 owner, s32 target);
+extern s32 OnScreen_StartFirstStatusBar(void *widget, void *owner, void *target);
+extern void OnScreen_StartSecondStatusBar(void *hud, void *owner, void *target);
 extern void Menu_TriggerTrackEvent(int event);
 extern void Player_RefreshActivePlayerSceneState(CPlayerPool *pool);
-extern void Pools_InitGroupPools(Triple *group);
+extern void Pools_InitGroupPools(struct ScreenMessageOwner *group);
 extern void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool);
 struct EntryBlock;
 struct SlotPool;
-struct ActorWorld;
+struct RibbonWorld;
+extern char g_actorParticleScene;
 extern void Batch_InitEntryBatch(struct EntryBlock *batch, s32 *entries, s32 count);
 extern void Batch_InitSlotPool(struct SlotPool *pool, s32 owner);
-extern void Scene_LoadSceneLight(SceneLightLoadView *scene);
-extern void Scene_FreeSceneResources(SceneResourceOwnerView *sceneToFree);
-extern void Scene_UpdatePendingObjects(ItemsPendingState *pendingWorld);
+extern void Scene_LoadSceneLight(Shared_World *scene);
+extern void Scene_FreeSceneResources(Shared_World *sceneToFree);
+extern void Scene_UpdatePendingObjects(Shared_World *pendingWorld);
 extern void Scene_DispatchSelectedEntityKinds(Level *level);
 extern void Effect_InitEffectPool(EffectSlotPool *world);
-extern void Hud_InitializeWorldActorPools(struct ActorWorld *world);
+extern void Hud_InitializeWorldActorPools(struct RibbonWorld *world);
 extern void Hud_StartPanelMovers(void *panel);
 
-extern unsigned char g_cResource_UnpackRequestEntry[];
-extern unsigned char g_sceneLinksLoaderEntry[];
-extern unsigned char g_sceneCollisionLoaderEntry[];
-extern unsigned char g_sceneAnimatedInstancesLoaderEntry[];
-extern unsigned char g_sceneLevelPathsLoaderEntry[];
+extern void CResource_UnpackRequest();
+extern void Scene_UnpackVisibilityGeometry();
+extern void Scene_BuildCollisionGeometry();
+extern void Scene_BuildPlacedActors();
+extern void Scene_ResolveFrameItemReferences();
 extern unsigned char g_resourceCacheWorker[];
 extern unsigned char g_spatialSoundPoolNodes[];
 
-extern unsigned char g_tutorialStatusBars[];
-#define g_tutorialStatusBars STORAGE_VIEW(g_tutorialStatusBars, struct Shared_SceneResources)
 extern struct CGameStatus_t g_matchRoundCounters;
 #define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, unsigned char [])
 
@@ -258,6 +215,7 @@ extern unsigned char g_sceneSpecialActorTables[];
 
 /* Initializes scene resources, actors, and game mode state. */
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
+    Shared_World *world = table;
     s32 *unusedPointer3;
     struct CacheResourceBlockView *resourceResult;
     s32 actorCount;
@@ -274,7 +232,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 stageIdForFlags;
     s32 stageIdForPoolSize;
     s32 unusedInteger5;
-    s32 actorScanCursor;
+    intptr_t actorScanCursor;
     s32 i;
     s32 j;
     s32 count;
@@ -325,11 +283,11 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void *playerHudProfile;
     void *unusedPointer8;
     void *unusedPointer9;
-    void *group;
+    struct ScreenMessageOwner *group;
     struct ResourceKeyView *navigationPoints;
     struct ResourceKeyView *navigationLinks;
     struct ResourceKeyView *navigationVision;
-    struct Shared_SceneActorKind *primaryActorKind;
+
     void *levelActor;
     struct ScenePlayerResourceView *scene_actor_ptr;
     void *playerProfile;
@@ -338,113 +296,75 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     struct SceneActorDefinitionKindView *primaryActorDefinition;
     struct SceneActorDefinitionKindView *secondaryActorDefinition;
     void *unusedPointer1;
-    void *selectedActorSlot;
-    struct Shared_SceneActorKind *secondaryActorKind;
+
     void *secondaryActor;
     void *unusedPointer2;
-    struct ScenePlayerResourceView *playerActor;
-    void *resetCursor;
+    Shared_ActorView *playerActor;
 
     levelSelection = target;
-    (((struct SceneResourceStateView *)(table))->minimumCollisionY) = k_initialMinimumCollisionY;
+    (world->resources.minimumCollisionY) = k_initialMinimumCollisionY;
     transitionAllowed = allowTransition;
-    if ((((struct SceneResourceStateView *)(table))->levelSelection) != -1) {
+    if ((world->level) != -1) {
         Scene_DispatchAndRecycleQueuedTriggers(table);
     }
-    (((struct SceneResourceStateView *)(table))->sceneLoadResetState) = 0;
-    if ((Cinema_IsSequenceActive() == 0) && (transitionAllowed != 0) && ((((struct SceneResourceStateView *)(table))->gameplayStarted) != 0) && (g_gameSettings.counters.transitionActive == 0)) {
+    (world->resources.sceneLoadResetState) = 0;
+    if ((Cinema_IsSequenceActive() == 0) && (transitionAllowed != 0) && ((world->selectionFlags) != 0) && (g_gameSettings.counters.transitionActive == 0)) {
         Scene_ResetTransitionViewport();
-        previousStageId = (((struct SceneResourceStateView *)(table))->spawnPlacementKey);
+        previousStageId = (world->selectionValues[0]);
         if ((u32) (previousStageId - 3010) < 351U) {
             Menu_TriggerTrackEvent(((previousStageId - 3010) / 10) + 601);
         }
         Scene_ShowResultsGoal();
     }
     Scene_UnlockActiveSectionResources(table);
-    (((struct SceneResourceStateView *)(table))->loadStage) = 0;
+    (world->mode) = 0;
     Cache_WaitForResourceLoads(&g_resourceCacheWorker);
     Scene_ReleaseCachedLevelData(table);
     Cache_DrainAndCompactResources(0);
-    if ((((struct SceneResourceStateView *)(table))->levelSelection) != -1) {
+    if ((world->level) != -1) {
         Scene_FreeSceneResources(table);
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navPointSet), 0);
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navLinkSet), 0);
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navVisionSet), 0);
-#else
-    (((struct SceneResourceStateView *)(table))->navPointSet) = 0;
-    (((struct SceneResourceStateView *)(table))->navLinkSet) = 0;
-    (((struct SceneResourceStateView *)(table))->navVisionSet) = 0;
-#endif
-    (((struct SceneResourceStateView *)(table))->navPointCount) = 0;
-    (((struct SceneResourceStateView *)(table))->navLinkCount) = 0;
-    (((struct SceneResourceStateView *)(table))->navVisionCount) = 0;
+    (((g_navigationGraph.points)) = (void *)(0));
+    (((g_navigationGraph.m_pusNavLinks)) = (void *)(0));
+    (((g_navigationGraph.links)) = (void *)(0));
+    (g_navigationGraph.m_nNavNodes) = 0;
+    (g_navigationGraph.m_nNavLinks) = 0;
+    (g_navigationGraph.visionCount) = 0;
     Cache_DrainAndCompactResources(0);
     g_gameLoopFrameCount = 0;
     Cache_SetResourceActivityState(8);
     Scene_ClearSceneObjectCounts(table);
-#if __SIZEOF_POINTER__ > 4
-    Batch_InitSlotPool(&((struct SceneResourceStateView *)table)->batchSlotPool, *GUEST_GET((((struct SceneResourceStateView *)(table))->slotPoolDefinition), s32 *));
-#else
-#line 314
-    Batch_InitSlotPool(&((struct SceneResourceStateView *)table)->batchSlotPool, *(((struct SceneResourceStateView *)(table))->slotPoolDefinition));
-#endif
+    Batch_InitSlotPool(&world->batchSlotPool, *((s32 *)((world->slotPoolDefinition))));
 #line 315
     initializationIndex = 0;
-    Effect_InitEffectPool(&((struct SceneResourceStateView *)table)->effectPool);
-    Ovlgame_InitializeSceneEffectPool(&((struct SceneResourceStateView *)table)->sceneEffectPool);
-    Hud_InitializeWorldActorPools(&g_tutorialStatusBars.actors);
+    Effect_InitEffectPool(&world->system11778);
+    Ovlgame_InitializeSceneEffectPool(&world->effectPool[0]);
+    Hud_InitializeWorldActorPools((struct RibbonWorld *)&g_actorParticleScene);
     CCollision_Initialize();
-    Ovlgame_InitializeDynamicLightPool(&((struct SceneResourceStateView *)table)->dynamicLightPool);
+    Ovlgame_InitializeDynamicLightPool(&world->resources.dynamicLightPool);
     SoundVoicePool_Initialize(&g_soundVoicePoolGlobalState, &g_spatialSoundPoolNodes, 15);
-    Hud_StartPanelMovers(&g_tutorialStatusBars);
+    Hud_StartPanelMovers(&g_gameSession.hud);
     do {
-        playerActor = Playerai_GetPlayerByIndex(&g_playerViewRenderContext, initializationIndex);
+        playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, initializationIndex);
         if (playerActor != 0) {
-#if __SIZEOF_POINTER__ > 4
-            playerProfile = GUEST_GET(playerActor->profile, void *);
-#else
-#line 326
-            playerProfile = playerActor->profile;
-#endif
+            playerProfile = ((void *)(playerActor->controls));
 #line 327
             if ((((struct LevelResourceLoadFlags *)playerProfile)->loadFlagFirst == 1) && (((struct LevelResourceLoadFlags *)playerProfile)->loadFlagSecond == 1)) {
-#if __SIZEOF_POINTER__ > 4
-                Nav_ResetPlayerState(GUEST_PTR(playerActor->controllerState, s32 *));
-#else
-#line 328
-                Nav_ResetPlayerState(GUEST_PTR(playerActor->controllerState, void *));
-#endif
+                Nav_ResetPlayerState(((s32 *)(playerActor->owner)));
 #line 329
             }
             if ((((struct SceneSpecialActorModeView *)(&g_matchRoundCounters))->statusBarsEnabled) != 0) {
-#if __SIZEOF_POINTER__ > 4
-                playerHudProfile = GUEST_GET(playerActor->profile, void *);
-#else
-#line 331
-                playerHudProfile = playerActor->profile;
-#endif
+                playerHudProfile = ((void *)(playerActor->controls));
 #line 332
                 statusBarKind = (((struct SceneStatusBarModeView *)(playerHudProfile))->statusBarMode);
                 if (statusBarKind != 0) {
                     if (statusBarKind == 1) {
-#if __SIZEOF_POINTER__ > 4
-                        OnScreen_StartFirstStatusBar(&g_tutorialStatusBars, GUEST_WORD(s32, playerActor), GUEST_WORD(s32, &((struct SceneStatusBarModeView *)playerHudProfile)->address84));
+                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, &((struct SceneStatusBarModeView *)playerHudProfile)->address84);
                     } else if (statusBarKind == 2) {
-                        OnScreen_StartSecondStatusBar(&g_tutorialStatusBars, GUEST_WORD(s32, playerActor), GUEST_WORD(s32, &((struct SceneStatusBarModeView *)playerHudProfile)->address84));
+                        OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, &((struct SceneStatusBarModeView *)playerHudProfile)->address84);
                     }
-                    if (GUEST_GET(playerActor->profile, struct ScenePlayerProfileView *)->characterKind == 11) {
-                        OnScreen_StartFirstStatusBar(&g_tutorialStatusBars, GUEST_WORD(s32, playerActor), g_firstStatusBarTarget);
-#else
-#line 335
-                        OnScreen_StartFirstStatusBar(&g_tutorialStatusBars, GUEST_WORD(int, playerActor), GUEST_WORD(int, &((struct SceneStatusBarModeView *)playerHudProfile)->address84));
-                    } else if (statusBarKind == 2) {
-                        OnScreen_StartSecondStatusBar(&g_tutorialStatusBars, GUEST_WORD(int, playerActor), GUEST_WORD(int, &((struct SceneStatusBarModeView *)playerHudProfile)->address84));
-                    }
-                    if (playerActor->profile->characterKind == 11) {
-                        OnScreen_StartFirstStatusBar(&g_tutorialStatusBars, GUEST_WORD(int, playerActor), g_firstStatusBarTarget);
-#endif
+                    if (((struct ScenePlayerProfileView *)(playerActor->controls))->characterKind == 11) {
+                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, g_firstStatusBarTarget);
 #line 341
                     }
                 }
@@ -452,23 +372,18 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
         }
         initializationIndex += 1;
     } while (initializationIndex < 8);
-#if __SIZEOF_POINTER__ > 4
-    levelCount = *GUEST_GET((((struct SceneResourceStateView *)(table))->levelDirectory), s32 *);
-#else
-#line 347
-    levelCount = *(((struct SceneResourceStateView *)(table))->levelDirectory);
-#endif
+    levelCount = *((s32 *)((world->resourceDirectory)));
 #line 348
     if (levelCount < levelSelection) {
         levelSelection = levelCount - 1;
         transitionAllowed = 0;
     }
-    (((struct SceneResourceStateView *)(table))->levelSelection) = levelSelection;
+    (world->level) = levelSelection;
     if (transitionAllowed == 0) {
-        (((struct SceneResourceStateView *)(table))->gameplayStarted) = 0;
+        (world->selectionFlags) = 0;
     }
-    Scene_CopyLevelName(table, levelSelection, &((struct SceneResourceStateView *)table)->levelNameBuffer, 63);
-    stageIdForFlags = (((struct SceneResourceStateView *)(table))->spawnPlacementKey);
+    Scene_CopyLevelName(table, levelSelection, &world->resources.levelNameBuffer, 63);
+    stageIdForFlags = (world->selectionValues[0]);
     if (stageIdForFlags < 7402) {
         if (stageIdForFlags < 7400) {
             if (stageIdForFlags != 0x1BBC) {
@@ -499,12 +414,12 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
         }
     }
 scene_flag_on:
-    (((struct SceneResourceStateView *)(table))->specialSceneEnabled) = 1;
+    (world->visibilityEnabled) = 1;
     goto scene_flag_done;
 scene_flag_off:
-    (((struct SceneResourceStateView *)(table))->specialSceneEnabled) = 0;
+    (world->visibilityEnabled) = 0;
 scene_flag_done:
-    stageIdForPoolSize = (((struct SceneResourceStateView *)(table))->spawnPlacementKey);
+    stageIdForPoolSize = (world->selectionValues[0]);
     if (stageIdForPoolSize < 7402) {
         if (stageIdForPoolSize < 7400) {
             if (stageIdForPoolSize != 7100) {
@@ -559,496 +474,220 @@ scene_size_done:
     }
     Cache_DrainAndCompactResources(0);
     resourceResult = Cache_AllocateResource(0, count << 6, 3, &s_matricesText);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->matrixPoolResourceHandle), (void *)resourceResult);
-#else
-#line 448
-    (((struct SceneResourceStateView *)(table))->matrixPoolResourceHandle) = (void *)resourceResult;
-#endif
+    (((world->resources.matrixPoolResourceHandle)) = ((void *)resourceResult));
 #line 449
-#if __SIZEOF_POINTER__ > 4
-    Batch_InitEntryBatch(&((struct SceneResourceStateView *)table)->matrixPool, GUEST_PTR(resourceResult->first, s32 *), count);
-#else
-#line 449
-    Batch_InitEntryBatch(&((struct SceneResourceStateView *)table)->matrixPool, GUEST_PTR(resourceResult->first, void *), count);
-#endif
+    Batch_InitEntryBatch(&world->matrixPool, resourceResult->data, count);
 #line 450
-#if __SIZEOF_POINTER__ > 4
-    resourceKey = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->levelDirectory, int *)), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
-#else
-#line 450
-    resourceKey = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->levelDirectory), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
-#endif
+    resourceKey = GetDirectoryEntry((((int *)(world->resourceDirectory))), (world->resourceBank), levelSelection);
 #line 451
-#if __SIZEOF_POINTER__ > 4
     {
         void *tmp;
-        (((struct SceneResourceStateView *)(table))->levelIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, resourceKey, g_levelIndexText);
-        GUEST_SET(((struct SceneResourceStateView *)table)->sceneResources, tmp);
+        (world->resources.levelIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, resourceKey, g_levelIndexText);
+        ((world->sceneResources) = (tmp));
     }
-#else
-#line 451
-    (((struct SceneResourceStateView *)(table))->levelIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &((struct SceneResourceStateView *)table)->sceneResources, resourceKey, g_levelIndexText);
-#endif
 #line 452
-#if __SIZEOF_POINTER__ > 4
-    collisionHandle = Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 1, resourceKey, table, &g_sceneCollisionLoaderEntry, &s_collisionText);
-#else
-#line 452
-    collisionHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 1, resourceKey, table, &g_sceneCollisionLoaderEntry, &s_collisionText);
-#endif
+    collisionHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 1, resourceKey, table, &Scene_BuildCollisionGeometry, &s_collisionText);
 #line 453
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->collisionResourceHandle), collisionHandle);
-#else
-#line 453
-    (((struct SceneResourceStateView *)(table))->collisionResourceHandle) = collisionHandle;
-#endif
+    (((world->resources.collisionResourceHandle)) = (collisionHandle));
 #line 454
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->collisionData), GUEST_GET_WORD(*(N64cGuestPtr *)collisionHandle));
-#else
-#line 454
-    (((struct SceneResourceStateView *)(table))->collisionData) = (void *) *collisionHandle;
-#endif
+    (((world->modelSections)) = (void *)(((uintptr_t)(*(void **)collisionHandle))));
 #line 455
-#if __SIZEOF_POINTER__ > 4
-    gridBoundsHandle = Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 4, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_gridBoundsAndSectionsIndexText);
-#else
-#line 455
-    gridBoundsHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 4, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_gridBoundsAndSectionsIndexText);
-#endif
+    gridBoundsHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 4, resourceKey, table, &CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
 #line 456
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->gridBoundsResourceHandle), gridBoundsHandle);
-#else
-#line 456
-    (((struct SceneResourceStateView *)(table))->gridBoundsResourceHandle) = gridBoundsHandle;
-#endif
+    (((world->resources.gridBoundsResourceHandle)) = (gridBoundsHandle));
 #line 457
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->gridBoundsAndSections), GUEST_GET_WORD(*(N64cGuestPtr *)gridBoundsHandle));
-#else
-#line 457
-    (((struct SceneResourceStateView *)(table))->gridBoundsAndSections) = (void *) *gridBoundsHandle;
-#endif
+    (((world->gridBoundsAndSections)) = (void *)(((uintptr_t)(*(void **)gridBoundsHandle))));
 #line 458
-#if __SIZEOF_POINTER__ > 4
-    sceneDirectoryEntry = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 5);
-#else
-#line 458
-    sceneDirectoryEntry = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 5);
-#endif
+    sceneDirectoryEntry = GetDirectoryEntry((((int *)(world->sceneResources))), resourceKey, 5);
 #line 459
-    (((struct SceneResourceStateView *)(table))->sceneDirectoryKey) = sceneDirectoryEntry;
-#if __SIZEOF_POINTER__ > 4
+    (world->sceneDirectoryKey) = sceneDirectoryEntry;
     {
         void *tmp;
-        (((struct SceneResourceStateView *)(table))->sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, sceneDirectoryEntry, &g_sceneIndexResourceTag);
-        *(u32 *)&((struct SceneResourceStateView *)table)->sceneIndexDataSlot = GUEST_WORD(u32, tmp);
+        (world->resources.sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, sceneDirectoryEntry, &g_sceneIndexResourceTag);
+        world->sceneIndexData = tmp;
     }
-#else
-#line 460
-    (((struct SceneResourceStateView *)(table))->sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &((struct SceneResourceStateView *)table)->sceneIndexDataSlot, sceneDirectoryEntry, &g_sceneIndexResourceTag);
-#endif
 #line 461
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET((((struct SceneResourceStateView *)(table))->sceneResources), s32 *) >= 13) {
-#else
-#line 461
-    if (*(((struct SceneResourceStateView *)(table))->sceneResources) >= 13) {
-#endif
+    if (*((s32 *)((world->sceneResources))) >= 13) {
 #line 462
-#if __SIZEOF_POINTER__ > 4
-        visibilityResourceKey = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 12);
-#else
-#line 462
-        visibilityResourceKey = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 12);
-#endif
+        visibilityResourceKey = GetDirectoryEntry((((int *)(world->sceneResources))), resourceKey, 12);
 #line 463
-        (((struct SceneResourceStateView *)(table))->visibilityResourceKey) = visibilityResourceKey;
-#if __SIZEOF_POINTER__ > 4
+        (world->visibilityResourceKey) = visibilityResourceKey;
         {
             void *tmp;
-            (((struct SceneResourceStateView *)(table))->visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, visibilityResourceKey, &s_visibilityText);
-            GUEST_SET(((struct SceneResourceStateView *)table)->visibilityTable, tmp);
+            (world->resources.visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, visibilityResourceKey, &s_visibilityText);
+            ((world->resources.visibilityTable) = (tmp));
         }
-#else
-#line 464
-        (((struct SceneResourceStateView *)(table))->visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &((struct SceneResourceStateView *)table)->visibilityTable, visibilityResourceKey, &s_visibilityText);
-#endif
 #line 465
-#if __SIZEOF_POINTER__ > 4
-        sceneResourceHandle = Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->visibilityTable, void *)), 0, (((struct SceneResourceStateView *)(table))->visibilityResourceKey), table, 0, &g_visibilityHeaderResourceTag);
-#else
-#line 465
-        sceneResourceHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->visibilityTable), 0, (((struct SceneResourceStateView *)(table))->visibilityResourceKey), table, 0, &g_visibilityHeaderResourceTag);
-#endif
+        sceneResourceHandle = Cache_RequestPackSection(0, (((void *)(world->resources.visibilityTable))), 0, (world->visibilityResourceKey), table, 0, &g_visibilityHeaderResourceTag);
 #line 466
-#if __SIZEOF_POINTER__ > 4
-        visibilityHeader = GUEST_GET(*(N64cGuestPtr *)sceneResourceHandle, struct SceneResourceSixWordRecord *);
-#else
-#line 466
-        visibilityHeader = *sceneResourceHandle;
-#endif
+        visibilityHeader = ((struct SceneResourceSixWordRecord *)(*(void **)sceneResourceHandle));
 #line 467
-        *(struct SceneResourceSixWordRecord *)&((struct SceneResourceStateView *)table)->visibilityHeaderWord0 = *visibilityHeader;
+        *(struct SceneResourceSixWordRecord *)&world->resources.visibilityHeader[0] = *visibilityHeader;
         Cache_ReleaseResource(0, sceneResourceHandle);
-        if ((((struct SceneResourceStateView *)(table))->visibilityHeaderWord4) != 0 || (((struct SceneResourceStateView *)(table))->visibilityHeaderWord5) != 0) {
-            (((struct SceneResourceStateView *)(table))->hasVisibilityPayload) = 1;
+        if ((world->resources.visibilityHeader[4]) != 0 || (world->resources.visibilityHeader[5]) != 0) {
+            (world->resources.hasVisibilityPayload) = 1;
         } else {
-            (((struct SceneResourceStateView *)(table))->hasVisibilityPayload) = 0;
+            (world->resources.hasVisibilityPayload) = 0;
         }
     } else {
-        (((struct SceneResourceStateView *)(table))->hasVisibilityPayload) = 0;
+        (world->resources.hasVisibilityPayload) = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->actorLinksResourceHandle), Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 7, resourceKey, table, &g_sceneLinksLoaderEntry, &s_linksText));
-#else
-#line 477
-    (((struct SceneResourceStateView *)(table))->actorLinksResourceHandle) = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 7, resourceKey, table, &g_sceneLinksLoaderEntry, &s_linksText);
-#endif
+    (((world->resources.actorLinksResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 7, resourceKey, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
 #line 478
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->levelPathsResourceHandle), Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 2, resourceKey, table, &g_sceneLevelPathsLoaderEntry, &s_levelPathsText));
-#else
-#line 478
-    (((struct SceneResourceStateView *)(table))->levelPathsResourceHandle) = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 2, resourceKey, table, &g_sceneLevelPathsLoaderEntry, &s_levelPathsText);
-#endif
+    (((world->resources.levelPathsResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 2, resourceKey, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
 #line 479
-#if __SIZEOF_POINTER__ > 4
     /* The level info text is served from the native heap: the node's data word is an asset handle, read through GUEST_GET. */
-    levelInfoHandle = Cache_RequestLevelSection((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 0, resourceKey, table, 0, &s_levelInfoText);
-#else
-#line 479
-    levelInfoHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 0, resourceKey, table, 0, &s_levelInfoText);
-#endif
+    levelInfoHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 0, resourceKey, table, 0, &s_levelInfoText);
 #line 480
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->levelInfoResourceHandle), levelInfoHandle);
-#else
-#line 480
-    (((struct SceneResourceStateView *)(table))->levelInfoResourceHandle) = levelInfoHandle;
-#endif
+    (((world->resources.levelInfoResourceHandle)) = (levelInfoHandle));
 #line 481
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->sceneSettings), GUEST_GET_WORD(*(N64cGuestPtr *)levelInfoHandle));
-#else
-#line 481
-    (((struct SceneResourceStateView *)(table))->sceneSettings) = (void *) *levelInfoHandle;
-#endif
+    (((world->levelInfo)) = (void *)(((uintptr_t)(*(void **)levelInfoHandle))));
 #line 482
     Scene_LoadSceneLight(table);
-#if __SIZEOF_POINTER__ > 4
-    resource_count = *GUEST_GET((((struct SceneResourceStateView *)(table))->sceneResources), s32 *);
-#else
-#line 483
-    resource_count = *(((struct SceneResourceStateView *)(table))->sceneResources);
-#endif
+    resource_count = *((s32 *)((world->sceneResources)));
 #line 484
-#if __SIZEOF_POINTER__ > 4
-    g_geometryFogEffectEnabled = ((u8) ((GUEST_GET((((struct SceneResourceStateView *)(table))->sceneSettings), struct SceneResourceFlagsView *))->flags) >> 2) & 1;
-#else
-#line 484
-    g_geometryFogEffectEnabled = ((u8) (((struct SceneResourceFlagsView *)(((struct SceneResourceStateView *)(table))->sceneSettings))->flags) >> 2) & 1;
-#endif
+    g_geometryFogEffectEnabled = ((u8) ((((struct SceneResourceFlagsView *)((world->levelInfo))))->flags) >> 2) & 1;
 #line 485
     if (resource_count >= 9) {
-#if __SIZEOF_POINTER__ > 4
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
-        navigationPointsHandle = Cache_RequestLevelSection((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 9, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_levelNavigationResourceNames);
-#else
-#line 486
-        navigationPointsHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 9, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_levelNavigationResourceNames);
-#endif
+        navigationPointsHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 9, resourceKey, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
 #line 487
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct SceneResourceStateView *)(table))->navPointsResourceHandle), navigationPointsHandle);
-#else
-#line 487
-        (((struct SceneResourceStateView *)(table))->navPointsResourceHandle) = navigationPointsHandle;
-#endif
+        (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
 #line 488
         if (navigationPointsHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-            navigationPoints = GUEST_GET(*(N64cGuestPtr *)navigationPointsHandle, struct SceneResourceKeyedHeaderView *);
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navPointSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationPointsHandle));
-#else
-            navigationPoints = *navigationPointsHandle;
-            (((struct SceneResourceStateView *)(table))->navPointSet) = navigationPoints;
-#endif
-            (((struct SceneResourceStateView *)(table))->navPointCount) = navigationPoints != 0 ? (s32) navigationPoints->key : 0;
+            navigationPoints = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationPointsHandle));
+            (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
+            (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? (s32) navigationPoints->key : 0;
         } else {
             navigationPoints = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navPointSet), 0);
-#else
-            (((struct SceneResourceStateView *)(table))->navPointSet) = 0;
-#endif
-            (((struct SceneResourceStateView *)(table))->navPointCount) = 0;
+            (((g_navigationGraph.points)) = (void *)(0));
+            (g_navigationGraph.m_nNavNodes) = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        navigationLinksHandle = Cache_RequestLevelSection((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 10, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_navigationLinksResourceName);
-#else
-#line 491
-        navigationLinksHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 10, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_navigationLinksResourceName);
-#endif
+        navigationLinksHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 10, resourceKey, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
 #line 492
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct SceneResourceStateView *)(table))->navLinksResourceHandle), navigationLinksHandle);
-#else
-#line 492
-        (((struct SceneResourceStateView *)(table))->navLinksResourceHandle) = navigationLinksHandle;
-#endif
+        (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
 #line 493
         if (navigationLinksHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-            navigationLinks = GUEST_GET(*(N64cGuestPtr *)navigationLinksHandle, struct SceneResourceKeyedHeaderView *);
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navLinkSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationLinksHandle));
-#else
-            navigationLinks = *navigationLinksHandle;
-            (((struct SceneResourceStateView *)(table))->navLinkSet) = navigationLinks;
-#endif
-            (((struct SceneResourceStateView *)(table))->navLinkCount) = navigationLinks != 0 ? (s32) navigationLinks->key : 0;
+            navigationLinks = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationLinksHandle));
+            (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
+            (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? (s32) navigationLinks->key : 0;
         } else {
             navigationLinks = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navLinkSet), 0);
-#else
-            (((struct SceneResourceStateView *)(table))->navLinkSet) = 0;
-#endif
-            (((struct SceneResourceStateView *)(table))->navLinkCount) = 0;
+            (((g_navigationGraph.m_pusNavLinks)) = (void *)(0));
+            (g_navigationGraph.m_nNavLinks) = 0;
         }
-        List_InitializeIntrusive(&((struct SceneResourceStateView *)table)->navigationSearchNodes, 12, 16);
-        navigationPointCount = (((struct SceneResourceStateView *)(table))->navPointCount);
+        List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
+        navigationPointCount = (g_navigationGraph.m_nNavNodes);
         if (navigationPointCount > 0) {
-            record = Cache_AllocateMemory(navigationPointCount * 80);
+            record = Cache_AllocateMemory(navigationPointCount * sizeof(NavigationSearchNode));
+            world->resources.searchNodeStorage = record;
 
             initializationIndex = 0;
-            if ((((struct SceneResourceStateView *)(table))->navPointCount) > 0) {
+            if ((g_navigationGraph.m_nNavNodes) > 0) {
                 do {
                     Portal_InitSearchNode(record, initializationIndex);
-                    List_AppendIntrusive(&((struct SceneResourceStateView *)table)->navigationSearchNodes, record);
+                    List_AppendIntrusive(&g_navigationGraph.searchNodes, record);
                     record = (void *)((char *)record + sizeof(NavigationSearchNode));
-                } while ((((struct SceneResourceStateView *)table)->navPointCount) > ++initializationIndex);
+                } while ((g_navigationGraph.m_nNavNodes) > ++initializationIndex);
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET((((struct SceneResourceStateView *)(table))->sceneResources), s32 *) >= 12) {
-#else
-#line 511
-    if (*(((struct SceneResourceStateView *)(table))->sceneResources) >= 12) {
-#endif
+    if (*((s32 *)((world->sceneResources))) >= 12) {
 #line 512
-#if __SIZEOF_POINTER__ > 4
-        navigationVisionHandle = Cache_RequestLevelSection((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 11, resourceKey, table, &g_cResource_UnpackRequestEntry, &s_levelNavVisionText);
-#else
-#line 512
-        navigationVisionHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 11, resourceKey, table, &g_cResource_UnpackRequestEntry, &s_levelNavVisionText);
-#endif
+        navigationVisionHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 11, resourceKey, table, &CResource_UnpackRequest, &s_levelNavVisionText);
 #line 513
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct SceneResourceStateView *)(table))->navVisionResourceHandle), navigationVisionHandle);
-#else
-#line 513
-        (((struct SceneResourceStateView *)(table))->navVisionResourceHandle) = navigationVisionHandle;
-#endif
+        (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
 #line 514
         if (navigationVisionHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-            navigationVision = GUEST_GET(*(N64cGuestPtr *)navigationVisionHandle, struct SceneResourceKeyedHeaderView *);
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navVisionSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationVisionHandle));
-#else
-            navigationVision = *navigationVisionHandle;
-            (((struct SceneResourceStateView *)(table))->navVisionSet) = navigationVision;
-#endif
-            (((struct SceneResourceStateView *)(table))->navVisionCount) = navigationVision != 0 ? (s32) navigationVision->key : 0;
+            navigationVision = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationVisionHandle));
+            (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
+            (g_navigationGraph.visionCount) = navigationVision != 0 ? (s32) navigationVision->key : 0;
         } else {
             navigationVision = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navVisionSet), 0);
-#else
-            (((struct SceneResourceStateView *)(table))->navVisionSet) = 0;
-#endif
-            (((struct SceneResourceStateView *)(table))->navVisionCount) = 0;
+            (((g_navigationGraph.links)) = (void *)(0));
+            (g_navigationGraph.visionCount) = 0;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    skyLayersHandle = Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 6, resourceKey, table, &g_cResource_UnpackRequestEntry, &s_skyLayersText);
-#else
-#line 518
-    skyLayersHandle = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 6, resourceKey, table, &g_cResource_UnpackRequestEntry, &s_skyLayersText);
-#endif
+    skyLayersHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 6, resourceKey, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->skyLayersResourceHandle), skyLayersHandle);
-#else
-#line 519
-    (((struct SceneResourceStateView *)(table))->skyLayersResourceHandle) = skyLayersHandle;
-#endif
+    (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));
 #line 520
-#if __SIZEOF_POINTER__ > 4
-    skyLayerTable = GUEST_GET(*(N64cGuestPtr *)skyLayersHandle, void *);
-#else
-#line 520
-    skyLayerTable = *skyLayersHandle;
-#endif
+    skyLayerTable = ((void *)(*(void **)skyLayersHandle));
 #line 521
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->skyLayerEntries), (void *) (&((struct ScenePackedResourceTableView *)skyLayerTable)->address8));
-#else
-#line 521
-    (((struct SceneResourceStateView *)(table))->skyLayerEntries) = (void *) (&((struct ScenePackedResourceTableView *)skyLayerTable)->address8);
-#endif
+    (((world->resources.skyLayerEntries)) = ((void *) (&((struct ScenePackedResourceTableView *)skyLayerTable)->address8)));
 #line 522
-    (((struct SceneResourceStateView *)(table))->skyLayerCount) = (s32) (((struct ScenePackedResourceTableView *)(skyLayerTable))->count);
-    (((struct SceneResourceStateView *)(table))->loadStage) = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->levelActors), 0);
-#else
-#line 524
-    (((struct SceneResourceStateView *)(table))->levelActors) = 0;
-#endif
+    (world->resources.skyLayerCount) = (s32) (((struct ScenePackedResourceTableView *)(skyLayerTable))->count);
+    (world->mode) = 1;
+    (((world->actors)) = (void *)(0));
 #line 525
-    (((struct SceneResourceStateView *)(table))->levelActorCount) = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct SceneResourceStateView *)(table))->animatedInstancesResourceHandle), Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 3, resourceKey, table, &g_sceneAnimatedInstancesLoaderEntry, &s_animatedInstancesText));
-#else
-#line 526
-    (((struct SceneResourceStateView *)(table))->animatedInstancesResourceHandle) = Cache_RequestPackSection(0, (((struct SceneResourceStateView *)(table))->sceneResources), 3, resourceKey, table, &g_sceneAnimatedInstancesLoaderEntry, &s_animatedInstancesText);
-#endif
+    (world->actorCount) = 0;
+    (((world->resources.animatedInstancesResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 3, resourceKey, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
 #line 527
     Scene_CollectLevelSwitches(table);
 
     i = 0;
-    actorIterationIndex = 15;
-
-#if __SIZEOF_POINTER__ > 4
-    actorScanCursor = ((s32)GUEST_GET_WORD((((struct SceneResourceStateView *)(table))->levelActors)));
-#else
-#line 532
-    actorScanCursor = (s32)(((struct SceneResourceStateView *)(table))->levelActors);
-#endif
-#line 533
-    resetCursor = &((struct SceneResourceStateView *)table)->selectionClearCursorAnchor;
-    (((struct SceneResourceStateView *)(table))->selectedActorCount) = 0;
-    do {
-        (((struct SceneSelectedActorSlotView *)(resetCursor))->selectedActor) = 0;
-        actorIterationIndex -= 1;
-        resetCursor -= 4;
-    } while (actorIterationIndex >= 0);
-
+    actorScanCursor = (intptr_t)world->actors;
+    world->specialActorCount = 0;
+    __builtin_memset(world->specialActors, 0, sizeof(world->specialActors));
     actorIterationIndex = 0;
 
-    if ((((struct SceneResourceStateView *)(table))->levelActorCount) > 0) {
+    if ((world->actorCount) > 0) {
         first_actor_kind = 14;
-#if __SIZEOF_POINTER__ > 4
-        selectedActorSlot = (char *)table + i * sizeof(N64cGuestPtr);
 loop_81:
-        if (*GUEST_GET((((struct ActorKindDefinitionPointerView *)(GUEST_PTR(actorScanCursor, void *)))->definition), char *) == first_actor_kind) {
-            GUEST_SET((((struct SceneLoadedResourceView *)(selectedActorSlot))->loadedResource), GUEST_PTR(actorScanCursor, void *));
-#else
-#line 545
-        selectedActorSlot = (void *)(i * sizeof(void *) + (u32)table);
-loop_81:
-        if (*(((struct ActorKindDefinitionPointerView *)((void *)actorScanCursor))->definition) == first_actor_kind) {
-            (((struct SceneLoadedResourceView *)(selectedActorSlot))->loadedResource) = (void *)actorScanCursor;
-#endif
+        if (*((char *)((((LevelActor *)(((void *)(actorScanCursor))))->definition))) == first_actor_kind) {
+            world->specialActors[i] = (void *)actorScanCursor;
 #line 549
-            selectedActorSlot += 4;
             i += 1;
             hasSelectedActorCapacity = i < 16;
         } else {
             hasSelectedActorCapacity = i < 16;
         }
         if (hasSelectedActorCapacity != 0) {
-#if __SIZEOF_POINTER__ > 4
-            actorScanCursor = GUEST_WORD(s32, NEXT_SCENE_ACTOR(GUEST_PTR(actorScanCursor, void *)));
-#else
-#line 556
-            actorScanCursor = (s32)NEXT_SCENE_ACTOR((void *)actorScanCursor);
-#endif
+            actorScanCursor = (intptr_t)((LevelActor *)((void *)actorScanCursor) + 1);
 #line 557
             actorIterationIndex += 1;
-            if (actorIterationIndex < (((struct SceneResourceStateView *)(table))->levelActorCount)) {
+            if (actorIterationIndex < (world->actorCount)) {
                 goto loop_81;
             }
         }
     }
 
     actorIndex = 3;
-#if __SIZEOF_POINTER__ > 4
-    scene_actor_ptr = GUEST_GET((((struct SceneResourceStateView *)(table))->levelActors), struct ScenePlayerResourceView *);
-#else
-#line 565
-    scene_actor_ptr = (((struct SceneResourceStateView *)(table))->levelActors);
-#endif
+    scene_actor_ptr = ((struct ScenePlayerResourceView *)((world->actors)));
 #line 566
     actor_type3 = 3;
     actor_kind_bd7 = 3031;
-#if __SIZEOF_POINTER__ > 4
-    primarySlotByteOffset = 3 * sizeof(N64cGuestPtr);
-#else
-#line 569
     primarySlotByteOffset = 3 * sizeof(void *);
-#endif
 
-    (((struct SceneResourceStateView *)(table))->selectedActorCount) = i;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_sceneSpecialActorTables.primary.kindBd7, 0);
-#else
-#line 571
-    g_sceneSpecialActorTables.primary.kindBd7 = 0;
-#endif
+    (world->specialActorCount) = i;
+    ((g_sceneSpecialActorTables.primary.kindBd7) = (void *)(0));
 #line 572
     do {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(*(N64cGuestPtr *)((char *)g_sceneSpecialActorTables.primary.actors + primarySlotByteOffset), 0);
-#else
-#line 573
-        *(void **)((char *)g_sceneSpecialActorTables.primary.actors + primarySlotByteOffset) = 0;
-#endif
+        ((*(void **)((char *)g_sceneSpecialActorTables.primary.actors + primarySlotByteOffset)) = (void *)(0));
         actorIndex -= 1;
-#if __SIZEOF_POINTER__ > 4
-        primarySlotByteOffset -= sizeof(N64cGuestPtr);
-#else
-#line 575
         primarySlotByteOffset -= sizeof(void *);
-#endif
     } while (actorIndex >= 0);
     actorIndex = 0;
-    if ((((struct SceneResourceStateView *)(table))->levelActorCount) > 0) {
+    if ((world->actorCount) > 0) {
         kind_actor = 10;
         kind_654 = 1620;
         kind_653 = 1619;
         kind_655 = 1621;
         kind_656 = 1622;
-        primaryActorKind = &((struct SceneActorKindView *)scene_actor_ptr)->kind;
 loop_89:
-#if __SIZEOF_POINTER__ > 4
-        primaryActorDefinition = GUEST_GET(((struct Shared_SceneActorPrefix *)primaryActorKind)[-1].definition, struct SceneActorDefinitionKindView *);
-#else
-#line 586
-        primaryActorDefinition = ((struct Shared_SceneActorPrefix *)primaryActorKind)[-1].definition;
-#endif
+        primaryActorDefinition = ((struct SceneActorDefinitionKindView *)(((LevelActor *)scene_actor_ptr)->definition));
 #line 587
         primaryDefinitionType = primaryActorDefinition->kind;
         if (primaryDefinitionType == actor_type3) {
             if (Scene_GetModelIdAtIndex(&g_world, primaryActorDefinition->flags) != actor_kind_bd7) {
                 goto block_108;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_sceneSpecialActorTables.primary.kindBd7, scene_actor_ptr);
-#else
-#line 592
-            g_sceneSpecialActorTables.primary.kindBd7 = scene_actor_ptr;
-#endif
+            ((g_sceneSpecialActorTables.primary.kindBd7) = (scene_actor_ptr));
 #line 593
             goto block_109;
         } else {
             if (primaryDefinitionType == kind_actor) {
-                kind = primaryActorKind->kind;
+                kind = ((LevelActor *)scene_actor_ptr)->type;
                 if (kind == kind_654) {
                     goto actor_kind_654;
                 }
@@ -1066,46 +705,25 @@ loop_89:
                 }
                 goto block_108;
 actor_kind_653:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.primary.actors[0], scene_actor_ptr);
-#else
-#line 614
-                g_sceneSpecialActorTables.primary.actors[0] = scene_actor_ptr;
-#endif
+                ((g_sceneSpecialActorTables.primary.actors[0]) = (scene_actor_ptr));
 #line 615
                 goto block_108;
 actor_kind_654:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.primary.actors[1], scene_actor_ptr);
-#else
-#line 617
-                g_sceneSpecialActorTables.primary.actors[1] = scene_actor_ptr;
-#endif
+                ((g_sceneSpecialActorTables.primary.actors[1]) = (scene_actor_ptr));
 #line 618
                 goto block_108;
 actor_kind_655:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.primary.actors[2], scene_actor_ptr);
-#else
-#line 620
-                g_sceneSpecialActorTables.primary.actors[2] = scene_actor_ptr;
-#endif
+                ((g_sceneSpecialActorTables.primary.actors[2]) = (scene_actor_ptr));
 #line 621
                 goto block_108;
 actor_kind_656:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.primary.actors[3], scene_actor_ptr);
-#else
-#line 623
-                g_sceneSpecialActorTables.primary.actors[3] = scene_actor_ptr;
-#endif
+                ((g_sceneSpecialActorTables.primary.actors[3]) = (scene_actor_ptr));
 #line 624
             }
 block_108:
-            primaryActorKind = NEXT_SCENE_ACTOR(primaryActorKind);
-            scene_actor_ptr = NEXT_SCENE_ACTOR(scene_actor_ptr);
+            scene_actor_ptr = ((LevelActor *)(scene_actor_ptr) + 1);
             actorIndex += 1;
-            if (actorIndex >= (((struct SceneResourceStateView *)(table))->levelActorCount)) {
+            if (actorIndex >= (world->actorCount)) {
                 goto block_109;
             }
             goto loop_89;
@@ -1116,86 +734,44 @@ block_109:
     }
 
     actorScanCursor = 9;
-#if __SIZEOF_POINTER__ > 4
-    secondaryActor = GUEST_GET((((struct SceneResourceStateView *)(table))->levelActors), void *);
-#else
-#line 640
-    secondaryActor = (((struct SceneResourceStateView *)(table))->levelActors);
-#endif
-#line 641
-#if __SIZEOF_POINTER__ > 4
-    secondarySlotByteOffset = 9 * sizeof(N64cGuestPtr);
-#else
+    secondaryActor = ((void *)((world->actors)));
 #line 641
     secondarySlotByteOffset = 9 * sizeof(void *);
-#endif
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_sceneSpecialActorTables.kindBd6, 0);
-#else
-#line 643
-    g_sceneSpecialActorTables.kindBd6 = 0;
-#endif
+    ((g_sceneSpecialActorTables.kindBd6) = (void *)(0));
 #line 644
     do {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(*(N64cGuestPtr *)((char *)g_sceneSpecialActorTables.kind64e + secondarySlotByteOffset), 0);
-#else
-#line 645
-        *(void **)((char *)g_sceneSpecialActorTables.kind64e + secondarySlotByteOffset) = 0;
-#endif
+        ((*(void **)((char *)g_sceneSpecialActorTables.kind64e + secondarySlotByteOffset)) = (void *)(0));
         actorScanCursor -= 1;
-#if __SIZEOF_POINTER__ > 4
-        secondarySlotByteOffset -= sizeof(N64cGuestPtr);
-#else
-#line 647
         secondarySlotByteOffset -= sizeof(void *);
-#endif
     } while (actorScanCursor >= 0);
     actorScanCursor = 0;
-    if ((((struct SceneResourceStateView *)(table))->levelActorCount) > 0) {
+    if ((world->actorCount) > 0) {
         second_type3 = 3;
         second_kind_bd6 = 3030;
         second_type10 = 10;
         second_kind_64e = 1614;
-        secondaryActorKind = &((struct SceneActorKindView *)secondaryActor)->kind;
 loop_114:
-#if __SIZEOF_POINTER__ > 4
-        secondaryActorDefinition = GUEST_GET(((struct Shared_SceneActorPrefix *)secondaryActorKind)[-1].definition, struct SceneActorDefinitionKindView *);
-#else
-#line 657
-        secondaryActorDefinition = ((struct Shared_SceneActorPrefix *)secondaryActorKind)[-1].definition;
-#endif
+        secondaryActorDefinition = ((struct SceneActorDefinitionKindView *)(((LevelActor *)secondaryActor)->definition));
 #line 658
         secondaryDefinitionType = secondaryActorDefinition->kind;
         if (secondaryDefinitionType == second_type3) {
             if (secondaryActorDefinition->flags == second_kind_bd6) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.kindBd6, secondaryActor);
-#else
-#line 661
-                g_sceneSpecialActorTables.kindBd6 = secondaryActor;
-#endif
+                ((g_sceneSpecialActorTables.kindBd6) = (secondaryActor));
 #line 662
             }
         } else if (secondaryDefinitionType == second_type10) {
-            if (secondaryActorKind->kind == second_kind_64e) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneSpecialActorTables.kind64e[j], secondaryActor);
-#else
-#line 665
-                g_sceneSpecialActorTables.kind64e[j] = secondaryActor;
-#endif
+            if (((LevelActor *)secondaryActor)->type == second_kind_64e) {
+                ((g_sceneSpecialActorTables.kind64e[j]) = (secondaryActor));
 #line 666
                 j += 1;
             }
         }
         hasSecondaryActorCapacity = j < 10;
         if (hasSecondaryActorCapacity != 0) {
-            secondaryActorKind = NEXT_SCENE_ACTOR(secondaryActorKind);
-            secondaryActor = NEXT_SCENE_ACTOR(secondaryActor);
+            secondaryActor = ((LevelActor *)(secondaryActor) + 1);
             actorScanCursor += 1;
-            if (actorScanCursor >= (((struct SceneResourceStateView *)(table))->levelActorCount)) {
+            if (actorScanCursor >= (world->actorCount)) {
                 goto block_122;
             }
             goto loop_114;
@@ -1204,86 +780,48 @@ loop_114:
 block_122:
         g_gameSettings.counters.m_nFragTagSkin = XPlus_NextRandomInteger() % 3;
     }
-    (((struct SceneResourceStateView *)(table))->loadStage) = 2;
+    (world->mode) = 2;
     Scene_UpdatePendingObjects(table);
-    actorCount = (((struct SceneResourceStateView *)(table))->levelActorCount);
-    actorIndex = (((struct SceneResourceStateView *)(table))->levelActorCursor);
-    (((struct SceneResourceStateView *)(table))->loadStage) = 3;
+    actorCount = (world->actorCount);
+    actorIndex = (world->actorCapacity);
+    (world->mode) = 3;
     if (actorIndex < actorCount) {
-        actorByteOffset = actorIndex * sizeof(struct Shared_SceneActorStride);
+        actorByteOffset = actorIndex * sizeof(LevelActor);
         do {
             actorIndex += 1;
-#if __SIZEOF_POINTER__ > 4
-            Gobjinst_DispatchActorTypeUpdate(GUEST_GET((((struct SceneResourceStateView *)(table))->levelActors), void *)+ actorByteOffset);
-#else
-#line 692
-            Gobjinst_DispatchActorTypeUpdate((((struct SceneResourceStateView *)(table))->levelActors) + actorByteOffset);
-#endif
+            Gobjinst_DispatchActorTypeUpdate(((void *)((world->actors)))+ actorByteOffset);
 #line 693
-            actorByteOffset += sizeof(struct Shared_SceneActorStride);
+            actorByteOffset += sizeof(LevelActor);
         } while (actorIndex < actorCount);
     }
-#if __SIZEOF_POINTER__ > 4
-    playerActor = GUEST_GET(g_transientPlayerList.actorList, struct ScenePlayerResourceView *);
-#else
-#line 696
-    playerActor = g_transientPlayerList.actorList;
-#endif
-#line 697
-    if (playerActor != 0) {
-
-        levelActor = playerActor;
-        do {
-            Gobjinst_DispatchActorTypeUpdate(levelActor);
-            Gobjinst_DispatchActorTypeUpdate(NEXT_SCENE_ACTOR(levelActor));
-#if __SIZEOF_POINTER__ > 4
-            ((GUEST_GET((((struct ScenePlayerNavigationLinkView *)(playerActor))->navigationRecord), struct ResourceKeyView *))->key) = Portal_FindNearestPointIndex(&((struct SceneResourceStateView *)table)->navPointSet, &((struct ScenePlayerNavigationLinkView *)playerActor)->address8);
-#else
-#line 703
-            (((struct ResourceKeyView *)(((struct ScenePlayerNavigationLinkView *)(playerActor))->navigationRecord))->key) = Portal_FindNearestPointIndex(&((struct SceneResourceStateView *)table)->navPointSet, &((struct ScenePlayerNavigationLinkView *)playerActor)->address8);
-#endif
-#line 704
-#if __SIZEOF_POINTER__ > 4
-            playerActor = GUEST_GET((((struct ScenePlayerNavigationLinkView *)(playerActor))->nextPlayer), struct ScenePlayerResourceView *);
-#else
-#line 704
-            playerActor = (((struct ScenePlayerNavigationLinkView *)(playerActor))->nextPlayer);
-#endif
-#line 705
-            if (playerActor == 0) {
-                break;
-            }
-            levelActor = playerActor;
-        } while (1);
+    for (SharedPlayer *player = g_gameSession.menu->m_ActiveList.head; player; player = ((Shared_ActorView *)player)->next) {
+        playerActor = (Shared_ActorView *)player;
+        Gobjinst_DispatchActorTypeUpdate(player);
+        Gobjinst_DispatchActorTypeUpdate(&playerActor->weapon);
+        ((AiController *)playerActor->owner)->current = Portal_FindNearestPointIndex(&g_navigationGraph.points, &playerActor->position);
     }
     Scene_DispatchSelectedEntityKinds(table);
-    actorCount = (((struct SceneResourceStateView *)(table))->levelActorCount);
-    k = (((struct SceneResourceStateView *)(table))->levelActorCursor);
+    actorCount = (world->actorCount);
+    k = (world->actorCapacity);
     if (k < actorCount) {
-        finalActorByteOffset = k * sizeof(struct Shared_SceneActorStride);
+        finalActorByteOffset = k * sizeof(LevelActor);
         do {
             k += 1;
 
-#if __SIZEOF_POINTER__ > 4
-            levelActor = GUEST_GET((((struct SceneResourceStateView *)(table))->levelActors), void *)+ finalActorByteOffset;
-#else
-#line 719
-            levelActor = (((struct SceneResourceStateView *)(table))->levelActors) + finalActorByteOffset;
-#endif
+            levelActor = ((void *)((world->actors)))+ finalActorByteOffset;
 #line 720
             Gobjinst_UpdateActorController(levelActor);
             Gobjinst_UpdateActorRootDisplacement(levelActor);
-            finalActorByteOffset += sizeof(struct Shared_SceneActorStride);
+            finalActorByteOffset += sizeof(LevelActor);
         } while (k < actorCount);
     }
 
-    count = (char *)&((struct SceneResourceStateView *)table)->navPointSet - (char *)table;
-    levelActor = (char *)table + count;
+    levelActor = &g_navigationGraph;
     Portal_LinkNavigationObjects(levelActor);
     Portal_AssignPlatformEndpoints(levelActor);
-    (((struct SceneResourceStateView *)(table))->loadStage) = 4;
-    Player_RefreshActivePlayerSceneState(&g_playerViewRenderContext);
-    group = &g_playerViewRenderContext.object;
+    (world->mode) = 4;
+    Player_RefreshActivePlayerSceneState(g_gameSession.menu);
+    group = g_gameSession.players;
     Pools_InitGroupPools(group);
     Camera_UpdateViewportLayoutAndBounds(group);
 }
@@ -1306,12 +844,7 @@ void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *
 
     index = entity->index;
     level = world->level;
-#if __SIZEOF_POINTER__ > 4
-    mask = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->levels, void *), 0), level), 2);
-#else
-#line 755
-    mask = GetPackSection(GetPackSection(GetPackSection(world->levels, 0), level), 2);
-#endif
+    mask = GetPackSection(GetPackSection(GetPackSection(((void *)(world->levels)), 0), level), 2);
 #line 756
     GetPackSection(mask, 0);
     GetPackSectionSize(mask, 1);
@@ -1320,12 +853,7 @@ void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *
     if (bits[index / 8] & bit) {
         if (entity->flag != 0) {
             flag = entity->flag;
-#if __SIZEOF_POINTER__ > 4
-            flags = GetPackSection(GUEST_GET(g_world.bitSections, void *), 1);
-#else
-#line 763
-            flags = GetPackSection(g_world.bitSections, 1);
-#endif
+            flags = GetPackSection(((void *)(g_world.bitSections)), 1);
 #line 764
             GetPackSection(flags, 0);
             if (((unsigned char *)GetPackSection(flags, 1))[flag] != 0) {
@@ -1386,12 +914,7 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, SimpleInstance *in
     s32 bit;
 
     index = instance->id;
-#if __SIZEOF_POINTER__ > 4
-    sections = GUEST_GET(world->bitSections, void *);
-#else
-#line 823
-    sections = world->bitSections;
-#endif
+    sections = ((void *)(world->bitSections));
 #line 824
     level = world->level;
     mask = GetPackSection(GetPackSection(GetPackSection(sections, 0), level), 1);
@@ -1442,12 +965,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
     void *objects;
 
     if (Ppdecom_UnpackResource(handle, 1) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        source = GUEST_GET(*(N64cGuestPtr *)GUEST_GET(*(N64cGuestPtr *)handle, void *), Pack *);
-#else
-#line 875
-        source = **handle;
-#endif
+        source = ((Pack *)(*(void **)((void *)(*(void **)handle))));
 #line 876
         efficientSet = GetPackSection(source, 0);
         efficientCount = efficientSet->count;
@@ -1466,12 +984,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
         if (block != 0) {
             n = 0;
             offset = 24;
-#if __SIZEOF_POINTER__ > 4
-            blocks = GUEST_GET(*(N64cGuestPtr *)block, Pack *);
-#else
-#line 893
-            blocks = *block;
-#endif
+            blocks = ((Pack *)(*(void **)block));
 #line 894
             dst = (char *)blocks + offset;
             blocks->count = n++;
@@ -1481,12 +994,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             ((RecordSet *)dst)->size = sizeof(PlacedProp);
             ((RecordSet *)dst)->count = efficientCount + staticCount;
             efficient = (PackedPlacedPropDefinition *)(efficientSet + 1);
-#if __SIZEOF_POINTER__ > 4
-            objects = GetPackSection(GUEST_GET(world->modelSections, void *), 2);
-#else
-#line 900
-            objects = GetPackSection(world->modelSections, 2);
-#endif
+            objects = GetPackSection(((void *)(world->modelSections)), 2);
 #line 901
             statics = (PlacedPropRecord *)(staticSet + 1);
             props = (PlacedProp *)(dst + 8);
@@ -1494,29 +1002,14 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             segments = (char *)objects + 8;
             for (i = 0; i < efficientCount; i++) {
                 Statinst_InitializePlacedProp(&props[i], &efficient[i],
-#if __SIZEOF_POINTER__ > 4
-                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, efficient[i].id),
-#else
-#line 907
-                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, efficient[i].id),
-#endif
+                                 GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, efficient[i].id),
 #line 908
-#if __SIZEOF_POINTER__ > 4
-                                 segments, GUEST_GET(world->levelInfo, struct CROMLevel_t *)->m_GridDistance);
-#else
-#line 908
-                                 segments, world->levelInfo->m_GridDistance);
-#endif
+                                 segments, ((struct CROMLevel_t *)(world->levelInfo))->m_GridDistance);
 #line 909
             }
             for (j = 0; j < staticCount; j++) {
                 Statinst_InitPlacedProp(&props[j + efficientCount], &statics[j],
-#if __SIZEOF_POINTER__ > 4
-                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, statics[j].id),
-#else
-#line 912
-                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, statics[j].id),
-#endif
+                                 GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, statics[j].id),
 #line 913
                                  segments);
             }
@@ -1531,12 +1024,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             simples = (SimpleInstance *)(base + offset + 8);
             for (k = 0; k < simpleCount; k++) {
                 Simple_InitSimpleInstance(&simples[k], &simpleRecords[k],
-#if __SIZEOF_POINTER__ > 4
-                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, simpleRecords[k].type),
-#else
-#line 926
-                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, simpleRecords[k].type),
-#endif
+                                 GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, simpleRecords[k].type),
 #line 927
                                  segments);
                 if (Engine_TestInstanceBit(world, &simples[k])) {
@@ -1559,7 +1047,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             offset += volumeSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            Libc_CopyBytes(base + offset, bitSet, GetPackSize(bitSet));
+            native_copy_bytes(base + offset, bitSet, GetPackSize(bitSet));
 
             blocks->count = n++;
             offset += bitSize;
@@ -1606,7 +1094,6 @@ typedef struct SceneVisibilitySettings {
  * range for kind 14), copies each actor's visible bit into bit 15 of its flags, then culls the scene's effects. */
 
 void Scene_UpdateActorVisibility(Shared_World *world) {
-    SceneVisibilitySettings *settings;
     LevelActor *actors;
     LevelActor *actor;
     GameplayCamera *camera;
@@ -1619,33 +1106,19 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
     s32 visible;
     s32 cull;
 
-    settings = (SceneVisibilitySettings *)&g_playerViewRenderContext.game.sceneMask;
-    mask = settings->mask;
+    mask = g_gameSettings.sceneMask;
     world->registeredCount = 0;
     world->kind1Count = 0;
     world->flaggedCount = 0;
-    Playerai_UpdatePlayerRenderResources((u8 *)settings - ((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)), world);
-    camera = 0;
-    if (settings->local == 0) {
-#if __SIZEOF_POINTER__ > 4
-        camera = GUEST_GET(*(N64cGuestPtr *)((u8 *)settings - (((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(MenuMatchGlobals, cameras)))), GameplayCamera *);
-#else
-#line 1016
-        camera = *(GameplayCamera **)((u8 *)settings - (((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(MenuMatchGlobals, cameras))));
-#endif
-    }
+    Playerai_UpdatePlayerRenderResources(g_gameSession.menu, world);
+    camera = g_gameSettings.local ? 0 : g_gameSession.players->active.head;
     cull = 0;
     if (Cinema_IsSequenceInWindow() == 0) {
         cull = world->visibilityEnabled == 0;
     }
     i = world->actorCapacity;
     end = world->actorCount;
-#if __SIZEOF_POINTER__ > 4
-    actors = GUEST_GET(world->actors, LevelActor *);
-#else
-#line 1024
-    actors = (LevelActor *)world->actors;
-#endif
+    actors = ((LevelActor *)(world->actors));
 #line 1025
     for (; i < end; i++) {
         clipBox = &g_cameraClipBounds.max;
@@ -1654,12 +1127,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
         if (!(actor->flags & 0x100)) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        definition = GUEST_GET(actor->definition, ActorDefinitionHeader *);
-#else
-#line 1032
-        definition = actor->definition;
-#endif
+        definition = ((ActorDefinitionHeader *)(actor->definition));
 #line 1033
         visible = 0;
         if (definition->gate & mask) {
@@ -1708,89 +1176,39 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
             }
             Gobjinst_RotatePoseMatrixBuffers(actor);
             if (InstHdr_CanActorReceiveInteraction(actor) && world->interactiveCount != 512) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->interactive[world->interactiveCount++], actor);
-#else
-#line 1080
-                world->interactive[world->interactiveCount++] = actor;
-#endif
+                ((world->interactive[world->interactiveCount++]) = (actor));
 #line 1081
             }
             if (InstHdr_HasEnabledMotionHooks(actor) && world->moverCount != 128) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->movers[world->moverCount++], actor);
-#else
-#line 1083
-                world->movers[world->moverCount++] = actor;
-#endif
+                ((world->movers[world->moverCount++]) = (actor));
 #line 1084
             }
             if (world->registeredCount < 128) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->registered[world->registeredCount++], actor);
-#else
-#line 1086
-                world->registered[world->registeredCount++] = actor;
-#endif
+                ((world->registered[world->registeredCount++]) = (actor));
 #line 1087
             }
-#if __SIZEOF_POINTER__ > 4
-            if (world->kind1Count < 64 && GUEST_GET(actor->definition, struct ActorDefinitionFlagsView *)->kind == 1) {
-#else
-#line 1088
-            if (world->kind1Count < 64 && actor->definition->kind == 1) {
-#endif
+            if (world->kind1Count < 64 && ((struct ActorDefinitionFlagsView *)(actor->definition))->kind == 1) {
 #line 1089
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->kind1[world->kind1Count], actor);
-#else
-#line 1089
-                world->kind1[world->kind1Count] = actor;
-#endif
+                ((world->kind1[world->kind1Count]) = (actor));
 #line 1090
                 /* byte 0x23E of the word actionReady holds the slot: the original's sb there sets bits 15..8 */
                 actor->actionReady = (actor->actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
             }
             if (world->flaggedCount < 32 && (actor->flags & 2)) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->flagged[world->flaggedCount++], actor);
-#else
-#line 1094
-                world->flagged[world->flaggedCount++] = actor;
-#endif
+                ((world->flagged[world->flaggedCount++]) = (actor));
 #line 1095
             }
-#if __SIZEOF_POINTER__ > 4
-            if (world->kind5Count < 16 && GUEST_GET(actor->definition, struct ActorDefinitionFlagsView *)->kind == 5) {
-#else
-#line 1096
-            if (world->kind5Count < 16 && actor->definition->kind == 5) {
-#endif
+            if (world->kind5Count < 16 && ((struct ActorDefinitionFlagsView *)(actor->definition))->kind == 5) {
 #line 1097
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->kind5[world->kind5Count++], actor);
-#else
-#line 1097
-                world->kind5[world->kind5Count++] = actor;
-#endif
+                ((world->kind5[world->kind5Count++]) = (actor));
 #line 1098
             }
             if (world->model64FCount < 32 && actor->type == 1615) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->model64F[world->model64FCount++], actor);
-#else
-#line 1100
-                world->model64F[world->model64FCount++] = actor;
-#endif
+                ((world->model64F[world->model64FCount++]) = (actor));
 #line 1101
             }
             if (actor->type == 1613 && world->model64DCount < 4) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->model64D[world->model64DCount++], actor);
-#else
-#line 1103
-                world->model64D[world->model64DCount++] = actor;
-#endif
+                ((world->model64D[world->model64DCount++]) = (actor));
 #line 1104
             }
         } else {
@@ -1811,10 +1229,6 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 const float g_scene_UpdateActorVisibilityConstantWords[1] = {
     3000.0f,
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_LOADLEVELRESOURCES_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_LOADLEVELRESOURCES_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/VALUE_BITS.H"
 #include <stddef.h>
 #include "COMMON/ACTORRESOURCEHEADER.H"
@@ -24,7 +25,7 @@
 #include "include_asm.h"
 
 /* GOBJINST_4.CPP */
-extern void Gastate_SwitchRequestedAnimation(void *, s32, s32, s32, s32 *, void *);
+extern void Gastate_SwitchRequestedAnimation(void *, uintptr_t, s32, s32, s32 *, void *);
 
 extern s32 Gastate_IsAnimationResourceRetained(void *);
 
@@ -115,30 +116,25 @@ void Gobjinst_AdvanceActorRootMotion(void *actor) {
     f32 value;
 
     if (g_world.mode == 4) {
-        if ((s8)((Actor36 *)actor)->currentTrack.active == 0)
-            ((Actor36 *)actor)->currentTrack.blending = 1;
-        if ((s8)((Actor36 *)actor)->previousTrack.active == 0)
-            ((Actor36 *)actor)->previousTrack.blending = 1;
-        if ((s8)((Actor36 *)actor)->currentTrack.active == 0 && !(((Actor36 *)actor)->flags & 0x400))
+        if ((s8)((LevelActor *)actor)->currentTrack.active == 0)
+            ((LevelActor *)actor)->currentTrack.blending = 1;
+        if ((s8)((LevelActor *)actor)->previousTrack.active == 0)
+            ((LevelActor *)actor)->previousTrack.blending = 1;
+        if ((s8)((LevelActor *)actor)->currentTrack.active == 0 && !(((LevelActor *)actor)->flags & 0x400))
             return;
-        if (!(((Actor36 *)actor)->flags & 0x2000))
+        if (!(((LevelActor *)actor)->flags & 0x2000))
             return;
     }
 
-    resource = Cache_RequestResource(0, ((Actor36 *)actor)->animationKey, ((Actor36 *)actor)->animationKey,
-        ((((Actor36 *)actor)->animationCount * 4) + 15) & ~7, 4, 0, 0,
+    resource = Cache_RequestResource(0, ((LevelActor *)actor)->resourceKey, ((LevelActor *)actor)->resourceKey,
+        ((((LevelActor *)actor)->stateE6 * 4) + 15) & ~7, 4, 0, 0,
         &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
         return;
 
-    track0 = &((Actor36 *)(actor))->currentTrack;
-    track1 = &((Actor36 *)(actor))->previousTrack;
-#if __SIZEOF_POINTER__ > 4
-    Gastate_SwitchRequestedAnimation(track0, GUEST_GET_WORD(*(N64cGuestPtr *)resource), ((Actor36 *)actor)->animationKey, 1, &active, track1);
-#else
-#line 133
-    Gastate_SwitchRequestedAnimation(track0, (s32)*resource, ((Actor36 *)actor)->animationKey, 1, &active, track1);
-#endif
+    track0 = &((LevelActor *)(actor))->currentTrack;
+    track1 = &((LevelActor *)(actor))->previousTrack;
+    Gastate_SwitchRequestedAnimation(track0, ((uintptr_t)(*(void **)resource)), ((LevelActor *)actor)->resourceKey, 1, &active, track1);
 #line 134
     if (Gastate_IsAnimationResourceRetained(track0) != 0) {
         void *entry;
@@ -149,60 +145,55 @@ void Gobjinst_AdvanceActorRootMotion(void *actor) {
             u16 count;
             entry = Gastate_GetAnimationPoseSection(track0);
             if (((AnimationBlendEntry *)entry)->frames != 0) {
-                ((Actor36 *)actor)->flags |= 0x400;
+                ((LevelActor *)actor)->flags |= 0x400;
                 count = ((AnimationBlendEntry *)entry)->frames;
-                ((Actor36 *)actor)->blendTime = 0.0f;
-                ((Actor36 *)actor)->blendFrames = count;
-                ((Actor36 *)actor)->blendStart = ((AnimationBlendEntry *)entry)->start;
-                ((Actor36 *)actor)->blendEnd = ((AnimationBlendEntry *)entry)->end;
+                ((LevelActor *)actor)->blendTime = 0.0f;
+                ((LevelActor *)actor)->blendFrames = count;
+                ((LevelActor *)actor)->state138 = ((AnimationBlendEntry *)entry)->start;
+                ((LevelActor *)actor)->state139 = ((AnimationBlendEntry *)entry)->end;
             } else {
-                ((Actor36 *)actor)->flags &= ~0x400;
+                ((LevelActor *)actor)->flags &= ~0x400;
             }
         }
-        if (((Actor36 *)actor)->flags & 0x400) {
-#if __SIZEOF_POINTER__ > 4
-            Gastate_SwitchRequestedAnimation(track1, GUEST_GET_WORD(*(N64cGuestPtr *)resource), ((Actor36 *)actor)->animationKey, 0, 0, 0);
-#else
-#line 154
-            Gastate_SwitchRequestedAnimation(track1, (s32)*resource, ((Actor36 *)actor)->animationKey, 0, 0, 0);
-#endif
+        if (((LevelActor *)actor)->flags & 0x400) {
+            Gastate_SwitchRequestedAnimation(track1, ((uintptr_t)(*(void **)resource)), ((LevelActor *)actor)->resourceKey, 0, 0, 0);
 #line 155
             if (Gastate_IsAnimationResourceRetained(track1) != 0) {
                 f32 time;
                 f32 end;
-                time = ((Actor36 *)actor)->blendTime + g_frameElapsedTime;
-                end = (f32)((Actor36 *)actor)->blendFrames;
-                ((Actor36 *)actor)->blendTime = time;
+                time = ((LevelActor *)actor)->blendTime + g_frameElapsedTime;
+                end = (f32)((LevelActor *)actor)->blendFrames;
+                ((LevelActor *)actor)->blendTime = time;
                 if (end < time) {
-                    ((Actor36 *)actor)->flags &= ~0x400;
+                    ((LevelActor *)actor)->flags &= ~0x400;
                 } else {
-                    f32 a = (f32)((Actor36 *)actor)->blendEnd;
-                    f32 b = (f32)((Actor36 *)actor)->blendStart;
+                    f32 a = (f32)((LevelActor *)actor)->state139;
+                    f32 b = (f32)((LevelActor *)actor)->state138;
                     f32 t = time / (end + g_frameElapsedTime);
-                    ((Actor36 *)actor)->blend = (((a + g_actorRootMotionBlendCoefficients[0] + b) * t * t * t) +
+                    ((LevelActor *)actor)->blend = (((a + g_actorRootMotionBlendCoefficients[0] + b) * t * t * t) +
                         (((g_actorRootMotionBlendCoefficients[1] - a) - (2.0f * b)) * t * t) + (b * t));
-                    Gastate_AdvanceRootMotion(&((Actor36 *)(actor))->previousTrack, &second, &second_value, actor);
-                    Graphu64_InterpolateVector(&saved, ((Actor36 *)actor)->blend, &second, &first);
-                    value = Graphu64_InterpolateWrappedValue(((Actor36 *)actor)->blend, second_value, first_value);
+                    Gastate_AdvanceRootMotion(&((LevelActor *)(actor))->previousTrack, &second, &second_value, actor);
+                    Graphu64_InterpolateVector(&saved, ((LevelActor *)actor)->blend, &second, &first);
+                    value = Graphu64_InterpolateWrappedValue(((LevelActor *)actor)->blend, second_value, first_value);
                 }
                 Gastate_ReleaseAnimationResource(track1);
             } else {
-                ((Actor36 *)actor)->flags &= ~0x400;
+                ((LevelActor *)actor)->flags &= ~0x400;
             }
         }
         Gastate_ReleaseAnimationResource(track0);
-        if (((Actor36 *)actor)->flags & 0x20000) {
-            ((Actor36 *)actor)->heading -= value;
-            Graphu64_WrapPeriodicValue(&((Actor36 *)(actor))->heading);
+        if (((LevelActor *)actor)->flags & 0x20000) {
+            ((LevelActor *)actor)->yaw -= value;
+            Graphu64_WrapPeriodicValue(&((LevelActor *)(actor))->yaw);
             saved.z = saved.y;
             saved.y = 0.0f;
-            BuildYawMatrix(&matrix, ((Actor36 *)actor)->heading);
+            BuildYawMatrix(&matrix, ((LevelActor *)actor)->yaw);
             Graphu64_TransformPoint(&matrix, &saved, &moved);
-            ((Actor36 *)actor)->position.x += moved.x * ((Actor36 *)actor)->scaleX;
-            ((Actor36 *)actor)->position.z += moved.z * ((Actor36 *)actor)->scaleZ;
-        } else if (!(((Actor36 *)actor)->flags & 0x300000) && ((Actor36 *)actor)->ownerId == 311) {
-            ((Actor36 *)actor)->heading -= value;
-            Graphu64_WrapPeriodicValue(&((Actor36 *)(actor))->heading);
+            ((LevelActor *)actor)->position0.x += moved.x * ((LevelActor *)actor)->scale.x;
+            ((LevelActor *)actor)->position0.z += moved.z * ((LevelActor *)actor)->scale.z;
+        } else if (!(((LevelActor *)actor)->flags & 0x300000) && ((LevelActor *)actor)->type == 311) {
+            ((LevelActor *)actor)->yaw -= value;
+            Graphu64_WrapPeriodicValue(&((LevelActor *)(actor))->yaw);
         }
     }
     Cache_UnlockResource(0, resource);
@@ -252,7 +243,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                         if (resource == 0) {
                             goto masked;
                         }
-                        table = GetPackSection(GUEST_PTR(*resource, void *), 5);
+                        table = GetPackSection(((void *)(*resource)), 5);
 #line 241
                     }
                     fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((struct RootMotionActorView *) obj)->boneMask;
@@ -261,19 +252,9 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                 if (fire == 0) {
                     continue;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(((struct RootMotionActorView *) obj)->previousPoseMatrices)!= 0) {
-#else
-#line 248
-                if (((struct RootMotionActorView *) obj)->previousPoseMatrices != 0) {
-#endif
+                if (((uintptr_t)(((struct RootMotionActorView *) obj)->previousPoseMatrices))!= 0) {
 #line 249
-#if __SIZEOF_POINTER__ > 4
-                    Graphu64_ConvertMatrixToFloat(matrix, GUEST_GET(((struct RootMotionActorView *) obj)->previousPoseMatrices, char *)+ (events[i].bone << 6));
-#else
-#line 249
-                    Graphu64_ConvertMatrixToFloat(matrix, ((struct RootMotionActorView *) obj)->previousPoseMatrices + (events[i].bone << 6));
-#endif
+                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((struct RootMotionActorView *) obj)->previousPoseMatrices))+ (events[i].bone << 6));
 #line 250
                     Graphu64_TransformPoint(matrix, &events[i].local, &pos);
                 } else {
@@ -304,80 +285,60 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
     f32 sine;
 
     if (((LevelActor *)actor)->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(((LevelActor *)actor)->controller, char *);
-#else
-#line 279
-        player = ((LevelActor *)actor)->controller;
-#endif
+        player = ((char *)(((LevelActor *)actor)->controller));
 #line 280
-#if __SIZEOF_POINTER__ > 4
-        weapon = GUEST_GET(((Shared_ActorView *)player)->message, char *);
-#else
-#line 280
-        weapon = ((Shared_ActorView *)player)->message;
-#endif
+        weapon = ((char *)(((Shared_ActorView *)player)->message));
 #line 281
         if (weapon != 0) {
             angle = 1.5707964f;
-            g_turretAimSine = Gu_Sinf(angle);
+            g_turretAimSine = R_Sinf(angle);
             yaw.x = 0.0f;
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
-            yaw.w = Math_Cosf(angle);
+            yaw.w = R_Cosf(angle);
             MultiplyQuaternions(&result, &yaw, &((PlayerCameraTargetView *)weapon)->orientation);
         } else {
             angle = 1.5707964f;
             Player_BuildPlayerOrientation(player, &own);
-            g_turretAimSine = Gu_Sinf(angle);
+            g_turretAimSine = R_Sinf(angle);
             yaw.x = 0.0f;
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
-            yaw.w = Math_Cosf(angle);
+            yaw.w = R_Cosf(angle);
             MultiplyQuaternions(&result, &yaw, &own);
         }
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET(((LevelActor *)actor)->definition, struct ActorDefinitionFlagsView *)->kind == 4) {
-#else
-#line 299
-    } else if (((LevelActor *)actor)->definition->kind == 4) {
-#endif
+    } else if (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind == 4) {
 #line 300
-        sine = Gu_Sinf(((LevelActor *)actor)->pitch * 0.5f);
+        sine = R_Sinf(((LevelActor *)actor)->pitch * 0.5f);
         pitch.x = sine;
         pitch.y = 0.0f;
         pitch.z = 0.0f;
         angle = ((LevelActor *)actor)->pitch * 0.5f;
         g_turretAimSine = sine;
-        pitch.w = Math_Cosf(angle);
-        sine = Gu_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        pitch.w = R_Cosf(angle);
+        sine = R_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
         angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
-        yaw.w = Math_Cosf(angle);
+        yaw.w = R_Cosf(angle);
         MultiplyQuaternions(&both, &pitch, &yaw);
-#if __SIZEOF_POINTER__ > 4
         base.x = 0.0f;
         base.y = 0.0f;
         base.z = 0.0f;
         base.w = 0.0f;
-        Turret_BuildPlaneRot(GUEST_WORD(s32, &base), GUEST_WORD(s32, actor), &((LevelActor *)actor)->behaviorFlags);
-#else
-#line 315
-        Turret_BuildPlaneRot(GUEST_WORD(int, &base), GUEST_WORD(int, actor), &((LevelActor *)actor)->behaviorFlags);
-#endif
+        Turret_BuildPlaneRot(((s32)(&base)), ((s32)(actor)), &((LevelActor *)actor)->behaviorFlags);
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {
-        sine = Gu_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        sine = R_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
         angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
-        yaw.w = Math_Cosf(angle);
+        yaw.w = R_Cosf(angle);
         MultiplyQuaternions(&result, &yaw, &((LevelActor *)actor)->rotation);
     }
     return result;
@@ -417,15 +378,10 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     Graphu64_TransformPoint(matrix, &local, &aim);
     i = 0;
     target = 0;
-    bestDot = Math_Cosf(cone * 0.008726647f);
+    bestDot = R_Cosf(cone * 0.008726647f);
     count = g_world.registeredCount;
     for (; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        entity = GUEST_GET(g_playerAimCandidateActors[i], char *);
-#else
-#line 367
-        entity = g_playerAimCandidateActors[i];
-#endif
+        entity = ((char *)(g_playerAimCandidateActors[i]));
         if (entity == actor || (((LevelActor *)(entity))->flags & 1) || ((LevelActor *)(entity))->active == 0) {
             continue;
         }
@@ -445,13 +401,13 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
         Graphu64_CrossVectors(&axis, &aim, &best);
         Graphu64_NormalizeVec3(&axis);
         angle = Graphu64_ArcCos(bestDot);
-        angle *= Gu_Sqrtf(Gu_Sqrtf(1.0f - angle / (cone * 0.008726647f)));
+        angle *= R_Sqrtf(R_Sqrtf(1.0f - angle / (cone * 0.008726647f)));
         angle *= 0.5f;
-        g_turretAimSine = Gu_Sinf(angle);
+        g_turretAimSine = R_Sinf(angle);
         turn.x = axis.x * g_turretAimSine;
         turn.y = axis.y * g_turretAimSine;
         turn.z = axis.z * g_turretAimSine;
-        turn.w = Math_Cosf(angle);
+        turn.w = R_Cosf(angle);
         MultiplyQuaternions(&result, &base, &turn);
         if (assist != 0) {
             *assist = turn;
@@ -480,12 +436,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
       if (twistState[18] < 23) {
        modelResource = Gobjinst_RequestAnimatedModelVariant(actor, actor[1]);
        if (modelResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-        boneTable = GetPackSection(GUEST_PTR(*modelResource, void *), 5);
-#else
-#line 422
-        boneTable = GetPackSection((void *)*modelResource, 5);
-#endif
+        boneTable = GetPackSection(((void *)(*modelResource)), 5);
 #line 423
         boneEntry = (char *)boneTable + ((hitBoneIndex * *boneTable) + 8);
         ancestorBoneIndex = hitBoneIndex;

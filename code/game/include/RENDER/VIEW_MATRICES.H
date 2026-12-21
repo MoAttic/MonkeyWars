@@ -5,7 +5,7 @@
 #define LOAD_SETUP SetupLoadingBackdropDe
 #define VIEW_MATRICES g_loadingViewMatricesDe
 #else
-#define LOAD_SETUP SetupLoadingBackdropRev1
+#define LOAD_SETUP Session_SetupLoadingBackdropRev1
 #define VIEW_MATRICES g_loadingViewMatricesUsRev1
 #endif
 extern u8 VIEW_MATRICES[];

@@ -1,16 +1,11 @@
+#include <stdint.h>
 #include "DATA/ACTION_CALLBACKS/ACTOR_STATE_CALLBACK_ADDRESS.H"
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800CD4C4_unclaimed_CE0F0_unclaimed_CE104_unclaimed_CE10C_unclaimed_CE124_unclaimed_CE130_unclaimed_CE144_unclaimed_CE148_unclaimed_CE1F8_unclaimed_CE210_unclaimed_CE21C_unclaimed_CE230_unclaimed_CE234_unclaimed_CE29C_unclaimed_CE2B0_unclaimed_CE2B4_unclaimed_CE2D0_unclaimed_CE2D4_unclaimed_CE2F0_unclaimed_CE2F4_unclaimed_CE3C8_unclaimed_CE3DC_unclaimed_CE3E0_unclaimed_CE3FC_unclaimed_CE400_unclaimed_CE46C_unclaimed_CE480_unclaimed_CE484_unclaimed_CE51C */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_ConstantsEncodedWordsBlock7, 4, 8)
-".long 0x801040B0,addrLow_Triggered_SelectMotionSound\n"
-N64C_ASM_DATA_END);
-#else
 #line 5
-unsigned int g_ConstantsEncodedWordsBlock7[2] = {
-    0x801040B0, (unsigned int)addrLow_Triggered_SelectMotionSound,
+uintptr_t g_ConstantsEncodedWordsBlock7[2] = {
+    0x801040B0, (uintptr_t)Triggered_SelectMotionSound,
 };
-#endif
 #line 8
 #endif

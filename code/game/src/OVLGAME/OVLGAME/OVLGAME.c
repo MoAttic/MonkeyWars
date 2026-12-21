@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -8,8 +9,8 @@ void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool) {
     SceneEffect *sceneEffect;
     s32 i;
 
-    List_InitializeIntrusive(&animationPool->FreeList, 744, 748);
-    List_InitializeIntrusive(&animationPool->UsedList, 744, 748);
+    List_InitializeIntrusive(&animationPool->FreeList, offsetof(SceneEffect, prev), offsetof(SceneEffect, next));
+    List_InitializeIntrusive(&animationPool->UsedList, offsetof(SceneEffect, prev), offsetof(SceneEffect, next));
     i = 0;
     sceneEffect = animationPool->DynAnims;
     do {

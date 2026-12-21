@@ -15,12 +15,7 @@ s32 Menu_ForwardRulesLock(void *unusedContext, MenuRules *menuRules) {
 
 #if defined(VERSION_DE) || defined(VERSION_US_REV1)
 s32 Menu_ForwardRulesLock(void *unused, MenuRules *rules) {
-#if __SIZEOF_POINTER__ > 4
-    Player_PlacePlayerForRound(GUEST_PTR(rules->locked, SharedPlayer *));
-#else
-#line 18
-    Player_PlacePlayerForRound(GUEST_PTR(rules->locked, void *));
-#endif
+    Player_PlacePlayerForRound(((SharedPlayer *)(rules->locked)));
 #line 19
     return 1;
 }
@@ -38,12 +33,7 @@ s32 Menu_HandleSessionOptionPage(void *unused, struct Holder *holder) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(holder->owner, struct MusicPreviewOwnerView *)->value = 0;
-#else
-#line 35
-        holder->owner->value = 0;
-#endif
+        ((struct MusicPreviewOwnerView *)(holder->owner))->value = 0;
 #line 36
     }
     return 1;

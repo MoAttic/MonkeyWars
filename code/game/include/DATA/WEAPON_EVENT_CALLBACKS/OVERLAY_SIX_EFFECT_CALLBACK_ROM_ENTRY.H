@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_EVENT_CALLBACKS_OVERLAY_SIX_EFFECT_CALLBACK_ROM_ENTRY_H
 #define DATA_WEAPON_EVENT_CALLBACKS_OVERLAY_SIX_EFFECT_CALLBACK_ROM_ENTRY_H
-extern char addrLow_Weapon_UpdateAlternateTriggerCompletion[];
+extern char Weapon_UpdateAlternateTriggerCompletion[];
 #endif

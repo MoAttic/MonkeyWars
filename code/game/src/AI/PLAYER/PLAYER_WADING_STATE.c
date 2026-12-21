@@ -29,7 +29,7 @@ extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateWadingState *, char *);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 /* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
 static CVector3 soundPositionFromWords(const s32 *words) {
     CVector3 position;
@@ -40,12 +40,7 @@ static CVector3 soundPositionFromWords(const s32 *words) {
 
 static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateWadingState *body) {
     if (player->views5E8.view7E8_106.zoomed == 0 && !(11.25f < player->views5E8.view6E4_62.depth) && !(body->flags & 0xC0000)
-#if __SIZEOF_POINTER__ > 4
-        && (GUEST_GET(body->surface, LinkedWorldFlagsView *)->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
-#else
-#line 36
-        && (body->surface->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
-#endif
+        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
 #line 37
         Player_SetPlayerState(player, body, 5);
         return 1;
@@ -75,9 +70,9 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
     } else {
         g_globalGameplayFlags[0] &= ~0x100000;
     }
-    player->views5E8.view730_79.sway[0] = Gu_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.043633237f;
-    player->views5E8.view730_79.sway[1] = Gu_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.043633237f;
-    player->views5E8.view730_79.sway[2] = Gu_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.043633237f;
+    player->views5E8.view730_79.sway[0] = R_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.043633237f;
+    player->views5E8.view730_79.sway[1] = R_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.043633237f;
+    player->views5E8.view730_79.sway[2] = R_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.043633237f;
     if (!try_jump(player, body)) {
         idle = 0;
         if (player->views5E8.view86C_127.animation == 4420) {

@@ -18,11 +18,7 @@ typedef struct CCollisionInfo2_t {
     f32 WaterFriction;
 } CCollisionInfo2_t;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CCOLLISIONINFO2_T_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CCOLLISIONINFO2_T_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

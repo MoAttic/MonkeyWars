@@ -29,7 +29,7 @@ const float k_BarrelGetfacingsideEncodedWordsBlock1[1] = {
 /* 80213ED4_4.CPP */
 /* Picks an actor's target (the tracked enemy when the aim point is chosen, else the nearest permitted target from Cbarrel_SelectCombatTarget), classifies it into one of eight kinds, and fills the target record with the kind, target, height difference, position, direction and distance, both in full and flattened to the horizontal plane. */
 extern void *Cbarrel_SelectCombatTarget(void *,void *,s32,s32), *Playerai_GetRouteCursorPoint(void *);
-extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3),Gu_Sqrtf(f32);
+extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3),R_Sqrtf(f32);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Tracker *ctx, BarrelAnchorActorView *target) {
     if (ctx->active == 0) {
@@ -41,21 +41,11 @@ static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Track
         }
         return 3;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (target == GUEST_GET(ctx->self, BarrelAnchorActorView *)) {
-#else
-#line 43
-    if (target == ctx->self) {
-#endif
+    if (target == ((BarrelAnchorActorView *)(ctx->self))) {
 #line 44
         return 2;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(target->kind, s32 *) == 5) {
-#else
-#line 46
-    if (*target->kind == 5) {
-#endif
+    if (*((s32 *)(target->kind)) == 5) {
 #line 47
         return 5;
     }
@@ -63,19 +53,9 @@ static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Track
         return 7;
     }
     if (g_world.visibilityEnabled == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if ((target->flags100 & 0x300000) && GUEST_GET(GUEST_GET(target->controller, struct Controller *)->owner, BarrelAnchorActorView *)== self
-#else
-#line 53
-        if ((target->flags100 & 0x300000) && target->controller->owner == self
-#endif
+        if ((target->flags100 & 0x300000) && ((BarrelAnchorActorView *)(((struct Controller *)(target->controller))->owner))== self
 #line 54
-#if __SIZEOF_POINTER__ > 4
-            && GUEST_GET(target->controller, struct Controller *)->state == 2) {
-#else
-#line 54
-            && target->controller->state == 2) {
-#endif
+            && ((struct Controller *)(target->controller))->state == 2) {
 #line 55
             return 1;
         }
@@ -92,50 +72,20 @@ void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker,
     s32 kind;
     BarrelAnchorActorView *target;
     Location *point;
-#if __SIZEOF_POINTER__ > 4
-    if ((tracker->team == g_world.kind1Cursor) && !(GUEST_GET(actor->kind, s32 *)[1] & 0x400) && (!(tracker->flags & 0x80000) || (GUEST_GET_WORD(tracker->lockedTarget)!= 0))) {
-#else
-#line 70
-    if ((tracker->team == g_world.kind1Cursor) && !(actor->kind[1] & 0x400) && (!(tracker->flags & 0x80000) || (tracker->lockedTarget != 0))) {
-#endif
+    if ((tracker->team == g_world.kind1Cursor) && !(((s32 *)(actor->kind))[1] & 0x400) && (!(tracker->flags & 0x80000) || (((uintptr_t)(tracker->lockedTarget))!= 0))) {
 #line 71
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(tracker->anchor, Cbarrel_SelectCombatTarget(actor, tracker, 1, 0));
-#else
-#line 71
-        tracker->anchor = Cbarrel_SelectCombatTarget(actor, tracker, 1, 0);
-#endif
+        ((tracker->anchor) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
 #line 72
     }
-#if __SIZEOF_POINTER__ > 4
-    if ((*GUEST_GET(actor->kind, s32 *) == 1) && (tracker->mode == 11)
-#else
-#line 73
-    if ((*actor->kind == 1) && (tracker->mode == 11)
-#endif
+    if ((*((s32 *)(actor->kind)) == 1) && (tracker->mode == 11)
 #line 74
-#if __SIZEOF_POINTER__ > 4
-        && Barrel_ClassifyAnchorTarget(actor, tracker, GUEST_GET(tracker->target, BarrelAnchorActorView *)) == 4) {
-#else
-#line 74
-        && Barrel_ClassifyAnchorTarget(actor, tracker, tracker->target) == 4) {
-#endif
+        && Barrel_ClassifyAnchorTarget(actor, tracker, ((BarrelAnchorActorView *)(tracker->target))) == 4) {
 #line 75
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(tracker->target, BarrelAnchorActorView *);
-#else
-#line 75
-        target = tracker->target;
-#endif
+        target = ((BarrelAnchorActorView *)(tracker->target));
 #line 76
         kind = 4;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(tracker->anchor, BarrelAnchorActorView *);
-#else
-#line 78
-        target = tracker->anchor;
-#endif
+        target = ((BarrelAnchorActorView *)(tracker->anchor));
 #line 79
         kind = Barrel_ClassifyAnchorTarget(actor, tracker, target);
     }
@@ -167,25 +117,20 @@ void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker,
     Graphu64_SubtractVectors(&delta, &pos, &actor->pos);
     targetInfo->m_DeltaAngle = height;
     targetInfo->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(targetInfo->target, target);
-#else
-#line 109
-    targetInfo->target = target;
-#endif
+    ((targetInfo->target) = (target));
 #line 110
     targetInfo->m_vTargetPos = pos;
     targetInfo->m_vDeltaTargetPos = delta;
-    targetInfo->m_DistFrom = Gu_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
+    targetInfo->m_DistFrom = R_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
     delta.y = 0.0f;
     pos.y = 0;
     targetInfo->m_vXZTargetPos = pos;
     targetInfo->m_vXZDeltaTargetPos = delta;
-    targetInfo->m_XZDistFrom = Gu_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
+    targetInfo->m_XZDistFrom = R_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
 }
 
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, GUEST_FIELD(void *))
+extern void * g_currentActorInstance;
+#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, void *)
 extern s32 Gobjinst_ProbeActorMovement(Actor_u1 *, CVector3, char **);
 
 /* Aim toward a point; when obstructed, try progressively wider left/right
@@ -202,14 +147,14 @@ static inline f32 Weapons_ProbeHeading(Actor_u1 *actor, CVector3 point) {
 
     dx = point.x - actor->position.x;
     dz = point.z - actor->position.z;
-    dist = Gu_Sqrtf(dx * dx + dz * dz);
+    dist = R_Sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = Gu_Sinf(actor->yaw);
+        s = R_Sinf(actor->yaw);
     } while (0);
-    c = -Math_Cosf(actor->yaw);
+    c = -R_Cosf(actor->yaw);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f)) < (-1.0f) ? (-1.0f) : (RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);
@@ -225,13 +170,8 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
     f32 cosine, sine, offset, angle, bias;
     s32 step, side, parity;
     if ((actor->flags & 0x200) && Gobjinst_ProbeActorMovement(actor, point, &hit)) {
-        if (target != 0 && GUEST_WORD(s32, g_currentActorInstance) == GUEST_WORD(s32, target)) return heading;
-#if __SIZEOF_POINTER__ > 4
-        parity = (GUEST_WORD(u32, actor) % 744U) & 1;
-#else
-#line 161
-        parity = ((u32)actor % 744U) & 1;
-#endif
+        if (target != 0 && ((s32)(g_currentActorInstance)) == ((s32)(target))) return heading;
+        parity = (((u32)(actor)) % 744U) & 1;
 #line 162
         probe.y = actor->position.y;
         for (step = 1; step < 6; step++) {
@@ -245,9 +185,9 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
                     angle -= offset;
                     bias = (-RW_PI_F6 / 12.0f);
                 }
-                cosine = Gu_Sinf(actor->yaw + 3.1415927f + angle);
+                cosine = R_Sinf(actor->yaw + 3.1415927f + angle);
                 probe.x = actor->position.x + cosine * (distance * Gobjinst_GetActorRadius(actor));
-                sine = Math_Cosf(actor->yaw + 3.1415927f + angle);
+                sine = R_Cosf(actor->yaw + 3.1415927f + angle);
                 probe.z = actor->position.z + sine * (distance * Gobjinst_GetActorRadius(actor));
                 if (!Gobjinst_ProbeActorMovement(actor, probe, 0)) {
                     angle += bias;
@@ -275,14 +215,14 @@ static inline f32 angleTo(BarrelAnchorActorView *actor, CVector3 point) {
 
     dx = point.x - actor->pos.x;
     dz = point.z - actor->pos.z;
-    dist = Gu_Sqrtf(dx * dx + dz * dz);
+    dist = R_Sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = Gu_Sinf(actor->heading);
+        s = R_Sinf(actor->heading);
     } while (0);
-    c = -Math_Cosf(actor->heading);
+    c = -R_Cosf(actor->heading);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f)) < ((-1.0f)) ? ((-1.0f)) : (RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);
@@ -314,12 +254,7 @@ s32 Barrel_GetFacingSide(BarrelAnchorActorView *self, void *unused, BarrelAnchor
         return 0;
     }
     if (target->flags100 & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-        controller = GUEST_GET(target->controller, struct Controller *);
-#else
-#line 243
-        controller = target->controller;
-#endif
+        controller = ((struct Controller *)(target->controller));
 #line 244
         if (Player_HasAmmoForMode(controller, controller->currentWeapon) <= 0) {
             return 0;
@@ -328,12 +263,7 @@ s32 Barrel_GetFacingSide(BarrelAnchorActorView *self, void *unused, BarrelAnchor
             return 0;
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        switch (*GUEST_GET(target->kind, s32 *)) {
-#else
-#line 251
-        switch (*target->kind) {
-#endif
+        switch (*((s32 *)(target->kind))) {
 #line 252
         case 1:
             if (target->animType < 4300) {

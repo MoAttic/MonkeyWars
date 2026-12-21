@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef OVLGAME_SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS_H
 #define OVLGAME_SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS_H
@@ -11,12 +11,7 @@ struct Level {
     char pad0[0x11C0];
     s32 counts[2];
     char pad11C8[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr items[2];
-#else
-#line 12
-    ItemOvlSceneDispatchSelectedEntityKinds *items[2];
-#endif
+    void *items[2];
 #line 13
 };
 struct SceneFrameItemBank {
@@ -52,45 +47,21 @@ struct PieceGroup {
 };
 struct SceneTriggerQueueOwner {
     char pad0[0x6C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr modelBankData;
-#else
-#line 47
     void *modelBankData;
-#endif
 #line 48
     char pad70[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr frameResourceData;
-#else
-#line 49
     void *frameResourceData;
-#endif
 #line 50
     char pad80[0x1158];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr active;
-#else
-#line 51
-    struct EntryOvlSceneDispatchAndRecycleQueuedTriggers *active;
-#endif
+    void *active;
 #line 52
     char pad11DC[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr spare;
-#else
-#line 53
-    struct EntryOvlSceneDispatchAndRecycleQueuedTriggers *spare;
-#endif
+    void *spare;
 #line 54
 };
 /** Release every active entry of owner and move it onto the spare list. */
 void Scene_DispatchAndRecycleQueuedTriggers(SceneTriggerQueueOwner *owner);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

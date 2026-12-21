@@ -27,23 +27,12 @@ const float g_resultPreviewTransformConstants[6] = {
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/WORLD.H"
 #include "ACHIEVE/MODELPREVIEWSCREEN.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 33
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, Active *)
-#endif
+extern void *g_currentStagePreset;
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 #if !defined(VERSION_EU) && !defined(VERSION_EU_X)
 extern f32 g_resultTimeToSeconds;
 #endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resultCharacterUnlockFormat, g_resultUnavailableText, g_resultPreviouslyCompletedText, g_resultModeHeadingText, g_resultTrialModeText, g_resultChallengeModeText, g_resultCampaignCompleteText, g_resultTrialsCompleteText;
-#else
-#line 38
-extern char *g_resultCharacterUnlockFormat, *g_resultUnavailableText, *g_resultPreviouslyCompletedText, *g_resultModeHeadingText, *g_resultTrialModeText, *g_resultChallengeModeText, *g_resultCampaignCompleteText, *g_resultTrialsCompleteText;
-#endif
+extern void *g_resultCharacterUnlockFormat, *g_resultUnavailableText, *g_resultPreviouslyCompletedText, *g_resultModeHeadingText, *g_resultTrialModeText, *g_resultChallengeModeText, *g_resultCampaignCompleteText, *g_resultTrialsCompleteText;
 extern void Frontend_InitMenuImage(void *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(void *);
 extern void CPlayerPreview_ResetSelectionMessageState(void);
@@ -78,140 +67,50 @@ s32 Achieve_CreateResultsScreen(MenuWidget *menu) {
     s32 *level;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_resultsModelPreviewScreen, (ModelPreviewScreen *)Cache_AllocateMemory(sizeof(ModelPreviewScreen)));
-#else
-#line 73
-    g_resultsModelPreviewScreen = (ModelPreviewScreen *)Cache_AllocateMemory(sizeof(ModelPreviewScreen));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, menu);
-#else
-#line 69
-    g_resultsModelPreviewScreen->window = menu;
-#endif
+    ((g_resultsModelPreviewScreen) = ((ModelPreviewScreen *)Cache_AllocateMemory(sizeof(ModelPreviewScreen))));
+    ((((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window) = (menu));
 #line 70
     Widget_SetWidgetFlag08(menu, 0);
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *), 103, 0, 0, 0);
-#else
-#line 71
-    Frontend_InitMenuImage(g_resultsModelPreviewScreen, 103, 0, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *));
-#else
-#line 72
-    Frontend_StartMenuImageTransition(g_resultsModelPreviewScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->cursor = 1;
-#else
-#line 73
-    g_resultsModelPreviewScreen->cursor = 1;
-#endif
+    Frontend_InitMenuImage(((ModelPreviewScreen *)(g_resultsModelPreviewScreen)), 103, 0, 0, 0);
+    Frontend_StartMenuImageTransition(((ModelPreviewScreen *)(g_resultsModelPreviewScreen)));
+    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->cursor = 1;
     Node_FindWidgetByResourceId(menu, 619 + PREVIEW_ID_SHIFT)->alpha = 110;
     Node_FindWidgetByResourceId(menu, 624 + PREVIEW_ID_SHIFT)->alpha = 20;
     Node_FindWidgetByResourceId(menu, 621 + PREVIEW_ID_SHIFT)->alpha = 20;
     Node_FindWidgetByResourceId(menu, 640 + PREVIEW_ID_SHIFT)->alpha = 25;
     config = g_playerSettings;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player = 0;
-#else
-#line 79
-    g_resultsModelPreviewScreen->player = 0;
-#endif
+    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player = 0;
     for (i = 0; i < 4; i++) {
         if (config[i].active == 1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player = i;
-#else
-#line 82
-            g_resultsModelPreviewScreen->player = i;
-#endif
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player = i;
             break;
         }
     }
     CPlayerPreview_ResetSelectionMessageState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->badge = -1;
-#else
-#line 87
-    g_resultsModelPreviewScreen->badge = -1;
-#endif
+    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->badge = -1;
     game = &g_gameSettings;
     switch (game->controllerMode) {
     case 1:
         if (game->humanWon == 1) {
-#if __SIZEOF_POINTER__ > 4
-            Achieve_MarkLevelPlayed(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 92
-            Achieve_MarkLevelPlayed(g_resultsModelPreviewScreen->player);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[0].model = -1;
-#else
-#line 93
-            g_resultsModelPreviewScreen->rows[0].model = -1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_currentStagePreset, Active *)->recorded != 0) {
-#else
-#line 94
-            if (g_currentStagePreset->recorded != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                slot = g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].slot;
-#else
-#line 95
-                slot = g_localPlayerProfiles[g_resultsModelPreviewScreen->player].slot;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].slotLevels[slot], g_selectedLevelId) == 1) {
-#else
-#line 96
-                if (Defs_TestBit(g_localPlayerProfiles[g_resultsModelPreviewScreen->player].slotLevels[slot], g_selectedLevelId) == 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 638 + PREVIEW_ID_SHIFT);
-#else
-#line 97
-                    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 638 + PREVIEW_ID_SHIFT);
-#endif
+            Achieve_MarkLevelPlayed(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[0].model = -1;
+            if (((Active *)(g_currentStagePreset))->recorded != 0) {
+                slot = g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].slot;
+                if (Defs_TestBit(g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].slotLevels[slot], g_selectedLevelId) == 1) {
+                    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 638 + PREVIEW_ID_SHIFT);
 #line 98
                     Widget_SetWidgetFlag08(item, 1);
                     item->alpha = 175;
-#if __SIZEOF_POINTER__ > 4
                     item->text = RW_LOCALIZED_TEXT(g_resultPreviouslyCompletedText, g_resultPreviouslyCompletedTranslations, g_resultPreviouslyCompletedTranslations, Results_CurrentGame()->language);
-#else
-#line 100
-                    item->text = RW_LOCALIZED_TEXT(g_resultPreviouslyCompletedText, g_resultPreviouslyCompletedTranslations, g_resultPreviouslyCompletedTranslations, Results_CurrentGame()->language);
-#endif
 #line 101
                     goto done;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[0].model = Match_ApplyLevelCompletionReward(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 104
-            g_resultsModelPreviewScreen->rows[0].model = Match_ApplyLevelCompletionReward(g_resultsModelPreviewScreen->player);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[0].image = GUEST_WORD(s32, Match_GetResultText(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[0].model));
-#else
-#line 105
-            g_resultsModelPreviewScreen->rows[0].image = GUEST_WORD(int, Match_GetResultText(g_resultsModelPreviewScreen->rows[0].model));
-#endif
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[0].model = Match_ApplyLevelCompletionReward(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[0].image = ((s32)(Match_GetResultText(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[0].model)));
 #line 106
 done:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->badge = -1;
-#else
-#line 107
-            g_resultsModelPreviewScreen->badge = -1;
-#endif
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->badge = -1;
             switch (g_selectedLevelId) {
             case 4:
                 achievement = 45;
@@ -229,141 +128,51 @@ done:
                 achievement = -1;
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            if (achievement != -1 && Defs_TestBit(g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].achievementFlags, achievement) == 0) {
-#else
-#line 125
-            if (achievement != -1 && Defs_TestBit(g_localPlayerProfiles[g_resultsModelPreviewScreen->player].achievementFlags, achievement) == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                Defs_SetBitValue(g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].achievementFlags, achievement, 1);
-#else
-#line 126
-                Defs_SetBitValue(g_localPlayerProfiles[g_resultsModelPreviewScreen->player].achievementFlags, achievement, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->badge = achievement;
-#else
-#line 127
-                g_resultsModelPreviewScreen->badge = achievement;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                Achieve_UpdateUnlockTiers(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 128
-                Achieve_UpdateUnlockTiers(g_resultsModelPreviewScreen->player);
-#endif
+            if (achievement != -1 && Defs_TestBit(g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].achievementFlags, achievement) == 0) {
+                Defs_SetBitValue(g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].achievementFlags, achievement, 1);
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->badge = achievement;
+                Achieve_UpdateUnlockTiers(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
             }
-#if __SIZEOF_POINTER__ > 4
-            if (g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].count >= 18) {
-#else
-#line 130
-            if (g_localPlayerProfiles[g_resultsModelPreviewScreen->player].count >= 18) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                Defs_SetBitValue(&g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].groupFlags, 1, 1);
-#else
-#line 131
-                Defs_SetBitValue(&g_localPlayerProfiles[g_resultsModelPreviewScreen->player].groupFlags, 1, 1);
-#endif
+            if (g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].count >= 18) {
+                Defs_SetBitValue(&g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].groupFlags, 1, 1);
             }
-#if __SIZEOF_POINTER__ > 4
-            if (g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].count >= 36) {
-#else
-#line 133
-            if (g_localPlayerProfiles[g_resultsModelPreviewScreen->player].count >= 36) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                Defs_SetBitValue(&g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].groupFlags, 2, 1);
-#else
-#line 134
-                Defs_SetBitValue(&g_localPlayerProfiles[g_resultsModelPreviewScreen->player].groupFlags, 2, 1);
-#endif
+            if (g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].count >= 36) {
+                Defs_SetBitValue(&g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].groupFlags, 2, 1);
             }
             if (g_selectedLevelId >= 35) {
-#if __SIZEOF_POINTER__ > 4
-                Defs_SetBitValue(g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].kindFlags, g_playerSettings[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].kind, 1);
-#else
-#line 137
-                Defs_SetBitValue(g_localPlayerProfiles[g_resultsModelPreviewScreen->player].kindFlags, g_playerSettings[g_resultsModelPreviewScreen->player].kind, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                XPlus_FillMemory(g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].levelFlags[0], 0, 5);
-#else
-#line 138
-                XPlus_FillMemory(g_localPlayerProfiles[g_resultsModelPreviewScreen->player].levelFlags[0], 0, 5);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                character = Achieve_AwardCharacterCompletionUnlock(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 139
-                character = Achieve_AwardCharacterCompletionUnlock(g_resultsModelPreviewScreen->player);
-#endif
+                Defs_SetBitValue(g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].kindFlags, g_playerSettings[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].kind, 1);
+                XPlus_FillMemory(g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].levelFlags[0], 0, 5);
+                character = Achieve_AwardCharacterCompletionUnlock(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
                 nameGame = Results_CurrentGame();
                 if (character >= 0) {
                     character = Key_FindKeyIndex(character);
-#if __SIZEOF_POINTER__ > 4
-                    XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText,
-                                        GUEST_GET(RW_LOCALIZED_TEXT(g_resultCharacterUnlockFormat, g_resultCharacterUnlockTranslations, g_resultCharacterUnlockTranslations, nameGame->language), char *),
-                                        GUEST_GET(RW_LOCALIZED_TEXT(GUEST_GET(g_resultCharacterHeadings[character].name, struct ResultsHeadingName *)[0], GUEST_GET(g_resultCharacterHeadingTranslations[character].name, struct ResultsHeadingName *), GUEST_GET(g_resultCharacterHeadingTranslations[character].name, struct ResultsHeadingName *), nameGame->language).text, char *));
-#else
-#line 143
-                    XStdio_FormatBuffer(g_resultsModelPreviewScreen->resultText, RW_LOCALIZED_TEXT(g_resultCharacterUnlockFormat, g_resultCharacterUnlockTranslations, g_resultCharacterUnlockTranslations, nameGame->language), RW_LOCALIZED_TEXT(g_resultCharacterHeadings[character].name[0], g_resultCharacterHeadingTranslations[character].name, g_resultCharacterHeadingTranslations[character].name, nameGame->language));
-#endif
+                    XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText,
+                                        ((char *)(RW_LOCALIZED_TEXT(g_resultCharacterUnlockFormat, g_resultCharacterUnlockTranslations, g_resultCharacterUnlockTranslations, nameGame->language))),
+                                        ((char *)(RW_LOCALIZED_TEXT(((struct ResultsHeadingName *)(g_resultCharacterHeadings[character].name))[0], ((struct ResultsHeadingName *)(g_resultCharacterHeadingTranslations[character].name)), ((struct ResultsHeadingName *)(g_resultCharacterHeadingTranslations[character].name)), nameGame->language).text)));
 #line 144
-#if __SIZEOF_POINTER__ > 4
-                    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 144
-                    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+                    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 145
                     item->alpha = 175;
                     Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText);
-#else
-#line 147
-                    item->text = g_resultsModelPreviewScreen->resultText;
-#endif
+                    ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText));
 #line 148
                 }
             }
         } else {
             nameGame = Results_CurrentGame();
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText, resultsUnavailable(nameGame));
-#else
-#line 152
-            XPlus_CopyString(g_resultsModelPreviewScreen->resultText, resultsUnavailable(nameGame));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 153
-            item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+            XPlus_CopyString(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText, resultsUnavailable(nameGame));
+            item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 154
             item->alpha = 175;
             Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText);
-#else
-#line 156
-            item->text = g_resultsModelPreviewScreen->resultText;
-#endif
+            ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText));
 #line 157
         }
         break;
     case 3:
         counters = &game->counters;
         if (counters->humanWon == 1) {
-#if __SIZEOF_POINTER__ > 4
-            Achieve_MarkLevelPlayed(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 162
-            Achieve_MarkLevelPlayed(g_resultsModelPreviewScreen->player);
-#endif
+            Achieve_MarkLevelPlayed(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
             level = &g_selectedLevelId;
             preset = Achieve_CopyPreset(*level, 3, 0);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -371,133 +180,53 @@ done:
 #else
             time = counters->timeLimit * g_resultTimeToSeconds;
 #endif
-#if __SIZEOF_POINTER__ > 4
-            if (g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].times[*level] == 0) {
-#else
-#line 170
-            if (g_localPlayerProfiles[g_resultsModelPreviewScreen->player].times[*level] == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].times[*level] = preset->time - time;
-#else
-#line 171
-                g_localPlayerProfiles[g_resultsModelPreviewScreen->player].times[*level] = preset->time - time;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            } else if (preset->time - time < g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].times[*level]) {
-#else
-#line 172
-            } else if (preset->time - time < g_localPlayerProfiles[g_resultsModelPreviewScreen->player].times[*level]) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                g_localPlayerProfiles[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player].times[*level] = preset->time - time;
-#else
-#line 173
-                g_localPlayerProfiles[g_resultsModelPreviewScreen->player].times[*level] = preset->time - time;
-#endif
+            if (g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].times[*level] == 0) {
+                g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].times[*level] = preset->time - time;
+            } else if (preset->time - time < g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].times[*level]) {
+                g_localPlayerProfiles[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player].times[*level] = preset->time - time;
             }
             if (g_selectedLevelId == 35) {
-#if __SIZEOF_POINTER__ > 4
-                item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 176
-                item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+                item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 177
                 item->alpha = 175;
                 Widget_SetWidgetFlag08(item, 1);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-                item->text = RW_LOCALIZED_TEXT(GUEST_GET(g_resultTrialsCompleteText, char *), g_resultTrialsCompleteTranslations, g_resultTrialsCompleteTranslations, g_languageIndex);
+                item->text = RW_LOCALIZED_TEXT(((char *)(g_resultTrialsCompleteText)), g_resultTrialsCompleteTranslations, g_resultTrialsCompleteTranslations, g_languageIndex);
 #else
-#line 180
-                item->text = RW_LOCALIZED_TEXT(g_resultTrialsCompleteText, g_resultTrialsCompleteTranslations, g_resultTrialsCompleteTranslations, g_languageIndex);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(item->text, GUEST_GET(g_resultTrialsCompleteText, char *));
-#else
-#line 182
-                item->text = g_resultTrialsCompleteText;
-#endif
+                ((item->text) = (((char *)(g_resultTrialsCompleteText))));
 #line 183
 #endif
             }
         } else {
             nameGame = Results_CurrentGame();
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText, resultsUnavailable(nameGame));
-#else
-#line 187
-            XPlus_CopyString(g_resultsModelPreviewScreen->resultText, resultsUnavailable(nameGame));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 188
-            item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+            XPlus_CopyString(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText, resultsUnavailable(nameGame));
+            item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 189
             item->alpha = 175;
             Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText);
-#else
-#line 191
-            item->text = g_resultsModelPreviewScreen->resultText;
-#endif
+            ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText));
 #line 192
         }
         break;
     case 4:
         if (game->humanWon == 1) {
-#if __SIZEOF_POINTER__ > 4
-            Achieve_MarkLevelPlayed(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player);
-#else
-#line 196
-            Achieve_MarkLevelPlayed(g_resultsModelPreviewScreen->player);
-#endif
+            Achieve_MarkLevelPlayed(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player);
             if (g_selectedLevelId == 35) {
-#if __SIZEOF_POINTER__ > 4
-                item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 198
-                item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+                item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 199
                 item->alpha = 175;
                 Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
                 item->text = RW_LOCALIZED_TEXT(g_resultCampaignCompleteText, g_resultCampaignCompleteTranslations, g_resultCampaignCompleteTranslations, Results_CurrentGame()->language);
-#else
-#line 201
-                item->text = RW_LOCALIZED_TEXT(g_resultCampaignCompleteText, g_resultCampaignCompleteTranslations, g_resultCampaignCompleteTranslations, Results_CurrentGame()->language);
-#endif
 #line 202
             }
         } else {
             nameGame = Results_CurrentGame();
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText, resultsUnavailable(nameGame));
-#else
-#line 205
-            XPlus_CopyString(g_resultsModelPreviewScreen->resultText, resultsUnavailable(nameGame));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 639 + PREVIEW_ID_SHIFT);
-#else
-#line 206
-            item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 639 + PREVIEW_ID_SHIFT);
-#endif
+            XPlus_CopyString(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText, resultsUnavailable(nameGame));
+            item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 639 + PREVIEW_ID_SHIFT);
 #line 207
             item->alpha = 175;
             Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->resultText);
-#else
-#line 209
-            item->text = g_resultsModelPreviewScreen->resultText;
-#endif
+            ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->resultText));
 #line 210
         }
         break;
@@ -514,84 +243,34 @@ done:
             break;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 625 + PREVIEW_ID_SHIFT)->text = RW_LOCALIZED_TEXT(g_resultModeHeadingText, g_resultModeHeadingTranslations, g_resultModeHeadingTranslations, Results_CurrentGame()->language);
-#else
-#line 225
-    Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 625 + PREVIEW_ID_SHIFT)->text = RW_LOCALIZED_TEXT(g_resultModeHeadingText, g_resultModeHeadingTranslations, g_resultModeHeadingTranslations, Results_CurrentGame()->language);
-#endif
+    Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 625 + PREVIEW_ID_SHIFT)->text = RW_LOCALIZED_TEXT(g_resultModeHeadingText, g_resultModeHeadingTranslations, g_resultModeHeadingTranslations, Results_CurrentGame()->language);
 #line 226
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), 626 + PREVIEW_ID_SHIFT);
-#else
-#line 226
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, 626 + PREVIEW_ID_SHIFT);
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), 626 + PREVIEW_ID_SHIFT);
 #line 227
     switch (g_currentResultMode.kind) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
         item->text = RW_LOCALIZED_TEXT(g_resultChallengeModeText, g_resultChallengeModeTranslations, g_resultChallengeModeTranslations, Results_CurrentGame()->language);
-#else
-#line 229
-        item->text = RW_LOCALIZED_TEXT(g_resultChallengeModeText, g_resultChallengeModeTranslations, g_resultChallengeModeTranslations, Results_CurrentGame()->language);
-#endif
 #line 230
         break;
     case 1:
-#if __SIZEOF_POINTER__ > 4
         item->text = RW_LOCALIZED_TEXT(g_resultTrialModeText, g_resultTrialModeTranslations, g_resultTrialModeTranslations, Results_CurrentGame()->language);
-#else
-#line 232
-        item->text = RW_LOCALIZED_TEXT(g_resultTrialModeText, g_resultTrialModeTranslations, g_resultTrialModeTranslations, Results_CurrentGame()->language);
-#endif
 #line 233
         break;
     default:
-#if __SIZEOF_POINTER__ > 4
         item->text = RW_LOCALIZED_TEXT(g_resultTrialModeText, g_resultTrialModeTranslations, g_resultTrialModeTranslations, g_languageIndex);
-#else
-#line 235
-        item->text = RW_LOCALIZED_TEXT(g_resultTrialModeText, g_resultTrialModeTranslations, g_resultTrialModeTranslations, g_languageIndex);
-#endif
 #line 236
         break;
     }
     item = Node_FindWidgetByResourceId(menu, 620 + PREVIEW_ID_SHIFT);
     Scene_CopyLevelName(&g_world, g_selectedLevelId, levelName, 63);
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyString(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->nameText, XPlus_UppercaseString(levelName));
-#else
-#line 240
-    XPlus_CopyString(g_resultsModelPreviewScreen->nameText, XPlus_UppercaseString(levelName));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->nameText);
-#else
-#line 241
-    item->text = g_resultsModelPreviewScreen->nameText;
-#endif
+    XPlus_CopyString(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->nameText, XPlus_UppercaseString(levelName));
+    ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->nameText));
 #line 242
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->item24, Node_FindWidgetByResourceId(menu, 628 + PREVIEW_ID_SHIFT));
-#else
-#line 242
-    g_resultsModelPreviewScreen->item24 = Node_FindWidgetByResourceId(menu, 628 + PREVIEW_ID_SHIFT);
-#endif
+    ((((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->item24) = (Node_FindWidgetByResourceId(menu, 628 + PREVIEW_ID_SHIFT)));
 #line 243
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->ready = 1;
-#else
-#line 243
-    g_resultsModelPreviewScreen->ready = 1;
-#endif
+    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->ready = 1;
     g_frontendScreenStatus.status[7] = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->started = 0;
-#else
-#line 245
-    g_resultsModelPreviewScreen->started = 0;
-#endif
+    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->started = 0;
     Tsmos_DeactivateControllerState();
     return 0;
 }
@@ -634,106 +313,41 @@ void Achieve_UpdatePlayerPreviewStats(void) {
     s32 statIndex;
     s32 percent;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->player;
-#else
-#line 288
-    player = g_resultsModelPreviewScreen->player;
-#endif
+    player = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->player;
     statIndex = player;
     record = &g_playerSettings[player];
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (629 + PREVIEW_ID_SHIFT));
-#else
-#line 291
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (629 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (629 + PREVIEW_ID_SHIFT));
 #line 292
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 150;
     item->value = g_characterPortraitRecords[Key_FindKeyIndex((s32) record->kind)].portrait;
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (630 + PREVIEW_ID_SHIFT));
-#else
-#line 295
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (630 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (630 + PREVIEW_ID_SHIFT));
 #line 296
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 175;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, g_localPlayerProfiles[player].name);
-#else
-#line 298
-    item->text = g_localPlayerProfiles[player].name;
-#endif
+    ((item->text) = (g_localPlayerProfiles[player].name));
 #line 299
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (631 + PREVIEW_ID_SHIFT));
-#else
-#line 299
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (631 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (631 + PREVIEW_ID_SHIFT));
 #line 300
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 115;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, Match_UpdateRankText(player));
-#else
-#line 302
-    item->text = Match_UpdateRankText(player);
-#endif
+    ((item->text) = (Match_UpdateRankText(player)));
 #line 303
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (632 + PREVIEW_ID_SHIFT));
-#else
-#line 303
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (632 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (632 + PREVIEW_ID_SHIFT));
 #line 304
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 175;
-#if __SIZEOF_POINTER__ > 4
-    XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->killsText, PREVIEW_NUMBER_FORMAT, record->kills);
-#else
-#line 306
-    XStdio_FormatBuffer(g_resultsModelPreviewScreen->killsText, PREVIEW_NUMBER_FORMAT, record->kills);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->killsText);
-#else
-#line 307
-    item->text = g_resultsModelPreviewScreen->killsText;
-#endif
+    XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->killsText, PREVIEW_NUMBER_FORMAT, record->kills);
+    ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->killsText));
 #line 308
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (633 + PREVIEW_ID_SHIFT));
-#else
-#line 308
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (633 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (633 + PREVIEW_ID_SHIFT));
 #line 309
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 175;
-#if __SIZEOF_POINTER__ > 4
-    XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->scoreText, PREVIEW_NUMBER_FORMAT, record->score + record->total);
-#else
-#line 311
-    XStdio_FormatBuffer(g_resultsModelPreviewScreen->scoreText, PREVIEW_NUMBER_FORMAT, record->score + record->total);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->scoreText);
-#else
-#line 312
-    item->text = g_resultsModelPreviewScreen->scoreText;
-#endif
+    XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->scoreText, PREVIEW_NUMBER_FORMAT, record->score + record->total);
+    ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->scoreText));
 #line 313
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (634 + PREVIEW_ID_SHIFT));
-#else
-#line 313
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (634 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (634 + PREVIEW_ID_SHIFT));
 #line 314
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 175;
@@ -742,77 +356,27 @@ void Achieve_UpdatePlayerPreviewStats(void) {
     if (denominator > 0) {
         percent = (s32) (g_playerHitCounts[statIndex] * 100) / denominator;
     }
-#if __SIZEOF_POINTER__ > 4
-    XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->ratioText, g_resultPercentFormat, percent);
-#else
-#line 321
-    XStdio_FormatBuffer(g_resultsModelPreviewScreen->ratioText, g_resultPercentFormat, percent);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->ratioText);
-#else
-#line 322
-    item->text = g_resultsModelPreviewScreen->ratioText;
-#endif
+    XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->ratioText, g_resultPercentFormat, percent);
+    ((item->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->ratioText));
 #line 323
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (635 + PREVIEW_ID_SHIFT));
-#else
-#line 323
-    item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (635 + PREVIEW_ID_SHIFT));
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (635 + PREVIEW_ID_SHIFT));
 #line 324
     Widget_SetWidgetFlag08(item, 1);
     item->alpha = 175;
     lastItem=item;
     switch (g_currentResultMode.kind) {
-#if __SIZEOF_POINTER__ > 4
-    case 0: XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->otherText, PREVIEW_NUMBER_FORMAT, record->other); break;
-#else
-#line 328
-    case 0: XStdio_FormatBuffer(g_resultsModelPreviewScreen->otherText, PREVIEW_NUMBER_FORMAT, record->other); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    case 1: XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->otherText, PREVIEW_NUMBER_FORMAT, record->selected); break;
-#else
-#line 329
-    case 1: XStdio_FormatBuffer(g_resultsModelPreviewScreen->otherText, PREVIEW_NUMBER_FORMAT, record->selected); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    default: XStdio_FormatBuffer(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->otherText, PREVIEW_NUMBER_FORMAT, 0); break;
-#else
-#line 330
-    default: XStdio_FormatBuffer(g_resultsModelPreviewScreen->otherText, PREVIEW_NUMBER_FORMAT, 0); break;
-#endif
+    case 0: XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->otherText, PREVIEW_NUMBER_FORMAT, record->other); break;
+    case 1: XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->otherText, PREVIEW_NUMBER_FORMAT, record->selected); break;
+    default: XStdio_FormatBuffer(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->otherText, PREVIEW_NUMBER_FORMAT, 0); break;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(lastItem->text, GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->otherText);
-#else
-#line 332
-    lastItem->text = g_resultsModelPreviewScreen->otherText;
-#endif
+    ((lastItem->text) = (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->otherText));
 #line 333
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->badge != -1) {
-#else
-#line 333
-    if (g_resultsModelPreviewScreen->badge != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *), (636 + PREVIEW_ID_SHIFT));
-#else
-#line 334
-        item = Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window, (636 + PREVIEW_ID_SHIFT));
-#endif
+    if (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->badge != -1) {
+        item = Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)), (636 + PREVIEW_ID_SHIFT));
 #line 335
         item->alpha = 150;
         Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-        item->value = g_resultAchievementBadgeImages[GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->badge];
-#else
-#line 337
-        item->value = g_resultAchievementBadgeImages[g_resultsModelPreviewScreen->badge];
-#endif
+        item->value = g_resultAchievementBadgeImages[((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->badge];
     }
 }
 
@@ -828,36 +392,16 @@ void Achieve_ConfigureResultModelPreview(void) {
  s32 index, displacement, model;
  MenuWidget *item;
  ModelPreviewScreen *slot;
-#if __SIZEOF_POINTER__ > 4
- index=GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->selected;
-#else
-#line 353
- index=g_resultsModelPreviewScreen->selected;
-#endif
+ index=((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->selected;
  displacement=index*20;
-#if __SIZEOF_POINTER__ > 4
- model=GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[index].model;
-#else
-#line 355
- model=g_resultsModelPreviewScreen->rows[index].model;
-#endif
+ model=((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[index].model;
  if(model>=0) {
   /* the hub's Item view shares the MenuWidget prefix; this unit writes alpha and image through its own view */
-#if __SIZEOF_POINTER__ > 4
-  item=(MenuWidget *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->window, void *),RESULTS_MODEL_PREVIEW_IMAGE_WIDGET_ID);
-#else
-#line 358
-  item=(MenuWidget *)Node_FindWidgetByResourceId(g_resultsModelPreviewScreen->window,RESULTS_MODEL_PREVIEW_IMAGE_WIDGET_ID);
-#endif
+  item=(MenuWidget *)Node_FindWidgetByResourceId(((void *)(((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->window)),RESULTS_MODEL_PREVIEW_IMAGE_WIDGET_ID);
 #line 359
   Widget_SetWidgetFlag08(item,1);
   item->alpha=175;
-#if __SIZEOF_POINTER__ > 4
-  item->image=GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[index].image;
-#else
-#line 361
-  item->image=g_resultsModelPreviewScreen->rows[index].image;
-#endif
+  item->image=((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[index].image;
   if ((u32)(model-5001)<2U || model==5023 || model==5024 || model==5057 || model==5016 || model==5053) {
    scale.value.x=g_resultPreviewLargeScale; scale.value.y=g_resultPreviewLargeScale; scale.value.z=g_resultPreviewLargeScale;
   } else { scale.value.x=g_resultPreviewSmallScale; scale.value.y=g_resultPreviewSmallScale; scale.value.z=g_resultPreviewSmallScale; }
@@ -868,42 +412,12 @@ void Achieve_ConfigureResultModelPreview(void) {
    offset.value.x=0;offset.value.y=g_resultPreviewCameraZ[1];offset.value.z=g_resultPreviewCameraZ[0];
    scale.value.x=g_resultPreviewLowerCameraScale;scale.value.y=g_resultPreviewLowerCameraScale;scale.value.z=g_resultPreviewLowerCameraScale;
   }
-#if __SIZEOF_POINTER__ > 4
-  Frontend_InitModelPreviewTransform(&GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->modelWorkspace,0,scale.value,offset.value);
-#else
-#line 372
-  Frontend_InitModelPreviewTransform(&g_resultsModelPreviewScreen->modelWorkspace,0,scale.value,offset.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-  Frontend_SetPreviewRotation(&GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->modelWorkspace,angle.value);
-#else
-#line 373
-  Frontend_SetPreviewRotation(&g_resultsModelPreviewScreen->modelWorkspace,angle.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-  Frontend_SetPreviewRotationSpeed(&GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->modelWorkspace,position.value);
-#else
-#line 374
-  Frontend_SetPreviewRotationSpeed(&g_resultsModelPreviewScreen->modelWorkspace,position.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-  Model_SetPreviewModel(&GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->modelWorkspace,model);
-#else
-#line 375
-  Model_SetPreviewModel(&g_resultsModelPreviewScreen->modelWorkspace,model);
-#endif
-#if __SIZEOF_POINTER__ > 4
-  GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[index].state=0;
-#else
-#line 376
-  g_resultsModelPreviewScreen->rows[index].state=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-  GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[index].fade=10;
-#else
-#line 377
-  g_resultsModelPreviewScreen->rows[index].fade=10;
-#endif
+  Frontend_InitModelPreviewTransform(&((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->modelWorkspace,0,scale.value,offset.value);
+  Frontend_SetPreviewRotation(&((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->modelWorkspace,angle.value);
+  Frontend_SetPreviewRotationSpeed(&((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->modelWorkspace,position.value);
+  Model_SetPreviewModel(&((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->modelWorkspace,model);
+  ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[index].state=0;
+  ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[index].fade=10;
  }
 }
 
@@ -932,148 +446,53 @@ void Achieve_AdvanceResultModelPreview(void) {
     s32 holdTicks;
     s32 selectedWordOffset;
 
-#if __SIZEOF_POINTER__ > 4
-    selected = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->selected;
-#else
-#line 406
-    selected = g_resultsModelPreviewScreen->selected;
-#endif
+    selected = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->selected;
     /* The word at +0x1C0 of the screen state has no shared field name yet. */
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].model >= 0) && (*((s32 *) ((u8 *) (GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)) + 448)) != 0)) {
-#else
-#line 408
-    if ((g_resultsModelPreviewScreen->rows[selected].model >= 0) && (*((s32 *) ((u8 *) (g_resultsModelPreviewScreen) + 448)) != 0)) {
-#endif
+    if ((((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].model >= 0) && (*((s32 *) ((u8 *) (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))) + 448)) != 0)) {
         g_menuModelFillEnabled = 1;
-#if __SIZEOF_POINTER__ > 4
-        g_menuModelFillColor[3] = (f32) GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade;
-#else
-#line 410
-        g_menuModelFillColor[3] = (f32) g_resultsModelPreviewScreen->rows[selected].fade;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Preview_DrawMenuModelItem((void *)&GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->modelWorkspace);
-#else
-#line 411
-        Preview_DrawMenuModelItem((void *)&g_resultsModelPreviewScreen->modelWorkspace);
-#endif
+        g_menuModelFillColor[3] = (f32) ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade;
+        Preview_DrawMenuModelItem((void *)&((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->modelWorkspace);
         g_menuModelFillColor[3] = g_resultPreviewDefaultAlpha;
-#if __SIZEOF_POINTER__ > 4
-        previewState = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].state;
-#else
-#line 413
-        previewState = g_resultsModelPreviewScreen->rows[selected].state;
-#endif
+        previewState = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].state;
         g_menuModelFillEnabled = 0;
         switch (previewState) {                          /* irregular */
         case 0:
-#if __SIZEOF_POINTER__ > 4
-            nextFadeScale = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade + 2;
-#else
-#line 417
-            nextFadeScale = g_resultsModelPreviewScreen->rows[selected].fade + 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade = nextFadeScale;
-#else
-#line 418
-            g_resultsModelPreviewScreen->rows[selected].fade = nextFadeScale;
-#endif
+            nextFadeScale = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade + 2;
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade = nextFadeScale;
             if (nextFadeScale >= 151) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade = 150;
-#else
-#line 420
-                g_resultsModelPreviewScreen->rows[selected].fade = 150;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].state = 2;
-#else
-#line 421
-                g_resultsModelPreviewScreen->rows[selected].state = 2;
-#endif
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade = 150;
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].state = 2;
                 if (selected <= 0) {
                     selectedWordOffset = selected * 4;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected + 1].model > 0) {
-#else
-#line 424
-                    if (g_resultsModelPreviewScreen->rows[selected + 1].model > 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].holdTicks = 150;
-#else
-#line 425
-                        g_resultsModelPreviewScreen->rows[selected].holdTicks = 150;
-#endif
+                    if (((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected + 1].model > 0) {
+                        ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].holdTicks = 150;
                         return;
                     }
                     goto block_15;
                 }
                 selectedWordOffset = selected * 4;
 block_15:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].holdTicks = 911;
-#else
-#line 432
-                g_resultsModelPreviewScreen->rows[selected].holdTicks = 911;
-#endif
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].holdTicks = 911;
                 return;
             }
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            holdTicks = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].holdTicks;
-#else
-#line 437
-            holdTicks = g_resultsModelPreviewScreen->rows[selected].holdTicks;
-#endif
+            holdTicks = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].holdTicks;
             if (holdTicks != 911) {
                 nextHoldTicks = holdTicks - 1;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].holdTicks = nextHoldTicks;
-#else
-#line 440
-                g_resultsModelPreviewScreen->rows[selected].holdTicks = nextHoldTicks;
-#endif
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].holdTicks = nextHoldTicks;
                 if (nextHoldTicks <= 0) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].state = 1;
-#else
-#line 442
-                    g_resultsModelPreviewScreen->rows[selected].state = 1;
-#endif
+                    ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].state = 1;
                     return;
                 }
             }
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            nextFadeOutScale = GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade - 2;
-#else
-#line 448
-            nextFadeOutScale = g_resultsModelPreviewScreen->rows[selected].fade - 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade = nextFadeOutScale;
-#else
-#line 449
-            g_resultsModelPreviewScreen->rows[selected].fade = nextFadeOutScale;
-#endif
+            nextFadeOutScale = ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade - 2;
+            ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade = nextFadeOutScale;
             if (nextFadeOutScale < 10) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->rows[selected].fade = 10;
-#else
-#line 451
-                g_resultsModelPreviewScreen->rows[selected].fade = 10;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_resultsModelPreviewScreen, ModelPreviewScreen *)->selected += 1;
-#else
-#line 452
-                g_resultsModelPreviewScreen->selected += 1;
-#endif
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->rows[selected].fade = 10;
+                ((ModelPreviewScreen *)(g_resultsModelPreviewScreen))->selected += 1;
                 Achieve_ConfigureResultModelPreview();
             }
             break;

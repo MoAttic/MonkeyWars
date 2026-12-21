@@ -14,13 +14,7 @@
 
 /* Spawns an effect of the given kind for an object through Animpool_SpawnAnimationObject at the object's position with its velocity (none when the object is inactive) and a uniform scale; kind 0x40C instead starts at the camera with no velocity and, once spawned, follows the camera's target through Particle_GetEffectResource, and kinds 0x474 to 0x477 attach to the host's partner effect for active flagged hosts, otherwise the effect is started through Animpool_ReleaseSceneEffect. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 15
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, CameraEventsSpawnAttachedEffect *)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern s32 Particle_GetEffectResource(void *host);
 
@@ -44,7 +38,6 @@ extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32)
 #include "PORT/CENSORED_EFFECTS.H"
 extern int censored_models_active(void);
 
-#if __SIZEOF_POINTER__ > 4
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
     EffectSpawnSourceView * source = sourceArg;
@@ -52,20 +45,15 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     Extra spawnParams;
     __builtin_memcpy(&spawnParams, &spawnParamsBits, sizeof spawnParams);
     Spawn spawn;
-#else
-void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOwner *host, s32 unused, Spawn spawn) {
-#endif
     Vec3f scale;
     Vec3f velocity;
     EffectEventsSpawnAttachedEffect *effect;
     void *storage;
     EffectEventsSpawnAttachedEffect *partner;
 
-#if __SIZEOF_POINTER__ > 4
     spawn.position = position;
     spawn.kind = spawnParams.id;
     spawn.size = spawnParams.scale;
-#endif
 
 #if defined(VERSION_DE)
     if (Censored_IsAttachedEffect(spawn.kind)) {
@@ -87,12 +75,7 @@ void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOw
     scale.y = spawn.size;
     scale.z = spawn.size;
     if (spawn.kind == 1036) {
-#if __SIZEOF_POINTER__ > 4
-        spawn.position = GUEST_GET(g_collisionCurrentActor, CameraEventsSpawnAttachedEffect *)->position;
-#else
-#line 65
-        spawn.position = g_collisionCurrentActor->position;
-#endif
+        spawn.position = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->position;
         velocity.x = 0;
         velocity.y = 0;
         velocity.z = 0;
@@ -104,40 +87,15 @@ void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOw
     }
     if (spawn.kind == 1036) {
         effect->target = Particle_GetEffectResource(host);
-#if __SIZEOF_POINTER__ > 4
-        effect->offset.x = GUEST_GET(g_collisionCurrentActor, CameraEventsSpawnAttachedEffect *)->offset.x;
-#else
-#line 77
-        effect->offset.x = g_collisionCurrentActor->offset.x;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        effect->offset.y = GUEST_GET(g_collisionCurrentActor, CameraEventsSpawnAttachedEffect *)->offset.y;
-#else
-#line 78
-        effect->offset.y = g_collisionCurrentActor->offset.y;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        effect->offset.z = GUEST_GET(g_collisionCurrentActor, CameraEventsSpawnAttachedEffect *)->offset.z;
-#else
-#line 79
-        effect->offset.z = g_collisionCurrentActor->offset.z;
-#endif
+        effect->offset.x = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.x;
+        effect->offset.y = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.y;
+        effect->offset.z = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.z;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {
         if (host->kind == 1 && (host->flags & 0x300000)) {
-#if __SIZEOF_POINTER__ > 4
-            partner = GUEST_GET(host->player, EffectEventsSpawnAttachedEffect *);
-#else
-#line 82
-            partner = host->player;
-#endif
+            partner = ((EffectEventsSpawnAttachedEffect *)(host->player));
 #line 83
             if (partner != 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(partner->child, effect);
-#else
-#line 84
-                partner->child = effect;
-#endif
+                ((partner->child) = (effect));
 #line 85
                 effect->scale = partner->scale;
             }
@@ -147,15 +105,11 @@ void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOw
     }
 }
 
-#if __SIZEOF_POINTER__ > 4
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnPositionedEffect payload has the size of the handler payload");
 void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unused2, CVector3 unused3, ContactEffectStyle effectParamsBits) {
     BarrelTrackActorView *targetActor = targetActorArg;
     Extra effectParams;
     __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
-#else
-s32 Events_SpawnPositionedEffect(s32 unused0, BarrelTrackActorView *targetActor, s32 unused2, Triple unused3, Extra effectParams) {
-#endif
     CVector3 scale;
     Triple zero;
 
@@ -165,28 +119,15 @@ s32 Events_SpawnPositionedEffect(s32 unused0, BarrelTrackActorView *targetActor,
     scale.x = effectParams.scale;
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
-#if __SIZEOF_POINTER__ > 4
-    (void)GUEST_WORD(int, SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
-#else
-#line 103
-    return GUEST_WORD(int, SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
-#endif
+    (void)((uintptr_t)(SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f)));
 #line 104
 }
 
 typedef struct SoundDefinition { s32 kind; } SoundDefinition;
-#if __SIZEOF_POINTER__ > 4
 typedef struct SoundActor {
     char pad0[0x18];
-    N64cGuestPtr definition;
+    void *definition;
 } SoundActor;
-#else
-#line 107
-typedef struct SoundActor {
-    char pad0[0x18];
-    SoundDefinition *definition;
-} SoundActor;
-#endif
 typedef struct SoundSource {
     u8 kind;
     char pad1[0xCF];
@@ -208,12 +149,7 @@ void Events_PlayTeamEffect(SoundActor *actor, SoundSource *source, s32 unused,
             owner = source->owner;
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(actor->definition, SoundDefinition *)->kind == kind) {
-#else
-#line 132
-            if (actor->definition->kind == kind) {
-#endif
+            if (((SoundDefinition *)(actor->definition))->kind == kind) {
                 if (g_frontendScreenStatus.settings.flags & 0x40) {
                     gain = k_positionedSoundAlternateGain;
                 }
@@ -226,10 +162,6 @@ void Events_PlayTeamEffect(SoundActor *actor, SoundSource *source, s32 unused,
         SoundElement_PlayPositionedSoundWithScale(params.value, position, 0, owner, gain);
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_SPAWNATTACHEDEFFECT_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_SPAWNATTACHEDEFFECT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

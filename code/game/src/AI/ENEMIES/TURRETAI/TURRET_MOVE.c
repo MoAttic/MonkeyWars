@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -18,7 +19,7 @@ typedef struct Owner Owner;
 
 
 
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 
@@ -35,21 +36,9 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_transientPlayerList;
-#else
-#line 37
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, SharedPlayer *)
-#endif
+extern void *g_transientPlayerList;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 39
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, SharedPlayer **)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern unsigned char g_particleCollisionProbeResult[];
 #define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, char[])
@@ -72,16 +61,11 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     CVector3 local;
     f32 matrix[16];
 
-#if __SIZEOF_POINTER__ > 4
-    segment = (Segment *)(&(GUEST_GET(owner->track, struct NavigationTrack *))->segment);
-#else
-#line 61
-    segment = (Segment *)(&((struct NavigationTrack *)owner->track)->segment);
-#endif
+    segment = (Segment *)(&(((struct NavigationTrack *)(owner->track)))->segment);
 #line 62
     throttle = rider->throttle;
     if (segment->radius != 0.0f || segment->rise != 0.0f) {
-        limit = segment->length / Gu_Sqrtf(segment->radius * segment->radius + segment->rise * segment->rise);
+        limit = segment->length / R_Sqrtf(segment->radius * segment->radius + segment->rise * segment->rise);
     } else {
         limit = 0.0f;
     }
@@ -133,9 +117,9 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     }
     rider->throttle = throttle;
     position = rider->base;
-    position.x += segment->radius * Gu_Sinf(segment->angle);
+    position.x += segment->radius * R_Sinf(segment->angle);
     position.y += segment->rise;
-    position.z += segment->radius * Math_Cosf(segment->angle);
+    position.z += segment->radius * R_Cosf(segment->angle);
     Graphu64_InterpolateVector(rider->frame, throttle, &rider->base, &position);
 }
 
@@ -154,40 +138,20 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
 
     nearest = 0.0f;
     best = 0;
-#if __SIZEOF_POINTER__ > 4
-    segment = (CTurretIntelligence *)(&(GUEST_GET(player->views18.view18_1.track, struct NavigationTrack *))->segment);
-#else
-#line 137
-    segment = (CTurretIntelligence *)(&((struct NavigationTrack *)player->views18.view18_1.track)->segment);
-#endif
+    segment = (CTurretIntelligence *)(&(((struct NavigationTrack *)(player->views18.view18_1.track)))->segment);
 #line 138
-#if __SIZEOF_POINTER__ > 4
-    other = GUEST_GET(g_transientPlayerList, SharedPlayer *);
-#else
-#line 138
-    other = g_transientPlayerList;
-#endif
+    other = ((SharedPlayer *)(g_transientPlayerList));
     if (other != 0) {
         lift = (0.5f);
         do {
             distance = Graphu64_GetSquaredDistance(&player->views0.view8_3.pos, &other->views0.view8_3.pos);
             if (distance < segment->range * segment->range) {
                 enemy = 0;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->views1C.view1D8_23.self, SharedPlayer *)!= other && other->views5E4.view5E4_1.active != 0) {
-#else
-#line 145
-                if (player->views1C.view1D8_23.self != other && other->views5E4.view5E4_1.active != 0) {
-#endif
+                if (((SharedPlayer *)(player->views1C.view1D8_23.self))!= other && other->views5E4.view5E4_1.active != 0) {
 #line 146
                     enemy = 1;
                     if (g_gameSettings.counters.teams != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        enemy = GUEST_GET(GUEST_GET(player->views1C.view1D8_23.self, SharedPlayer *)->views5D8.view5D8_1.record, struct Record *)->team != GUEST_GET(other->views5D8.view5D8_1.record, struct Record *)->team;
-#else
-#line 148
-                        enemy = player->views1C.view1D8_23.self->views5D8.view5D8_1.record->team != other->views5D8.view5D8_1.record->team;
-#endif
+                        enemy = ((struct Record *)(((SharedPlayer *)(player->views1C.view1D8_23.self))->views5D8.view5D8_1.record))->team != ((struct Record *)(other->views5D8.view5D8_1.record))->team;
 #line 149
                     }
                 }
@@ -203,12 +167,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                     blocked = CCollision_SweepPoint(player, from, to, g_particleCollisionProbeResult);
                     valid = 1;
                     if (blocked != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        valid = GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_collisionCurrentActor, void *), void *) == other;
-#else
-#line 163
-                        valid = *g_collisionCurrentActor == other;
-#endif
+                        valid = ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == other;
                     }
                     if (valid && (best == 0 || distance < nearest)) {
                         best = other;
@@ -216,45 +175,20 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                     }
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            other = GUEST_GET(other->views16E0.view16E0_1.next, SharedPlayer *);
-#else
-#line 171
-            other = other->views16E0.view16E0_1.next;
-#endif
+            other = ((SharedPlayer *)(((Shared_ActorView *)other)->next));
 #line 172
         } while (other != 0);
     }
     if (best != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(rider->target, best);
-#else
-#line 175
-        rider->target = best;
-#endif
+        ((rider->target) = (best));
 #line 176
-        result->distance = Gu_Sqrtf(nearest);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(result->target, best);
-#else
-#line 177
-        result->target = best;
-#endif
+        result->distance = R_Sqrtf(nearest);
+        ((result->target) = (best));
 #line 178
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(result->target, 0);
-#else
-#line 179
-        result->target = 0;
-#endif
+        ((result->target) = (void *)(0));
 #line 180
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(rider->target, 0);
-#else
-#line 180
-        rider->target = 0;
-#endif
+        ((rider->target) = (void *)(0));
 #line 181
     }
 }

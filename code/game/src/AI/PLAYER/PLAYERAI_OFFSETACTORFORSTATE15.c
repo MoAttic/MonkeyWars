@@ -13,7 +13,7 @@
 extern void Playerai_UpdateSequenceWait(void *);
 
 
-extern s32 InstHdr_FindActorModelEntry(void *);
+extern void *InstHdr_FindActorModelEntry(void *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
@@ -110,33 +110,21 @@ void Playerai_UpdateSequence74RunEndPose(void *sequencePlayer) {
 void Playerai_InitializeActorModelEffect(void *effectPlayerState, void *sourceActor) {
     char *o = (char *)effectPlayerState;
     char *a1 = (char *)sourceActor;
-    s32 actorModelEntry;
+    void *actorModelEntry;
     CVector3 modelEffectOffset;
     CVector3 effectDisplacement;
 
     actorModelEntry = InstHdr_FindActorModelEntry(sourceActor);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Shared_ActorView *)o)->effectModel, GUEST_PTR(actorModelEntry, void *));
-#else
-#line 118
-    ((Shared_ActorView *)o)->effectModel = (void *)actorModelEntry;
-#endif
+    ((((Shared_ActorView *)o)->effectModel) = (((void *)(actorModelEntry))));
 #line 119
     if (actorModelEntry != 0) {
         ((Shared_ActorView *)o)->modelState = 0;
         ((Shared_ActorView *)o)->effectPosition.x = ((LevelActor *)a1)->position0.x;
         ((Shared_ActorView *)o)->effectPosition.y = ((LevelActor *)a1)->position0.y;
         ((Shared_ActorView *)o)->effectPosition.z = ((LevelActor *)a1)->position0.z;
-#if __SIZEOF_POINTER__ > 4
-        modelEffectOffset.x = (GUEST_PTR(actorModelEntry, ModelBlend *))->effectOffset.x;
-        modelEffectOffset.y = (GUEST_PTR(actorModelEntry, ModelBlend *))->effectOffset.y;
-        modelEffectOffset.z = (GUEST_PTR(actorModelEntry, ModelBlend *))->effectOffset.z;
-#else
-#line 124
-        modelEffectOffset.x = ((ModelBlend *)actorModelEntry)->effectOffset.x;
-        modelEffectOffset.y = ((ModelBlend *)actorModelEntry)->effectOffset.y;
-        modelEffectOffset.z = ((ModelBlend *)actorModelEntry)->effectOffset.z;
-#endif
+        modelEffectOffset.x = (((ModelBlend *)(actorModelEntry)))->effectOffset.x;
+        modelEffectOffset.y = (((ModelBlend *)(actorModelEntry)))->effectOffset.y;
+        modelEffectOffset.z = (((ModelBlend *)(actorModelEntry)))->effectOffset.z;
 #line 127
         Graphu64_SubtractVectors(&effectDisplacement, &modelEffectOffset, &((Shared_ActorView *)o)->effectPosition);
         effectDisplacement.y = 0.0f;
@@ -189,8 +177,8 @@ void Playerai_OffsetActorForState15(Actor126 *actor, Object126 *positionedObject
         object = positionedObject;
         object_angle = object->angle;
         angle = g_playerForceMarkerTilt;
-        sine = Gu_Sinf(object_angle + angle);
-        cosine = Math_Cosf(object->angle + angle);
+        sine = R_Sinf(object_angle + angle);
+        cosine = R_Cosf(object->angle + angle);
         sine *= g_playerForceMarkerBasisScale;
         cosine *= g_playerForceMarkerBasisScale;
         object->x += sine;

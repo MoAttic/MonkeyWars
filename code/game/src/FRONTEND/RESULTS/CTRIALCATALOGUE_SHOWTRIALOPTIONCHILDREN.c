@@ -19,13 +19,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TRIAL_MAP_OPACITY.h"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_trialCatalogueScreen;
-#else
-#line 21
-extern GUEST_PTR_FIELD(void *) g_trialCatalogueScreen;
-#define g_trialCatalogueScreen STORAGE_VIEW(g_trialCatalogueScreen, ResultsOptionsScreen *)
-#endif
+extern void *g_trialCatalogueScreen;
 
 /* Opens the five option windows of screen g_trialCatalogueScreen: for each of options 0 to 4 it picks window
    0x149, 0x14C, 0x14D, 0x14E or 0x14F through k_trialOptionWindowIdJumpTable, opens it under the screen's parent at
@@ -128,8 +122,7 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 
 
-extern unsigned char g_trialCatalogueStages[];
-#define g_trialCatalogueStages STORAGE_VIEW(g_trialCatalogueStages, struct ResultsOptionEntry [])
+extern struct ResultsOptionEntry g_trialCatalogueStages[];
 /* The window table stores word-valued resource identifiers: the key is the word cast to 16 bits. The halfword at
    word+2 (the table symbol g_trialCatalogueStageIdLowHalves) is only its low half on big-endian MIPS. */
 #define entryWindowKey(index) ((u16)g_trialCatalogueStages[index].id)
@@ -140,17 +133,12 @@ enum { TRIAL_CATALOGUE_COUNT = 36, TRIAL_COMPACT_OPTIONS = TRIAL_CATALOGUE_COUNT
 int Frontend_TrialPointerIndex(const Element *element)
 {
     s32 index;
-#if __SIZEOF_POINTER__ > 4
-    ResultsOptionsScreen *screen = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *);
-#else
-#line 134
-    ResultsOptionsScreen *screen = g_trialCatalogueScreen;
-#endif
+    ResultsOptionsScreen *screen = ((ResultsOptionsScreen *)(g_trialCatalogueScreen));
     if (!screen) return -1;
     /* The compact options cue is the widget the screen keeps (item) and its C-Up child image. */
-    const void *compact = GUEST_GET(screen->item, const void *);
+    const void *compact = ((const void *)(screen->item));
     if (screen->state == 3 && compact &&
-        (element == compact || GUEST_GET(((const Widget *)(const void *)element)->parent, const void *) == compact))
+        (element == compact || ((const void *)(((const Widget *)(const void *)element)->parent)) == compact))
         return TRIAL_COMPACT_OPTIONS;
     if (element->id < 0) return -1;
     for (index = 0; index < TRIAL_CATALOGUE_COUNT; ++index) {
@@ -162,21 +150,16 @@ int Frontend_TrialPointerIndex(const Element *element)
 
 int Frontend_TrialPointerSelect(int index)
 {
-#if __SIZEOF_POINTER__ > 4
-    ResultsOptionsScreen *screen = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *);
-#else
-#line 144
-    ResultsOptionsScreen *screen = g_trialCatalogueScreen;
-#endif
+    ResultsOptionsScreen *screen = ((ResultsOptionsScreen *)(g_trialCatalogueScreen));
     if (!screen) return -1;
     if (index == TRIAL_COMPACT_OPTIONS) return screen->state == 3 ? 0 : -1;
     if (index < 0 || index >= TRIAL_CATALOGUE_COUNT || !Defs_TestBit(screen->owned, index)) return -1;
     if (screen->selection == index) return 1;
-    MenuWidget *window = Node_FindWidgetByResourceId(GUEST_GET(screen->parent, void *), entryWindowKey(index));
+    MenuWidget *window = Node_FindWidgetByResourceId(((void *)(screen->parent)), entryWindowKey(index));
     if (!window) return -1;
-    GUEST_GET(screen->window, MenuWidget *)->alpha = Defs_TestBit(screen->pending, screen->selection) ? TRIAL_MAP_PENDING : TRIAL_MAP_OWNED;
+    ((MenuWidget *)(screen->window))->alpha = Defs_TestBit(screen->pending, screen->selection) ? TRIAL_MAP_PENDING : TRIAL_MAP_OWNED;
     screen->selection = index;
-    GUEST_SET(screen->window, (void *)window);
+    ((screen->window) = ((void *)window));
     Results_RefreshTrialSelectionLabel();
     const u8 *options = (const void *)g_gameSettings;
     if (options[13] != 2) {
@@ -225,12 +208,7 @@ void CTrialCatalogue_ShowTrialOptionChildren(void) {
             id = RESULTS_OPTION_335;
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->parent, void *), id), RESULTS_OPTION_331), 1);
-#else
-#line 165
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(Node_FindWidgetByResourceId(g_trialCatalogueScreen->parent, id), RESULTS_OPTION_331), 1);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(Node_FindWidgetByResourceId(((void *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->parent)), id), RESULTS_OPTION_331), 1);
 #line 166
     }
 }
@@ -239,19 +217,9 @@ extern void Menu_ReleaseOptionsScene(void);
 extern s32 Results_OptionsSceneInUse(void);
 
 s32 CTrialCatalogue_CloseTrialOptionsScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *));
-#else
-#line 170
-    Cache_FreeMemory(g_trialCatalogueScreen);
-#endif
+    Cache_FreeMemory(((ResultsOptionsScreen *)(g_trialCatalogueScreen)));
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_trialCatalogueScreen, 0);
-#else
-#line 172
-    g_trialCatalogueScreen = 0;
-#endif
+    ((g_trialCatalogueScreen) = (0));
     /* The match display Results_CreateResultsOptionsScreen opened (the selection scene, its actor pools and its
        viewport) goes with the screen, as ScenarioSetup_CloseSetupScreen releases its own. Left open, its viewport kept
        drawing over the main menu after Trials. */
@@ -268,19 +236,9 @@ s32 CTrialCatalogue_HandleTrialOptionRelease(void *first, void *second, u32 even
 
     if ((event >> 16) == 3 && value == 0) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *);
-#else
-#line 182
-        state = g_trialCatalogueScreen;
-#endif
+        state = ((ResultsOptionsScreen *)(g_trialCatalogueScreen));
         state->state = 8;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(state->item, MenuWidget *)->alpha = 90;
-#else
-#line 184
-        state->item->alpha = 90;
-#endif
+        ((MenuWidget *)(state->item))->alpha = 90;
 #line 185
         SoundElement_PlayFlatSound(3708);
     }
@@ -296,70 +254,30 @@ s32 CTrialCatalogue_SelectNeighborTwo(void *parent, s32 unused1, s32 unused2, s3
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    next = g_trialCatalogueNeighborTwo[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection * 7];
-#else
-#line 199
-    next = g_trialCatalogueNeighborTwo[g_trialCatalogueScreen->selection * 7];
-#endif
+    next = g_trialCatalogueStages[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection].neighbors[2];
     if (next == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    set = Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, next);
-#else
-#line 203
-    set = Defs_TestBit(g_trialCatalogueScreen->owned, next);
-#endif
+    set = Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, next);
     if (set != 1) {
         return 0;
     }
     SoundElement_PlayFlatSound(3709);
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->pending, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection) == set) {
-#else
-#line 208
-    if (Defs_TestBit(g_trialCatalogueScreen->pending, g_trialCatalogueScreen->selection) == set) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_PENDING;
-#else
-#line 209
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_PENDING;
-#endif
+    if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 210
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_OWNED;
-#else
-#line 211
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_OWNED;
-#endif
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_OWNED;
 #line 212
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection = next;
-#else
-#line 213
-    g_trialCatalogueScreen->selection = next;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, Node_FindWidgetByResourceId(parent, entryWindowKey(next)));
-#else
-#line 214
-    g_trialCatalogueScreen->window = Node_FindWidgetByResourceId(parent, entryWindowKey(next));
-#endif
+    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = next;
+    ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window) = (Node_FindWidgetByResourceId(parent, entryWindowKey(next))));
 #line 215
     Results_RefreshTrialSelectionLabel();
     options = g_gameSettings;
     if (options[13] != 2) {
         Results_ShowTrialPreviewBanner();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames = 0;
-#else
-#line 219
-        g_trialCatalogueScreen->frames = 0;
-#endif
+        ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames = 0;
         Results_UpdateResultsHeading();
     }
     if (options[13] == 4) {
@@ -377,70 +295,30 @@ s32 CTrialCatalogue_SelectNeighborThree(void *parent, s32 unused1, s32 unused2, 
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    next = g_trialCatalogueNeighborThree[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection * 7];
-#else
-#line 237
-    next = g_trialCatalogueNeighborThree[g_trialCatalogueScreen->selection * 7];
-#endif
+    next = g_trialCatalogueStages[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection].neighbors[3];
     if (next == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    set = Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, next);
-#else
-#line 241
-    set = Defs_TestBit(g_trialCatalogueScreen->owned, next);
-#endif
+    set = Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, next);
     if (set != 1) {
         return 0;
     }
     SoundElement_PlayFlatSound(3709);
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->pending, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection) == set) {
-#else
-#line 246
-    if (Defs_TestBit(g_trialCatalogueScreen->pending, g_trialCatalogueScreen->selection) == set) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_PENDING;
-#else
-#line 247
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_PENDING;
-#endif
+    if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 248
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_OWNED;
-#else
-#line 249
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_OWNED;
-#endif
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_OWNED;
 #line 250
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection = next;
-#else
-#line 251
-    g_trialCatalogueScreen->selection = next;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, Node_FindWidgetByResourceId(parent, entryWindowKey(next)));
-#else
-#line 252
-    g_trialCatalogueScreen->window = Node_FindWidgetByResourceId(parent, entryWindowKey(next));
-#endif
+    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = next;
+    ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window) = (Node_FindWidgetByResourceId(parent, entryWindowKey(next))));
 #line 253
     Results_RefreshTrialSelectionLabel();
     options = g_gameSettings;
     if (options[13] != 2) {
         Results_ShowTrialPreviewBanner();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames = 0;
-#else
-#line 257
-        g_trialCatalogueScreen->frames = 0;
-#endif
+        ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames = 0;
         Results_UpdateResultsHeading();
     }
     if (options[13] == 4) {
@@ -458,70 +336,30 @@ s32 CTrialCatalogue_SelectNeighborOne(void *parent, s32 unused1, s32 unused2, s3
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    next = g_trialCatalogueNeighborOne[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection * 7];
-#else
-#line 275
-    next = g_trialCatalogueNeighborOne[g_trialCatalogueScreen->selection * 7];
-#endif
+    next = g_trialCatalogueStages[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection].neighbors[1];
     if (next == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    set = Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, next);
-#else
-#line 279
-    set = Defs_TestBit(g_trialCatalogueScreen->owned, next);
-#endif
+    set = Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, next);
     if (set != 1) {
         return 0;
     }
     SoundElement_PlayFlatSound(3709);
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->pending, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection) == set) {
-#else
-#line 284
-    if (Defs_TestBit(g_trialCatalogueScreen->pending, g_trialCatalogueScreen->selection) == set) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_PENDING;
-#else
-#line 285
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_PENDING;
-#endif
+    if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 286
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_OWNED;
-#else
-#line 287
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_OWNED;
-#endif
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_OWNED;
 #line 288
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection = next;
-#else
-#line 289
-    g_trialCatalogueScreen->selection = next;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, Node_FindWidgetByResourceId(parent, entryWindowKey(next)));
-#else
-#line 290
-    g_trialCatalogueScreen->window = Node_FindWidgetByResourceId(parent, entryWindowKey(next));
-#endif
+    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = next;
+    ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window) = (Node_FindWidgetByResourceId(parent, entryWindowKey(next))));
 #line 291
     Results_RefreshTrialSelectionLabel();
     options = g_gameSettings;
     if (options[13] != 2) {
         Results_ShowTrialPreviewBanner();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames = 0;
-#else
-#line 295
-        g_trialCatalogueScreen->frames = 0;
-#endif
+        ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames = 0;
         Results_UpdateResultsHeading();
     }
     if (options[13] == 4) {
@@ -539,70 +377,30 @@ s32 CTrialCatalogue_SelectNeighborZero(void *parent, s32 unused1, s32 unused2, s
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    next = g_trialCatalogueNeighborZero[GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection * 7];
-#else
-#line 313
-    next = g_trialCatalogueNeighborZero[g_trialCatalogueScreen->selection * 7];
-#endif
+    next = g_trialCatalogueStages[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection].neighbors[0];
     if (next == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    set = Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, next);
-#else
-#line 317
-    set = Defs_TestBit(g_trialCatalogueScreen->owned, next);
-#endif
+    set = Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, next);
     if (set != 1) {
         return 0;
     }
     SoundElement_PlayFlatSound(3709);
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_TestBit(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->pending, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection) == set) {
-#else
-#line 322
-    if (Defs_TestBit(g_trialCatalogueScreen->pending, g_trialCatalogueScreen->selection) == set) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_PENDING;
-#else
-#line 323
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_PENDING;
-#endif
+    if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 324
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, MenuWidget *)->alpha = TRIAL_MAP_OWNED;
-#else
-#line 325
-        g_trialCatalogueScreen->window->alpha = TRIAL_MAP_OWNED;
-#endif
+        ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_OWNED;
 #line 326
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection = next;
-#else
-#line 327
-    g_trialCatalogueScreen->selection = next;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->window, Node_FindWidgetByResourceId(parent, entryWindowKey(next)));
-#else
-#line 328
-    g_trialCatalogueScreen->window = Node_FindWidgetByResourceId(parent, entryWindowKey(next));
-#endif
+    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = next;
+    ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window) = (Node_FindWidgetByResourceId(parent, entryWindowKey(next))));
 #line 329
     Results_RefreshTrialSelectionLabel();
     options = g_gameSettings;
     if (options[13] != 2) {
         Results_ShowTrialPreviewBanner();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames = 0;
-#else
-#line 333
-        g_trialCatalogueScreen->frames = 0;
-#endif
+        ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames = 0;
         Results_UpdateResultsHeading();
     }
     if (options[13] == 4) {
@@ -623,20 +421,11 @@ s32 CTrialCatalogue_ConfirmTrialStage(void) {
 
     MarkMenuEventHandled();
     Results_HideTrialCatalogueWidgets();
-#if __SIZEOF_POINTER__ > 4
-    selection = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection;
-#else
-#line 354
-    selection = g_trialCatalogueScreen->selection;
-#endif
+    selection = ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection;
     Random_SetSelectedStage(g_trialCatalogueStages[selection].first, g_trialCatalogueStages[selection].second);
     /* Screen 25 confirms the trial over the catalogue and takes no options shortcut. The Enhanced edition hides the
      * OPTIONS cue the catalogue keeps, which the cartridge leaves under the prompt. */
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->item, void *), 0);
-#else
-    Widget_SetWidgetFlag08(g_trialCatalogueScreen->item, 0);
-#endif
+    Widget_SetWidgetFlag08(((void *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->item)), 0);
     Random_SetMenuChoiceResult(25);
     return 0;
 }
@@ -646,34 +435,19 @@ s32 CTrialCatalogue_DispatchCatalogueEvent(void *eventObject, s32 eventId, s32 e
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_trialCatalogueEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 365
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 366
         do {
             if (row->event == eventId) {
                 actor = eventObject;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#else
-#line 371
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#endif
+                    return ((MenuElementHandler)(row->handler))(eventObject, eventId, eventPayload, eventValue, eventExtra);
 #line 372
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 375
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 376
     }
     return 0;
@@ -684,34 +458,19 @@ s32 CTrialCatalogue_DispatchOptionsEvent(void *eventObject, s32 eventId, s32 eve
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_trialOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 385
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 386
         do {
             if (row->event == eventId) {
                 actor = eventObject;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#else
-#line 391
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#endif
+                    return ((MenuElementHandler)(row->handler))(eventObject, eventId, eventPayload, eventValue, eventExtra);
 #line 392
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 395
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 396
     }
     return 0;

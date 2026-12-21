@@ -76,12 +76,7 @@ void Bitarray_ReadStridedFloatSamples(s32 bitCursor, void *sampleRecords, s32 sa
     do
     {
       sampleIndex += 1;
-#if __SIZEOF_POINTER__ > 4
-      rawSampleBits = Polytrak2_ReadBitsAndAdvance(GUEST_PTR(bitCursor, u32 *), 32);
-#else
-#line 79
-      rawSampleBits = Polytrak2_ReadBitsAndAdvance(GUEST_PTR(bitCursor, void *), 32);
-#endif
+      rawSampleBits = Polytrak2_ReadBitsAndAdvance(((u32 *)(bitCursor)), 32);
 #line 80
       *((f32 *) sampleOutput) = *((f32 *) (&rawSampleBits));
       sampleOutput += sizeof(CQuatern);
@@ -122,7 +117,7 @@ Polytrak2_ExpandAnimationTracks
 #else
 Polytrak2_DecodeTrackSections
 #endif
-(GUEST_WORD(int, a), c, first->n14, 3, first->x, first->z) == 0) {
+(((int)(a)), c, first->n14, 3, first->x, first->z) == 0) {
         return 0;
     }
     g_motionTrackDecodeTranslation = 0;
@@ -142,7 +137,7 @@ Polytrak2_ExpandAnimationTracks
 #else
 Polytrak2_DecodeTrackSections
 #endif
-(GUEST_WORD(int, b), d, first->n10, 4, first->x, first->z) != 0;
+(((int)(b)), d, first->n10, 4, first->x, first->z) != 0;
 }
 
 /** Return the word at offset twelve. */

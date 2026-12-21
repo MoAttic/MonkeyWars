@@ -77,12 +77,7 @@ s32 Playerai_TryEnterBodyFlagState(void *player, void *bodyActor) {
         blocked = 0;
     }
     if (blocked == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(((LevelActor *)bodyActor)->definition, MovementDescriptor *))->body.header.flags & 1) {
-#else
-#line 80
-        if (((MovementDescriptor *)((LevelActor *)bodyActor)->definition)->body.header.flags & 1) {
-#endif
+        if ((((MovementDescriptor *)(((LevelActor *)bodyActor)->definition)))->body.header.flags & 1) {
 #line 81
             if (((Shared_ActorView *)player)->action == 38) {
                 return 0;
@@ -111,12 +106,7 @@ s32 Player_TryStartJump(void *player, LevelActor *actor) {
         jumpDelay = ((Shared_ActorView *)player)->unk_0x06E4;
         if (!(g_playerJumpInputDelayLimit < jumpDelay)) {
             if (!(actor->motionState & 0xC0000)) {
-#if __SIZEOF_POINTER__ > 4
-                if ((GUEST_GET(actor->definition, MovementDescriptor *))->body.header.flags & 2) {
-#else
-#line 108
-                if (((MovementDescriptor *)actor->definition)->body.header.flags & 2) {
-#endif
+                if ((((MovementDescriptor *)(actor->definition)))->body.header.flags & 2) {
 #line 109
                     if ((((Shared_ActorView *)player)->unk_0x06B0 & 0x10) && (((Shared_ActorView *)player)->stun <= 0.0f)) {
                         Player_SetPlayerState(player, actor, 5);

@@ -13,27 +13,12 @@ MenuWidget *Node_FindWidgetByResourceId(void *root, s32 identifier) {
         if (node->resource == id) {
             found = node;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (found == 0 && GUEST_GET_WORD(node->child)!= 0) {
-#else
-#line 16
-        if (found == 0 && node->child != 0) {
-#endif
+        if (found == 0 && ((uintptr_t)(node->child))!= 0) {
 #line 17
-#if __SIZEOF_POINTER__ > 4
-            found = Node_FindWidgetByResourceId(GUEST_GET(node->child, void *), id);
-#else
-#line 17
-            found = Node_FindWidgetByResourceId(node->child, id);
-#endif
+            found = Node_FindWidgetByResourceId(((void *)(node->child)), id);
 #line 18
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->sibling, MenuWidget *);
-#else
-#line 19
-        node = node->sibling;
-#endif
+        node = ((MenuWidget *)(node->sibling));
 #line 20
     }
     return found;
@@ -49,36 +34,16 @@ struct Tree *Node_FindWidgetPredecessor(struct Tree *node, s32 id) {
 
     childId = id;
     while (node != 0 && found == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->next)!= 0 && GUEST_GET(node->next, struct WidgetPointHitView *)->id == (u16)id) {
-#else
-#line 34
-        if (node->next != 0 && node->next->id == (u16)id) {
-#endif
+        if (((uintptr_t)(node->next))!= 0 && ((struct WidgetPointHitView *)(node->next))->id == (u16)id) {
 #line 35
             found = node;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (found == 0 && GUEST_GET_WORD(node->child)!= 0) {
-#else
-#line 37
-        if (found == 0 && node->child != 0) {
-#endif
+        if (found == 0 && ((uintptr_t)(node->child))!= 0) {
 #line 38
-#if __SIZEOF_POINTER__ > 4
-            found = Node_FindWidgetPredecessor(GUEST_GET(node->child, struct Tree *), (u16)childId);
-#else
-#line 38
-            found = Node_FindWidgetPredecessor(node->child, (u16)childId);
-#endif
+            found = Node_FindWidgetPredecessor(((struct Tree *)(node->child)), (u16)childId);
 #line 39
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct Tree *);
-#else
-#line 40
-        node = node->next;
-#endif
+        node = ((struct Tree *)(node->next));
 #line 41
     }
     return found;
@@ -89,92 +54,37 @@ void Node_ReplaceWidgetLinks(NodeFrontendReplaceWidgetLinks *node, NodeFrontendR
     NodeFrontendReplaceWidgetLinks *nextSibling;
     NodeFrontendReplaceWidgetLinks *firstChild;
     if (node != NULL) {
-#if __SIZEOF_POINTER__ > 4
-        nextSibling = GUEST_GET(node->nextSibling, NodeFrontendReplaceWidgetLinks *);
-#else
-#line 50
-        nextSibling = node->nextSibling;
-#endif
+        nextSibling = ((NodeFrontendReplaceWidgetLinks *)(node->nextSibling));
 #line 51
         if (nextSibling != NULL) {
             Node_ReplaceWidgetLinks(nextSibling,parent,oldWidget,newWidget);
         }
-#if __SIZEOF_POINTER__ > 4
-        firstChild = GUEST_GET(node->firstChild, NodeFrontendReplaceWidgetLinks *);
-#else
-#line 54
-        firstChild = node->firstChild;
-#endif
+        firstChild = ((NodeFrontendReplaceWidgetLinks *)(node->firstChild));
 #line 55
         if (firstChild != NULL) {
             Node_ReplaceWidgetLinks(firstChild, node, oldWidget, newWidget);
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->parent, NodeFrontendReplaceWidgetLinks *)== oldWidget) {
-#else
-#line 58
-        if (node->parent == oldWidget) {
-#endif
+        if (((NodeFrontendReplaceWidgetLinks *)(node->parent))== oldWidget) {
 #line 59
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(node->parent, newWidget);
-#else
-#line 59
-            node->parent = newWidget;
-#endif
+            ((node->parent) = (newWidget));
 #line 60
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->nextSibling, NodeFrontendReplaceWidgetLinks *)== oldWidget) {
-#else
-#line 61
-        if (node->nextSibling == oldWidget) {
-#endif
+        if (((NodeFrontendReplaceWidgetLinks *)(node->nextSibling))== oldWidget) {
 #line 62
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(node->nextSibling, newWidget);
-#else
-#line 62
-            node->nextSibling = newWidget;
-#endif
+            ((node->nextSibling) = (newWidget));
 #line 63
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->firstChild, NodeFrontendReplaceWidgetLinks *)== oldWidget) {
-#else
-#line 64
-        if (node->firstChild == oldWidget) {
-#endif
+        if (((NodeFrontendReplaceWidgetLinks *)(node->firstChild))== oldWidget) {
 #line 65
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(node->firstChild, newWidget);
-#else
-#line 65
-            node->firstChild = newWidget;
-#endif
+            ((node->firstChild) = (newWidget));
 #line 66
         }
         if (node == oldWidget) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(newWidget->parent, GUEST_GET(node->parent, NodeFrontendReplaceWidgetLinks *));
-#else
-#line 68
-            newWidget->parent = (NodeFrontendReplaceWidgetLinks *) node->parent;
-#endif
+            ((newWidget->parent) = (((NodeFrontendReplaceWidgetLinks *)(node->parent))));
 #line 69
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(newWidget->nextSibling, GUEST_GET(node->nextSibling, NodeFrontendReplaceWidgetLinks *));
-#else
-#line 69
-            newWidget->nextSibling = (NodeFrontendReplaceWidgetLinks *) node->nextSibling;
-#endif
+            ((newWidget->nextSibling) = (((NodeFrontendReplaceWidgetLinks *)(node->nextSibling))));
 #line 70
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(newWidget->firstChild, GUEST_GET(node->firstChild, NodeFrontendReplaceWidgetLinks *));
-#else
-#line 70
-            newWidget->firstChild = (NodeFrontendReplaceWidgetLinks *) node->firstChild;
-#endif
+            ((newWidget->firstChild) = (((NodeFrontendReplaceWidgetLinks *)(node->firstChild))));
 #line 71
         }
     }

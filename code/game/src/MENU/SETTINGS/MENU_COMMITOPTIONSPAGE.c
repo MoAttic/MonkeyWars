@@ -12,13 +12,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsPage;
-#else
-#line 14
-extern GUEST_PTR_FIELD(void *) g_optionsPage;
-#define g_optionsPage STORAGE_VIEW(g_optionsPage, OptionsCommitContext *)
-#endif
+extern void *g_optionsPage;
 
 extern s32 SmpButton_GetListSelection(void *);
 
@@ -34,13 +28,7 @@ extern s32 SmpSlider_GetSliderItem(void *);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameOptionsScreenState;
-#else
-#line 30
-extern GUEST_PTR_FIELD(void *) g_gameOptionsScreenState;
-#define g_gameOptionsScreenState STORAGE_VIEW(g_gameOptionsScreenState, CompactOptionsCommitContext *)
-#endif
+extern void *g_gameOptionsScreenState;
 
 /* Refreshes the option block g_gameSettings from the menu g_optionsShortcutScreen points to: the bytes at 0x1B and 0x580
    from the selections SmpButton_GetListSelection reports for its items at 0x54 and 0x58, and the word at 0x10 from
@@ -52,76 +40,36 @@ extern GUEST_PTR_FIELD(void *) g_gameOptionsScreenState;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 42
-extern GUEST_PTR_FIELD(void *) g_optionsShortcutScreen;
-#define g_optionsShortcutScreen STORAGE_VIEW(g_optionsShortcutScreen, TabOptionsCommitContext *)
-#endif
+extern void *g_optionsShortcutScreen;
 
 void Menu_CommitOptionsPage(void) {
     Shared_Game *options;
     s32 value;
 
-#if __SIZEOF_POINTER__ > 4
 #if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, void *));
+    value = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)));
     options = &g_gameSettings;
     options->twoPlayerScreenPreference = value;
 #else
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, void *));
+    value = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->bloodModeList)));
     options = &g_gameSettings;
     options->bloodMode = value;
-    options->twoPlayerScreenPreference = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, void *));
-#endif
-#else
-#line 48
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(g_optionsPage->twoPlayerScreenList);
-    options = &g_gameSettings;
-    options->twoPlayerScreenPreference = value;
-#else
-    value = SmpButton_GetListSelection(g_optionsPage->bloodModeList);
-    options = &g_gameSettings;
-    options->bloodMode = value;
-    options->twoPlayerScreenPreference = SmpButton_GetListSelection(g_optionsPage->twoPlayerScreenList);
-#endif
+    options->twoPlayerScreenPreference = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)));
 #endif
 #line 58
-#if __SIZEOF_POINTER__ > 4
-    options->resolution = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, void *));
-#else
-#line 58
-    options->resolution = SmpButton_GetListSelection(g_optionsPage->resolutionList);
-#endif
+    options->resolution = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->resolutionList)));
 #line 59
-#if __SIZEOF_POINTER__ > 4
-    options->lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->gammaSlider, void *));
-#else
-#line 59
-    options->lightingGamma = SmpSlider_GetSliderItem(g_optionsPage->gammaSlider);
-#endif
+    options->lightingGamma = SmpSlider_GetSliderItem(((void *)(((OptionsCommitContext *)(g_optionsPage))->gammaSlider)));
 #line 60
 }
 
 void Menu_CommitCompactOptionsPage(void) {
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->gammaSlider, void *));
-#else
-#line 64
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(g_gameOptionsScreenState->gammaSlider);
-#endif
+    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(((void *)(((CompactOptionsCommitContext *)(g_gameOptionsScreenState))->gammaSlider)));
 #line 65
 }
 
 void Menu_CommitTabOptionsPage(void) {
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->gammaSlider, void *));
-#else
-#line 87
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(g_optionsShortcutScreen->gammaSlider);
-#endif
+    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(((void *)(((TabOptionsCommitContext *)(g_optionsShortcutScreen))->gammaSlider)));
 #line 88
 }
 

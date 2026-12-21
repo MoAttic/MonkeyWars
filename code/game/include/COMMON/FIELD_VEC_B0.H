@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_FIELD_VEC_B0_H
 #define COMMON_FIELD_VEC_B0_H
@@ -30,12 +30,7 @@ struct SourceBarrelUpdateActorController {
     char pad0[8];
     Triple position;
     char pad14[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kind;
-#else
-#line 31
-    s32 *kind;
-#endif
+    void *kind;
 #line 32
     char pad1c[0x50];
     f32 height;
@@ -52,12 +47,7 @@ struct BarrelAnchorActorView;
 struct s_CTargetInfo;
 struct s_CTargetInfo {
     s32 kind;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 47
-    struct BarrelAnchorActorView *target;
-#endif
+    void *target;
 #line 48
     f32 m_DeltaAngle;
     CVector3 m_vTargetPos;
@@ -94,19 +84,9 @@ struct ActorProfileImpulseFlagsView {
     char pad0[0x100];
     u32 profileFlags;
     char pad100[0x5D8 - 0x100 - sizeof(u32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr characterProfile;
-#else
-#line 83
-    char * characterProfile;
-#endif
+    void *characterProfile;
 #line 84
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x122C - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 84
-    char pad5D8[0x122C - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x122C - 0x5D8 - sizeof(void *)];
 #line 85
     u32 impulseFlags;
 };
@@ -186,19 +166,9 @@ typedef struct BarrelSequenceCursor BarrelSequenceCursor;
 
 struct BarrelSequenceCursor;
 struct BarrelSequenceCursor {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 163
     void *base;
-#endif
 #line 164
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cur;
-#else
-#line 164
-    u16 *cur;
-#endif
+    void *cur;
 #line 165
 };
 
@@ -231,36 +201,16 @@ struct Tracker {
     u8 pad35[2];
     s8 targetingDisabled;
     u8 pad38[0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr self;
-#else
-#line 196
-    struct BarrelAnchorActorView *self;
-#endif
+    void *self;
 #line 197
     CVector3 offset;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lockedTarget;
-#else
-#line 198
-    struct BarrelAnchorActorView *lockedTarget; /* 0x78 */
-#endif
+    void *lockedTarget;
 #line 199
     f32 targetTimer; /* 0x7C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr anchor;
-#else
-#line 200
-    struct BarrelAnchorActorView *anchor;
-#endif
+    void *anchor;
 #line 201
     u8 pad84[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 202
-    struct BarrelAnchorActorView *target;
-#endif
+    void *target;
 #line 203
     f32 angle;
     f32 height;
@@ -295,20 +245,10 @@ struct DestBarrelUpdateActorController {
     char pad64[0x69];
     u8 timer;
     char padce[0x2E];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr aux;
-#else
-#line 236
-    CompactOptionsPageView *aux;
-#endif
+    void *aux;
 #line 237
     char pad100[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 238
-    void (*callback)(SourceBarrelUpdateActorController *, struct DestBarrelUpdateActorController *);
-#endif
+    void *callback;
 #line 239
 };
 
@@ -323,11 +263,7 @@ typedef struct CAIMovementInfo CAIMovementInfo;
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_FIELD_VEC_B0_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_FIELD_VEC_B0_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

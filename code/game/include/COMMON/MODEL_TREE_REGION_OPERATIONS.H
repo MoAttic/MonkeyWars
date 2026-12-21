@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MODEL_TREE_REGION_OPERATIONS_H
 #define COMMON_MODEL_TREE_REGION_OPERATIONS_H
@@ -41,66 +41,25 @@ extern float g_lightVolumeUnitIntensity;
 
 union RegionVertexReference;
 union RegionVertexReference {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr v0;
-    N64cGuestPtr v1;
-#else
-#line 44
-    void * v0;
-    u16 * v1;
-#endif
+    void *v0;
+    void *v1;
 #line 46
 };
 
 struct RegionTriangleVertexView;
 struct RegionTriangleVertexView {
     char pad0[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr firstVertex;
-#else
-#line 49
-    char * firstVertex;
-#endif
+    void *firstVertex;
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(N64cGuestPtr))];
-#else
-#line 50
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(char*))];
-#endif
 #line 51
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondVertex;
-#else
-#line 51
-    char * secondVertex;
-#endif
+    void *secondVertex;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(N64cGuestPtr))];
-#else
-#line 52
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(char*))];
-#endif
 #line 53
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr thirdVertex;
-#else
-#line 53
-    char * thirdVertex;
-#endif
+    void *thirdVertex;
 #line 54
-#if __SIZEOF_POINTER__ > 4
-    char padC[GUEST_PAD(0x10 - 0xC - sizeof(N64cGuestPtr))];
-#else
-#line 54
-    char padC[GUEST_PAD(0x10 - 0xC - sizeof(char*))];
-#endif
 #line 55
     RegionVertexReference firstBranch;
-    char pad10[GUEST_PAD(0x14 - 0x10 - sizeof(RegionVertexReference))];
     RegionVertexReference secondBranch;
-    char pad14[GUEST_PAD(0x18 - 0x14 - sizeof(RegionVertexReference))];
     RegionVertexReference thirdBranch;
 };
 
@@ -130,23 +89,14 @@ struct ModelTreeNode {
     u16 modelId; /* 0x00 */
     u16 flags; /* 0x02 */
     u8 padding004[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr branches[3];
-#else
-#line 88
-    struct ModelTreeNode *branches[3]; /* 0x10 */
-#endif
+    void *branches[3];
 #line 89
 };
 
 extern f32 Region_SetMatchingVertexHeights(u16 *modelTree, f32 height, u16 nodeId);
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MODEL_TREE_REGION_OPERATIONS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MODEL_TREE_REGION_OPERATIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

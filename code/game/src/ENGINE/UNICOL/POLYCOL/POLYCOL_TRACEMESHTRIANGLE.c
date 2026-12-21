@@ -28,8 +28,8 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
     if (!model || index >= model->part_count)
         abort();
     const R_CaptureModelPart *part = &model->parts[index];
-    Ray180 *ray = GUEST_GET(context->ray, Ray180 *);
-    s16 *positions = GUEST_GET(context->vertices, s16 *) + 4;
+    Ray180 *ray = ((Ray180 *)(context->ray));
+    s16 *positions = ((s16 *)(context->vertices)) + 4;
     context->flags = *(const u32 *)part->material;
     const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
     for (u32 i = 0; i < part->index_count; i += 3) {
@@ -40,7 +40,7 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
             s16 *source = positions + 8 * model->vertices[v].record;
             CollisionVertex *vertex = triangle[corner];
             CVector3 point;
-            GUEST_SET(vertex->position, source);
+            ((vertex->position) = (source));
             point.x = source[0];
             point.y = source[1];
             point.z = source[2];
@@ -94,31 +94,16 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     /* Vertex storage starts at 0x18 in the shared collision query. */
     byteOffset=24;
     cursor=points;
-#if __SIZEOF_POINTER__ > 4
-    ray=GUEST_GET(mesh->ray, CapsuleSweep *);
-#else
-#line 118
-    ray=mesh->ray;
-#endif
+    ray=((CapsuleSweep *)(mesh->ray));
 #line 119
     polygon.vertexCount=3;
     do {
-#if __SIZEOF_POINTER__ > 4
-        s16 *position=GUEST_GET((*cursor)->position, s16 *);
-#else
-#line 121
-        s16 *position=(*cursor)->position;
-#endif
+        s16 *position=((s16 *)((*cursor)->position));
 #line 122
         vertex.x=(f32)position[0];
         vertex.y=(f32)position[1];
         vertex.z=(f32)position[2];
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_TransformPoint(&GUEST_GET(mesh->element, ElementE8 *)->transform,&vertex,(char *)base+byteOffset);
-#else
-#line 125
-        Graphu64_TransformPoint(&mesh->element->transform,&vertex,(char *)base+byteOffset);
-#endif
+        Graphu64_TransformPoint(&((ElementE8 *)(mesh->element))->transform,&vertex,(char *)base+byteOffset);
 #line 126
         byteOffset+=(s32)sizeof(polygon.vertices[0]);
         cursor++;
@@ -128,12 +113,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     Graphu64_SubtractVectors(&edgeB,&polygon.vertices[2],&polygon.vertices[1]);
     Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
     Graphu64_NormalizeVec3(&polygon.normal);
-#if __SIZEOF_POINTER__ > 4
-    surface=GUEST_GET(ray->surface, CCollisionInfo2_t *);
-#else
-#line 134
-    surface=ray->surface;
-#endif
+    surface=((CCollisionInfo2_t *)(ray->surface));
 #line 135
     polygon.input=mesh->element;
     polygon.index=-1;

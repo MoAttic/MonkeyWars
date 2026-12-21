@@ -48,12 +48,11 @@ typedef struct AttackTriggerPlayer AttackTriggerPlayer;
 typedef struct AttackTriggerActor AttackTriggerActor;
 typedef struct AttackTriggerControl AttackTriggerControl;
 typedef struct AttackTriggerAction AttackTriggerAction;
-#if __SIZEOF_POINTER__ > 4
 struct AttackTriggerPlayer {
     char pad0[0x5D4];
     s32 playerIndex;
     char pad5D4[0x5DC - 0x5D4 - sizeof(s32)];
-    N64cGuestPtr camera;
+    void *camera;
     char pad5DC[0x62E - 0x5DC - 4];
     s16 weaponMode;
     char pad62E[0x6AC - 0x62E - sizeof(s16)];
@@ -63,43 +62,14 @@ struct AttackTriggerPlayer {
     char pad11D8[0x1450 - 0x11D8 - sizeof(f32)];
     s32 computerControlled;
     char pad1450[0x1454 - 0x1450 - sizeof(s32)];
-    N64cGuestPtr control;
+    void *control;
 };
-#else
-#line 49
-struct AttackTriggerPlayer {
-    char pad0[0x5D4];
-    s32 playerIndex;
-    char pad5D4[0x5DC - 0x5D4 - sizeof(s32)];
-    void* camera;
-    char pad5DC[0x62E - 0x5DC - sizeof(void*)];
-    s16 weaponMode;
-    char pad62E[0x6AC - 0x62E - sizeof(s16)];
-    s32 inputFlags;
-    char pad6AC[0x11D8 - 0x6AC - sizeof(s32)];
-    f32 cooldown;
-    char pad11D8[0x1450 - 0x11D8 - sizeof(f32)];
-    s32 computerControlled;
-    char pad1450[0x1454 - 0x1450 - sizeof(s32)];
-    char* control;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct AttackTriggerActor {
     char pad0[0x100];
     s32 flags;
     char pad100[0x1D8 - 0x100 - sizeof(s32)];
-    N64cGuestPtr player;
+    void *player;
 };
-#else
-#line 65
-struct AttackTriggerActor {
-    char pad0[0x100];
-    s32 flags;
-    char pad100[0x1D8 - 0x100 - sizeof(s32)];
-    char* player;
-};
-#endif
 struct AttackTriggerControl {
     char pad0[0x23C];
     s32 fireRequested;
@@ -127,18 +97,8 @@ static inline s32 can_fire(char *player) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((AttackTriggerPlayer *)(player))->playerIndex], ((AttackTriggerPlayer *)(player))->weaponMode);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(((AttackTriggerPlayer *)(player))->camera, void *) != 0) {
-#else
-#line 98
-        if (((AttackTriggerPlayer *)(player))->camera != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, GUEST_GET(((AttackTriggerPlayer *)(player))->camera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *),
-#else
-#line 99
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((AttackTriggerPlayer *)(player))->camera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *),
-#endif
+        if (((void *)(((AttackTriggerPlayer *)(player))->camera)) != 0) {
+            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(((AttackTriggerPlayer *)(player))->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
                           Player_GetPlayerIndex(&g_playerViewRenderContext, player), g_alternateFireMessageDuration);
         }
     }
@@ -150,22 +110,12 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     s32 trigger;
     char *control;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(((AttackTriggerActor *)(actor))->player, char *);
-#else
-#line 111
-    player = ((AttackTriggerActor *)(actor))->player;
-#endif
+    player = ((char *)(((AttackTriggerActor *)(actor))->player));
     if (((AttackTriggerPlayer *)(player))->cooldown > g_weaponTriggerCooldownLimit) {
         return 0;
     }
     if ((((AttackTriggerActor *)(actor))->flags & 0x300000) && ((AttackTriggerPlayer *)(player))->computerControlled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        control = GUEST_GET(((AttackTriggerPlayer *)(player))->control, char *);
-#else
-#line 116
-        control = ((AttackTriggerPlayer *)(player))->control;
-#endif
+        control = ((char *)(((AttackTriggerPlayer *)(player))->control));
         trigger = ((AttackTriggerControl *)(control))->fireRequested;
         ((AttackTriggerControl *)(control))->fireRequested = 0;
     } else {
@@ -202,19 +152,9 @@ static inline s32 can_toggle_mode(Player *player) {
     allowed = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot], player->selectedAction);
     if (allowed == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->camera)) {
-#else
-#line 152
-        if (player->camera) {
-#endif
+        if (((uintptr_t)(player->camera))) {
 #line 153
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, GUEST_GET(player->camera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *),
-#else
-#line 153
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, player->camera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
 #line 154
                                              Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
         }
@@ -222,19 +162,9 @@ static inline s32 can_toggle_mode(Player *player) {
     return allowed;
 }
 void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
-#if __SIZEOF_POINTER__ > 4
-    Player *player = (Player *)GUEST_GET(((AttackTriggerActor *)actor)->player, char *);
-#else
-#line 160
-    Player *player = (Player *)((AttackTriggerActor *)actor)->player;
-#endif
+    Player *player = (Player *)((char *)(((AttackTriggerActor *)actor)->player));
     s32 action = g_weaponActionRecords[player->pose * 12];
-#if __SIZEOF_POINTER__ > 4
-    AlternateModeInfo *info = (AlternateModeInfo *)GUEST_GET(g_weaponInfoByType[player->selectedAction], void *);
-#else
-#line 162
-    AlternateModeInfo *info = (AlternateModeInfo *)g_weaponInfoByType[player->selectedAction];
-#endif
+    AlternateModeInfo *info = (AlternateModeInfo *)((void *)(g_weaponInfoByType[player->selectedAction]));
     if (!Player_HasAmmoForMode(player, player->selectedAction)) {
         if (((AttackTriggerAction *)attack)->fireMode != 2) {
             player->weapon = Weaponai_FindNextUsableWeapon(player);
@@ -252,21 +182,11 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
             ((AttackTriggerAction *)attack)->fireMode = 2;
             if (!Player_HasAmmoForMode(player, player->selectedAction)) {
                 SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(player->camera)) {
-#else
-#line 180
-                if (player->camera) {
-#endif
+                if (((uintptr_t)(player->camera))) {
 #line 181
-#if __SIZEOF_POINTER__ > 4
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, GUEST_GET(player->camera, void *),
-#else
-#line 181
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, player->camera,
-#endif
+                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)),
 #line 182
-                                                     GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.game.language), void *),
+                                                     ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.game.language))),
                                                      Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
                 }
                 ((AttackTriggerAction *)attack)->fireMode = 1;
@@ -298,7 +218,7 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
 
 extern s16 g_weaponActionRecords[];
 extern s16 Weaponai_FindNextUsableWeapon(void *player);
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, s32 emitterKey, s32 ownerId);
+extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, void *trackedPosition, s32 ownerId);
 
 
 
@@ -345,17 +265,17 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
             case 0:
                 SoundElement_PlaySoundAtPosition(6305,
                               ((Shared_ActorView *)actor)->position.vector,
-                              (s32)&((Player *)actor)->pos, -1);
+                              &((Player *)actor)->pos, -1);
                 break;
             case 1:
                 SoundElement_PlaySoundAtPosition(6505,
                               ((Shared_ActorView *)actor)->position.vector,
-                              (s32)&((Player *)actor)->pos, -1);
+                              &((Player *)actor)->pos, -1);
                 break;
             case 2:
                 SoundElement_PlaySoundAtPosition(6405,
                               ((Shared_ActorView *)actor)->position.vector,
-                              (s32)&((Player *)actor)->pos, -1);
+                              &((Player *)actor)->pos, -1);
                 break;
             }
         }
@@ -366,10 +286,6 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
     }
 }
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPON_UPDATEALTERNATEFIRE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPON_UPDATEALTERNATEFIRE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

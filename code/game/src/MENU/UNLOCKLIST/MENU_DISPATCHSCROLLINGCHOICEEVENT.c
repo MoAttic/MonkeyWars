@@ -22,34 +22,19 @@ s32 Menu_DispatchScrollingChoiceEvent(void *eventObject, s32 eventId, s32 eventP
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_scrollingChoiceEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 25
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 26
         do {
             if (row->event == eventId) {
                 actor = eventObject;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#else
-#line 31
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventObject, eventId, eventPayload, eventValue, eventExtra);
 #line 32
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 35
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 36
     }
     return 0;

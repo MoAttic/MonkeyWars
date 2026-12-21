@@ -1,3 +1,4 @@
+#include "COMMON/SHAREDPLAYER.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/FRUSTUM.H"
@@ -33,36 +34,16 @@ static inline struct Tree *findPredecessor(struct Tree *node, s32 id) {
 
     childId = id;
     while (node != 0 && found == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->next)!= 0 && GUEST_GET(node->next, struct WidgetPointHitView *)->id == (u16)id) {
-#else
-#line 34
-        if (node->next != 0 && node->next->id == (u16)id) {
-#endif
+        if (((uintptr_t)(node->next))!= 0 && ((struct WidgetPointHitView *)(node->next))->id == (u16)id) {
 #line 35
             found = node;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (found == 0 && GUEST_GET_WORD(node->child)!= 0) {
-#else
-#line 37
-        if (found == 0 && node->child != 0) {
-#endif
+        if (found == 0 && ((uintptr_t)(node->child))!= 0) {
 #line 38
-#if __SIZEOF_POINTER__ > 4
-            found = Node_FindWidgetPredecessor(GUEST_GET(node->child, struct Tree *), (u16)childId);
-#else
-#line 38
-            found = Node_FindWidgetPredecessor(node->child, (u16)childId);
-#endif
+            found = Node_FindWidgetPredecessor(((struct Tree *)(node->child)), (u16)childId);
 #line 39
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct Tree *);
-#else
-#line 40
-        node = node->next;
-#endif
+        node = ((struct Tree *)(node->next));
 #line 41
     }
     return found;
@@ -166,7 +147,6 @@ extern unsigned char g_frontendResourceTextureCount[];
 
 extern void Node_AcquireArchiveEntry(s32 index);
 
-#if __SIZEOF_POINTER__ > 4
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 
@@ -177,127 +157,50 @@ extern int pack_ui_language(u32 language, const char **text, s32 *textLen, s32 *
 extern int pack_ui_font_glyphs(u32 font, u8 *glyphs);
 extern const u8 *pack_ui_font_clut(u32 font, s32 *stride, s32 *count);
 extern int pack_ui_screen_extent(u32 screen, s32 *offset, s32 *size);
-extern int pack_ui_emit_screen(u32 screen, void *dst, u32 bytes, u32 guestBase,
-                               u32 (*resolve)(void *context, u32 screen, u32 offset), void *context);
+#include "../../../../assets/ui_archive.h"
+#include "COMMON/INTEGERSTATE530.H"
 
-/* A type 8 widget's reference to a byte of another screen's page: the guest address of that byte, acquiring the
-   screen first when it is not loaded, or 0. The decoder has checked the screen and offset against the screen table. */
-static u32 Node_ResolveScreenReference(void *context, u32 index, u32 offset) {
-    void *data;
-    u32 guest;
-    (void)context;
-    if ((s32)index >= g_frontendResourceState.NScreens) return 0;
-    if (GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[index].size <= (s32)offset) return 0;
-    data = Node_GetScreenData(index);
+_Static_assert(offsetof(Element, words) == UI_WIDGET_HEADER_BYTES, "widget payload");
+_Static_assert(offsetof(Element, words) == offsetof(WidgetLayout, colors), "gradient payload");
+_Static_assert(offsetof(Element, words) == offsetof(WidgetFrontendDrawImageWidget, image), "image payload");
+_Static_assert(offsetof(Element, links) == offsetof(struct Widget, links), "widget links");
+
+static Element *Node_ResolveScreenReference(u32 index, u32 offset) {
+    const Pack_UiScreen *page = pack_ui_screen_descriptor(index);
+    if (!page) return NULL;
+    Element *data = Node_GetScreenData(index);
     if (!data) {
         Node_AcquireArchiveEntry(index);
         data = Node_GetScreenData(index);
-        if (!data) return 0;
-        GUEST_GET(g_frontendResourceScreenFlags, u16 *)[index] |= 1;
+        if (!data) return NULL;
+        ((u16 *)g_frontendResourceState.ScreenFlags)[index] |= 1;
     }
-    return n64c_host_to_guest(data, offset + 1, &guest) ? guest + offset : 0;
+    for (u32 i = 0; i < page->widgetCount; ++i)
+        if (page->widgets[i].offset == offset) return &data[i];
+    return NULL;
 }
-#else
-#line 132
-static inline void Node_ResolveWidgetResourceReference(UiWidget *widget) {
-    UiWidget *w;
-    u32 index;
-    s32 offset;
-    s32 data;
-
-    w = widget;
-    index = (u32)(w->words[0] & 0xFFFF0000) >> 16;
-    offset = w->words[0] & 0xFFFF;
-    if (index != 0 || offset != 0) {
-        data = GUEST_WORD(int, Node_GetScreenData(index));
-        if (data == 0) {
-            Node_AcquireArchiveEntry(index);
-            data = GUEST_WORD(int, Node_GetScreenData(index));
-            g_frontendResourceScreenFlags[index] |= 1;
-        }
-        w->words[0] = data + offset;
-    }
-    index = (u32)(w->words[1] & 0xFFFF0000) >> 16;
-    offset = w->words[1] & 0xFFFF;
-    if (index != 0 || offset != 0) {
-        data = GUEST_WORD(int, Node_GetScreenData(index));
-        if (data == 0) {
-            Node_AcquireArchiveEntry(index);
-            data = GUEST_WORD(int, Node_GetScreenData(index));
-            g_frontendResourceScreenFlags[index] |= 1;
-        }
-        w->words[1] = data + offset;
-    }
-    index = (u32)(w->words[2] & 0xFFFF0000) >> 16;
-    offset = w->words[2] & 0xFFFF;
-    if (index != 0 || offset != 0) {
-        data = GUEST_WORD(int, Node_GetScreenData(index));
-        if (data == 0) {
-            Node_AcquireArchiveEntry(index);
-            data = GUEST_WORD(int, Node_GetScreenData(index));
-            g_frontendResourceScreenFlags[index] |= 1;
-        }
-        w->words[2] = data + offset;
-    }
-}
-#endif
 #line 173
 
 void Node_WrapNodeInParent(struct Tree *node, struct Tree *added) {
     struct Tree *parent;
     NODE_WRAP_PREPARE(node, added)
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(added->child, node);
-#else
-#line 177
-    added->child = node;
-#endif
+    ((added->child) = (node));
 #line 178
     added->parent = node->parent;
     added->next = node->next;
-#if __SIZEOF_POINTER__ > 4
-    parent = GUEST_GET(node->parent, struct Tree *);
-#else
-#line 180
-    parent = node->parent;
-#endif
+    parent = ((struct Tree *)(node->parent));
 #line 181
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(parent->child, struct Tree *)== node) {
-#else
-#line 181
-    if (parent->child == node) {
-#endif
+    if (((struct Tree *)(parent->child))== node) {
 #line 182
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(parent->child, added);
-#else
-#line 182
-        parent->child = added;
-#endif
+        ((parent->child) = (added));
 #line 183
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(findPredecessor(parent, (u16)node->id)->next, added);
-#else
-#line 184
-        findPredecessor(parent, (u16)node->id)->next = added;
-#endif
+        ((findPredecessor(parent, (u16)node->id)->next) = (added));
 #line 185
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(node->next, 0);
-#else
-#line 186
-    node->next = 0;
-#endif
+    ((node->next) = (void *)(0));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(node->parent, added);
-#else
-#line 187
-    node->parent = added;
-#endif
+    ((node->parent) = (added));
 #line 188
     node->reservedHalfwordFirst = 0;
     node->reservedHalfwordSecond = 0;
@@ -307,118 +210,16 @@ void Node_WrapNodeInParent(struct Tree *node, struct Tree *added) {
 
 
 
-void Node_ReplaceNodeRefs(WidgetReferenceNodeView *node, void *from, void *to) {
-    if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->left)!= 0) {
-#else
-#line 198
-        if (node->left != 0) {
-#endif
-#line 199
-#if __SIZEOF_POINTER__ > 4
-            Node_ReplaceNodeRefs(GUEST_GET(node->left, WidgetReferenceNodeView *), from, to);
-#else
-#line 199
-            Node_ReplaceNodeRefs(node->left, from, to);
-#endif
-#line 200
-        }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->right)!= 0) {
-#else
-#line 201
-        if (node->right != 0) {
-#endif
-#line 202
-#if __SIZEOF_POINTER__ > 4
-            Node_ReplaceNodeRefs(GUEST_GET(node->right, WidgetReferenceNodeView *), from, to);
-#else
-#line 202
-            Node_ReplaceNodeRefs(node->right, from, to);
-#endif
-#line 203
-        }
-        if (node->flags & 0x10) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(node->ref30, void *)== from) {
-#else
-#line 205
-            if (node->ref30 == from) {
-#endif
-#line 206
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->ref30, to);
-#else
-#line 206
-                node->ref30 = to;
-#endif
-#line 207
-            }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(node->ref34, void *)== from) {
-#else
-#line 208
-            if (node->ref34 == from) {
-#endif
-#line 209
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->ref34, to);
-#else
-#line 209
-                node->ref34 = to;
-#endif
-#line 210
-            }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(node->ref38, void *)== from) {
-#else
-#line 211
-            if (node->ref38 == from) {
-#endif
-#line 212
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->ref38, to);
-#else
-#line 212
-                node->ref38 = to;
-#endif
-#line 213
-            }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(node->ref2C, void *)== from) {
-#else
-#line 214
-            if (node->ref2C == from) {
-#endif
-#line 215
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->ref2C, to);
-#else
-#line 215
-                node->ref2C = to;
-#endif
-#line 216
-            }
-        }
-        if (node->kind == 2) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(node->ref44, void *)== from) {
-#else
-#line 219
-            if (node->ref44 == from) {
-#endif
-#line 220
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->ref44, to);
-#else
-#line 220
-                node->ref44 = to;
-#endif
-#line 221
-            }
-        }
-    }
+void Node_ReplaceNodeRefs(WidgetReferenceNodeView *root, void *from, void *to) {
+    Element *node = (Element *)root;
+    int i;
+    if (!node) return;
+    Node_ReplaceNodeRefs(node->left, from, to);
+    Node_ReplaceNodeRefs(node->right, from, to);
+    if (node->flags & 0x10)
+        for (i = 0; i < 4; ++i)
+            if (node->links[i] == from) node->links[i] = to;
+    if (node->kind == 2 && node->defaultFocus == from) node->defaultFocus = to;
 }
 
 /* Swaps two widgets within the widget tree: after walking up from the first widget to the root
@@ -437,38 +238,18 @@ void Node_SwapWidgetTreePositions(WidgetTreePositionView *a, WidgetTreePositionV
     cursorA = a;
 root:
     if (cursorA->type != 2) {
-#if __SIZEOF_POINTER__ > 4
-        cursorA = GUEST_GET(cursorA->parent, WidgetTreePositionView *);
-#else
-#line 242
-        cursorA = cursorA->parent;
-#endif
+        cursorA = ((WidgetTreePositionView *)(cursorA->parent));
 #line 243
         goto root;
     }
-#if __SIZEOF_POINTER__ > 4
-    cursorA = GUEST_GET(a->parent, WidgetTreePositionView *);
-#else
-#line 245
-    cursorA = a->parent;
-#endif
+    cursorA = ((WidgetTreePositionView *)(a->parent));
 #line 246
-#if __SIZEOF_POINTER__ > 4
-    w = GUEST_GET(cursorA->child, WidgetTreePositionView *);
-#else
-#line 246
-    w = cursorA->child;
-#endif
+    w = ((WidgetTreePositionView *)(cursorA->child));
 #line 247
     cursorA = 0;
     goto testA;
 nextA:
-#if __SIZEOF_POINTER__ > 4
-    w = GUEST_GET(cursorA->next, WidgetTreePositionView *);
-#else
-#line 250
-    w = cursorA->next;
-#endif
+    w = ((WidgetTreePositionView *)(cursorA->next));
 #line 251
 testA:
     if (w != a) {
@@ -477,29 +258,14 @@ testA:
             goto nextA;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    cursorB = GUEST_GET(b->parent, WidgetTreePositionView *);
-#else
-#line 258
-    cursorB = b->parent;
-#endif
+    cursorB = ((WidgetTreePositionView *)(b->parent));
 #line 259
-#if __SIZEOF_POINTER__ > 4
-    w = GUEST_GET(cursorB->child, WidgetTreePositionView *);
-#else
-#line 259
-    w = cursorB->child;
-#endif
+    w = ((WidgetTreePositionView *)(cursorB->child));
 #line 260
     cursorB = 0;
     goto testB;
 nextB:
-#if __SIZEOF_POINTER__ > 4
-    w = GUEST_GET(cursorB->next, WidgetTreePositionView *);
-#else
-#line 263
-    w = cursorB->next;
-#endif
+    w = ((WidgetTreePositionView *)(cursorB->next));
 #line 264
 testB:
     if (w != b) {
@@ -509,37 +275,17 @@ testB:
         }
     }
     if (cursorA != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(cursorA->next, b);
-#else
-#line 272
-        cursorA->next = b;
-#endif
+        ((cursorA->next) = (b));
 #line 273
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(a->parent, struct WidgetTreePositionView *)->child, b);
-#else
-#line 274
-        a->parent->child = b;
-#endif
+        ((((struct WidgetTreePositionView *)(a->parent))->child) = (b));
 #line 275
     }
     if (cursorB != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(cursorB->next, a);
-#else
-#line 277
-        cursorB->next = a;
-#endif
+        ((cursorB->next) = (a));
 #line 278
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(b->parent, struct WidgetTreePositionView *)->child, a);
-#else
-#line 279
-        b->parent->child = a;
-#endif
+        ((((struct WidgetTreePositionView *)(b->parent))->child) = (a));
 #line 280
     }
     saved = *a;
@@ -600,28 +346,13 @@ void Node_DrawButtonImage(ButtonWidget *widget, Triple at, Style style) {
 
     if (Widget_ComputeWidgetBounds((struct CacheResourceBlockView *)&box0, (struct CacheResourceBlockView *)&box1, (WidgetLayout *)widget, (sm_dldc *)&at) != 0) {
         if (at.z & 0x100) {
-#if __SIZEOF_POINTER__ > 4
-            image = GUEST_GET(widget->pressed, struct Pair14 *);
-#else
-#line 339
-            image = widget->pressed;
-#endif
+            image = ((struct Pair14 *)(widget->pressed));
 #line 340
         } else if (at.z & 0x40) {
-#if __SIZEOF_POINTER__ > 4
-            image = GUEST_GET(widget->highlighted, struct Pair14 *);
-#else
-#line 341
-            image = widget->highlighted;
-#endif
+            image = ((struct Pair14 *)(widget->highlighted));
 #line 342
         } else {
-#if __SIZEOF_POINTER__ > 4
-            image = GUEST_GET(widget->normal, struct Pair14 *);
-#else
-#line 343
-            image = widget->normal;
-#endif
+            image = ((struct Pair14 *)(widget->normal));
 #line 344
         }
         if (image != 0) {
@@ -639,48 +370,33 @@ void Node_DrawButtonImage(ButtonWidget *widget, Triple at, Style style) {
 }
 
 void Node_DrawClippedChildren(WidgetLayout *widget, Args args) {
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
-    QuadENGDrawNumericWidgetChildren first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
+    struct CacheResourceBlockView first;
     s32 changed;
-#if __SIZEOF_POINTER__ > 4
     UiWidget *window = (UiWidget *)widget;
-#else
-#line 359
-    UiWidget *window = widget;
-#endif
 #line 360
 
     changed = 0;
     g_frontendRenderStateInitialized = 0;
     if (Widget_ComputeWidgetBounds((struct CacheResourceBlockView *)&first, (struct CacheResourceBlockView *)&basis, widget, (sm_dldc *)&args) != 0) {
         if ((window->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
-#if __SIZEOF_POINTER__ > 4
             if (Node_ClampRectToClip((struct CacheResourceBlockView *)&transformed,
                                      (struct CacheResourceBlockView *)&basis) == 0) {
-#else
-#line 367
-            if (Node_ClampRectToClip(&transformed, &basis) == 0) {
-#endif
 #line 368
                 return;
             }
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(n64c_guest_to_host(window->children, UI_WIDGET_HEADER_BYTES), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 374
         Widget_DrawVisibleSiblings(window->children, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
 #line 375
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }
@@ -763,124 +479,81 @@ void Node_ReleaseActiveChunkImages(void) {
     ArchiveOwnedImageSlot *slot;
 
     for (e = 0; e < g_frontendResourceFontCount.count; e++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].refCount != 0 && GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].active != 0) {
-#else
-#line 459
-        if (g_frontendResourceFontCount.entries[e].refCount != 0 && g_frontendResourceFontCount.entries[e].active != 0) {
-#endif
+        if (((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].refCount != 0 && ((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].active != 0) {
 #line 460
-#if __SIZEOF_POINTER__ > 4
-            for (n = 0; n < GUEST_GET(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].def, FontGlyphCountView *)->glyphCount; n++) {
-#else
-#line 460
-            for (n = 0; n < g_frontendResourceFontCount.entries[e].def->glyphCount; n++) {
-#endif
+            for (n = 0; n < ((FontGlyphCountView *)(((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].def))->glyphCount; n++) {
 #line 461
-#if __SIZEOF_POINTER__ > 4
-                slot = GUEST_GET(GUEST_GET(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].pages, N64cGuestPtr *)[n], ArchiveOwnedImageSlot *);
-#else
-#line 461
-                slot = g_frontendResourceFontCount.entries[e].pages[n];
-#endif
+                slot = ((ArchiveOwnedImageSlot *)(((void **)(((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].pages))[n]));
 #line 462
                 for (i = 0; i < 96; i++) {
                     if (slot[i].flags & 1) {
                         Image_ReleaseImage((struct OwnedImage *)slot[i].data);
                         slot[i].flags = 0;
                         slot[i].owner = 0;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].refCount--;
-#else
-#line 467
-                        g_frontendResourceFontCount.entries[e].refCount--;
-#endif
+                        ((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].refCount--;
 #line 468
                     }
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].refCount == 0) {
-#else
-#line 471
-            if (g_frontendResourceFontCount.entries[e].refCount == 0) {
-#endif
+            if (((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].refCount == 0) {
 #line 472
                 Node_ReleaseChunkImages(e);
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveOwnedImageEntry *)[e].active = 0;
-#else
-#line 473
-                g_frontendResourceFontCount.entries[e].active = 0;
-#endif
+                ((struct ArchiveOwnedImageEntry *)(g_frontendResourceFontCount.entries))[e].active = 0;
 #line 474
             }
         }
     }
 }
 
-#if __SIZEOF_POINTER__ > 4
-/* Builds screen index's widget page in data (bytes long, the screen's size) from the native descriptors: the
- * records as the archive holds them in the guest word layout, every link a guest address inside the page, the
- * loader's fixes applied, type 8 references resolved through Node_ResolveScreenReference. The descriptor is the
- * pristine tree, so a page is rebuilt from it whenever a menu needs it fresh. */
-void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes) {
-    u32 base;
-    if (index < 0 || bytes < UI_WIDGET_HEADER_BYTES || !n64c_host_to_guest(data, bytes, &base)) return;
-    pack_ui_emit_screen((u32)index, data, (u32)bytes, base, Node_ResolveScreenReference, 0);
+/* The immutable archive owns widget descriptors. Each live screen owns a writable
+ * array with links into that array or another acquired screen. */
+static Element *screenElement(Element *data, const Pack_UiScreen *page, const Pack_UiWidget *widget) {
+    return widget ? &data[widget - page->widgets] : NULL;
 }
-#else
-#line 479
-void Node_RelocateWidgetTree(UiWidget *widget, s32 base, s32 old) {
-    for (; widget != 0; widget = widget->next) {
-        if (widget->flags & 0x10) {
-            if (widget->words[0] != 0) {
-                widget->words[0] = widget->words[0] + base - old;
-            }
-            if (widget->words[1] != 0) {
-                widget->words[1] = widget->words[1] + base - old;
-            }
-            if (widget->words[2] != 0) {
-                widget->words[2] = widget->words[2] + base - old;
-            }
-            if (widget->words[3] != 0) {
-                widget->words[3] = widget->words[3] + base - old;
-            }
-        }
-        switch (widget->type) {
-            case 3:
-                if (widget->words[0] < 0 || g_frontendResourceTextureCount - 1 < widget->words[0]) {
-                    widget->words[0] = 0;
-                }
-                break;
-            case 2:
-                if (widget->extra != 0) {
-                    widget->extra = widget->extra + base - old;
-                }
-                widget->flags |= 0x800;
-                break;
-            case 4:
-                widget->words[3] = 0;
-                break;
-            case 8:
-                Node_ResolveWidgetResourceReference(widget);
-                break;
-        }
-        if ((widget->name != 0 && (widget->next != 0 || widget->children != 0)) || widget->type != 2) {
-            widget->name = widget->name + base - old;
+
+void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes) {
+    const Pack_UiScreen *page = pack_ui_screen_descriptor(index);
+    Element *elements = data;
+    if (!page || !elements || page->widgetCount * sizeof(Element) != (size_t)bytes) __builtin_trap();
+    __builtin_memset(data, 0, bytes);
+    for (u32 i = 0; i < page->widgetCount; ++i) {
+        const Pack_UiWidget *src = &page->widgets[i];
+        Element *dst = &elements[i];
+        dst->parent = screenElement(elements, page, src->parent);
+        if (!dst->parent && src->type != 2 && page->offset == pack_ui_screen_descriptor(0)->offset)
+            dst->parent = data;
+        dst->left = screenElement(elements, page, src->next);
+        dst->right = screenElement(elements, page, src->child);
+        dst->id = src->id;
+        dst->kind = src->type;
+        dst->alpha = src->alpha;
+        dst->alpha2 = src->alpha2;
+        dst->flags = src->flags | (src->type == 2 ? 0x800 : 0);
+        __builtin_memcpy(dst->rect, src->rect, sizeof(dst->rect));
+        dst->scaleX = src->scaleX;
+        dst->scaleY = src->scaleY;
+        dst->scaled = src->word28;
+        if (src->type == 4) {
+            u16 glyph = ((u16)src->tailRaw[6] << 8) | src->tailRaw[7];
+            __builtin_memcpy(dst->words, src->tailRaw, 6);
+            __builtin_memcpy((u8 *)dst->words + 6, &glyph, sizeof(glyph));
+            dst->words[2] = src->tail[2];
         } else {
-            widget->name = 0;
+            __builtin_memcpy(dst->words, src->tail, src->tailWords * sizeof(u32));
         }
-        if (widget->children != 0) {
-            widget->children = (UiWidget *)((s32)widget->children + base - old);
-            Node_RelocateWidgetTree(widget->children, base, old);
+        if (src->flags & PACK_UI_WIDGET_FLAG_LINKS) {
+            for (int k = 0; k < 4; ++k) dst->links[k] = screenElement(elements, page, src->link[k]);
         }
-        if (widget->next != 0) {
-            widget->next = (UiWidget *)((s32)widget->next + base - old);
+        if (src->tailWords > 4) dst->linked_id = src->tail[4];
+        if (src->type == 2) dst->defaultFocus = screenElement(elements, page, src->extra);
+        if (src->type == 8) {
+            for (int k = 0; k < 3; ++k) {
+                u32 screen = src->ref[k].screen, offset = src->ref[k].offset;
+                dst->links[k] = screen || offset ? Node_ResolveScreenReference(screen, offset) : NULL;
+            }
         }
     }
 }
-#endif
 #line 528
 
 #include "FRONTEND/ARCHIVEDATA.H"
@@ -940,7 +613,6 @@ void Node_LoadLanguageStrings(s32 languageIndex) {
     u8 *character;
 
     closeArchive = 0;
-#if __SIZEOF_POINTER__ > 4
     {
         /* The language's string count and section length come from the decoded descriptor, not a guest table. */
         const char *languageText;
@@ -948,131 +620,51 @@ void Node_LoadLanguageStrings(s32 languageIndex) {
         if (!pack_ui_language(languageIndex, &languageText, &languageLen, &stringCount)) return;
         bufferSize = languageLen;
     }
-#else
-#line 586
-    stringCount = g_frontendResourceState.LangTable[languageIndex].count;
-#endif
 #line 587
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_frontendResourceState.StringBuffer)!= 0) {
-#else
-#line 587
-    if (g_frontendResourceState.StringBuffer != 0) {
-#endif
+    if (((uintptr_t)(g_frontendResourceState.StringBuffer))!= 0) {
 #line 588
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(g_frontendResourceState.StringBuffer, void *));
-#else
-#line 588
-        Cache_FreeMemory(g_frontendResourceState.StringBuffer);
-#endif
+        Cache_FreeMemory(((void *)(g_frontendResourceState.StringBuffer)));
 #line 589
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_frontendResourceState.StringBuffer, 0);
-#else
-#line 590
-    g_frontendResourceState.StringBuffer = 0;
-#endif
+    ((g_frontendResourceState.StringBuffer) = (void *)(0));
 #line 591
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_frontendResourceState.StringTable)!= 0) {
-#else
-#line 591
-    if (g_frontendResourceState.StringTable != 0) {
-#endif
+    if (((uintptr_t)(g_frontendResourceState.StringTable))!= 0) {
 #line 592
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(g_frontendResourceState.StringTable, void *));
-#else
-#line 592
-        Cache_FreeMemory(g_frontendResourceState.StringTable);
-#endif
+        Cache_FreeMemory(((void *)(g_frontendResourceState.StringTable)));
 #line 593
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_frontendResourceState.StringTable, 0);
-#else
-#line 594
-    g_frontendResourceState.StringTable = 0;
-#endif
+    ((g_frontendResourceState.StringTable) = (void *)(0));
 #line 595
-#if __SIZEOF_POINTER__ <= 4
-    if (languageIndex < g_frontendResourceState.NLanguages - 1) {
-#line 596
-        bufferSize = g_frontendResourceState.LangTable[languageIndex + 1].start - g_frontendResourceState.LangTable[languageIndex].start;
-#line 597
-    } else {
-#line 598
-        bufferSize = g_frontendResourceState.Header.StringTableLen - g_frontendResourceState.LangTable[languageIndex].start;
-#line 599
-    }
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_frontendResourceState.StringBuffer, Cache_AllocateMemory(bufferSize));
-#else
-#line 600
-    g_frontendResourceState.StringBuffer = Cache_AllocateMemory(bufferSize);
-#endif
+    ((g_frontendResourceState.StringBuffer) = (Cache_AllocateMemory(bufferSize)));
 #line 601
-#if __SIZEOF_POINTER__ > 4
     /* The strings come from the decoded descriptor: its section was checked to end at a NUL at open. */
     {
         const char *text;
         s32 textLen, count;
-        if (!GUEST_GET_WORD(g_frontendResourceState.StringBuffer) ||
+        if (!((uintptr_t)(g_frontendResourceState.StringBuffer)) ||
             !pack_ui_language(languageIndex, &text, &textLen, &count) || textLen != bufferSize || count != stringCount) {
             return; /* the descriptor is fixed after open, so this only fails when the allocation does */
         }
-        XPlus_CopyBytes(GUEST_GET(g_frontendResourceState.StringBuffer, void *), text, bufferSize);
+        XPlus_CopyBytes(((void *)(g_frontendResourceState.StringBuffer)), text, bufferSize);
     }
-#else
-#line 601
-    XStdio_SeekStream(g_frontendResourceState.In, g_frontendResourceState.LangTable[languageIndex].start + g_frontendResourceState.Header.StringTable, 0);
-#endif
 #line 602
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 602
-    XStdio_ReadStream(g_frontendResourceState.StringBuffer, bufferSize, 1, g_frontendResourceState.In);
-#endif
 #line 603
     if (closeArchive) {
         XStdio_CloseStream();
         g_frontendResourceState.In = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (stringCount <= 0 || (u32)stringCount > __INT_MAX__ / sizeof(N64cGuestPtr)) return;
+    if (stringCount <= 0 || (u32)stringCount > __INT_MAX__ / sizeof(void *)) return;
     /* a table of guest words: stringCount << 2 bytes as on 32 bit, not host pointers of 8 bytes */
-    GUEST_SET(g_frontendResourceState.StringTable, Cache_AllocateMemory(stringCount * sizeof(N64cGuestPtr)));
-    if (!GUEST_GET_WORD(g_frontendResourceState.StringTable)) return;
-#else
-#line 607
-    g_frontendResourceState.StringTable = Cache_AllocateMemory(stringCount << 2);
-#endif
+    ((g_frontendResourceState.StringTable) = (Cache_AllocateMemory(stringCount * sizeof(void *))));
+    if (!((uintptr_t)(g_frontendResourceState.StringTable))) return;
 #line 608
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_frontendResourceState.StringTable, N64cGuestPtr *)[0], GUEST_GET(g_frontendResourceState.StringBuffer, char *));
-#else
-#line 608
-    g_frontendResourceState.StringTable[0] = g_frontendResourceState.StringBuffer;
-#endif
+    ((((void **)(g_frontendResourceState.StringTable))[0]) = (((char *)(g_frontendResourceState.StringBuffer))));
 #line 609
     stringIndex = 1;
-#if __SIZEOF_POINTER__ > 4
-    for (character = GUEST_GET(g_frontendResourceState.StringBuffer, u8 *) + 1; character < GUEST_GET(g_frontendResourceState.StringBuffer, u8 *) + bufferSize && stringIndex < stringCount; character++) {
-#else
-#line 610
-    for (character = (u8 *)g_frontendResourceState.StringBuffer + 1; character < (u8 *)g_frontendResourceState.StringBuffer + bufferSize && stringIndex < stringCount; character++) {
-#endif
+    for (character = ((u8 *)(g_frontendResourceState.StringBuffer)) + 1; character < ((u8 *)(g_frontendResourceState.StringBuffer)) + bufferSize && stringIndex < stringCount; character++) {
 #line 611
         if (*character == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(g_frontendResourceState.StringTable, N64cGuestPtr *)[stringIndex], (char *)character + 1);
-#else
-#line 612
-            g_frontendResourceState.StringTable[stringIndex] = (char *)character + 1;
-#endif
+            ((((void **)(g_frontendResourceState.StringTable))[stringIndex]) = ((char *)character + 1));
 #line 613
             stringIndex++;
         }
@@ -1101,7 +693,6 @@ void Node_OpenResourceArchive(u8 *name) {
     handle = XStdio_OpenStream(name, &s_frontendResourceOpenMode);
     res->In = handle;
     XStdio_ReadStream(&g_frontendResourceState.Header, sizeof(t_res_header), 1, handle);
-#if __SIZEOF_POINTER__ > 4
     /* The archive is decoded once into native descriptors, and every screen, string and glyph row below comes from
        them. An archive that fails validation does not open. */
     if (!pack_ui_open(0x200000, (u32)g_stdioResourceStream.size)) {
@@ -1109,82 +700,40 @@ void Node_OpenResourceArchive(u8 *name) {
         res->In = 0;
         return;
     }
-#endif
     g_frontendResourceState.NTextures =g_frontendResourceState.Header.TextureTableLen / sizeof(_sm_texture_element);
     if (g_frontendResourceState.NTextures > 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.VramPool, Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct OwnedImage)));
-#else
-#line 644
-        g_frontendResourceState.VramPool = Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct OwnedImage));
-#endif
+        ((g_frontendResourceState.VramPool) = (Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct OwnedImage))));
 #line 645
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.TexTimer, Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct FrontendTextureTimerEntry)));
-#else
-#line 645
-        g_frontendResourceState.TexTimer = Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct FrontendTextureTimerEntry));
-#endif
+        ((g_frontendResourceState.TexTimer) = (Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(struct FrontendTextureTimerEntry))));
 #line 646
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.ChromaKey, Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(N64cGuestPtr)));
-#else
-#line 646
-        g_frontendResourceState.ChromaKey = Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(void *));
-#endif
+        ((g_frontendResourceState.ChromaKey) = (Cache_AllocateMemory(g_frontendResourceState.NTextures * sizeof(s32))));
 #line 647
-#if __SIZEOF_POINTER__ > 4
-        texture = (_sm_texture_element *)n64c_guest_set_ret(&g_frontendResourceState.Texture, Cache_AllocateMemory(g_frontendResourceState.Header.TextureTableLen));
-#else
-#line 647
-        texture = g_frontendResourceState.Texture = Cache_AllocateMemory(g_frontendResourceState.Header.TextureTableLen);
-#endif
+        texture = (_sm_texture_element *)ptr_set_ret(&g_frontendResourceState.Texture, Cache_AllocateMemory(g_frontendResourceState.Header.TextureTableLen));
 #line 648
         XStdio_SeekStream(res->In, g_frontendResourceState.Header.TextureTable, 0);
         XStdio_ReadStream(texture, sizeof(_sm_texture_element), g_frontendResourceState.NTextures, res->In);
         for (i = 0; i < g_frontendResourceState.NTextures; i++, texture++) {
             texture->SMFlags = 0;
             texture->TPage = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceState.TexTimer, struct FrontendTextureTimerEntry *)[i].retained = 0;
-#else
-#line 653
-            g_frontendResourceState.TexTimer[i].retained = 0;
-#endif
+            ((struct FrontendTextureTimerEntry *)(g_frontendResourceState.TexTimer))[i].retained = 0;
 #line 654
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceState.TexTimer, struct FrontendTextureTimerEntry *)[i].id = 0;
-#else
-#line 654
-            g_frontendResourceState.TexTimer[i].id = 0;
-#endif
+            ((struct FrontendTextureTimerEntry *)(g_frontendResourceState.TexTimer))[i].id = 0;
 #line 655
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceState.Texture, _sm_texture_element *)[i].VramAddr = n64c_guest_word(&GUEST_GET(g_frontendResourceState.VramPool, struct OwnedImage *)[i]);
-#else
-#line 655
-            g_frontendResourceState.Texture[i].VramAddr = &g_frontendResourceState.VramPool[i];
-#endif
+            texture->VramAddr = 0;
 #line 656
-#if __SIZEOF_POINTER__ > 4
-            Image_ResetImage(&GUEST_GET(g_frontendResourceState.VramPool, struct OwnedImage *)[i]);
-#else
-#line 656
-            Image_ResetImage(&g_frontendResourceState.VramPool[i]);
-#endif
+            Image_ResetImage(&((struct OwnedImage *)(g_frontendResourceState.VramPool))[i]);
 #line 657
         }
     }
     g_frontendResourceState.NLanguages = g_frontendResourceState.Header.LanguageTableLen / sizeof(ArchiveTextIndexEntry);
     if (g_frontendResourceState.NLanguages > 0) {
-#if __SIZEOF_POINTER__ > 4
         /* The language table is read natively on 64 bit, but the block keeps its place in the guest heap so that every
            allocation after it lies where the 32 bit build puts it. */
-        GUEST_SET(g_frontendResourceState.LangTable, Cache_AllocateMemory(g_frontendResourceState.Header.LanguageTableLen));
+        ((g_frontendResourceState.LangTable) = (Cache_AllocateMemory(g_frontendResourceState.Header.LanguageTableLen)));
         {
             /* The entries the 32 bit build reads from the file, made from the descriptors: where a language's text starts in
                the string section (the text of the languages before it) and how many strings it holds. */
-            ArchiveTextIndexEntry *entries = GUEST_GET(g_frontendResourceState.LangTable, ArchiveTextIndexEntry *);
+            ArchiveTextIndexEntry *entries = ((ArchiveTextIndexEntry *)(g_frontendResourceState.LangTable));
             s32 languageStart = 0, languageIndex;
             if (entries != 0) {
                 for (languageIndex = 0; languageIndex < g_frontendResourceState.NLanguages; languageIndex++) {
@@ -1197,85 +746,33 @@ void Node_OpenResourceArchive(u8 *name) {
                 }
             }
         }
-#else
-#line 661
-        g_frontendResourceState.LangTable = Cache_AllocateMemory(g_frontendResourceState.Header.LanguageTableLen);
-#line 662
-        XStdio_SeekStream(res->In, g_frontendResourceState.Header.LanguageTable, 0);
-#line 663
-        XStdio_ReadStream(g_frontendResourceState.LangTable, g_frontendResourceState.Header.LanguageTableLen, 1, res->In);
-#endif
 #line 664
         Node_LoadLanguageStrings(0);
     }
-    g_frontendResourceState.NScreens = g_frontendResourceState.Header.ScreenTableLen / sizeof(ArchiveMapEntry);
+    g_frontendResourceState.NScreens = g_frontendResourceState.Header.ScreenTableLen / PACK_UI_SCREEN_BYTES;
     if (g_frontendResourceState.NScreens > 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.Screen, Cache_AllocateMemory(g_frontendResourceState.Header.ScreenTableLen));
-#else
-#line 668
-        g_frontendResourceState.Screen = Cache_AllocateMemory(g_frontendResourceState.Header.ScreenTableLen);
-#endif
+        ((g_frontendResourceState.Screen) = (Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(ArchiveMapEntry))));
 #line 669
-#if __SIZEOF_POINTER__ > 4
         /* The screen table comes from the descriptors. The page copies the menus once kept in a second table
            (ScreenOriginal) are gone: a page is rebuilt from the pristine descriptor tree when it is needed. */
         for (i = 0; i < g_frontendResourceState.NScreens; i++) {
             s32 screenOffset, screenSize;
-            if (!pack_ui_screen_extent(i, &screenOffset, &screenSize)) screenOffset = screenSize = 0;
-            GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[i].offset = screenOffset;
-            GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[i].size = screenSize;
+            if (!pack_ui_screen_extent(i, &screenOffset, &screenSize)) __builtin_trap();
+            ((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].offset = screenOffset;
+            ((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].size = pack_ui_screen_descriptor(i)->widgetCount * sizeof(Element);
         }
-#else
-#line 669
-        if (g_frontendArchiveResident != 0) {
-#line 670
-            g_frontendResourceState.ScreenOriginal = Cache_AllocateMemory(g_frontendResourceState.Header.ScreenTableLen);
-#line 671
-            XPlus_FillBytes(g_frontendResourceState.ScreenOriginal, 0, g_frontendResourceState.Header.ScreenTableLen);
-#line 672
-        }
-        XStdio_SeekStream(res->In, g_frontendResourceState.Header.ScreenTable, 0);
-#line 674
-        XStdio_ReadStream(g_frontendResourceState.Screen, g_frontendResourceState.Header.ScreenTableLen, 1, res->In);
-#endif
 #line 675
         for (i = 0; i < g_frontendResourceState.NScreens; i++) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[i].data = 0;
-#else
-#line 676
-            g_frontendResourceState.Screen[i].data = 0;
-#endif
+            ((ArchiveMapEntry *)(g_frontendResourceState.Screen))[i].data = 0;
 #line 677
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.RefCount, Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16)));
-#else
-#line 678
-        g_frontendResourceState.RefCount = Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16));
-#endif
+        ((g_frontendResourceState.RefCount) = (Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16))));
 #line 679
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillBytes(GUEST_GET(g_frontendResourceState.RefCount, void *), 0, g_frontendResourceState.NScreens * sizeof(s16));
-#else
-#line 679
-        XPlus_FillBytes(g_frontendResourceState.RefCount, 0, g_frontendResourceState.NScreens * sizeof(s16));
-#endif
+        XPlus_FillBytes(((void *)(g_frontendResourceState.RefCount)), 0, g_frontendResourceState.NScreens * sizeof(s16));
 #line 680
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.ScreenFlags, Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16)));
-#else
-#line 680
-        g_frontendResourceState.ScreenFlags = Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16));
-#endif
+        ((g_frontendResourceState.ScreenFlags) = (Cache_AllocateMemory(g_frontendResourceState.NScreens * sizeof(s16))));
 #line 681
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillBytes(GUEST_GET(g_frontendResourceState.ScreenFlags, void *), 0, g_frontendResourceState.NScreens * sizeof(s16));
-#else
-#line 681
-        XPlus_FillBytes(g_frontendResourceState.ScreenFlags, 0, g_frontendResourceState.NScreens * sizeof(s16));
-#endif
+        XPlus_FillBytes(((void *)(g_frontendResourceState.ScreenFlags)), 0, g_frontendResourceState.NScreens * sizeof(s16));
 #line 682
     }
     if (g_frontendResourceState.Header.FontTableLen > 0) {
@@ -1283,165 +780,73 @@ void Node_OpenResourceArchive(u8 *name) {
         clutOffsets = Cache_AllocateMemory(g_frontendResourceState.Header.FontClutTableLen);
         XStdio_SeekStream(res->In, g_frontendResourceState.Header.FontClutTable, 0);
         XStdio_ReadStream(clutOffsets, g_frontendResourceState.Header.FontClutTableLen, 1, res->In);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.FontTable, Cache_AllocateMemory(g_frontendResourceState.Header.FontTableLen));
-#else
-#line 687
-        g_frontendResourceState.FontTable = Cache_AllocateMemory(g_frontendResourceState.Header.FontTableLen);
-#endif
+        ((g_frontendResourceState.FontTable) = (Cache_AllocateMemory(g_frontendResourceState.Header.FontTableLen)));
 #line 688
         XStdio_SeekStream(res->In, g_frontendResourceState.Header.FontTable, 0);
-#if __SIZEOF_POINTER__ > 4
-        XStdio_ReadStream(GUEST_GET(g_frontendResourceState.FontTable, void *), g_frontendResourceState.Header.FontTableLen, 1, res->In);
-#else
-#line 689
-        XStdio_ReadStream(g_frontendResourceState.FontTable, g_frontendResourceState.Header.FontTableLen, 1, res->In);
-#endif
+        XStdio_ReadStream(((void *)(g_frontendResourceState.FontTable)), g_frontendResourceState.Header.FontTableLen, 1, res->In);
 #line 690
         g_frontendResourceState.NFonts = g_frontendResourceState.Header.FontTableLen / sizeof(ArchiveFontRecord);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_frontendResourceState.Font, Cache_AllocateMemory(g_frontendResourceState.NFonts * sizeof(_sm_font)));
-#else
-#line 691
-        g_frontendResourceState.Font = Cache_AllocateMemory(g_frontendResourceState.NFonts * sizeof(_sm_font));
-#endif
+        ((g_frontendResourceState.Font) = (Cache_AllocateMemory(g_frontendResourceState.NFonts * sizeof(_sm_font))));
 #line 692
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillBytes(GUEST_GET(g_frontendResourceState.Font, void *), 0, g_frontendResourceState.NFonts * sizeof(_sm_font));
-#else
-#line 692
-        XPlus_FillBytes(g_frontendResourceState.Font, 0, g_frontendResourceState.NFonts * sizeof(_sm_font));
-#endif
+        XPlus_FillBytes(((void *)(g_frontendResourceState.Font)), 0, g_frontendResourceState.NFonts * sizeof(_sm_font));
 #line 693
         for (i = 0; i < g_frontendResourceState.NFonts; i++) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[i].TableEntry, &GUEST_GET(g_frontendResourceState.FontTable, ArchiveFontRecord *)[i]);
-#else
-#line 694
-            g_frontendResourceState.Font[i].TableEntry = &g_frontendResourceState.FontTable[i];
-#endif
+            ((((_sm_font *)(g_frontendResourceState.Font))[i].TableEntry) = (&((ArchiveFontRecord *)(g_frontendResourceState.FontTable))[i]));
 #line 695
         }
         clut = 0;
         for (n = 0; n < g_frontendResourceState.NFonts; n++) {
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[n].TableEntry, ArchiveFontRecord *);
-#else
-#line 698
-            entry = g_frontendResourceState.Font[n].TableEntry;
-#endif
+            entry = ((ArchiveFontRecord *)(((_sm_font *)(g_frontendResourceState.Font))[n].TableEntry));
 #line 699
-#if __SIZEOF_POINTER__ > 4
-            font = &GUEST_GET(g_frontendResourceState.Font, _sm_font *)[n];
-#else
-#line 699
-            font = &g_frontendResourceState.Font[n];
-#endif
+            font = &((_sm_font *)(g_frontendResourceState.Font))[n];
 #line 700
-#if __SIZEOF_POINTER__ > 4
             pack_ui_font_glyphs(n, (u8 *)font->CharInfo);
-#else
-            XStdio_SeekStream(res->In, g_frontendResourceState.Header.FontData + entry->glyphTableOffset, 0);
-            XStdio_ReadStream(font->CharInfo, 8, 96, res->In);
-#endif
             /* Keep both disabled styles cached so switching the setting never recolors a live glyph. */
             archivePasses = entry->bitmapCount;
             if (archivePasses > 0) {
                 entry->bitmapCount += 2;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(font->Char, Cache_AllocateMemory(entry->bitmapCount * sizeof(N64cGuestPtr)));
-#else
-#line 709
-            font->Char = Cache_AllocateMemory(entry->bitmapCount * sizeof(t_char *));
-#endif
+            ((font->Char) = (Cache_AllocateMemory(entry->bitmapCount * sizeof(void *))));
 #line 710
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(font->Char, N64cGuestPtr *)[0], Cache_AllocateMemory(entry->bitmapCount * 96 * sizeof(t_char)));
-#else
-#line 710
-            font->Char[0] = Cache_AllocateMemory(entry->bitmapCount * 96 * sizeof(t_char));
-#endif
+            ((((void **)(font->Char))[0]) = (Cache_AllocateMemory(entry->bitmapCount * 96 * sizeof(t_char))));
 #line 711
-#if __SIZEOF_POINTER__ > 4
-            XPlus_FillBytes(GUEST_GET(GUEST_GET(font->Char, N64cGuestPtr *)[0], t_char *), 0, entry->bitmapCount * 96 * sizeof(t_char));
-#else
-#line 711
-            XPlus_FillBytes(font->Char[0], 0, entry->bitmapCount * 96 * sizeof(t_char));
-#endif
+            XPlus_FillBytes(((t_char *)(((void **)(font->Char))[0])), 0, entry->bitmapCount * 96 * sizeof(t_char));
 #line 712
             for (j = 0; j < entry->bitmapCount; j++) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(font->Char, N64cGuestPtr *)[j], GUEST_GET(GUEST_GET(font->Char, N64cGuestPtr *)[0], t_char *) + j * 96);
-#else
-#line 713
-                font->Char[j] = font->Char[0] + j * 96;
-#endif
+                ((((void **)(font->Char))[j]) = (((t_char *)(((void **)(font->Char))[0])) + j * 96));
 #line 714
             }
             if (entry->bitmapCount > 0) {
                 stride = (entry->glyphWidth * 2 + 7) & ~7;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(font->Clut, Cache_AllocateMemory(entry->bitmapCount * sizeof(N64cGuestPtr)));
-#else
-#line 717
-                font->Clut = Cache_AllocateMemory(entry->bitmapCount * sizeof(t_char *));
-#endif
+                ((font->Clut) = (Cache_AllocateMemory(entry->bitmapCount * sizeof(void *))));
 #line 718
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], Cache_AllocateMemory(entry->bitmapCount * stride));
-#else
-#line 718
-                font->Clut[0] = Cache_AllocateMemory(entry->bitmapCount * stride);
-#endif
+                ((((void **)(font->Clut))[0]) = (Cache_AllocateMemory(entry->bitmapCount * stride)));
 #line 719
-#if __SIZEOF_POINTER__ > 4
                 {
                     /* the font's palettes as the descriptor holds them: the archive's own bitmapCount of them */
                     s32 descriptorStride, descriptorCount;
                     const u8 *palettes = pack_ui_font_clut(n, &descriptorStride, &descriptorCount);
                     if (palettes && descriptorStride == stride) {
-                        XPlus_CopyBytes(GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *), palettes,
+                        XPlus_CopyBytes(((u8 *)(((void **)(font->Clut))[0])), palettes,
                                         descriptorCount * descriptorStride);
                     }
                 }
-#else
-                XStdio_SeekStream(res->In, g_frontendResourceState.Header.CharData + clutOffsets[clut], 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-                XStdio_ReadStream(font->Clut[0], archivePasses * stride, 1, res->In);
-#endif
                 for (j = 0; j < entry->bitmapCount; j++) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(GUEST_GET(font->Clut, N64cGuestPtr *)[j], GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *) + j * stride);
-#else
-#line 726
-                    font->Clut[j] = font->Clut[0] + j * stride;
-#endif
+                    ((((void **)(font->Clut))[j]) = (((u8 *)(((void **)(font->Clut))[0])) + j * stride));
 #line 727
                 }
                 if (n < 0) {
                     stride = 0;
                 }
-#if __SIZEOF_POINTER__ > 4
-                Node_BuildDisabledGlyphPalette(GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[archivePasses], u8 *), GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *), archivePasses,
+                Node_BuildDisabledGlyphPalette(((u8 *)(((void **)(font->Clut))[archivePasses])), ((u8 *)(((void **)(font->Clut))[0])), archivePasses,
                                                stride, entry->glyphWidth, 0);
-                Node_BuildDisabledGlyphPalette(GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[archivePasses + 1], u8 *), GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *), archivePasses,
+                Node_BuildDisabledGlyphPalette(((u8 *)(((void **)(font->Clut))[archivePasses + 1])), ((u8 *)(((void **)(font->Clut))[0])), archivePasses,
                                                stride, entry->glyphWidth, 1);
-#else
-                Node_BuildDisabledGlyphPalette(font->Clut[archivePasses], font->Clut[0], archivePasses,
-                                               stride, entry->glyphWidth, 0);
-                Node_BuildDisabledGlyphPalette(font->Clut[archivePasses + 1], font->Clut[0], archivePasses,
-                                               stride, entry->glyphWidth, 1);
-#endif
                 clut += archivePasses;
             }
         }
         Cache_FreeMemory(clutOffsets);
-#if __SIZEOF_POINTER__ > 4
         (void)clut; /* the palette blocks come from the descriptors in font order */
-#endif
     } else {
         g_frontendResourceState.NFonts = 0;
     }

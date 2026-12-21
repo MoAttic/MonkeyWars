@@ -10,9 +10,7 @@
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/SCREEN.H"
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/RUNNER_MATCH.H"
-#endif
 
 /* Prepares a match: stops the current screen, starts screen 2, resets the eight player status
    records (clearing bytes 0x94 and 0x95 and, for human slots, the team byte 0x92) while counting
@@ -35,13 +33,7 @@ struct Stage {
     char pad0[5];
     u8 opponents[7][4];
 };
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 33
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, struct Stage *)
-#endif
+extern void *g_currentStagePreset;
 extern s32 g_selectedLevelId;
 
 extern void MarkMenuEventHandled(void);
@@ -86,12 +78,7 @@ void Stage_StartConfiguredMatch(void) {
     match = &g_gameSettings.counters;
     match->enabled = 0;
     match->m_bPhoenixRoomActive = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_currentStagePreset, 0);
-#else
-#line 75
-    g_currentStagePreset = 0;
-#endif
+    ((g_currentStagePreset) = (0));
     if (settings[13] != 0) {
         first = 0;
         while (((struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[first]))->joined == 0) {
@@ -100,36 +87,16 @@ void Stage_StartConfiguredMatch(void) {
         status = (struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[first]);
         switch (settings[13]) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_currentStagePreset, Achieve_CopyPreset(g_selectedLevelId, 0, status->kind));
-#else
-#line 84
-            g_currentStagePreset = Achieve_CopyPreset(g_selectedLevelId, 0, status->kind);
-#endif
+            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 0, status->kind)));
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_currentStagePreset, Achieve_CopyPreset(g_selectedLevelId, 1, 0));
-#else
-#line 87
-            g_currentStagePreset = Achieve_CopyPreset(g_selectedLevelId, 1, 0);
-#endif
+            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 1, 0)));
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_currentStagePreset, Achieve_CopyPreset(g_selectedLevelId, 3, 0));
-#else
-#line 90
-            g_currentStagePreset = Achieve_CopyPreset(g_selectedLevelId, 3, 0);
-#endif
+            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 3, 0)));
             break;
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_currentStagePreset, Achieve_CopyPreset(g_selectedLevelId, 2, 0));
-#else
-#line 93
-            g_currentStagePreset = Achieve_CopyPreset(g_selectedLevelId, 2, 0);
-#endif
+            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 2, 0)));
             break;
         }
         g_gameSettings.counters.humanWon = 0;
@@ -207,58 +174,28 @@ void Stage_PlaceStageOpponents(void) {
     for (i = 0; i < 7; i++) {
         on = 1;
         game = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0] == 0) {
-#else
-#line 171
-        if (g_currentStagePreset->opponents[i][0] == 0) {
-#endif
+        if (((struct Stage *)(g_currentStagePreset))->opponents[i][0] == 0) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        switch (GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0]) {
-#else
-#line 174
-        switch (g_currentStagePreset->opponents[i][0]) {
-#endif
+        switch (((struct Stage *)(g_currentStagePreset))->opponents[i][0]) {
         case 12:
             match->enabled = on;
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 177
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             match->m_nBastilleShield = 100;
             match->m_nBastilleTimer = -1;
             break;
         case 13:
             match->enabled = on;
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 184
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         case 16:
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 188
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             break;
         case 14:
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 192
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             if (boss == 0) {
                 boss = 1;
                 match->enabled = on;
@@ -271,37 +208,21 @@ void Stage_PlaceStageOpponents(void) {
             escorted = 1;
             match->enabled = on;
             match->m_nTalsetLives = 0;
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 205
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         default:
-#if __SIZEOF_POINTER__ > 4
-            slot = Random_AddStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i]);
-#else
-#line 209
-            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
-#endif
+            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
             game->playerSettings[slot].controlMode = 0;
             if (escorted) {
                 game->playerSettings[slot].active = on;
             }
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        Runner_NoteStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0],
+        Runner_NoteStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i][0],
                                         game->playerSettings[slot].controlMode, match->m_nBastilleShield);
-#endif
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_STAGE_STAGE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_STAGE_STAGE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

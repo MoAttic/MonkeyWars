@@ -18,7 +18,7 @@ extern s16 g_playerResultScoreFields[];
 
 s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder) {
     Shared_MenuData *players = &g_playerViewRenderContext;
-    s32 player = Player_GetPlayerIndex(players, GUEST_PTR(holder->locked, void *));
+    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
     s32 value = g_playerResultScoreFields[player * 75];
     char *text = (char *)field->text[players->game.language];
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);
@@ -52,9 +52,9 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     struct LocalizedInputState *players = &g_playerViewRenderContext;
-    s32 player = Player_GetPlayerIndex(players, GUEST_PTR(holder->locked, void *));
+    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
 #else
-    s32 player = Player_GetPlayerIndex(g_playerViewRenderContext, GUEST_PTR(holder->locked, void *));
+    s32 player = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(holder->locked)));
 #endif
 
     s32 value = g_gameSettings.playerSettings[player].resultScore;
@@ -63,12 +63,7 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         (char *)field->text[players->language];
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 63
-        (char *)*field->text;
-#endif
+        ((char *)(*((void **)(field->text))));
 #line 64
 #endif
 

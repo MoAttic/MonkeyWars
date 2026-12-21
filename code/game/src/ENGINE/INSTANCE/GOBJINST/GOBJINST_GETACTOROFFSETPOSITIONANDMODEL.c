@@ -1,3 +1,4 @@
+#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -16,12 +17,12 @@ extern void R_CaptureViewProjection(const void *record);
 #include "renderer/r_interp.h"
 
 /* GOBJINST_12.CPP */
-/* Draws an actor's attached model: when the actor has one, allocates a matrix from the pool g_actorMatrixPool,
+/* Draws an actor's attached model: when the actor has one, allocates a matrix from the pool the actor matrix pool,
  * fills it with the given transform multiplied by the camera matrix (Graphu64_MultiplyMatrices, Graphu64_ClampMatrixToFixedRange,
  * GraphU64_PackFixedMatrix), loads it into the display list, draws the model through Geometry_DrawResourceModel with the
  * actor's per-frame state for the current frame, then reloads the camera's per-frame matrix. */
 
-extern s32 Map_ReserveEntries(void *, s32);
+extern void *Map_ReserveEntries(s32);
 
 extern void Graphu64_ClampMatrixToFixedRange(f32 *);
 
@@ -37,52 +38,29 @@ extern void InstHdr_CopyActorPositionAndModel(void *actor, struct Triple target,
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(target), c, d, e, f)
 #line 35
 
-void Gobjinst_DrawModelWithProjection(void *actor, Camera *camera, f32 *transform, u8 layer) {
+void Gobjinst_DrawModelWithProjection(void *actor, ActorRenderSettings *settings, f32 *transform, u8 layer) {
     struct LevelActor *object = actor;
     f32 mf[16];
-    s32 mtx;
-    s32 matrices;
-    s32 offset;
+    void *mtx;
+    GameplayCamera *camera = settings->camera;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(object->animationMatrices)!= 0) {
-#else
-#line 45
-    if (object->animationMatrices != 0) {
-#endif
+    if (((uintptr_t)(object->animationMatrices))!= 0) {
 #line 46
-        mtx = Map_ReserveEntries(&g_actorMatrixPool, 1);
+        mtx = Map_ReserveEntries(1);
         if (mtx != 0) {
-            matrices = camera->matrices;
-#if __SIZEOF_POINTER__ > 4
-            Graphu64_MultiplyMatrices(mf, transform, GUEST_PTR((matrices + 480), f32 *));
-#else
-#line 49
-            Graphu64_MultiplyMatrices(mf, transform, (f32 *)(matrices + 480));
-#endif
+            Graphu64_MultiplyMatrices(mf, transform, camera->viewProjection);
 #line 50
             Graphu64_ClampMatrixToFixedRange(mf);
-#if __SIZEOF_POINTER__ > 4
-            GraphU64_PackFixedMatrix(mf, GUEST_PTR(mtx, PackedMatrixWords *));
-#else
-#line 51
-            GraphU64_PackFixedMatrix(mf, GUEST_PTR(mtx, void *));
-#endif
+            GraphU64_PackFixedMatrix(mf, ((PackedMatrixWords *)(mtx)));
             R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ATTACHED,
                                  (uint32_t)((uintptr_t)camera >> 3) ^ ((uint32_t)layer << 24), (uint64_t)layer,
-                                 (uintptr_t)GUEST_PTR(mtx, void *), mf, R_INTERP_FLAG_NONE);
+                                 (uintptr_t)((void *)(mtx)), mf, R_INTERP_FLAG_NONE);
 #line 52
-            R_CaptureViewProjection(GUEST_PTR(mtx, const void *));
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawResourceModel(layer, camera->style, GUEST_GET(object->animationMatrices, void *), 1,
-#else
-#line 53
-            Geometry_DrawResourceModel(layer, camera->style, object->animationMatrices, 1,
-#endif
+            R_CaptureViewProjection(((const void *)(uintptr_t)(mtx)));
+            Geometry_DrawResourceModel(layer, settings->second, ((void *)(object->animationMatrices)), 1,
 #line 54
                           &object->lighting[g_lightingBufferIndex], 0, object->renderPass);
-            offset = (g_lightingBufferIndex << 6) + 896;
-            R_CaptureViewProjection(GUEST_PTR(matrices + offset, const void *));
+            R_CaptureViewProjection(camera->projection[g_lightingBufferIndex]);
         }
     }
 }
@@ -97,12 +75,7 @@ void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void 
 
         offset.x = -offset.x;
         offset.z = -offset.z;
-#if __SIZEOF_POINTER__ > 4
-        parent = GUEST_GET((GUEST_GET(((ActorAnimationResourceView *) actor)->owner, struct ActorOwnerView *))->owner, char *);
-#else
-#line 72
-        parent = ((struct ActorOwnerView *) ((ActorAnimationResourceView *) actor)->owner)->owner;
-#endif
+        parent = ((char *)((((struct ActorOwnerView *)(((ActorAnimationResourceView *) actor)->owner)))->owner));
 #line 73
         if (parent != 0) {
             Graphu64_TransformPoint((char *)&((GameplayCamera *)parent)->viewOrient, &offset, &target);
@@ -150,77 +123,32 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
     f32 sine;
     f32 cosine;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(actor->collision, void *);
-#else
-#line 119
-    node = (void *)actor->collision;
-#endif
+    node = ((void *)(actor->collision));
 #line 120
     if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        upper = GUEST_GET(node->cur, CVector3 *)->y;
-#else
-#line 121
-        upper = node->cur->y;
-#endif
+        upper = ((CVector3 *)(node->cur))->y;
 #line 122
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->prev, struct CCameraText_t *)->y <= upper) {
-#else
-#line 122
-        if (node->prev->y <= upper) {
-#endif
+        if (((struct CCameraText_t *)(node->prev))->y <= upper) {
 #line 123
         } else {
-#if __SIZEOF_POINTER__ > 4
-            upper = GUEST_GET(node->prev, struct CCameraText_t *)->y;
-#else
-#line 124
-            upper = node->prev->y;
-#endif
+            upper = ((struct CCameraText_t *)(node->prev))->y;
 #line 125
         }
-#if __SIZEOF_POINTER__ > 4
-        upperNext = GUEST_GET(node->next, struct MenuWidget *)->y;
-#else
-#line 126
-        upperNext = node->next->y;
-#endif
+        upperNext = ((struct MenuWidget *)(node->next))->y;
 #line 127
         if (upper <= upperNext) {
         } else {
             upperNext = upper;
         }
-#if __SIZEOF_POINTER__ > 4
-        lower = GUEST_GET(node->cur, CVector3 *)->y;
-#else
-#line 131
-        lower = node->cur->y;
-#endif
+        lower = ((CVector3 *)(node->cur))->y;
 #line 132
-#if __SIZEOF_POINTER__ > 4
-        if (lower <= GUEST_GET(node->prev, struct CCameraText_t *)->y) {
-#else
-#line 132
-        if (lower <= node->prev->y) {
-#endif
+        if (lower <= ((struct CCameraText_t *)(node->prev))->y) {
 #line 133
         } else {
-#if __SIZEOF_POINTER__ > 4
-            lower = GUEST_GET(node->prev, struct CCameraText_t *)->y;
-#else
-#line 134
-            lower = node->prev->y;
-#endif
+            lower = ((struct CCameraText_t *)(node->prev))->y;
 #line 135
         }
-#if __SIZEOF_POINTER__ > 4
-        lowerNext = GUEST_GET(node->next, struct MenuWidget *)->y;
-#else
-#line 136
-        lowerNext = node->next->y;
-#endif
+        lowerNext = ((struct MenuWidget *)(node->next))->y;
 #line 137
         if (lowerNext <= lower) {
         } else {
@@ -232,8 +160,8 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
         if (actor->y < lowerNext) {
             return 0;
         }
-        sine = Gu_Sinf(actor->angle);
-        cosine = Math_Cosf(actor->angle);
+        sine = R_Sinf(actor->angle);
+        cosine = R_Cosf(actor->angle);
         Region_GetNodeEdgeCross(&direction, node);
         if (direction.x * -sine + direction.z * -cosine < 0.0f) {
             return 1;
@@ -272,11 +200,7 @@ s32 Gobjinst_GetModelRenderMode(void *typedActor) {
     result = -1;
     modelResource = Gobjinst_RequestAnimatedModelVariant(typedActor, ((LevelActor *)typedActor)->team);
     if (modelResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-        modelMetadata = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, int *), 5);
-#else
-        modelMetadata = GetPackSection((int *)*modelResource, 5);
-#endif
+        modelMetadata = GetPackSection(((int *)(*(void **)modelResource)), 5);
         result = ((struct ActorFrameMetadata *)modelMetadata)->renderMode;
         Cache_UnlockResource(0, modelResource);
     }

@@ -15,7 +15,7 @@ extern s32 g_gameFrameCounter;
 
 /* Returns the matching resource entry index, or minus one when absent. */
 
-extern void *Statinst_AcquireGeometry(ResourceOwner *owner,s32 index);
+extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 extern void Geometry_UnlockMaterialResources(void **modelResource);
 
@@ -23,7 +23,7 @@ extern void Cache_UnlockResource(void *cache, void *resource);
 
 extern s32 g_litGeometryResourceKeyFlags;
 
-extern char g_Statinst_BuildLitGeometryResourceAddress;
+extern void Statinst_BuildLitGeometryResource();
 
 extern char s_staticLitGeometryResourceTag[];
 
@@ -34,7 +34,7 @@ void Statinst_DrawModel(void *);
 
 extern void Cache_TouchResourceByKey(s32 cache, s32 resourceKey);
 
-extern s32 *Geometry_CollectMaterialResources(void **modelResource, s32 variation, s32 *resourcesOut);
+extern void **Geometry_CollectMaterialResources(void **modelResource, s32 variation, void **resourcesOut);
 
 
 extern void Cache_MarkResourceInUse(s32, void *);
@@ -53,32 +53,20 @@ int Statinst_FindPlacedPropIndex(void *wanted, void *key) {
 i=0; if(count>0) {offset=i; do {if(entries+offset!=wanted) {i++;offset+=232;} else {result=i;break;}}while(i<count);}return result;}
 
 void Statinst_RegisterGeometryResources(void *owner) {
-    struct ResourceBinding *o = (struct ResourceBinding *) owner;
+    PlacedProp *o = (PlacedProp *) owner;
     void *geometryResource;
     CachedResource *ret2;
 
-    if (!(o->status & 0x40)) {
+    if (!(o->flags & 0x40)) {
         geometryResource = Statinst_AcquireGeometry(owner, o->variant);
         if (geometryResource != 0) {
             Geometry_UnlockMaterialResources((void **) geometryResource);
-#if __SIZEOF_POINTER__ > 4
-            ret2 = Cache_RequestPairedResource(0, o->registrationFlags | g_litGeometryResourceKeyFlags, geometryResource, GUEST_GET(o->resource, CachedResource *), 8, owner, &g_Statinst_BuildLitGeometryResourceAddress, s_staticLitGeometryResourceTag, 0);
-#else
-#line 63
-            ret2 = Cache_RequestPairedResource(0, o->registrationFlags | g_litGeometryResourceKeyFlags, geometryResource, (CachedResource *)o->resource, 8, owner, &g_Statinst_BuildLitGeometryResourceAddress, s_staticLitGeometryResourceTag, 0);
-#endif
+            ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, owner, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 0);
 #line 64
             if (ret2 != 0) {
-#if __SIZEOF_POINTER__ > 4
                 Cache_UnlockResource(0, ret2);
             }
             Cache_UnlockResource(0, geometryResource);
-#else
-#line 65
-                Cache_UnlockResource(0, GUEST_PTR(ret2, void *));
-            }
-            Cache_UnlockResource(0, GUEST_PTR(geometryResource, void *));
-#endif
 #line 68
         }
     }
@@ -86,26 +74,16 @@ void Statinst_RegisterGeometryResources(void *owner) {
 
 /** Return the nested signed byte unless flag 0x40 suppresses it. */
 int Statinst_GetPropModelIndex(char *object) {
-    if (((ActorResourceStatusView *)(object))->statusFlags & 0x40) {
+    if (((PlacedProp *)object)->flags & 0x40) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    return (GUEST_GET(((ActorResourceStatusView *) object)->geometryVariant, struct GeometryVariantByteView *))->propModelIndex;
-#else
-#line 77
-    return ((struct GeometryVariantByteView *) ((ActorResourceStatusView *) object)->geometryVariant)->propModelIndex;
-#endif
+    return (((struct GeometryVariantByteView *)(((PlacedProp *)object)->model)))->propModelIndex;
 #line 78
 }
 
 /** Read the signed byte at offset 0xE from the object's linked record. */
 signed char Statinst_GetPropGeometryIndex(struct PlacedProp *object) {
-#if __SIZEOF_POINTER__ > 4
-    void *linked = GUEST_GET(object->model, void *);
-#else
-#line 82
-    void *linked = object->model;
-#endif
+    void *linked = ((void *)(object->model));
 #line 83
     return ((struct ResourceFadeDefinition *)linked)->nearValue;
 }
@@ -119,50 +97,30 @@ void Statinst_DrawForGameMode(void *owner) {
 }
 
 void Statinst_RefreshResourceUsage(void *resourceBinding) {
-    struct ResourceBinding *binding = resourceBinding;
-    if (!(binding->status & 0x40) && (binding->colorFrame != (u8)g_gameFrameCounter)) {
-        Cache_TouchResourceByKey(0, binding->registrationFlags | g_litGeometryResourceKeyFlags);
+    PlacedProp *binding = resourceBinding;
+    if (!(binding->flags & 0x40) && (binding->colorFrame != (u8)g_gameFrameCounter)) {
+        Cache_TouchResourceByKey(0, binding->key | g_litGeometryResourceKeyFlags);
     }
 }
 
-s32 *Statinst_CollectPropResources(void *prop, s32 model, s32 geometryVariant, s32 *nextResource) {
-    struct ResourceBinding *o = (struct ResourceBinding *) prop;
+void **Statinst_CollectPropResources(void *prop, s32 model, s32 geometryVariant, void **nextResource) {
+    PlacedProp *o = (PlacedProp *) prop;
     void *geometryResource;
-    s32 *resourceCursor;
+    void **resourceCursor;
     CachedResource *ret2;
 
     resourceCursor = nextResource;
     geometryResource = Statinst_AcquireGeometry(prop, geometryVariant);
     if (geometryResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(o->loadedResource, geometryResource);
-#else
-#line 110
-        o->loadedResource = geometryResource;
-#endif
+        ((o->loadedResource) = (geometryResource));
 #line 111
-#if __SIZEOF_POINTER__ > 4
-        *resourceCursor = GUEST_WORD(s32, geometryResource);
-#else
-#line 111
-        *resourceCursor = (s32) geometryResource;
-#endif
+        *resourceCursor = geometryResource;
 #line 112
         resourceCursor = Geometry_CollectMaterialResources(geometryResource, model, resourceCursor + 1);
-#if __SIZEOF_POINTER__ > 4
-        ret2 = Cache_RequestPairedResource(0, o->registrationFlags | g_litGeometryResourceKeyFlags, geometryResource, GUEST_GET(o->resource, CachedResource *), 8, prop, &g_Statinst_BuildLitGeometryResourceAddress, s_staticLitGeometryResourceTag, 1);
-#else
-#line 113
-        ret2 = Cache_RequestPairedResource(0, o->registrationFlags | g_litGeometryResourceKeyFlags, geometryResource, (CachedResource *)o->resource, 8, prop, &g_Statinst_BuildLitGeometryResourceAddress, s_staticLitGeometryResourceTag, 1);
-#endif
+        ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, prop, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 1);
 #line 114
         if (ret2 != 0) {
-#if __SIZEOF_POINTER__ > 4
-            *resourceCursor = GUEST_WORD(s32, ret2);
-#else
-#line 115
-            *resourceCursor = (s32)ret2;
-#endif
+            *resourceCursor = ret2;
 #line 116
             resourceCursor += 1;
         }
@@ -184,20 +142,14 @@ int Statinst_AdvanceResourceKey(void) {
 
 void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair)
 {
-  struct ResourceBinding *binding = wanted;
-  s32 sourceGeometry;
-#if __SIZEOF_POINTER__ > 4
-  sourceGeometry = GUEST_GET_WORD(*GUEST_GET(*(N64cGuestPtr *)resourcePair, N64cGuestPtr *));
-  Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(Lighting_BuildLitModel(sourceGeometry, GUEST_PTR(*GUEST_GET(binding->resource, s32 *), void *), binding->runtimeState, binding->transform, 0, wanted), void *));
-#else
-#line 138
-  sourceGeometry = *(*resourcePair);
-  Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(Lighting_BuildLitModel(sourceGeometry, GUEST_PTR(*binding->resource, void *), binding->runtimeState, GUEST_PTR(binding->transform, void *), 0, wanted), void *));
-#endif
+  PlacedProp *binding = wanted;
+  void *sourceGeometry;
+  sourceGeometry = **(void ***)resourcePair;
+  Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(Lighting_BuildLitModel(sourceGeometry, ((void *)(*((void **)(binding->resource)))), &binding->min, binding->transform, 0, wanted))));
 #line 140
 }
 
-void Statinst_DrawGeometryVariant(OwnerStaticInstanceDrawGeometryVariant *owner, s32 unused, s32 remaining, s32 key) {
+void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, s32 key) {
     void *instance;
     CachedResource *resource;
     s32 *header;
@@ -207,25 +159,12 @@ void Statinst_DrawGeometryVariant(OwnerStaticInstanceDrawGeometryVariant *owner,
     if (instance == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, GUEST_PTR(owner->resourceDescriptor, CachedResource *), 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
+    resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
                              s_staticLitGeometryResourceTag, 0);
     if (resource != 0) {
         Cache_MarkResourceInUse(0, resource);
-#else
-#line 152
-    resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, (CachedResource *)owner->resourceDescriptor, 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
-                             s_staticLitGeometryResourceTag, 0);
-    if (resource != 0) {
-        Cache_MarkResourceInUse(0, GUEST_PTR(resource, void *));
-#endif
 #line 156
-#if __SIZEOF_POINTER__ > 4
-        header = GUEST_GET(resource->data, s32 *);
-#else
-#line 156
-        header = (s32 *)resource->data;
-#endif
+        header = ((s32 *)(resource->data));
 #line 157
         if (header[0] == 1) {
             char *object = (char *)header + header[1];
@@ -243,16 +182,9 @@ void Statinst_DrawGeometryVariant(OwnerStaticInstanceDrawGeometryVariant *owner,
         } else {
             Geometry_QueueModelInstance(instance, owner->transform, 0, 0, data, remaining);
         }
-#if __SIZEOF_POINTER__ > 4
         Cache_UnlockResource(0, resource);
     }
     Cache_UnlockResource(0, instance);
-#else
-#line 173
-        Cache_UnlockResource(0, GUEST_PTR(resource, void *));
-    }
-    Cache_UnlockResource(0, GUEST_PTR(instance, void *));
-#endif
 #line 176
     owner->colorFrame = (u8)g_gameFrameCounter;
 }
@@ -260,12 +192,7 @@ void Statinst_DrawGeometryVariant(OwnerStaticInstanceDrawGeometryVariant *owner,
 /** Select one of two signed bytes according to a doubled nested count. */
 int Statinst_SelectDistanceVariant(void *object) {
     LevelActor *actor = object;
-#if __SIZEOF_POINTER__ > 4
-    struct ResourceFadeDefinition *nested = GUEST_GET(actor->definition, struct ResourceFadeDefinition *);
-#else
-#line 182
-    struct ResourceFadeDefinition *nested = (struct ResourceFadeDefinition *)actor->definition;
-#endif
+    struct ResourceFadeDefinition *nested = ((struct ResourceFadeDefinition *)(actor->definition));
 #line 183
     if ((u32)actor->resourceState <
         nested->threshold * 2) {
@@ -278,20 +205,10 @@ s8 Statinst_SelectGameModeVariant(LevelActor *actor) {
     void *definition;
 
     if (g_gameSettings.local != 0) {
-#if __SIZEOF_POINTER__ > 4
-        return (GUEST_GET(actor->definition, struct ResourceFadeDefinition *))->nearValue;
-#else
-#line 194
-        return ((struct ResourceFadeDefinition *)actor->definition)->nearValue;
-#endif
+        return (((struct ResourceFadeDefinition *)(actor->definition)))->nearValue;
 #line 195
     }
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(actor->definition, void *);
-#else
-#line 196
-    definition = actor->definition;
-#endif
+    definition = ((void *)(actor->definition));
 #line 197
     if ((u32)actor->resourceState < ((struct ResourceFadeDefinition *)definition)->threshold * 2) {
         return ((struct ResourceFadeDefinition *)definition)->nearValue;

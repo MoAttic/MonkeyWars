@@ -19,7 +19,7 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 extern s8 g_controllerPakFrontendState;
 
 
-extern s32 *Cache_AllocateResource(s32, s32, s32, void *);
+extern void **Cache_AllocateResource(s32, s32, s32, void *);
 
 
 extern void Cache_DrainAndCompactResources(s32);
@@ -34,7 +34,7 @@ extern void Control_ReleasePakLock(void);
 
 
 
-extern s32 Pfs_ReadWriteFile(Device *, s32, s32, s32, s32, void *);
+extern s32 IN_PakReadWriteFile(OSPfs *, s32, s32, s32, s32, void *);
 
 /* For a player slot whose state g_controllerPakChannelStates is 3, writes its score (the first word of its 0x204-byte
    record in g_controllerPakNoteLists divided by 256, or 0 when the flag g_controllerPakChannelStatuses is set) and returns the flag;
@@ -54,7 +54,7 @@ void Control_ReleasePakLock(void);
 s32 Note_UpdateStatus(s32);
 
  /* extern */
-s32 osPfsRepairId(void *);
+s32 IN_PfsCheckId(void *);
 
 /* Reports the address of the field at offset 0xE of entry j in record i of the table g_controllerPakNoteLists
    points to, returning zero, or returns -2 when record i's state in g_controllerPakChannelStates is not 3. */
@@ -86,23 +86,17 @@ s32 osPfsRepairId(void *);
 
 extern u32 Note_BytesToPakPages(u32);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakNoteLists;
-#else
-#line 88
-extern PakDirectory *g_controllerPakNoteLists;
-#endif
+extern void *g_controllerPakNoteLists;
 
-extern unsigned char g_controllerPakFileSystems[];
-#define g_controllerPakFileSystems STORAGE_VIEW(g_controllerPakFileSystems, Device [])
+extern OSPfs g_controllerPakFileSystems[];
 
-s32 Note_ReadNoteData(s32 slot, s32 noteIndex, s32 destination, s32 length)
+s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
 {
   s32 size;
-  s32 *buf;
+  void **buf;
   s32 zero;
   s32 one;
-  s32 addr;
+  void *addr;
   s32 result;
   size = (length + 0xFF) & (~0xFF);
   one = 1;
@@ -123,19 +117,14 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, s32 destination, s32 length)
   g_controllerPakFrontendState = 2;
   if (result == 0)
   {
-    result = Pfs_ReadWriteFile(&g_controllerPakFileSystems[slot], noteIndex, zero, zero, size, GUEST_PTR(addr, void *));
+    result = IN_PakReadWriteFile(&g_controllerPakFileSystems[slot], noteIndex, zero, zero, size, ((void *)(addr)));
     if (result != zero)
     {
       result = -1;
     }
     if (result == 0)
     {
-#if __SIZEOF_POINTER__ > 4
-      Libc_CopyBytes(GUEST_PTR(destination, void *), GUEST_PTR(addr, const void *), length);
-#else
-#line 126
-      Libc_CopyBytes(GUEST_PTR(destination, void *), GUEST_PTR(addr, void *), length);
-#endif
+      native_copy_bytes(((void *)(destination)), ((const void *)(addr)), length);
 #line 127
     }
   }
@@ -158,12 +147,7 @@ s32 Note_CountFreeNotes(s32 ch, s32 *count) {
     *count = 0;
     if (g_controllerPakChannelStatuses[ch] == 0) {
         for (i = 0; i < 16; i++) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].file_size == 0) {
-#else
-#line 148
-            if (g_controllerPakNoteLists[ch].notes[i].file_size == 0) {
-#endif
+            if (((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].file_size == 0) {
                 (*count)++;
             }
         }
@@ -176,12 +160,7 @@ int Note_GetFreePages(int slot, int *score) {
         return -2;
     }
     if (g_controllerPakChannelStatuses[slot] == 0) {
-#if __SIZEOF_POINTER__ > 4
-        *score = GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[slot].free / 256;
-#else
-#line 161
-        *score = g_controllerPakNoteLists[slot].free / 256;
-#endif
+        *score = ((PakDirectory *)(g_controllerPakNoteLists))[slot].free / 256;
     } else {
         *score = 0;
     }
@@ -200,7 +179,7 @@ s32 Note_RepairIdIfNeeded(s32 channel) {
     result = g_controllerPakChannelStatuses[channel];
     g_controllerPakFrontendState = 2;
     if (result == -4) {
-        result = osPfsRepairId(&g_controllerPakFileSystems[channel]);
+        result = IN_PfsCheckId(&g_controllerPakFileSystems[channel]);
         if (result != 0) {
             result = -1;
         }
@@ -218,7 +197,7 @@ s32 Note_RepairId(s32 channel) {
     ((void (*)(s32))Control_AcquireControllerLock)(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
-    result = osPfsRepairId(&g_controllerPakFileSystems[channel]);
+    result = IN_PfsCheckId(&g_controllerPakFileSystems[channel]);
     if (result != 0) {
         result = -1;
     }
@@ -231,12 +210,7 @@ s32 Note_GetNoteGameName(s32 index, s32 entry, char **out) {
     if (g_controllerPakChannelStates[index] != 3) {
         return -2;
     }
-#if __SIZEOF_POINTER__ > 4
-    *out = GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[index].notes[entry].game_name;
-#else
-#line 211
-    *out = g_controllerPakNoteLists[index].notes[entry].game_name;
-#endif
+    *out = ((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].game_name;
     return 0;
 }
 
@@ -244,12 +218,7 @@ s32 Note_GetNoteExtension(s32 index, s32 entry, char **out) {
     if (g_controllerPakChannelStates[index] != 3) {
         return -2;
     }
-#if __SIZEOF_POINTER__ > 4
-    *out = GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[index].notes[entry].ext_name;
-#else
-#line 219
-    *out = g_controllerPakNoteLists[index].notes[entry].ext_name;
-#endif
+    *out = ((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].ext_name;
     return 0;
 }
 
@@ -257,11 +226,6 @@ s32 Note_GetNotePageCount(s32 index, s32 entry, s32 *out) {
     if (g_controllerPakChannelStates[index] != 3) {
         return -2;
     }
-#if __SIZEOF_POINTER__ > 4
-    *out = Note_BytesToPakPages(GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[index].notes[entry].file_size);
-#else
-#line 227
-    *out = Note_BytesToPakPages(g_controllerPakNoteLists[index].notes[entry].file_size);
-#endif
+    *out = Note_BytesToPakPages(((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].file_size);
     return 0;
 }

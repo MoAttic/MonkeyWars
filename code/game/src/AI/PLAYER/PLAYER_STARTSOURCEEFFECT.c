@@ -18,78 +18,28 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectStartMessage[];
-#else
-#line 20
 extern void *g_playerSourceEffectStartMessage[];
-#endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectOwnerFormatEuropean[];
-#else
-#line 22
 extern void *g_playerSourceEffectOwnerFormatEuropean[];
-#endif
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectOwnerFormat[];
-#else
-#line 24
 extern void *g_playerSourceEffectOwnerFormat[];
 #endif
-#endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectFinalMessageEuropean[];
-#else
-#line 27
 extern void *g_playerSourceEffectFinalMessageEuropean[];
-#endif
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectFinalMessage[];
-#else
-#line 29
 extern void *g_playerSourceEffectFinalMessage[];
 #endif
-#endif
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectStartMessage;
-#else
-#line 32
 extern void *g_playerSourceEffectStartMessage;
-#endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectOwnerFormatEuropean;
-#else
-#line 34
 extern void *g_playerSourceEffectOwnerFormatEuropean;
-#endif
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectOwnerFormat;
-#else
-#line 36
 extern void *g_playerSourceEffectOwnerFormat;
 #endif
-#endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectFinalMessageEuropean;
-#else
-#line 39
 extern void *g_playerSourceEffectFinalMessageEuropean;
-#endif
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSourceEffectFinalMessage;
-#else
-#line 41
 extern void *g_playerSourceEffectFinalMessage;
-#endif
 #endif
 #endif
 
@@ -115,19 +65,9 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
 
     SoundElement_PlayFlatSound(2885);
     state->pending = g_playerSourceEffectDuration;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(state->parent, source);
-#else
-#line 67
-    state->parent = source;
-#endif
+    ((state->parent) = (source));
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(state->message, void *);
-#else
-#line 68
-    owner = state->message;
-#endif
+    owner = ((void *)(state->message));
 #line 69
     if (owner == 0) {
         return;
@@ -138,19 +78,9 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     settings = &game->settings;
 #endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(game, owner, GUEST_GET(g_playerSourceEffectStartMessage, void *)[settings->language]);
+    Camera_PostScreenMessage(game, owner, ((void *)(g_playerSourceEffectStartMessage))[settings->language]);
 #else
-#line 78
-    Camera_PostScreenMessage(game, owner, g_playerSourceEffectStartMessage[settings->language]);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(&g_frontendScreenStatus, owner, GUEST_GET(g_playerSourceEffectStartMessage, void *));
-#else
-#line 80
-    Camera_PostScreenMessage(&g_frontendScreenStatus, owner, g_playerSourceEffectStartMessage);
-#endif
+    Camera_PostScreenMessage(&g_frontendScreenStatus, owner, ((void *)(g_playerSourceEffectStartMessage)));
 #endif
     if (source == 0) {
         return;
@@ -165,87 +95,37 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     payload = state->effectPayload;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    Libc_FormatString(payload, GUEST_GET(g_playerSourceEffectOwnerFormatEuropean, void *)[settings->language],
+    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormatEuropean))[settings->language],
 #else
-#line 95
-    Libc_FormatString(payload, g_playerSourceEffectOwnerFormatEuropean[settings->language],
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    Libc_FormatString(payload, GUEST_GET(g_playerSourceEffectOwnerFormatEuropean, void *),
-#else
-#line 97
-    Libc_FormatString(payload, g_playerSourceEffectOwnerFormatEuropean,
-#endif
+    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormatEuropean)),
 #endif
 #else
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    Libc_FormatString(payload, GUEST_GET(g_playerSourceEffectOwnerFormat, void *)[settings->language],
+    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormat))[settings->language],
 #else
-#line 101
-    Libc_FormatString(payload, g_playerSourceEffectOwnerFormat[settings->language],
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    Libc_FormatString(payload, GUEST_GET(g_playerSourceEffectOwnerFormat, void *),
-#else
-#line 103
-    Libc_FormatString(payload, g_playerSourceEffectOwnerFormat,
+    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormat)),
 #endif
 #endif
-#endif
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(source->controls, struct Shared_ControlView *)->pad84);
-#else
-#line 106
-                  source->controls->pad84);
-#endif
+                  ((struct Shared_ControlView *)(source->controls))->pad84);
     Player_CollapseKillSpaces((char *)payload);
 #line 107
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     Camera_PostScreenMessage(game, state->message, payload);
 #else
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(state->message, struct ScreenMessagePool *), payload);
-#else
-#line 110
-    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, payload);
-#endif
+    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(state->message)), payload);
 #line 111
 #endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(game, state->message, GUEST_GET(g_playerSourceEffectFinalMessageEuropean, void *)[settings->language]);
+    Camera_PostScreenMessage(game, state->message, ((void *)(g_playerSourceEffectFinalMessageEuropean))[settings->language]);
 #else
-#line 114
-    Camera_PostScreenMessage(game, state->message, g_playerSourceEffectFinalMessageEuropean[settings->language]);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, GUEST_GET(g_playerSourceEffectFinalMessageEuropean, void *));
-#else
-#line 116
-    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, g_playerSourceEffectFinalMessageEuropean);
-#endif
+    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, ((void *)(g_playerSourceEffectFinalMessageEuropean)));
 #endif
 #else
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(game, state->message, GUEST_GET(g_playerSourceEffectFinalMessage, void *)[settings->language]);
+    Camera_PostScreenMessage(game, state->message, ((void *)(g_playerSourceEffectFinalMessage))[settings->language]);
 #else
-#line 120
-    Camera_PostScreenMessage(game, state->message, g_playerSourceEffectFinalMessage[settings->language]);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(state->message, struct ScreenMessagePool *), GUEST_GET(g_playerSourceEffectFinalMessage, void *));
-#else
-#line 122
-    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, g_playerSourceEffectFinalMessage);
-#endif
+    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(state->message)), ((void *)(g_playerSourceEffectFinalMessage)));
 #line 123
 #endif
 #endif

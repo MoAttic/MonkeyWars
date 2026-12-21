@@ -111,15 +111,7 @@ unsigned short k_EncodedInserttextentrycharacterEncodedHalfwords[206] = {
 #endif
 
 #if defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_EncodedInserttextentrycharacterWords2[7] = {
+void *g_EncodedInserttextentrycharacterWords2[7] = {
     { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0x800E5CACu },
 };
-#else
-#line 114
-void *g_EncodedInserttextentrycharacterWords2[7] = {
-    0, 0, 0, 0,
-    0, 0, g_EncodedInserttextentrycharacterWords2,
-};
-#endif
 #endif

@@ -1,3 +1,5 @@
+#include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "AI/NAV/NAV_SELECTPICKUPGOAL.H"
@@ -13,13 +15,13 @@ s32 Nav_SelectPickupGoal(PickupGoalControllerView *controller) {
     u32 sel;
     s32 *key;
 
-    if (controller->goal == 0) {
+    if (((AiController *)controller)->routeObject == 0) {
         base = &g_navigationGraph;
         for (count = 29; count >= 0; count--) {
             buffer[count] = 0;
         }
 
-        switch (controller->goalSet) {
+        switch (((AiController *)controller)->routeState) {
         case 0:
             buffer[0] = 3014;
             buffer[1] = 3015;
@@ -66,29 +68,29 @@ s32 Nav_SelectPickupGoal(PickupGoalControllerView *controller) {
             Portal_ResetSearchState(base);
             Route_ClearGoalList(base);
 
-            key = &controller->searchKey;
+            key = &((AiController *)controller)->current;
             if (Nav_AddPickupGoalsByObjectIds(buffer) == 0) {
-                controller->goal = 0;
-                controller->goalSet = -1U;
+                ((AiController *)controller)->routeObject = 0;
+                ((AiController *)controller)->routeState = -1U;
                 return 1;
             }
 
-            base->selected = -1U;
+            ((CNavData *)base)->result = -1U;
             Route_SearchPathByKey(base, *key);
 
-            sel = base->selected;
+            sel = ((CNavData *)base)->result;
             if (sel != -1U) {
                 record = Portal_FindSearchNode(base, sel);
-                controller->selectedNode = base->selected;
-                controller->goal = record->goal;
-                Route_ReconstructSearchPath(base, controller->history, 4);
+                ((AiController *)controller)->mode = ((CNavData *)base)->result;
+                ((AiController *)controller)->routeObject = ((NavigationSearchNode *)record)->object;
+                Route_ReconstructSearchPath(base, ((AiController *)controller)->queue, 4);
                 return 1;
             }
-            controller->goal = 0;
-            controller->goalSet = sel;
+            ((AiController *)controller)->routeObject = 0;
+            ((AiController *)controller)->routeState = sel;
         } else {
-            controller->goal = 0;
-            controller->goalSet = -1U;
+            ((AiController *)controller)->routeObject = 0;
+            ((AiController *)controller)->routeState = -1U;
         }
     }
 
@@ -107,13 +109,13 @@ int Nav_SelectPickupGoalEu(void *self) {
     u32 sel;
     s32 *key;
 
-    if (controller->goal == 0) {
+    if (((AiController *)controller)->routeObject == 0) {
         base = &g_navigationGraph;
         for (count = 29; count >= 0; count--) {
             buffer[count] = 0;
         }
 
-        switch (controller->goalSet) {
+        switch (((AiController *)controller)->routeState) {
         case 0:
             buffer[0] = 3014;
             buffer[1] = 3015;
@@ -160,29 +162,29 @@ int Nav_SelectPickupGoalEu(void *self) {
             Portal_ResetSearchState(base);
             Route_ClearGoalList(base);
 
-            key = &controller->searchKey;
+            key = &((AiController *)controller)->current;
             if (Nav_AddPickupGoalsByObjectIds(buffer) == 0) {
-                controller->goal = 0;
-                controller->goalSet = -1U;
+                ((AiController *)controller)->routeObject = 0;
+                ((AiController *)controller)->routeState = -1U;
                 return 1;
             }
 
-            base->selected = -1U;
+            ((CNavData *)base)->result = -1U;
             Route_SearchPathByKey(base, *key);
 
-            sel = base->selected;
+            sel = ((CNavData *)base)->result;
             if (sel != -1U) {
                 record = Portal_FindSearchNode(base, sel);
-                controller->selectedNode = base->selected;
-                controller->goal = record->goal;
-                Route_ReconstructSearchPath(base, controller->history, 4);
+                ((AiController *)controller)->mode = ((CNavData *)base)->result;
+                ((AiController *)controller)->routeObject = ((NavigationSearchNode *)record)->object;
+                Route_ReconstructSearchPath(base, ((AiController *)controller)->queue, 4);
                 return 1;
             }
-            controller->goal = 0;
-            controller->goalSet = sel;
+            ((AiController *)controller)->routeObject = 0;
+            ((AiController *)controller)->routeState = sel;
         } else {
-            controller->goal = 0;
-            controller->goalSet = -1U;
+            ((AiController *)controller)->routeObject = 0;
+            ((AiController *)controller)->routeState = -1U;
         }
     }
 

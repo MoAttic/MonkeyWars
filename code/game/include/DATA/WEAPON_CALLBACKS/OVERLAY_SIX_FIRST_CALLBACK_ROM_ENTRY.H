@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_CALLBACKS_OVERLAY_SIX_FIRST_CALLBACK_ROM_ENTRY_H
 #define DATA_WEAPON_CALLBACKS_OVERLAY_SIX_FIRST_CALLBACK_ROM_ENTRY_H
-extern char addrLow_Weaponai_UpdateAlternateFire[];
+extern char Weaponai_UpdateAlternateFire[];
 #endif

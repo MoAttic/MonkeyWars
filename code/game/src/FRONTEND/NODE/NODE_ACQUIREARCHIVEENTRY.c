@@ -32,79 +32,23 @@ extern unsigned char g_frontendResourceFontCount[];
 
 
 void Node_ReleaseChunkImages(s32 index) {
-    s32 n;
-    s32 i;
-    ArchiveChunkImageSlot *slot;
-
-#if __SIZEOF_POINTER__ > 4
-    for (n = 0; n < GUEST_GET(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].def, FontGlyphCountView *)->glyphCount; n++) {
-#else
-#line 34
-    for (n = 0; n < g_frontendResourceFontCount.entries[index].def->glyphCount; n++) {
-#endif
-#line 35
-#if __SIZEOF_POINTER__ > 4
-        slot = GUEST_GET(GUEST_GET(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].ns, N64cGuestPtr *)[n], struct ArchiveChunkImageSlot *);
-#else
-#line 35
-        slot = g_frontendResourceFontCount.entries[index].ns[n];
-#endif
-#line 36
-        for (i = 0; i < 96; i++) {
-            if (slot[i].flags & 1) {
-                Image_ReleaseImage((struct OwnedImage *)slot[i].data);
-                slot[i].flags &= ~1;
+    _sm_font *font = &((_sm_font *)g_frontendResourceState.Font)[index];
+    for (int n = 0; n < ((ArchiveFontRecord *)font->TableEntry)->bitmapCount; ++n) {
+        t_char *slots = ((t_char **)font->Char)[n];
+        for (int i = 0; i < 96; ++i) {
+            if (slots[i].SMFlags & 1) {
+                Image_ReleaseImage(&slots[i].Vram);
+                slots[i].SMFlags &= ~1;
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].buffers[0])!= 0) {
-#else
-#line 43
-    if (g_frontendResourceFontCount.entries[index].buffers[0] != 0) {
-#endif
-#line 44
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].buffers[0], void *));
-#else
-#line 44
-        Cache_FreeMemory(g_frontendResourceFontCount.entries[index].buffers[0]);
-#endif
-#line 45
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].buffers[0], 0);
-#else
-#line 45
-        g_frontendResourceFontCount.entries[index].buffers[0] = 0;
-#endif
-#line 46
-        for (n = 0; n < 96; n++) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].buffers[n], 0);
-#else
-#line 47
-            g_frontendResourceFontCount.entries[index].buffers[n] = 0;
-#endif
-#line 48
-        }
-    }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_frontendResourceFontCount.entries, struct ArchiveChunkImageEntry *)[index].active = 0;
-#else
-#line 50
-    g_frontendResourceFontCount.entries[index].active = 0;
-#endif
-#line 51
+    if (font->CharBits[0]) Cache_FreeMemory(font->CharBits[0]);
+    __builtin_memset(font->CharBits, 0, sizeof font->CharBits);
+    font->Active = 0;
 }
-
 extern void *Cache_AllocateMemory(s32 size);
 extern void *XPlus_CopyBytes(void *destination, const void *source, s32 bytes);
 
-#if __SIZEOF_POINTER__ <= 4
-#define ENTRY_BYTES(index)
-#line 55
-extern void Node_RelocateWidgetTree(void *, int, s32);
-#endif
 #line 56
 extern void XStdio_CloseStream(void);
 
@@ -119,15 +63,13 @@ void Node_AcquireArchiveEntry(s32 index) {
         UI_Options_AcquirePage(index);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
     {
-        ArchiveMapEntry *screens = GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *);
-        s16 *refCount = GUEST_GET(g_frontendResourceState.RefCount, s16 *);
+        ArchiveMapEntry *screens = ((ArchiveMapEntry *)(g_frontendResourceState.Screen));
+        s16 *refCount = ((s16 *)(g_frontendResourceState.RefCount));
         ArchiveMapEntry *entry = &screens[index];
-        u32 address;
         if (entry->size < UI_WIDGET_HEADER_BYTES) return;
         if (entry->data) {
-            data = n64c_guest_to_host(entry->data, entry->size);
+            data = entry->data;
             if (!data) return;
             if (g_frontendResourceState.NeverFreeResources == 1) {
                 /* a fresh page from the pristine descriptor tree */
@@ -137,44 +79,14 @@ void Node_AcquireArchiveEntry(s32 index) {
             refCount[index]++;
             return;
         }
-        ENG_GetTimeSeconds();
+        Frontend_GetTimeSeconds();
         data = Cache_AllocateMemory(entry->size);
-        if (!n64c_host_to_guest(data, entry->size, &address)) {
-            if (data) Cache_FreeMemory(data);
-            return;
-        }
-        entry->data = address;
+        if (!data) __builtin_trap();
+        entry->data = data;
         refCount[index]++;
         Node_BuildArchiveScreen(index, data, entry->size);
         UI_Options_ApplyArchiveBackCaptions(data, index);
     }
-#else
-#line 87
-    g_frontendResourceState.RefCount[index]++;
-    if (g_frontendResourceState.NeverFreeResources == 1) {
-        if (g_frontendResourceState.Screen[index].data == 0) goto load;
-        XPlus_CopyBytes(g_frontendResourceState.Screen[index].data, g_frontendResourceState.ScreenOriginal[index].data, g_frontendResourceState.Screen[index].size);
-        data = g_frontendResourceState.Screen[index].data;
-        Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-        UI_Options_ApplyArchiveBackCaptions(data, index);
-    }
-    if (g_frontendResourceState.Screen[index].data != 0) return;
-load:
-    ENG_GetTimeSeconds();
-    g_frontendResourceState.Screen[index].data = Cache_AllocateMemory(g_frontendResourceState.Screen[index].size);
-    g_frontendResourceState.In = XStdio_OpenStream(g_frontendResourceState.Name, &s_frontendResourceOpenMode);
-    XStdio_SeekStream(g_frontendResourceState.In, g_frontendResourceState.Header.ScreenData + g_frontendResourceState.Screen[index].offset, 0);
-    XStdio_ReadStream(g_frontendResourceState.Screen[index].data, g_frontendResourceState.Screen[index].size, 1, g_frontendResourceState.In);
-    if (g_frontendArchiveResident != 0) {
-        g_frontendResourceState.ScreenOriginal[index].data = Cache_AllocateMemory(g_frontendResourceState.Screen[index].size);
-        XPlus_CopyBytes(g_frontendResourceState.ScreenOriginal[index].data, g_frontendResourceState.Screen[index].data, g_frontendResourceState.Screen[index].size);
-    }
-    XStdio_CloseStream();
-    g_frontendResourceState.In = 0;
-    data = g_frontendResourceState.Screen[index].data;
-    Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-    UI_Options_ApplyArchiveBackCaptions(data, index);
-#endif
 #line 109
-    ENG_GetTimeSeconds();
+    Frontend_GetTimeSeconds();
 }

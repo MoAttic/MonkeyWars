@@ -82,7 +82,7 @@ typedef struct {
 static WeaponGesture weaponGesture[WEAPON_PORTS];
 
 static CBarrel *player_weapon_barrel(Player *player) {
-    return (CBarrel *)(void *)&((SharedPlayer *)player)->views5E8.view938_162.weaponWheel;
+    return (CBarrel *)(void *)((Shared_ActorView *)player)->strokes.records;
 }
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {
@@ -313,27 +313,17 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     s8 controlMode;
     struct ControllerProfile *controller;
 
-#if __SIZEOF_POINTER__ > 4
-    profile = GUEST_GET(player->profile, AiProfile *);
-#else
-#line 50
-    profile = player->profile;
-#endif
+    profile = ((Shared_ActorView *)player)->controls;
 #line 51
     sensitivity = 1.0f - (player->state7EC * 0.99f);
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(input->controller, struct ControllerProfile *);
-#else
-#line 52
-    controller = input->controller;
-#endif
+    controller = ((struct ControllerProfile *)(input->controller));
 #line 53
     const int nativePort = Port_LocalControllerPort(controller);
     if (apply_native_control_scheme(profile, nativePort) && UI_MenuCurrent()) {
         /* The menu shares the raw pad. Keep input neutral while preserving
          * the controller and current pitch. */
         *input = (ControllerInput){.pitch = input->pitch, .shapedPitch = input->pitch};
-        GUEST_SET(input->controller, controller);
+        ((input->controller) = (controller));
         return;
     }
     pitchStep = (f32)profile->sensitivity * 0.0078125f - 1.0f;
@@ -550,9 +540,9 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     }
 }
 
-void ContPad_InitControllerInput(void *input, s32 attributes) {
+void ContPad_InitControllerInput(void *input, void *attributes) {
     ContPad_ClearControllerInput(input);
-    (((struct AnimationResourceHandleView *) ((s8 *) input))->resourceHandle) = attributes;
+    ((Shared_Input *)input)->shadow = attributes;
 }
 
 /* 802631D0_2.CPP */
@@ -603,10 +593,6 @@ s32 ContPad_SwapButtonPairs(s32 buttons)
 char s_ContpadLEIMPACTSAText[12] =
     "LE_IMPACTS_A";
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CONTPAD_CONTPAD_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CONTPAD_CONTPAD_C.H"
-#endif
 #endif
 /* end of guest layout checks */

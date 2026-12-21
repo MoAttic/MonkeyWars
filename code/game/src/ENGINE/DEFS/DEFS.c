@@ -1,3 +1,7 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <link.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
@@ -21,42 +25,11 @@ extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
 extern u32 osMemSize;
 extern u32 Pack_CartAudioTable(u32 compiled);
 
-extern char g_staticDataRegionStart;
-
-extern char g_staticDataRegionByteCount;
-
-extern char g_staticJumpTableRegionStart;
-
-extern char g_staticJumpTableRegionByteCount;
-
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cinemaSequenceState;
-#else
-#line 31
-extern void *g_cinemaSequenceState;
-#endif
-
-extern char g_cinemaStateRegionByteCount;
-
 /* Returns whether an address lies in either of two resident memory ranges. */
 extern char g_graphicsTaskYieldBuffer;
 extern unsigned char g_runtimeHeapStart[];
-#define g_runtimeHeapStart STORAGE_VIEW(g_runtimeHeapStart, char)
 extern char g_menuResidentRegionStart;
 extern char g_menuResidentRegionEnd;
-
-/* Tests whether an address lies in either recognized resident range. */
-extern char addrLow_Libsn_DisableInterrupts;
-
-extern char g_mainCodeRegionByteCount;
-
-extern char addrLow_Track_SolveSplineSecondDerivatives;
-
-extern char g_overlayCodeRegionByteCount;
-
-/* A region byte count is an absolute symbol: its address is the count and nothing is stored there. Reading a word at it
-   gives 0 on 64 bit, which made every range check answer no. */
-#define REGION_BYTES(symbol) ((u32)(__UINTPTR_TYPE__)&(symbol))
 
 /* Returns the s32 at a byte offset into a resource loaded from the cartridge, then releases it.
    The resource's ROM address is each cartridge's own, because the data before it differs in size. */
@@ -90,12 +63,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 
     if (byteCount != 0) {
         destinationCursor = split;
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_WORD(u32, source) | GUEST_WORD(u32, split) | byteCount) & 3) {
-#else
-#line 76
-        if (((u32)source | (u32)split | byteCount) & 3) {
-#endif
+        if ((((u32)(source)) | ((u32)(split)) | byteCount) & 3) {
 #line 77
             sourceCursor = source;
             if (split < source) {
@@ -143,12 +111,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 s32 Defs_CompareMemory(u8 *leftBytes, u8 *rightBytes, s32 byteCount) {
     u8 *end = leftBytes + byteCount;
 
-#if __SIZEOF_POINTER__ > 4
-    if (byteCount >= 4 && !(GUEST_WORD(u32, leftBytes) & 3) && !(GUEST_WORD(u32, rightBytes) & 3)) {
-#else
-#line 123
-    if (byteCount >= 4 && !((u32)leftBytes & 3) && !((u32)rightBytes & 3)) {
-#endif
+    if (byteCount >= 4 && !(((u32)(leftBytes)) & 3) && !(((u32)(rightBytes)) & 3)) {
 #line 124
         end -= 4;
         if (end < leftBytes) {
@@ -317,12 +280,7 @@ void Defs_ToggleBit(s32 bitArrayAddress, s32 index)
   }
   byteIndex = roundedBitIndex >> 3;
   bitMask = 1 << (bitIndex - (byteIndex * 8));
-#if __SIZEOF_POINTER__ > 4
-  byteAddress = GUEST_PTR(bitArrayAddress + byteIndex, u8 *);
-#else
-#line 291
-  byteAddress = GUEST_PTR(bitArrayAddress + byteIndex, void *);
-#endif
+  byteAddress = ((u8 *)(bitArrayAddress + byteIndex));
 #line 292
   *byteAddress ^= bitMask;
 }
@@ -345,92 +303,57 @@ f32 Defs_CosineEase(f32 fraction)
       clampedFraction = clampBound;
     }
   }
-  return (g_cosineEaseOutputConstants[0] - Math_Cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
+  return (g_cosineEaseOutputConstants[0] - R_Cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
 }
 
 /** Return whether an address lies within one of three recognized ranges. */
-int Defs_IsAddressInStaticRanges(u32 callback) {
-#if __SIZEOF_POINTER__ > 4
-    if (callback >= GUEST_WORD(u32, &g_staticDataRegionStart) &&
-        callback < GUEST_WORD(u32, &g_staticDataRegionStart) + REGION_BYTES(g_staticDataRegionByteCount)) {
-        return 1;
-    }
-    if (callback >= GUEST_WORD(u32, &g_staticJumpTableRegionStart) &&
-        callback < GUEST_WORD(u32, &g_staticJumpTableRegionStart) + REGION_BYTES(g_staticJumpTableRegionByteCount)) {
-        return 1;
-    }
-    if (callback >= GUEST_WORD(u32, &g_cinemaSequenceState) &&
-        callback < GUEST_WORD(u32, &g_cinemaSequenceState) + REGION_BYTES(g_cinemaStateRegionByteCount)) {
-#else
-#line 318
-    if (callback >= (u32)&g_staticDataRegionStart &&
-        callback < (u32)&g_staticDataRegionStart + (u32)&g_staticDataRegionByteCount) {
-        return 1;
-    }
-    if (callback >= (u32)&g_staticJumpTableRegionStart &&
-        callback < (u32)&g_staticJumpTableRegionStart + (u32)&g_staticJumpTableRegionByteCount) {
-        return 1;
-    }
-    if (callback >= (u32)&g_cinemaSequenceState &&
-        callback < (u32)&g_cinemaSequenceState + (u32)&g_cinemaStateRegionByteCount) {
-#endif
-#line 328
-        return 1;
+static int segment_flags(struct dl_phdr_info *image, size_t size, void *value) {
+    uintptr_t address = *(uintptr_t *)value;
+    int i;
+    (void)size;
+    for (i = 0; i < image->dlpi_phnum; ++i) {
+        const ElfW(Phdr) *segment = &image->dlpi_phdr[i];
+        uintptr_t start = image->dlpi_addr + segment->p_vaddr;
+        if (segment->p_type == PT_LOAD && address >= start && address - start < segment->p_memsz)
+            return segment->p_flags;
     }
     return 0;
 }
 
-int Defs_IsAddressInBufferRanges(u32 address) {
-#if __SIZEOF_POINTER__ > 4
-    if (address >= GUEST_WORD(u32, &g_graphicsTaskYieldBuffer) && address < GUEST_WORD(u32, &g_runtimeHeapStart)) return 1;
-    if (address >= GUEST_WORD(u32, &g_menuResidentRegionStart) && address < GUEST_WORD(u32, &g_menuResidentRegionEnd)) return 1;
-#else
-#line 334
-    if (address >= (u32)&g_graphicsTaskYieldBuffer && address < (u32)&g_runtimeHeapStart) return 1;
-    if (address >= (u32)&g_menuResidentRegionStart && address < (u32)&g_menuResidentRegionEnd) return 1;
-#endif
-#line 336
+int Defs_IsAddressInStaticRanges(uintptr_t address) {
+    int flags = dl_iterate_phdr(segment_flags, &address);
+    return (flags & (PF_R | PF_X)) == PF_R;
+}
+
+int Defs_IsAddressInBufferRanges(const void *pointer) {
+    const uintptr_t address = (uintptr_t)pointer;
+    if (address >= (uintptr_t)&g_graphicsTaskYieldBuffer && address < (uintptr_t)g_runtimeHeapStart) return 1;
+    if (address >= (uintptr_t)&g_menuResidentRegionStart && address < (uintptr_t)&g_menuResidentRegionEnd) return 1;
     return 0;
 }
 
-int Defs_IsAddressInCodeRanges(u32 callback) {
-#if __SIZEOF_POINTER__ > 4
-    /* The native build holds no guest code. A code address is a callback token, which the table resolves to the function. */
-    return n64c_callback_resolve(callback) != 0;
+int Defs_IsAddressInCodeRanges(uintptr_t address) {
+    return (dl_iterate_phdr(segment_flags, &address) & PF_X) != 0;
 }
-#else
-#line 340
-    if (callback >= (u32)&addrLow_Libsn_DisableInterrupts &&
-        callback < (u32)&addrLow_Libsn_DisableInterrupts + (u32)&g_mainCodeRegionByteCount) {
-        return 1;
-    }
-    if (callback >= (u32)&addrLow_Track_SolveSplineSecondDerivatives &&
-        callback < (u32)&addrLow_Track_SolveSplineSecondDerivatives + (u32)&g_overlayCodeRegionByteCount) {
-#line 346
-        return 1;
-    }
-    return 0;
-}
-#endif
 
 void Defs_NoOperation(void) {
 }
 
 /** Formats one value into buffer. */
 void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value) {
-    Libc_FormatString(buffer, format, value);
+    native_sprintf(buffer, format, value);
 }
 /** Formats one value into buffer. */
 void Defs_FormatSingleInteger(char *buffer, const char *format, s32 value) {
-    Libc_FormatString(buffer, format, value);
+    native_sprintf(buffer, format, value);
 }
 /** Formats three values into buffer. */
 void Defs_FormatThreeIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c) {
-    Libc_FormatString(buffer, format, a, b, c);
+    native_sprintf(buffer, format, a, b, c);
 }
 /** Formats four values into buffer. */
 void Defs_FormatFourIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c, s32 d) {
-    Libc_FormatString(buffer, format, a, b, c, d);
+    native_sprintf(buffer, format, a, b, c, d);
 }
 
 s32 Defs_ReadResourceWord(s32 byteOffset) {
@@ -446,12 +369,7 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
 #endif
     table = Pack_CartAudioTable(table);
     resource = Cache_RequestResource(0, table, table, 32, 16, 0, 0, &g_resourceWordRequestLabel, 1);
-#if __SIZEOF_POINTER__ > 4
-    result = *(s32 *)(GUEST_GET(*(N64cGuestPtr *)resource, char *) + byteOffset);
-#else
-#line 389
-    result = *(s32 *)((char *)*resource + byteOffset);
-#endif
+    result = *(s32 *)(((char *)(*(void **)resource)) + byteOffset);
 #line 390
     Cache_UnlockResource(0, resource);
     return result;
@@ -472,12 +390,7 @@ void Defs_SetupPointLights(char *view) {
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_PTR(Gdynlight_GetFirstLight(&g_dynamicLightPool), LightNode *);
-#else
-#line 399
-    node = GUEST_PTR(Gdynlight_GetFirstLight(&g_dynamicLightPool), void *);
-#endif
+    node = ((LightNode *)(Gdynlight_GetFirstLight(&g_dynamicLightPool)));
 #line 400
     if (node == 0) {
         g_pointLightBufferOffset += 8;
@@ -485,12 +398,7 @@ void Defs_SetupPointLights(char *view) {
     }
     for (i = 0; i < 8; i++) {
         if (node != 0 && node->active != 0) {
-#if __SIZEOF_POINTER__ > 4
-            data = GUEST_GET(node->data, LightData *);
-#else
-#line 409
-            data = node->data;
-#endif
+            data = ((LightData *)(node->data));
 #line 410
             position[0] = node->position[0];
             position[1] = node->position[1];
@@ -514,7 +422,7 @@ void Defs_SetupPointLights(char *view) {
                  * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
                  * that owns this light holds, so that particle can replace it with its own profile. */
                 const R_WorldLightProfile *shape = R_WorldLightProfileFor((unsigned)Player_EffectLightKind(data));
-                R_LightsAddWorld(GUEST_WORD(u32, node), position[0], position[1], position[2],
+                R_LightsAddWorld(((u32)(node)), position[0], position[1], position[2],
                                       (f32)data->falloff, (f32)data->color[0] * (1.0f / 255.0f),
                                       (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
                                       node->intensity, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);
@@ -523,12 +431,7 @@ void Defs_SetupPointLights(char *view) {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;
         }
         if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_PTR(Gdynlight_GetNextLight(&g_dynamicLightPool, node), LightNode *);
-#else
-#line 429
-            node = GUEST_PTR(Gdynlight_GetNextLight(&g_dynamicLightPool, node), void *);
-#endif
+            node = ((LightNode *)(Gdynlight_GetNextLight(&g_dynamicLightPool, node)));
 #line 430
         }
     }

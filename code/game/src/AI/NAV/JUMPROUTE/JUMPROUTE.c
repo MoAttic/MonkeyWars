@@ -14,12 +14,7 @@
 void Nav_InitTimedJumpRoute(JumpRouteActorView *actor) {
     JumpRouteControllerView *inner;
 
-#if __SIZEOF_POINTER__ > 4
-    inner = GUEST_GET(GUEST_GET(actor->player, struct JumpRoutePlayerView *)->controller, JumpRouteControllerView *);
-#else
-#line 17
-    inner = actor->player->controller;
-#endif
+    inner = ((JumpRouteControllerView *)(((struct JumpRoutePlayerView *)(actor->player))->controller));
 #line 18
     inner->behaviorState = 0;
     Scaled_ResetBehaviorState(inner);
@@ -40,19 +35,9 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
     s32 actor_state;
     u32 flags;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(GUEST_GET(actor->player, struct JumpRoutePlayerView *)->controller, void *);
-#else
-#line 37
-    state = actor->player->controller;
-#endif
+    state = ((void *)(((struct JumpRoutePlayerView *)(actor->player))->controller));
 #line 38
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(GUEST_GET(((NavigationBrainView *)state)->player, struct Shared_ActorView *)->controls, Shared_ControlView *))->transientFlag == 0) {
-#else
-#line 38
-    if (((Shared_ControlView *)((NavigationBrainView *)state)->player->controls)->transientFlag == 0) {
-#endif
+    if ((((Shared_ControlView *)(((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->controls)))->transientFlag == 0) {
 #line 39
         Scaled_SetBehaviourState(state, 2);
         return;
@@ -60,29 +45,14 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
 
     Nav_RunBehaviorHandler(state);
     if (--((NavigationBrainView *)state)->jumpTimer == 0) {
-#if __SIZEOF_POINTER__ > 4
-        actor_state = GUEST_GET(((NavigationBrainView *)state)->player, PlayerWeaponStateView *)->action;
-#else
-#line 45
-        actor_state = ((NavigationBrainView *)state)->player->action;
-#endif
+        actor_state = ((PlayerWeaponStateView *)(((NavigationBrainView *)state)->player))->action;
 #line 46
-#if __SIZEOF_POINTER__ > 4
-        flags = GUEST_GET(((NavigationBrainView *)state)->player, struct Shared_ActorView *)->unk_0x0038;
-#else
-#line 46
-        flags = ((NavigationBrainView *)state)->player->unk_0x0038;
-#endif
+        flags = ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x0038;
 #line 47
         actor_state ^= 15;
         flags = (flags & 0x3000) != 0;
         if (actor_state != 0 && !flags) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(((NavigationBrainView *)state)->player, struct Shared_ActorView *)->unk_0x06B0 |= 0x10;
-#else
-#line 50
-            ((NavigationBrainView *)state)->player->unk_0x06B0 |= 0x10;
-#endif
+            ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x06B0 |= 0x10;
 #line 51
         }
     }
@@ -93,12 +63,7 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
     }
 
     if (Scaled_DistanceToNode(state, ((NavigationBrainView *)state)->nextNode) < g_timedJumpRouteArrivalDistance) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((NavigationBrainView *)state)->player, struct Shared_ActorView *)->unk_0x06B0 |= 0x10;
-#else
-#line 60
-        ((NavigationBrainView *)state)->player->unk_0x06B0 |= 0x10;
-#endif
+        ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x06B0 |= 0x10;
 #line 61
     }
     Nav_SteerAlongRoute(state);

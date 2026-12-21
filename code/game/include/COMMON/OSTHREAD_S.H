@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OSTHREAD_S_H
 #define COMMON_OSTHREAD_S_H
@@ -57,27 +57,12 @@ struct OSThreadContext {
 
 struct OSThread_s;
 struct OSThread_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 55
-    struct OSThread_s *next;
-#endif
+    void *next;
 #line 56
     s32 priority;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr queue;
-#else
-#line 57
-    struct OSThread_s **queue;
-#endif
+    void *queue;
 #line 58
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tlnext;
-#else
-#line 58
-    struct OSThread_s *tlnext;
-#endif
+    void *tlnext;
 #line 59
     u16 state;
     u16 flags;
@@ -86,11 +71,7 @@ struct OSThread_s {
     OSThreadContext context;
 };
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OSTHREAD_S_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OSTHREAD_S_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -43,13 +43,7 @@ static inline s32 accepts(RayCCollisionTestRayCylinder *ray, PolygonCCollisionTe
     return 1;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 45
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, CCollisionResults *)
-#endif
+extern void *g_collisionCurrentActor;
 
 s32 CCollision_TestRayCylinder(RayCCollisionTestRayCylinder *ray, CVector3 *center, f32 radius, f32 top, f32 bottom, s32 clip, PolygonCCollisionTestRayCylinder *poly, s32 keep) {
     CVector3 delta;
@@ -65,7 +59,7 @@ s32 CCollision_TestRayCylinder(RayCCollisionTestRayCylinder *ray, CVector3 *cent
     if (delta.x * ray->dir.x + delta.z * ray->dir.z < 0.0f) {
         return 0;
     }
-    len = Gu_Sqrtf(ray->dir.x * ray->dir.x + ray->dir.z * ray->dir.z);
+    len = R_Sqrtf(ray->dir.x * ray->dir.x + ray->dir.z * ray->dir.z);
     if (len == 0.0f) {
         return 0;
     }
@@ -79,7 +73,7 @@ s32 CCollision_TestRayCylinder(RayCCollisionTestRayCylinder *ray, CVector3 *cent
     if (!(disc > 0.0f)) {
         return 0;
     }
-    poly->t = (along - Gu_Sqrtf(disc)) * inv;
+    poly->t = (along - R_Sqrtf(disc)) * inv;
     if (accepts(ray, poly) != 0) {
         Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
         if (clip != 0 && (poly->hit.y > top || poly->hit.y < bottom)) {
@@ -119,163 +113,48 @@ void CCollision_StoreContactResult(Input *contactInput) {
     }
     do {
     sw_type_1:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instance0 = contactInput->instance104;
-#else
-#line 115
-        g_collisionCurrentActor->instance0 = contactInput->instance104;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(contactInput->instance104)!= 0) {
-#else
-#line 116
-        if (contactInput->instance104 != 0) {
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->instance0 = contactInput->instance104;
+        if (((uintptr_t)(contactInput->instance104))!= 0) {
 #line 117
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValue4 = GUEST_GET(contactInput->instance104, struct Instance *)->value;
-#else
-#line 117
-            g_collisionCurrentActor->instanceValue4 = contactInput->instance104->value;
-#endif
+            ((CCollisionResults *)(g_collisionCurrentActor))->instanceValue4 = ((struct Instance *)(contactInput->instance104))->value;
 #line 118
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValue4 = 0;
-#else
-#line 119
-            g_collisionCurrentActor->instanceValue4 = 0;
-#endif
+            ((CCollisionResults *)(g_collisionCurrentActor))->instanceValue4 = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vec8 = contactInput->vec180;
-#else
-#line 121
-        g_collisionCurrentActor->vec8 = contactInput->vec180;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->value = -1;
-#else
-#line 122
-        g_collisionCurrentActor->value = -1;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->vec8 = contactInput->vec180;
+        ((CCollisionResults *)(g_collisionCurrentActor))->value = -1;
         break;
     sw_type_2:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(contactInput->instance104)!= 0) {
-#else
-#line 125
-        if (contactInput->instance104 != 0) {
-#endif
+        if (((uintptr_t)(contactInput->instance104))!= 0) {
 #line 126
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValueC4 = GUEST_GET(contactInput->instance104, struct Instance *)->value;
-#else
-#line 126
-            g_collisionCurrentActor->instanceValueC4 = contactInput->instance104->value;
-#endif
+            ((CCollisionResults *)(g_collisionCurrentActor))->instanceValueC4 = ((struct Instance *)(contactInput->instance104))->value;
 #line 127
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValueC4 = 0;
-#else
-#line 128
-            g_collisionCurrentActor->instanceValueC4 = 0;
-#endif
+            ((CCollisionResults *)(g_collisionCurrentActor))->instanceValueC4 = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vecC8 = contactInput->vec180;
-#else
-#line 130
-        g_collisionCurrentActor->vecC8 = contactInput->vec180;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->contactAuxValue = contactInput->contactAuxValue;
-#else
-#line 131
-        g_collisionCurrentActor->contactAuxValue = contactInput->contactAuxValue;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->vecC8 = contactInput->vec180;
+        ((CCollisionResults *)(g_collisionCurrentActor))->contactAuxValue = contactInput->contactAuxValue;
         break;
     sw_type_3:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instance0 = contactInput->instance104;
-#else
-#line 134
-        g_collisionCurrentActor->instance0 = contactInput->instance104;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValue4 = GUEST_GET(contactInput->instance104, struct Instance *)->value;
-#else
-#line 135
-        g_collisionCurrentActor->instanceValue4 = contactInput->instance104->value;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->instance0 = contactInput->instance104;
+        ((CCollisionResults *)(g_collisionCurrentActor))->instanceValue4 = ((struct Instance *)(contactInput->instance104))->value;
 #line 136
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vec8 = contactInput->vec180;
-#else
-#line 136
-        g_collisionCurrentActor->vec8 = contactInput->vec180;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->value = -1;
-#else
-#line 137
-        g_collisionCurrentActor->value = -1;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->vec8 = contactInput->vec180;
+        ((CCollisionResults *)(g_collisionCurrentActor))->value = -1;
         break;
     sw_type_4:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instance0 = contactInput->instance104;
-#else
-#line 140
-        g_collisionCurrentActor->instance0 = contactInput->instance104;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValue4 = GUEST_GET(contactInput->instance104, struct Instance *)->value;
-#else
-#line 141
-        g_collisionCurrentActor->instanceValue4 = contactInput->instance104->value;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->instance0 = contactInput->instance104;
+        ((CCollisionResults *)(g_collisionCurrentActor))->instanceValue4 = ((struct Instance *)(contactInput->instance104))->value;
 #line 142
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vec8 = contactInput->vec180;
-#else
-#line 142
-        g_collisionCurrentActor->vec8 = contactInput->vec180;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->value = contactInput->blockValue;
-#else
-#line 143
-        g_collisionCurrentActor->value = contactInput->blockValue;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->block18 = contactInput->block10C;
-#else
-#line 144
-        g_collisionCurrentActor->block18 = contactInput->block10C;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->vec8 = contactInput->vec180;
+        ((CCollisionResults *)(g_collisionCurrentActor))->value = contactInput->blockValue;
+        ((CCollisionResults *)(g_collisionCurrentActor))->block18 = contactInput->block10C;
         break;
     sw_type_5:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instance88 = contactInput->instance104;
-#else
-#line 147
-        g_collisionCurrentActor->instance88 = contactInput->instance104;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->instanceValue8C = GUEST_GET(contactInput->instance104, struct Instance *)->value;
-#else
-#line 148
-        g_collisionCurrentActor->instanceValue8C = contactInput->instance104->value;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->instance88 = contactInput->instance104;
+        ((CCollisionResults *)(g_collisionCurrentActor))->instanceValue8C = ((struct Instance *)(contactInput->instance104))->value;
 #line 149
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vec90 = contactInput->vec180;
-#else
-#line 149
-        g_collisionCurrentActor->vec90 = contactInput->vec180;
-#endif
+        ((CCollisionResults *)(g_collisionCurrentActor))->vec90 = contactInput->vec180;
         break;
     sw_type_6:
     sw_type_7:
@@ -285,30 +164,10 @@ void CCollision_StoreContactResult(Input *contactInput) {
 
     sw_type_default:;
     } while (0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vecF0 = contactInput->vecF8;
-#else
-#line 159
-    g_collisionCurrentActor->vecF0 = contactInput->vecF8;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->vecE4 = contactInput->vec180;
-#else
-#line 160
-    g_collisionCurrentActor->vecE4 = contactInput->vec180;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->typeFC = contactInput->type;
-#else
-#line 161
-    g_collisionCurrentActor->typeFC = contactInput->type;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_collisionCurrentActor, CCollisionResults *)->contactValue = contactInput->contactValue;
-#else
-#line 162
-    g_collisionCurrentActor->contactValue = contactInput->contactValue;
-#endif
+    ((CCollisionResults *)(g_collisionCurrentActor))->vecF0 = contactInput->vecF8;
+    ((CCollisionResults *)(g_collisionCurrentActor))->vecE4 = contactInput->vec180;
+    ((CCollisionResults *)(g_collisionCurrentActor))->typeFC = contactInput->type;
+    ((CCollisionResults *)(g_collisionCurrentActor))->contactValue = contactInput->contactValue;
 }
 
 /* Stores a range and its parameters in a record: the low bound at 8, a count at 0xC, the high

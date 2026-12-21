@@ -569,145 +569,70 @@ extern float g_particleInitialMotionValue;
 extern float g_schedulerTaskDuration;
 extern float g_schedulerElapsedFrameDuration;
 extern int g_ribbonBlendResourceTable[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameplayResetMessage;
-#else
-#line 572
-extern unsigned char * g_gameplayResetMessage;
-#endif
-extern GUEST_FIELD(void *) g_pakDefaultStatusText;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerHealthDropMessage;
-#else
-#line 574
-extern unsigned char * g_playerHealthDropMessage;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_introTextLines;
-#else
-#line 575
-extern void * g_introTextLines;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupFlagCarriedText;
-#else
-#line 576
-extern unsigned char * g_pickupFlagCarriedText;
-#endif
-extern GUEST_FIELD(void *) g_forceMarkerRemovedText;
-extern GUEST_FIELD(void *) g_forceMarkerAttractText;
-extern GUEST_FIELD(void *) g_forceMarkerRepulseText;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionOneText;
-#else
-#line 580
-extern unsigned char * g_pickupReactionOneText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionTwoText;
-#else
-#line 581
-extern unsigned char * g_pickupReactionTwoText;
-#endif
+extern void *g_gameplayResetMessage;
+extern void * g_pakDefaultStatusText;
+extern void *g_playerHealthDropMessage;
+extern void *g_introTextLines;
+extern void *g_pickupFlagCarriedText;
+extern void * g_forceMarkerRemovedText;
+extern void * g_forceMarkerAttractText;
+extern void * g_forceMarkerRepulseText;
+extern void *g_pickupReactionOneText;
+extern void *g_pickupReactionTwoText;
 extern int g_pickupReactionFourText;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionEightText;
-#else
-#line 583
-extern unsigned char * g_pickupReactionEightText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionSixteenText;
-#else
-#line 584
-extern unsigned char * g_pickupReactionSixteenText;
-#endif
+extern void *g_pickupReactionEightText;
+extern void *g_pickupReactionSixteenText;
 extern int g_pickupReactionThirtyTwoText;
 extern int g_pickupReactionSixtyFourText;
 extern int g_pickupReactionOneTwentyEightText;
 extern int g_pickupReactionTwoFiftySixText;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionFiveTwelveText;
-#else
-#line 589
-extern unsigned char * g_pickupReactionFiveTwelveText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionOneThousandTwentyFourText;
-#else
-#line 590
-extern unsigned char * g_pickupReactionOneThousandTwentyFourText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionTwoThousandFortyEightText;
-#else
-#line 591
-extern unsigned char * g_pickupReactionTwoThousandFortyEightText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionFourThousandNinetySixText;
-#else
-#line 592
-extern unsigned char * g_pickupReactionFourThousandNinetySixText;
-#endif
+extern void *g_pickupReactionFiveTwelveText;
+extern void *g_pickupReactionOneThousandTwentyFourText;
+extern void *g_pickupReactionTwoThousandFortyEightText;
+extern void *g_pickupReactionFourThousandNinetySixText;
 extern int g_pickupReactionDefaultText;
-extern int g_firstStatusBarTarget;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupEffectClearedText;
-#else
-#line 595
-extern unsigned char * g_pickupEffectClearedText;
-#endif
-extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared2;
-extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared4;
-extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared5;
-extern GUEST_FIELD(void *) g_resultsRoundsOneFormat;
-extern GUEST_FIELD(void *) g_resultsRoundsTwoFormat;
-extern GUEST_FIELD(void *) g_resultsRoundsThreeFormat;
-extern GUEST_FIELD(void *) g_resultsLapsOneFormat;
-extern GUEST_FIELD(void *) g_resultsLapsTwoFormat;
-extern GUEST_FIELD(void *) g_resultsLapsThreeFormat;
-extern GUEST_FIELD(void *) g_resultsLapsFourFormat;
-extern GUEST_FIELD(void *) g_resultsLapsFiveFormat;
-extern GUEST_FIELD(void *) g_resultsGoalOneFormat;
-extern GUEST_FIELD(void *) g_resultsGoalTwoFormat;
-extern GUEST_FIELD(void *) g_resultsTimeLimitFormat;
-extern GUEST_FIELD(void *) g_resultsMinutesSecondsOneFormat;
-extern GUEST_FIELD(void *) g_resultsMinutesSecondsTwoFormat;
-extern GUEST_FIELD(void *) g_resultsMinutesOneFormat;
-extern GUEST_FIELD(void *) g_resultsMinutesTwoFormat;
-extern GUEST_FIELD(void *) g_resultsPlayerOrLivesOneFormat;
-extern GUEST_FIELD(void *) g_pakDialogTextReferenceShared1;
-extern GUEST_FIELD(void *) g_resultsGoalLabelFormat;
-extern GUEST_FIELD(void *) g_slotSelectionTextReferenceShared4;
-extern int g_resultsFourPlayerHeadingText;
-extern int g_resultsThreePlayerHeadingText;
+extern void *g_firstStatusBarTarget;
+extern void *g_pickupEffectClearedText;
+extern void * g_characterPreviewTextReferenceShared2;
+extern void * g_characterPreviewTextReferenceShared4;
+extern void * g_characterPreviewTextReferenceShared5;
+extern void * g_resultsRoundsOneFormat;
+extern void * g_resultsRoundsTwoFormat;
+extern void * g_resultsRoundsThreeFormat;
+extern void * g_resultsLapsOneFormat;
+extern void * g_resultsLapsTwoFormat;
+extern void * g_resultsLapsThreeFormat;
+extern void * g_resultsLapsFourFormat;
+extern void * g_resultsLapsFiveFormat;
+extern void * g_resultsGoalOneFormat;
+extern void * g_resultsGoalTwoFormat;
+extern void * g_resultsTimeLimitFormat;
+extern void * g_resultsMinutesSecondsOneFormat;
+extern void * g_resultsMinutesSecondsTwoFormat;
+extern void * g_resultsMinutesOneFormat;
+extern void * g_resultsMinutesTwoFormat;
+extern void * g_resultsPlayerOrLivesOneFormat;
+extern void * g_pakDialogTextReferenceShared1;
+extern void * g_resultsGoalLabelFormat;
+extern void * g_slotSelectionTextReferenceShared4;
+extern void *g_resultsFourPlayerHeadingText;
+extern void *g_resultsThreePlayerHeadingText;
 extern int g_packedGameOptionValueText;
-extern GUEST_FIELD(void *) g_packedButtonOptionStepText;
+extern void * g_packedButtonOptionStepText;
 extern int g_pakOwnerChannelLabelFixed;
 extern int g_pakChannelLabelTexts;
 extern int g_captureFlagVictimFollowupMessage;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionFlagsChangedMessageText[];
+extern void *g_optionFlagsChangedMessageText[];
 #else
-#line 626
-extern unsigned char *g_optionFlagsChangedMessageText[];
+extern void *g_optionFlagsChangedMessageText;
 #endif
-#else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionFlagsChangedMessageText;
-#else
-#line 628
-extern unsigned char *g_optionFlagsChangedMessageText;
-#endif
-#endif
-extern GUEST_FIELD(void *) g_defaultPlayerNameOne;
-extern GUEST_FIELD(void *) g_defaultPlayerNameTwo;
-extern GUEST_FIELD(void *) g_defaultPlayerNameThree;
-extern GUEST_FIELD(void *) g_defaultPlayerNameFour;
+extern void * g_defaultPlayerNameOne;
+extern void * g_defaultPlayerNameTwo;
+extern void * g_defaultPlayerNameThree;
+extern void * g_defaultPlayerNameFour;
 extern int g_volumeZeroValueLabelFixed;
-extern GUEST_FIELD(void *) g_volumeOneValueLabel;
+extern void * g_volumeOneValueLabel;
 extern int g_volumeTwoValueLabel;
 extern int g_musicPreviewValueText;
 extern int g_profileGameSpeedScaledLabel;

@@ -18,55 +18,19 @@
 
 /* Collects platform actors, records the special actor and selects one of three random states. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sceneSpecialActorTables[];
-#else
-#line 20
-extern unsigned char g_sceneSpecialActorTables[];
-#define g_sceneSpecialActorTables STORAGE_VIEW(g_sceneSpecialActorTables, LevelActor *[])
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sceneSpecialModelBd6Actor;
-#else
-#line 21
-extern LevelActor *g_sceneSpecialModelBd6Actor;
-#endif
+extern void *g_sceneSpecialActorTables[];
+extern void *g_sceneSpecialModelBd6Actor;
 extern s32 XPlus_NextRandomInteger(void);
 void Scene_CollectSecondarySpecialActors(LevelActorArrayView *scene) {
-#if __SIZEOF_POINTER__ > 4
- s32 count=0,i=9,offset=36;LevelActor *actor=GUEST_GET(scene->actors, LevelActor *);
-#else
-#line 24
- s32 count=0,i=9,offset=36;LevelActor *actor=scene->actors;
-#endif
+ s32 count=0,i=9,offset=36;LevelActor *actor=((LevelActor *)(scene->actors));
 #line 25
-#if __SIZEOF_POINTER__ > 4
- GUEST_SET(g_sceneSpecialModelBd6Actor, 0);
-#else
-#line 25
- g_sceneSpecialModelBd6Actor=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
- do {GUEST_SET_WORD(*(N64cGuestPtr *)((char *)g_sceneSpecialActorTables+offset), 0);i--;offset-=4;} while(i>=0);
-#else
-#line 27
- do {*(LevelActor **)((char *)g_sceneSpecialActorTables+offset)=0;i--;offset-=4;} while(i>=0);
-#endif
+ ((g_sceneSpecialModelBd6Actor) = (0));
+ do {((*(void **)((char *)g_sceneSpecialActorTables+offset)) = (void *)(0));i--;offset-=4;} while(i>=0);
  i=0;
  if(scene->count>0)do {
-#if __SIZEOF_POINTER__ > 4
-  if((GUEST_GET(actor->definition, struct Def *))->type==3) {if((GUEST_GET(actor->definition, struct Def *))->id==3030){if(scene->count)((LevelActor *)n64c_guest_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)n64c_guest_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
-#else
-#line 29
-  if(((struct Def *)actor->definition)->type==3) {if(((struct Def *)actor->definition)->id==3030){if(scene->count)g_sceneSpecialModelBd6Actor=actor;else g_sceneSpecialModelBd6Actor=actor;}}
-#endif
+  if((((struct Def *)(actor->definition)))->type==3) {if((((struct Def *)(actor->definition)))->id==3030){if(scene->count)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
 #line 30
-#if __SIZEOF_POINTER__ > 4
-  else if((GUEST_GET(actor->definition, struct Def *))->type==10) {if(actor->type==1614)((LevelActor *)n64c_guest_set_ret(&g_sceneSpecialActorTables[count++], (void *)(actor)));}
-#else
-#line 30
-  else if(((struct Def *)actor->definition)->type==10) {if(actor->type==1614)g_sceneSpecialActorTables[count++]=actor;}
-#endif
+  else if((((struct Def *)(actor->definition)))->type==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret(&g_sceneSpecialActorTables[count++], (void *)(actor)));}
 #line 31
   if(count>=10)return;
   actor++;
@@ -162,12 +126,7 @@ void Scene_UnpackImagesWithLowBoost(void *unused0, void **resource) {
     if (end) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 125
-    table = *resource;
-#endif
+    table = ((void *)(*(void **)resource));
     remap = g_imageLowBoostNibbleRemap;
     do {
         for (i = 0; i < 256; i++) {
@@ -232,12 +191,7 @@ void Scene_UnpackImagesWithHighBoost(void *unused0, void **resource) {
     if (end) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 190
-    table = *resource;
-#endif
+    table = ((void *)(*(void **)resource));
     remap = g_imageHighBoostNibbleRemap;
     do {
         for (i = 0; i < 256; i++) {
@@ -300,14 +254,9 @@ s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
   elem = world;
   do
   {
-#if __SIZEOF_POINTER__ > 4
-    field = GUEST_GET(world->sectors[i].resource, void *);
-#else
-#line 253
-    field = world->sectors[i].resource;
-#endif
+    field = ((void *)(world->sectors[i].resource));
 #line 254
-    ret = GetPackSection(GUEST_PTR(*((s32 *) field), void *), 2);
+    ret = GetPackSection(((void *)(*((s32 *) field))), 2);
 #line 255
     if ((((struct IntPair *)ret)->second) != 0)
     {
@@ -330,12 +279,7 @@ s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
 
 /** Return an indexed record from the table at object offset 0xAC. */
 void *Scene_GetStridedActorRecord(struct Shared_World *object, int index) {
-#if __SIZEOF_POINTER__ > 4
-    char *base = GUEST_GET(object->actorRecords, char *);
-#else
-#line 276
-    char *base = (char *)object->actorRecords;
-#endif
+    char *base = ((char *)(object->actorRecords));
 #line 277
     int stride = *(int *)base;
     return base + (index * stride + 8);
@@ -350,12 +294,7 @@ s32 Scene_TestNearbyActiveActor(struct SceneNearestActorView *actor, CVector3 *r
 
     Graphu64_SubtractVectors(&vector, &actor->x, rightVector);
     magnitude = (vector.x * vector.x) + (vector.y * vector.y) + (vector.z * vector.z);
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(actor->kind, s32 *) != 1) {
-#else
-#line 290
-    if (*actor->kind != 1) {
-#endif
+    if (*((s32 *)(actor->kind)) != 1) {
 #line 291
         return 0;
     }
@@ -379,12 +318,7 @@ s32 Scene_ClassifyNearbySpecialActor(NearbySpecialActorView *player, CVector3 *r
     CVector3 delta;
     u16 type;
 
-#if __SIZEOF_POINTER__ > 4
-    if (player->kind == 1 && *GUEST_GET(player->definition, char *) == 7) {
-#else
-#line 313
-    if (player->kind == 1 && *player->definition == 7) {
-#endif
+    if (player->kind == 1 && *((char *)(player->definition)) == 7) {
 #line 314
         Graphu64_SubtractVectors(&delta, &((Player *)(player))->pos, rightVector);
         delta.y = 0;
@@ -393,12 +327,7 @@ s32 Scene_ClassifyNearbySpecialActor(NearbySpecialActorView *player, CVector3 *r
         }
         return 0xFF;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(player->definition, char *) != 1) {
-#else
-#line 321
-    if (*player->definition != 1) {
-#endif
+    if (*((char *)(player->definition)) != 1) {
 #line 322
         return 0;
     }

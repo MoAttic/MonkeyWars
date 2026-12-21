@@ -11,8 +11,9 @@
 #define ACTOR_TABLE_A g_Gobjinst_BuildActorTransformAddressUs
 #define ACTOR_TABLE_B g_Gobjinst_DrawMaskedModelAddressUs
 #elif defined(VERSION_US_REV1)
-#define ACTOR_TABLE_A g_Gobjinst_BuildActorTransformAddressUsRev1
-#define ACTOR_TABLE_B g_Gobjinst_DrawMaskedModelAddressUsRev1
+#define ACTOR_TABLE_A Gobjinst_BuildActorTransform
+#define ACTOR_TABLE_B Gobjinst_DrawMaskedModel
+
 #else
 #define ACTOR_TABLE_A g_Gobjinst_BuildActorTransformAddressDe
 #define ACTOR_TABLE_B g_Gobjinst_DrawMaskedModelAddressDe

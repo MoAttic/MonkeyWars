@@ -39,71 +39,36 @@ void Player_ConfigureAndProbeControllerPak(ControllerPakMenuContext *menuContext
     ControllerPakMenuActorView *secondaryWidgets;
     ControllerPakMenuActorView *headerWidgets;
     ControllerPakMenuActorView *statusWidgets;
-#if __SIZEOF_POINTER__ > 4
-    profileWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 42
-    profileWidgets = menuContext->actor;
-#endif
+    profileWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 43
     profileWidgets->flags238 = (s32) (profileWidgets->flags238 | 0x01800000);
-#if __SIZEOF_POINTER__ > 4
-    transferWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 44
-    transferWidgets = menuContext->actor;
-#endif
+    transferWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 45
     transferWidgets->flags260 = (s32) (transferWidgets->flags260 | 0x01800000);
-#if __SIZEOF_POINTER__ > 4
-    secondaryWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 46
-    secondaryWidgets = menuContext->actor;
-#endif
+    secondaryWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 47
     secondaryWidgets->flags1c0 = (s32) (secondaryWidgets->flags1c0 & 0xFE7FFFFF);
-#if __SIZEOF_POINTER__ > 4
-    headerWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 48
-    headerWidgets = menuContext->actor;
-#endif
+    headerWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 49
     headerWidgets->flags58 = (s32) (headerWidgets->flags58 & 0xFE7FFFFF);
-#if __SIZEOF_POINTER__ > 4
-    statusWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 50
-    statusWidgets = menuContext->actor;
-#endif
+    statusWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 51
     statusWidgets->flags210 = (s32) (statusWidgets->flags210 & 0xFE7FFFFF);
     g_pakUseScannedChannel[0] = 0;
     g_pakPlayerMessagePending[0] = 0;
     controllerIndex = 0;
     if (g_gameSettings.counters.m_bFragTagOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-        pakAvailableWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 56
-        pakAvailableWidgets = menuContext->actor;
-#endif
+        pakAvailableWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 57
         pakAvailableWidgets->flags120 = (s32) (pakAvailableWidgets->flags120 | 0x01000000);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        pakUnavailableWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 59
-        pakUnavailableWidgets = menuContext->actor;
-#endif
+        pakUnavailableWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 60
         pakUnavailableWidgets->flags120 = (s32) (pakUnavailableWidgets->flags120 & 0xFEFFFFFF);
     }
     playerId = menuContext->playerAddress;
     if (playerId != 0) {
-        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, GUEST_PTR(playerId, void *));
+        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(playerId)));
     }
     Control_EnableControllerPak(controllerIndex);
     Note_ProbeStatus(controllerIndex);
@@ -126,66 +91,31 @@ void Player_ConfigureControllerPakMenu(ControllerPakMenuContext *menuContext) {
     g_pakPlayerMessagePending[0] = 0;
     controllerIndex = 0;
     if (playerId != 0) {
-        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, GUEST_PTR(playerId, void *));
+        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(playerId)));
     }
     Control_EnableControllerPak(controllerIndex);
-#if __SIZEOF_POINTER__ > 4
-    profileWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 90
-    profileWidgets = menuContext->actor;
-#endif
+    profileWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 91
     profileWidgets->flags238 = (s32) (profileWidgets->flags238 | 0x01800000);
-#if __SIZEOF_POINTER__ > 4
-    transferWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 92
-    transferWidgets = menuContext->actor;
-#endif
+    transferWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 93
     transferWidgets->flags260 = (s32) (transferWidgets->flags260 | 0x01800000);
-#if __SIZEOF_POINTER__ > 4
-    secondaryWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 94
-    secondaryWidgets = menuContext->actor;
-#endif
+    secondaryWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 95
     secondaryWidgets->flags1c0 = (s32) (secondaryWidgets->flags1c0 & 0xFE7FFFFF);
-#if __SIZEOF_POINTER__ > 4
-    headerWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 96
-    headerWidgets = menuContext->actor;
-#endif
+    headerWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 97
     headerWidgets->flags58 = (s32) (headerWidgets->flags58 & 0xFE7FFFFF);
-#if __SIZEOF_POINTER__ > 4
-    statusWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 98
-    statusWidgets = menuContext->actor;
-#endif
+    statusWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 99
     statusWidgets->flags210 = (s32) (statusWidgets->flags210 & 0xFE7FFFFF);
     if (g_gameSettings.counters.m_bFragTagOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-        pakAvailableWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 101
-        pakAvailableWidgets = menuContext->actor;
-#endif
+        pakAvailableWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 102
         pakAvailableWidgets->flags120 = (s32) (pakAvailableWidgets->flags120 | 0x01000000);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    pakUnavailableWidgets = GUEST_GET(menuContext->actor, ControllerPakMenuActorView *);
-#else
-#line 105
-    pakUnavailableWidgets = menuContext->actor;
-#endif
+    pakUnavailableWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));
 #line 106
     pakUnavailableWidgets->flags120 = (s32) (pakUnavailableWidgets->flags120 & 0xFEFFFFFF);
 }

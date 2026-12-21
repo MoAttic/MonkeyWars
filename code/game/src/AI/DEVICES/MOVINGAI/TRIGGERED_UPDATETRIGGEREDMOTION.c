@@ -68,7 +68,6 @@ void Triggered_DisableTriggeredActorState(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
 }
 
-#if __SIZEOF_POINTER__ > 4
 void Triggered_RequestTrackAndDeactivate(struct Shared_Actor *actor, void *unusedContext, void *trackRequest) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     (void)unusedContext;
@@ -80,39 +79,14 @@ void Triggered_RequestTrackAndDeactivate(struct Shared_Actor *actor, void *unuse
 void Triggered_RequestTrackById(void *trackRequest) {
     Track_RequestTrackByIds(0, (TrackRequestIds *)trackRequest);
 }
-#else
-#line 70
-void Triggered_RequestTrackAndDeactivate(struct Shared_Actor *actor, s32 unusedContext, s32 trackRequest) {
-    extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
-#line 72
-    Track_RequestTrackByIds(GUEST_PTR(actor, void *), (void *)trackRequest);
-#line 73
-    actor->weaponFlags |= 0x2100;
-    Rumble_SetActorStateBit(&g_world, actor, 0);
-}
-
-void Triggered_RequestTrackById(s32 trackRequest) {
-    Track_RequestTrackByIds(0, (void *)trackRequest);
-}
-#endif
 #line 80
 
 /** Copy the source byte at offset 7 into two fields under object offset 0x18. */
 void Triggered_SetPairedDefinitionBytes(LevelActor *actor, int unusedContext, Trigger *triggerRecord) {
-#if __SIZEOF_POINTER__ > 4
-    void *inner = GUEST_GET(actor->definition, void *);
-#else
-#line 83
-    void *inner = actor->definition;
-#endif
+    void *inner = ((void *)(actor->definition));
 #line 84
     ((ActorDefinitionHeader *)inner)->first = (s8)triggerRecord->trackArgument;
-#if __SIZEOF_POINTER__ > 4
-    inner = GUEST_GET(actor->definition, void *);
-#else
-#line 85
-    inner = actor->definition;
-#endif
+    inner = ((void *)(actor->definition));
 #line 86
     ((ActorDefinitionHeader *)inner)->second = (s8)triggerRecord->trackArgument;
 }
@@ -126,33 +100,13 @@ void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, Rec *info)
     for (i = 0; i < n; i++) {
         child = Gobjinst_RequestAnimatedModelVariant(actor, i);
         if (child != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(info->a, child);
-#else
-#line 98
-            info->a = child;
-#endif
+            ((info->a) = (child));
 #line 99
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(info->b, child);
-#else
-#line 99
-            info->b = child;
-#endif
+            ((info->b) = (child));
 #line 100
-#if __SIZEOF_POINTER__ > 4
-            GameObject_DrawActorShadow(actor, GUEST_WORD(s32, renderContext), info);
-#else
-#line 100
-            GameObject_DrawActorShadow(actor, GUEST_WORD(int, renderContext), info);
-#endif
+            GameObject_DrawActorShadow(actor, ((s32)(renderContext)), info);
 #line 101
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawModelResource(child, GUEST_GET(((LevelActor *)actor)->animationMatrices, void *), 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
-#else
-#line 101
-            Geometry_DrawModelResource(child, ((LevelActor *)actor)->animationMatrices, 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
-#endif
+            Geometry_DrawModelResource(child, ((void *)(((LevelActor *)actor)->animationMatrices)), 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
 #line 102
         }
     }
@@ -170,12 +124,7 @@ void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatf
     f32 shakeMax;
 
     oldState = motion->state;
-#if __SIZEOF_POINTER__ > 4
-    segment = &GUEST_GET(actor->motionTrack, struct MovingPlatformTrackView *)->segment;
-#else
-#line 118
-    segment = &actor->motionTrack->segment;
-#endif
+    segment = &((struct MovingPlatformTrackView *)(actor->motionTrack))->segment;
 #line 119
     switch (oldState) {
     case 0:
@@ -282,12 +231,7 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
 
-#if __SIZEOF_POINTER__ > 4
 extern f32 Region_SetNodeGroupHeight(void *, f32);
-#else
-#line 224
-extern void Region_SetNodeGroupHeight(void *, f32);
-#endif
 #line 225
 
 /* Steers an actor along path nodes, blending direction, speed and orientation as it advances waypoints. */
@@ -328,7 +272,7 @@ void *Playerai_GetRouteCursorNextPoint(struct Cursor *);
 
 void Graphu64_SubtractVectors(void *, void *, void *);
 
-f32 Gu_Sqrtf(f32);
+f32 R_Sqrtf(f32);
 
 f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 
@@ -345,9 +289,9 @@ struct TriggeredMotionSoundOption {
 
 extern char g_triggeredMotionDispatchTable;
 
-extern char g_triggeredUpdateRomEntry;
+extern void PlayerMatrix_UpdateTriggeredMotion();
 
-extern char g_triggeredTransformRomEntry;
+extern void Device_BuildPlayerMatrix();
 
 extern f32 k_triggeredInitialMotionScale;
 
@@ -360,12 +304,7 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     CVector3 *base;
     MovingPlatformActorView *owner;
     t = rider->throttle;
-#if __SIZEOF_POINTER__ > 4
-    segment = (CPlatformIntelligence *)(&(GUEST_GET(actor->track, struct NavigationTrack *))->segment);
-#else
-#line 296
-    segment = (CPlatformIntelligence *)(&((struct NavigationTrack *)actor->track)->segment);
-#endif
+    segment = (CPlatformIntelligence *)(&(((struct NavigationTrack *)(actor->track)))->segment);
 #line 297
     if (t < 0.0f) {
         t = 0.0f;
@@ -380,21 +319,21 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     base = &rider->base;
     point.y += segment->rise;
     if (segment->moving != 0) {
-        point.x += segment->radius * Gu_Sinf(segment->angle);
-        point.z += segment->radius * Math_Cosf(segment->angle);
+        point.x += segment->radius * R_Sinf(segment->angle);
+        point.z += segment->radius * R_Cosf(segment->angle);
     }
     Graphu64_InterpolateVector(&rider->pos, t, base, &point);
     switch (segment->bobMode) {
     case 0:
-        rider->pos.y += segment->bob * Gu_Sinf(rider->phase);
+        rider->pos.y += segment->bob * R_Sinf(rider->phase);
         break;
     case 1:
         phase = rider->phase;
         amp = 0.25f;
-        rider->pos.y += segment->bob * (Gu_Sinf(phase) * amp);
-        rider->pos.y += segment->bob * (Gu_Sinf(phase * 1.1f) * amp);
-        rider->pos.y += segment->bob * (Gu_Sinf(phase * 1.2f) * amp);
-        rider->pos.y += segment->bob * (Gu_Sinf(phase * 1.3f) * amp);
+        rider->pos.y += segment->bob * (R_Sinf(phase) * amp);
+        rider->pos.y += segment->bob * (R_Sinf(phase * 1.1f) * amp);
+        rider->pos.y += segment->bob * (R_Sinf(phase * 1.2f) * amp);
+        rider->pos.y += segment->bob * (R_Sinf(phase * 1.3f) * amp);
         break;
     }
     rider->pos.x += rider->shake.x;
@@ -413,7 +352,7 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
         break;
     }
     if (segment->moving == 0) {
-        Region_SetNodeGroupHeight(GUEST_PTR(owner->model, void *), Region_GetPolygonHeight(GUEST_PTR(owner->model, void *), owner->x, owner->z) + rider->pos.y - owner->y);
+        Region_SetNodeGroupHeight(((void *)(owner->model)), Region_GetPolygonHeight(((void *)(owner->model)), owner->x, owner->z) + rider->pos.y - owner->y);
     }
 }
 
@@ -456,7 +395,7 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
     initial = targetNode->pos;
     Graphu64_SubtractVectors(&vec0, &initial, &actor->positionX);
     segmentNode = Playerai_GetRouteCursorNextPoint(pathCursor);
-    targetDistance = Gu_Sqrtf(vec0.x * vec0.x + vec0.y * vec0.y + vec0.z * vec0.z);
+    targetDistance = R_Sqrtf(vec0.x * vec0.x + vec0.y * vec0.y + vec0.z * vec0.z);
     arrivalRadius = targetNode->arrivalRadius;
     blendRate = segmentNode->directionBlendRate;
     if (arrivalRadius < 3.0f) {
@@ -522,7 +461,7 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
     half = segmentNode->flags;
     if (half & 1) {
         if (pathState->movementSpeed > 0.0f && !(half & 0x8000)) {
-            movementSpeed = pathState->movementSpeed + (Math_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * (-pathState->movementSpeed * 0.5f);
+            movementSpeed = pathState->movementSpeed + (R_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * (-pathState->movementSpeed * 0.5f);
             if (movementSpeed <= 0.3f) {
                 pathState->pauseRemaining = (f32) (segmentNode->pauseDuration * 15.0f);
                 movementSpeed = 0.0f;
@@ -538,11 +477,11 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
                     pathState->pauseRemaining = 0.0f;
                 }
             } else if (pauseOrDirectionZ == 0.0f) {
-                movementSpeed = pathState->movementSpeed + (Math_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
+                movementSpeed = pathState->movementSpeed + (R_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
             }
         }
     } else {
-        movementSpeed = pathState->movementSpeed + (Math_Cosf(2.670354f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
+        movementSpeed = pathState->movementSpeed + (R_Cosf(2.670354f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
     }
     if (actor->inputFlags & 8) {
         movementSpeed = 0.0f;
@@ -617,12 +556,7 @@ s32 Triggered_SelectMotionSound(void *context, struct TriggeredMotionSoundOption
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
 void Triggered_TestActorStateCallback(int actorHandle) {
-#if __SIZEOF_POINTER__ > 4
-    Rumble_TestActorStateBit(&g_world, GUEST_PTR(actorHandle, void *));
-#else
-#line 546
-    Rumble_TestActorStateBit(&g_world, (void *)actorHandle);
-#endif
+    Rumble_TestActorStateBit(&g_world, ((void *)(actorHandle)));
 #line 547
 }
 
@@ -636,34 +570,14 @@ void Triggered_InitializeMotionState(void *object, void *state)
     ActorMotionResource *motionResource;
     ActorMotionDefinition *motionDefinition;
 
-#if __SIZEOF_POINTER__ > 4
-    motionResource = GUEST_GET(actor->definition, ActorMotionResource *);
-#else
-#line 559
-    motionResource = actor->definition;
-#endif
+    motionResource = ((ActorMotionResource *)(actor->definition));
 #line 560
     k = k_triggeredInitialMotionScale;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->table, &g_triggeredMotionDispatchTable);
-#else
-#line 561
-    motionState->table = &g_triggeredMotionDispatchTable;
-#endif
+    ((motionState->table) = (&g_triggeredMotionDispatchTable));
 #line 562
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(motionState->update, &g_triggeredUpdateRomEntry);
-#else
-#line 562
-    motionState->update = &g_triggeredUpdateRomEntry;
-#endif
+    ((motionState->update) = (&PlayerMatrix_UpdateTriggeredMotion));
 #line 563
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(motionState->transform, &g_triggeredTransformRomEntry);
-#else
-#line 563
-    motionState->transform = &g_triggeredTransformRomEntry;
-#endif
+    ((motionState->transform) = (&Device_BuildPlayerMatrix));
 #line 564
     motionState->yaw = 0;
     motionState->pitch = 0;
@@ -706,10 +620,6 @@ void Triggered_ResetMotionState(void *object, void *state) {
 const float k_triggeredUpdatetriggeredmotionFloatConstantWords[1] = {
     6.283186f,
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_MOVINGAI_TRIGGERED_UPDATETRIGGEREDMOTION_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_MOVINGAI_TRIGGERED_UPDATETRIGGEREDMOTION_C.H"
-#endif
 #endif
 /* end of guest layout checks */

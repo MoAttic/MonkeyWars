@@ -19,7 +19,7 @@ void DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s
     if (left < 0) left = 0;
     if (top < 0) top = 0;
     if (color[3] && right > left && bottom > top)
-        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), color[0], color[1], color[2], color[3],
+        R_QueueFill(((const void *)(g_displayListCursor)), color[0], color[1], color[2], color[3],
                     left, top, right, bottom);
 }
 

@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ACTORRESOURCEHEADER_H
 #define COMMON_ACTORRESOURCEHEADER_H
@@ -33,12 +33,7 @@ typedef struct ActorBoneTwistState {
 struct ResourceLookupPointerView;
 struct ResourceLookupPointerView {
     u32 pad0[3];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 33
-    void **value;
-#endif
+    void *value;
 #line 34
 };
 
@@ -65,8 +60,7 @@ struct ObjectList;
 typedef struct ObjectList ObjectList;
 
 
-struct Camera;
-typedef struct Camera Camera;
+
 
 struct BodyGobjinstApplyBoneTwistImpulse;
 struct BodyGobjinstApplyBoneTwistImpulse {
@@ -85,12 +79,7 @@ struct ActorMatrixPackFlagsView {
 struct ObjectList;
 struct ObjectList {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objects;
-#else
-#line 79
-    char *objects;
-#endif
+    void *objects;
 #line 80
     s32 count;
 };
@@ -132,13 +121,7 @@ typedef struct Scratch Scratch;
 struct ActorMatrixPackFlagsView;
 typedef struct ActorMatrixPackFlagsView ActorMatrixPackFlagsView;
 
-struct Camera;
-struct Camera {
-    char pad0[8];
-    s32 matrices;
-    char pad1[4];
-    s32 style;
-};
+
 
 
 struct BoneTwistSourceView;
@@ -165,12 +148,7 @@ struct ActorAnimationResourceView {
     s32 flags;
     f32 animationTime;
     char pad108[0x1D8 - 0x108];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 153
-    char * owner;
-#endif
+    void *owner;
 #line 154
 };
 
@@ -195,37 +173,17 @@ struct RecGobjinstSampleBoneTranslation;
 
 struct AnimInfo;
 struct AnimInfo {
-#if __SIZEOF_POINTER__ > 4
     /* Phase 2 Slice 2C: on a 64 bit host the four words below are no guest addresses. boneIndexPairs holds the token of the
      * native animation clip (PORT/ANIM_CLIP.H) that Gastate_PrepareAnimationFrames decoded, the other three are zero, and
      * the four sample indices are record numbers into the clip's channels. The guest layout (36 bytes) is unchanged. */
-    N64cGuestPtr boneIndexPairs;
-#else
-#line 177
-    char * boneIndexPairs;
-#endif
+    void *boneIndexPairs;
 #line 178
     /* The two adjacent pointers are prepared together for the native sampler. */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr initialOrientations;
-#else
-#line 179
-    char * initialOrientations;
-#endif
+    void *initialOrientations;
 #line 180
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr translationFrames;
-#else
-#line 180
-    void *translationFrames; /* 0x8 */
-#endif
+    void *translationFrames;
 #line 181
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rotationFrames;
-#else
-#line 181
-    void * rotationFrames;
-#endif
+    void *rotationFrames;
 #line 182
     /* The sample indices follow the four host pointers. */
     s32 rotationFirst;
@@ -258,20 +216,16 @@ struct ActorFrameMetadata {
 };
 
 extern void Graphu64_MultiplyMatrices(f32 *, f32 *, f32 *);
-extern void Geometry_DrawResourceModel(s32, s32, void *, s32, void *, s32, s32);
+extern void Geometry_DrawResourceModel(s32, void **, void *, s32, void *, const void *, s32);
 
 extern CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node);
 
 extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];
 #define g_unitScaleMultiplierAnimObjectInfoRev1Text STORAGE_VIEW(g_unitScaleMultiplierAnimObjectInfoRev1Text, char)
-extern char g_Geometry_ExpandExtendedModelAddress;
+extern void Geometry_ExpandExtendedModel();
 extern char s_animModelIndexText;
 extern char s_animatedModelText;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRESOURCEHEADER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRESOURCEHEADER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

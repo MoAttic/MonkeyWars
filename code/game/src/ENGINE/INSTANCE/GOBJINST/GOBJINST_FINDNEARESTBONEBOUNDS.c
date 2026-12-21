@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -41,26 +42,15 @@ extern void Graphu64_ConvertMatrixToFloat(f32 *, char *);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_actorTypeOperations[];
-#else
-#line 43
-extern TypeEntry *g_actorTypeOperations[];
-#endif
+extern void *g_actorTypeOperations[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gamePlayerAndMenuState;
-#else
-#line 45
-extern GUEST_PTR_FIELD(void *) g_gamePlayerAndMenuState;
-#define g_gamePlayerAndMenuState STORAGE_VIEW(g_gamePlayerAndMenuState, char *)
-#endif
+extern void *g_gamePlayerAndMenuState;
 
 
 extern void *Scene_GetActorDefinition(void *, s32);
 
 
-extern void Gobjinst_InitializeActor(void *, int, int, s32, void *, s32, s32, f32,
+extern void Gobjinst_InitializeActor(void *, int, int, s32, void *, s32, void *, f32,
                           CVector3, int, CVector3, CVector3);
 
 s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
@@ -78,20 +68,10 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     f32 dist;
     f32 bestDist;
 
-#if __SIZEOF_POINTER__ > 4
-    bones = GUEST_GET(((struct BoneBoundsActorView *) obj)->poseMatrices, char *);
-#else
-#line 70
-    bones = ((struct BoneBoundsActorView *) obj)->poseMatrices;
-#endif
+    bones = ((char *)(((struct BoneBoundsActorView *) obj)->poseMatrices));
 #line 71
     if (bones == 0) {
-#if __SIZEOF_POINTER__ > 4
-        bones = GUEST_GET(((struct BoneBoundsActorView *) obj)->previousPoseMatrices, char *);
-#else
-#line 72
-        bones = ((struct BoneBoundsActorView *) obj)->previousPoseMatrices;
-#endif
+        bones = ((char *)(((struct BoneBoundsActorView *) obj)->previousPoseMatrices));
 #line 73
         if (bones == 0) {
             return 0;
@@ -101,7 +81,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     if (resource == 0) {
         return 0;
     }
-    table = GetPackSection(GUEST_PTR(*resource, void *), 5);
+    table = GetPackSection(((void *)(*resource)), 5);
 #line 82
     count = table->entryCount;
     bestDist = 3.4028235e38f;
@@ -143,12 +123,7 @@ void Gobjinst_DispatchActorTypeUpdate(char *actor)
     char *object;
     TypeEntry *entry;
 
-#if __SIZEOF_POINTER__ > 4
-    type = GUEST_GET(((struct LevelActor *)(actor))->definition, struct ActorDefinitionFlagsView *)->kind;
-#else
-#line 122
-    type = ((struct LevelActor *)(actor))->definition->kind;
-#endif
+    type = ((struct ActorDefinitionFlagsView *)(((struct LevelActor *)(actor))->definition))->kind;
 #line 123
     if ((u32)type < 15) {
         goto valid_type;
@@ -165,12 +140,7 @@ valid_type:
         i = 0;
         if (count > 0) {
             limit = count;
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(g_gamePlayerAndMenuState, char *);
-#else
-#line 138
-            object = g_gamePlayerAndMenuState;
-#endif
+            object = ((char *)(g_gamePlayerAndMenuState));
             do {
                 if (object == actor) {
                     goto zero_entry;
@@ -179,31 +149,16 @@ valid_type:
                     goto special_entry;
                 }
                 i++;
-                object += sizeof(SharedPlayer);
+                object += sizeof(Shared_ActorView);
             } while (i < limit);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(g_actorTypeOperations[type], TypeEntry *);
-#else
-#line 151
-    entry = g_actorTypeOperations[type];
-#endif
+    entry = ((TypeEntry *)(g_actorTypeOperations[type]));
 
 selected:
-#if __SIZEOF_POINTER__ > 4
-    if (entry != 0 && GUEST_GET_WORD(entry->callback)!= 0) {
-#else
-#line 154
-    if (entry != 0 && entry->callback != 0) {
-#endif
+    if (entry != 0 && ((uintptr_t)(entry->callback))!= 0) {
 #line 155
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(entry->callback, void (*)(void *, void *))(actor, &((LevelActor *)actor)->behaviorFlags);
-#else
-#line 155
-        entry->callback(actor, &((LevelActor *)actor)->behaviorFlags);
-#endif
+        ((void (*)(void *, void *))(entry->callback))(actor, &((LevelActor *)actor)->behaviorFlags);
 #line 156
     }
     if ((((struct LevelActor *)(actor))->flags & 0x08000000) != 0) {
@@ -213,7 +168,7 @@ selected:
 
 void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *placement, s32 mode, s32 index) {
     void *resource0;
-    s32 resource1;
+    void *resource1;
     s32 amountRaw;
     f32 fzero;
     f32 amount;
@@ -237,21 +192,11 @@ void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *
                   *(CVector3 *)placement->vec10, zero);
 }
 
-void Gobjinst_UpdateModelBounds(void *actorStorage, int model) {
+void Gobjinst_UpdateModelBounds(void *actorStorage, void *model) {
     Actor36 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    ActorBoneBoundsCallback fn = GUEST_GET_CB(actor->update, ActorBoneBoundsCallback);
-#else
-#line 206
-    ActorBoneBoundsCallback fn = actor->update;
-#endif
+    ActorBoneBoundsCallback fn = ((ActorBoneBoundsCallback)(actor->update));
 #line 207
     fn(actorStorage, actor->state);
-#if __SIZEOF_POINTER__ > 4
-    Graphu64_TransformBoundingBox(actor->matrix, GUEST_PTR(model, ModelBoundingBox *), &actor->box);
-#else
-#line 208
-    Graphu64_TransformBoundingBox(actor->matrix, GUEST_PTR(model, void *), &actor->box);
-#endif
+    Graphu64_TransformBoundingBox(actor->matrix, ((ModelBoundingBox *)(model)), &actor->box);
 #line 209
 }

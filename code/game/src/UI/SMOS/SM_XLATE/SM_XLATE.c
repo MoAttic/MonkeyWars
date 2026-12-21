@@ -8,31 +8,7 @@
 #include "RESMGR/STREAM.H"
 #include "MATH/SM_SMNGR.H"
 
-typedef struct Shared_MenuDefinition Shared_MenuDefinition;
-#if __SIZEOF_POINTER__ > 4
-struct Shared_MenuDefinition {
-    u32 unknown00[3];
-    s16 ownerId;
-    u16 reservedWord;
-    u16 reservedWord1;
-    u16 flags;
-    u32 reservedElements[11];
-    s32 loadedResource;
-    N64cGuestPtr defaultFocus;
-};
-#else
-#line 12
-struct Shared_MenuDefinition {
-    u32 unknown00[3];
-    s16 ownerId;
-    u16 reservedWord;
-    u16 reservedWord1;
-    u16 flags;
-    u32 reservedElements[11];
-    s32 loadedResource;
-    Shared_MenuDefinition *defaultFocus;
-};
-#endif
+
 void SmSmngr_InitializeCurrentScreen(void);
 void Menu_PopScreen(void);
 void StreamBufferFree(StreamBuffer *);
@@ -43,12 +19,7 @@ void Node_ReleaseReferencedBuffer(s32);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenDefaultFocus;
-#else
-#line 32
-extern Shared_MenuDefinition *g_screenDefaultFocus;
-#endif
+extern void *g_screenDefaultFocus;
 #include "PORT/UI_OPTIONS.H"
 
 /* The game's switch. The game's options entries open the port's OPTIONS page in place of the game's own, so the id goes
@@ -74,7 +45,7 @@ void SmXlate_SwitchScreenLiteral(s32 index) {
     s32 (*replaceLoader)(s32);
     s32 (*pushLoader)(s32);
     s32 currentOrInvalidIndex;
-    Shared_MenuDefinition *updatedFocus;
+    Element *updatedFocus;
     s32 argument;
     s32 e03_arg_copy;
     s32 focus_index_final;
@@ -97,7 +68,7 @@ void SmXlate_SwitchScreenLiteral(s32 index) {
     s32 *transition_state;
     s32 menuScreenOwnerResult;
     s32 currentScreenIndex;
-    Shared_MenuDefinition *priorDefaultFocus;
+    Element *priorDefaultFocus;
     s32 previousScreenIndex;
     s32 search_bound;
     s32 screenSearchIndex;
@@ -112,17 +83,17 @@ void SmXlate_SwitchScreenLiteral(s32 index) {
     ScreenManager *manager;
     ScreenEntry *newScreenEntry;
     ScreenEntry *parentScreenEntry;
-    Shared_MenuDefinition *focus;
+    Element *focus;
     ScreenEntry *pushedScreenEntry;
     ScreenEntry *replacedScreenEntry;
-    Shared_MenuDefinition *finalFocus;
+    Element *finalFocus;
     void *screens;
-    Shared_MenuDefinition *newDefinition;
-    Shared_MenuDefinition *replacementDefinition;
-    Shared_MenuDefinition *parentDefinition;
-    Shared_MenuDefinition *pushedDefinition;
+    Element *newDefinition;
+    Element *replacementDefinition;
+    Element *parentDefinition;
+    Element *pushedDefinition;
     ScreenManager *releaseManager;
-    Shared_MenuDefinition *currentDefinition;
+    Element *currentDefinition;
     struct MenuHandlerEntry *handlerCursor;
     ScreenEntry *screenCursor;
     ScreenEntry *activeScreenCursor;
@@ -134,12 +105,7 @@ void SmXlate_SwitchScreenLiteral(s32 index) {
         GetMenuScreenOwner();
     }
     previousScreenIndex = g_screenManager->current;
-#if __SIZEOF_POINTER__ > 4
-    screens = GUEST_GET(g_screenManager->screens, void *);
-#else
-#line 116
-    screens = g_screenManager->screens;
-#endif
+    screens = ((void *)(g_screenManager->screens));
 #line 117
     screenSearchIndex = 0;
     if (previousScreenIndex >= 0) {
@@ -165,12 +131,7 @@ block_search_check:
         activeSearchIndex = g_screenManager->lowIndex;
         currentOrInvalidIndex = g_screenManager->current;
         if (currentOrInvalidIndex >= activeSearchIndex) {
-#if __SIZEOF_POINTER__ > 4
-            search_entries = GUEST_GET(g_screenManager->screens, ScreenEntry *);
-#else
-#line 141
-            search_entries = g_screenManager->screens;
-#endif
+            search_entries = ((ScreenEntry *)(g_screenManager->screens));
 #line 142
             do {
                 if (search_entries[activeSearchIndex].owner == index) {
@@ -193,34 +154,14 @@ block_search_check:
         if (alreadyActive == 0) {
             Node_AcquireArchiveEntry(index);
             newDefinition = Node_GetScreenData(index);
-#if __SIZEOF_POINTER__ > 4
-            newScreenEntry = ((void *)&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current]);
-#else
-#line 163
-            newScreenEntry = ((void *)&g_screenManager->screens[g_screenManager->current]);
-#endif
+            newScreenEntry = ((void *)&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current]);
 #line 164
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(newScreenEntry->primary, newDefinition);
-#else
-#line 164
-            newScreenEntry->primary = newDefinition;
-#endif
+            ((newScreenEntry->primary) = (newDefinition));
 #line 165
             newScreenEntry->owner = index;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(newScreenEntry->focus, GUEST_GET(newDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 166
-            newScreenEntry->focus = newDefinition->defaultFocus;
-#endif
+            ((newScreenEntry->focus) = (((Element *)(newDefinition->defaultFocus))));
 #line 167
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_screenDefaultFocus, GUEST_GET(newDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 167
-            g_screenDefaultFocus = newDefinition->defaultFocus;
-#endif
+            ((g_screenDefaultFocus) = (((Element *)(newDefinition->defaultFocus))));
             currentDefinition = newDefinition;
             SmSmngr_InitializeCurrentScreen();
             if (((u16) currentDefinition->flags >> 12) & 1) {
@@ -233,49 +174,19 @@ loop_18:
                     g_screenManager->lowIndex = currentScreenIndex;
 
                     screenSearchIndex = g_screenManager->current;
-#if __SIZEOF_POINTER__ > 4
-                    Node_AcquireArchiveEntry(GUEST_GET(g_screenManager->screens, ScreenEntry *)[screenSearchIndex].owner);
-#else
-#line 180
-                    Node_AcquireArchiveEntry(g_screenManager->screens[screenSearchIndex].owner);
-#endif
+                    Node_AcquireArchiveEntry(((ScreenEntry *)(g_screenManager->screens))[screenSearchIndex].owner);
 #line 181
-#if __SIZEOF_POINTER__ > 4
-                    owner = GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner;
-#else
-#line 181
-                    owner = g_screenManager->screens[g_screenManager->current].owner;
-#endif
+                    owner = ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner;
 #line 182
                     parentDefinition = Node_GetScreenData(owner);
-#if __SIZEOF_POINTER__ > 4
-                    parentScreenEntry = ((void *)&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current]);
-#else
-#line 183
-                    parentScreenEntry = ((void *)&g_screenManager->screens[g_screenManager->current]);
-#endif
+                    parentScreenEntry = ((void *)&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current]);
 #line 184
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(parentScreenEntry->primary, parentDefinition);
-#else
-#line 184
-                    parentScreenEntry->primary = parentDefinition;
-#endif
+                    ((parentScreenEntry->primary) = (parentDefinition));
 #line 185
                     parentScreenEntry->owner = owner;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(parentScreenEntry->focus, GUEST_GET(parentDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 186
-                    parentScreenEntry->focus = parentDefinition->defaultFocus;
-#endif
+                    ((parentScreenEntry->focus) = (((Element *)(parentDefinition->defaultFocus))));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_screenDefaultFocus, GUEST_GET(parentDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 187
-                    g_screenDefaultFocus = parentDefinition->defaultFocus;
-#endif
+                    ((g_screenDefaultFocus) = (((Element *)(parentDefinition->defaultFocus))));
                     g_screenManager->cacheCount = 0;
                     currentDefinition = parentDefinition;
                     SmSmngr_InitializeCurrentScreen();
@@ -288,27 +199,12 @@ block_found_trampoline:
             screenFound = 1;
             goto block_search_check;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            currentDefinition = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary, Shared_MenuDefinition *);
-#else
-#line 200
-            currentDefinition = g_screenManager->screens[g_screenManager->current].primary;
-#endif
-#line 201
-#if __SIZEOF_POINTER__ > 4
-            g_screenManager->cacheCount = 0;
-#else
+            currentDefinition = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary));
 #line 201
             g_screenManager->cacheCount = 0;
-#endif
 #line 202
             if (((ScreenManager *)g_screenManager)->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-                callback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 203
-                callback = g_screenManager->callback;
-#endif
+                callback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 204
                 if (callback != 0) {
                     handled = g_screenManager->handled;
@@ -335,27 +231,12 @@ after_found_callback:
 block_not_found:
     Node_AcquireArchiveEntry(index);
     UI_Options_ConfigureAcquiredScreen(index, Node_GetScreenData(index));
-    if (((u16) (((Shared_MenuDefinition *)(Node_GetScreenData(index)))->flags) >> 12) & 1) {
-#if __SIZEOF_POINTER__ > 4
-        focus = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Shared_MenuDefinition *);
-#else
-#line 229
-        focus = g_screenManager->screens[g_screenManager->current].focus;
-#endif
+    if (((u16) (((Element *)(Node_GetScreenData(index)))->flags) >> 12) & 1) {
+        focus = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].focus));
 #line 230
-#if __SIZEOF_POINTER__ > 4
-        if ((focus != 0) && ((oldFocusOwner = focus->ownerId, (Node_IsValidScreenIndex((s32) oldFocusOwner) == 0)) || (oldFocusOwner == GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner)) && ((focus_index = g_screenManager->current), (oldFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index != currentOrInvalidIndex))) {
-#else
-#line 230
-        if ((focus != 0) && ((oldFocusOwner = focus->ownerId, (Node_IsValidScreenIndex((s32) oldFocusOwner) == 0)) || (oldFocusOwner == g_screenManager->screens[g_screenManager->current].owner)) && ((focus_index = g_screenManager->current), (oldFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index != currentOrInvalidIndex))) {
-#endif
+        if ((focus != 0) && ((oldFocusOwner = focus->id, (Node_IsValidScreenIndex((s32) oldFocusOwner) == 0)) || (oldFocusOwner == ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner)) && ((focus_index = g_screenManager->current), (oldFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index != currentOrInvalidIndex))) {
 #line 231
-#if __SIZEOF_POINTER__ > 4
-            focusLeaveCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 231
-            focusLeaveCallback = g_screenManager->callback;
-#endif
+            focusLeaveCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 232
             if (focusLeaveCallback != 0) {
                 savedFocusLeaveHandled = g_screenManager->handled;
@@ -368,12 +249,7 @@ block_not_found:
                 }
                 g_screenManager->handled = savedFocusLeaveHandled;
             }
-#if __SIZEOF_POINTER__ > 4
-            if (oldFocusOwner == ((GUEST_GET((GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary), Shared_MenuDefinition *))->ownerId)) {
-#else
-#line 243
-            if (oldFocusOwner == (((Shared_MenuDefinition *)(g_screenManager->screens[g_screenManager->current].primary))->ownerId)) {
-#endif
+            if (oldFocusOwner == ((((Element *)((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))))->id)) {
 #line 244
                 SmSmngr_DispatchPrimaryScreenEvent(16, 0, 0, 0);
             } else {
@@ -384,69 +260,28 @@ after_focus10:
         g_screenManager->focus = GetMenuScreenOwner();
         g_screenManager->current = (s32) (g_screenManager->current + 1);
         pushedDefinition = Node_GetScreenData(index);
-#if __SIZEOF_POINTER__ > 4
-        pushedScreenEntry = ((void *)&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current]);
-#else
-#line 253
-        pushedScreenEntry = ((void *)&g_screenManager->screens[g_screenManager->current]);
-#endif
+        pushedScreenEntry = ((void *)&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current]);
 #line 254
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(pushedScreenEntry->primary, pushedDefinition);
-#else
-#line 254
-        pushedScreenEntry->primary = pushedDefinition;
-#endif
+        ((pushedScreenEntry->primary) = (pushedDefinition));
 #line 255
         pushedScreenEntry->owner = index;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(pushedScreenEntry->focus, GUEST_GET(pushedDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 256
-        pushedScreenEntry->focus = pushedDefinition->defaultFocus;
-#endif
+        ((pushedScreenEntry->focus) = (((Element *)(pushedDefinition->defaultFocus))));
 #line 257
         currentDefinition = pushedDefinition;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_screenDefaultFocus, GUEST_GET(currentDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 258
-        g_screenDefaultFocus = currentDefinition->defaultFocus;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        StreamBufferFree(&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].data);
-#else
-#line 259
-        StreamBufferFree(&g_screenManager->screens[g_screenManager->current].data);
-#endif
+        ((g_screenDefaultFocus) = (((Element *)(currentDefinition->defaultFocus))));
+        StreamBufferFree(&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].data);
 #line 260
-#if __SIZEOF_POINTER__ > 4
         {
-            void *(*pushLoader64)(s32) = GUEST_GET_CB(g_screenManager->callback2, void *(*)(s32));
+            void *(*pushLoader64)(s32) = ((void *(*)(s32))(g_screenManager->callback2));
             if (pushLoader64 != 0) {
                 void *handler = pushLoader64(index);
-                ((GUEST_GET((GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary), Shared_MenuDefinition *))->loadedResource) =
-                    (s32)n64c_callback_register((void (*)(void))handler);
+                ((((Element *)((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))))->handler) =
+                    handler;
             }
         }
-#else
-#line 260
-        pushLoader = g_screenManager->callback2;
-#line 261
-        if (pushLoader != 0) {
-#line 262
-            (((Shared_MenuDefinition *)(g_screenManager->screens[g_screenManager->current].primary))->loadedResource) = pushLoader(index);
-#line 263
-        }
-#endif
         g_screenManager->cacheCount = 0;
         if (g_screenManager->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-            pushLoadCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 266
-            pushLoadCallback = g_screenManager->callback;
-#endif
+            pushLoadCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 267
             if (pushLoadCallback != 0) {
                 savedPushLoadHandled = g_screenManager->handled;
@@ -463,12 +298,7 @@ after_focus10:
         }
 after_e06:
         if (((ScreenManager *)g_screenManager)->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-            pushReadyCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 282
-            pushReadyCallback = g_screenManager->callback;
-#endif
+            pushReadyCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 283
             if (pushReadyCallback != 0) {
                 savedPushReadyHandled = g_screenManager->handled;
@@ -486,12 +316,7 @@ after_e06:
         goto block_78;
     }
     if (g_screenManager->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-        pushBeginCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 299
-        pushBeginCallback = g_screenManager->callback;
-#endif
+        pushBeginCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 300
         if (pushBeginCallback != 0) {
             savedPushBeginHandled = g_screenManager->handled;
@@ -510,12 +335,7 @@ after_e01:
     Stream_DrainResourceWork();
     e03_arg_copy = index;
     if (g_screenManager->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-        pushOwnerCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 317
-        pushOwnerCallback = g_screenManager->callback;
-#endif
+        pushOwnerCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 318
         if (pushOwnerCallback != 0) {
             savedPushOwnerHandled = g_screenManager->handled;
@@ -539,27 +359,12 @@ after_e03:
             releaseIndex = releaseCursor;
             do {
                 releaseCursor += 1;
-#if __SIZEOF_POINTER__ > 4
-                Node_ReleaseReferencedBuffer(GUEST_GET(releaseManager->screens, ScreenEntry *)[releaseIndex].owner);
-#else
-#line 340
-                Node_ReleaseReferencedBuffer(releaseManager->screens[releaseIndex].owner);
-#endif
+                Node_ReleaseReferencedBuffer(((ScreenEntry *)(releaseManager->screens))[releaseIndex].owner);
 #line 341
                 releaseManager = g_screenManager;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[releaseIndex].primary, 0);
-#else
-#line 342
-                g_screenManager->screens[releaseIndex].primary = 0;
-#endif
+                ((((ScreenEntry *)(g_screenManager->screens))[releaseIndex].primary) = (void *)(0));
 #line 343
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[releaseIndex].focus, 0);
-#else
-#line 343
-                g_screenManager->screens[releaseIndex].focus = 0;
-#endif
+                ((((ScreenEntry *)(g_screenManager->screens))[releaseIndex].focus) = (void *)(0));
 #line 344
                 releaseIndex += 1;
             } while (g_screenManager->current >= releaseCursor);
@@ -567,12 +372,7 @@ after_e03:
         remainingHandlerCount = 63;
         handlerCursor = g_screenManager->handlers;
         do {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(handlerCursor->override_handler, 0);
-#else
-#line 350
-            handlerCursor->override_handler = 0;
-#endif
+            ((handlerCursor->override_handler) = (void *)(0));
 #line 351
             remainingHandlerCount -= 1;
             handlerCursor++;
@@ -584,64 +384,27 @@ after_e03:
     g_screenManager->focus = GetMenuScreenOwner();
     g_screenManager->current = (s32) (g_screenManager->current + 1);
     replacementDefinition = Node_GetScreenData(index);
-#if __SIZEOF_POINTER__ > 4
-    replacedScreenEntry = ((void *)&GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current]);
-#else
-#line 361
-    replacedScreenEntry = ((void *)&g_screenManager->screens[g_screenManager->current]);
-#endif
+    replacedScreenEntry = ((void *)&((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current]);
 #line 362
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(replacedScreenEntry->primary, replacementDefinition);
-#else
-#line 362
-    replacedScreenEntry->primary = replacementDefinition;
-#endif
+    ((replacedScreenEntry->primary) = (replacementDefinition));
 #line 363
     replacedScreenEntry->owner = index;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(replacedScreenEntry->focus, GUEST_GET(replacementDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 364
-    replacedScreenEntry->focus = replacementDefinition->defaultFocus;
-#endif
+    ((replacedScreenEntry->focus) = (((Element *)(replacementDefinition->defaultFocus))));
 #line 365
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_screenDefaultFocus, GUEST_GET(replacementDefinition->defaultFocus, Shared_MenuDefinition *));
-#else
-#line 365
-    g_screenDefaultFocus = replacementDefinition->defaultFocus;
-#endif
+    ((g_screenDefaultFocus) = (((Element *)(replacementDefinition->defaultFocus))));
     g_screenManager->lowIndex = (s32) g_screenManager->current;
-#if __SIZEOF_POINTER__ > 4
     currentDefinition = replacementDefinition;
     {
-        void *(*replaceLoader64)(s32) = GUEST_GET_CB(g_screenManager->callback2, void *(*)(s32));
+        void *(*replaceLoader64)(s32) = ((void *(*)(s32))(g_screenManager->callback2));
         if (replaceLoader64 != 0) {
             void *handler = replaceLoader64(index);
-            ((GUEST_GET((GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary), Shared_MenuDefinition *))->loadedResource) =
-                (s32)n64c_callback_register((void (*)(void))handler);
+            ((((Element *)((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))))->handler) =
+                handler;
         }
     }
-#else
-#line 367
-    replaceLoader = g_screenManager->callback2;
-#line 368
-    currentDefinition = replacementDefinition;
-    if (replaceLoader != 0) {
-#line 370
-        (((Shared_MenuDefinition *)(g_screenManager->screens[g_screenManager->current].primary))->loadedResource) = replaceLoader(index);
-#line 371
-    }
-#endif
     g_screenManager->cacheCount = 0;
     if (g_screenManager->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-        replaceLoadCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 374
-        replaceLoadCallback = g_screenManager->callback;
-#endif
+        replaceLoadCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 375
         if (replaceLoadCallback != 0) {
             savedReplaceLoadHandled = g_screenManager->handled;
@@ -658,12 +421,7 @@ after_e03:
     }
 after_e06_second:
     if (((ScreenManager *)g_screenManager)->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-        replaceReadyCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 390
-        replaceReadyCallback = g_screenManager->callback;
-#endif
+        replaceReadyCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 391
         if (replaceReadyCallback != 0) {
             savedReplaceReadyHandled = g_screenManager->handled;
@@ -688,51 +446,21 @@ block_78:
     *transition_state = 1;
     while (refreshFocus != 0) {
         refreshFocus = 0;
-#if __SIZEOF_POINTER__ > 4
-        priorDefaultFocus = GUEST_GET(g_screenDefaultFocus, Shared_MenuDefinition *);
-#else
-#line 414
-        priorDefaultFocus = g_screenDefaultFocus;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        updatedFocus = GUEST_GET(currentDefinition->defaultFocus, Shared_MenuDefinition *);
-#else
-#line 415
-        updatedFocus = currentDefinition->defaultFocus;
-#endif
+        priorDefaultFocus = ((Element *)(g_screenDefaultFocus));
+        updatedFocus = ((Element *)(currentDefinition->defaultFocus));
         if (priorDefaultFocus != updatedFocus) {
 
             manager = g_screenManager;
             previousScreenIndex = manager->current;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(manager->screens, ScreenEntry *)[previousScreenIndex].focus, updatedFocus);
-#else
-#line 420
-            manager->screens[previousScreenIndex].focus = updatedFocus;
-#endif
+            ((((ScreenEntry *)(manager->screens))[previousScreenIndex].focus) = (updatedFocus));
 #line 421
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    finalFocus = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Shared_MenuDefinition *);
-#else
-#line 423
-    finalFocus = g_screenManager->screens[g_screenManager->current].focus;
-#endif
+    finalFocus = ((Element *)(((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].focus));
 #line 424
-#if __SIZEOF_POINTER__ > 4
-    if ((finalFocus != 0) && ((newFocusOwner = finalFocus->ownerId, (Node_IsValidScreenIndex((s32) newFocusOwner) == 0)) || (newFocusOwner == GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].owner)) && ((focus_index_final = g_screenManager->current), (newFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index_final != currentOrInvalidIndex))) {
-#else
-#line 424
-    if ((finalFocus != 0) && ((newFocusOwner = finalFocus->ownerId, (Node_IsValidScreenIndex((s32) newFocusOwner) == 0)) || (newFocusOwner == g_screenManager->screens[g_screenManager->current].owner)) && ((focus_index_final = g_screenManager->current), (newFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index_final != currentOrInvalidIndex))) {
-#endif
+    if ((finalFocus != 0) && ((newFocusOwner = finalFocus->id, (Node_IsValidScreenIndex((s32) newFocusOwner) == 0)) || (newFocusOwner == ((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].owner)) && ((focus_index_final = g_screenManager->current), (newFocusOwner != g_screenManager->focus)) && ((currentOrInvalidIndex = -1), (focus_index_final != currentOrInvalidIndex))) {
 #line 425
-#if __SIZEOF_POINTER__ > 4
-        focusEnterCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 425
-        focusEnterCallback = g_screenManager->callback;
-#endif
+        focusEnterCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 426
         if (focusEnterCallback != 0) {
             savedFocusEnterHandled = g_screenManager->handled;
@@ -745,12 +473,7 @@ block_78:
             }
             g_screenManager->handled = savedFocusEnterHandled;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (newFocusOwner == ((GUEST_GET((GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary), Shared_MenuDefinition *))->ownerId)) {
-#else
-#line 437
-        if (newFocusOwner == (((Shared_MenuDefinition *)(g_screenManager->screens[g_screenManager->current].primary))->ownerId)) {
-#endif
+        if (newFocusOwner == ((((Element *)((((ScreenEntry *)(g_screenManager->screens))[g_screenManager->current].primary))))->id)) {
 #line 438
             SmSmngr_DispatchPrimaryScreenEvent(15, 0, 0, 0);
         } else {
@@ -759,12 +482,7 @@ block_78:
     }
 after_focus:
     if (g_screenManager->current != -1) {
-#if __SIZEOF_POINTER__ > 4
-        switchCompleteCallback = GUEST_GET_CB(g_screenManager->callback, s32 (*)(s32,  s32,  s32,  s32));
-#else
-#line 445
-        switchCompleteCallback = g_screenManager->callback;
-#endif
+        switchCompleteCallback = ((s32 (*)(s32,  s32,  s32,  s32))(g_screenManager->callback));
 #line 446
         if (switchCompleteCallback != 0) {
             savedSwitchCompleteHandled = g_screenManager->handled;
@@ -777,15 +495,11 @@ after_focus:
             }
             g_screenManager->handled = savedSwitchCompleteHandled;
         }
-        argument = (s32)(ENG_GetTimeSeconds() * 1000.0);
+        argument = (s32)(Frontend_GetTimeSeconds() * 1000.0);
         DispatchCurrentScreenEvent(1, 3592, argument - g_screenManager->frames, argument, 0);
     }
 after_e08:
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_UI_SMOS_SM_XLATE_SM_XLATE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_UI_SMOS_SM_XLATE_SM_XLATE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

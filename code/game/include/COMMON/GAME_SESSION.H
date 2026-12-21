@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAME_SESSION_H
 #define COMMON_GAME_SESSION_H
@@ -15,7 +15,6 @@ struct GameSession {
     Display ring;
     s32 resource; /* +0x3C4 */
     Shared_World world; /* +0x3C8; probe 20261019T014445806769Z call boundary */
-    u8 reservedWorld[GUEST_PAD(0x1BCF8 - 0x3C8 - sizeof(Shared_World))];
     Hud hud; /* +0x1BCF8; probe 20261019T014445806769Z call boundary */
     u8 reservedHud[0x25580 - 0x1BCF8 - sizeof(Hud)];
     CPlayerPool menu[1]; /* +0x25580, Player_ResetMenuPool_GameSession */
@@ -26,9 +25,9 @@ struct GameSession {
     union {
         struct {
             struct ScreenMessageOwner players[1]; /* +0x255C8, Pools_ResetPlayers_Channel */
-            u8 reservedPlayers[0x26825 - 0x255C8 - sizeof(struct ScreenMessageOwner)];
+            u8 reservedPlayers[0x26825 - 0x255C8 - 0x1208];
             u8 local; /* +0x26825: g_gameSettings.local, the local-player input flag (Match_StartMatchTransition_Initial) */
-            u8 arena; /* +0x26826: StartRound */
+            u8 arena; /* +0x26826: Session_StartRound */
             u8 reserved26827[0x26D8C - 0x26827];
             RenderSettings settings; /* +0x26D8C */
             f32 transitionTime; /* +0x26DB0 */
@@ -54,11 +53,7 @@ struct GameSession {
 };
 /* The game session; its ring.current is g_currentRenderFrame (+0x3C0). */
 extern GameSession g_gameSession;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAME_SESSION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAME_SESSION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

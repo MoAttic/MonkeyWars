@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RUNTIME_DECLARATIONS_H
 #define COMMON_RUNTIME_DECLARATIONS_H
@@ -22,32 +22,17 @@ struct OSIoMesgHdr {
     u16 type;
     u8 pri;
     u8 status;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr retQueue;
-#else
-#line 23
-    Opaque_OSMesgQueue *retQueue;
-#endif
+    void *retQueue;
 #line 24
 };
 typedef struct OSIoMesg OSIoMesg;
 struct OSIoMesg {
     OSIoMesgHdr hdr;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr dramAddr;
-#else
-#line 28
     void *dramAddr;
-#endif
 #line 29
     u32 devAddr;
     u32 size;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr piHandle;
-#else
-#line 31
     void *piHandle;
-#endif
 #line 32
 };
 #include "COMMON/WIDGETRECAT1A.H"
@@ -103,12 +88,7 @@ extern char g_hudLivesMoverScript;
 extern char g_systemBootMarker;
 extern char g_pakAllocateMenuFirstResource[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5012TextDe;
-#else
-#line 107
-extern char *g_matchResult5012TextDe;
-#endif
+extern void *g_matchResult5012TextDe;
 
 extern int __osPiDevMgr;
 
@@ -116,12 +96,6 @@ extern s64 g_schedulerGraphicsFirstStartTime;
 
 extern char g_hudScoreMoverScript;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_frontendResourceChromaKeys;
-#else
-#line 115
-extern s32 *g_frontendResourceChromaKeys;
-#endif
 
 extern char g_playerRespawnCountDialog_de;
 
@@ -163,12 +137,7 @@ extern FieldRow g_gameOptionsActorKinds[];
 
 extern const f64 k_xmathFractionIntegralLimit;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakProbeResource;
-#else
-#line 157
-extern int *g_controllerPakProbeResource;
-#endif
+extern void *g_controllerPakProbeResource;
 
 
 extern float g_unreferencedFloatTable_eu[];
@@ -184,62 +153,31 @@ extern char g_menuOptionBit5DisabledText[];
 
 extern char k_stdioCarriageReturn;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5028TextDe;
-#else
-#line 173
-extern char *g_matchResult5028TextDe;
-#endif
+extern void *g_matchResult5028TextDe;
 
 
 extern int g_profileRank1LocalizedTitles[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5021TextEu[];
-#else
-#line 178
-extern char *g_matchResult5021TextEu[];
-#endif
+extern void *g_matchResult5021TextEu[];
 
 extern FieldRow g_germanMatchMenuEventKinds[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_trackResourceDirectory;
-#else
-#line 182
-extern s32 *g_trackResourceDirectory;
-#endif
 
 extern s32 g_controllerReturnPending;
 
 extern int g_profileRank9LocalizedTitles[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_peripheralHandleList;
-#else
-#line 188
-extern OSPiHandle_s *g_peripheralHandleList;
-#endif
+extern void *g_peripheralHandleList;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cameraGameplayModeCallbacks[][2];
-#else
-#line 190
-extern void (*g_cameraGameplayModeCallbacks[][2])(void);
-#endif
+extern void *g_cameraGameplayModeCallbacks[][2];
 
-extern char Weapon_FireStateDrawCallbackEntry;
+extern void Weapon_DrawWeaponLookupModel();
 
 extern ScalarFloatView k_floorShakeVerticalBlend;
 
 extern char g_pakPreviewKindLabelSelected[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakScannedChannelNumberLabelsByLanguage[];
-#else
-#line 198
-extern char *g_pakScannedChannelNumberLabelsByLanguage[];
-#endif
+extern void *g_pakScannedChannelNumberLabelsByLanguage[];
 
 extern s32 g_creditsReturnToFrontend;
 
@@ -247,12 +185,7 @@ extern char g_pakOperationThreeStateTwoLabel[];
 
 extern FieldRow g_scenarioCatalogueEventActorKinds[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5014TextDe;
-#else
-#line 206
-extern char *g_matchResult5014TextDe;
-#endif
+extern void *g_matchResult5014TextDe;
 
 extern WidgetEventHandler g_typedWidgetEventHandlers;
 
@@ -270,14 +203,8 @@ extern ScalarFloatView g_directionVerticalThreshold;
 extern char s_hudPlayerNameFormat[];
 
 
-extern u8 g_controllerProfileModeBase;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption79StepText;
-#else
-#line 226
-extern char *g_playerOption79StepText;
-#endif
+extern void *g_playerOption79StepText;
 
 extern s32 g_frameHeapMarkDepth;
 
@@ -293,7 +220,6 @@ extern ImageTableEntry g_animationEventEffectDescriptors[];
 
 extern char g_playerGroundViewAngleParameters;
 
-extern char g_focusUnlockLabelText[];
 
 extern s32 g_profileGameSpeedSelection;
 
@@ -304,12 +230,7 @@ extern u8 g_savedSecondaryMenuByteOptions[];
 
 extern const f64 g_cosinePolynomialCoefficients[5];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5019TextDe;
-#else
-#line 253
-extern char *g_matchResult5019TextDe;
-#endif
+extern void *g_matchResult5019TextDe;
 
 extern f32 g_inactiveCollisionShapeShadowRadius;
 
@@ -319,7 +240,7 @@ extern s32 g_playerSettingsSecondaryListLabels[];
 
 extern char g_menuOptionBit5EnabledText[];
 
-extern s32 g_movingCallbackRomEntry;
+extern void MovingAI_InvokeOwnerCallback();
 
 extern SessionInitializeHandler g_sessionInitializeHandlers[];
 
@@ -331,7 +252,7 @@ extern u32 g_sourceBlueMask;
 
 extern char alLoadParam_Address;
 
-extern char g_actionDrawRomEntry;
+extern void Actionai_DrawFadedActor();
 
 extern u8 g_gameSettingsVolumeBytes[];
 
@@ -345,7 +266,6 @@ extern char g_pakOperationOneStateFourLabel[];
 
 extern char g_pakConfirmationDefaultLabel[];
 
-extern char g_actorMatrixPool;
 
 
 extern u32 g_sourceRedMask;
@@ -361,16 +281,11 @@ extern char g_pakOperationFiveStateTwoLabel[];
 
 extern MenuChoiceEventHandler g_settingsColumnEventHandlers;
 
-extern s32 g_stdioResourceCloseRomEntry;
+extern void XStdio_CloseMemoryStream();
 
 extern s32 g_team1SelectedNotice;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5002UnplayedTextDe;
-#else
-#line 309
-extern char *g_matchResult5002UnplayedTextDe;
-#endif
+extern void *g_matchResult5002UnplayedTextDe;
 
 extern FieldRow g_alternatePlayerSettingsEventActorKinds[];
 
@@ -389,16 +304,11 @@ extern s32 g_destinationColorIndex;
 
 extern int g_profileRank8LocalizedTitles[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_audioHeap;
-#else
-#line 328
 extern void *g_audioHeap;
-#endif
 
 
 
-extern s32 g_stdioResourceWriteRomEntry;
+extern int XStdio_WriteMemoryStreamNoop();
 
 extern OSMesgQueue g_resourcePagerCompletionQueue;
 
@@ -417,7 +327,7 @@ extern s32 g_toggleListSetLabel[];
 
 extern char g_SelectModalPromptLabelCase1Text[];
 
-extern char Gastate_AnimationResourceCallbackEntry;
+extern void Polytrak2_RebuildExpandedAnimationResource();
 
 extern char g_SelectPromptTextGroupTwoCase1Text[];
 
@@ -425,7 +335,7 @@ extern char g_geometryInitialScaleMatrix;
 
 extern int g_profileRank4LocalizedTitles[];
 
-extern char g_triggeredUpdateRomEntry;
+extern void PlayerMatrix_UpdateTriggeredMotion();
 
 extern char g_staticDataRegionStart;
 
@@ -465,12 +375,7 @@ extern int g_geometryViewEffect;
 
 extern u32 g_sourceAlphaMask;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5015TextDe;
-#else
-#line 398
-extern char *g_matchResult5015TextDe;
-#endif
+extern void *g_matchResult5015TextDe;
 
 extern s32 g_pakPromptKindNinePending;
 
@@ -488,16 +393,14 @@ extern int g_messageBufferAllocationLabelStorage;
 
 extern char g_menuOptionBit12DisabledText[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_destinationPixelIndexBuffer;
-#else
-#line 416
-extern u8 *g_destinationPixelIndexBuffer;
-#endif
+extern void *g_destinationPixelIndexBuffer;
 
 extern char g_menuOptionBit8EnabledText[];
 
-extern Entry190 g_characterHealthBonuses[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_characterHealthBonuses ((Entry190 *)(ProfileStorage() + 0x10))
+
 
 extern char g_SelectPromptTextGroupFourCase4Text[];
 
@@ -514,7 +417,10 @@ extern f32 g_wrappedValueLowerConstants[2];
 
 extern s32 g_playerSequenceCompletionPending;
 
-extern s8 g_profileSlotSettingsByte7B[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte7B ((s8 *)(ProfileStorage() + 0x189))
+
 
 extern s32 g_materialGroupCount;
 
@@ -533,7 +439,10 @@ extern int g_profileRank17LocalizedTitles[];
 
 extern char g_cameraViewDisplayListFirst;
 
-extern s32 g_playerStatisticsAccumulatedKills[][100];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerStatisticsAccumulatedKills ((s32 (*)[100])(ProfileStorage() + 0x6c))
+
 
 
 extern char g_pakConfirmationActiveLabel[];
@@ -549,12 +458,7 @@ extern u8 g_debugLinkHandshakeControl;
 
 extern f32 g_playerMatchCountdownStandardPosition[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionProbeActorOne;
-#else
-#line 473
-extern StateFlags *g_collisionProbeActorOne;
-#endif
+extern void *g_collisionProbeActorOne;
 
 extern char g_SelectPromptTextGroupFiveCase8Text[];
 
@@ -562,12 +466,7 @@ extern char g_frontendVideoModeRenderConfigsFirstZ;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerAimCandidateActors[];
-#else
-#line 481
-extern char *g_playerAimCandidateActors[];
-#endif
+extern void *g_playerAimCandidateActors[];
 
 
 extern FieldRow g_resultsActorEventIds[];
@@ -580,30 +479,18 @@ extern u8 g_sceneMaskLabelTable0x10[];
 
 extern s32 g_buttonWidgetEventIds;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5037TextDe;
-#else
-#line 494
-extern char *g_matchResult5037TextDe;
-#endif
+extern void *g_matchResult5037TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5005TextEu[];
-#else
-#line 496
-extern char *g_matchResult5005TextEu[];
-#endif
+extern void *g_matchResult5005TextEu[];
 
 
-extern s8 g_profileSlotResetFlags[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetFlags ((s8 *)(ProfileStorage() + 0xc))
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5037TextEu[];
-#else
-#line 502
-extern char *g_matchResult5037TextEu[];
-#endif
+
+extern void *g_matchResult5037TextEu[];
 
 extern char g_SelectPromptTextGroupOneCase12Text[];
 
@@ -624,12 +511,7 @@ extern float g_attachmentParticleLifetimeBase;
 
 extern u8 g_sceneMaskLabelTable0x20[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5012TextEu[];
-#else
-#line 523
-extern char *g_matchResult5012TextEu[];
-#endif
+extern void *g_matchResult5012TextEu[];
 
 extern char g_SelectPromptTextGroupFiveCase4Text[];
 
@@ -660,7 +542,7 @@ extern s32 g_overlaySlotEventActorKinds;
 
 extern s32 g_controllerInitializationMessage;
 
-extern char addrLow_Track_SolveSplineSecondDerivatives;
+extern char Track_SolveSplineSecondDerivatives;
 
 extern int g_cachedSurfaceNormal;
 
@@ -668,12 +550,7 @@ extern char g_modelEditorApplyToAllDisabledText[];
 
 extern IntrusiveList g_resourcesByAddress;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5031TextEu[];
-#else
-#line 562
-extern char *g_matchResult5031TextEu[];
-#endif
+extern void *g_matchResult5031TextEu[];
 
 extern s32 g_frameHeapsAllocated;
 
@@ -691,26 +568,19 @@ extern s32 g_sourceColorIndex;
 
 extern int g_stdioResourceReadyCookie;
 
-extern char g_profileModeTwoPlayedLevels[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeTwoPlayedLevels ((char *)(ProfileStorage() + 0x83))
+
 
 extern int g_imageSwizzleEnabled;
 
 extern const float g_sequenceSignedTickConversionLimit;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5025TextDe;
-#else
-#line 586
-extern char *g_matchResult5025TextDe;
-#endif
+extern void *g_matchResult5025TextDe;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_audioCommandBuffers[];
-#else
-#line 589
 extern void *g_audioCommandBuffers[];
-#endif
 
 
 extern char g_scenarioCatalogueFirstWidgetIds;
@@ -718,7 +588,7 @@ extern char g_scenarioCatalogueFirstWidgetIds;
 extern const f32 g_playerImpactVerticalDamping;
 
 
-extern s32 g_stdioResourceEndRomEntry;
+extern int XStdio_IsMemoryStreamAtEnd();
 
 extern char g_SelectPromptTextGroupThreeCase11Text[];
 
@@ -743,23 +613,13 @@ extern char g_pakAlternatePromptDefaultLabel[];
 
 extern u8 g_sceneLightDirection[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5030TextEu[];
-#else
-#line 622
-extern char *g_matchResult5030TextEu[];
-#endif
+extern void *g_matchResult5030TextEu[];
 
 extern char *g_matchResult5027TextEuX[];
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5031TextDe;
-#else
-#line 628
-extern char *g_matchResult5031TextDe;
-#endif
+extern void *g_matchResult5031TextDe;
 
 extern s32 g_frontendActiveVideoModeIndex;
 
@@ -788,7 +648,7 @@ extern char g_damageDispatchTable;
 
 extern const double g_sineInversePi;
 
-extern char g_damageHitRomEntry;
+extern void DamageAI_ApplyHitEuropeanExtended();
 
 extern f32 g_playerDamageTimerConstants[2];
 
@@ -806,14 +666,12 @@ extern char g_audioDecodedSampleSlots;
 
 extern s32 g_introSelectionState;
 
-extern u8 g_profileMilestoneCompletionBits[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7BText0;
-#else
-#line 676
-extern char *g_playerOption7BText0;
-#endif
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileMilestoneCompletionBits ((u8 *)(ProfileStorage() + 0x124))
+
+
+extern void *g_playerOption7BText0;
 
 extern FieldRow g_alternatePlayerSettingsEventIds[];
 
@@ -823,7 +681,6 @@ extern int g_profileRank16LocalizedTitles[];
 
 extern const double g_cosinePiLow;
 
-extern int g_frontendImageRecordValues[];
 
 extern char g_pakPortZeroPrompt_de[];
 
@@ -849,12 +706,7 @@ extern char g_pakNoteLabelSlots[];
 
 extern f32 g_frameHeapHighUsageStats[3];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5004TextEu[];
-#else
-#line 712
-extern char *g_matchResult5004TextEu[];
-#endif
+extern void *g_matchResult5004TextEu[];
 
 extern char g_pakAlternateOperationHeadingLabel[];
 
@@ -866,44 +718,19 @@ extern const char s_animModelsIndexText[18];
 
 extern s32 g_fragTagSelectSoundVariant;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_frontendResourceImagePool[];
-#else
-#line 725
 extern void *g_frontendResourceImagePool[];
-#endif
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sourcePixelIndexBuffer;
-#else
-#line 729
-extern u8 *g_sourcePixelIndexBuffer;
-#endif
+extern void *g_sourcePixelIndexBuffer;
 
 extern char g_pakDefaultPreviewActionLabel[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7EText0;
-#else
-#line 733
-extern char *g_playerOption7EText0;
-#endif
+extern void *g_playerOption7EText0;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7BText1;
-#else
-#line 735
-extern char *g_playerOption7BText1;
-#endif
+extern void *g_playerOption7BText1;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5027TextEu[];
-#else
-#line 737
-extern char *g_matchResult5027TextEu[];
-#endif
+extern void *g_matchResult5027TextEu[];
 
 extern char g_pakChannelNumberFormat[];
 
@@ -951,12 +778,7 @@ extern struct IntPair g_osEventMessageBindings[];
 
 extern s32 g_team2SelectedNoticesEu[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakLoadedNoteResourceHandle;
-#else
-#line 784
-extern struct CacheResourceBlockView *g_pakLoadedNoteResourceHandle;
-#endif
+extern void *g_pakLoadedNoteResourceHandle;
 
 extern char g_modelEditorApplyToAllEnabledText[];
 
@@ -970,56 +792,36 @@ extern float g_attachmentParticleEmissionThreshold;
 
 extern char *g_matchResult5017TextEu[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_depthImageBuffer;
-#else
-#line 798
 extern void *g_depthImageBuffer;
-#endif
 
 extern const char s_animObjectIndexText[18];
 #define s_animObjectIndexText STORAGE_VIEW(s_animObjectIndexText, char)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5052TextEu[];
-#else
-#line 802
-extern char *g_matchResult5052TextEu[];
-#endif
+extern void *g_matchResult5052TextEu[];
 
 
 extern float g_materialCurrentStrengthScales;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveMenuProfileChannelLabels[];
-#else
-#line 807
-extern char *g_pakSaveMenuProfileChannelLabels[];
-#endif
+extern void *g_pakSaveMenuProfileChannelLabels[];
 
 extern char g_RunGameThreadPackedAddress24[];
 
-extern char g_simpleModelResourceCallbackAddress;
+extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 
-extern s32 g_stdioResourceSeekRomEntry;
+extern s32 XStdio_SeekMemoryStream();
 
 extern char g_cameraViewDisplayListSecond_de;
 
 
 extern s32 g_team2SelectedNoticesEuX[];
 
-extern s32 g_stdioResourceOpenRomEntry;
+extern s32 XStdio_OpenMemoryStream();
 
 extern char g_pakOperationThreeStateThreeLabel[];
 
 extern char *g_matchResult5025TextEu[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakScannedChannelChoiceLabels[];
-#else
-#line 826
-extern char *g_pakScannedChannelChoiceLabels[];
-#endif
+extern void *g_pakScannedChannelChoiceLabels[];
 
 extern float g_cosineLargeAngleZero;
 
@@ -1041,12 +843,7 @@ extern s32 g_controllerPakReinitializePending[];
 extern s32 g_listButtonEventActorKinds;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentDiskPeripheralHandle;
-#else
-#line 848
-extern char *g_currentDiskPeripheralHandle;
-#endif
+extern void *g_currentDiskPeripheralHandle;
 
 extern s32 g_menuBinaryChoice;
 
@@ -1056,16 +853,11 @@ extern u8 g_controllerPakPreviewProfileName[];
 
 
 
-extern u8 g_controllerReadStatusBytes[];
+
 
 extern char g_pakOperationTwoStateTwoLabel[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileLoadSnapshotChoiceLabels[];
-#else
-#line 862
-extern char *g_pakProfileLoadSnapshotChoiceLabels[];
-#endif
+extern void *g_pakProfileLoadSnapshotChoiceLabels[];
 
 extern FieldRow g_pauseMenuEventIds[];
 
@@ -1076,12 +868,7 @@ extern char *g_matchResult5011TextEuX[];
 
 extern char g_pakAllocateMenuFifthResource[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_combineBoundImage;
-#else
-#line 873
-extern Texture *g_combineBoundImage;
-#endif
+extern void *g_combineBoundImage;
 
 extern char g_simpModelsIndexText[];
 
@@ -1093,12 +880,7 @@ extern f32 g_platformCollisionHeightOffsets[];
 
 extern const unsigned char s_virtualRegionText[15];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5023TextDe;
-#else
-#line 885
-extern char *g_matchResult5023TextDe;
-#endif
+extern void *g_matchResult5023TextDe;
 
 extern s32 g_frontendRenderStateInitialized;
 
@@ -1120,18 +902,12 @@ extern FieldRow g_tabOptionsEventKinds[];
 
 extern char g_menuOptionBit13EnabledText[];
 
-extern s32 g_profileSlotNameFormat;
 
 extern f32 g_particleOwnerImpactRadiusAndStrength[];
 
 extern float g_regionCachedEdgeDefaultUp;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSnapshotResourceHandle;
-#else
-#line 913
 extern void *g_pakSnapshotResourceHandle;
-#endif
 
 extern ScalarFloatView k_floorShakeHorizontalScale;
 
@@ -1145,12 +921,7 @@ extern Shape g_collisionSurfaceExcludedFromTrace;
 
 extern f32 g_weaponWheelScalePoolPrefix[2];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5017TextDe;
-#else
-#line 927
-extern char *g_matchResult5017TextDe;
-#endif
+extern void *g_matchResult5017TextDe;
 
 extern char g_menuOptionBit15DisabledText[];
 
@@ -1180,12 +951,7 @@ extern u8 g_controllerPakPreviewName[];
 
 extern s32 g_controllerSnapshotProfileValues[4];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5009TextEu[];
-#else
-#line 957
-extern char *g_matchResult5009TextEu[];
-#endif
+extern void *g_matchResult5009TextEu[];
 
 extern f32 g_hudSpriteHorizontalOffsets[];
 
@@ -1205,7 +971,7 @@ extern f32 g_weaponChargeEntryCueAndRate[2];
 
 extern u32 g_sourceGreenMask;
 
-extern char g_actionEnterRomEntry;
+extern void Action_InvokeOwnerCallback();
 
 extern s16 DEBUG_LINK_DATA_REGISTER;
 
@@ -1223,9 +989,9 @@ extern const char s_flyModeOffText[13];
 #define s_flyModeOffText STORAGE_VIEW(s_flyModeOffText, char)
 
 
-extern char g_deviceDrawRomEntry;
+extern void Device_DrawSpawnedModel();
 
-extern int g_spawnCallbackRomEntry;
+extern void SpawnAI_InvokeActiveActorCallback();
 
 extern s32 g_pakDefaultPreviewNameText;
 
@@ -1237,22 +1003,12 @@ extern FieldRow g_profileResetEventIds[];
 
 extern s32 g_controllerInitializationQueue;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank2LocalizedTitles[];
-#else
-#line 1007
-extern char *g_profileRank2LocalizedTitles[];
-#endif
+extern void *g_profileRank2LocalizedTitles[];
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5010TextEu[];
-#else
-#line 1010
-extern char *g_matchResult5010TextEu[];
-#endif
+extern void *g_matchResult5010TextEu[];
 
-extern char g_Statinst_BuildLitGeometryResourceAddress;
+extern void Statinst_BuildLitGeometryResource();
 
 extern s32 g_frontendCurrentVideoModeIndex;
 
@@ -1273,7 +1029,7 @@ extern WidgetEventHandler g_sliderWidgetEventHandlers;
 
 extern char g_pakStatusDefaultLabel[];
 
-extern char g_scene_BuildPlacedInstancesEntry[];
+extern void Scene_BuildPlacedInstances();
 
 extern int g_profileRank5LocalizedTitles[];
 
@@ -1281,12 +1037,7 @@ extern int g_frontendScreenModePaletteOne;
 
 extern s32 g_audioTransformInputStream;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5002PlayedTextDe;
-#else
-#line 1041
-extern char *g_matchResult5002PlayedTextDe;
-#endif
+extern void *g_matchResult5002PlayedTextDe;
 
 extern char g_centsToPitchRatioConstants[];
 
@@ -1317,12 +1068,7 @@ extern char g_pakOperationFiveStateOneLabel[];
 
 extern f32 g_ribbonNodeTransformDecayConstants[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveMenuNoteSlotChoiceLabels[];
-#else
-#line 1072
-extern char *g_pakSaveMenuNoteSlotChoiceLabels[];
-#endif
+extern void *g_pakSaveMenuNoteSlotChoiceLabels[];
 
 
 extern s32 g_team0SelectedNotice;
@@ -1352,7 +1098,6 @@ extern unsigned char g_controllerPakEnabledBytes[];
 
 extern int g_profileRank15LocalizedTitles[];
 
-extern s32 g_primitiveRenderFlagSelect3000;
 
 extern f32 g_audioSampleTimeConstants[2];
 
@@ -1361,32 +1106,16 @@ extern f32 g_audioSampleTimeConstants[2];
 extern s32 g_playerSpecialModelIds[];
 
 
-extern s32 g_frontendImageRecordFlags[][13];
 
 extern s32 g_optionsTransitionEventCodes;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption79ZeroText;
-#else
-#line 1115
-extern char *g_playerOption79ZeroText;
-#endif
+extern void *g_playerOption79ZeroText;
 
 extern double g_cosineRoundingSignBoundary;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5022TextDe;
-#else
-#line 1119
-extern char *g_matchResult5022TextDe;
-#endif
+extern void *g_matchResult5022TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileLoadProfileChoiceLabels[];
-#else
-#line 1121
-extern char *g_pakProfileLoadProfileChoiceLabels[];
-#endif
+extern void *g_pakProfileLoadProfileChoiceLabels[];
 
 extern s32 g_menuOptionBit0EnabledText;
 
@@ -1426,12 +1155,7 @@ extern f32 g_playerJumpLandingHeightLimits[2];
 
 extern char g_playerSwimViewAngleParameters;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5016TextDe;
-#else
-#line 1161
-extern char *g_matchResult5016TextDe;
-#endif
+extern void *g_matchResult5016TextDe;
 
 extern char g_playerMenuStepFormatGerman[];
 
@@ -1457,12 +1181,7 @@ extern unsigned short g_audioDecodedBlockCounter;
 
 extern char g_musicPreviewMenuResource[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5023TextEu[];
-#else
-#line 1187
-extern char *g_matchResult5023TextEu[];
-#endif
+extern void *g_matchResult5023TextEu[];
 
 extern char g_pakStatusPrimaryLabel[];
 
@@ -1474,7 +1193,7 @@ extern WidgetEventHandler g_frameAnimationEventHandlers;
 
 extern char g_playerDeathDialogSlotFourth;
 
-extern s32 g_playerTrackFiftyCallbacks;
+extern void Playerai_UpdateStoredRunEndPlayer();
 
 
 extern struct
@@ -1486,32 +1205,17 @@ extern char g_frontendVideoModeRenderConfigsFirstPad1;
 
 extern UnitVtx g_playerDeathEffectVertices[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5034TextEu[];
-#else
-#line 1211
-extern char *g_matchResult5034TextEu[];
-#endif
+extern void *g_matchResult5034TextEu[];
 
 extern u64 g_systemClockFrequency;
 
 extern char g_SelectPromptTextGroupFourCase13Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveMenuSnapshotChannelLabels[];
-#else
-#line 1217
-extern char *g_pakSaveMenuSnapshotChannelLabels[];
-#endif
+extern void *g_pakSaveMenuSnapshotChannelLabels[];
 
 extern FieldRow g_titleButtonColumnEventIds[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5028TextEu[];
-#else
-#line 1221
-extern char *g_matchResult5028TextEu[];
-#endif
+extern void *g_matchResult5028TextEu[];
 
 extern char g_pakOperationFourDefaultLabel[];
 
@@ -1566,12 +1270,7 @@ extern const float g_perspectiveFloatNormalizationLimits;
 
 extern NodeGeometryGroupModelInstances g_materialGroups[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchOptionLabelSlots[];
-#else
-#line 1276
-extern char *g_matchOptionLabelSlots[];
-#endif
+extern void *g_matchOptionLabelSlots[];
 
 extern s32 __osThreadTail;
 
@@ -1593,9 +1292,8 @@ extern FieldRow g_settingsColumnEventKinds[];
 
 extern s32 g_pakRecheckRequested;
 
-extern char g_damageUpdateRomEntry;
+extern void DamageAI_InvokeOwnerCallback();
 
-extern s32 g_trialCatalogueNeighborTwo[];
 
 extern char g_nearestPlacedObjectResult;
 
@@ -1616,7 +1314,7 @@ extern struct EmacRecord g_emacText;
 extern char g_pakOperationTwoStateFourLabel[];
 
 
-extern char g_actionUpdateRomEntry;
+extern void Actionai_CopyTrackBytes();
 
 extern f32 k_xmathVectorAngleWrapConstants[2];
 
@@ -1640,46 +1338,21 @@ extern u8 g_debugLinkTransferControl;
 extern f32 g_actorOffsetTransformConstants[];
 
 struct ConversionImageView;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_conversionSourceImage;
-#else
-#line 1335
-extern struct ConversionImageView *g_conversionSourceImage;
-#endif
+extern void *g_conversionSourceImage;
 
 extern FieldRow g_soundOptionsEventIds[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5021TextDe;
-#else
-#line 1339
-extern char *g_matchResult5021TextDe;
-#endif
+extern void *g_matchResult5021TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5033TextDe;
-#else
-#line 1341
-extern char *g_matchResult5033TextDe;
-#endif
+extern void *g_matchResult5033TextDe;
 
 extern char g_SelectPromptTextGroupOneCase4Text[];
 
 extern char g_SelectPromptTextGroupThreeStateOtherText[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5005TextDe;
-#else
-#line 1347
-extern char *g_matchResult5005TextDe;
-#endif
+extern void *g_matchResult5005TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5057TextEu[];
-#else
-#line 1349
-extern char *g_matchResult5057TextEu[];
-#endif
+extern void *g_matchResult5057TextEu[];
 
 extern char g_pakNoteIdRepairSucceededDialogResource[];
 
@@ -1698,18 +1371,12 @@ extern f32 k_xmathPositiveAngleWrapConstants[2];
 
 extern s32 g_playerViewRenderingEnabled;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponIndexedValueTable[];
-#else
-#line 1370
-extern int *g_weaponIndexedValueTable[];
-#endif
+extern void *g_weaponIndexedValueTable[];
 
 extern s32 g_playerSpawnSelector;
 
 extern const f64 k_xmathFloorSignBoundary;
 
-extern s32 g_frontendImageFormatTable[][13];
 
 extern char g_pakOperationHeadingLabel[];
 
@@ -1723,14 +1390,9 @@ extern s32 g_selectionMenuHandlerKinds;
 
 extern char g_SelectPromptTextGroupThreeCase1Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5027TextDe;
-#else
-#line 1390
-extern char *g_matchResult5027TextDe;
-#endif
+extern void *g_matchResult5027TextDe;
 
-extern s32 g_triggeredVariantDrawRomEntry;
+extern void Triggered_DrawAnimatedVariants();
 
 extern s32 g_multiplayerItemRenderState;
 
@@ -1741,25 +1403,15 @@ extern f32 g_frameHeapLowAllocationStatLowerLimit[2];
 extern WidgetEventHandler g_overlaySlotEventHandlersUs;
 #include "COMMON/SCHEDULER_OPERATIONS.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_effectPoolFreeHead;
-#else
-#line 1403
-extern EffectPoolNode *g_effectPoolFreeHead;
-#endif
+extern void *g_effectPoolFreeHead;
 
 extern char g_gameOptionOneFOneText;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5006TextEu[];
-#else
-#line 1407
-extern char *g_matchResult5006TextEu[];
-#endif
+extern void *g_matchResult5006TextEu[];
 
 extern char g_pakOperationOneStateTwoLabel[];
 
-extern char g_resourcePendingRequests;
+extern IntrusiveList g_resourcePendingRequests;
 
 
 extern int g_pakPreviewDepthEightLabel;
@@ -1771,12 +1423,7 @@ extern f32 g_navigationObjectLinkDistanceLimits[];
 
 extern s32 g_team1SelectedNoticesEuX[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5029TextDe;
-#else
-#line 1422
-extern char *g_matchResult5029TextDe;
-#endif
+extern void *g_matchResult5029TextDe;
 
 extern s32 g_activeVoiceCount;
 
@@ -1794,21 +1441,11 @@ extern s32 g_gameSessionMode;
 
 extern char g_SelectPromptTextGroupThreeCase5Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_effectPoolActiveHead;
-#else
-#line 1440
-extern EffectPoolNode *g_effectPoolActiveHead;
-#endif
+extern void *g_effectPoolActiveHead;
 
 extern char g_uiFormattedMessage[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7EText1;
-#else
-#line 1444
-extern char *g_playerOption7EText1;
-#endif
+extern void *g_playerOption7EText1;
 
 extern int g_profileRank19LocalizedTitles[];
 
@@ -1816,31 +1453,21 @@ extern u8 g_audioDmaBoundaryWorkaroundFlag[];
 
 extern FieldRow g_profileResetEventIdsEu[];
 
-extern char addrLow_Libsn_DisableInterrupts;
+extern char Libsn_DisableInterrupts;
 
 
 extern unsigned char g_particleTertiaryContactPosition[];
 #define g_particleTertiaryContactPosition STORAGE_VIEW(g_particleTertiaryContactPosition, Triple)
 #include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5052TextDe;
-#else
-#line 1458
-extern char *g_matchResult5052TextDe;
-#endif
+extern void *g_matchResult5052TextDe;
 
 
 extern char g_profileModeZeroLabel;
 
 extern char g_actionMotionDispatchTable;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_frontendResourceScreenFlags;
-#else
-#line 1465
-extern u16 *g_frontendResourceScreenFlags;
-#endif
+extern void *g_frontendResourceScreenFlags;
 
 extern char g_ownerNotificationEnabledLabels[];
 
@@ -1892,7 +1519,6 @@ extern int g_profileRank3LocalizedTitles[];
 
 extern f32 k_nearbyPlayerBlastConstants[];
 
-extern s32 g_trackResourceDirectoryKey;
 
 extern s32 g_textBatchStyle;
 
@@ -1906,12 +1532,7 @@ extern char g_horizontalEdgeNormalizeScale;
 
 extern s32 g_optionsTransitionActorKinds;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_readSourceColor;
-#else
-#line 1531
-extern void (*g_readSourceColor)(void);
-#endif
+extern void *g_readSourceColor;
 
 extern char g_SelectPromptTextGroupFiveCase6Text[];
 
@@ -1933,41 +1554,21 @@ extern s32 g_matchSetupMenuResource;
 
 extern char g_pakOperationDescriptionLabel[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7DText1;
-#else
-#line 1553
-extern char *g_playerOption7DText1;
-#endif
+extern void *g_playerOption7DText1;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_textureResourceSectionRoot;
-#else
-#line 1555
-extern s32 *g_textureResourceSectionRoot;
-#endif
+extern void *g_textureResourceSectionRoot;
 
 extern const f64 g_sinePolynomialCoefficients[5];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5053TextDe;
-#else
-#line 1559
-extern char *g_matchResult5053TextDe;
-#endif
+extern void *g_matchResult5053TextDe;
 
-extern char Weapon_FireStateEnterCallbackEntry;
+extern void Weaponai_UpdateCallbacksAndTimers();
 
 extern s32 g_modelBatchResourceCount;
 
 extern SlotVirtualReleaseVirtualRegion g_pagerPageMappings[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_writeDestinationIndex;
-#else
-#line 1567
-extern void (*g_writeDestinationIndex)(void);
-#endif
+extern void *g_writeDestinationIndex;
 
 extern char g_scenarioCatalogueSecondWidgetIds;
 
@@ -1978,12 +1579,7 @@ extern struct
   u16 value;
 } g_pakProfileSavedWordTwo;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5001TextEu[];
-#else
-#line 1578
-extern char *g_matchResult5001TextEu[];
-#endif
+extern void *g_matchResult5001TextEu[];
 
 extern FieldRow g_compactOptionsActorKinds[];
 
@@ -2016,12 +1612,7 @@ extern s32 g_resourceSlotActivity[];
 extern s32 g_controllerAudioThreadId;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resourceCompactionEntries;
-#else
-#line 1611
-extern CMemEntry *g_resourceCompactionEntries;
-#endif
+extern void *g_resourceCompactionEntries;
 
 extern char g_pakSingleSaveBlockName[];
 
@@ -2061,12 +1652,7 @@ extern int g_profileRank18LocalizedTitles[];
 
 extern char g_pakActionLabel[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5034TextDe;
-#else
-#line 1651
-extern char *g_matchResult5034TextDe;
-#endif
+extern void *g_matchResult5034TextDe;
 
 extern char g_primaryRenderMicrocodeText;
 
@@ -2078,7 +1664,6 @@ extern u8 g_particleSpriteViewMode;
 
 extern f32 k_barrelSecondarySoundRandomMinimum;
 
-extern s32 g_trialCatalogueNeighborOne[];
 
 extern FieldRow g_confirmationMenuEventIds[];
 
@@ -2101,12 +1686,7 @@ extern u8 g_playerSettingsRecords[];
 
 extern char g_SelectPromptTextGroupThreeCase12Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5011TextEu[];
-#else
-#line 1686
-extern char *g_matchResult5011TextEu[];
-#endif
+extern void *g_matchResult5011TextEu[];
 
 extern char s_nodeAlternateFieldText[];
 
@@ -2120,19 +1700,9 @@ extern s16 g_voiceAttenuationTable[];
 
 extern f32 g_unreferencedFloatTable_de[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5030TextDe;
-#else
-#line 1700
-extern char *g_matchResult5030TextDe;
-#endif
+extern void *g_matchResult5030TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7AZeroText;
-#else
-#line 1702
-extern char *g_playerOption7AZeroText;
-#endif
+extern void *g_playerOption7AZeroText;
 
 extern s16 DEBUG_LINK_MODE_REGISTER;
 
@@ -2147,18 +1717,12 @@ extern s32 g_pakAlternateOptionEnabled;
 extern char g_playerDeathDialogSlotSecond;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5004TextDe;
-#else
-#line 1717
-extern char *g_matchResult5004TextDe;
-#endif
+extern void *g_matchResult5004TextDe;
 
 extern s32 g_movingMotionDispatchTable;
 
-extern char g_playerDefaultBehaviorTable;
+extern struct AiBehaviourTable g_playerDefaultBehaviorTable;
 
-extern s32 g_trialCatalogueNeighborZero[];
 
 extern char g_initialDialogRowTwoResource[];
 
@@ -2173,17 +1737,12 @@ extern s32 g_resultReplayPending;
 
 extern s32 g_extraOptionsEventCodes;
 
-extern s32 g_frameHeapHighCursor;
+extern uintptr_t g_frameHeapHighCursor;
 
 extern char g_SelectPromptTextGroupThreeCase8Text[];
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5010TextDe;
-#else
-#line 1743
-extern char *g_matchResult5010TextDe;
-#endif
+extern void *g_matchResult5010TextDe;
 
 extern u8 g_savedSecondaryMenuByteOptionTwo[];
 
@@ -2194,19 +1753,13 @@ extern char g_pakOperationThreeStateOneLabel[];
 
 extern float g_reverbRatioBase;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_creditsLocalizedLines[];
-#else
-#line 1754
-extern char **g_creditsLocalizedLines[];
-#endif
+extern void *g_creditsLocalizedLines[];
 
 struct StateFlags;
 extern struct StateFlags g_equipmentSecondaryWidgetIds[][19];
 
 extern u8 g_debugLinkModeControl;
 
-extern s32 g_textClipBottom;
 
 extern char g_SelectPromptTextGroupFourCase14Text[];
 
@@ -2215,27 +1768,16 @@ extern f32 g_actorAimBasisConstants[];
 extern const char g_gameObjectAnimIndexText[18];
 #define g_gameObjectAnimIndexText STORAGE_VIEW(g_gameObjectAnimIndexText, char)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupNavigationGoalList;
-#else
-#line 1769
 extern void *g_pickupNavigationGoalList;
-#endif
 
 extern s32 g_team1SelectedNoticesEu[];
 
 extern u16 g_gamePackedOptions;
 
-extern char g_actorBehaviorActionConfigs;
 
 extern char g_worldSnapshotNoteData;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5024TextDe;
-#else
-#line 1779
-extern char *g_matchResult5024TextDe;
-#endif
+extern void *g_matchResult5024TextDe;
 
 extern char g_menuOptionBit2DisabledText[];
 
@@ -2265,7 +1807,6 @@ extern int g_profileRank7LocalizedTitles[];
 
 extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
-extern int g_joinRequestRanks[];
 
 extern u32 g_displayListCapacityUs;
 
@@ -2276,23 +1817,13 @@ extern f32 g_regionNormalDefaultUpY;
 
 extern char g_SelectPromptTextGroupThreeCase14Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_writeDestinationColor;
-#else
-#line 1820
-extern void (*g_writeDestinationColor)(void);
-#endif
+extern void *g_writeDestinationColor;
 
 extern s32 g_playerSettingsSecondChoiceText[];
 
 extern s32 g_pakDialogEventIds;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5029TextEu[];
-#else
-#line 1826
-extern char *g_matchResult5029TextEu[];
-#endif
+extern void *g_matchResult5029TextEu[];
 
 extern s32 g_debugLinkTransferFailed;
 
@@ -2340,7 +1871,7 @@ extern GameState g_gameStateBlock;
 
 extern u64 g_schedulerAudioTaskStartTime;
 
-extern char g_resourceCompletionRequests;
+extern IntrusiveList g_resourceCompletionRequests;
 
 extern s32 g_selectionMessageStage;
 
@@ -2373,12 +1904,7 @@ extern char g_pakReadScratchNoteName[];
 
 extern char g_playerFlag82OffText[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5016TextEu[];
-#else
-#line 1907
-extern char *g_matchResult5016TextEu[];
-#endif
+extern void *g_matchResult5016TextEu[];
 
 extern s32 g_numericWidgetEventActorKinds;
 
@@ -2395,46 +1921,20 @@ extern char g_simpleObjectModelResourceTagData;
 
 extern double g_cosineQuadrantOffset;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5020TextDe;
-#else
-#line 1924
-extern char *g_matchResult5020TextDe;
-#endif
+extern void *g_matchResult5020TextDe;
 
-extern s32 g_textClipTop;
 
 extern const f64 k_xmathCeilRoundUpUnit;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5026TextEuX[];
-#else
-#line 1930
-extern char *g_matchResult5026TextEuX[];
-#endif
+extern void *g_matchResult5026TextEuX[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5007TextDe;
-#else
-#line 1932
-extern char *g_matchResult5007TextDe;
-#endif
+extern void *g_matchResult5007TextDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5007TextEu[];
-#else
-#line 1934
-extern char *g_matchResult5007TextEu[];
-#endif
+extern void *g_matchResult5007TextEu[];
 
 extern WidgetEventHandler g_flickerWidgetEventHandlers;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5013TextDe;
-#else
-#line 1938
-extern char *g_matchResult5013TextDe;
-#endif
+extern void *g_matchResult5013TextDe;
 
 extern char g_SelectPromptTextGroupOneCase10Text[];
 
@@ -2443,12 +1943,7 @@ extern char g_SelectPromptTextGroupThreeCase15Text[];
 extern s32 g_playerSettingsPrimaryListLabels[];
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5008TextEu[];
-#else
-#line 1947
-extern char *g_matchResult5008TextEu[];
-#endif
+extern void *g_matchResult5008TextEu[];
 
 extern IntrusiveList g_sceneEffectSpawnList;
 
@@ -2467,26 +1962,16 @@ extern char s_ammoPickupPluralSuffix[];
 
 extern s32 g_resourceHashBucketCount;
 
-extern char g_triggeredTransformRomEntry;
+extern void Device_BuildPlayerMatrix();
 
 
 extern char g_pakAlternateOperationDescriptionLabel[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_effectPoolActiveTail;
-#else
-#line 1971
-extern EffectPoolNode *g_effectPoolActiveTail;
-#endif
+extern void *g_effectPoolActiveTail;
 
 extern f32 g_hudSpriteVerticalOffsets[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5001TextDe;
-#else
-#line 1975
-extern char *g_matchResult5001TextDe;
-#endif
+extern void *g_matchResult5001TextDe;
 
 extern s32 g_buttonWidgetEventActorKinds;
 
@@ -2557,17 +2042,11 @@ extern const char s_animObjectInfoText[17];
 
 extern WidgetEventHandler g_selectionMenuHandlers;
 
-extern s32 g_textClipRight;
 
 extern const double g_sequenceSecondsToTicksUnsignedBias;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5018TextDe;
-#else
-#line 2051
-extern char *g_matchResult5018TextDe;
-#endif
+extern void *g_matchResult5018TextDe;
 
 extern s32 g_systemBootMarkerComparison;
 
@@ -2601,12 +2080,7 @@ extern char g_SelectPromptTextGroupThreeCase9Text[];
 
 extern char g_pagerCartridgeData[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakScannedChannelNumberLabels[];
-#else
-#line 2085
-extern char *g_pakScannedChannelNumberLabels[];
-#endif
+extern void *g_pakScannedChannelNumberLabels[];
 
 struct UnitVtx;
 extern struct UnitVtx g_playerAimMarkerVertices[];
@@ -2619,12 +2093,7 @@ extern f32 g_particleYawMatrixScratch[16];
 
 extern char g_sceneLevelNameRequestTagDe;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_audioCacheCountdownHead;
-#else
-#line 2098
-extern CacheEntry *g_audioCacheCountdownHead;
-#endif
+extern void *g_audioCacheCountdownHead;
 
 extern u32 g_displayListCapacityDe;
 
@@ -2666,25 +2135,14 @@ extern unsigned char g_primitiveAlphaOverrideEnabled;
 
 extern int g_pakPreviewDepthSixteenLabel;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveMenuProfileChoiceLabels[];
-#else
-#line 2139
-extern char *g_pakSaveMenuProfileChoiceLabels[];
-#endif
+extern void *g_pakSaveMenuProfileChoiceLabels[];
 
-extern s32 g_trialCatalogueNeighborThree[];
 
 extern char g_playerLeapMovementParameters;
 
 extern char g_menuOptionBit6DisabledText[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5011TextDe;
-#else
-#line 2147
-extern char *g_matchResult5011TextDe;
-#endif
+extern void *g_matchResult5011TextDe;
 
 extern f32 k_turretInvertedAimAngle;
 
@@ -2709,12 +2167,7 @@ extern FieldRow g_trialCatalogueEventKinds[];
 
 extern s32 g_ctfWaitingPlayerFlag;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_slotSelectionTextReferenceShared1[];
-#else
-#line 2172
 extern void *g_slotSelectionTextReferenceShared1[];
-#endif
 
 extern char g_SelectPromptTextGroupThreeCase6Text[];
 
@@ -2724,7 +2177,10 @@ extern s32 g_menuEventCount;
 
 extern int g_frontendScreenModePaletteThree;
 
-extern char g_profileModeThreePlayedLevels[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeThreePlayedLevels ((char *)(ProfileStorage() + 0x88))
+
 
 extern MenuPointerEntry g_encodedCheatLabelTable[];
 
@@ -2748,21 +2204,11 @@ extern float g_reverbUnityRatio;
 
 extern s32 g_particleQuadDisplayListState;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5009TextDe;
-#else
-#line 2206
-extern char *g_matchResult5009TextDe;
-#endif
+extern void *g_matchResult5009TextDe;
 
 extern s32 g_motionTrackDecodeRotation;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5026TextDe;
-#else
-#line 2210
-extern char *g_matchResult5026TextDe;
-#endif
+extern void *g_matchResult5026TextDe;
 
 extern s16 DEBUG_LINK_AUXILIARY_REGISTER;
 
@@ -2774,14 +2220,8 @@ extern f32 g_playerMediumAndHardMovementFactors[];
 extern FileHeader g_frontendResourceFilename;
 
 struct ConversionImageView;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_conversionDestinationImage;
-#else
-#line 2222
-extern struct ConversionImageView *g_conversionDestinationImage;
-#endif
+extern void *g_conversionDestinationImage;
 
-extern s32 g_musicPlaybackEnabled;
 
 struct StateFlags;
 extern struct StateFlags g_equipmentPanelWidgetIds[][19];
@@ -2796,23 +2236,13 @@ extern char g_playerRespawnDialog;
 
 extern s16 DEBUG_LINK_TRANSFER_REGISTER;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5034TextEuX[];
-#else
-#line 2239
-extern char *g_matchResult5034TextEuX[];
-#endif
+extern void *g_matchResult5034TextEuX[];
 
 extern char g_SelectPromptTextGroupFourCase6Text[];
 
 extern s32 g_modelEditPack;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5006TextDe;
-#else
-#line 2245
-extern char *g_matchResult5006TextDe;
-#endif
+extern void *g_matchResult5006TextDe;
 
 extern char g_pakOperationFourStateOneLabel[];
 
@@ -2855,12 +2285,7 @@ extern int g_controlMenuControlFlag;
 
 extern char g_pakAdjustMenuChoiceResourceSecond[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5002UnplayedTextEu[];
-#else
-#line 2288
-extern char *g_matchResult5002UnplayedTextEu[];
-#endif
+extern void *g_matchResult5002UnplayedTextEu[];
 
 extern const float g_reverbModulationCenter;
 
@@ -2869,12 +2294,7 @@ extern int g_cachedCeilingCrossProductNode;
 
 extern char g_SelectPromptTextGroupFourCase9Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5008TextDe;
-#else
-#line 2297
-extern char *g_matchResult5008TextDe;
-#endif
+extern void *g_matchResult5008TextDe;
 
 extern char g_SelectPromptTextGroupTwoCase13Text[];
 
@@ -2882,12 +2302,7 @@ extern char g_SelectPromptTextGroupTwoStateOtherText[];
 
 extern s32 g_artsendTextureSelectionIndex;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionProbeActorTwo;
-#else
-#line 2305
-extern StateFlags *g_collisionProbeActorTwo;
-#endif
+extern void *g_collisionProbeActorTwo;
 
 
 extern char g_compressedSequencePlayerAssertText[];
@@ -2914,15 +2329,10 @@ extern struct SharedMovement g_playerJumpMovementParameters;
 
 extern char g_SelectPromptTextGroupOneCase6Text[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5002PlayedTextEu[];
-#else
-#line 2332
-extern char *g_matchResult5002PlayedTextEu[];
-#endif
+extern void *g_matchResult5002PlayedTextEu[];
 
 
-extern s32 g_stdioResourceReadRomEntry;
+extern s32 XStdio_ReadMemoryStream();
 
 extern float g_geometryInitialScale;
 
@@ -2968,21 +2378,11 @@ extern s32 g_menuOptionBit0DisabledText;
 
 extern char g_weaponFireStateCallbackTable[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_timerListSentinel;
-#else
-#line 2381
 extern void *g_timerListSentinel;
-#endif
 
 extern char g_alternateRenderMicrocodeData;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_scenarioSetupLocalizedTitles[];
-#else
-#line 2385
-extern char *g_scenarioSetupLocalizedTitles[];
-#endif
+extern void *g_scenarioSetupLocalizedTitles[];
 
 extern f32 g_transitionAlphaScaleTable[];
 
@@ -2992,12 +2392,7 @@ extern FieldRow g_playerCountEventActorKinds[];
 
 extern s32 g_extraOptionsActorKinds;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5025TextEuX[];
-#else
-#line 2395
-extern char *g_matchResult5025TextEuX[];
-#endif
+extern void *g_matchResult5025TextEuX[];
 
 
 extern FieldRow g_residentEventEntries[];
@@ -3006,12 +2401,7 @@ extern char g_SelectPromptTextGroupFourCase2Text[];
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pagerLruTail;
-#else
-#line 2404
-extern ResourcePageMapping *g_pagerLruTail;
-#endif
+extern void *g_pagerLruTail;
 
 extern char g_SelectPromptTextGroupOneStateOtherText[];
 
@@ -3029,12 +2419,7 @@ extern f32 g_barrelEffectSoundMinimumPitch;
 
 extern char g_hudCountMoverScript;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5013TextEu[];
-#else
-#line 2422
-extern char *g_matchResult5013TextEu[];
-#endif
+extern void *g_matchResult5013TextEu[];
 
 extern FieldRow g_playerSettingsEventIds[];
 
@@ -3044,14 +2429,8 @@ extern char g_SelectPromptTextGroupOneCase8Text[];
 
 extern f32 g_lightVolumeDefaultDirectionX;
 
-extern s32 g_resourceCompletionWakeQueue;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7AStepText;
-#else
-#line 2434
-extern char *g_playerOption7AStepText;
-#endif
+extern void *g_playerOption7AStepText;
 
 extern f32 g_ribbonNodeTransformCutoffConstants[];
 
@@ -3062,35 +2441,36 @@ extern s32 g_profileSecondaryMenuResource;
 
 extern s32 s_binaryBlockText;
 
-extern char g_profileModeFourPlayedLevels[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeFourPlayedLevels ((char *)(ProfileStorage() + 0x8d))
+
 
 extern char g_SelectPromptTextGroupFourCase8Text[];
 
 extern s32 g_controllerPakSelectedNoteIndex;
 
-extern s32 g_stdioResourceTellRomEntry;
+extern unsigned int XStdio_TellMemoryStream();
 
 extern char g_sessionUpdateHandlers[];
 
 extern const float g_perspectiveFloatAngleScale;
 
 
-extern s32 g_modelBatchResources[];
+extern void *g_modelBatchResources[];
 
 extern f32 g_frameHeapRestoreStatLowerLimit[2];
 
-extern u8 g_profileUnlockedTrialBits[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileUnlockedTrialBits ((u8 *)(ProfileStorage() + 0x54))
+
 
 extern FieldRow g_nodePairMenuEventIds[];
 
 extern float g_sineExceptionalResult;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7DText0;
-#else
-#line 2468
-extern char *g_playerOption7DText0;
-#endif
+extern void *g_playerOption7DText0;
 
 
 
@@ -3107,7 +2487,7 @@ extern f32 g_frameHeapFreeByteStats[3];
 
 extern s32 g_creditsControllerButtons;
 
-extern s32 g_frameHeapBuffers[2];
+extern uintptr_t g_frameHeapBuffers[2];
 
 extern f32 g_playerCrouchDepthAndMinimumFall[];
 
@@ -3127,12 +2507,7 @@ extern s32 g_artsendTextureViewerTextureTable;
 
 extern s32 alSavePull_Address;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5057TextDe;
-#else
-#line 2506
-extern char *g_matchResult5057TextDe;
-#endif
+extern void *g_matchResult5057TextDe;
 
 extern int g_profileRank14LocalizedTitles[];
 
@@ -3162,12 +2537,7 @@ extern char *g_matchResult5018TextEu[];
 
 extern FieldRow g_equipmentEventActorKinds[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResult5053TextEu[];
-#else
-#line 2536
-extern char *g_matchResult5053TextEu[];
-#endif
+extern void *g_matchResult5053TextEu[];
 
 extern char g_SelectPromptActionHeadingCase1Text[];
 
@@ -3180,14 +2550,12 @@ extern FieldRow g_playModeEventKinds[];
 
 extern s32 g_creditsSelectSpawnOnExit;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveMenuSnapshotChoiceLabels[];
-#else
-#line 2549
-extern char *g_pakSaveMenuSnapshotChoiceLabels[];
-#endif
+extern void *g_pakSaveMenuSnapshotChoiceLabels[];
 
-extern s32 g_playerStatisticsAccumulatedDeaths[][100];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerStatisticsAccumulatedDeaths ((s32 (*)[100])(ProfileStorage() + 0x74))
+
 
 extern char g_SelectPromptTextGroupTwoCase3Text[];
 
@@ -3205,7 +2573,7 @@ extern s32 g_pakProfileControllerPort;
 
 extern char g_bloodModeText0[];
 
-extern GUEST_PTR_FIELD(void *) g_matchOptionsCursorLabelThird;
+extern void * g_matchOptionsCursorLabelThird;
 #define g_matchOptionsCursorLabelThird STORAGE_VIEW(g_matchOptionsCursorLabelThird, s32 [])
 
 extern s32 g_frameAnimationEventActorKinds;
@@ -3221,7 +2589,7 @@ extern char g_frontendVideoModeRenderConfigsFirstY;
 
 extern char g_particleQuadRenderRestoreList;
 
-extern char g_playerSequenceCallbacks;
+extern void Playerai_AdvanceCurrentRunEndState();
 
 extern f32 k_collisionSurfaceOffsetScales[];
 
@@ -3714,8 +3082,6 @@ typedef struct SoundPlayerSlotPool SoundPlayerSlotPool;
 struct RecordD90;
 typedef struct RecordD90 RecordD90;
 
-struct ResourceRequest;
-typedef struct ResourceRequest ResourceRequest;
 
 struct ResourceHandleView;
 typedef struct ResourceHandleView ResourceHandleView;
@@ -3786,8 +3152,7 @@ typedef struct Shared_HudOwner Shared_HudOwner;
 
 
 
-struct Shared_PoseActor;
-typedef struct Shared_PoseActor Shared_PoseActor;
+
 
 struct Shared_PoseContext;
 typedef struct Shared_PoseContext Shared_PoseContext;
@@ -4013,19 +3378,9 @@ struct ALADPCMloop {
 };
 struct ALADPCMWaveInfo;
 struct ALADPCMWaveInfo {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loop;
-#else
-#line 3356
-    ALADPCMloop *loop;
-#endif
+    void *loop;
 #line 3357
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr book;
-#else
-#line 3357
-    ALADPCMBook *book;
-#endif
+    void *book;
 #line 3358
 };
 struct ALDelayAudioSetEffectParameter;
@@ -4039,30 +3394,15 @@ struct ALDelayAudioSetEffectParameter {
     f32 rsval;
     s32 rsdelta;
     f32 rsgain;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lp;
-#else
-#line 3370
-    Clip *lp;
-#endif
-#line 3371
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rs;
-#else
+    void *lp;
 #line 3371
     void *rs;
-#endif
 #line 3372
 };
 struct ALEnvMixer_s;
 struct ALEnvMixer_s {
     ALFilter_s14_2 filter;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 3376
     void *state;
-#endif
 #line 3377
     s16 pan;
     s16 volume;
@@ -4079,26 +3419,11 @@ struct ALEnvMixer_s {
     s32 delta;
     s32 segEnd;
     s32 first;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ctrlList;
-#else
-#line 3392
     void *ctrlList;
-#endif
-#line 3393
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ctrlTail;
-#else
 #line 3393
     void *ctrlTail;
-#endif
 #line 3394
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sources;
-#else
-#line 3394
-    ALFilter_s14_2 **sources;
-#endif
+    void *sources;
 #line 3395
     s32 motion;
 };
@@ -4106,22 +3431,12 @@ struct ALDelayAudioSetEffectParameter;
 struct EffectFilterState;
 struct ALRAWWaveInfo;
 struct ALRAWWaveInfo {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loop;
-#else
-#line 3401
-    ALRawLoop *loop;
-#endif
+    void *loop;
 #line 3402
 };
 struct ALWaveTable_s;
 struct ALWaveTable_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 3405
-    u8 *base;
-#endif
+    void *base;
 #line 3406
     s32 len;
     u8 type;
@@ -4136,27 +3451,12 @@ typedef struct Opaque_ALSeq_s Opaque_ALSeq;
 struct ALSeqPlayer88;
 struct ALSeqPlayer88 {
     char node[20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr drvr;
-#else
-#line 3419
     void *drvr;
-#endif
 #line 3420
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 3420
-    Opaque_ALSeq *target;
-#endif
+    void *target;
 #line 3421
     s32 curTime;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bank;
-#else
-#line 3422
     void *bank;
-#endif
 #line 3423
     s32 uspt;
     s32 nextDelta;
@@ -4168,68 +3468,23 @@ struct ALSeqPlayer88 {
     ALEvent nextEvent;
     ALEventQueue evtq;
     s32 frameTime;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr chanState;
-#else
-#line 3433
     void *chanState;
-#endif
-#line 3434
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vAllocHead;
-#else
 #line 3434
     void *vAllocHead;
-#endif
-#line 3435
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vAllocTail;
-#else
 #line 3435
     void *vAllocTail;
-#endif
-#line 3436
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vFreeList;
-#else
 #line 3436
     void *vFreeList;
-#endif
-#line 3437
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr initOsc;
-#else
 #line 3437
     void *initOsc;
-#endif
-#line 3438
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr updateOsc;
-#else
 #line 3438
     void *updateOsc;
-#endif
-#line 3439
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr stopOsc;
-#else
 #line 3439
     void *stopOsc;
-#endif
 #line 3440
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loopStart;
-#else
-#line 3440
-    ALSeqMarker *loopStart;
-#endif
+    void *loopStart;
 #line 3441
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loopEnd;
-#else
-#line 3441
-    ALSeqMarker *loopEnd;
-#endif
+    void *loopEnd;
 #line 3442
     s32 loopCount;
 };
@@ -4237,12 +3492,7 @@ struct ALSeq_s;
 struct ALSoundStatehandleEvent;
 struct ALSoundStatehandleEvent {
     ALVoice_s voice;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sound;
-#else
-#line 3448
-    struct ALSound *sound;
-#endif
+    void *sound;
 #line 3449
     s16 priority;
     f32 pitch;
@@ -4256,26 +3506,26 @@ union ALSndpEventhandleEvent {
     ALEvent msg;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(ALSoundStatehandleEvent *) state; /* a guest word on 64 bit: the event is queued in guest memory */
+        ALSoundStatehandleEvent * state; /* a guest word on 64 bit: the event is queued in guest memory */
     } common;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(ALSoundStatehandleEvent *) state;
+        ALSoundStatehandleEvent * state;
         s16 vol;
     } vol;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(ALSoundStatehandleEvent *) state;
+        ALSoundStatehandleEvent * state;
         f32 pitch;
     } pitch;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(ALSoundStatehandleEvent *) state;
+        ALSoundStatehandleEvent * state;
         u8 pan;
     } pan;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(ALSoundStatehandleEvent *) state;
+        ALSoundStatehandleEvent * state;
         u8 mix;
     } fx;
 };
@@ -4284,24 +3534,14 @@ struct NavigationBrainView;
 struct NavigationPlayerStateView;
 struct NavigationPlayerStateView {
     char pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr brain;
-#else
-#line 3489
-    struct NavigationBrainView *brain;
-#endif
+    void *brain;
 #line 3490
 };
 struct TargetFollowingActorView;
 struct NavigationPlayerStateView;
 struct TargetFollowingActorView {
     char pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 3495
-    struct NavigationPlayerStateView *player;
-#endif
+    void *player;
 #line 3496
 };
 struct TrackerAimActorView;
@@ -4310,12 +3550,7 @@ struct TrackerAimActorView {
     char p0[8];
     CVector3 pos;
     s32 room;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 3503
-    s32 *definition;
-#endif
+    void *definition;
 #line 3504
     char p1C[80];
     f32 heading;
@@ -4324,12 +3559,7 @@ struct TrackerAimActorView {
     char pE6[26];
     s32 flags;
     char p104[212];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 3511
-    struct Runtime *player;
-#endif
+    void *player;
 #line 3512
     char p1DC[260];
     s32 targetFlags;
@@ -4338,12 +3568,7 @@ struct Runtime {
     char p0[1928];
     s32 weaponState;
     char p78C[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 3519
-    struct TrackerAimActorView *target;
-#endif
+    void *target;
 #line 3520
 };
 struct LevelActor;
@@ -4381,12 +3606,7 @@ struct Binding {
     int pad0;
     int type;
     char pad8[16];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr storage;
-#else
-#line 3556
-    void *(*storage)(void);
-#endif
+    void *storage;
 #line 3557
 };
 struct Bytes12;
@@ -4395,12 +3615,7 @@ struct Triple;
 struct ActorDamageHookView;
 struct ActorDamageHookView {
     char pad0[0x110];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 3564
-    VoidCallback callback;
-#endif
+    void *callback;
 #line 3565
 };
 typedef void ( *ContextCallback)(void *);
@@ -4452,168 +3667,25 @@ struct Source110 {
 struct Dest;
 struct Source110;
 struct StateEntry;
-struct Dest {
-    u32 flags;
-    s32 health; /* 0x04 */
-    s32 maxHealth; /* 0x08 */
-    s32 handle; /* 0x0C */
-    s8 level; /* 0x10 */
-    u8 pad11;
-    u8 state12, state13;
-    s8 state14[4];
-    f32 initialScale; /* +0x18 */
-    s32 reserved1C[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 3626
-    void *table; /* 0x2C */
-#endif
-#line 3627
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entry;
-#else
-#line 3627
-    StateEntry *entry;
-#endif
-#line 3628
-    s8 state;
-    s8 old_state;
-    s8 requestedState; /* 0x36 */
-    char pad37;
-    u32 old_entry_flags;
-    u32 entry_flags;
-    s32 stateTimer; /* 0x40 */
-    s32 reserved44;
-    CVector3 initialPosition; /* +0x48 */
-    CVector3 previousPosition; /* +0x54 */
-    f32 initialHeight; /* +0x60 */
-    f32 cueTimer; /* 0x64 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animation;
-#else
-#line 3640
-    void *animation; /* saved across the 0x170-byte clear; pointee unresolved */
-#endif
-#line 3641
-    s32 animationCount[3];
-    s32 reserved78[5];
-    f32 height8C;
-    f32 height90;
-    u8 state94, state95;
-    s16 state96;
-    u8 reserved98[4];
-    f32 height9C;
-    CVector3 positionA0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surfaceAC;
-#else
-#line 3650
-    void *surfaceAC;
-#endif
-#line 3651
-    CVector3 positionB0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surfaceBC;
-#else
-#line 3652
-    void *surfaceBC;
-#endif
-#line 3653
-    f32 scale;
-    f32 entry_scale;
-    s16 result;
-    s8 state_result;
-    u8 count;
-    s8 secondaryLevel; /* 0xCC */
-    u8 padCD[3];
-    s32 reservedD0, reservedWordBeforeTail;
-    u8 reservedD8[0x24];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sound;
-#else
-#line 3662
-    struct CLoopingSoundData_t *sound; /* 0xFC */
-#endif
-#line 3663
-    u8 pending; /* 0x100 */
-    u8 pad101;
-    s16 channel; /* 0x102 */
-    u8 pad104[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr enter;
-#else
-#line 3667
-    void *enter; /* 0x108 */
-#endif
-#line 3668
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr draw;
-#else
-#line 3668
-    void *draw; /* 0x10C */
-#endif
-#line 3669
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr hit;
-#else
-#line 3669
-    void *hit; /* 0x110 */
-#endif
-#line 3670
-    u8 pad114[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback11C;
-#else
-#line 3671
-    void *callback11C; /* address stored by Actor_InitSpawnedActor */
-#endif
-#line 3672
-    u8 reserved120[4];
-    s32 definitionHealth;
-    f32 charge; /* 0x128 */
-    f32 initialCharge;
-    s32 reserved130;
-    f32 restPitch; /* 0x134 */
-    s32 fireCounter, fireMode;
-    u8 pad140[4];
-    s32 fireEnabled, reserved148, reserved14C, reserved150;
-    u8 reserved154[0x1C];
-};
+
 typedef void *( *StateCallback)(struct Source110 *, struct Dest *);
 struct StateEntry {
     s32 id;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr enter;
-#else
-#line 3686
-    void (*enter)(struct Source110 *, struct Dest *);
-#endif
-#line 3687
-    char pad8[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 3688
-    StateCallback callback;
-#endif
-#line 3689
-    f32 scale;
-    s32 threshold;
-    u32 flags;
+    void *enter;
+    void *update;
+    void *collision;
+    void *callback;
+    _Alignas(uintptr_t) f32 scale;
+    _Alignas(uintptr_t) s32 threshold;
+    _Alignas(uintptr_t) u32 flags;
 };
 struct Digits;
 struct ActorStateTable {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 3695
     struct ActorStateTable *next;
-#endif
-#line 3696
-    u8 pad4[0x1C];
-    StateEntry entries[1];
+    uintptr_t reserved[7];
+    StateEntry entries[];
 };
+_Static_assert(sizeof(StateEntry) == 8 * sizeof(uintptr_t), "actor state record");
 struct EffectActorModel;
 struct EffectActorModel {
     u32 flags;
@@ -4632,32 +3704,17 @@ struct EffectActor {
         PackedMatrixWords matrices[2];
         struct {
             char pad[0x54];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr matrixArray;
-#else
-#line 3717
-            PackedMatrixWords *matrixArray;
-#endif
+            void *matrixArray;
 #line 3718
             char padB8[0x18];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr owner;
-#else
-#line 3719
             void *owner;
-#endif
 #line 3720
         } link;
     } u60;
     char padE0[0x20];
     u32 actorFlags;
     char pad104[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 3725
-    struct EffectActorModel *model;
-#endif
+    void *model;
 #line 3726
     char pad11C[0x38];
     f32 offsetBase;
@@ -4728,68 +3785,23 @@ struct EffectEntry {
     u8 playerMask;
     char pad13;
     s32 rangeModeFlag;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 3795
-    struct EffectModel *model;
-#endif
+    void *model;
 #line 3796
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr offset;
-#else
-#line 3796
-    CharacterScreenCell *offset;
-#endif
+    void *offset;
 #line 3797
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr packedRangesB;
-#else
-#line 3797
-    CharacterScreenCell *packedRangesB;
-#endif
+    void *packedRangesB;
 #line 3798
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr packedRangesA;
-#else
-#line 3798
-    CharacterScreenCell *packedRangesA;
-#endif
+    void *packedRangesA;
 #line 3799
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr direction;
-#else
-#line 3799
-    CharacterScreenCell *direction;
-#endif
+    void *direction;
 #line 3800
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr packedAngularRanges;
-#else
-#line 3800
-    CharacterScreenCell *packedAngularRanges;
-#endif
+    void *packedAngularRanges;
 #line 3801
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr motion;
-#else
-#line 3801
-    struct EffectMotion *motion;
-#endif
+    void *motion;
 #line 3802
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr color;
-#else
-#line 3802
-    struct CROMParticleColor_t *color;
-#endif
+    void *color;
 #line 3803
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr params;
-#else
-#line 3803
-    struct EffectParams *params;
-#endif
+    void *params;
 #line 3804
 };
 struct EffectBlock;
@@ -4816,42 +3828,17 @@ struct ParticleEffect {
     char pad60[0xB0];
     s32 reserved110;
     s32 reserved114;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entry;
-#else
-#line 3829
-    struct EffectEntry *entry;
-#endif
+    void *entry;
 #line 3830
     u32 textureAndLayer;
     char pad120[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ownerId;
-#else
-#line 3832
     void *ownerId;
-#endif
 #line 3833
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 3833
-    struct EffectActor *source;
-#endif
+    void *source;
 #line 3834
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 3834
-    struct EffectActor *owner;
-#endif
+    void *owner;
 #line 3835
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr refCount;
-#else
-#line 3835
-    s32 *refCount;
-#endif
+    void *refCount;
 #line 3836
     s32 followedActor;
     s32 lightHandle;
@@ -4877,28 +3864,13 @@ struct ParticleEffect {
     u8 releaseRequested;
     char pad1DA[6];
     f32 initialMotion;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
-#line 3860
-    IntrusiveList *list;
-#endif
+    void *list;
 #line 3861
     char pad1E8[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 3862
-    struct ParticleEffect *next;
-#endif
+    void *next;
 #line 3863
     s32 reserved1F0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr groupNext;
-#else
-#line 3864
-    struct ParticleEffect *groupNext;
-#endif
+    void *groupNext;
 #line 3865
 };
 struct EffectSystem;
@@ -4909,23 +3881,13 @@ struct EffectSystem {
     IntrusiveList groups;
     IntrusiveList lists[3];
     s32 resource;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr last;
-#else
-#line 3874
-    struct ParticleEffect *last;
-#endif
+    void *last;
 #line 3875
 };
 struct EffectActor;
 struct EffectTarget;
 struct EffectTarget {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 3879
-    struct EffectActor *actor;
-#endif
+    void *actor;
 #line 3880
     char pad4[4];
     CVector3 pos;
@@ -4943,24 +3905,14 @@ struct EffectEventsSpawnAttachedEffect {
     char pad1DC[0x2A0 - 0x1DC];
     CVector3 offset;
     char pad2AC[0x11E8 - 0x2AC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr child;
-#else
-#line 3896
-    struct EffectEventsSpawnAttachedEffect *child;
-#endif
+    void *child;
 #line 3897
 };
 struct Ent;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 3902
-    struct EntryOvlSceneDispatchAndRecycleQueuedTriggers *next;
-#endif
+    void *next;
 #line 3903
     s32 handle;
 };
@@ -4984,12 +3936,7 @@ struct GameLocalizationState {
 struct GlobalsMenuSetOptionsSceneSelection;
 struct GameplayCamera;
 struct GlobalsMenuSetOptionsSceneSelection {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr camera;
-#else
-#line 3925
-    struct GameplayCamera *camera; /* the camera particle matrices are built for once per frame */
-#endif
+    void *camera;
 #line 3926
     char pad4[0x88];
     float width;
@@ -5053,12 +4000,7 @@ struct LinkParticleApplyDirectionalAcceleration;
 struct ParamsParticleApplyDirectionalAcceleration;
 struct LinkParticleApplyDirectionalAcceleration {
     char pad[48];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr params;
-#else
-#line 3988
-    struct ParamsParticleApplyDirectionalAcceleration *params;
-#endif
+    void *params;
 #line 3989
 };
 struct ListScreenItem;
@@ -5080,104 +4022,39 @@ struct ListScreenScreen {
     char pad4[0x8 - 0x4];
     ListScreenModel models[5];
     s32 list;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 4009
-    ListScreenItem *left;
-#endif
+    void *left;
 #line 4010
     s32 leftCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 4011
-    ListScreenItem *right;
-#endif
+    void *right;
 #line 4012
     s32 rightCount;
     s32 reservedWord;
     s32 countdown;
     s32 text3E4;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer;
-#else
-#line 4016
-    ListScreenItem *reservedPointer;
-#endif
+    void *reservedPointer;
 #line 4017
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 4017
-    ListScreenItem *label;
-#endif
+    void *label;
 #line 4018
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer1;
-#else
-#line 4018
-    ListScreenItem *reservedPointer1;
-#endif
+    void *reservedPointer1;
 #line 4019
     char text[0x434 - 0x3F4];
     s32 category;
     s32 selection;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 4022
-    ListScreenItem *item;
-#endif
+    void *item;
 #line 4023
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer2;
-#else
-#line 4023
-    ListScreenItem *reservedPointer2;
-#endif
+    void *reservedPointer2;
 #line 4024
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer3;
-#else
-#line 4024
-    ListScreenItem *reservedPointer3;
-#endif
+    void *reservedPointer3;
 #line 4025
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer4;
-#else
-#line 4025
-    ListScreenItem *reservedPointer4;
-#endif
+    void *reservedPointer4;
 #line 4026
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer5;
-#else
-#line 4026
-    ListScreenItem *reservedPointer5;
-#endif
+    void *reservedPointer5;
 #line 4027
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer6;
-#else
-#line 4027
-    ListScreenItem *reservedPointer6;
-#endif
+    void *reservedPointer6;
 #line 4028
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer7;
-#else
-#line 4028
-    ListScreenItem *reservedPointer7;
-#endif
+    void *reservedPointer7;
 #line 4029
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer8;
-#else
-#line 4029
-    ListScreenItem *reservedPointer8;
-#endif
+    void *reservedPointer8;
 #line 4030
     s32 reservedWord1;
     s32 reservedWord2;
@@ -5204,12 +4081,7 @@ struct Variable {
     float maximum;
     float step;
     int reserved14;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr accessor;
-#else
-#line 4055
-    void *(*accessor)();
-#endif
+    void *accessor;
 #line 4056
 };
 struct TypedMenuVariableView;
@@ -5227,23 +4099,13 @@ struct JumpRoutePlayerView;
 struct JumpRouteControllerView;
 struct JumpRoutePlayerView {
     u8 pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 4072
-    struct JumpRouteControllerView *controller;
-#endif
+    void *controller;
 #line 4073
 };
 union ModelPreviewScreen;
 typedef struct ModelPreviewRow { s32 model; s32 state; s32 fade; s32 holdTicks; s32 image; } ModelPreviewRow;
 union ModelPreviewScreen {
-#if __SIZEOF_POINTER__ > 4
-    struct { char pad0[0x1C]; s32 cursor; N64cGuestPtr window; N64cGuestPtr item24; char killsText[10], scoreText[10], ratioText[10], otherText[10]; char nameText[64]; s32 started, player, badge; ModelPreviewRow rows[10]; char padAfter[0x188 - 0x9C - 10 * sizeof(ModelPreviewRow)]; s32 selected; char resultText[0x1C0 - 0x18C]; s32 ready; char pad1C4[0x1C8 - 0x1C4]; };
-#else
-#line 4077
-    struct { char pad0[0x1C]; s32 cursor; void *window; MenuWidget *item24; char killsText[10], scoreText[10], ratioText[10], otherText[10]; char nameText[64]; s32 started, player, badge; ModelPreviewRow rows[10]; char padAfter[0x188 - 0x9C - 10 * sizeof(ModelPreviewRow)]; s32 selected; char resultText[0x1C0 - 0x18C]; s32 ready; char pad1C4[0x1C8 - 0x1C4]; };
-#endif
+    struct { char pad0[0x1C]; s32 cursor; void *window; void *item24; char killsText[10], scoreText[10], ratioText[10], otherText[10]; char nameText[64]; s32 started, player, badge; ModelPreviewRow rows[10]; char padAfter[0x188 - 0x9C - 10 * sizeof(ModelPreviewRow)]; s32 selected; char resultText[0x1C0 - 0x18C]; s32 ready; char pad1C4[0x1C8 - 0x1C4]; };
 #line 4078
     struct { char padC8[0xC8]; char modelWorkspace; };
 };
@@ -5264,18 +4126,13 @@ struct VoicePitchMotion {
 };
 struct CacheEvictionNode;
 struct CacheEvictionNode {
-    u32 start;
-    u32 end;
+    u8 *start;
+    u32 end; /* bytes from start */
     s32 reserved8;
     u32 flags;
     s32 stamp; /* 0x10: last-use tick */
-    char pad14[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 4103
-    struct CacheEvictionNode *next;
-#endif
+    void *owner, *older, *newer, *previous;
+    void *next;
 #line 4104
 };
 struct NodeList;
@@ -5297,12 +4154,7 @@ struct DirectionalAccelerationParticle {
     char pad[28];
     CVector3 velocity;
     char gap[0x118-40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr link;
-#else
-#line 4124
-    struct LinkParticleApplyDirectionalAcceleration *link;
-#endif
+    void *link;
 #line 4125
     char gap2[0x174-0x11c];
     CVector3 direction;
@@ -5317,41 +4169,16 @@ struct OptionsOpenItem {
 struct OptionsOpenItem;
 struct OptionsOpenScreen;
 struct OptionsOpenScreen {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr title;
-#else
-#line 4138
     void *title;
-#endif
-#line 4139
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
 #line 4139
     void *list;
-#endif
-#line 4140
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
 #line 4140
     void *window;
-#endif
-#line 4141
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr buttons[4];
-#else
 #line 4141
     void *buttons[4];
-#endif
 #line 4142
     char pad1C[0x20 - 0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cursor;
-#else
-#line 4143
-    struct OptionsOpenItem *cursor;
-#endif
+    void *cursor;
 #line 4144
     char pad24[0x28 - 0x24];
     s32 length;
@@ -5367,12 +4194,7 @@ struct AudioOwnerView {
     char sound[88];
     s16 samples[20];
     char pad2[0x2B98 - 0xDC - 40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr listener;
-#else
-#line 4158
     void *listener;
-#endif
 #line 4159
 };
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
@@ -5383,46 +4205,21 @@ struct PakNotesMenuItem;
 struct PakNotesMenu;
 struct PakNotesMenu {
     char pad0[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr items;
-#else
-#line 4168
-    PakNotesMenuItem *items;
-#endif
+    void *items;
 #line 4169
     char pad10[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 4170
-    PakMenuSlot *owner;
-#endif
+    void *owner;
 #line 4171
 };
 struct PakStatusPakSaveMenu;
 struct PakStatusPakSaveMenu {
     char pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 4175
-    char *text;
-#endif
+    void *text;
 #line 4176
     char pad18[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 4177
-    SharedPlayer *player;
-#endif
+    void *player;
 #line 4178
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slot;
-#else
-#line 4178
-    PakMenuSlot *slot;
-#endif
+    void *slot;
 #line 4179
 };
 struct VoiceVolumeParameters;
@@ -5444,34 +4241,19 @@ struct PatrolBot {
 struct PatrolPlayer;
 struct PatrolPlayer {
     u8 pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bot;
-#else
-#line 4199
-    PatrolBot *bot;
-#endif
+    void *bot;
 #line 4200
 };
 struct PatrolActor;
 struct PatrolActor {
     u8 pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 4204
-    PatrolPlayer *player;
-#endif
+    void *player;
 #line 4205
 };
 struct PatrolRouteSet;
 struct PatrolRouteSet {
     u8 pad0[0x7C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr routeCount;
-#else
-#line 4209
-    s32 *routeCount;
-#endif
+    void *routeCount;
 #line 4210
 };
 struct PickupGoalNodeList;
@@ -5500,28 +4282,13 @@ struct Plan {
     s32 p0;
     s32 aimTargetFlag;
     char p8[40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr probeParams;
-#else
-#line 4237
-    CompactOptionsPageView *probeParams;
-#endif
+    void *probeParams;
 #line 4238
     char p34[52];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr currentTarget;
-#else
-#line 4239
-    struct TrackerAimActorView *currentTarget;
-#endif
+    void *currentTarget;
 #line 4240
     char p6C[20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr approachTarget;
-#else
-#line 4241
-    struct TrackerAimActorView *approachTarget;
-#endif
+    void *approachTarget;
 #line 4242
     s32 collisionMask;
     s32 p88;
@@ -5536,43 +4303,23 @@ struct Player1680;
 struct Players;
 struct Players {
     char pad0[0x1454];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 4255
-    char *state;
-#endif
+    void *state;
 #line 4256
     char pad1458[0x16E8 - 0x1458];
 };
 struct PlayerList;
 struct Players;
 struct PlayerList {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle;
-#else
-#line 4261
-    void **handle;
-#endif
+    void *handle;
 #line 4262
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 4262
-    struct Players *players;
-#endif
+    void *players;
 #line 4263
     int count;
 };
 struct PlayerRankInner;
 struct PlayerRankInner {
     char pad[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 4268
-    char **text;
-#endif
+    void *text;
 #line 4269
 };
 struct PlayerFlashView;
@@ -5586,12 +4333,7 @@ struct PlayerFlashView;
 struct SoundPlayerSlot;
 struct SoundPlayerSlot {
     char pad0[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 4281
     void *owner;
-#endif
 #line 4282
     s16 state;
     char pad22[2];
@@ -5605,12 +4347,7 @@ struct SoundPlayerSlotPool;
 struct SoundPlayerSlot;
 struct SoundPlayerSlotPool {
     char pad0[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slots;
-#else
-#line 4294
-    struct SoundPlayerSlot *slots;
-#endif
+    void *slots;
 #line 4295
     s32 count;
 };
@@ -5631,59 +4368,33 @@ struct SlotCC {
     s32 mode;
     s32 value;
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 4314
-    struct AudioSoundPlayerOwnerView *owner;
-#endif
+    void *owner;
 #line 4315
     char pad3[0x18];
 };
 struct AudioSelectedHandleView;
 struct RecordD90;
 struct RecordD90 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 4320
-    struct AudioSelectedHandleView *header;
-#endif
+    void *header;
 #line 4321
     SlotCC slots[17];
 };
-struct ResourceRequest;
 struct ResourceHandleView;
 struct ResourceHandleView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle;
-#else
-#line 4326
-    s32 **handle;
-#endif
+    void *handle;
 #line 4327
     s32 reserved4;
     u32 flags;
 };
 struct ResultsHeadingName;
 struct ResultsHeadingName {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 4332
-    char *text;
-#endif
+    void *text;
 #line 4333
 };
 struct ResultsHeadingCharacter;
 struct ResultsHeadingName;
 struct ResultsHeadingCharacter {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr name;
-#else
-#line 4337
-    struct ResultsHeadingName *name;
-#endif
+    void *name;
 #line 4338
     char pad4[0x70 - 4];
 };
@@ -5695,12 +4406,7 @@ struct ResultsHeadingRecord {
 struct ResultsHeadingScreen;
 struct ResultsHeadingScreen {
     char pad0[0x970];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 4348
     void *window;
-#endif
 #line 4349
     char pad974[0x9A0 - 0x974];
     char heading[50];
@@ -5719,12 +4425,7 @@ struct JumpRoutePlayerView;
 struct JumpRouteActorView;
 struct JumpRouteActorView {
     u8 pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 4366
-    struct JumpRoutePlayerView *player;
-#endif
+    void *player;
 #line 4367
 };
 struct SceneState;
@@ -5826,12 +4527,7 @@ struct Shared_GlobalFlowState {
 };
 struct Shared_GlobalRuntimeState;
 struct Shared_GlobalRuntimeState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actorList;
-#else
-#line 4467
-    void * actorList;
-#endif
+    void *actorList;
 #line 4468
     char pad4[0x28 - 0x4];
     s32 messageContext; /* g_frontendScreenStatus, +0x28 */
@@ -5889,133 +4585,31 @@ struct Shared_PoseWorld {
     char pad121C[0xA4];
     f32 scale;
 };
-struct Shared_PoseActor;
+
 struct Shared_PoseContext;
-struct Shared_PoseActor {
-    char pad0[0x1];
-    s8 partBitIndex;
-    char pad2[0x6];
-    CVector3 pos;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 4531
-    StateFlags *surface;
-#endif
-#line 4532
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 4532
-    Shared_PoseModel *model;
-#endif
-#line 4533
-    char pad1C[0x54];
-    f32 verticalOffset;
-    Mtx mtx;
-    s32 handle;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr boneMatrixData;
-#else
-#line 4537
-    u8 *boneMatrixData;
-#endif
-#line 4538
-    char padBC[0xC];
-    s32 animationResourceId;
-    char padCC[0x1A];
-    s8 animationResourceUnits;
-    char padE7[0x19];
-    s32 flags;
-    Shared_AnimState animA;
-    Shared_AnimState animB;
-    char pad12C[0x4];
-    f32 blendFactor;
-    char pad134[0x7];
-    u8 effectReferenceCount;
-    char pad13C[0x4];
-    u8 sampledLighting[2][24];
-    Shared_PosePart part;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr world;
-#else
-#line 4553
-    Shared_PoseWorld *world;
-#endif
-#line 4554
-    char pad1DC[0xB4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 4555
-    void (*callback)(Mtx, struct Shared_PoseContext *);
-#endif
-#line 4556
-    char pad294[0x4C];
-    s32 attachmentEffectsFlag;
-};
 struct Shared_PoseContext {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr part;
-#else
-#line 4560
-    Shared_PosePartEntry *part;
-#endif
+    void *part;
 #line 4561
     s32 index;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 4562
-    Shared_PoseActor *actor;
-#endif
+    void *actor;
 #line 4563
-    s32 handle;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr mtx;
-#else
-#line 4564
-    Mtx *mtx;
-#endif
+    void *handle;
+    void *mtx;
 #line 4565
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr parts;
-#else
-#line 4565
-    Shared_PosePartTable *parts;
-#endif
-#line 4566
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr modelPack;
-#else
+    void *parts;
 #line 4566
     void *modelPack;
-#endif
 #line 4567
-    s32 model;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animA;
-#else
-#line 4568
-    Shared_AnimState *animA;
-#endif
+    void *model;
+    void *animA;
 #line 4569
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animB;
-#else
-#line 4569
-    Shared_AnimState *animB;
-#endif
+    void *animB;
 #line 4570
 };
 struct PolytrakScalarSampleMetadata;
 struct SlotDialog;
 struct SlotDialog {
-    s32 root;
-    s32 main;
-    s32 absent;
-    s32 unavailable;
-    s32 prompt;
+    void *root, *main, *absent, *unavailable, *prompt;
     s32 elapsed;
     s32 state;
     s32 ready;
@@ -6033,14 +4627,9 @@ struct StateMenuSetOptionsSceneSelection {
 };
 struct PlayerCountScreenState;
 struct PlayerCountScreenState {
-    s32 menu;
-    s32 button;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 4598
+    void *menu;
+    void *button;
     void *window;
-#endif
 #line 4599
     s32 delay;
     s32 target;
@@ -6052,12 +4641,7 @@ struct StyleNextState;
 struct StyleNextState {
     char a[20];
     s32 item;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 4609
-    Label *label;
-#endif
+    void *label;
 #line 4610
     char text[1];
 };
@@ -6068,20 +4652,10 @@ struct TargetSelectionObj {
     char pad14[0x100 - 0x14];
     s32 flags;
     char pad104[0x1D8 - 0x104];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 4619
-    struct TargetSelectionObj *owner;
-#endif
+    void *owner;
 #line 4620
     char pad1DC[0x5D8 - 0x1DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slot;
-#else
-#line 4621
-    Record *slot;
-#endif
+    void *slot;
 #line 4622
     char pad5DC[0x5E4 - 0x5DC];
     s32 active;
@@ -6092,12 +4666,7 @@ struct TextBoundsData;
 struct TextBoundsDescriptor;
 struct TextBoundsDescriptor {
     char pad0[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr listContextKey;
-#else
-#line 4631
-    s8 * listContextKey;
-#endif
+    void *listContextKey;
 #line 4632
 };
 struct TextBoundsFont;
@@ -6105,12 +4674,7 @@ struct TextBoundsRecord23;
 struct TextBoundsText;
 struct TextBoundsHandlers {
     char pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr draw;
-#else
-#line 4638
-    void (*draw)(TextBoundsText *, CItemInfo *, CItemInfo *, void *);
-#endif
+    void *draw;
 #line 4639
 };
 struct TextBoundsText {
@@ -6121,28 +4685,13 @@ struct TextBoundsText {
     s16 x; /* 0x0C */
     s16 y; /* 0x0E */
     s32 reserved10;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 4648
     void *text;
-#endif
 #line 4649
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handlers;
-#else
-#line 4649
-    struct TextBoundsHandlers *handlers;
-#endif
+    void *handlers;
 #line 4650
     s32 spacing;
     s32 reserved20;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 4652
-    struct TextBoundsDescriptor *descriptor; /* 0x24 */
-#endif
+    void *descriptor;
 #line 4653
 };
 struct ItemDef;
@@ -6185,12 +4734,7 @@ struct _Pft {
         long long ll;
         double ld;
     } v;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr s;
-#else
-#line 4694
-    unsigned char *s;
-#endif
+    void *s;
 #line 4695
     int n0;
     int nz0;
@@ -6200,12 +4744,7 @@ struct _Pft {
     int nz2;
     int prec;
     int width;
-#if __SIZEOF_POINTER__ > 4
     u32 nchar;
-#else
-#line 4703
-    size_t nchar;
-#endif
 #line 4704
     unsigned int flags;
     unsigned char qual;
@@ -6230,12 +4769,7 @@ struct LevelActor;
 struct SelectedLevelLabelItem;
 struct SelectedLevelLabelItem {
     u8 pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 4727
-    s32 **value;
-#endif
+    void *value;
 #line 4728
 };
 struct ToggleRowTextView;
@@ -6310,11 +4844,7 @@ typedef struct TablePakUpdateDialogList TablePakUpdateDialogList;
 struct CROMSwoosh_t;
 struct WidgetFrontendUpdateSliderGeometry;
 typedef struct WidgetFrontendUpdateSliderGeometry WidgetFrontendUpdateSliderGeometry;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RUNTIME_DECLARATIONS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RUNTIME_DECLARATIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

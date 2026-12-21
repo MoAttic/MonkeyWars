@@ -13,22 +13,12 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
-#if __SIZEOF_POINTER__ > 4
 extern s32 GetDirectoryEntry(void *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
-extern void *Cache_RequestResource(s32, u32, u32, u32, s32, s32, void *, void *, s32);
+extern void *Cache_RequestResource(s32, u32, u32, u32, s32, uintptr_t, void *, void *, s32);
 extern void *GetPackSection(void *, s32);
 extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
-#else
-#line 13
-extern void *GetPackSection(void *, s32);
-extern void *Cache_RequestResource(s32, u32, u32, u32, s32, s32, void *, void *, s32);
-extern int GetDirectoryEntry(void *, int, s32);
-extern int LocatePackSection(void *, int, s32, s32 *);
-extern void *Scene_GetActorDefinition(void *, int);
-extern void Gobjinst_LoadModel(void *, void *, int, s32);
-#endif
 typedef struct FrontendModelHeader {
     u8 prefix[28];
     u16 definitionIndex;
@@ -39,12 +29,7 @@ typedef struct FrontendModelHeader {
 void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
     ModelPreviewActor *previewState = &preview->sub190;
     Shared_World *scene = &g_world;
-#if __SIZEOF_POINTER__ > 4
-    struct SceneModelIdTable *list = GUEST_GET(scene->modelIds, struct SceneModelIdTable *);
-#else
-#line 27
-    struct SceneModelIdTable *list = scene->modelIds;
-#endif
+    struct SceneModelIdTable *list = ((struct SceneModelIdTable *)(scene->modelIds));
 #line 28
     s32 count = list->count;
     u16 *entries = list->entries;
@@ -61,19 +46,18 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
         Shared_World *world = &g_world;
 
         if (entries[i] == id) {
-#if __SIZEOF_POINTER__ > 4
             {
-                s32 modelOffset = GetDirectoryEntry(GUEST_GET(world->indexedDirectory, void *), world->indexedBank, i);
+                s32 modelOffset = GetDirectoryEntry(((void *)(world->indexedDirectory)), world->indexedBank, i);
                 indexResource = Cache_RequestResource(0, (u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
                 if (indexResource != 0) {
-                    s32 modelDataOffset = LocatePackSection(GUEST_GET(*(N64cGuestPtr *)indexResource, void *), modelOffset, 0, &modelSize);
+                    s32 modelDataOffset = LocatePackSection(((void *)(*(void **)indexResource)), modelOffset, 0, &modelSize);
                     modelResource = Cache_RequestResource(0, (u32)modelDataOffset, (u32)modelDataOffset, modelSize, 0, 0, 0, "anim object info", 1);
                     if (modelResource != 0) {
-                        definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->definitionIndex);
+                        definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->definitionIndex);
                         if (definition->character == expected && definition->kind == preview->actorKind) {
                             previewState->modelIndex = i;
                             previewState->type = id;
-                            Gobjinst_LoadModel(previewState, GUEST_GET(world->indexedDirectory, void *), world->indexedBank, extra);
+                            Gobjinst_LoadModel(previewState, ((void *)(world->indexedDirectory)), world->indexedBank, extra);
                             found = 1;
                         }
                         Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
@@ -81,26 +65,6 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
                     Cache_UnlockResource(0, (struct CacheResourceNode *)indexResource);
                 }
             }
-#else
-#line 43
-            modelName = GUEST_PTR(GetDirectoryEntry(world->indexedDirectory, GUEST_WORD(int, (void *)world->indexedBank), i), void *);
-            indexResource = Cache_RequestResource(0, (u32)modelName, (u32)modelName, 24, 0, 0, 0, "anim object index", 1);
-            if (indexResource != 0) {
-                modelData = GUEST_PTR(LocatePackSection(*indexResource, GUEST_WORD(int, modelName), 0, &modelSize), void *);
-                modelResource = Cache_RequestResource(0, (u32)modelData, (u32)modelData, modelSize, 0, 0, 0, "anim object info", 1);
-                if (modelResource != 0) {
-                    definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(*modelResource, 0))->definitionIndex);
-                    if (definition->character == expected && definition->kind == preview->actorKind) {
-                        previewState->modelIndex = i;
-                        previewState->type = id;
-                        Gobjinst_LoadModel(previewState, world->indexedDirectory, GUEST_WORD(int, (void *)world->indexedBank), extra);
-                        found = 1;
-                    }
-                    Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
-                }
-                Cache_UnlockResource(0, (struct CacheResourceNode *)indexResource);
-            }
-#endif
         }
     }
 }
@@ -189,7 +153,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
 #include "COMMON/WORLD.H"
 #include "RESMGR/X_PLUS.H"
 extern void *Scene_FindActorDefinition(void *, s32, s32);
-extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, s32, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(char *actor);
 /* Starts a menu model preview: loads the projection, spawns the model through Scene_FindActorDefinition, keeps a copy
  * of its record, places it scaled to the screen and runs its first update. Returns the copy, or 0 when no model. */
@@ -307,10 +271,6 @@ unsigned int func_8041CE38_de_padding_182E38[2] = {
     0x24423834, 0x08102BBC,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_PREVIEW_FRONTEND_DRAWMODELPREVIEW_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_PREVIEW_FRONTEND_DRAWMODELPREVIEW_C.H"
-#endif
 #endif
 /* end of guest layout checks */

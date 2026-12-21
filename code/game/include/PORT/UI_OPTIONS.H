@@ -253,11 +253,7 @@ void UI_Options_ReleaseQuickmatchResults(void);
 #define UI_Options_Gateway UI_ControlOptions_Gateway
 #endif
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("GUEST_CHECKS/INCLUDE_PORT_UI_OPTIONS_H.H")
-#include "GUEST_CHECKS/INCLUDE_PORT_UI_OPTIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

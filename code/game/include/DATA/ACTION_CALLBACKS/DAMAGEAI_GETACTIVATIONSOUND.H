@@ -1,4 +1,4 @@
 #ifndef DATA_ACTION_CALLBACKS_DAMAGEAI_GETACTIVATIONSOUND_H
 #define DATA_ACTION_CALLBACKS_DAMAGEAI_GETACTIVATIONSOUND_H
-extern char addrLow_DamageAI_GetActivationSound[];
+extern char DamageAI_GetActivationSound[];
 #endif

@@ -89,298 +89,103 @@ s32 ScenarioSetup_UpdateSetupTransition(void *root, s32 unusedEventId, s32 phase
     if (g_selectionMessageReply.ready == 1) {
         g_selectionMessageReply.ready = 0;
         if (g_selectionMessageReply.value != -1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30C, MenuWidget *)->alpha = 90;
-#else
-#line 91
-            g_setupScreen->widget30C->alpha = 90;
-#endif
+            ((MenuWidget *)(((SetupScreen *)(g_setupScreen))->widget30C))->alpha = 90;
 #line 92
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(g_selectionMessageReply.value);
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30C, MenuWidget *)->alpha = 0xFF;
-#else
-#line 96
-        g_setupScreen->widget30C->alpha = 0xFF;
-#endif
+        ((MenuWidget *)(((SetupScreen *)(g_setupScreen))->widget30C))->alpha = 0xFF;
 #line 97
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 9;
-#else
-#line 97
-        g_setupScreen->screenState = 9;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 98
-        if (g_setupScreen->selection == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, SlotSelectionWidget *), 1);
-#else
-#line 99
-            Widget_SetWidgetFlag08(g_setupScreen->widget30B, 1);
-#endif
+        ((SetupScreen *)(g_setupScreen))->screenState = 9;
+        if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+            Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30B)), 1);
 #line 100
-#if __SIZEOF_POINTER__ > 4
-            flagWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, void *);
-#else
-#line 100
-            flagWidget = g_setupScreen->widget35D;
-#endif
+            flagWidget = ((void *)(((SetupScreen *)(g_setupScreen))->widget35D));
 #line 101
         } else {
-#if __SIZEOF_POINTER__ > 4
-            flagWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30D, void *);
-#else
-#line 102
-            flagWidget = g_setupScreen->widget30D;
-#endif
+            flagWidget = ((void *)(((SetupScreen *)(g_setupScreen))->widget30D));
 #line 103
         }
         Widget_SetWidgetFlag08(flagWidget, 1);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->label, SlotSelectionWidget *), 1);
-#else
-#line 105
-        Widget_SetWidgetFlag08(g_setupScreen->label, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->label)), 1);
 #line 106
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget310, SlotSelectionWidget *), 1);
-#else
-#line 106
-        Widget_SetWidgetFlag08(g_setupScreen->widget310, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget310)), 1);
 #line 107
         goto block_7;
     }
 block_7:
-#if __SIZEOF_POINTER__ > 4
-    transitionStateOrAlpha = GUEST_GET(g_setupScreen, SetupScreen *)->screenState;
-#else
-#line 110
-    transitionStateOrAlpha = g_setupScreen->screenState;
-#endif
+    transitionStateOrAlpha = ((SetupScreen *)(g_setupScreen))->screenState;
     switch (transitionStateOrAlpha) {
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        openLeft = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->left, ListScreenItem *);
-#else
-#line 113
-        openLeft = g_setupScreen->left;
-#endif
+        openLeft = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->left));
 #line 114
-#if __SIZEOF_POINTER__ > 4
-        openLeft->x = (u16) (openLeft->x + (u16)GUEST_GET(g_setupScreen, SetupScreen *)->leftCount);
-#else
-#line 114
-        openLeft->x = (u16) (openLeft->x + (u16)g_setupScreen->leftCount);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        openRight = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->right, ListScreenItem *);
-#else
-#line 115
-        openRight = g_setupScreen->right;
-#endif
+        openLeft->x = (u16) (openLeft->x + (u16)((SetupScreen *)(g_setupScreen))->leftCount);
+        openRight = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->right));
 #line 116
-#if __SIZEOF_POINTER__ > 4
-        openRight->x = (u16) (openRight->x - (u16)GUEST_GET(g_setupScreen, SetupScreen *)->rightCount);
-#else
-#line 116
-        openRight->x = (u16) (openRight->x - (u16)g_setupScreen->rightCount);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        exitCountdown = GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown - 1;
-#else
-#line 117
-        exitCountdown = g_setupScreen->stateCountdown - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = exitCountdown;
-#else
-#line 118
-        g_setupScreen->stateCountdown = exitCountdown;
-#endif
+        openRight->x = (u16) (openRight->x - (u16)((SetupScreen *)(g_setupScreen))->rightCount);
+        exitCountdown = ((SetupScreen *)(g_setupScreen))->stateCountdown - 1;
+        ((SetupScreen *)(g_setupScreen))->stateCountdown = exitCountdown;
         if (exitCountdown <= 0) {
             SoundElement_PlayFlatSound(3705);
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget301, SlotSelectionWidget *), 1);
-#else
-#line 121
-            Widget_SetWidgetFlag08(g_setupScreen->widget301, 1);
-#endif
+            Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget301)), 1);
 #line 122
-#if __SIZEOF_POINTER__ > 4
-            SmpFlicker_StartFlicker(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4, void *), 4);
-#else
-#line 122
-            SmpFlicker_StartFlicker(g_setupScreen->text3E4, 4);
-#endif
+            SmpFlicker_StartFlicker(((void *)(((SetupScreen *)(g_setupScreen))->text3E4)), 4);
 #line 123
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 4;
-#else
-#line 123
-            g_setupScreen->screenState = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 124
-            g_setupScreen->stateCountdown = 4;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 4;
+            ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
         }
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        closeLeft = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->left, ListScreenItem *);
-#else
-#line 128
-        closeLeft = g_setupScreen->left;
-#endif
+        closeLeft = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->left));
 #line 129
-#if __SIZEOF_POINTER__ > 4
-        closeLeft->x = (u16) (closeLeft->x - (u16)GUEST_GET(g_setupScreen, SetupScreen *)->leftCount);
-#else
-#line 129
-        closeLeft->x = (u16) (closeLeft->x - (u16)g_setupScreen->leftCount);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        closeRight = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->right, ListScreenItem *);
-#else
-#line 130
-        closeRight = g_setupScreen->right;
-#endif
+        closeLeft->x = (u16) (closeLeft->x - (u16)((SetupScreen *)(g_setupScreen))->leftCount);
+        closeRight = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->right));
 #line 131
-#if __SIZEOF_POINTER__ > 4
-        closeRight->x = (u16) (closeRight->x + (u16)GUEST_GET(g_setupScreen, SetupScreen *)->rightCount);
-#else
-#line 131
-        closeRight->x = (u16) (closeRight->x + (u16)g_setupScreen->rightCount);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        entryCountdown = GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown - 1;
-#else
-#line 132
-        entryCountdown = g_setupScreen->stateCountdown - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = entryCountdown;
-#else
-#line 133
-        g_setupScreen->stateCountdown = entryCountdown;
-#endif
+        closeRight->x = (u16) (closeRight->x + (u16)((SetupScreen *)(g_setupScreen))->rightCount);
+        entryCountdown = ((SetupScreen *)(g_setupScreen))->stateCountdown - 1;
+        ((SetupScreen *)(g_setupScreen))->stateCountdown = entryCountdown;
         if (entryCountdown <= 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3;
-#else
-#line 135
-            g_setupScreen->screenState = 3;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 3;
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(8);
             return 0;
         }
         break;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->controllerActivated == 0) {
-#else
-#line 142
-        if (g_setupScreen->controllerActivated == 0) {
-#endif
+        if (((SetupScreen *)(g_setupScreen))->controllerActivated == 0) {
             Tsmos_ActivateControllerState();
             enabled = 0;
-#if __SIZEOF_POINTER__ > 4
-            visibilityWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget300, void *);
-#else
-#line 145
-            visibilityWidget = g_setupScreen->widget300;
-#endif
+            visibilityWidget = ((void *)(((SetupScreen *)(g_setupScreen))->widget300));
 #line 146
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->controllerActivated = 1;
-#else
-#line 146
-            g_setupScreen->controllerActivated = 1;
-#endif
+            ((SetupScreen *)(g_setupScreen))->controllerActivated = 1;
             Widget_SetWidgetFlag08(visibilityWidget, enabled);
         }
         break;
     case 4:
-#if __SIZEOF_POINTER__ > 4
-        countdown = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 151
-        countdown = g_setupScreen;
-#endif
+        countdown = ((SetupScreen *)(g_setupScreen));
         previousCountdown = countdown->countdown;
         clampedCountdown = previousCountdown - 1 < 0 ? 0 : previousCountdown - 1 > previousCountdown ? previousCountdown : previousCountdown - 1;
         countdown->countdown = clampedCountdown;
 
-#if __SIZEOF_POINTER__ > 4
-        if ((((ListScreenScreen *) GUEST_GET(g_setupScreen, SetupScreen *))->countdown <= 0) && (SmpFlicker_IsFlickerIdle(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4, struct FlickerActivityView *)) != 0)) {
-#else
-#line 156
-        if ((((ListScreenScreen *) g_setupScreen)->countdown <= 0) && (SmpFlicker_IsFlickerIdle(g_setupScreen->text3E4) != 0)) {
-#endif
+        if ((((ListScreenScreen *) ((SetupScreen *)(g_setupScreen)))->countdown <= 0) && (SmpFlicker_IsFlickerIdle(((struct FlickerActivityView *)(((SetupScreen *)(g_setupScreen))->text3E4))) != 0)) {
 #line 157
-#if __SIZEOF_POINTER__ > 4
-            SmpFlicker_RestoreFlickerValue(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4, struct FlickerRestoreView *));
-#else
-#line 157
-            SmpFlicker_RestoreFlickerValue(g_setupScreen->text3E4);
-#endif
+            SmpFlicker_RestoreFlickerValue(((struct FlickerRestoreView *)(((SetupScreen *)(g_setupScreen))->text3E4)));
 #line 158
             ScenarioSetup_SetCatalogueAlpha(10);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 9;
-#else
-#line 159
-            g_setupScreen->screenState = 9;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 9;
         }
         break;
     case 5:
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget300, SlotSelectionWidget *), 1);
-#else
-#line 163
-        Widget_SetWidgetFlag08(g_setupScreen->widget300, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget300)), 1);
 #line 164
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget301, SlotSelectionWidget *), 0);
-#else
-#line 164
-        Widget_SetWidgetFlag08(g_setupScreen->widget301, 0);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget301)), 0);
 #line 165
         ScenarioSetup_ResetSelectionIndicators();
         ScenarioSetup_SetCatalogueAlpha(0);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 2;
-#else
-#line 167
-        g_setupScreen->screenState = 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 168
-        g_setupScreen->stateCountdown = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, SlotSelectionWidget *), 0);
-#else
-#line 169
-        Widget_SetWidgetFlag08(g_setupScreen->widget35D, 0);
-#endif
+        ((SetupScreen *)(g_setupScreen))->screenState = 2;
+        ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget35D)), 0);
 #line 170
         SoundElement_PlayFlatSound(3704);
         break;
@@ -389,12 +194,7 @@ block_7:
         catalogueAlpha = transitionStateOrAlpha >> 1;
         ScenarioSetup_SetCatalogueAlpha(catalogueAlpha);
         if (catalogueAlpha < 10) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3;
-#else
-#line 177
-            g_setupScreen->screenState = 3;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 3;
             Random_SetMenuChoiceResult(11);
             return 0;
         }
@@ -404,27 +204,12 @@ block_7:
         catalogueAlpha = (catalogueAlpha + 1) * 2;
         if (catalogueAlpha >= 66) {
             catalogueAlpha = 65;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3;
-#else
-#line 187
-            g_setupScreen->screenState = 3;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 3;
         }
         ScenarioSetup_SetCatalogueAlpha(catalogueAlpha);
         enabled = 1;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 191
-        if (g_setupScreen->selection == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            visibilityWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, void *);
-#else
-#line 192
-            visibilityWidget = g_setupScreen->widget35D;
-#endif
+        if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+            visibilityWidget = ((void *)(((SetupScreen *)(g_setupScreen))->widget35D));
 #line 193
             Widget_SetWidgetFlag08(visibilityWidget, enabled);
         }
@@ -432,48 +217,18 @@ block_7:
     default:
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->screenState == 3) {
-#else
-#line 199
-    if (g_setupScreen->screenState == 3) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            updatedPulsePhase = GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase + phaseStep;
-#else
-#line 200
-            updatedPulsePhase = g_setupScreen->pulsePhase + phaseStep;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase = updatedPulsePhase;
-#else
-#line 201
-            g_setupScreen->pulsePhase = updatedPulsePhase;
-#endif
+    if (((SetupScreen *)(g_setupScreen))->screenState == 3) {
+            updatedPulsePhase = ((SetupScreen *)(g_setupScreen))->pulsePhase + phaseStep;
+            ((SetupScreen *)(g_setupScreen))->pulsePhase = updatedPulsePhase;
             if (g_selectionMessageReply.value == -1) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 203
-                if (g_setupScreen->selection == 0) {
-#endif
-                    pulseAlpha = (Math_Cosf((f32) updatedPulsePhase * 0.0033333334f) * 100.0f) + 150.0f;
-#if __SIZEOF_POINTER__ > 4
-                    pulseWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, ListScreenItem *);
-#else
-#line 205
-                    pulseWidget = g_setupScreen->widget35D;
-#endif
+                if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+                    pulseAlpha = (R_Cosf((f32) updatedPulsePhase * 0.0033333334f) * 100.0f) + 150.0f;
+                    pulseWidget = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->widget35D));
 #line 206
                     pulseWidget->alpha = (u8) (u32) pulseAlpha;
                 } else {
-                    pulseAlpha = (Math_Cosf((f32) updatedPulsePhase * 0.0033333334f) * 100.0f) + 150.0f;
-#if __SIZEOF_POINTER__ > 4
-                    pulseWidget = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->item, ListScreenItem *);
-#else
-#line 209
-                    pulseWidget = g_setupScreen->item;
-#endif
+                    pulseAlpha = (R_Cosf((f32) updatedPulsePhase * 0.0033333334f) * 100.0f) + 150.0f;
+                    pulseWidget = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->item));
 #line 210
                     pulseWidget->alpha = (u8) (u32) pulseAlpha;
                 }
@@ -505,234 +260,69 @@ s32 ScenarioSetup_UpdateSetupTransitionDe(void *root, s32 unused, s32 delta) {
     if (g_selectionMessageReply.ready == 1) {
         g_selectionMessageReply.ready = 0;
         if (g_selectionMessageReply.value != -1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->widget30C->alpha = 90;
-#else
-#line 240
-            g_setupScreen->widget30C->alpha = 90;
-#endif
+            ((SetupScreen *)(g_setupScreen))->widget30C->alpha = 90;
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(g_selectionMessageReply.value);
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->widget30C->alpha = 0xFF;
-#else
-#line 245
-        g_setupScreen->widget30C->alpha = 0xFF;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 9;
-#else
-#line 246
-        g_setupScreen->screenState = 9;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 247
-        if (g_setupScreen->selection == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, 1);
-#else
-#line 248
-            Widget_SetWidgetFlag08(g_setupScreen->widget30B, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            item = GUEST_GET(g_setupScreen, SetupScreen *)->widget35D;
-#else
-#line 249
-            item = g_setupScreen->widget35D;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        } else item = GUEST_GET(g_setupScreen, SetupScreen *)->widget30D;
-#else
-#line 250
-        } else item = g_setupScreen->widget30D;
-#endif
+        ((SetupScreen *)(g_setupScreen))->widget30C->alpha = 0xFF;
+        ((SetupScreen *)(g_setupScreen))->screenState = 9;
+        if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+            Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget30B, 1);
+            item = ((SetupScreen *)(g_setupScreen))->widget35D;
+        } else item = ((SetupScreen *)(g_setupScreen))->widget30D;
         Widget_SetWidgetFlag08(item, 1);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->label, 1);
-#else
-#line 252
-        Widget_SetWidgetFlag08(g_setupScreen->label, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget310, 1);
-#else
-#line 253
-        Widget_SetWidgetFlag08(g_setupScreen->widget310, 1);
-#endif
+        Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->label, 1);
+        Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget310, 1);
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_setupScreen, SetupScreen *)->screenState) {
-#else
-#line 255
-    switch (g_setupScreen->screenState) {
-#endif
+    switch (((SetupScreen *)(g_setupScreen))->screenState) {
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->left->x += (u16)GUEST_GET(g_setupScreen, SetupScreen *)->leftCount;
-#else
-#line 257
-        g_setupScreen->left->x += (u16)g_setupScreen->leftCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->right->x -= (u16)GUEST_GET(g_setupScreen, SetupScreen *)->rightCount;
-#else
-#line 258
-        g_setupScreen->right->x -= (u16)g_setupScreen->rightCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown <= 0) {
-#else
-#line 259
-        if (--g_setupScreen->stateCountdown <= 0) {
-#endif
+        ((SetupScreen *)(g_setupScreen))->left->x += (u16)((SetupScreen *)(g_setupScreen))->leftCount;
+        ((SetupScreen *)(g_setupScreen))->right->x -= (u16)((SetupScreen *)(g_setupScreen))->rightCount;
+        if (--((SetupScreen *)(g_setupScreen))->stateCountdown <= 0) {
             SoundElement_PlayFlatSound(3705);
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget301, 1);
-#else
-#line 261
-            Widget_SetWidgetFlag08(g_setupScreen->widget301, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmpFlicker_StartFlicker(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4, 4);
-#else
-#line 262
-            SmpFlicker_StartFlicker(g_setupScreen->text3E4, 4);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 4;
-#else
-#line 263
-            g_setupScreen->screenState = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 264
-            g_setupScreen->stateCountdown = 4;
-#endif
+            Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget301, 1);
+            SmpFlicker_StartFlicker(((SetupScreen *)(g_setupScreen))->text3E4, 4);
+            ((SetupScreen *)(g_setupScreen))->screenState = 4;
+            ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
         }
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->left->x -= (u16)GUEST_GET(g_setupScreen, SetupScreen *)->leftCount;
-#else
-#line 268
-        g_setupScreen->left->x -= (u16)g_setupScreen->leftCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->right->x += (u16)GUEST_GET(g_setupScreen, SetupScreen *)->rightCount;
-#else
-#line 269
-        g_setupScreen->right->x += (u16)g_setupScreen->rightCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown <= 0) {
-#else
-#line 270
-        if (--g_setupScreen->stateCountdown <= 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3;
-#else
-#line 271
-            g_setupScreen->screenState = 3;
-#endif
+        ((SetupScreen *)(g_setupScreen))->left->x -= (u16)((SetupScreen *)(g_setupScreen))->leftCount;
+        ((SetupScreen *)(g_setupScreen))->right->x += (u16)((SetupScreen *)(g_setupScreen))->rightCount;
+        if (--((SetupScreen *)(g_setupScreen))->stateCountdown <= 0) {
+            ((SetupScreen *)(g_setupScreen))->screenState = 3;
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(8);
             return 0;
         }
         break;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->controllerActivated == 0) {
-#else
-#line 278
-        if (g_setupScreen->controllerActivated == 0) {
-#endif
+        if (((SetupScreen *)(g_setupScreen))->controllerActivated == 0) {
             Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->controllerActivated = 1;
-#else
-#line 280
-            g_setupScreen->controllerActivated = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget300, 0);
-#else
-#line 281
-            Widget_SetWidgetFlag08(g_setupScreen->widget300, 0);
-#endif
+            ((SetupScreen *)(g_setupScreen))->controllerActivated = 1;
+            Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget300, 0);
         }
         break;
     case 4:
-#if __SIZEOF_POINTER__ > 4
-        countdown = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 285
-        countdown = g_setupScreen;
-#endif
+        countdown = ((SetupScreen *)(g_setupScreen));
         previous = countdown->stateCountdown;
         count = previous - 1 < 0 ? 0 : previous - 1 > previous ? previous : previous - 1;
         countdown->stateCountdown = count;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown <= 0 && SmpFlicker_IsFlickerIdle(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4)) {
-#else
-#line 289
-        if (g_setupScreen->stateCountdown <= 0 && SmpFlicker_IsFlickerIdle(g_setupScreen->text3E4)) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmpFlicker_RestoreFlickerValue(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4);
-#else
-#line 290
-            SmpFlicker_RestoreFlickerValue(g_setupScreen->text3E4);
-#endif
+        if (((SetupScreen *)(g_setupScreen))->stateCountdown <= 0 && SmpFlicker_IsFlickerIdle(((SetupScreen *)(g_setupScreen))->text3E4)) {
+            SmpFlicker_RestoreFlickerValue(((SetupScreen *)(g_setupScreen))->text3E4);
             ScenarioSetup_SetCatalogueAlpha(10);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 9;
-#else
-#line 292
-            g_setupScreen->screenState = 9;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 9;
         }
         break;
     case 5:
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget300, 1);
-#else
-#line 296
-        Widget_SetWidgetFlag08(g_setupScreen->widget300, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget301, 0);
-#else
-#line 297
-        Widget_SetWidgetFlag08(g_setupScreen->widget301, 0);
-#endif
+        Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget300, 1);
+        Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget301, 0);
         ScenarioSetup_ResetSelectionIndicators();
         ScenarioSetup_SetCatalogueAlpha(0);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 2;
-#else
-#line 300
-        g_setupScreen->screenState = 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 301
-        g_setupScreen->stateCountdown = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, 0);
-#else
-#line 302
-        Widget_SetWidgetFlag08(g_setupScreen->widget35D, 0);
-#endif
+        ((SetupScreen *)(g_setupScreen))->screenState = 2;
+        ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
+        Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget35D, 0);
         SoundElement_PlayFlatSound(3704);
         break;
     case 6: case 7: break;
@@ -741,12 +331,7 @@ s32 ScenarioSetup_UpdateSetupTransitionDe(void *root, s32 unused, s32 delta) {
         fade = level >> 1;
         ScenarioSetup_SetCatalogueAlpha(fade);
         if (fade < 10) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3;
-#else
-#line 311
-            g_setupScreen->screenState = 3;
-#endif
+            ((SetupScreen *)(g_setupScreen))->screenState = 3;
             Random_SetMenuChoiceResult(11);
             return 0;
         }
@@ -754,66 +339,21 @@ s32 ScenarioSetup_UpdateSetupTransitionDe(void *root, s32 unused, s32 delta) {
     case 9:
         fade = Node_FindWidgetByResourceId(root, 786)->alpha;
         fade = (fade + 1) * 2;
-#if __SIZEOF_POINTER__ > 4
-        if (fade > 65) { fade = 65; GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 3; }
-#else
-#line 319
-        if (fade > 65) { fade = 65; g_setupScreen->screenState = 3; }
-#endif
+        if (fade > 65) { fade = 65; ((SetupScreen *)(g_setupScreen))->screenState = 3; }
         ScenarioSetup_SetCatalogueAlpha(fade);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) Widget_SetWidgetFlag08(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, 1);
-#else
-#line 321
-        if (g_setupScreen->selection == 0) Widget_SetWidgetFlag08(g_setupScreen->widget35D, 1);
-#endif
+        if (((SetupScreen *)(g_setupScreen))->selection == 0) Widget_SetWidgetFlag08(((SetupScreen *)(g_setupScreen))->widget35D, 1);
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->screenState == 3) {
-#else
-#line 324
-    if (g_setupScreen->screenState == 3) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase += delta;
-#else
-#line 325
-        g_setupScreen->pulsePhase += delta;
-#endif
+    if (((SetupScreen *)(g_setupScreen))->screenState == 3) {
+        ((SetupScreen *)(g_setupScreen))->pulsePhase += delta;
         if (g_selectionMessageReply.value == -1) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 327
-            if (g_setupScreen->selection == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                alpha = Math_Cosf((f32)GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
-#else
-#line 328
-                alpha = Math_Cosf((f32)g_setupScreen->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                item = GUEST_GET(g_setupScreen, SetupScreen *)->widget35D;
-#else
-#line 329
-                item = g_setupScreen->widget35D;
-#endif
+            if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+                alpha = R_Cosf((f32)((SetupScreen *)(g_setupScreen))->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
+                item = ((SetupScreen *)(g_setupScreen))->widget35D;
                 item->alpha = (u32)alpha;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                alpha = Math_Cosf((f32)GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
-#else
-#line 332
-                alpha = Math_Cosf((f32)g_setupScreen->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                item = GUEST_GET(g_setupScreen, SetupScreen *)->item;
-#else
-#line 333
-                item = g_setupScreen->item;
-#endif
+                alpha = R_Cosf((f32)((SetupScreen *)(g_setupScreen))->pulsePhase * 0.0033333334f) * 100.0f + 150.0f;
+                item = ((SetupScreen *)(g_setupScreen))->item;
                 item->alpha = (u32)alpha;
             }
         }
@@ -930,22 +470,12 @@ void ScenarioSetup_SetCatalogueAlpha(s32 alpha) {
                 j = 0;
             scan:
                 if (table[i] == g_scenarioCatalogueWidgetPairs[j].key) {
-#if __SIZEOF_POINTER__ > 4
-                    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void *), (u16)g_scenarioCatalogueWidgetPairs[j].key);
-#else
-#line 450
-                    item = Node_FindWidgetByResourceId(g_setupScreen->window, (u16)g_scenarioCatalogueWidgetPairs[j].key);
-#endif
+                    item = Node_FindWidgetByResourceId(((void *)(((SetupScreen *)(g_setupScreen))->window)), (u16)g_scenarioCatalogueWidgetPairs[j].key);
 #line 451
                     Widget_SetWidgetFlag08(item, visible);
                     item->alpha = alpha;
                     if (g_scenarioCatalogueWidgetPairs[j].other != -1) {
-#if __SIZEOF_POINTER__ > 4
-                        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void *), (u16)g_scenarioCatalogueWidgetPairs[j].other);
-#else
-#line 454
-                        item = Node_FindWidgetByResourceId(g_setupScreen->window, (u16)g_scenarioCatalogueWidgetPairs[j].other);
-#endif
+                        item = Node_FindWidgetByResourceId(((void *)(((SetupScreen *)(g_setupScreen))->window)), (u16)g_scenarioCatalogueWidgetPairs[j].other);
 #line 455
                         Widget_SetWidgetFlag08(item, visible);
                         item->alpha = alpha;
@@ -964,12 +494,7 @@ void ScenarioSetup_SetCatalogueAlpha(s32 alpha) {
 void ScenarioSetup_RefreshSelectedArenaLabel(void) {
     s32 *table;
     char buffer[64];
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_setupScreen, SetupScreen *)->category) {
-#else
-#line 472
-    switch (g_setupScreen->category) {
-#endif
+    switch (((SetupScreen *)(g_setupScreen))->category) {
     case 3:
         table = g_cupCategoryZeroArenaControls;
         break;
@@ -985,56 +510,21 @@ void ScenarioSetup_RefreshSelectedArenaLabel(void) {
     default:
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->item, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void *), (u16)table[GUEST_GET(g_setupScreen, SetupScreen *)->selection]));
-#else
-#line 488
-    g_setupScreen->item = Node_FindWidgetByResourceId(g_setupScreen->window, (u16)table[g_setupScreen->selection]);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->item) = (Node_FindWidgetByResourceId(((void *)(((SetupScreen *)(g_setupScreen))->window)), (u16)table[((SetupScreen *)(g_setupScreen))->selection])));
 #line 489
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 489
-    if (g_setupScreen->selection == 0) {
-#endif
+    if (((SetupScreen *)(g_setupScreen))->selection == 0) {
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_setupScreen, SetupScreen *)->text, GUEST_GET(g_matchOptionLabelSlots[0], char *));
-#else
-#line 491
-        XPlus_CopyString(g_setupScreen->text, g_matchOptionLabelSlots[0]);
-#endif
+        XPlus_CopyString(((SetupScreen *)(g_setupScreen))->text, ((char *)(g_matchOptionLabelSlots[0])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_setupScreen, SetupScreen *)->text, GUEST_GET(g_scenarioSetupLocalizedTitles[g_languageIndex], char *));
-#else
-#line 493
-        XPlus_CopyString(g_setupScreen->text, g_scenarioSetupLocalizedTitles[g_languageIndex]);
-#endif
+        XPlus_CopyString(((SetupScreen *)(g_setupScreen))->text, ((char *)(g_scenarioSetupLocalizedTitles[g_languageIndex])));
 #endif
     } else {
         Scene_CopyLevelName(&g_world,
-#if __SIZEOF_POINTER__ > 4
-                      ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(GUEST_GET(g_setupScreen, SetupScreen *)->category), GUEST_GET(g_setupScreen, SetupScreen *)->selection),
-#else
-#line 497
-                      ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(g_setupScreen->category), g_setupScreen->selection),
-#endif
+                      ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(((SetupScreen *)(g_setupScreen))->category), ((SetupScreen *)(g_setupScreen))->selection),
                       buffer, 63);
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_setupScreen, SetupScreen *)->text, XPlus_UppercaseString(buffer));
-#else
-#line 499
-        XPlus_CopyString(g_setupScreen->text, XPlus_UppercaseString(buffer));
-#endif
+        XPlus_CopyString(((SetupScreen *)(g_setupScreen))->text, XPlus_UppercaseString(buffer));
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->label, struct Label *)->text, GUEST_GET(g_setupScreen, SetupScreen *)->text);
-#else
-#line 501
-    g_setupScreen->label->text = g_setupScreen->text;
-#endif
+    ((((struct Label *)(((SetupScreen *)(g_setupScreen))->label))->text) = (((SetupScreen *)(g_setupScreen))->text));
 #line 502
     Cinema_ReleaseSequenceContext();
 }
@@ -1044,91 +534,36 @@ void ScenarioSetup_StartSelectedScenario(void) {
     int list;
     int i;
 
-#if __SIZEOF_POINTER__ > 4
-    category = map_category(GUEST_GET(g_setupScreen, SetupScreen *)->category);
-#else
-#line 510
-    category = map_category(g_setupScreen->category);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    list = ScenarioSetup_ResolveArenaFromSelection(category, GUEST_GET(g_setupScreen, SetupScreen *)->selection);
-#else
-#line 511
-    list = ScenarioSetup_ResolveArenaFromSelection(category, g_setupScreen->selection);
-#endif
+    category = map_category(((SetupScreen *)(g_setupScreen))->category);
+    list = ScenarioSetup_ResolveArenaFromSelection(category, ((SetupScreen *)(g_setupScreen))->selection);
     for (i = 0; i < 40; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void *), (u16)g_scenarioCatalogueWidgetPairs[i].key), 0);
-#else
-#line 513
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_setupScreen->window, (u16)g_scenarioCatalogueWidgetPairs[i].key), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SetupScreen *)(g_setupScreen))->window)), (u16)g_scenarioCatalogueWidgetPairs[i].key), 0);
 #line 514
         if (g_scenarioCatalogueWidgetPairs[i].other != -1) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void *), (unsigned short)g_scenarioCatalogueWidgetPairs[i].other), 0);
-#else
-#line 515
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_setupScreen->window, (unsigned short)g_scenarioCatalogueWidgetPairs[i].other), 0);
-#endif
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SetupScreen *)(g_setupScreen))->window)), (unsigned short)g_scenarioCatalogueWidgetPairs[i].other), 0);
 #line 516
         }
     }
     Random_SetSelectedStage(category, list);
     Random_SetMenuChoiceResult(21);
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)GUEST_GET(g_setupScreen, SetupScreen *))->widgetC, SlotSelectionWidget *), 0);
-#else
-#line 520
-    Widget_SetWidgetFlag08(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)g_setupScreen)->widgetC, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)((SetupScreen *)(g_setupScreen)))->widgetC)), 0);
 #line 521
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)GUEST_GET(g_setupScreen, SetupScreen *))->widgetE, SlotSelectionWidget *), 0);
-#else
-#line 521
-    Widget_SetWidgetFlag08(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)g_setupScreen)->widgetE, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)((SetupScreen *)(g_setupScreen)))->widgetE)), 0);
 #line 522
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)GUEST_GET(g_setupScreen, SetupScreen *))->widgetD, SlotSelectionWidget *), 0);
-#else
-#line 522
-    Widget_SetWidgetFlag08(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)g_setupScreen)->widgetD, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)((SetupScreen *)(g_setupScreen)))->widgetD)), 0);
 #line 523
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->label, SlotSelectionWidget *), 0);
-#else
-#line 523
-    Widget_SetWidgetFlag08(g_setupScreen->label, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->label)), 0);
 #line 524
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)GUEST_GET(g_setupScreen, SetupScreen *))->widgetB, SlotSelectionWidget *), 0);
-#else
-#line 524
-    Widget_SetWidgetFlag08(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)g_setupScreen)->widgetB, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenScenarioSetupRefreshSelectedArenaLabel *)((SetupScreen *)(g_setupScreen)))->widgetB)), 0);
 #line 525
     ScenarioSetup_ClearFlagBits();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 526
-    if (g_setupScreen->selection == 0) {
-#endif
+    if (((SetupScreen *)(g_setupScreen))->selection == 0) {
         ScenarioSetup_SetCupCategory(category);
         ScenarioSetup_SetCupStageCount(0);
         ScenarioSetup_StartRandomCupStage();
     } else {
         ScenarioSetup_SetCupCategory(-1);
-#if __SIZEOF_POINTER__ > 4
-        ScenarioSetup_SetCupStageCount(GUEST_GET(g_setupScreen, SetupScreen *)->selection);
-#else
-#line 532
-        ScenarioSetup_SetCupStageCount(g_setupScreen->selection);
-#endif
+        ScenarioSetup_SetCupStageCount(((SetupScreen *)(g_setupScreen))->selection);
     }
 }
 
@@ -1285,56 +720,20 @@ void ScenarioSetup_SetCupStageCount(s32 value) {
 void ScenarioSetup_LoadSetupArenaLabel(void) {
     char buffer[64];
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->selection == 0) {
-#else
-#line 689
-    if (g_setupScreen->selection == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_setupScreen, SetupScreen *)->text,
-#else
-#line 690
-        XPlus_CopyString(g_setupScreen->text,
-#endif
+    if (((SetupScreen *)(g_setupScreen))->selection == 0) {
+        XPlus_CopyString(((SetupScreen *)(g_setupScreen))->text,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(g_matchOptionLabelSlots[g_gameSettings.language], char *)
+((char *)(g_matchOptionLabelSlots[g_gameSettings.language]))
 #else
-#line 692
-g_matchOptionLabelSlots[g_gameSettings.language]
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(g_matchOptionLabelSlots[0], char *)
-#else
-#line 694
-g_matchOptionLabelSlots[0]
-#endif
+((char *)(g_matchOptionLabelSlots[0]))
 #endif
 );
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Scene_CopyLevelName(&g_world, ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(GUEST_GET(g_setupScreen, SetupScreen *)->category), GUEST_GET(g_setupScreen, SetupScreen *)->selection),
+        Scene_CopyLevelName(&g_world, ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(((SetupScreen *)(g_setupScreen))->category), ((SetupScreen *)(g_setupScreen))->selection),
                       buffer, 63);
-#else
-#line 698
-        Scene_CopyLevelName(&g_world, ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(g_setupScreen->category), g_setupScreen->selection),
-                      buffer, 63);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_setupScreen, SetupScreen *)->text, XPlus_UppercaseString(buffer));
-#else
-#line 700
-        XPlus_CopyString(g_setupScreen->text, XPlus_UppercaseString(buffer));
-#endif
+        XPlus_CopyString(((SetupScreen *)(g_setupScreen))->text, XPlus_UppercaseString(buffer));
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->label, struct Label *)->text, GUEST_GET(g_setupScreen, SetupScreen *)->text);
-#else
-#line 702
-    g_setupScreen->label->text = g_setupScreen->text;
-#endif
+    ((((struct Label *)(((SetupScreen *)(g_setupScreen))->label))->text) = (((SetupScreen *)(g_setupScreen))->text));
 #line 703
 }
 
@@ -1348,20 +747,10 @@ void ScenarioSetup_HideArenaCatalogueWidgets(void) {
     s32 index;
     index = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void*), (u16)g_scenarioCatalogueWidgetPairs[index].key), 0);
-#else
-#line 715
-        Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId((void*)g_setupScreen->window, (u16)g_scenarioCatalogueWidgetPairs[index].key), 0);
-#endif
+        Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId(((void*)(((SetupScreen *)(g_setupScreen))->window)), (u16)g_scenarioCatalogueWidgetPairs[index].key), 0);
 #line 716
         if (g_scenarioCatalogueWidgetPairs[index].other != -1) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->window, void*), (u16)g_scenarioCatalogueWidgetPairs[index].other), 0);
-#else
-#line 717
-            Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId((void*)g_setupScreen->window, (u16)g_scenarioCatalogueWidgetPairs[index].other), 0);
-#endif
+            Widget_SetWidgetFlag08((void *)Node_FindWidgetByResourceId(((void*)(((SetupScreen *)(g_setupScreen))->window)), (u16)g_scenarioCatalogueWidgetPairs[index].other), 0);
 #line 718
         }
         index += 1;
@@ -1456,60 +845,27 @@ s32 ScenarioSetup_ReturnSetupEventZero(void) {
 
 void ScenarioSetup_ResetSelectionIndicators(void) {
     extern long long dbg_boot_missing(const char *symbol);
-#if __SIZEOF_POINTER__ > 4
-    if (!GUEST_GET(g_setupScreen, SetupScreen *)) {
-#else
-    if (!g_setupScreen) {
-#endif
+    if (!((SetupScreen *)(g_setupScreen))) {
         dbg_boot_missing("selection indicators require scenario setup");
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget308, MenuWidget *)->alpha = 0xFF;
-#else
-#line 810
-    g_setupScreen->widget308->alpha = 0xFF;
-#endif
+    ((MenuWidget *)(((SetupScreen *)(g_setupScreen))->widget308))->alpha = 0xFF;
 #line 811
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget2FE, MenuWidget *)->alpha = 0xFF;
-#else
-#line 811
-    g_setupScreen->widget2FE->alpha = 0xFF;
-#endif
+    ((MenuWidget *)(((SetupScreen *)(g_setupScreen))->widget2FE))->alpha = 0xFF;
 #line 812
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget2FE, SlotSelectionWidget *), 1);
-#else
-#line 812
-    Widget_SetWidgetFlag08(g_setupScreen->widget2FE, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget2FE)), 1);
 #line 813
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget308, SlotSelectionWidget *), 1);
-#else
-#line 813
-    Widget_SetWidgetFlag08(g_setupScreen->widget308, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget308)), 1);
 #line 814
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->reservedWord3 = 0;
-#else
-#line 814
-    g_setupScreen->reservedWord3 = 0;
-#endif
+    ((SetupScreen *)(g_setupScreen))->reservedWord3 = 0;
 }
 
 /* Screen 25 confirms the match over setup and takes no options shortcut. The cartridge only dims the OPTIONS cue under it
  * (alpha 90). The Enhanced edition hides the cue, so the prompt offers no input it does not take. */
 void ScenarioSetup_HideOptionsCue(void) {
     extern long long dbg_boot_missing(const char *symbol);
-#if __SIZEOF_POINTER__ > 4
-    SetupScreen *screen = GUEST_GET(g_setupScreen, SetupScreen *);
-    SlotSelectionWidget *cue = screen ? GUEST_GET(screen->widget30C, SlotSelectionWidget *) : 0;
-#else
-    SlotSelectionWidget *cue = g_setupScreen ? (SlotSelectionWidget *)g_setupScreen->widget30C : 0;
-#endif
+    SetupScreen *screen = ((SetupScreen *)(g_setupScreen));
+    SlotSelectionWidget *cue = screen ? ((SlotSelectionWidget *)(screen->widget30C)) : 0;
     if (!cue) {
         dbg_boot_missing("the options cue requires scenario setup");
         return;
@@ -1531,20 +887,10 @@ void ScenarioSetup_ClearFlagBits(void) {
 /* Closes the setup screen g_setupScreen: releases it through Cache_FreeMemory, runs Tsmos_ActivateControllerState and
    Menu_ReleaseOptionsScene, then clears the pointer. Returns zero. */
 s32 ScenarioSetup_CloseSetupScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_setupScreen, SetupScreen *));
-#else
-#line 831
-    Cache_FreeMemory(g_setupScreen);
-#endif
+    Cache_FreeMemory(((SetupScreen *)(g_setupScreen)));
     Tsmos_ActivateControllerState();
     Menu_ReleaseOptionsScene();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_setupScreen, 0);
-#else
-#line 834
-    g_setupScreen = 0;
-#endif
+    ((g_setupScreen) = (0));
     return 0;
 }
 
@@ -1557,12 +903,7 @@ s32 ScenarioSetup_ReturnSetupEventZeroAlt(void) {
 /** Begin setup confirmation when the pending state and input event permit it. */
 s32 ScenarioSetup_BeginSetupConfirmation(s32 a0, s32 a1, s32 a2, s32 a3)
 {
-#if __SIZEOF_POINTER__ > 4
-    s32 v = GUEST_GET(g_setupScreen, SetupScreen *)->screenState;
-#else
-#line 847
-    s32 v = g_setupScreen->screenState;
-#endif
+    s32 v = ((SetupScreen *)(g_setupScreen))->screenState;
 
     if (v != 3) {
         return 0;
@@ -1578,56 +919,21 @@ s32 ScenarioSetup_BeginSetupConfirmation(s32 a0, s32 a1, s32 a2, s32 a3)
     }
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 8;
-#else
-#line 863
-    g_setupScreen->screenState = 8;
-#endif
+    ((SetupScreen *)(g_setupScreen))->screenState = 8;
     ScenarioSetup_SetCatalogueAlpha(65);
 
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, SlotSelectionWidget *), 0);
-#else
-#line 866
-    Widget_SetWidgetFlag08(g_setupScreen->widget30B, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30B)), 0);
 #line 867
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30D, SlotSelectionWidget *), 0);
-#else
-#line 867
-    Widget_SetWidgetFlag08(g_setupScreen->widget30D, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30D)), 0);
 #line 868
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, SlotSelectionWidget *), 0);
-#else
-#line 868
-    Widget_SetWidgetFlag08(g_setupScreen->widget35D, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget35D)), 0);
 #line 869
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->label, SlotSelectionWidget *), 0);
-#else
-#line 869
-    Widget_SetWidgetFlag08(g_setupScreen->label, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->label)), 0);
 #line 870
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget310, SlotSelectionWidget *), 0);
-#else
-#line 870
-    Widget_SetWidgetFlag08(g_setupScreen->widget310, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget310)), 0);
 #line 871
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30C, MenuWidget *)->alpha = 90;
-#else
-#line 872
-    g_setupScreen->widget30C->alpha = 90;
-#endif
+    ((MenuWidget *)(((SetupScreen *)(g_setupScreen))->widget30C))->alpha = 90;
 #line 873
     SoundElement_PlayFlatSound(3708);
 
@@ -1635,12 +941,7 @@ s32 ScenarioSetup_BeginSetupConfirmation(s32 a0, s32 a1, s32 a2, s32 a3)
 }
 
 extern void Model_SetPreviewModel(void *, s32);
-#if __SIZEOF_POINTER__ > 4
-#define SCR4D4 GUEST_GET(g_setupScreen, struct ScreenScenarioSetupSelectPreviousCatalogueItem *)
-#else
-#line 879
-#define SCR4D4 ((struct ScreenScenarioSetupSelectPreviousCatalogueItem *)g_setupScreen)
-#endif
+#define SCR4D4 ((struct ScreenScenarioSetupSelectPreviousCatalogueItem *)(g_setupScreen))
 s32 ScenarioSetup_SelectPreviousCatalogueItem(void *unused0, void *unused1, void *unused2, s32 event) {
     s32 changed;
 
@@ -1671,44 +972,19 @@ s32 ScenarioSetup_SelectPreviousCatalogueItem(void *unused0, void *unused1, void
     ScenarioSetup_ResetSelectionIndicators();
     SCR4D4->word45C = 0;
     SCR4D4->word464 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(SCR4D4->item, struct MenuMarker *)->alpha = 65;
-#else
-#line 910
-    SCR4D4->item->alpha = 65;
-#endif
+    ((struct MenuMarker *)(SCR4D4->item))->alpha = 65;
 #line 911
     ScenarioSetup_RefreshSelectedArenaLabel();
     if (SCR4D4->selection != 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(SCR4D4->left, SlotSelectionWidget *), 1);
-#else
-#line 915
-    Widget_SetWidgetFlag08(SCR4D4->left, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(SCR4D4->left)), 1);
 #line 916
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(SCR4D4->marker, SlotSelectionWidget *), 1);
-#else
-#line 916
-    Widget_SetWidgetFlag08(SCR4D4->marker, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(SCR4D4->marker)), 1);
 #line 917
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(SCR4D4->marker, struct MenuMarker *)->x = SCR4D4->category * 34 + 124;
-#else
-#line 917
-    SCR4D4->marker->x = SCR4D4->category * 34 + 124;
-#endif
+    ((struct MenuMarker *)(SCR4D4->marker))->x = SCR4D4->category * 34 + 124;
 #line 918
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(SCR4D4->right, SlotSelectionWidget *), 0);
-#else
-#line 918
-    Widget_SetWidgetFlag08(SCR4D4->right, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(SCR4D4->right)), 0);
 #line 919
     Model_SetPreviewModel(SCR4D4->view, SCR4D4->category + 3750);
     return 0;
@@ -1728,18 +1004,8 @@ s32 ScenarioSetup_SelectNextSetupItem(void *unused0, void *unused1, void *unused
         return 0;
     }
     changed = 0;
-#if __SIZEOF_POINTER__ > 4
-    count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(GUEST_GET(g_setupScreen, SetupScreen *)->category));
-#else
-#line 937
-    count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(g_setupScreen->category));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    screen = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 938
-    screen = g_setupScreen;
-#endif
+    count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(((SetupScreen *)(g_setupScreen))->category));
+    screen = ((SetupScreen *)(g_setupScreen));
     if (screen->category != 0) {
         next = screen->selection + 1;
         if (next < count) {
@@ -1752,12 +1018,7 @@ s32 ScenarioSetup_SelectNextSetupItem(void *unused0, void *unused1, void *unused
             limit = 10;
         } else {
             limit = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(0));
-#if __SIZEOF_POINTER__ > 4
-            screen = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 951
-            screen = g_setupScreen;
-#endif
+            screen = ((SetupScreen *)(g_setupScreen));
             next = screen->selection + 1;
             if (next == limit) {
                 goto moved;
@@ -1775,56 +1036,21 @@ moved:
     }
     SoundElement_PlayFlatSound(3709);
     ScenarioSetup_ResetSelectionIndicators();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase = 0;
-#else
-#line 969
-    g_setupScreen->pulsePhase = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->reservedWord1 = 0;
-#else
-#line 970
-    g_setupScreen->reservedWord1 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->item, struct MenuMarker *)->alpha = 65;
-#else
-#line 971
-    g_setupScreen->item->alpha = 65;
-#endif
+    ((SetupScreen *)(g_setupScreen))->pulsePhase = 0;
+    ((SetupScreen *)(g_setupScreen))->reservedWord1 = 0;
+    ((struct MenuMarker *)(((SetupScreen *)(g_setupScreen))->item))->alpha = 65;
 #line 972
     ScenarioSetup_RefreshSelectedArenaLabel();
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, SlotSelectionWidget *), 0);
-#else
-#line 973
-    Widget_SetWidgetFlag08(g_setupScreen->widget30B, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30B)), 0);
 #line 974
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30D, SlotSelectionWidget *), 1);
-#else
-#line 974
-    Widget_SetWidgetFlag08(g_setupScreen->widget30D, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30D)), 1);
 #line 975
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, SlotSelectionWidget *), 0);
-#else
-#line 975
-    Widget_SetWidgetFlag08(g_setupScreen->widget35D, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget35D)), 0);
 #line 976
     return 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
-#define SCR78C GUEST_GET(g_setupScreen, struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)
-#else
-#line 979
-#define SCR78C ((struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)g_setupScreen)
-#endif
+#define SCR78C ((struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)(g_setupScreen))
 s32 ScenarioSetup_SelectPreviousCatalogueCategory(void *unused0, void *unused1, void *unused2, s32 event) {
     s32 changed;
     s32 count;
@@ -1852,12 +1078,7 @@ s32 ScenarioSetup_SelectPreviousCatalogueCategory(void *unused0, void *unused1, 
     ScenarioSetup_ResetSelectionIndicators();
     SCR78C->word45C = 0;
     SCR78C->word464 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(SCR78C->item, struct MenuMarker *)->alpha = 65;
-#else
-#line 1007
-    SCR78C->item->alpha = 65;
-#endif
+    ((struct MenuMarker *)(SCR78C->item))->alpha = 65;
 #line 1008
     count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(SCR78C->category));
     if (SCR78C->selection >= count) {
@@ -1866,31 +1087,16 @@ s32 ScenarioSetup_SelectPreviousCatalogueCategory(void *unused0, void *unused1, 
     ScenarioSetup_RefreshSelectedArenaLabel();
     if (SCR78C->selection == 0) {
         Model_SetPreviewModel(SCR78C->view, SCR78C->category + 3750);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(SCR78C->marker, SlotSelectionWidget *), 1);
-#else
-#line 1015
-        Widget_SetWidgetFlag08(SCR78C->marker, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(SCR78C->marker)), 1);
 #line 1016
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(SCR78C->marker, struct MenuMarker *)->x = SCR78C->category * 34 + 124;
-#else
-#line 1016
-        SCR78C->marker->x = SCR78C->category * 34 + 124;
-#endif
+        ((struct MenuMarker *)(SCR78C->marker))->x = SCR78C->category * 34 + 124;
 #line 1017
     }
     return 0;
 }
 #undef SCR78C
 
-#if __SIZEOF_POINTER__ > 4
-#define SCR904 GUEST_GET(g_setupScreen, struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)
-#else
-#line 1031
-#define SCR904 ((struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)g_setupScreen)
-#endif
+#define SCR904 ((struct ScreenScenarioSetupSelectPreviousCatalogueCategory *)(g_setupScreen))
 s32 ScenarioSetup_SelectNextCatalogueCategory(void *unused0, void *unused1, void *unused2, s32 event) {
     s32 changed;
     s32 count;
@@ -1921,12 +1127,7 @@ s32 ScenarioSetup_SelectNextCatalogueCategory(void *unused0, void *unused1, void
     ScenarioSetup_ResetSelectionIndicators();
     SCR904->word45C = 0;
     SCR904->word464 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(SCR904->item, struct MenuMarker *)->alpha = 65;
-#else
-#line 1053
-    SCR904->item->alpha = 65;
-#endif
+    ((struct MenuMarker *)(SCR904->item))->alpha = 65;
 #line 1054
     count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(SCR904->category));
     if (SCR904->selection >= count) {
@@ -1935,19 +1136,9 @@ s32 ScenarioSetup_SelectNextCatalogueCategory(void *unused0, void *unused1, void
     ScenarioSetup_RefreshSelectedArenaLabel();
     if (SCR904->selection == 0) {
         Model_SetPreviewModel(SCR904->view, SCR904->category + 3750);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(SCR904->marker, SlotSelectionWidget *), 1);
-#else
-#line 1061
-        Widget_SetWidgetFlag08(SCR904->marker, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(SCR904->marker)), 1);
 #line 1062
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(SCR904->marker, struct MenuMarker *)->x = SCR904->category * 34 + 124;
-#else
-#line 1062
-        SCR904->marker->x = SCR904->category * 34 + 124;
-#endif
+        ((struct MenuMarker *)(SCR904->marker))->x = SCR904->category * 34 + 124;
 #line 1063
     }
     return 0;
@@ -1956,24 +1147,9 @@ s32 ScenarioSetup_SelectNextCatalogueCategory(void *unused0, void *unused1, void
 
 s32 ScenarioSetup_EndSetupInput(void) {
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->screenState == 3) {
-#else
-#line 1070
-    if (g_setupScreen->screenState == 3) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 5;
-#else
-#line 1071
-        g_setupScreen->screenState = 5;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 1072
-        g_setupScreen->stateCountdown = 4;
-#endif
+    if (((SetupScreen *)(g_setupScreen))->screenState == 3) {
+        ((SetupScreen *)(g_setupScreen))->screenState = 5;
+        ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
         return 0;
     }
     return 0;
@@ -1981,12 +1157,7 @@ s32 ScenarioSetup_EndSetupInput(void) {
 
 /* Calls ScenarioSetup_StartSelectedScenario while the setup screen g_setupScreen is in mode 3, and returns zero. */
 s32 ScenarioSetup_RefreshSetupScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_setupScreen, SetupScreen *)->screenState == 3) {
-#else
-#line 1080
-    if (g_setupScreen->screenState == 3) {
-#endif
+    if (((SetupScreen *)(g_setupScreen))->screenState == 3) {
         ScenarioSetup_StartSelectedScenario();
         return 0;
     }
@@ -2003,46 +1174,31 @@ s32 ScenarioSetup_DispatchCatalogueEvent(void *widget, s32 eventId, s32 eventDat
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_scenarioCatalogueEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 1097
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 1098
         do {
             if (row->event == eventId) {
                 actor = widget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 1103
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 1104
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 1107
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 1108
     }
     return 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchResultBadgeScreen;
-#else
-#line 1501
-extern MatchScoreScreenView *g_matchResultBadgeScreen;
-#endif
-extern s8 g_profileSlotIndices[], g_profileSlotEnabledFlags[];
+extern void *g_matchResultBadgeScreen;
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
 extern void Frontend_InitMenuImage(s32 *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(s32 *);
 extern void Frontend_AccumulatePlayerStatistics(void);
@@ -2063,95 +1219,40 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
     Shared_PlayerSettingsRecord *config;
     s32 i, offset;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_matchResultBadgeScreen, (void *)Cache_AllocateMemory(816));
-#else
-#line 1523
-    g_matchResultBadgeScreen = (void *)Cache_AllocateMemory(816);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, root);
-#else
-#line 1135
-    g_matchResultBadgeScreen->window = root;
-#endif
+    ((g_matchResultBadgeScreen) = ((void *)Cache_AllocateMemory(816)));
+    ((((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window) = (root));
 #line 1136
     Widget_SetWidgetFlag08(root, 0);
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->transition, 103, 0, 0, 0);
-#else
-#line 1137
-    Frontend_InitMenuImage(g_matchResultBadgeScreen->transition, 103, 0, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->transition);
-#else
-#line 1138
-    Frontend_StartMenuImageTransition(g_matchResultBadgeScreen->transition);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->active = 1;
-#else
-#line 1139
-    g_matchResultBadgeScreen->active = 1;
-#endif
+    Frontend_InitMenuImage(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->transition, 103, 0, 0, 0);
+    Frontend_StartMenuImageTransition(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->transition);
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->active = 1;
     Node_FindWidgetByResourceId(root, 564 + RESULTS_MENU_SHIFT)->alpha = 110;
     Node_FindWidgetByResourceId(root, 569 + RESULTS_MENU_SHIFT)->alpha = 20;
     Node_FindWidgetByResourceId(root, 566 + RESULTS_MENU_SHIFT)->alpha = 20;
     Frontend_AccumulatePlayerStatistics();
-#if __SIZEOF_POINTER__ > 4
-    screen = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *);
-#else
-#line 1144
-    screen = g_matchResultBadgeScreen;
-#endif
+    screen = ((MatchScoreScreenView *)(g_matchResultBadgeScreen));
     for (i = 0; i < 8; i++) {
         screen->icons[i][0] = -1;
         screen->icons[i][1] = -1;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->selection = -1;
-#else
-#line 1149
-    g_matchResultBadgeScreen->selection = -1;
-#endif
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->selection = -1;
     ScenarioSetup_SortResultsPlayers();
     game = &g_gameSettings;
     switch (game->controllerMode) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        Match_UpdateMatchCounters(GUEST_WORD(int, GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->data, void *)), g_selectedLevelId);
-#else
-#line 1154
-        Match_UpdateMatchCounters(GUEST_WORD(int, g_matchResultBadgeScreen->data), g_selectedLevelId);
-#endif
+        Match_UpdateMatchCounters(((int)(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->data)))), g_selectedLevelId);
         Frontend_AwardResultAchievements();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->mode = 0;
-#else
-#line 1156
-        g_matchResultBadgeScreen->mode = 0;
-#endif
+        ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->mode = 0;
         break;
     case 2:
         if (game->humanWon == 1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->mode = 0;
-#else
-#line 1160
-            g_matchResultBadgeScreen->mode = 0;
-#endif
+            ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->mode = 0;
             Frontend_AwardResultMilestones();
             config = game->playerSettings;
             for (i = 0; i < 4; i++) {
                 if (config[i].enabled == 1 && config[i].locked == 0) Achieve_MarkLevelPlayed(i);
             }
-#if __SIZEOF_POINTER__ > 4
-        } else GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->mode = 1;
-#else
-#line 1166
-        } else g_matchResultBadgeScreen->mode = 1;
-#endif
+        } else ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->mode = 1;
         break;
     }
     slot = &g_gameSettings;
@@ -2160,12 +1261,7 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
         ScenarioSetup_FillResultRows();
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        screen = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *);
-#else
-#line 1175
-        screen = g_matchResultBadgeScreen;
-#endif
+        screen = ((MatchScoreScreenView *)(g_matchResultBadgeScreen));
         if (screen->mode == 1) {
             screen->first = 0;
             screen->count = 0;
@@ -2173,12 +1269,7 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
             item = Node_FindWidgetByResourceId(root, 614 + RESULTS_MENU_SHIFT);
             Widget_SetWidgetFlag08(item, 1);
             item->alpha = 115;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, resultsUnavailable(slot));
-#else
-#line 1183
-            item->text = resultsUnavailable(slot);
-#endif
+            ((item->text) = (resultsUnavailable(slot)));
 #line 1184
             Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(root, RESULTS_RIGHT_ITEM), 0);
         } else if (screen->selection != -1) {
@@ -2215,93 +1306,33 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
     if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(root, 568 + RESULTS_MENU_SHIFT)) == 0 && ScenarioSetup_IsCupSelected() == 1 && ScenarioSetup_ReturnResultsGateTrue() == 0) {
         Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, 568 + RESULTS_MENU_SHIFT), 1);
     }
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), RESULTS_HEADING1);
-#else
-#line 1213
-    item = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, RESULTS_HEADING1);
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), RESULTS_HEADING1);
 #line 1214
-#if __SIZEOF_POINTER__ > 4
-    if (g_currentResultMode.kind == 0) GUEST_SET(item->text, resultsFirstHeading());
-#else
-#line 1214
-    if (g_currentResultMode.kind == 0) item->text = resultsFirstHeading();
-#endif
+    if (g_currentResultMode.kind == 0) ((item->text) = (resultsFirstHeading()));
 #line 1215
-#if __SIZEOF_POINTER__ > 4
-    else GUEST_SET(item->text, resultsSecondHeading());
-#else
-#line 1215
-    else item->text = resultsSecondHeading();
-#endif
+    else ((item->text) = (resultsSecondHeading()));
 #line 1216
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), RESULTS_HEADING2);
-#else
-#line 1216
-    item = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, RESULTS_HEADING2);
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), RESULTS_HEADING2);
 #line 1217
     switch (g_currentResultMode.kind) {
-#if __SIZEOF_POINTER__ > 4
-    case 3: GUEST_SET(item->text, resultsFirstHeading()); break;
-#else
-#line 1218
-    case 3: item->text = resultsFirstHeading(); break;
-#endif
+    case 3: ((item->text) = (resultsFirstHeading())); break;
 #line 1219
-#if __SIZEOF_POINTER__ > 4
-    case 0: GUEST_SET(item->text, resultsFourthHeading()); break;
-#else
-#line 1219
-    case 0: item->text = resultsFourthHeading(); break;
-#endif
+    case 0: ((item->text) = (resultsFourthHeading())); break;
 #line 1220
     case 1:
-#if __SIZEOF_POINTER__ > 4
-    default: GUEST_SET(item->text, resultsThirdHeading()); break;
-#else
-#line 1221
-    default: item->text = resultsThirdHeading(); break;
-#endif
+    default: ((item->text) = (resultsThirdHeading())); break;
 #line 1222
     }
     item = Node_FindWidgetByResourceId(root, 565 + RESULTS_MENU_SHIFT);
     Scene_CopyLevelName(&g_world, g_selectedLevelId, buffer, 63);
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyString(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->name, XPlus_UppercaseString(buffer));
-#else
-#line 1225
-    XPlus_CopyString(g_matchResultBadgeScreen->name, XPlus_UppercaseString(buffer));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(item->text, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->name);
-#else
-#line 1226
-    item->text = g_matchResultBadgeScreen->name;
-#endif
+    XPlus_CopyString(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->name, XPlus_UppercaseString(buffer));
+    ((item->text) = (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->name));
 #line 1227
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->buttonAddress = GUEST_WORD(s32, Node_FindWidgetByResourceId(root, 573 + RESULTS_MENU_SHIFT));
-#else
-#line 1227
-    g_matchResultBadgeScreen->buttonAddress = (s32)Node_FindWidgetByResourceId(root, 573 + RESULTS_MENU_SHIFT);
-#endif
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->buttonAddress = ((s32)(Node_FindWidgetByResourceId(root, 573 + RESULTS_MENU_SHIFT)));
 #line 1228
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->dirty = 1;
-#else
-#line 1228
-    g_matchResultBadgeScreen->dirty = 1;
-#endif
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->dirty = 1;
     g_frontendScreenStatus.status[7] = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->phase = 0;
-#else
-#line 1230
-    g_matchResultBadgeScreen->phase = 0;
-#endif
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->phase = 0;
     Tsmos_DeactivateControllerState();
     return 0;
 }
@@ -2320,293 +1351,123 @@ void ScenarioSetup_FillResultRows(void) {
 
     ScenarioSetup_HideResultCatalogueWidgets();
     for (row = 0; row < 4; row++) {
-#if __SIZEOF_POINTER__ > 4
-        if (row >= GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count) return;
-#else
-#line 1249
-        if (row >= g_matchResultBadgeScreen->count) return;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->first + row];
-#else
-#line 1250
-        player = g_matchResultBadgeScreen->players[g_matchResultBadgeScreen->first + row];
-#endif
+        if (row >= ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count) return;
+        player = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[((MatchScoreScreenView *)(g_matchResultBadgeScreen))->first + row];
         record = &g_playerSettings[player];
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[0]);
-#else
-#line 1253
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[0]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[0]);
 #line 1254
         Widget_SetWidgetFlag08(widget, 1);
         widget->alpha = 150;
         pending = widget;
         pending->value = g_characterPortraitRecords[Key_FindKeyIndex(record->kind)].portrait;
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[2]);
-#else
-#line 1259
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[2]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[2]);
 #line 1260
         Widget_SetWidgetFlag08(widget, 1);
         widget->alpha = 25;
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[4]);
-#else
-#line 1263
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[4]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[4]);
 #line 1264
         widget->alpha = 175;
         Widget_SetWidgetFlag08(widget, 1);
         if (record->out == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(widget->text, g_localPlayerProfiles[player].name);
-#else
-#line 1267
-            widget->text = g_localPlayerProfiles[player].name;
-#endif
+            ((widget->text) = (g_localPlayerProfiles[player].name));
 #line 1268
         } else {
             name = record->name;
             XPlus_CopyString(name, XPlus_UppercaseString(name));
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(widget->text, name);
-#else
-#line 1271
-            widget->text = name;
-#endif
+            ((widget->text) = (name));
 #line 1272
         }
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[6]);
-#else
-#line 1274
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[6]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[6]);
 #line 1275
         widget->alpha = 115;
         Widget_SetWidgetFlag08(widget, 1);
-#if __SIZEOF_POINTER__ > 4
-        if (record->out == 0) GUEST_SET(widget->text, Match_UpdateRankText(player));
-#else
-#line 1277
-        if (record->out == 0) widget->text = Match_UpdateRankText(player);
-#endif
+        if (record->out == 0) ((widget->text) = (Match_UpdateRankText(player)));
 #line 1278
-#if __SIZEOF_POINTER__ > 4
-        else GUEST_SET(widget->text, resultsRankText(record->rank));
-#else
-#line 1278
-        else widget->text = resultsRankText(record->rank);
-#endif
+        else ((widget->text) = (resultsRankText(record->rank)));
 #line 1279
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[8]);
-#else
-#line 1280
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[8]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[8]);
 #line 1281
         widget->alpha = 175;
         Widget_SetWidgetFlag08(widget, 1);
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->killText[row], resultsNumberFormat(), record->kills);
-#else
-#line 1283
-        XStdio_FormatBuffer(g_matchResultBadgeScreen->killText[row], resultsNumberFormat(), record->kills);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->killText[row]);
-#else
-#line 1284
-        widget->text = g_matchResultBadgeScreen->killText[row];
-#endif
+        XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->killText[row], resultsNumberFormat(), record->kills);
+        ((widget->text) = (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->killText[row]));
 #line 1285
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[10]);
-#else
-#line 1286
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[10]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[10]);
 #line 1287
         widget->alpha = 175;
         Widget_SetWidgetFlag08(widget, 1);
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->scoreText[row], resultsNumberFormat(), record->score + record->total);
-#else
-#line 1289
-        XStdio_FormatBuffer(g_matchResultBadgeScreen->scoreText[row], resultsNumberFormat(), record->score + record->total);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->scoreText[row]);
-#else
-#line 1290
-        *&widget->text = g_matchResultBadgeScreen->scoreText[row];
-#endif
+        XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->scoreText[row], resultsNumberFormat(), record->score + record->total);
+        ((widget->text) = (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->scoreText[row]));
 #line 1291
 
         if (g_currentResultMode.kind == 0) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[12]), 0);
-#else
-#line 1293
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[12]), 0);
-#endif
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[12]), 0);
 #line 1294
             Frontend_ShowResultRankBadge(player, row, RESULTS_RANK_GROUP);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[12]);
-#else
-#line 1296
-            widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[12]);
-#endif
+            widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[12]);
 #line 1297
             widget->alpha = 175;
             Widget_SetWidgetFlag08(widget, 1);
             attempts = g_playerCountedShots[player];
             percent = 0;
             if (attempts > 0) percent = g_playerHitCounts[player] * 100 / attempts;
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->ratioText[row], resultsPercentFormat(), percent);
-#else
-#line 1302
-            XStdio_FormatBuffer(g_matchResultBadgeScreen->ratioText[row], resultsPercentFormat(), percent);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(widget->text, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->ratioText[row]);
-#else
-#line 1303
-            widget->text = g_matchResultBadgeScreen->ratioText[row];
-#endif
+            XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->ratioText[row], resultsPercentFormat(), percent);
+            ((widget->text) = (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->ratioText[row]));
 #line 1304
         }
 
         if (g_currentResultMode.kind == 3) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[14]), 0);
-#else
-#line 1307
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[14]), 0);
-#endif
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[14]), 0);
 #line 1308
             Frontend_ShowResultRankBadge(player, row, RESULTS_SECONDARY_GROUP);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[14]);
-#else
-#line 1310
-            widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[14]);
-#endif
+            widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[14]);
 #line 1311
             widget->alpha = 175;
             Widget_SetWidgetFlag08(widget, 1);
             pending = widget;
             switch (g_currentResultMode.kind) {
             case 0:
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->valueText[row], resultsNumberFormat(), record->other);
-#else
-#line 1316
-                XStdio_FormatBuffer(g_matchResultBadgeScreen->valueText[row], resultsNumberFormat(), record->other);
-#endif
+                XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->valueText[row], resultsNumberFormat(), record->other);
                 break;
             case 1:
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->valueText[row], resultsNumberFormat(), record->selected);
-#else
-#line 1319
-                XStdio_FormatBuffer(g_matchResultBadgeScreen->valueText[row], resultsNumberFormat(), record->selected);
-#endif
+                XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->valueText[row], resultsNumberFormat(), record->selected);
                 break;
             default:
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->valueText[row], resultsNumberFormat(), 0);
-#else
-#line 1322
-                XStdio_FormatBuffer(g_matchResultBadgeScreen->valueText[row], resultsNumberFormat(), 0);
-#endif
+                XStdio_FormatBuffer(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->valueText[row], resultsNumberFormat(), 0);
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(pending->text, GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->valueText[row]);
-#else
-#line 1325
-            pending->text = g_matchResultBadgeScreen->valueText[row];
-#endif
+            ((pending->text) = (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->valueText[row]));
 #line 1326
         }
 
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[16]);
-#else
-#line 1328
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[16]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[16]);
 #line 1329
         Widget_SetWidgetFlag08(widget, 0);
         widget->alpha = 150;
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[18]);
-#else
-#line 1331
-        widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[18]);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[18]);
 #line 1332
         Widget_SetWidgetFlag08(widget, 0);
         widget->alpha = 150;
         if (record->out == 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->icons[player][0] != -1) {
-#else
-#line 1335
-            if (g_matchResultBadgeScreen->icons[player][0] != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[16]);
-#else
-#line 1336
-                widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[16]);
-#endif
+            if (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->icons[player][0] != -1) {
+                widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[16]);
 #line 1337
                 Widget_SetWidgetFlag08(widget, 1);
-#if __SIZEOF_POINTER__ > 4
-                widget->value = g_resultAchievementBadgeImages[GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->icons[player][0]];
-#else
-#line 1338
-                widget->value = g_resultAchievementBadgeImages[g_matchResultBadgeScreen->icons[player][0]];
-#endif
+                widget->value = g_resultAchievementBadgeImages[((MatchScoreScreenView *)(g_matchResultBadgeScreen))->icons[player][0]];
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->icons[player][1] != -1) {
-#else
-#line 1340
-            if (g_matchResultBadgeScreen->icons[player][1] != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[row].ids[18]);
-#else
-#line 1341
-                widget = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[row].ids[18]);
-#endif
+            if (((MatchScoreScreenView *)(g_matchResultBadgeScreen))->icons[player][1] != -1) {
+                widget = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[row].ids[18]);
 #line 1342
                 Widget_SetWidgetFlag08(widget, 1);
-#if __SIZEOF_POINTER__ > 4
-                widget->value = g_resultAchievementBadgeImages[GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->icons[player][1]];
-#else
-#line 1343
-                widget->value = g_resultAchievementBadgeImages[g_matchResultBadgeScreen->icons[player][1]];
-#endif
+                widget->value = g_resultAchievementBadgeImages[((MatchScoreScreenView *)(g_matchResultBadgeScreen))->icons[player][1]];
             }
         }
         pending = 0;
@@ -2627,12 +1488,7 @@ static inline Shared_PlayerSettingsRecord *playerSettings(void) { return results
 /* Swap two sort entries through the caller's temp. */
 #define RESULTS_SWAP(x, y) do { temp = x; x = y; y = temp; } while (0)
 /* Swap the joined players at slots n and n + 1. */
-#if __SIZEOF_POINTER__ > 4
-#define RESULTS_SWAP_PLAYERS(n) do { RESULTS_SWAP(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[n], GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[(n) + 1]); } while (0)
-#else
-#line 1369
-#define RESULTS_SWAP_PLAYERS(n) do { RESULTS_SWAP(g_matchResultBadgeScreen->players[n], g_matchResultBadgeScreen->players[(n) + 1]); } while (0)
-#endif
+#define RESULTS_SWAP_PLAYERS(n) do { RESULTS_SWAP(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[n], ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[(n) + 1]); } while (0)
 /* Order the joined players for the results screen: in team games (goal kinds 0 and 3) teams by
  * total, players by their team's total, then players within each team by the mode's score; otherwise
  * players by the mode's score. Ties fall back to the kill score. */
@@ -2640,39 +1496,14 @@ void ScenarioSetup_SortResultsPlayers(void) {
     s32 groups[5];
     s32 i, j, k, mode, temp, leftTotal, rightTotal, group, a, b, leftKills, rightKills, leftScore, rightScore, nextTotal;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->first = 0;
-#else
-#line 1372
-    g_matchResultBadgeScreen->first = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count = 0;
-#else
-#line 1373
-    g_matchResultBadgeScreen->count = 0;
-#endif
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->first = 0;
+    ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count = 0;
     /* leftKills doubles as the empty-slot marker while the slots are cleared. */
     for (i = 0, leftKills = -1; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[i] = leftKills;
-#else
-#line 1376
-        g_matchResultBadgeScreen->players[i] = leftKills;
-#endif
+        ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[i] = leftKills;
         if (playerSettings()[i].enabled == 1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count] = i;
-#else
-#line 1378
-            g_matchResultBadgeScreen->players[g_matchResultBadgeScreen->count] = i;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count++;
-#else
-#line 1379
-            g_matchResultBadgeScreen->count++;
-#endif
+            ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count] = i;
+            ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count++;
         }
     }
     mode = Frontend_GetMatchEndReason();
@@ -2697,33 +1528,13 @@ void ScenarioSetup_SortResultsPlayers(void) {
                 }
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        for (j = 0; j < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count; j++) {
-#else
-#line 1404
-        for (j = 0; j < g_matchResultBadgeScreen->count; j++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            for (k = 0; k < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count - 1; k++) {
-#else
-#line 1405
-            for (k = 0; k < g_matchResultBadgeScreen->count - 1; k++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                a = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[k];
-#else
-#line 1406
-                a = g_matchResultBadgeScreen->players[k];
-#endif
+        for (j = 0; j < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count; j++) {
+            for (k = 0; k < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count - 1; k++) {
+                a = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[k];
                 leftTotal = resultsGame()->playerSettings[a].rank;
                 if (leftTotal >= 5) leftTotal = -1;
                 else leftTotal = resultsTeamTotal(leftTotal);
-#if __SIZEOF_POINTER__ > 4
-                b = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[k + 1];
-#else
-#line 1410
-                b = g_matchResultBadgeScreen->players[k + 1];
-#endif
+                b = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[k + 1];
                 rightTotal = resultsGame()->playerSettings[b].rank;
                 if (rightTotal >= 5) nextTotal = -1;
                 else nextTotal = resultsTeamTotal(rightTotal);
@@ -2734,30 +1545,10 @@ void ScenarioSetup_SortResultsPlayers(void) {
         }
         for (i = 0; i < 5; i++) {
             group = groups[i];
-#if __SIZEOF_POINTER__ > 4
-            for (j = 0; j < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count; j++) {
-#else
-#line 1421
-            for (j = 0; j < g_matchResultBadgeScreen->count; j++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                for (k = 0; k < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count - 1; k++) {
-#else
-#line 1422
-                for (k = 0; k < g_matchResultBadgeScreen->count - 1; k++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    a = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[k];
-#else
-#line 1423
-                    a = g_matchResultBadgeScreen->players[k];
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    b = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[k + 1];
-#else
-#line 1424
-                    b = g_matchResultBadgeScreen->players[k + 1];
-#endif
+            for (j = 0; j < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count; j++) {
+                for (k = 0; k < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count - 1; k++) {
+                    a = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[k];
+                    b = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[k + 1];
                     leftKills = resultsGame()->playerSettings[a].score;
                     rightKills = resultsGame()->playerSettings[b].score;
                     if (resultsGame()->playerSettings[a].rank == group && resultsGame()->playerSettings[b].rank == group) {
@@ -2774,30 +1565,10 @@ void ScenarioSetup_SortResultsPlayers(void) {
             }
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        for (i = 0; i < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count; i++) {
-#else
-#line 1441
-        for (i = 0; i < g_matchResultBadgeScreen->count; i++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            for (j = 0; j < GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->count - 1; j++) {
-#else
-#line 1442
-            for (j = 0; j < g_matchResultBadgeScreen->count - 1; j++) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                a = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[j];
-#else
-#line 1443
-                a = g_matchResultBadgeScreen->players[j];
-#endif
-#if __SIZEOF_POINTER__ > 4
-                b = GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->players[j + 1];
-#else
-#line 1444
-                b = g_matchResultBadgeScreen->players[j + 1];
-#endif
+        for (i = 0; i < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count; i++) {
+            for (j = 0; j < ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->count - 1; j++) {
+                a = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[j];
+                b = ((MatchScoreScreenView *)(g_matchResultBadgeScreen))->players[j + 1];
                 leftKills = resultsGame()->playerSettings[a].score;
                 rightKills = resultsGame()->playerSettings[b].score;
                 switch (mode) {
@@ -2825,84 +1596,34 @@ void ScenarioSetup_HideResultCatalogueWidgets(void)
     bank = 0;
     offset = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[0]);
-#else
-#line 1472
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[0]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[0]);
 #line 1473
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[2]);
-#else
-#line 1474
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[2]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[2]);
 #line 1475
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[4]);
-#else
-#line 1476
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[4]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[4]);
 #line 1477
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[6]);
-#else
-#line 1478
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[6]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[6]);
 #line 1479
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[8]);
-#else
-#line 1480
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[8]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[8]);
 #line 1481
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[10]);
-#else
-#line 1482
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[10]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[10]);
 #line 1483
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[12]);
-#else
-#line 1484
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[12]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[12]);
 #line 1485
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[14]);
-#else
-#line 1486
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[14]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[14]);
 #line 1487
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[16]);
-#else
-#line 1488
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[16]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[16]);
 #line 1489
         Widget_SetWidgetFlag08(resource, 0);
-#if __SIZEOF_POINTER__ > 4
-        resource = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreenView *)->window, void *), g_scenarioResultRowWidgetIds[bank].ids[18]);
-#else
-#line 1490
-        resource = Node_FindWidgetByResourceId(g_matchResultBadgeScreen->window, g_scenarioResultRowWidgetIds[bank].ids[18]);
-#endif
+        resource = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreenView *)(g_matchResultBadgeScreen))->window)), g_scenarioResultRowWidgetIds[bank].ids[18]);
 #line 1491
         Widget_SetWidgetFlag08(resource, 0);
         offset += 40;
@@ -2926,16 +1647,6 @@ void ScenarioSetup_HideResultCatalogueWidgets(void)
    view at 0x20 of the screen through Frontend_InitModelPreviewTransform with mode 0, a uniform g_scenarioPreviewScale scale and the
    offset (0, g_scenarioPreviewOffsetY, g_resultBadgeDrawParameters), through Frontend_SetPreviewRotation with a zero vector, through
    Frontend_SetPreviewRotationSpeed with (0, g_scenarioPreviewPositionY, 0), and loads the model through Model_SetPreviewModel. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct PreviewScreen {
-    char pad0[0x20];
-    char view[0xE0 - 0x20];
-    N64cGuestPtr window;
-    char padE4[0x32C - 0xE4];
-    s32 model;
-} PreviewScreen;
-#else
-#line 1513
 typedef struct PreviewScreen {
     char pad0[0x20];
     char view[0xE0 - 0x20];
@@ -2943,13 +1654,7 @@ typedef struct PreviewScreen {
     char padE4[0x32C - 0xE4];
     s32 model;
 } PreviewScreen;
-#endif
-#if __SIZEOF_POINTER__ > 4
-#define PREVIEW_SCREEN GUEST_GET(g_matchResultBadgeScreen, PreviewScreen *)
-#else
-#line 1528
-#define PREVIEW_SCREEN ((PreviewScreen *)g_matchResultBadgeScreen)
-#endif
+#define PREVIEW_SCREEN ((PreviewScreen *)(g_matchResultBadgeScreen))
 extern f32 g_scenarioPreviewScale;
 extern f32 g_scenarioPreviewPositionY, g_scenarioPreviewOffsetY, g_resultBadgeDrawParameters;
 void ScenarioSetup_InitResultModelPreview(void) {
@@ -2964,12 +1669,7 @@ void ScenarioSetup_InitResultModelPreview(void) {
 #elif defined(VERSION_EU_X)
         item = Node_FindWidgetByResourceId(PREVIEW_SCREEN->window, 620);
 #else
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(PREVIEW_SCREEN->window, void *), 616);
-#else
-#line 1543
-        item = Node_FindWidgetByResourceId(PREVIEW_SCREEN->window, 616);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(PREVIEW_SCREEN->window)), 616);
 #endif
         Widget_SetWidgetFlag08(item, 1);
         item->alpha = 175;
@@ -2992,10 +1692,6 @@ void ScenarioSetup_InitResultModelPreview(void) {
         Model_SetPreviewModel(PREVIEW_SCREEN->view, PREVIEW_SCREEN->model);
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SCREENS_SCENARIOSETUPSCREEN_SCENARIOSETUPSCREEN_C.H")
-#include "../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SCREENS_SCENARIOSETUPSCREEN_SCENARIOSETUPSCREEN_C.H"
-#endif
 #endif
 /* end of guest layout checks */

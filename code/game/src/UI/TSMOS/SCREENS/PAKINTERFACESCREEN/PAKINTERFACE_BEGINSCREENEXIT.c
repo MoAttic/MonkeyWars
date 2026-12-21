@@ -17,7 +17,7 @@ void PAKInterface_BeginScreenExit(s32 focusEntry) {
     struct PakMenuController *menu;
 
     Tsmos_DeactivateControllerState();
-    menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     menu->ready = EXIT_READY;
     menu->timer = EXIT_TIMER;
     menu->focus = focusEntry;

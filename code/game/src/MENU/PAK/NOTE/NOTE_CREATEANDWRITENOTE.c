@@ -24,15 +24,9 @@
 
 
 
-extern unsigned char g_controllerPakFileSystems[];
-#define g_controllerPakFileSystems STORAGE_VIEW(g_controllerPakFileSystems, OSPfs [])
+extern OSPfs g_controllerPakFileSystems[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakNoteLists;
-#else
-#line 28
-extern PakDirectory *g_controllerPakNoteLists;
-#endif
+extern void *g_controllerPakNoteLists;
 
 extern s32 osPfsFileState(OSPfs *pfs, s32 file_no, NoteState *state);
 
@@ -59,7 +53,7 @@ extern s32 XPlus_UppercaseCharacter(s32 c);
 extern s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name,
                          s32 size, s32 *file_no);
 
-extern s32 Pfs_ReadWriteFile(OSPfs *pfs, s32 file_no, s32 flag, s32 offset, s32 size, void *data);
+extern s32 IN_PakReadWriteFile(OSPfs *pfs, s32 file_no, s32 flag, s32 offset, s32 size, void *data);
 
 static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
     s32 i;
@@ -87,69 +81,24 @@ s32 Note_RefreshNotes(s32 ch) {
     s32 result;
     s32 free;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_controllerPakNoteLists, PakDirectory *) != 0) {
-#else
-#line 83
-    if (g_controllerPakNoteLists != 0) {
-#endif
+    if (((PakDirectory *)(g_controllerPakNoteLists)) != 0) {
         for (i = 0; i < 16; i++) {
-#if __SIZEOF_POINTER__ > 4
-            result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i]);
-#else
-#line 85
-            result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &g_controllerPakNoteLists[ch].notes[i]);
-#endif
+            result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
             if (result != 0 && result != 5) {
-#if __SIZEOF_POINTER__ > 4
-                result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i]);
-#else
-#line 87
-                result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &g_controllerPakNoteLists[ch].notes[i]);
-#endif
+                result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
             }
             if (result == 5) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].file_size = 0;
-#else
-#line 90
-                g_controllerPakNoteLists[ch].notes[i].file_size = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].game_code = 0;
-#else
-#line 91
-                g_controllerPakNoteLists[ch].notes[i].game_code = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].company_code = 0;
-#else
-#line 92
-                g_controllerPakNoteLists[ch].notes[i].company_code = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].ext_name[0] = 0;
-#else
-#line 93
-                g_controllerPakNoteLists[ch].notes[i].ext_name[0] = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[i].game_name[0] = 0;
-#else
-#line 94
-                g_controllerPakNoteLists[ch].notes[i].game_name[0] = 0;
-#endif
+                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].file_size = 0;
+                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].game_code = 0;
+                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].company_code = 0;
+                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].ext_name[0] = 0;
+                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].game_name[0] = 0;
             }
         }
     }
     result = osPfsFreeBlocks(&g_controllerPakFileSystems[ch], &free);
     if (result == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].free = free;
-#else
-#line 100
-        g_controllerPakNoteLists[ch].free = free;
-#endif
+        ((PakDirectory *)(g_controllerPakNoteLists))[ch].free = free;
     }
     return result;
 }
@@ -159,14 +108,14 @@ s32 Note_UpdateStatus(s32 ch) {
     s32 result;
     void *pfs;
     OSPfs *base;
-    if(g_controllerReadStatusBytes[ch*4] != 0) {
+    if(g_controllerQueryStatus[ch * 4 + 3] != 0) {
         g_controllerPakChannelStatuses[ch]=-2;
         return 0;
     }
     tries=0;
     do {
         pfs=pak27(ch);
-        result=osPfsInitPak(g_controllerSiMessageQueue,pfs,ch);
+        result=osPfsInitPak(&g_controllerSiMessageQueue,pfs,ch);
         switch(result) {
         case 0: case 2:
             g_controllerPakChannelStatuses[ch]=-5;
@@ -203,11 +152,11 @@ void Note_ProbeAllChannels(void) {
     g_controllerPakFrontendState = 2;
     for (channel = 0; channel < 4; channel++) {
         record = &g_controllerPakChannelRecords[channel];
-        if (g_controllerReadStatusBytes[channel * 4] != 0) {
+        if (g_controllerQueryStatus[channel * 4 + 3] != 0) {
             present = 0;
             record->present = 0;
         } else {
-            record->present = IN_MotorInit(g_controllerSiMessageQueue, record->pak, channel) == 0;
+            record->present = IN_MotorInit(&g_controllerSiMessageQueue, &record->pak, channel) == 0;
             present = record->present;
         }
         if (Note_UpdateStatus(channel) != 0) g_controllerPakChannelStates[channel] = 3;
@@ -241,7 +190,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     if (result == 0) {
         Note_EncodeUppercaseFilename(ext, ext_name, 4);
         size = (size + 0xFF) & ~0xFF;
-        Libc_CopyBytes(name, game_name, 16);
+        native_copy_bytes(name, game_name, 16);
         Note_EncodeUppercaseFilename(name, game_name, 16);
         pfs = &g_controllerPakFileSystems[ch];
         company_code = (company[0] << 8) | company[1];
@@ -252,7 +201,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
         }
         offset = 0;
         if (result == 0) {
-            result = Pfs_ReadWriteFile(pfs, *file_no, 1, offset, size, data);
+            result = IN_PakReadWriteFile(pfs, *file_no, 1, offset, size, data);
             if (result != 0) {
                 IN_PakDeleteFile(pfs, company_code, game_code, name, ext);
                 result = -1;
@@ -278,7 +227,7 @@ s32 Note_RewriteNoteData(s32 ch, s32 noteIndex, s32 length, void *data) {
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;
     if (result == 0) {
-        result = Pfs_ReadWriteFile(&g_controllerPakFileSystems[ch], noteIndex, 1, 0, (length + 0xFF) & ~0xFF, data);
+        result = IN_PakReadWriteFile(&g_controllerPakFileSystems[ch], noteIndex, 1, 0, (length + 0xFF) & ~0xFF, data);
         if (result != 0) {
             result = -1;
         }

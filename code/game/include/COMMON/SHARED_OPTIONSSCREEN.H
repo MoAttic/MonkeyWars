@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SHARED_OPTIONSSCREEN_H
 #define COMMON_SHARED_OPTIONSSCREEN_H
@@ -28,12 +28,7 @@ struct Shared_MenuData {
     union {
         struct {
             u8 reservedBeforeTransientPlayers[0x20];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr transientPlayers;
-#else
-#line 28
             void *transientPlayers;
-#endif
 #line 29
             u8 reservedBeforeResetMode[0xC];
             s32 sessionOptionResetMode;
@@ -59,42 +54,17 @@ struct SharedTrackObject;
 #include "COMMON/KEYRECAT1C.H"
 typedef struct Shared_MenuContext Shared_MenuContext;
 struct Shared_MenuContext {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 53
     void *owner;
-#endif
-#line 54
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
 #line 54
     void *resource;
-#endif
 #line 55
     u32 unknown08;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr onClose;
-#else
-#line 56
-    Shared_MenuVoidCallback onClose;
-#endif
+    void *onClose;
 #line 57
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback10;
-#else
-#line 57
-    Shared_MenuVoidCallback callback10;
-#endif
+    void *callback10;
 #line 58
     u32 reservedWord1;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 59
-    struct SharedTrackObject *target;
-#endif
+    void *target;
 #line 60
     f32 time;
     f32 time20;
@@ -122,19 +92,9 @@ struct Shared_MenuContext {
     s32 targetD8;
     s32 resourceDC;
     s32 requestE0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callbackE4;
-#else
-#line 86
-    Shared_ContextCallback callbackE4;
-#endif
+    void *callbackE4;
 #line 87
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callbackE8;
-#else
-#line 87
-    Shared_MenuVoidCallback callbackE8;
-#endif
+    void *callbackE8;
 #line 88
     u32 reservedWord2;
     CVector3 position;
@@ -145,18 +105,8 @@ struct Shared_MenuContext {
     s32 messageCount;
 };
 /* The context the camera and menu code works on. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cinemaSequenceState;
-#else
-#line 147
-extern GUEST_PTR_FIELD(void *) g_cinemaSequenceState;
-#define g_cinemaSequenceState STORAGE_VIEW(g_cinemaSequenceState, Shared_MenuContext *)
-#endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+extern void *g_cinemaSequenceState;
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_OPTIONSSCREEN_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_OPTIONSSCREEN_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

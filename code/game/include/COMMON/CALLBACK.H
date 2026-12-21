@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_CALLBACK_H
 #define COMMON_CALLBACK_H
@@ -14,12 +14,7 @@ typedef struct ControllerAxisState {
 
 struct Callback;
 struct Callback {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 15
-    s32 (*callback)(void);
-#endif
+    void *callback;
 #line 16
     /* 8029A324: base + 4 + device * 0xC0 + axis * 12. */
     ControllerAxisState axes[16][16];
@@ -42,19 +37,9 @@ struct StreamBuffer;
 struct ScreenEventTreeNode;
 struct ScreenEventTreeNode {
     s32 headerWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 37
-    struct ScreenEventTreeNode *left;
-#endif
+    void *left;
 #line 38
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 38
-    struct ScreenEventTreeNode *right;
-#endif
+    void *right;
 #line 39
     s16 value;
     u16 type;
@@ -72,28 +57,14 @@ struct ScreenEventTreeNode {
 /* Sequential read/write buffer, allocated by StreamBufferAllocate and freed by
  * StreamBufferFree; read and append cursors are independent. */
 typedef struct StreamBuffer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 55
-    u8 *data;
-#endif
+    void *data;
 #line 56
     s32 capacity;
     s32 readPosition;
     s32 writePosition;
 } StreamBuffer;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerEventState;
-#else
-#line 86
-extern Callback *g_controllerEventState;
-#endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+extern void *g_controllerEventState;
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CALLBACK_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CALLBACK_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -18,7 +18,7 @@
 
 
 extern f32 Gobjinst_GetActorHeight(ActorBarrelIsTargetInViewCone *);
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(ActorBarrelIsTargetInViewCone *);
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
@@ -47,7 +47,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   to.y += target->eye;
   to.y += Gobjinst_GetActorHeight(target) * 0.9f;
   Graphu64_SubtractVectors(&dir, &to, &from);
-  distance = Gu_Sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
+  distance = R_Sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
   if (range < distance)
   {
     return 0;
@@ -64,7 +64,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   flatDir.y = 0.0f;
   zero = *((volatile f32 *) (&flatDir.y));
   flatDir.z = dir.z;
-  dirLength = Gu_Sqrtf((flatDir.x * flatDir.x) + (flatDir.z * flatDir.z));
+  dirLength = R_Sqrtf((flatDir.x * flatDir.x) + (flatDir.z * flatDir.z));
   if (dirLength != zero)
   {
     if (across)
@@ -81,7 +81,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   flatForward.x = forward.x;
   flatForward.y = zero;
   flatForward.z = forward.z;
-  forwardLength = Gu_Sqrtf((flatForward.x * flatForward.x) + (flatForward.z * flatForward.z));
+  forwardLength = R_Sqrtf((flatForward.x * flatForward.x) + (flatForward.z * flatForward.z));
   if (forwardLength != zero)
   {
     flatForward.x /= forwardLength;
@@ -132,30 +132,15 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
         }
     } else {
         targetKind = 2;
-#if __SIZEOF_POINTER__ > 4
-        if (candidate != GUEST_GET(tracker->currentTarget, TrackerAimActorView *)) {
-#else
-#line 134
-        if (candidate != tracker->currentTarget) {
-#endif
+        if (candidate != ((TrackerAimActorView *)(tracker->currentTarget))) {
 #line 135
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(candidate->definition, s32 *) == 5) targetKind=5;
-#else
-#line 135
-            if (*candidate->definition == 5) targetKind=5;
-#endif
+            if (*((s32 *)(candidate->definition)) == 5) targetKind=5;
 #line 136
             else if(candidate->objectId==1615) targetKind=7;
             else {
                 targetKind=0;
                 if(!g_world.visibilityEnabled) {
-#if __SIZEOF_POINTER__ > 4
-                    if((!(candidate->flags&0x300000) || GUEST_GET(GUEST_GET(candidate->player, struct Runtime *)->target, TrackerAimActorView *)!=actor || (targetKind=1,GUEST_GET(candidate->player, struct Runtime *)->weaponState!=2)) && (!(actor->targetFlags&2) || (targetKind=1,actor->objectId==202))) targetKind=0;
-#else
-#line 140
-                    if((!(candidate->flags&0x300000) || candidate->player->target!=actor || (targetKind=1,candidate->player->weaponState!=2)) && (!(actor->targetFlags&2) || (targetKind=1,actor->objectId==202))) targetKind=0;
-#endif
+                    if((!(candidate->flags&0x300000) || ((TrackerAimActorView *)(((struct Runtime *)(candidate->player))->target))!=actor || (targetKind=1,((struct Runtime *)(candidate->player))->weaponState!=2)) && (!(actor->targetFlags&2) || (targetKind=1,actor->objectId==202))) targetKind=0;
 #line 141
                 }
             }
@@ -176,21 +161,11 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
         room = tracker->aimRoom;
         break;
     case 7:
-#if __SIZEOF_POINTER__ > 4
-        approach(actor,candidate,GUEST_GET(tracker->approachTarget, TrackerAimActorView *),&pos,&room);
-#else
-#line 160
-        approach(actor,candidate,tracker->approachTarget,&pos,&room);
-#endif
+        approach(actor,candidate,((TrackerAimActorView *)(tracker->approachTarget)),&pos,&room);
 #line 161
         break;
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, tracker->collisionMask, candidate->pos, candidate->room, GUEST_GET(tracker->probeParams, CompactOptionsPageView *)->flagWord, &pos);
-#else
-#line 163
-        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, tracker->collisionMask, candidate->pos, candidate->room, tracker->probeParams->flagWord, &pos);
-#endif
+        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, tracker->collisionMask, candidate->pos, candidate->room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &pos);
 #line 164
         room = resolvedRoom;
         if (resolvedRoom == 0) {
@@ -200,19 +175,9 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
         }
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (CCollision_CopyProbePosition(actor, pos, room, GUEST_GET(tracker->probeParams, CompactOptionsPageView *)->flagWord, &hit) != 0) {
-#else
-#line 172
-    if (CCollision_CopyProbePosition(actor, pos, room, tracker->probeParams->flagWord, &hit) != 0) {
-#endif
+    if (CCollision_CopyProbePosition(actor, pos, room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &hit) != 0) {
 #line 173
-#if __SIZEOF_POINTER__ > 4
-        if (Region_IsPointInTriangleXZ(GUEST_PTR(actor->room, struct Node75 *), hit.x, hit.z) != 0) {
-#else
-#line 173
-        if (Region_IsPointInTriangleXZ(GUEST_PTR(actor->room, void *), hit.x, hit.z) != 0) {
-#endif
+        if (Region_IsPointInTriangleXZ(((struct Node75 *)(actor->room)), hit.x, hit.z) != 0) {
 #line 174
             tracker->aimHeight = hit.y;
         } else {
@@ -233,13 +198,7 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
 typedef struct CollisionInfo CollisionInfo;
 extern f32 g_barrelInitialBestTargetDistance;
 extern CollisionInfo g_defaultProbeMotionSettings;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentActorInstance;
-#else
-#line 235
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ActorInstanceHeader *)
-#endif
+extern void *g_currentActorInstance;
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
 #define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
@@ -247,7 +206,7 @@ extern s32 Cinema_IsSequenceInWindow(void);
 extern s32 Cinema_GetSequenceRequest(void);
 extern BarrelAnchorActorView *Playerai_FindNearestLivePlayer(void *players, CVector3 point, void *exclude);
 extern BarrelAnchorActorView *Playerai_FindNearestPlayer(void *players, CVector3 point);
-extern s32 InstHdr_FindActorModelEntry(void *actor);
+extern void *InstHdr_FindActorModelEntry(void *actor);
 extern f32 Barrel_GetEyeDistanceSquared(void *candidate, CVector3 point);
 extern f32 Barrel_GetFlatDistanceSquared(void *candidate, CVector3 point);
 extern s32 Insthdr_HasActorTerritory(void *actor);
@@ -281,29 +240,14 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
     s32 i;
     s32 blocked;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(tracker->lockedTarget)!= 0) {
-#else
-#line 233
-    if (tracker->lockedTarget != 0) {
-#endif
+    if (((uintptr_t)(tracker->lockedTarget))!= 0) {
 #line 234
         if (combat != 0) {
             Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, (Plan *)tracker,
-#if __SIZEOF_POINTER__ > 4
-                             GUEST_GET(tracker->lockedTarget, TrackerAimActorView *));
-#else
-#line 236
-                             (TrackerAimActorView *)tracker->lockedTarget);
-#endif
+                             ((TrackerAimActorView *)(tracker->lockedTarget)));
 #line 237
         }
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(tracker->lockedTarget, BarrelAnchorActorView *);
-#else
-#line 238
-        return tracker->lockedTarget;
-#endif
+        return ((BarrelAnchorActorView *)(tracker->lockedTarget));
 #line 239
     }
     count = 0;
@@ -317,31 +261,16 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
     }
     if (ok != 0) {
         if (combat != 0) {
-#if __SIZEOF_POINTER__ > 4
-            candidate = GUEST_GET(tracker->self, BarrelAnchorActorView *);
-#else
-#line 251
-            candidate = tracker->self;
-#endif
+            candidate = ((BarrelAnchorActorView *)(tracker->self));
 #line 252
             if (candidate != 0) {
                 candidates[count++] = candidate;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(actor->kind, s32 *)[1] & 0x400) == 0) {
-#else
-#line 256
-        if ((actor->kind[1] & 0x400) == 0) {
-#endif
+        if ((((s32 *)(actor->kind))[1] & 0x400) == 0) {
 #line 257
             if ((actor->flags100 & 0x300000) != 0) {
-#if __SIZEOF_POINTER__ > 4
-                candidate = Playerai_FindNearestLivePlayer(g_playerViewRenderContext, actor->pos, GUEST_GET(actor->controller, void *));
-#else
-#line 258
-                candidate = Playerai_FindNearestLivePlayer(g_playerViewRenderContext, actor->pos, actor->controller);
-#endif
+                candidate = Playerai_FindNearestLivePlayer(g_playerViewRenderContext, actor->pos, ((void *)(actor->controller)));
 #line 259
             } else {
                 candidate = Playerai_FindNearestPlayer(g_playerViewRenderContext, actor->pos);
@@ -370,12 +299,7 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
                 continue;
             }
             if (combat != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(actor->kind, s32 *)[0] == 1 && tracker->targetingDisabled == 0) {
-#else
-#line 286
-                if (actor->kind[0] == 1 && tracker->targetingDisabled == 0) {
-#endif
+                if (((s32 *)(actor->kind))[0] == 1 && tracker->targetingDisabled == 0) {
 #line 287
                     continue;
                 }
@@ -399,12 +323,7 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
                 target.y += Gobjinst_GetActorHeight((ActorBarrelIsTargetInViewCone *)candidate);
                 target.y += candidate->height;
                 blocked = CCollision_SweepPoint(actor, actor->pos, target, &g_defaultProbeMotionSettings);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_currentActorInstance, ActorInstanceHeader *) == (ActorInstanceHeader *)candidate) {
-#else
-#line 309
-                if (g_currentActorInstance == (ActorInstanceHeader *)candidate) {
-#endif
+                if (((ActorInstanceHeader *)(g_currentActorInstance)) == (ActorInstanceHeader *)candidate) {
                     blocked = 0;
                 }
                 *(ActorInstanceHeader *)actor = saved;
@@ -424,10 +343,6 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
     return best;
 }
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_BARREL_CBARREL_SELECTCOMBATTARGET_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_BARREL_CBARREL_SELECTCOMBATTARGET_C.H"
-#endif
 #endif
 /* end of guest layout checks */

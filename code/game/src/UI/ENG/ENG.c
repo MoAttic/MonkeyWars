@@ -26,33 +26,21 @@ extern void Node_ReplaceNodeRefs(void *node, RecordENGCreateNumericWidget *from,
 
 RecordENGCreateNumericWidget *ENG_CreateNumericWidget(s32 sourceResourceId, s32 childResourceId, s32 minimumValue, s32 maximumValue, s32 wrapEnabled) {
     RecordENGCreateNumericWidget *source;
-    s32 context;
+    void *context;
     RecordENGCreateNumericWidget *result;
     RecordENGCreateNumericWidget *child;
 
     source = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), sourceResourceId & 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_WORD(s32, Node_GetScreenData(GetMenuScreenOwner()));
-#else
-#line 34
-    context = GUEST_WORD(int, Node_GetScreenData(GetMenuScreenOwner()));
-#endif
+    context = ((void *)(Node_GetScreenData(GetMenuScreenOwner())));
 #line 35
-    result = Cache_AllocateMemory(108);
-    XPlus_FillBytes(result, 0, 108);
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
     *(Header44 *)result = *(Header44 *)source;
     result->classId = 2917;
     *(InstanceHdr *)&result->fields_2C = *(InstanceHdr *)&source->fields_2C;
-#if __SIZEOF_POINTER__ > 4
-    child = Node_FindWidgetByResourceId(GUEST_PTR(context, void*), childResourceId & 0xFFFF);
-    GUEST_SET(result->childWidget, child);
-    child->fields_2C[3] = GUEST_WORD(s32, &result->valueText);
-#else
-#line 40
-    child = Node_FindWidgetByResourceId((void*)context, childResourceId & 0xFFFF);
-    result->childWidget = child;
-    child->fields_2C[3] = (s32)&result->valueText;
-#endif
+    child = Node_FindWidgetByResourceId(((void*)(context)), childResourceId & 0xFFFF);
+    ((result->childWidget) = (child));
+    child->fields_2C[3] = ((s32)(&result->valueText));
 #line 43
     result->maximumValue = maximumValue;
     result->minimumValue = minimumValue;
@@ -63,7 +51,7 @@ RecordENGCreateNumericWidget *ENG_CreateNumericWidget(s32 sourceResourceId, s32 
     result->stepState = 2;
     Node_WrapNodeInParent(source, result);
     source->replacedMarker = -1;
-    Node_ReplaceNodeRefs(GUEST_PTR(context, void *), source, result);
+    Node_ReplaceNodeRefs(((void *)(context)), source, result);
     return result;
 }
 

@@ -15,21 +15,11 @@ unsigned char g_MenuDrawclippedwidgetsiblingsTrailingBytes[4] = { 0xD0, 0x14, 0x
 /* 80406A88_8.CPP */
 #if defined(VERSION_EU_X)
 extern void Node_LoadLanguageStringsIfAny(int);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsPage;
-#else
-#line 18
 extern void *g_optionsPage;
-#endif
 
 int Menu_DestroyEuxOptionsAndReloadLanguage(void *allocation) {
     Cache_FreeMemory(allocation);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsPage, 0);
-#else
-#line 22
-    g_optionsPage = 0;
-#endif
+    ((g_optionsPage) = (0));
     Node_LoadLanguageStringsIfAny(g_languageIndex);
     return 0;
 }

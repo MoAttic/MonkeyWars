@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_CONTREADFORMAT_H
 #define COMMON_CONTREADFORMAT_H
@@ -9,12 +9,7 @@ typedef struct ContReadFormat ContReadFormat;
 
 struct ALSynthalSndpNew;
 struct ALSynthalSndpNew {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 10
-    ALPlayer_s14 *head;
-#endif
+    void *head;
 #line 11
 };
 
@@ -24,20 +19,10 @@ struct ALSndPlayeralSndpNew {
     ALPlayer_s14 node;
     ALEventQueue evtq;
     ALEvent nextEvent;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr drvr;
-#else
-#line 19
-    struct ALSynthalSndpNew *drvr;
-#endif
+    void *drvr;
 #line 20
     s32 target;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sndState;
-#else
-#line 21
     void *sndState;
-#endif
 #line 22
     s32 maxSounds;
     s32 frameTime;
@@ -54,12 +39,7 @@ struct ALSndpConfig;
 struct ALSndpConfig {
     s32 maxSounds;
     s32 maxEvents;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr heap;
-#else
-#line 37
-    ALHeap *heap;
-#endif
+    void *heap;
 #line 38
 };
 
@@ -103,12 +83,7 @@ struct ContPad {
 struct ALSoundState;
 struct ALSoundState {
     ALVoice_s voice;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sound;
-#else
-#line 80
     void *sound;
-#endif
 #line 81
     s16 priority;
     f32 pitch;
@@ -121,11 +96,7 @@ struct ALSoundState {
 
 struct ContPad;
 typedef struct ContPad ContPad;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTREADFORMAT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTREADFORMAT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

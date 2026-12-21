@@ -56,12 +56,7 @@ extern void **Cache_AllocateResource(s32, s32, s32, char *);
 extern PreviewWidget *Scene_FindActorDefinition(Shared_World *,int,int);
 
 void *Menu_CreateMenuFromParameters(struct MenuCreationOwnerView *owner, struct MenuCreationParameters *params) {
-#if __SIZEOF_POINTER__ > 4
-    struct Dialog *list = GUEST_GET(params->list, struct Dialog *);
-#else
-#line 59
-    struct Dialog *list = params->list;
-#endif
+    struct Dialog *list = ((struct Dialog *)(params->list));
 #line 60
     s32 a;
     s32 b;
@@ -80,12 +75,7 @@ void *Menu_CreateMenuFromParameters(struct MenuCreationOwnerView *owner, struct 
         size = list->count * 40 + 472;
         for (i = 0; i < list->count; i++) {
             s32 extra = 0;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(list->entries, struct EntryPakCreateMenuFromParameters *)[i].type == 3) {
-#else
-#line 77
-            if (list->entries[i].type == 3) {
-#endif
+            if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
 #line 78
                 extra = 1152;
             }
@@ -95,13 +85,9 @@ void *Menu_CreateMenuFromParameters(struct MenuCreationOwnerView *owner, struct 
         if (block == 0) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        first = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-        first = *block;
-#endif
+        first = ((void *)(*(void **)block));
         if (first != 0) {
-            Menu_InitializeMenu(first, block, list, a, b, GUEST_PTR(c, void *), d, owner);
+            Menu_InitializeMenu(first, block, list, a, b, ((void *)(c)), d, owner);
             List_PrependIntrusive(owner, first);
             if (++owner->menuFlags >= 4) {
                 owner->menuFlags = 0;
@@ -126,12 +112,7 @@ int Menu_CountLineChars(LayeredText *item) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 p = item->text[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-p = GUEST_GET(*GUEST_GET(item->text, N64cGuestPtr *), u8 *);
-#else
-#line 113
-p = GUEST_PTR(*item->text, void *);
-#endif
+p = ((u8 *)(*((void **)(item->text))));
 #line 114
 #endif
 
@@ -148,12 +129,7 @@ void Menu_DrawMenuItemLabel(struct Field *object, s32 second, s32 third, s32 fou
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 Menu_DrawStyledMenuText(object, second, third, fourth, object->text[g_languageIndex], 0);
 #else
-#if __SIZEOF_POINTER__ > 4
-Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *), GUEST_GET(*GUEST_GET(object->text, N64cGuestPtr *), char *), 0);
-#else
-#line 129
-Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *), *object->text, 0);
-#endif
+Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)), ((char *)(*((void **)(object->text)))), 0);
 #line 130
 #endif
 
@@ -164,12 +140,7 @@ void Menu_DrawLocalizedMenuItemText(struct Field *object, s32 second, s32 third,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 Menu_DrawStyledMenuText(object, second, third, fourth, object->text[g_languageIndex], 0);
 #else
-#if __SIZEOF_POINTER__ > 4
-Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *), GUEST_GET(*GUEST_GET(object->text, N64cGuestPtr *), char *), 0);
-#else
-#line 139
-Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *), *object->text, 0);
-#endif
+Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)), ((char *)(*((void **)(object->text)))), 0);
 #line 140
 #endif
 
@@ -180,14 +151,14 @@ void Menu_DrawMenuCharacter(struct ObjectPakDrawMenuCharacter *object, s32 secon
 
     text[0] = object->character;
     text[1] = 0;
-    Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *), text, 0);
+    Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)), text, 0);
 }
 
 void Menu_DrawDynamicMenuText(LayeredText *object, s32 second, s32 third, s32 fourth) {
 #if defined(VERSION_DE)
     Menu_DrawStyledMenuText(object, second, third, fourth, Menu_GetDynamicItemText(object), 1);
 #else
-    Menu_DrawStyledMenuText(object, GUEST_PTR(second, void *), third, GUEST_PTR(fourth, void *),
+    Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)),
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
 Menu_GetDynamicItemText
 #else
@@ -198,12 +169,7 @@ Menu_GetGermanDynamicItemText
 }
 
 PreviewWidget *Menu_SelectPreviewModel(MenuPreviewSelectionView *widget,int selection,int kind) {
-#if __SIZEOF_POINTER__ > 4
- MenuCharacterPreviewState *state=GUEST_GET(widget->state, MenuCharacterPreviewState *);
-#else
-#line 167
- MenuCharacterPreviewState *state=widget->state;
-#endif
+ MenuCharacterPreviewState *state=((MenuCharacterPreviewState *)(widget->state));
 #line 168
  PreviewWidget *model=Scene_FindActorDefinition(&g_world,selection,kind);
  if(!model){state->active=0;return 0;}

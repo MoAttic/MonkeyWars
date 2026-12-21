@@ -94,18 +94,8 @@ static inline u32 encode(u32 color, Format *format) {
     return r | g | b | a;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_destinationColorBuffer;
-#else
-#line 97
 extern void *g_destinationColorBuffer;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sourceColorBuffer;
-#else
-#line 98
 extern void *g_sourceColorBuffer;
-#endif
 
 /* Releases a resource object's buffers through Cache_FreeMemory (the one at 0x18 when flag 1 is set, the
    one at 0x14 when flag 2 is set and its size at 0x10 is positive) and clears its 32 bytes. */
@@ -140,108 +130,36 @@ u32 Frontend_ConvertPixelFormat(u32 value, s32 from, s32 to) {
 
 void Frontend_ConfigureImageConversion(ImageDescriptor *destination, ImageDescriptor *source) {
     Format dst,src;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_writeDestinationIndex, 0u);
-    GUEST_SET_WORD(g_readSourceIndex, 0u);
-    GUEST_SET_WORD(g_writeDestinationColor, 0u);
-    GUEST_SET_WORD(g_readSourceColor, 0u);
-#else
-#line 133
-    g_writeDestinationIndex=0;
-    g_readSourceIndex=0;
-    g_writeDestinationColor=0;
-    g_readSourceColor=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_destinationPixelIndexBuffer, 0);
-#else
-#line 137
-    g_destinationPixelIndexBuffer=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_sourcePixelIndexBuffer, 0);
-#else
-#line 138
-    g_sourcePixelIndexBuffer=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_destinationColorBuffer, 0);
-#else
-#line 139
-    g_destinationColorBuffer=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_sourceColorBuffer, 0);
-#else
-#line 140
-    g_sourceColorBuffer=0;
-#endif
+    ((g_writeDestinationIndex) = (void *)(0u));
+    ((g_readSourceIndex) = (void *)(0u));
+    ((g_writeDestinationColor) = (void *)(0u));
+    ((g_readSourceColor) = (void *)(0u));
+    ((g_destinationPixelIndexBuffer) = (0));
+    ((g_sourcePixelIndexBuffer) = (0));
+    ((g_destinationColorBuffer) = (0));
+    ((g_sourceColorBuffer) = (0));
     g_destinationPixelOffset=0;
     g_sourcePixelOffset=0;
     g_destinationColorIndex=0;
     g_sourceColorIndex=0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_conversionDestinationImage, 0);
-#else
-#line 145
-    g_conversionDestinationImage=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_conversionSourceImage, 0);
-#else
-#line 146
-    g_conversionSourceImage=0;
-#endif
+    ((g_conversionDestinationImage) = (0));
+    ((g_conversionSourceImage) = (0));
     if(destination) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_conversionDestinationImage, (void *)destination);
-#else
-#line 148
-        g_conversionDestinationImage=(void *)destination;
-#endif
+        ((g_conversionDestinationImage) = ((void *)destination));
         dst=g_pixelFormatDescriptors[destination->format];
         g_destinationPixelFormat=dst;
-#if __SIZEOF_POINTER__ > 4
-        if(dst.flags) ((void *)n64c_guest_set_ret(&g_destinationColorBuffer, (void *)(GUEST_GET(destination->pixels, void *))));
-#else
-#line 151
-        if(dst.flags) g_destinationColorBuffer=destination->pixels;
-#endif
+        if(dst.flags) ((void *)ptr_set_ret(&g_destinationColorBuffer, (void *)(((void *)(destination->pixels)))));
 #line 152
-#if __SIZEOF_POINTER__ > 4
-        else ((void *)n64c_guest_set_ret(&g_destinationColorBuffer, (void *)(GUEST_GET(destination->palette, void *))));
-#else
-#line 152
-        else g_destinationColorBuffer=destination->palette;
-#endif
+        else ((void *)ptr_set_ret(&g_destinationColorBuffer, (void *)(((void *)(destination->palette)))));
 #line 153
-#if __SIZEOF_POINTER__ > 4
-        if(dst.flags) ((u8 *)n64c_guest_set_ret(&g_destinationPixelIndexBuffer, (void *)(GUEST_GET(destination->palette, u8 *))));
-#else
-#line 153
-        if(dst.flags) g_destinationPixelIndexBuffer=destination->palette;
-#endif
+        if(dst.flags) ((u8 *)ptr_set_ret(&g_destinationPixelIndexBuffer, (void *)(((u8 *)(destination->palette)))));
 #line 154
-#if __SIZEOF_POINTER__ > 4
-        else ((u8 *)n64c_guest_set_ret(&g_destinationPixelIndexBuffer, (void *)(0)));
-#else
-#line 154
-        else g_destinationPixelIndexBuffer=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if(dst.bits==16) GUEST_SET_CB(g_writeDestinationColor, g_Frontend_WriteDestinationHalfwordPixelAddress);
-        else if(dst.bits==24) GUEST_SET_CB(g_writeDestinationColor, g_Frontend_WriteDestinationThreeBytePixelAddress);
-        else if(dst.bits==32) GUEST_SET_CB(g_writeDestinationColor, g_Frontend_WriteDestinationWordPixelAddress);
-        if(dst.type==4) GUEST_SET_CB(g_writeDestinationIndex, g_Frontend_WriteDestinationNibbleIndexAddress);
-        else if(dst.type==8) GUEST_SET_CB(g_writeDestinationIndex, g_Frontend_WriteDestinationByteIndexAddress);
-#else
-#line 155
-        if(dst.bits==16) g_writeDestinationColor=g_Frontend_WriteDestinationHalfwordPixelAddress;
-        else if(dst.bits==24) g_writeDestinationColor=g_Frontend_WriteDestinationThreeBytePixelAddress;
-        else if(dst.bits==32) g_writeDestinationColor=g_Frontend_WriteDestinationWordPixelAddress;
-        if(dst.type==4) g_writeDestinationIndex=g_Frontend_WriteDestinationNibbleIndexAddress;
-        else if(dst.type==8) g_writeDestinationIndex=g_Frontend_WriteDestinationByteIndexAddress;
-#endif
+        else ((u8 *)ptr_set_ret(&g_destinationPixelIndexBuffer, (void *)(0)));
+        if(dst.bits==16) ((g_writeDestinationColor) = (g_Frontend_WriteDestinationHalfwordPixelAddress));
+        else if(dst.bits==24) ((g_writeDestinationColor) = (g_Frontend_WriteDestinationThreeBytePixelAddress));
+        else if(dst.bits==32) ((g_writeDestinationColor) = (g_Frontend_WriteDestinationWordPixelAddress));
+        if(dst.type==4) ((g_writeDestinationIndex) = (g_Frontend_WriteDestinationNibbleIndexAddress));
+        else if(dst.type==8) ((g_writeDestinationIndex) = (g_Frontend_WriteDestinationByteIndexAddress));
         g_destinationRedMask=dst.mask[0];
         g_destinationGreenMask=dst.mask[1];
         g_destinationBlueMask=dst.mask[2];
@@ -252,61 +170,24 @@ void Frontend_ConfigureImageConversion(ImageDescriptor *destination, ImageDescri
         g_destinationAlphaShift=dst.shift[3];
     }
     if(source) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_conversionSourceImage, (void *)source);
-#else
-#line 170
-        g_conversionSourceImage=(void *)source;
-#endif
+        ((g_conversionSourceImage) = ((void *)source));
         src=g_pixelFormatDescriptors[source->format];
         g_sourcePixelFormat=src;
-#if __SIZEOF_POINTER__ > 4
-        if(src.flags) ((void *)n64c_guest_set_ret(&g_sourceColorBuffer, (void *)(GUEST_GET(source->pixels, void *))));
-#else
-#line 173
-        if(src.flags) g_sourceColorBuffer=source->pixels;
-#endif
+        if(src.flags) ((void *)ptr_set_ret(&g_sourceColorBuffer, (void *)(((void *)(source->pixels)))));
 #line 174
-#if __SIZEOF_POINTER__ > 4
-        else ((void *)n64c_guest_set_ret(&g_sourceColorBuffer, (void *)(GUEST_GET(source->palette, void *))));
-#else
-#line 174
-        else g_sourceColorBuffer=source->palette;
-#endif
+        else ((void *)ptr_set_ret(&g_sourceColorBuffer, (void *)(((void *)(source->palette)))));
 #line 175
-#if __SIZEOF_POINTER__ > 4
-        if(src.flags) ((u8 *)n64c_guest_set_ret(&g_sourcePixelIndexBuffer, (void *)(GUEST_GET(source->palette, u8 *))));
-#else
-#line 175
-        if(src.flags) g_sourcePixelIndexBuffer=source->palette;
-#endif
+        if(src.flags) ((u8 *)ptr_set_ret(&g_sourcePixelIndexBuffer, (void *)(((u8 *)(source->palette)))));
 #line 176
-#if __SIZEOF_POINTER__ > 4
-        else ((u8 *)n64c_guest_set_ret(&g_sourcePixelIndexBuffer, (void *)(0)));
-#else
-#line 176
-        else g_sourcePixelIndexBuffer=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if(src.bits==16) GUEST_SET_CB(g_readSourceColor, g_Frontend_ReadSourceHalfwordPixelAddress);
-        else if(src.bits==24) GUEST_SET_CB(g_readSourceColor, g_Frontend_ReadSourceThreeBytePixelAddress);
-        else if(src.bits==32) GUEST_SET_CB(g_readSourceColor, g_Frontend_ReadSourceWordPixelAddress);
-        if(src.type==4) GUEST_SET_CB(g_readSourceIndex, g_Frontend_ReadSourceNibbleIndexAddress);
-        else if(src.type==8) GUEST_SET_CB(g_readSourceIndex, g_Frontend_ReadSourceByteIndexAddress);
-        else if(src.type==16) GUEST_SET_CB(g_readSourceIndex, g_Frontend_UseHalfwordPixelOffsetAddress);
-        else if(src.type==24) GUEST_SET_CB(g_readSourceIndex, g_Frontend_UseThreeBytePixelOffsetAddress);
-        else if(src.type==32) GUEST_SET_CB(g_readSourceIndex, g_Frontend_UseWordPixelOffsetAddress);
-#else
-#line 177
-        if(src.bits==16) g_readSourceColor=g_Frontend_ReadSourceHalfwordPixelAddress;
-        else if(src.bits==24) g_readSourceColor=g_Frontend_ReadSourceThreeBytePixelAddress;
-        else if(src.bits==32) g_readSourceColor=g_Frontend_ReadSourceWordPixelAddress;
-        if(src.type==4) g_readSourceIndex=g_Frontend_ReadSourceNibbleIndexAddress;
-        else if(src.type==8) g_readSourceIndex=g_Frontend_ReadSourceByteIndexAddress;
-        else if(src.type==16) g_readSourceIndex=g_Frontend_UseHalfwordPixelOffsetAddress;
-        else if(src.type==24) g_readSourceIndex=g_Frontend_UseThreeBytePixelOffsetAddress;
-        else if(src.type==32) g_readSourceIndex=g_Frontend_UseWordPixelOffsetAddress;
-#endif
+        else ((u8 *)ptr_set_ret(&g_sourcePixelIndexBuffer, (void *)(0)));
+        if(src.bits==16) ((g_readSourceColor) = (g_Frontend_ReadSourceHalfwordPixelAddress));
+        else if(src.bits==24) ((g_readSourceColor) = (g_Frontend_ReadSourceThreeBytePixelAddress));
+        else if(src.bits==32) ((g_readSourceColor) = (g_Frontend_ReadSourceWordPixelAddress));
+        if(src.type==4) ((g_readSourceIndex) = (g_Frontend_ReadSourceNibbleIndexAddress));
+        else if(src.type==8) ((g_readSourceIndex) = (g_Frontend_ReadSourceByteIndexAddress));
+        else if(src.type==16) ((g_readSourceIndex) = (g_Frontend_UseHalfwordPixelOffsetAddress));
+        else if(src.type==24) ((g_readSourceIndex) = (g_Frontend_UseThreeBytePixelOffsetAddress));
+        else if(src.type==32) ((g_readSourceIndex) = (g_Frontend_UseWordPixelOffsetAddress));
         g_sourceRedMask=src.mask[0];
         g_sourceGreenMask=src.mask[1];
         g_sourceBlueMask=src.mask[2];
@@ -318,28 +199,18 @@ void Frontend_ConfigureImageConversion(ImageDescriptor *destination, ImageDescri
     }
 }
 
-void Frontend_ClearOwnedImage(int value) {
-    XPlus_FillBytes(GUEST_PTR(value, void *), 0, 32);
+void Frontend_ClearOwnedImage(OwnedImage *value) {
+    XPlus_FillBytes(value, 0, sizeof(*value));
 #line 198
 }
 
 void Frontend_ReleaseOwnedImageBuffers(OwnedImage *res) {
     if (res->flags & 1) {
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(res->pixels, void *));
-#else
-#line 202
-        Cache_FreeMemory(res->pixels);
-#endif
+        Cache_FreeMemory(((void *)(res->pixels)));
 #line 203
     }
     if ((res->flags & 2) && res->paletteCount > 0) {
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(res->palette, void *));
-#else
-#line 205
-        Cache_FreeMemory(res->palette);
-#endif
+        Cache_FreeMemory(((void *)(res->palette)));
 #line 206
     }
     XPlus_FillBytes(res, 0, 32);
@@ -354,86 +225,41 @@ s32 Frontend_CopyOwnedImage(OwnedImage *dst, OwnedImage *src) {
     s32 size;
 
     if (dst->flags & 1) {
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(dst->pixels, void *));
-#else
-#line 219
-        Cache_FreeMemory(dst->pixels);
-#endif
+        Cache_FreeMemory(((void *)(dst->pixels)));
 #line 220
     }
     if ((dst->flags & 2) && dst->paletteCount > 0) {
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(dst->palette, void *));
-#else
-#line 222
-        Cache_FreeMemory(dst->palette);
-#endif
+        Cache_FreeMemory(((void *)(dst->palette)));
 #line 223
     }
-    XPlus_FillBytes(dst, 0, 32);
+    XPlus_FillBytes(dst, 0, sizeof(*dst));
     *dst = *src;
     if (dst->paletteCount == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(dst->palette, 0);
-#else
-#line 227
-        dst->palette = 0;
-#endif
+        ((dst->palette) = (void *)(0));
 #line 228
     }
     dst->flags = 1;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(dst->palette)!= 0) {
-#else
-#line 230
-    if (dst->palette != 0) {
-#endif
+    if (((uintptr_t)(dst->palette))!= 0) {
 #line 231
         dst->flags = 3;
     }
     size = Frontend_GetImagePixelByteCount(src);
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_SET(dst->pixels, Cache_AllocateMemory(size))) == 0) {
-#else
-#line 234
-    if ((dst->pixels = Cache_AllocateMemory(size)) == 0) {
-#endif
+    if ((((dst->pixels) = (Cache_AllocateMemory(size)))) == 0) {
 #line 235
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyBytes(GUEST_GET(dst->pixels, void *), GUEST_GET(src->pixels, const void *), size);
-#else
-#line 237
-    XPlus_CopyBytes(dst->pixels, src->pixels, size);
-#endif
+    XPlus_CopyBytes(((void *)(dst->pixels)), ((const void *)(src->pixels)), size);
 #line 238
     if (src->paletteCount != 0) {
         size = Frontend_GetImagePaletteByteCount(src);
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_SET(dst->palette, Cache_AllocateMemory(size))) == 0) {
-#else
-#line 240
-        if ((dst->palette = Cache_AllocateMemory(size)) == 0) {
-#endif
+        if ((((dst->palette) = (Cache_AllocateMemory(size)))) == 0) {
 #line 241
-#if __SIZEOF_POINTER__ > 4
-            Cache_FreeMemory(GUEST_GET(dst->pixels, void *));
-#else
-#line 241
-            Cache_FreeMemory(dst->pixels);
-#endif
+            Cache_FreeMemory(((void *)(dst->pixels)));
 #line 242
-            XPlus_FillBytes(dst, 0, 32);
+            XPlus_FillBytes(dst, 0, sizeof(*dst));
             return 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyBytes(GUEST_GET(dst->palette, void *), GUEST_GET(src->palette, const void *), size);
-#else
-#line 245
-        XPlus_CopyBytes(dst->palette, src->palette, size);
-#endif
+        XPlus_CopyBytes(((void *)(dst->palette)), ((const void *)(src->palette)), size);
 #line 246
     }
     return 0;
@@ -445,11 +271,11 @@ u8 Frontend_GetOwnedImageFormat(u8 *record) {
 }
 
 s32 Frontend_GetImagePixelType(u8 *record) {
-    return g_frontendImageFormatTable[*record][0];
+    return g_pixelFormatDescriptors[*record].type;
 }
 
 s32 Frontend_GetImageBitsPerPixel(u8 *record) {
-    return g_frontendImageRecordValues[record[0] * 13];
+    return g_pixelFormatDescriptors[*record].bits;
 }
 
 /* Returns the halfword at offset 0x2 of a record. It is one of a run of accessors from

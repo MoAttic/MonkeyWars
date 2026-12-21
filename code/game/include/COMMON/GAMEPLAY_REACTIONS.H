@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_REACTIONS_H
 #define COMMON_GAMEPLAY_REACTIONS_H
@@ -22,22 +22,12 @@ typedef struct Shared_ReactionPlayerRecord Shared_ReactionPlayerRecord;
 
 
 typedef struct CDamageInfo_t {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 23
-    Shared_ReactionActor *target;
-#endif
+    void *target;
 #line 24
     s32 m_Hits;
     f32 m_Radius;
     s32 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pNode;
-#else
-#line 27
-    Shield *m_pNode;
-#endif
+    void *m_pNode;
 #line 28
 } CDamageInfo;
 
@@ -66,23 +56,13 @@ struct Shared_ReactionActor {
     char padE6[0x1A];
     s32 flags;
     char pad104[0x28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 55
-    Shared_ReactionActor *owner;
-#endif
+    void *owner;
 #line 56
     char pad130[0x40];
     s32 damageState;
     s32 health;
     char pad178[0x60];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 60
-    Shared_ReactionPlayer *player;
-#endif
+    void *player;
 #line 61
 };
 
@@ -93,12 +73,7 @@ struct Shared_ReactionPlayer {
         CVector3 position;
         struct { f32 positionX, positionY, positionZ; };
     };
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sourceModelHandles;
-#else
-#line 70
-    u16* sourceModelHandles;
-#endif
+    void *sourceModelHandles;
 #line 71
     char pad14[0xCC];
     u16 type;
@@ -108,30 +83,15 @@ struct Shared_ReactionPlayer {
     s32 damageState;
     s32 actorHealth;
     char pad178[0x60];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 79
-    Shared_ReactionPlayer *player;
-#endif
+    void *player;
 #line 80
     char pad1DC[0x10C];
     Shared_ReactionActor actor2E8;
     char pad4C4[0x110];
     s32 profileIndex;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr statistics;
-#else
-#line 84
-    Shared_ReactionStatistics * statistics;
-#endif
+    void *statistics;
 #line 85
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 85
-    void *owner; /* 0x5DC: actor that shows the reaction text */
-#endif
+    void *owner;
 #line 86
     char pad5E0[0x4];
     s32 health;
@@ -149,33 +109,13 @@ struct Shared_ReactionPlayer {
     s32 reactionFlags;
     char pad1230[0x90];
     f32 reserve; /* 0x12C0: reaction reserve */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastCountRuleVictim;
-#else
-#line 102
-    Shared_ReactionPlayer *lastCountRuleVictim;
-#endif
+    void *lastCountRuleVictim;
 #line 103
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastSquadVictim;
-#else
-#line 103
-    Shared_ReactionPlayer *lastSquadVictim;
-#endif
+    void *lastSquadVictim;
 #line 104
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr killHistory[8];
-#else
-#line 104
-    Shared_ReactionPlayer *killHistory[8];
-#endif
+    void *killHistory[8];
 #line 105
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastKiller;
-#else
-#line 105
-    Shared_ReactionPlayer *lastKiller;
-#endif
+    void *lastKiller;
 #line 106
     s32 deathReactionVariant;
     s32 killHistoryTimers[8];
@@ -187,12 +127,7 @@ struct Shared_ReactionPlayer {
     s32 messageNext; /* 0x13E8: next slot of messages */
     char messages[4][25]; /* 0x13EC */
     s32 isBot;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr botRecord;
-#else
-#line 116
-    Shared_ReactionPlayerRecord * botRecord;
-#endif
+    void *botRecord;
 #line 117
 };
 
@@ -245,22 +180,13 @@ struct Shared_ReactionPlayerRecord {
     s32 searchNodeKey;
     char pad8[0x31C];
     s32 attackerMemoryTicks;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastAttacker;
-#else
-#line 168
-    Shared_ReactionPlayer *lastAttacker;
-#endif
+    void *lastAttacker;
 #line 169
 };
 extern f32 gReactionReserveMaximum;
 extern void Playerai_ApplyDamagePacket(Shared_ReactionActor *, void *, Shared_ReactionInteraction *);
 extern void Player_PostKillMessages(Shared_ReactionPlayer *, Shared_ReactionPlayer *, Shared_ReactionInteraction *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_REACTIONS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_REACTIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

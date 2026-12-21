@@ -6,7 +6,7 @@ void osScAddClient(OSSched *scheduler, OSScClientWork *client, OSMesgQueue *queu
 extern OSSched g_systemScheduler;
 extern OSMesgQueue g_gameSchedulerMessageQueue;
 extern OSScClientWork g_gameSchedulerClient;
-int Sched_GetInterruptQueueAddress(int scheduler);
+int osScGetCmdQ(int scheduler);
 void *Sched_GetTaskWithAvailableFramebuffer(struct OSScTask_s *scheduler);
 void *Sched_GetCommandQueue(void *scheduler);
 s32 Sched_SelectRunnableTasks(struct OSSched *scheduler, struct OSScTask_s **rsp,

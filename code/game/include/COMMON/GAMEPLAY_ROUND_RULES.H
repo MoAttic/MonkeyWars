@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_ROUND_RULES_H
 #define COMMON_GAMEPLAY_ROUND_RULES_H
@@ -12,12 +12,7 @@ struct FragTagPlayerStateView {
     char pad0[0x8];
     CVector3 position; /* +0x8: actor position, shared player provider and sound CVector3 argument. */
     char pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 13
-    struct FragTagActorModelView * model; /* +0x18: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *model;
 #line 14
     char pad1C[0x158];
     s32 restoredHealth; /* +0x174: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
@@ -27,19 +22,9 @@ struct FragTagPlayerStateView {
     s8 weaponStateStorage; /* +0x458: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
     char pad459[0x17B];
     s32 playerIndex; /* +0x5D4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 22
-    struct FragTagActiveProfileView * profile; /* +0x5D8: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *profile;
 #line 23
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 23
-    void * view; /* +0x5DC: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *view;
 #line 24
     char pad5E0[0x4];
     s32 health; /* +0x5E4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
@@ -102,12 +87,7 @@ struct FragTagPlayerInputView {
     char pad0[0x8];
     CVector3 position; /* +0x8: actor position, shared player provider and sound CVector3 argument. */
     char pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 85
-    struct FragTagActorModelView * model; /* +0x18: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *model;
 #line 86
     char pad1C[0x158];
     s32 restoredHealth; /* +0x174: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
@@ -117,19 +97,9 @@ struct FragTagPlayerInputView {
     s8 weaponStateStorage; /* +0x458: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
     char pad459[0x17B];
     s32 playerIndex; /* +0x5D4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 94
-    struct FragTagEnableProfileView * profile; /* +0x5D8: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *profile;
 #line 95
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 95
-    void * view; /* +0x5DC: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-#endif
+    void *view;
 #line 96
     char pad5E0[0x4];
     s32 health; /* +0x5E4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
@@ -181,11 +151,7 @@ struct FragTagAssignmentProfileView {
 };
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_ROUND_RULES_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_ROUND_RULES_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

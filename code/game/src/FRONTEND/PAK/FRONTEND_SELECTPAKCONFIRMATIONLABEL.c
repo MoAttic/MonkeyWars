@@ -26,39 +26,19 @@ s32 Frontend_SelectPakConfirmationLabel(struct PakActionLabelView *field) {
         case 4: goto case_2;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakConfirmationDefaultLabel);
-#else
-#line 29
-    field->text = g_pakConfirmationDefaultLabel;
-#endif
+    ((field->text) = (g_pakConfirmationDefaultLabel));
 #line 30
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakConfirmationDefaultLabel);
-#else
-#line 32
-    field->text = g_pakConfirmationDefaultLabel;
-#endif
+    ((field->text) = (g_pakConfirmationDefaultLabel));
 #line 33
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakConfirmationDefaultLabel);
-#else
-#line 35
-    field->text = g_pakConfirmationDefaultLabel;
-#endif
+    ((field->text) = (g_pakConfirmationDefaultLabel));
 #line 36
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakConfirmationActiveLabel);
-#else
-#line 38
-    field->text = g_pakConfirmationActiveLabel;
-#endif
+    ((field->text) = (g_pakConfirmationActiveLabel));
 #line 39
 done:
     return 0;

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef TYPES_H
 #define TYPES_H
@@ -31,14 +31,8 @@ typedef struct IntrusiveList IntrusiveList;
    nextOffset are the byte offsets of the previous and next links inside each node, and count is the
    number of nodes. */
 struct IntrusiveList {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-    N64cGuestPtr tail;
-#else
-#line 32
     void *head;
     void *tail;
-#endif
 #line 34
     s32 prevOffset;
     s32 nextOffset;
@@ -162,17 +156,14 @@ extern void Rumble_RecycleFinishedEffectNodes(void *pool);
 
 struct Shared_World;
 struct CVector3_t;
-extern s32 Scene_FindFloorPolygon(struct Shared_World *, struct CVector3_t *);
+extern void *Scene_FindFloorPolygon(struct Shared_World *, struct CVector3_t *);
 
-extern s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelIndex);
+extern void *Scene_GetModelSectionTwoRecord(void *world, s32 modelIndex);
 
-extern void Sched_HandleRspCompletion(void *object);
 
 struct OSSched;
 
-extern void __scAppendList(struct OSSched *scheduler, void *task);
 
-extern void __scYield(void *scheduler);
 
 extern int CompareByteStrings(u8 *a, u8 *b);
 
@@ -180,9 +171,9 @@ struct GameSession;
 
 extern void SetTransitionTarget(struct GameSession *object, int value);
 
-extern void ResetPlayerItems(s32 sessionAddress, s32 selectionKey);
+extern void ResetPlayerItems(void *sessionAddress, s32 selectionKey);
 
-extern void InitializeFrontendScreenState(struct GameSession *gameSession);
+extern void Session_InitializeFrontendScreenState(struct GameSession *gameSession);
 
 extern s32 DispatchElementEvent(s32 id, s32 event, s32, s32, s32);
 
@@ -234,42 +225,36 @@ extern void __setUsptFromTempo(void *sequencePlayer, f32 tempo);
 
 extern f32 alCents2Ratio(s32 cents);
 
-extern void alCSPSetBank(void *player, void *bank);
+extern void rw_audio_csp_set_bank(void *player, void *bank);
 
 
-extern void alCSPSetVol(void *player, s16 volume);
+extern void rw_audio_csp_set_vol(void *player, s16 volume);
 
 extern void alCopy(unsigned char *source, unsigned char *destination, int count);
 
 
 
-extern float Math_Cosf(float x);
+extern float R_Cosf(float x);
 
-extern float Gu_Sinf(float x);
+extern float R_Sinf(float x);
 
 extern unsigned int Control_StopMotorEu(void *motorContext);
 
-extern void Boot_DisplaySwap(s32 framebuffer);
+extern void Boot_DisplaySwap(void *framebuffer);
+#ifndef NATIVE_GUEST_OS_MESG_DEFINED
+#define NATIVE_GUEST_OS_MESG_DEFINED
+typedef uintptr_t OSMesg;
+#endif
 
 typedef struct OSMesgQueue OSMesgQueue;
 
 struct OSMesgQueue {
-#if __SIZEOF_POINTER__ > 4
-    u32 mtqueue;
-    u32 fullqueue;
+    void *mtqueue;
+    void *fullqueue;
     s32 validCount;
     s32 first;
     s32 msgCount;
-    u32 msg;
-#else
-#line 247
-    void **mtqueue;
-    void **fullqueue;
-    s32 validCount;
-    s32 first;
-    s32 msgCount;
-    void **msg;
-#endif
+    OSMesg *msg;
 #line 253
 };
 
@@ -300,31 +285,7 @@ struct __OSContRamReadFormat {
 
 struct __OSContRamReadFormat;
 
-typedef struct OSPfs OSPfs;
-
-struct OSPfs {
-    int status;
-#if __SIZEOF_POINTER__ > 4
-    u32 queue;
-#else
-#line 286
-    struct OSMesgQueue *queue;
-#endif
-#line 287
-    int channel;
-    u8 id[32];
-    u8 label[32];
-    int version;
-    int dir_size;
-    int inode_table;
-    int minode_table;
-    int dir_table;
-    int inode_start_page;
-    u8 banks;
-    u8 activebank;
-};
-
-struct OSPfs;
+#include "../../input/in_pfs_handle.h"
 
 struct Triple;
 
@@ -332,13 +293,9 @@ extern u32 IN_MotorStop(struct Triple *);
 
 extern u32 Control_StopMotorDe(struct Triple *);
 
-extern u32 Control_StopMotorEuX(struct Triple *);
+extern u32 IN_MotorStop(struct Triple *);
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("PORT/GUEST_CHECKS/INCLUDE_TYPES_H.H")
-#include "PORT/GUEST_CHECKS/INCLUDE_TYPES_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

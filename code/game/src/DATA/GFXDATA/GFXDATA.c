@@ -743,10 +743,6 @@ HuffmanNode g_huffmanSignedSmallNodes[257] = {
     { 0x0800, -2 },
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_DATA_GFXDATA_GFXDATA_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_DATA_GFXDATA_GFXDATA_C.H"
-#endif
 #endif
 /* end of guest layout checks */

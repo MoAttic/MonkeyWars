@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_TRANSITION_H
 #define COMMON_GAMEPLAY_TRANSITION_H
@@ -23,13 +23,8 @@ struct Shared_ActorView {
     /* The actual player position also has a word representation in the published
      * SharedPlayer.views0.positionBits; Triple is the copy-provider transport ABI. */
     union { CVector3 vector; Triple words; } position;
-    s32 modelId; /* +0x14: as LevelActor.model; Player_RefreshActivePlayerSceneState refreshes it */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 24
-    void * model; /* +0x18: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *modelId; /* +0x14: as LevelActor.model; Player_RefreshActivePlayerSceneState refreshes it */
+    void *model;
 #line 25
     s32 unk_0x001C;
     s32 unk_0x0020;
@@ -43,12 +38,7 @@ struct Shared_ActorView {
     u8 pad104[0xA];
     s8 unk_0x010E;
     u8 pad10F[0x1D8 - 0x10F];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr self;
-#else
-#line 37
-    void *self; /* 0x1D8 */
-#endif
+    void *self;
 #line 38
     u8 pad1DC[0x1F0 - 0x1DC];
     s32 frameValue; /* +0x1F0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
@@ -56,19 +46,9 @@ struct Shared_ActorView {
     LevelActor weapon; /* 0x2E8: complete embedded weapon actor */
     s32 actorState; /* +0x5D0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     u32 mode; /* +0x5D4: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controls;
-#else
-#line 44
-    struct Shared_ControlView * controls; /* +0x5D8: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *controls;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr message;
-#else
-#line 45
-    void *message; /* +0x5DC: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *message;
 #line 46
     s32 state; /* +0x5E0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     s32 health; /* 0x5E4 */
@@ -86,72 +66,76 @@ struct Shared_ActorView {
     };
     Shared_ActionSlot actions[22]; /* 0x602 */
     s16 selectedAction; /* 0x62E */
-    u8 pad630[8];
+    s16 queuedAction;
+    s16 lastAction;
+    u8 pad634[4];
     u32 trackEventBits; /* 0x638: Menu_TriggerTrackEvent */
     u8 pad63C[8];
     u8 eventCounters[2][6]; /* 0x644, 0x64A: Player_ResetInventoryAndCounters */
     s16 action; /* +0x650: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char pad652[6];
+    s16 previousAction, priorState, reserved656;
     f32 actionTimer; /* 0x658 */
-    char pad65C[8];
+    s32 savedTimer, previousTimer;
     s32 unk_0x0664;
-    char pad668[0x688 - 0x668];
+    s32 reserved668;
+    f32 movementTimeScale, shieldTime;
+    f32 secondEffectTime, rangeTimer;
+    char pad67C[12];
     char profile[16]; /* 0x688 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 69
-    void *controller; /* +0x698: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *controller;
 #line 70
-    char pad69C[8];
+    f32 turnInput, pitchInput;
     f32 lateralInput; /* 0x6A4 */
-    char pad6A8[4];
+    f32 forwardInput;
     s32 actionFlags; /* 0x6AC */
     s32 unk_0x06B0;
     char pad6B4[0xC];
     f32 forwardSpeed; /* 0x6C0 */
     f32 lateralSpeed; /* 0x6C4 */
-    char pad6C8[0x1C];
+    f32 moveSpeed, lastVelY;
+    s32 onGround;
+    f32 forwardBoostSpeed, boostStrength, boostCooldown, reserved6E0;
     f32 unk_0x06E4;
-    char pad6E8[0x10];
+    CVector3 movementPosition;
+    f32 heightDelta;
     CVector3 contactPosition; /* 0x6F8 */
-    char pad704[0x718 - 0x704];
+    f32 reserved704, viewPitchCorrection;
+    char pad70C[12];
     f32 speed; /* +0x718: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    u8 pad71C[4];
+    s32 forceCrouch;
     f32 transitionBlend; /* 0x720 */
-    u8 pad724[8];
+    f32 pitchOffset, kickYaw;
     f32 unk_0x072C;
-    u8 pad730[0x30];
+    f32 sway[3], sideOffset, baseHeight, forwardOffset;
+    u8 pad748[0x10];
+    f32 bobStrength, bobSpeed;
     CQuatern cameraOrientation; /* 0x760: Player_InitActorHudState */
     s16 nextWeapon; /* 0x770 */
-    u8 pad772[0x780 - 0x772];
+    s16 reserved772;
+    CVector3 requestedPosition;
     f32 modelBlend; /* 0x780 */
     f32 speedFactor; /* 0x784 */
     s32 controllerMode; /* 0x788 */
     f32 controllerTimer; /* 0x78C */
     u8 pad790[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controllerOwner;
-#else
-#line 97
-    void *controllerOwner; /* 0x794 */
-#endif
+    void *controllerOwner;
 #line 98
-    u8 pad798[0x50];
+    s32 aimModelResource;
+    CVector3 out, velocity;
+    void *candidateTarget;
+    s32 lockedAimModelResource;
+    CVector3 smooth, smoothVelocity;
+    CQuatern aimRotation;
     s32 unk_0x07E8;
-    u8 pad7EC[8];
+    f32 zoom;
+    u8 pad7F0[sizeof(void *) == 8 ? 0 : 8];
     s32 modelState; /* 0x7F4 */
     f32 modelDistance; /* 0x7F8 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr effectModel;
-#else
-#line 103
-    void *effectModel; /* 0x7FC */
-#endif
+    void *effectModel;
 #line 104
     CVector3 effectPosition; /* 0x800 */
-    u8 pad80C[0x840 - 0x80C];
+    LevelActor *mount;
+    u8 padAfterMount[sizeof(void *) == 8 ? 0x28 : 0x30];
     f32 recoveryTime; /* +0x840; probe 20261019T015002519044Z */
     u8 reserved844[4];
     s32 collisionState; /* 0x848 */
@@ -162,7 +146,7 @@ struct Shared_ActorView {
     s32 reservedWord864;
     s32 reservedWord868;
     s32 effectId; /* 0x86C */
-    u8 pad870[0x938 - 0x870];
+    u8 pad870[8], hudEffect[192];
     union {
         char records[0xD40 - 0x938];
         struct { u8 pad938[0xCC0 - 0x938]; s32 unk_0x0CC0; } word;
@@ -176,7 +160,7 @@ struct Shared_ActorView {
     s32 weaponLoopSoundHandle;
     u8 pad11C4[8];
     s32 reservedWord11CC;
-    u8 pad11D0[8];
+    s32 squadFrame, countFrame;
     f32 stun; /* +0x11D8: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     f32 impulse; /* 0x11DC */
     char pad11E0[4];
@@ -193,12 +177,7 @@ struct Shared_ActorView {
     s32 reservedWord1218; /* +0x1218: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     s32 projectileBase; /* +0x121C: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     s32 projectileIndex; /* +0x1220: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr projectiles[2];
-#else
-#line 147
-    void * projectiles[2]; /* +0x1224: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *projectiles[2];
 #line 148
     s32 impulseFlags; /* +0x122C: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     s32 reservedWord1230; /* +0x1230: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
@@ -206,26 +185,23 @@ struct Shared_ActorView {
     s32 reservedWord1238; /* +0x1238: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char pad123C[0x4];
     s32 reservedWord1240; /* +0x1240: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    u8 pad1244[0x12C0 - 0x1244];
+    u8 pad1244[4];
+    void *rangeNodes[3];
+    u8 padAfterLights[0x12C0 - 0x1248 - sizeof(void *) * 3];
     f32 reserve; /* 0x12C0 */
     s32 reservedWord12C4;
     s32 reservedWord12C8;
-    s32 reset12CC[8];
+    void *reset12CC[8];
     u8 pad12EC[8];
     s32 reset12F4[8];
-    u8 pad1314[0x20];
+    f32 nameWidths[8];
     s32 reservedWord1334;
     s32 reservedWord1338;
-    u8 pad133C[8];
+    s32 reserved133C, stalledFrames;
     u8 messageHistory[5][0x15]; /* 0x1344 */
     u8 pad13AD[3];
     s32 messageIndex; /* 0x13B0 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animationStateTable;
-#else
-#line 168
-    s32 *animationStateTable;
-#endif
+    void *animationStateTable;
 #line 169
     s32 weaponChanged; /* 0x13B8 */
     s32 secondaryChanged;
@@ -234,32 +210,17 @@ struct Shared_ActorView {
     char pad13C5[0x3];
     s32 special; /* +0x13C8: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char pad13CC[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr parent;
-#else
-#line 176
-    void * parent; /* +0x13E0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *parent;
 #line 177
     u8 pad13E4[8];
     u8 effectPayload[100]; /* 0x13EC */
     s32 remote; /* 0x1450 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 180
-    void *owner; /* 0x1454 */
-#endif
+    void *owner;
 #line 181
     CVector3 aimPoint; /* 0x1458: where the aim ray hit */
     CVector3 aimPoint2; /* 0x1464 */
     CVector3 aimNormal; /* 0x1470: surface normal at the hit */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr aimTarget;
-#else
-#line 184
-    void *aimTarget; /* 0x147C: what the aim ray hit, or NULL */
-#endif
+    void *aimTarget;
 #line 185
     u8 pad1480[0x1600 - 0x1480];
     f32 transform1600[16]; /* 0x1600 */
@@ -268,13 +229,8 @@ struct Shared_ActorView {
     u8 pad16D0[4];
     s32 pickupEffectToggle;
     s16 reservedHalf16D8;
-    u8 pad16DA[6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 193
-    struct Shared_ActorView * next; /* +0x16E0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *previousPlayer;
+    void *next;
 #line 194
 };
 
@@ -334,12 +290,7 @@ struct Shared_SpecialObjectView {
 typedef struct Shared_GlobalPlayers Shared_GlobalPlayers;
 struct Shared_GlobalPlayers {
     s32 unused; /* +0x0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 252
-    char *players; /* +0x4: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-#endif
+    void *players;
 #line 253
     s32 count; /* +0x8: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char controller[20]; /* +0xC: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
@@ -370,11 +321,7 @@ struct Shared_HeightBonuses {
     f32 spawn; /* +0x0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     f32 projectile; /* +0x4: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_TRANSITION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_TRANSITION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

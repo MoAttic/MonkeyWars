@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H
 #define SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H
@@ -32,19 +32,9 @@ struct OwnerStaticInstanceDrawGeometryVariant {
 };
 struct ActorResourceStatusView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr geometryVariant;
-#else
-#line 33
-    char * geometryVariant;
-#endif
+    void *geometryVariant;
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    char pad18[0xD8 - 0x18 - sizeof(N64cGuestPtr)];
-#else
-#line 34
-    char pad18[0xD8 - 0x18 - sizeof(char*)];
-#endif
+    char pad18[0xD8 - 0x18 - sizeof(void *)];
 #line 35
     unsigned short statusFlags;
 };
@@ -59,21 +49,11 @@ struct ResourceBinding {
     u8 padding000[1];
     s8 variant; /* 0x01 */
     u8 padding002[0x1E];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 48
-    s32 *resource; /* 0x20: loaded resource descriptor */
-#endif
+    void *resource;
 #line 49
     u8 padding024[4];
     u8 transform[140]; /* 0x28 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loadedResource;
-#else
-#line 51
-    void *loadedResource; /* 0xB4 */
-#endif
+    void *loadedResource;
 #line 52
     u8 runtimeState[24]; /* 0xB8 */
     s32 registrationFlags; /* 0xD0 */
@@ -90,19 +70,9 @@ struct ResourceFadeDefinition {
     u32 threshold; /* 0x24 */
 };
 struct ResourceNodePair {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr first;
-#else
-#line 67
-    CacheResourceNode *first;
-#endif
+    void *first;
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr second;
-#else
-#line 68
-    CacheResourceNode *second;
-#endif
+    void *second;
 #line 69
 };
 /* Resource manager slot and its wait queue (g_resourceSlotLockState / g_resourceHeapLockQueue). */
@@ -116,11 +86,7 @@ extern void Statinst_RefreshResourceUsage(void *resourceBinding);
 extern s8 Statinst_SelectGameModeVariant(struct LevelActor *actor);
 extern void Statinst_DrawForGameMode(void *);
 extern CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource *first, CachedResource *second, s32 mode, void *owner, void *tag, void *spare, s32 async);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

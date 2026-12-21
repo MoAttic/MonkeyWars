@@ -30,41 +30,16 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
     u8 rgba[4];
     u32 width,height,right,bottom;
     f32 alpha,scale,value;
-#if __SIZEOF_POINTER__ > 4
-    if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active) {
-#else
-#line 29
-    if(g_cinemaSequenceState->active) {
-#endif
+    if(((Shared_MenuContext *)(g_cinemaSequenceState))->active) {
         width = toUnsigned(rectangle->width, 0.0f);
         height = toUnsigned(rectangle->height, 0.0f);
         right = toUnsigned(unsignedWidth(width) + rectangle->x, 0.0f);
         bottom = toUnsigned(unsignedHeight(height) + rectangle->y, 0.0f);
-#if __SIZEOF_POINTER__ > 4
-        baseColor=Track_EvaluateTrackColor(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);
-#else
-#line 42
-        baseColor=Track_EvaluateTrackColor(g_cinemaSequenceState->time);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        alpha=Track_EvaluateTrackOpacity(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);
-#else
-#line 43
-        alpha=Track_EvaluateTrackOpacity(g_cinemaSequenceState->time);
-#endif
+        baseColor=Track_EvaluateTrackColor(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
+        alpha=Track_EvaluateTrackOpacity(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
         color=baseColor;
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->fadeRequested) {
-#else
-#line 45
-        if(g_cinemaSequenceState->fadeRequested) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            scale=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->fade;
-#else
-#line 46
-            scale=g_cinemaSequenceState->fade;
-#endif
+        if(((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested) {
+            scale=((Shared_MenuContext *)(g_cinemaSequenceState))->fade;
             if(scale<0.0f)scale=0.0f;
             color.x=baseColor.x*scale;
             color.y=baseColor.y*scale;
@@ -91,22 +66,13 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
         {
             extern s32 Cinema_IsSequenceInWindow(void);
             extern void CCinema_DrawMessages(void);
-#if __SIZEOF_POINTER__ > 4
-            if (Cinema_IsSequenceInWindow() && GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->messageCount > 0) {
-#else
-            if (Cinema_IsSequenceInWindow() && g_cinemaSequenceState->messageCount > 0) {
-#endif
+            if (Cinema_IsSequenceInWindow() && ((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount > 0) {
                 CCinema_DrawMessages();
             }
         }
         DrawColorRectangle(&g_gameSession,rgba,width,height,right,bottom);
     }
-#if __SIZEOF_POINTER__ > 4
-    if(GUEST_GET(g_cinemaLetterboxEnabled, void *))Track_DrawLetterboxBands();
-#else
-#line 72
-    if(g_cinemaLetterboxEnabled)Track_DrawLetterboxBands();
-#endif
+    if(((void *)(g_cinemaLetterboxEnabled)))Track_DrawLetterboxBands();
 }
 
 /* When the entry table is available, loads it through LocatePackSection and Cache_RequestResource, finds the
@@ -160,29 +126,14 @@ void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *o
     if (g_cinemaPlaybackFlag != 0) {
         id4 = obj->trackId;
         idA = obj->variantId;
-#if __SIZEOF_POINTER__ > 4
-        key = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
-#else
-#line 126
-        key = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
-#endif
+        key = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
         if (key == 0) {
             table = 0;
         } else {
             table = Cache_RequestResource(0, key, key, size, 51, 0, 0, g_cinemaDirectoryText, 1);
         }
-#if __SIZEOF_POINTER__ > 4
-        n = *GUEST_GET(g_trackResourceDirectory, s32 *) - 1;
-#else
-#line 132
-        n = *g_trackResourceDirectory - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        entry = (TrackOverlayIdEntry *)(GUEST_GET(*(N64cGuestPtr *)table, s32 *) + 2);
-#else
-#line 133
-        entry = (TrackOverlayIdEntry *)(*table + 2);
-#endif
+        n = *((s32 *)(g_world.trackBundle)) - 1;
+        entry = (TrackOverlayIdEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 134
         for (i = 0; i < n; i++, entry++) {
             if (entry->id4 == id4 && entry->id0 == idA) {
@@ -190,31 +141,11 @@ void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *o
             }
         }
         if (found != -1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target, owner);
-#else
-#line 140
-            g_cinemaSequenceState->target = owner;
-#endif
+            ((((Shared_MenuContext *)(g_cinemaSequenceState))->target) = (owner));
 #line 141
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->targetD8 = idA;
-#else
-#line 141
-            g_cinemaSequenceState->targetD8 = idA;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resourceDC = found;
-#else
-#line 142
-            g_cinemaSequenceState->resourceDC = found;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pendingTrackId = 1;
-#else
-#line 143
-            g_cinemaSequenceState->pendingTrackId = 1;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = idA;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = found;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId = 1;
         }
         Cache_UnlockResource(0, table);
     }
@@ -231,70 +162,30 @@ s32 Track_RequestTrackByKey(s32 key) {
     if (g_cinemaPlaybackFlag == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    loaded = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
-#else
-#line 160
-    loaded = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
-#endif
+    loaded = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
     if (loaded == 0) {
         table = 0;
     } else {
         table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
     }
     i = 0;
-#if __SIZEOF_POINTER__ > 4
-    entries = (TrackResourceEntry *)(GUEST_GET(*(N64cGuestPtr *)table, s32 *) + 2);
-#else
-#line 173
-    entries = (TrackResourceEntry *)(*table + 2);
-#endif
+    entries = (TrackResourceEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 174
-#if __SIZEOF_POINTER__ > 4
-    n = *GUEST_GET(g_trackResourceDirectory, s32 *) - 1;
-#else
-#line 174
-    n = *g_trackResourceDirectory - 1;
-#endif
+    n = *((s32 *)(g_world.trackBundle)) - 1;
     for (; i < n; i++) {
         if (entries[i].id8 == key) {
             if ((entries[i].flags & 3) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->targetD8 = entries[i].id0;
-#else
-#line 178
-                g_cinemaSequenceState->targetD8 = entries[i].id0;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = entries[i].id0;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0 = key;
-#else
-#line 180
-            g_cinemaSequenceState->requestE0 = key;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resourceDC = i;
-#else
-#line 181
-            g_cinemaSequenceState->resourceDC = i;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pendingTrackId = 1;
-#else
-#line 182
-            g_cinemaSequenceState->pendingTrackId = 1;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 = key;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = i;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId = 1;
             break;
         }
     }
     Cache_UnlockResource(0, table);
     Cinema_ClearMessageCount();
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->targetD8;
-#else
-#line 188
-    return g_cinemaSequenceState->targetD8;
-#endif
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8;
 }
 
 void Track_RequestTrackByName(char *name) {
@@ -307,58 +198,23 @@ void Track_RequestTrackByName(char *name) {
     TrackOverlayNamedEntry *entries;
 
     if (g_cinemaPlaybackFlag != 0) {
-#if __SIZEOF_POINTER__ > 4
-        loaded = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
-#else
-#line 201
-        loaded = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
-#endif
+        loaded = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
         if (loaded == 0) {
             table = 0;
         } else {
             table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
         }
         i = 0;
-#if __SIZEOF_POINTER__ > 4
-        entries = (TrackOverlayNamedEntry *)(GUEST_GET(*(N64cGuestPtr *)table, s32 *) + 2);
-#else
-#line 208
-        entries = (TrackOverlayNamedEntry *)(*table + 2);
-#endif
+        entries = (TrackOverlayNamedEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 209
-#if __SIZEOF_POINTER__ > 4
-        n = *GUEST_GET(g_trackResourceDirectory, s32 *) - 1;
-#else
-#line 209
-        n = *g_trackResourceDirectory - 1;
-#endif
+        n = *((s32 *)(g_world.trackBundle)) - 1;
         for (; i < n; i++) {
             if (((s32 (*)(char *, char *))CompareByteStrings)(name, entries[i].name) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0 = entries[i].id8;
-#else
-#line 212
-                g_cinemaSequenceState->requestE0 = entries[i].id8;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 = entries[i].id8;
                 id = entries[i].id0;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resourceDC = i;
-#else
-#line 214
-                g_cinemaSequenceState->resourceDC = i;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pendingTrackId = 1;
-#else
-#line 215
-                g_cinemaSequenceState->pendingTrackId = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->targetD8 = id;
-#else
-#line 216
-                g_cinemaSequenceState->targetD8 = id;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = i;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId = 1;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = id;
                 break;
             }
         }
@@ -377,32 +233,17 @@ s32 Track_HasNoTrackRequestItems(void) {
 
     Shared_World *tables;
     found = 0;
-#if __SIZEOF_POINTER__ > 4
-    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 2);
-#else
-#line 229
-    track = GetPackSection(g_cinemaSequenceState->resource, 2);
-#endif
+    track = GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 2);
 #line 230
     n = track[1];
     refs = (Triple *)(track + 2);
     for (i = 0; i < n; i++) {
         tables = &g_world;
         if (refs[i].y == 0) {
-#if __SIZEOF_POINTER__ > 4
-            item = &(GUEST_GET(tables->recordArray, TriggerStateBitDescriptor *))[refs[i].z];
-#else
-#line 235
-            item = &((TriggerStateBitDescriptor *)tables->recordArray)[refs[i].z];
-#endif
+            item = &(((TriggerStateBitDescriptor *)(tables->recordArray)))[refs[i].z];
 #line 236
         } else {
-#if __SIZEOF_POINTER__ > 4
-            item = &(GUEST_GET(tables->alternateRecordArray, TriggerStateBitDescriptor *))[refs[i].z];
-#else
-#line 237
-            item = &((TriggerStateBitDescriptor *)tables->alternateRecordArray)[refs[i].z];
-#endif
+            item = &(((TriggerStateBitDescriptor *)(tables->alternateRecordArray)))[refs[i].z];
 #line 238
         }
         hit = 0;

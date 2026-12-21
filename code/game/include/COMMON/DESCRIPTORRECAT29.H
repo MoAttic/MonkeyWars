@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_DESCRIPTORRECAT29_H
 #define COMMON_DESCRIPTORRECAT29_H
@@ -17,8 +17,6 @@ struct ClipView;
 typedef struct ClipView ClipView;
 
 
-struct SkyEffectObjectListsView;
-typedef struct SkyEffectObjectListsView SkyEffectObjectListsView;
 
 struct Host;
 struct Host {
@@ -52,12 +50,7 @@ typedef struct SkyEffectSortValueView SkyEffectSortValueView;
 struct Effect;
 struct Effect {
     char pad00[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 53
-    s16 *definition;
-#endif
+    void *definition;
 #line 54
     s16 mask;
     char pad12[2];
@@ -79,38 +72,7 @@ struct Host;
 typedef struct Host Host;
 
 struct SkyLayerRuntimeView;
-struct SkyLayerRuntimeView {
-    char gap0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 76
-    struct SkyLayerRuntimeView *next;
-#endif
-#line 77
-    char gap8[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 78
-    CROMSkyLayer *descriptor;
-#endif
-#line 79
-    u16 mask;
-    char gap12[2];
-    s32 texture[2];
-    f32 offsetS;
-    f32 offsetT;
-    char gap24[4];
-    UnitVtx vertices[2][15];
-    f32 throttle;
-    f32 phase;
-    f32 depth;
-    f32 phaseScale;
-    f32 textureScale;
-    f32 trim;
-    f32 opacity;
-};
+#include "COMMON/SCENE_EFFECT_POOL.H"
 
 
 extern float g_skyRotorSpinScale;
@@ -156,22 +118,16 @@ struct SkyEffectSortValueView;
 struct SkyLayerRuntimeView;
 struct Scene;
 
-struct SkyEffectObjectListsView;
-
-extern void Textload_ReadTextureAnimationInfo(s32 **, void *);
 
 
-extern void Sky_SwapEntryCallback();
-extern void Sky_CompareRotorSpeedsDescendingCallback();
-extern void Sky_CompareRotorSpeedsAscendingCallback();
+
+extern void Sky_SwapEntries();
+extern int Sky_CompareRotorSpeedsDescending();
+extern int Sky_CompareRotorSpeeds();
 
 
 extern void Gsky_ClearScreenMessage(void *owner);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_DESCRIPTORRECAT29_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_DESCRIPTORRECAT29_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

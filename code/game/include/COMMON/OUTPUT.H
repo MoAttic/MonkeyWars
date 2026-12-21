@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OUTPUT_H
 #define COMMON_OUTPUT_H
@@ -56,12 +56,7 @@ struct Polygon {
     s32 vertexCount; /* 0x14 */
     CVector3 vertices[4]; /* 0x18 */
     CVector3 normal; /* 0x48 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr input;
-#else
-#line 57
-    void *input; /* 0x54 */
-#endif
+    void *input;
 #line 58
     s32 index; /* 0x58 */
     char pad5C[0x70];
@@ -113,12 +108,7 @@ struct CapsuleSweep {
     f32 height; /* 0x1C */
     char pad20[0x1C];
     u32 flags; /* 0x3C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 108
-    struct CCollisionInfo2_t *surface; /* 0x40 */
-#endif
+    void *surface;
 #line 109
     CVector3 start;
     CVector3 end;
@@ -143,12 +133,7 @@ struct Input {
     s32 contactValue;
     u8 padC4[0x34];
     Triple vecF8;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instance104;
-#else
-#line 132
-    struct Instance *instance104;
-#endif
+    void *instance104;
 #line 133
     s32 blockValue;
     Block70 block10C;
@@ -192,23 +177,13 @@ struct Range {
 struct Instance;
 struct CCollisionResults;
 struct CCollisionResults {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instance0;
-#else
-#line 175
-    struct Instance *instance0;
-#endif
+    void *instance0;
 #line 176
     s32 instanceValue4;
     Triple vec8;
     s32 value;
     Block70 block18;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instance88;
-#else
-#line 180
-    struct Instance *instance88;
-#endif
+    void *instance88;
 #line 181
     s32 instanceValue8C;
     Triple vec90;
@@ -246,12 +221,7 @@ typedef struct CollisionSegmentSurface CollisionSegmentSurface;
 struct CollisionSegmentSurface;
 struct CollisionSegmentSurface {
     char pad0[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr limits;
-#else
-#line 217
-    Field_f32_10 *limits;
-#endif
+    void *limits;
 #line 218
     f32 x0;
     char pad48[4];
@@ -284,11 +254,7 @@ extern f32 g_collisionBlendedSlideDampingBase;
 extern f32 g_collisionBlendedSlideFractionBase;
 extern f32 g_collisionSurfaceGravityScale;
 extern CVector3 Graphu64_ProjectVectorPreservingLength(CVector3 *,CVector3 *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OUTPUT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OUTPUT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

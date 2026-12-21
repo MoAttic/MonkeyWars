@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "COMMON/HOST_LIBC.H"
@@ -34,114 +35,56 @@ s32 GetPackSize(s32 *bitSet) {
 /* 8028FD2C_6.CPP */
 /** Return the byte address named by an indexed word offset from the base. */
 void *GetPackSection(void *table, s32 index) {
-#if __SIZEOF_POINTER__ > 4
     /* The table, its entry word and the section it names are checked against the arena (code/assets/pack_loader.c). */
     return pack_pack_ram_section(table, index);
-#else
-#line 36
-    s32 *entry = (s32 *)table + index;
-    return (char *)table + entry[1];
-#endif
 #line 38
 }
 
-s32 GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut) {
+void *GetSizedPackSection(void * packAddress, s32 sectionIndex, s32 *sectionSizeOut) {
 
-#if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    pack_pack_ram_span_words(guest_pointer((unsigned int)packAddress), sectionIndex, &offset, &size);
+    pack_pack_ram_span_words(packAddress, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
-    return packAddress + (s32)offset;
-#else
-#line 42
-    s32 *next = (s32 *)(packAddress + ((sectionIndex + 1) * 4));
-    s32 *entry = (s32 *)(packAddress + (sectionIndex * 4));
-#line 44
-    *sectionSizeOut = next[1] - entry[1];
-    return packAddress + entry[1];
-#endif
+    return (u8 *)packAddress + offset;
 #line 46
 }
 
 s32 GetPackSectionSize(s32 *table, s32 index) {
-#if __SIZEOF_POINTER__ > 4
     /* Most callers discard the size and pass a table that is no pack, so an unreadable or backwards pair is 0, not a stop. */
     return pack_pack_ram_section_size(table, index);
-#else
-#line 49
-    s32 nextIndex = index + 1;
-    s32 *next = &table[nextIndex];
-    s32 *entry = &table[index];
-    s32 size;
-    s32 *output = &size;
-    *output = next[1] - entry[1];
-    return size;
-#endif
 #line 56
 }
 
 /* 8028FD2C_7.CPP */
 /** Add an indexed word from the first argument to the second argument. */
 int GetDirectoryEntry(int *directory, int bankOffset, int level) {
-#if __SIZEOF_POINTER__ > 4
     unsigned int offset;
     pack_pack_ram_offset(directory, level, &offset);
     return bankOffset + (int)offset;
-#else
-#line 61
-    directory += level;
-    return bankOffset + directory[1];
-#endif
 #line 63
 }
 
 s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut) {
-#if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
     pack_pack_ram_span_words(directory, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return bankOffset + (s32)offset;
-#else
-#line 66
-
-    s32 *next = (s32 *)(directory + ((sectionIndex + 1) * 4));
-    s32 *entry = (s32 *)(directory + (sectionIndex * 4));
-    *sectionSizeOut = next[1] - entry[1];
-    return bankOffset + entry[1];
-#endif
 #line 71
 }
 
 s32 GetPackSectionOffsetAndSize(s32 directoryAddress, s32 sectionIndex, s32 *sectionSizeOut) {
-#if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    pack_pack_ram_span_words(guest_pointer((unsigned int)directoryAddress), sectionIndex, &offset, &size);
+    pack_pack_ram_span_words(((void *)(uintptr_t)((unsigned int)directoryAddress)), sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return (s32)offset;
-#else
-#line 74
-
-    s32 *next = (s32 *)(directoryAddress + ((sectionIndex + 1) * 4));
-    s32 *entry = (s32 *)(directoryAddress + (sectionIndex * 4));
-    *sectionSizeOut = next[1] - entry[1];
-    return entry[1];
-#endif
 #line 79
 }
 
 void GetPackBaseAndSize(int *directory, int **packBaseOut, int *packSizeOut) {
-#if __SIZEOF_POINTER__ > 4
     unsigned int total;
     *packBaseOut = directory;
     pack_pack_ram_total(directory, &total);
     *packSizeOut = (int)total;
-#else
-#line 82
-    int *p;
-    *packBaseOut = directory;
-    p = directory + *directory;
-    *packSizeOut = p[1];
-#endif
 #line 86
 }
 
@@ -177,7 +120,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   u8 *sourceByte;
   u8 *destinationByte;
   first_column = 0;
-  Libc_CopyBytes(destinationBlock, sourceBlock, 8);
+  native_copy_bytes(destinationBlock, sourceBlock, 8);
   destinationByte = destinationBlock + 8;
   columnCount = ((struct IntPair *) sourceBlock)->second;
   rowCount = ((struct IntPair *) sourceBlock)->first;
@@ -206,7 +149,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   }
   if (copyBack != 0)
   {
-    Libc_CopyBytes(sourceBlock, destinationBlock, (columnCount * rowCount) + 8);
+    native_copy_bytes(sourceBlock, destinationBlock, (columnCount * rowCount) + 8);
   }
 }
 
@@ -232,107 +175,42 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   {
     return 0;
   }
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET_WORD((((EffectSlotPool *)(container))->free))== 0)
-#else
-#line 175
-  if ((((EffectSlotPool *)(container))->free) == 0)
-#endif
+  if (((uintptr_t)((((EffectSlotPool *)(container))->free)))== 0)
 #line 176
   {
-#if __SIZEOF_POINTER__ > 4
-    RecycleEffectNode(container, GUEST_GET(((EffectSlotPool *)(container))->tail, void *));
-#else
-#line 177
-    RecycleEffectNode(container, ((EffectSlotPool *)(container))->tail);
-#endif
+    RecycleEffectNode(container, ((void *)(((EffectSlotPool *)(container))->tail)));
 #line 178
   }
-#if __SIZEOF_POINTER__ > 4
-  effectActor = GUEST_GET(((EffectSlotPool *)(container))->free, char *);
-#else
-#line 179
-  effectActor = ((EffectSlotPool *)(container))->free;
-#endif
+  effectActor = ((char *)(((EffectSlotPool *)(container))->free));
 #line 180
-#if __SIZEOF_POINTER__ > 4
-  previousActiveHead = GUEST_GET(((EffectSlotPool *)(container))->head, char *);
-#else
-#line 180
-  previousActiveHead = ((EffectSlotPool *)(container))->head;
-#endif
+  previousActiveHead = ((char *)(((EffectSlotPool *)(container))->head));
 #line 181
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(((EffectSlotPool *)(container))->free, GUEST_GET_WORD(((SceneEffect *)(effectActor))->next));
-#else
-#line 181
-  ((EffectSlotPool *)(container))->free = (void *) (((SceneEffect *)(effectActor))->next);
-#endif
+  ((((EffectSlotPool *)(container))->free) = (void *)(((uintptr_t)(((SceneEffect *)(effectActor))->next))));
 #line 182
   if (previousActiveHead != 0)
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((SceneEffect *)(previousActiveHead))->prev, effectActor);
-#else
-#line 184
-    ((SceneEffect *)(previousActiveHead))->prev = effectActor;
-#endif
+    ((((SceneEffect *)(previousActiveHead))->prev) = (effectActor));
 #line 185
   }
-#if __SIZEOF_POINTER__ > 4
-  { char *next = GUEST_GET(((EffectSlotPool *)(container))->head, char *);
-#else
-#line 186
-  { char *next = ((EffectSlotPool *)(container))->head;
-#endif
+  { char *next = ((char *)(((EffectSlotPool *)(container))->head));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(((SceneEffect *)(effectActor))->prev, 0);
-#else
-#line 187
-  ((SceneEffect *)(effectActor))->prev = 0;
-#endif
+  ((((SceneEffect *)(effectActor))->prev) = (void *)(0));
 #line 188
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(((SceneEffect *)(effectActor))->next, next); }
-#else
-#line 188
-  ((SceneEffect *)(effectActor))->next = next; }
-#endif
+  ((((SceneEffect *)(effectActor))->next) = (next)); }
 #line 189
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(((EffectSlotPool *)(container))->head, effectActor);
-#else
-#line 189
-  ((EffectSlotPool *)(container))->head = effectActor;
-#endif
+  ((((EffectSlotPool *)(container))->head) = (effectActor));
 #line 190
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET_WORD((((EffectSlotPool *)(container))->tail))== 0)
-#else
-#line 190
-  if ((((EffectSlotPool *)(container))->tail) == 0)
-#endif
+  if (((uintptr_t)((((EffectSlotPool *)(container))->tail)))== 0)
 #line 191
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((EffectSlotPool *)(container))->tail, effectActor);
-#else
-#line 192
-    ((EffectSlotPool *)(container))->tail = effectActor;
-#endif
+    ((((EffectSlotPool *)(container))->tail) = (effectActor));
 #line 193
   }
   ((SceneEffect *)(effectActor))->state = (s32) ((((SceneEffect *)(effectActor))->state) | 1);
   GameObject_ResetActorMotion(effectActor);
   ((SceneEffect *)(effectActor))->lifetime = 0;
   modelResource = Scene_GetIndexedModelResource(&g_world, type);
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(((SceneEffect *)(effectActor))->counter, referenceCounter);
-#else
-#line 198
-  ((SceneEffect *)(effectActor))->counter = referenceCounter;
-#endif
+  ((((SceneEffect *)(effectActor))->counter) = (referenceCounter));
 #line 199
   if (referenceCounter != 0)
   {
@@ -340,22 +218,12 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   }
   if (g_gameSettings.local != 0)
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((SceneEffect *)(effectActor))->definition, &g_boundedEffectDefinition.header);
-#else
-#line 205
-    ((SceneEffect *)(effectActor))->definition = &g_boundedEffectDefinition.header;
-#endif
+    ((((SceneEffect *)(effectActor))->definition) = (&g_boundedEffectDefinition.header));
 #line 206
   }
   else
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((SceneEffect *)(effectActor))->definition, &g_defaultEffectDefinition);
-#else
-#line 209
-    ((SceneEffect *)(effectActor))->definition = &g_defaultEffectDefinition;
-#endif
+    ((((SceneEffect *)(effectActor))->definition) = (&g_defaultEffectDefinition));
 #line 210
   }
   ((SceneEffect *)(effectActor))->lifetime = initialLifetime;
@@ -401,24 +269,14 @@ void UpdateEffectPool(EffectSlotPool *world) {
     s32 expired;
     f32 lifetime;
 
-#if __SIZEOF_POINTER__ > 4
-    next = GUEST_GET(world->head, SceneEffect *);
-#else
-#line 254
-    next = world->head;
-#endif
+    next = ((SceneEffect *)(world->head));
 #line 255
     if (next == 0) {
         return;
     }
     do {
         actor = next;
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(actor->next, SceneEffect *);
-#else
-#line 260
-        next = actor->next;
-#endif
+        next = ((SceneEffect *)(actor->next));
 #line 261
         expired = 0;
         if (actor->lifetime > 0.0f) {
@@ -438,83 +296,33 @@ void UpdateEffectPool(EffectSlotPool *world) {
         if (expired) {
             if (actor->state & 1) {
                 actor->state &= ~1;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(actor->counter)!= 0) {
-#else
-#line 279
-                if (actor->counter != 0) {
-#endif
+                if (((uintptr_t)(actor->counter))!= 0) {
 #line 280
-#if __SIZEOF_POINTER__ > 4
-                    (*GUEST_GET(actor->counter, s32 *))--;
-#else
-#line 280
-                    (*actor->counter)--;
-#endif
+                    (*((s32 *)(actor->counter)))--;
 #line 281
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(actor->prev)!= 0) {
-#else
-#line 282
-                if (actor->prev != 0) {
-#endif
+                if (((uintptr_t)(actor->prev))!= 0) {
 #line 283
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(actor->prev, SceneEffect *)->next = actor->next;
-#else
-#line 283
-                    actor->prev->next = actor->next;
-#endif
+                    ((SceneEffect *)(actor->prev))->next = actor->next;
 #line 284
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(actor->next)!= 0) {
-#else
-#line 285
-                if (actor->next != 0) {
-#endif
+                if (((uintptr_t)(actor->next))!= 0) {
 #line 286
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(actor->next, SceneEffect *)->prev = actor->prev;
-#else
-#line 286
-                    actor->next->prev = actor->prev;
-#endif
+                    ((SceneEffect *)(actor->next))->prev = actor->prev;
 #line 287
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(world->head, SceneEffect *)== actor) {
-#else
-#line 288
-                if (world->head == actor) {
-#endif
+                if (((SceneEffect *)(world->head))== actor) {
 #line 289
                     world->head = actor->next;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(world->tail, SceneEffect *)== actor) {
-#else
-#line 291
-                if (world->tail == actor) {
-#endif
+                if (((SceneEffect *)(world->tail))== actor) {
 #line 292
                     world->tail = actor->prev;
                 }
                 actor->next = world->free;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(actor->prev, 0);
-#else
-#line 295
-                actor->prev = 0;
-#endif
+                ((actor->prev) = (void *)(0));
 #line 296
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->free, actor);
-#else
-#line 296
-                world->free = actor;
-#endif
+                ((world->free) = (actor));
 #line 297
             }
         } else {
@@ -524,12 +332,7 @@ void UpdateEffectPool(EffectSlotPool *world) {
 }
 
 void InitializeEffectSlot(struct EffectSlot *effectSlot) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(effectSlot->definition, &g_defaultEffectDefinition);
-#else
-#line 305
-    effectSlot->definition = &g_defaultEffectDefinition;
-#endif
+    ((effectSlot->definition) = (&g_defaultEffectDefinition));
 #line 306
     effectSlot->active = 3;
     effectSlot->state = 0;
@@ -552,12 +355,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
   f32 x;
   CVector3 saved;
   collisionContext = &g_secondaryCollisionContext;
-#if __SIZEOF_POINTER__ > 4
-  if (!(GUEST_GET(effect->definition, struct ActorDefinitionHeader *)->gate & 4))
-#else
-#line 324
-  if (!(effect->definition->gate & 4))
-#endif
+  if (!(((struct ActorDefinitionHeader *)(effect->definition))->gate & 4))
 #line 325
   {
     collisionContext = &g_primaryCollisionContext;
@@ -569,12 +367,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
     saved = effect->position;
   }
   Simpinst_UpdateModelAndScale(effect);
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET(effect->definition, ActorDefinitionHeader *)!= (&g_defaultEffectDefinition))
-#else
-#line 335
-  if (effect->definition != (&g_defaultEffectDefinition))
-#endif
+  if (((ActorDefinitionHeader *)(effect->definition))!= (&g_defaultEffectDefinition))
 #line 336
   {
     effect->rotation.x = 0.0f;
@@ -602,8 +395,6 @@ extern s32 Visdata_TestBoxAgainstFrustum(void *frustum, void *box);
 
 extern void Simple_DrawCachedModel(void *obj);
 
-extern unsigned char g_cameraVolumeBoundsMinZ[];
-#define g_cameraVolumeBoundsMinZ STORAGE_VIEW(g_cameraVolumeBoundsMinZ, f32 [])
 
 extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 
@@ -613,103 +404,33 @@ void RecycleGlobalEffectNode(EffectPoolNode *node) {
 
     if (node->flags & 1) {
         node->flags &= ~1;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->reference_count)!= 0) {
-#else
-#line 371
-        if (node->reference_count != 0) {
-#endif
+        if (((uintptr_t)(node->reference_count))!= 0) {
 #line 372
-#if __SIZEOF_POINTER__ > 4
-            (*GUEST_GET(node->reference_count, int *))--;
-#else
-#line 372
-            (*node->reference_count)--;
-#endif
+            (*((int *)(node->reference_count)))--;
 #line 373
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->previous)!= 0) {
-#else
-#line 374
-        if (node->previous != 0) {
-#endif
+        if (((uintptr_t)(node->previous))!= 0) {
 #line 375
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(node->previous, EffectPoolNode *)->next = node->next;
-#else
-#line 375
-            node->previous->next = node->next;
-#endif
+            ((EffectPoolNode *)(node->previous))->next = node->next;
 #line 376
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 377
-        if (node->next != 0) {
-#endif
+        if (((uintptr_t)(node->next))!= 0) {
 #line 378
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(node->next, EffectPoolNode *)->previous = node->previous;
-#else
-#line 378
-            node->next->previous = node->previous;
-#endif
+            ((EffectPoolNode *)(node->next))->previous = node->previous;
 #line 379
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_effectPoolActiveHead, EffectPoolNode *) == node) {
-#else
-#line 380
-        if (g_effectPoolActiveHead == node) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_effectPoolActiveHead, GUEST_GET(node->next, EffectPoolNode *));
-#else
-#line 381
-            g_effectPoolActiveHead = node->next;
-#endif
+        if (((EffectPoolNode *)(g_effectPoolActiveHead)) == node) {
+            ((g_effectPoolActiveHead) = (((EffectPoolNode *)(node->next))));
 #line 382
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_effectPoolActiveTail, EffectPoolNode *) == node) {
-#else
-#line 383
-        if (g_effectPoolActiveTail == node) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_effectPoolActiveTail, GUEST_GET(node->previous, EffectPoolNode *));
-#else
-#line 384
-            g_effectPoolActiveTail = node->previous;
-#endif
+        if (((EffectPoolNode *)(g_effectPoolActiveTail)) == node) {
+            ((g_effectPoolActiveTail) = (((EffectPoolNode *)(node->previous))));
 #line 385
         }
-#if __SIZEOF_POINTER__ > 4
-        oldHead = GUEST_GET(g_effectPoolFreeHead, EffectPoolNode *);
-#else
-#line 386
-        oldHead = g_effectPoolFreeHead;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->previous, 0);
-#else
-#line 387
-        node->previous = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->next, oldHead);
-#else
-#line 388
-        *(EffectPoolNode *volatile *) &node->next = oldHead;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_effectPoolFreeHead, node);
-#else
-#line 389
-        g_effectPoolFreeHead = node;
-#endif
+        oldHead = ((EffectPoolNode *)(g_effectPoolFreeHead));
+        ((node->previous) = (void *)(0));
+        ((node->next) = (oldHead));
+        ((g_effectPoolFreeHead) = (node));
     }
 }
 
@@ -723,12 +444,7 @@ void DrawVisibleEffects(char *effectPool, char *view) {
     f32 zero;
 
     Geometry_BeginModelBatch();
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(world->head, SceneEffect *);
-#else
-#line 403
-    entry = world->head;
-#endif
+    entry = ((SceneEffect *)(world->head));
 #line 404
     if (entry != 0) {
         zero = 0.0f;
@@ -751,12 +467,7 @@ void DrawVisibleEffects(char *effectPool, char *view) {
                 Simple_DrawCachedModel(entry);
                 g_menuModelFillEnabled = 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(entry->next, SceneEffect *);
-#else
-#line 425
-            entry = entry->next;
-#endif
+            entry = ((SceneEffect *)(entry->next));
 #line 426
         } while (entry != 0);
     }
@@ -764,20 +475,13 @@ void DrawVisibleEffects(char *effectPool, char *view) {
 }
 
 void CollectVisibleEffectNodes(VisibleEffectPoolView *effectPool, Results *results) {
-    f32 *bounds;
     s32 count;
     s32 limit;
     NodeGameFlowCollectVisibleEffectNodes *node;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(effectPool->head, NodeGameFlowCollectVisibleEffectNodes *);
-#else
-#line 437
-    node = effectPool->head;
-#endif
+    node = ((NodeGameFlowCollectVisibleEffectNodes *)(effectPool->head));
 #line 438
     if (node != 0) {
-        bounds = g_cameraVolumeBoundsMinZ + 1;
         limit = 512;
         do {
             Simpinst_ClearCachedResource(node);
@@ -786,30 +490,20 @@ void CollectVisibleEffectNodes(VisibleEffectPoolView *effectPool, Results *resul
             if (((node->flags & 3) == 2) &&
                 (InstHdr_CanActorReceiveInteraction(node) != 0) &&
                 !(node->flags & 0x100) &&
-                (bounds[0] > node->x0) &&
-                (bounds[-3] < node->y0) &&
-                (bounds[2] > node->x2) &&
-                (bounds[-1] < node->y2) &&
-                (bounds[1] > node->x1) &&
-                (bounds[-2] < node->y1)) {
+                (g_cameraVolumeBounds.max.x > node->x0) &&
+                (g_cameraVolumeBounds.min.x < node->y0) &&
+                (g_cameraVolumeBounds.max.z > node->x2) &&
+                (g_cameraVolumeBounds.min.z < node->y2) &&
+                (g_cameraVolumeBounds.max.y > node->x1) &&
+                (g_cameraVolumeBounds.min.y < node->y1)) {
                 count = results->count;
                 if (count != limit) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(results->nodes[count], node);
-#else
-#line 456
-                    results->nodes[count] = node;
-#endif
+                    ((results->nodes[count]) = (node));
 #line 457
                     results->count = count + 1;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NodeGameFlowCollectVisibleEffectNodes *);
-#else
-#line 460
-            node = node->next;
-#endif
+            node = ((NodeGameFlowCollectVisibleEffectNodes *)(node->next));
 #line 461
         } while (node != 0);
     }
@@ -820,89 +514,34 @@ void *AllocateActorFromPool(ActorPoolFreeListView *container)
   void *actor;
   void *node;
   struct EffectPoolNode *next;
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET_WORD((container->freeHead))== 0)
-#else
-#line 470
-  if ((container->freeHead) == 0)
-#endif
+  if (((uintptr_t)((container->freeHead)))== 0)
 #line 471
   {
-#if __SIZEOF_POINTER__ > 4
-    RecycleEffectNode(container, GUEST_GET(container->activeTail, void *));
-#else
-#line 472
-    RecycleEffectNode(container, container->activeTail);
-#endif
+    RecycleEffectNode(container, ((void *)(container->activeTail)));
 #line 473
   }
-#if __SIZEOF_POINTER__ > 4
-  node = GUEST_GET(container->freeHead, void *);
-#else
-#line 474
-  node = container->freeHead;
-#endif
+  node = ((void *)(container->freeHead));
 #line 475
-#if __SIZEOF_POINTER__ > 4
-  next = GUEST_GET(container->next, struct EffectPoolNode *);
-#else
-#line 475
-  next = container->next;
-#endif
+  next = ((struct EffectPoolNode *)(container->next));
 #line 476
   container->freeHead = ((VisibleEffectNodeLinks *)(node))->next;
   if (next != 0)
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(next->previous, node);
-#else
-#line 479
-    next->previous = node;
-#endif
+    ((next->previous) = (node));
 #line 480
   }
-#if __SIZEOF_POINTER__ > 4
-  actor = GUEST_GET(container->next, void *);
-#else
-#line 481
-  actor = container->next;
-#endif
+  actor = ((void *)(container->next));
 #line 482
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(((VisibleEffectNodeLinks *)(node))->previous, 0);
-#else
-#line 482
-  ((VisibleEffectNodeLinks *)(node))->previous = 0;
-#endif
+  ((((VisibleEffectNodeLinks *)(node))->previous) = (void *)(0));
 #line 483
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(((VisibleEffectNodeLinks *)(node))->next, actor);
-#else
-#line 483
-  ((VisibleEffectNodeLinks *)(node))->next = actor;
-#endif
+  ((((VisibleEffectNodeLinks *)(node))->next) = (actor));
 #line 484
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(container->next, node);
-#else
-#line 484
-  container->next = node;
-#endif
+  ((container->next) = (node));
 #line 485
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET_WORD((container->activeTail))== 0)
-#else
-#line 485
-  if ((container->activeTail) == 0)
-#endif
+  if (((uintptr_t)((container->activeTail)))== 0)
 #line 486
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(container->activeTail, node);
-#else
-#line 487
-    container->activeTail = node;
-#endif
+    ((container->activeTail) = (node));
 #line 488
   }
   ((VisibleEffectNodeLinks *)(node))->flags |= 1;

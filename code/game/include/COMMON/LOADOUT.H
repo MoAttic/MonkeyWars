@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LOADOUT_H
 #define COMMON_LOADOUT_H
@@ -15,12 +15,7 @@ struct Loadout;
 struct PlayerWeaponsGetAmmoCapacity;
 struct PlayerWeaponsGetAmmoCapacity {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loadout;
-#else
-#line 16
-    struct Loadout *loadout;
-#endif
+    void *loadout;
 #line 17
     char pad1C[0x5D4 - 0x1C];
     int character;
@@ -44,61 +39,26 @@ struct PlayerViewRenderListNode {
     char pad0[0xE4];
     u16 modelKind;
     char padE4[0x5DC - 0xE4 - sizeof(u16)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 39
-    void * view;
-#endif
+    void *view;
 #line 40
-#if __SIZEOF_POINTER__ > 4
-    char pad5DC[0x16E0 - 0x5DC - sizeof(N64cGuestPtr)];
-#else
-#line 40
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void*)];
-#endif
+    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
 #line 41
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 41
-    void * next;
-#endif
+    void *next;
 #line 42
 };
 
 struct PlayerHealthDefinitionView;
 struct PlayerHealthDefinitionView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 47
-    void * definition;
-#endif
+    void *definition;
 #line 48
-#if __SIZEOF_POINTER__ > 4
-    char pad18[0x5D4 - 0x18 - sizeof(N64cGuestPtr)];
-#else
-#line 48
-    char pad18[0x5D4 - 0x18 - sizeof(void*)];
-#endif
+    char pad18[0x5D4 - 0x18 - sizeof(void *)];
 #line 49
     s32 playerIndex;
     char pad5D4[0x5D8 - 0x5D4 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr options;
-#else
-#line 51
-    char * options;
-#endif
+    void *options;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x1450 - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 52
-    char pad5D8[0x1450 - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x1450 - 0x5D8 - sizeof(void *)];
 #line 53
     s32 computerControlled;
 };
@@ -126,26 +86,11 @@ extern f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState);
 struct PlayerViewListNode;
 struct PlayerViewListNode {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 79
-    void * view;
-#endif
+    void *view;
 #line 80
-#if __SIZEOF_POINTER__ > 4
-    char pad5DC[0x16E0 - 0x5DC - sizeof(N64cGuestPtr)];
-#else
-#line 80
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void*)];
-#endif
+    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
 #line 81
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 81
-    void * next;
-#endif
+    void *next;
 #line 82
 };
 
@@ -164,22 +109,12 @@ typedef struct PlayerWeaponsGetAmmoCapacity PlayerWeaponsGetAmmoCapacity;
 struct Node_Weapons_EndRound;
 struct Node_Weapons_EndRound {
     u8 pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 99
-    u8 *state;
-#endif
+    void *state;
 #line 100
     u8 pad5DC[0x280];
     s32 roundEndTimer;
     u8 pad860[0xE80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 103
-    struct Node_Weapons_EndRound *next;
-#endif
+    void *next;
 #line 104
 };
 
@@ -197,12 +132,7 @@ struct PlayerTimeScaleListNode {
     char pad0[0x670];
     f32 timeScale;
     char pad670[0x16E0 - 0x670 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 120
-    char * next;
-#endif
+    void *next;
 #line 121
 };
 
@@ -302,21 +232,12 @@ struct PlayerPositionListNode {
     char padC[0x10 - 0xC - sizeof(f32)];
     f32 positionZ;
     char pad10[0x16E0 - 0x10 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 219
-    void * next;
-#endif
+    void *next;
 #line 220
 };
 
 extern float g_playerDefaultOwnerHeight;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LOADOUT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LOADOUT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

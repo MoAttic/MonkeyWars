@@ -20,29 +20,19 @@ extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 struct Shared_World;
 extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 extern s32 Scene_GetModelIdAtIndex(void *, s32);
-extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, s32, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(SceneEffect *);
 static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
     SceneEffect *effect;
     if (g_world.visibilityEnabled == 0 && (unsigned int)scene->UsedList.count >= 3) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(scene->FreeList.head, SceneEffect *);
-#else
-#line 30
-    effect = scene->FreeList.head;
-#endif
+    effect = ((SceneEffect *)(scene->FreeList.head));
 #line 31
     if (effect != 0) {
         List_RemoveIntrusive(&scene->FreeList, effect);
         List_PrependIntrusive(&scene->UsedList, effect);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(effect->ref, ref);
-#else
-#line 34
-        effect->ref = ref;
-#endif
+        ((effect->ref) = (ref));
 #line 35
         if (ref != 0) {
             *ref += 1;
@@ -72,13 +62,12 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, GUEST_PTR(count, void *), -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, ((void *)(count)), -1, owner, scale, position, 0x80000, color, direction);
     Gobjinst_DispatchActorTypeUpdate(effect);
     return effect;
 }
 #include "PORT/CENSORED_EFFECTS.H"
 extern int censored_models_active(void);
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
 /* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip_guest.h): the
@@ -102,14 +91,14 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     effect = 0;
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
-        key = GetDirectoryEntry(GUEST_PTR(((s32)GUEST_GET_WORD(g_world.indexedDirectory)), void *), g_world.indexedBank, id);
+        key = GetDirectoryEntry(((void *)(((uintptr_t)((uintptr_t)(g_world.indexedDirectory))))), g_world.indexedBank, id);
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
-            if (pack_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
+            if (pack_anim_locate_section(*(void **)descriptor, key, 0, &clip, &size) != 0) {
                 resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
                 if (resource != 0) {
-                    if (pack_anim_object_info_for_resource(GUEST_GET_WORD(*(N64cGuestPtr *)resource), info) != 0) {
-                        count = GUEST_WORD(int, Scene_GetActorDefinition(&g_world, info[0]));
+                    if (pack_anim_object_info_for_resource(*(void **)resource, info) != 0) {
+                        count = ((int)(Scene_GetActorDefinition(&g_world, info[0])));
                         Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(info[1]));
                         effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);
                     }
@@ -121,45 +110,3 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     }
     return effect;
 }
-#else
-#line 82
-SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
-                      CVector3 color, s32 *ref) {
-    SceneEffect *effect;
-    s32 id;
-    s32 key;
-    void **descriptor;
-    void **resource;
-    RecordAnimPoolSpawnAnimationObject *record;
-    s32 count;
-    s32 size;
-    s32 clip;
-    /* The German live model directory omits these four attachment effects. */
-    if (Censored_IsAnimationVariant(variant) && censored_models_active()) {
-        return 0;
-    }
-    effect = 0;
-    id = Scene_FindModelIdIndex(&g_world, variant);
-    if (id != -1) {
-#line 90
-        key = GetDirectoryEntry(GUEST_PTR(g_world.indexedDirectory, void *), g_world.indexedBank, id);
-#line 91
-        descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
-        if (descriptor != 0) {
-#line 93
-            clip = LocatePackSection(*descriptor, key, 0, &size);
-            resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
-            if (resource != 0) {
-                record = GetPackSection(*resource, 0);
-#line 97
-                count = GUEST_WORD(int, Scene_GetActorDefinition(&g_world, record->count));
-                Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(record->angle));
-                effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);
-                Cache_UnlockResource(0, resource);
-            }
-            Cache_UnlockResource(0, descriptor);
-        }
-    }
-    return effect;
-}
-#endif

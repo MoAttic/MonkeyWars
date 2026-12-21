@@ -1,3 +1,5 @@
+#include <stddef.h>
+#include "COMMON/AUDIO_CONTEXT.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -20,14 +22,14 @@
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 struct ALSndPlayer;
-extern void alSndpSetPriority(struct ALSndPlayer *player, short index, unsigned char value);
+extern void rw_audio_snd_priority(struct ALSndPlayer *player, short index, unsigned char value);
 #include "TEXTURE/SOUND_UPDATEAUDIOCONTEXT.H"
 #include "COMMON/LISTNODE.H"
 
 
 extern void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero);
-extern void alSndpPlay(char *);
-extern void alSndpDeallocate(char *, short);
+extern void rw_audio_snd_play(char *);
+extern void rw_audio_snd_dealloc(char *, short);
 extern void Channel_UpdateVoiceVolume(ViewChannelUpdateVoicePlayback *);
 extern void Channel_UpdateVoicePan(ViewChannelUpdateVoicePlayback *);
 extern void Channel_UpdateVoicePitch(ViewChannelUpdateVoicePlayback *);
@@ -35,65 +37,40 @@ extern void Channel_UpdateVoicePitch(ViewChannelUpdateVoicePlayback *);
 
 
 
-static inline char *selectChannel(AudioVoiceContextView *context, s32 slot) {
-    alSndpSetSound(((AudioOwnerView *)context)->sound, context->slots.ids[slot]);
-    return ((AudioOwnerView *)context)->sound;
+static inline char *selectChannel(GameAudioContext *context, s32 slot) {
+    rw_audio_snd_select((char *)context->list, context->handles[slot]);
+    return (char *)context->list;
 }
 
 void Channel_UpdateVoicePlayback(ViewChannelUpdateVoicePlayback *view) {
     char *channel;
-    AudioVoiceContextView *context;
-    Slots *slots;
+    GameAudioContext *context;
+
     s32 playing;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(view->context, struct AudioVoiceContextView *)->result = GUEST_WORD(s32, Gsky_FindNearestCamera(&g_frontendScreenStatus, &view->position));
-#else
-#line 49
-    view->context->result = GUEST_WORD(int, Gsky_FindNearestCamera(&g_frontendScreenStatus, &view->position));
-#endif
+    ((GameAudioContext *)view->context)->listenerCamera = Gsky_FindNearestCamera(&g_frontendScreenStatus, (CVector3 *)&view->position);
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    playing = alSndpGetState(selectChannel(GUEST_GET(view->context, AudioVoiceContextView *), view->slot));
-#else
-#line 50
-    playing = alSndpGetState(selectChannel(view->context, view->slot));
-#endif
+    playing = rw_audio_snd_state(selectChannel(((GameAudioContext *)(view->context)), view->slot));
 #line 51
     if (view->time <= g_voicePlaybackTimeThreshold || ((view->flags & 4) && view->finished == 0)) {
         view->done = 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (view->followTrack != 0 && GUEST_GET(view->context, struct AudioVoiceContextView *)->track != view->trackId) {
-#else
-#line 54
-    if (view->followTrack != 0 && view->context->track != view->trackId) {
-#endif
+    if (view->followTrack != 0 && ((struct GameAudioContext *)(view->context))->track != view->trackId) {
 #line 55
         view->done = 1;
     }
     if (playing != 0) {
         if (view->done != 0) {
             view->done = 1;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(view->tracked, 0);
-#else
-#line 60
-            view->tracked = 0;
-#endif
+            ((view->tracked) = (void *)(0));
 #line 61
-#if __SIZEOF_POINTER__ > 4
-            context = GUEST_GET(view->context, AudioVoiceContextView *);
-#else
-#line 61
-            context = view->context;
-#endif
+            context = ((GameAudioContext *)(view->context));
 #line 62
             if (view->frame != context->frame) {
-                channel = ((AudioOwnerView *)context)->sound;
-                alSndpSetSound(channel, context->slots.ids[view->slot]);
-                if (alSndpGetState(channel) != 0) {
-                    alSndpStop(channel);
+                channel = (char *)context->list;
+                rw_audio_snd_select(channel, context->handles[view->slot]);
+                if (rw_audio_snd_state(channel) != 0) {
+                    rw_audio_snd_stop(channel);
                 }
                 view->handle = -1;
             }
@@ -105,26 +82,16 @@ void Channel_UpdateVoicePlayback(ViewChannelUpdateVoicePlayback *view) {
         return;
     }
     if ((view->flags & 0x18) == 0x10) {
-#if __SIZEOF_POINTER__ > 4
-        alSndpPlay((GUEST_GET(view->context, AudioOwnerView *))->sound);
-#else
-#line 78
-        alSndpPlay(((AudioOwnerView *)view->context)->sound);
-#endif
+        rw_audio_snd_play((char *)((GameAudioContext *)view->context)->list);
 #line 79
         return;
     }
     if (playing == 0) {
-#if __SIZEOF_POINTER__ > 4
-        context = GUEST_GET(view->context, AudioVoiceContextView *);
-#else
-#line 82
-        context = view->context;
-#endif
+        context = ((GameAudioContext *)(view->context));
 #line 83
-        slots = &context->slots;
-        alSndpDeallocate(((AudioOwnerView *)context)->sound, slots->ids[view->slot]);
-        slots->ids[view->slot] = -1;
+
+        rw_audio_snd_dealloc((char *)context->list, context->handles[view->slot]);
+        context->handles[view->slot] = -1;
         view->reserved38 = 0;
         view->reservedC = -1;
         view->reserved8 = -1;
@@ -133,19 +100,9 @@ void Channel_UpdateVoicePlayback(ViewChannelUpdateVoicePlayback *view) {
         view->reservedB4 = -1;
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(view->tracked)!= 0) {
-#else
-#line 94
-    if (view->tracked != 0) {
-#endif
+    if (((uintptr_t)(view->tracked))!= 0) {
 #line 95
-#if __SIZEOF_POINTER__ > 4
-        view->position = *GUEST_GET(view->tracked, Triple *);
-#else
-#line 95
-        view->position = *view->tracked;
-#endif
+        view->position = *((Triple *)(view->tracked));
 #line 96
     }
     Channel_UpdateVoiceVolume(view);
@@ -156,102 +113,32 @@ void Channel_UpdateVoicePlayback(ViewChannelUpdateVoicePlayback *view) {
 /* Picks the voice slot for a new sound of the given priority: the first of the sixteen slots with no sound, else the
  * lowest-priority voice below the new priority (priority 100 voices are never taken). A taken voice is released and the
  * call returns 16 (the spare voice) when that one is free, else -1. -1 also when no voice is low enough. */
-s16 Channel_SelectVoiceSlot(RecordD90 *record, s32 variant, s32 count, s16 priority, s32 unused) {
-    AudioVoiceContextView *context;
-    Slots *slots;
-    SlotCC *voice;
-    VoiceQueueNode *waiting;
-    s32 voicePriority;
-    s32 best;
-    s32 selected;
-    s32 i;
+extern void Audio_StopVoiceSlot(GameAudioContext *, s16);
 
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_GET(record->header, AudioVoiceContextView *);
-#else
-#line 115
-    context = (AudioVoiceContextView *)record->header;
-#endif
-#line 116
-    slots = &context->slots;
-    best = priority;
-    selected = -1;
-    voice = record->slots;
-    for (i = 0; i < 16; i++) {
-        if (slots->ids[i] == -1) {
-            return i;
-        }
-        voicePriority = voice->priority;
-        if (voicePriority < priority && best >= voicePriority && voicePriority != 100) {
-            best = voicePriority;
+s16 Channel_SelectVoiceSlot(RecordD90 *record, s32 variant, s32 count, s16 priority, s32 unused) {
+    GameAudioContext *context = record->header;
+    s32 best = priority;
+    s32 selected = -1;
+    for (s32 i = 0; i < 16; ++i) {
+        if (context->handles[i] == -1) return i;
+        s32 current = context->voices[i].priority;
+        if (current < priority && best >= current && current != 100) {
+            best = current;
             selected = i;
         }
-        voice++;
     }
-    if (selected == -1) {
-        return -1;
-    }
-    if (slots->ids[selected] == -1) {
-#if __SIZEOF_POINTER__ > 4
-        waiting = GUEST_GET(context->queue.next, VoiceQueueNode *);
-#else
-#line 135
-        waiting = context->queue.next;
-#endif
-#line 136
-        if (waiting != &context->queue && waiting->priority > priority) {
-            return -1;
-        }
-        return selected;
-    }
-    release(&record->slots[(s16)selected]);
-    if (record->slots[16].serial != -1) {
-        return -1;
-    }
-    return 16;
+    if (selected == -1) return -1;
+    Audio_StopVoiceSlot(context, selected);
+    return context->voices[16].secondaryKey == -1 ? 16 : -1;
 }
 
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct SoundBankState {
-    N64cGuestPtr bank;
-    char pad4[4];
-    char pool[88];
-    s16 slots[16];
-    u16 allocated;
-    char pad82[4];
-    s16 current;
-} SoundBankState;
+
 /* The native bank answers (code/audio/s_game_players.c): the first instrument's sound count, and the n-th sound
  * of it in address order, as guest words; 0 where the bank holds none. */
-extern s32 rw_audio_control_sound_count(u32);
-extern u32 rw_audio_control_sound(u32, s32);
-#else
-#line 149
-typedef struct SoundBankState {
-    ALBank_s *bank;
-    char pad4[4];
-    char pool[88];
-    s16 slots[16];
-    u16 allocated;
-    char pad82[4];
-    s16 current;
-} SoundBankState;
-#endif
-typedef struct SoundEngine {
-    char pad0[0x7C];
-    SoundBankState state;
-    s32 effect;
-    s32 serial;
-    char pad10C[0x2B8C - 0x10C];
-    s16 priorityTable;
-    char pad2B8E[2];
-    s32 f2B90;
-    char pad2B94[0x2BAC - 0x2B94];
-    s32 f2BAC;
-    char pad2BB0[0x2BBC - 0x2BB0];
-    f32 f2BBC;
-} SoundEngine;
+extern s32 rw_audio_control_sound_count(uintptr_t);
+extern uintptr_t rw_audio_control_sound(uintptr_t, s32);
+
 typedef struct SoundVoiceParameters {
     s32 effect;
     char pad4[4];
@@ -267,7 +154,7 @@ typedef struct SoundVoiceParameters {
     s16 note;
     s16 variant;
     char pad2E[0x12];
-    s32 zero50;
+    void *zero50;
     u8 mode;
 } SoundVoiceParameters;
 typedef struct SoundVoice {
@@ -276,43 +163,34 @@ typedef struct SoundVoice {
     s32 slot;
     s32 serial;
     SoundVoiceParameters parameters;
-    char pad58[0x48];
+    char pad60[0x44];
     s32 noteLength;
     s32 noteWord;
     s32 f_A8;
     s32 zeroAC;
-    char padB0[4];
+    void *context;
     s32 f_B4;
     f32 f_B8;
     s32 flagBC;
     s32 f_C0;
     s32 flagC4;
-    char padC8[4];
+    f32 volumeScale;
 } SoundVoice;
-#if __SIZEOF_POINTER__ > 4
 typedef struct SoundPlayer {
-    N64cGuestPtr engine;
-    SoundVoice voices[1];
+    void *engine;
 } SoundPlayer;
-#else
-#line 209
-typedef struct SoundPlayer {
-    SoundEngine *engine;
-    SoundVoice voices[1];
-} SoundPlayer;
-#endif
 extern s32 g_noteVoicePrimaryKeyTable[];
 extern s32 g_noteVoiceSecondaryKeyTable[];
 extern s32 SoundInfo_GetPriority(void *);
 extern s32 SoundInfo_GetMode(void *);
 extern unsigned int SoundInfo_GetPan(void *);
 extern unsigned short SoundInfo_GetFlags(void *);
-extern s16 alSndpAllocate(void *, void *);
+extern s16 rw_audio_snd_alloc(void *, void *);
 /* Starts a note on a free voice: picks the voice with Channel_SelectVoiceSlot, asks the sound set for its sample, and
  * fills in the voice record (volume, pan, pitch, which categories its effect belongs to). Returns the voice, or
  * 0 when the note's set is too small, the chance roll fails, or no voice or sample is available. */
 SoundVoice *Channel_StartNoteVoice(SoundPlayer *player, SoundDescriptor *note, s32 variant, s32 userData) {
-    SoundEngine *engine;
+    GameAudioContext *engine;
     SoundVoice *voice;
     s16 *slots;
     s16 index;
@@ -324,25 +202,15 @@ SoundVoice *Channel_StartNoteVoice(SoundPlayer *player, SoundDescriptor *note, s
     f32 pitch;
     u32 pitchByte;
     s8 notePitch;
-    SoundBankState *state;
+
     SoundVoiceParameters *parameters;
     char *pool;
 
     count = SoundInfo_GetGroup(note);
     priority = (s8)SoundInfo_GetPriority(note);
-#if __SIZEOF_POINTER__ > 4
-    engine = GUEST_GET(player->engine, SoundEngine *);
-#else
-#line 242
-    engine = player->engine;
-#endif
-    slots = engine->state.slots;
-#if __SIZEOF_POINTER__ > 4
-    if (rw_audio_control_sound_count(GUEST_GET_WORD(GUEST_GET(player->engine, SoundEngine *)->state.bank)) < count) {
-#else
-#line 244
-    if (player->engine->state.bank->instArray[0]->soundCount < count) {
-#endif
+    engine = ((GameAudioContext *)(player->engine));
+    slots = engine->handles;
+    if (rw_audio_control_sound_count(((uintptr_t)(engine->font))) < count) {
 #line 245
         return 0;
     }
@@ -359,83 +227,41 @@ SoundVoice *Channel_StartNoteVoice(SoundPlayer *player, SoundDescriptor *note, s
     if (index == -1) {
         goto fail;
     }
-    voice = &player->voices[index];
+    _Static_assert(offsetof(SoundVoice, parameters.zero50) == offsetof(Voice, tracked), "voice tracking");
+    _Static_assert(offsetof(SoundVoice, context) == offsetof(Voice, context), "voice context");
+    _Static_assert(offsetof(SoundVoice, f_A8) == offsetof(Voice, soundId), "voice sound id");
+    _Static_assert(sizeof(SoundVoice) == sizeof(Voice), "note voice stride");
+    voice = (SoundVoice *)&engine->voices[index];
     if (index == 16) {
         voice->userData = userData;
-#if __SIZEOF_POINTER__ > 4
-        voice->serial = GUEST_GET(player->engine, SoundEngine *)->serial++;
-#else
-#line 263
-        voice->serial = player->engine->serial++;
-#endif
+        voice->serial = engine->soundCounter++;
         voice->slot = 99;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->engine, SoundEngine *)->state.current = index;
-#else
-#line 266
-        player->engine->state.current = index;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        state = &GUEST_GET(player->engine, SoundEngine *)->state;
-#else
-#line 267
-        state = &player->engine->state;
-#endif
-        pool = state->pool;
-#if __SIZEOF_POINTER__ > 4
-        slot = alSndpAllocate(pool, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_sound(GUEST_GET_WORD(state->bank), count));
-#else
-#line 269
-        slot = alSndpAllocate(pool, GUEST_PTR(state->bank->instArray[0]->soundArray[count], void *));
-#endif
+        engine->selectedHandle = index;
+        pool = (char *)engine->list;
+        slot = rw_audio_snd_alloc(pool, (void *)rw_audio_control_sound(((uintptr_t)(engine->font)), count));
 #line 270
         slots[index] = slot;
         if (slot == -1) {
             voice->serial = -1;
             voice->slot = -1;
             voice->parameters.priority = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(player->engine, SoundEngine *)->state.current = -1;
-#else
-#line 275
-            player->engine->state.current = -1;
-#endif
+            engine->selectedHandle = -1;
 fail:
-#if __SIZEOF_POINTER__ > 4
-            Sound_ReleaseContextLock((s32 *)GUEST_GET(player->engine, SoundEngine *));
-#else
-#line 277
-            Sound_ReleaseContextLock((s32 *)player->engine);
-#endif
+            Sound_ReleaseContextLock((s32 *)((GameAudioContext *)(player->engine)));
             return 0;
         }
         pitch = (f32)priority * 1.27f;
-        state->allocated++;
+        ++engine->allocatedSounds;
         voice->userData = userData;
-#if __SIZEOF_POINTER__ > 4
-        voice->serial = GUEST_GET(player->engine, SoundEngine *)->serial++;
-#else
-#line 283
-        voice->serial = player->engine->serial++;
-#endif
+        voice->serial = engine->soundCounter++;
         voice->slot = slots[index];
         voice->noteLength = note->sample;
         pitchByte = (u32)pitch;
-        alSndpSetPriority(pool, slots[index], pitchByte & 0xFF);
+        rw_audio_snd_priority(pool, slots[index], pitchByte & 0xFF);
     }
-#if __SIZEOF_POINTER__ > 4
-    voice->f_A8 = GUEST_GET(player->engine, SoundEngine *)->priorityTable;
-#else
-#line 289
-    voice->f_A8 = player->engine->priorityTable;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    voice->f_C0 = GUEST_GET(player->engine, SoundEngine *)->f2BAC;
-#else
-#line 290
-    voice->f_C0 = player->engine->f2BAC;
-#endif
+    voice->f_A8 = engine->selectedSound;
+    voice->f_C0 = engine->spatialPanMode;
     voice->flagBC = 0;
     for (i = 0; i < 4; i++) {
         if (voice->f_A8 == g_noteVoicePrimaryKeyTable[i]) {
@@ -450,19 +276,9 @@ fail:
             break;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    voice->f_B4 = GUEST_GET(player->engine, SoundEngine *)->f2B90;
-#else
-#line 305
-    voice->f_B4 = player->engine->f2B90;
-#endif
+    voice->f_B4 = engine->selectedOwner;
     voice->zeroAC = 0;
-#if __SIZEOF_POINTER__ > 4
-    voice->f_B8 = GUEST_GET(player->engine, SoundEngine *)->f2BBC;
-#else
-#line 307
-    voice->f_B8 = player->engine->f2BBC;
-#endif
+    voice->f_B8 = engine->alpha;
     parameters = &voice->parameters;
     parameters->priority = priority;
     parameters->reachCopy = 32000;
@@ -473,28 +289,14 @@ fail:
     parameters->note = count;
     parameters->variant = variant;
     parameters->pitchOffset = notePitch;
-#if __SIZEOF_POINTER__ > 4
-    voice->parameters.effect = GUEST_GET(player->engine, SoundEngine *)->effect;
-#else
-#line 318
-    voice->parameters.effect = player->engine->effect;
-#endif
+    voice->parameters.effect = engine->frame;
     parameters->gain = 1.0f;
     parameters->mode = SoundInfo_GetPan(note);
     voice->noteWord = (s16)SoundInfo_GetFlags(note);
     parameters->zero50 = 0;
-#if __SIZEOF_POINTER__ > 4
-    Sound_ReleaseContextLock((s32 *)GUEST_GET(player->engine, SoundEngine *));
-#else
-#line 323
-    Sound_ReleaseContextLock((s32 *)player->engine);
-#endif
+    Sound_ReleaseContextLock((s32 *)((GameAudioContext *)(player->engine)));
     return voice;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_STARTNOTEVOICE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_STARTNOTEVOICE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

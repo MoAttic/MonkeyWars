@@ -10,18 +10,8 @@ extern void Playerai_InitializeCompactAnimationState(void *definition);
 extern void BuildPitchMatrix(void *matrix, f32 angle);
 extern s32 g_particleActorDefinition;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct EntryBlock {
-    N64cGuestPtr entries;
-    s32 half;
-} EntryBlock;
-#else
-#line 12
-typedef struct EntryBlock {
-    s32 *entries;
-    s32 half;
-} EntryBlock;
-#endif
+#include <stddef.h>
+#include "COMMON/SCENE_RESOURCE_STATE.H"
 
 typedef struct PoolVertex {
     s16 x;
@@ -36,55 +26,14 @@ typedef struct PoolVertex {
 extern unsigned char g_particleSpriteVertices[];
 #define g_particleSpriteVertices STORAGE_VIEW(g_particleSpriteVertices, PoolVertex [4])
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct PoolSlot {
-    u8 kind;                                   /* +0x0 */
-    char pad1[0x17];
-    N64cGuestPtr definition;                           /* +0x18 */
-    char pad1C[0x5C - 0x1C];
-    s32 word5C;                                /* +0x5C */
-    char pad60[0x1DC - 0x60];
-    s32 word1DC;                               /* +0x1DC */
-    char pad1E0[4];
-    s32 word1E4;                               /* +0x1E4 */
-    char pad1E8[0x1F8 - 0x1E8];
-} PoolSlot;
-#else
-#line 29
-typedef struct PoolSlot {
-    u8 kind;                                   /* +0x0 */
-    char pad1[0x17];
-    s32 *definition;                           /* +0x18 */
-    char pad1C[0x5C - 0x1C];
-    s32 word5C;                                /* +0x5C */
-    char pad60[0x1DC - 0x60];
-    s32 word1DC;                               /* +0x1DC */
-    char pad1E0[4];
-    s32 word1E4;                               /* +0x1E4 */
-    char pad1E8[0x1F8 - 0x1E8];
-} PoolSlot;
-#endif
 
-typedef struct SlotPool {
-    PoolSlot slots[128];                /* +0x0 */
-    char freeList[20];                       /* +0xFC00 */
-    char liveList[20];                       /* +0xFC14 */
-    char groups[3][0x14];                      /* +0xFC28 */
-    s32 owner;                                 /* +0xFC64 */
-    s32 count;                                 /* +0xFC68 */
-} SlotPool;
 
 /* Sets up a batch of count 0x40-byte entries starting at entries: remembers the block and half its count, runs
  * R_MtxIdent on every entry, then hands the batch to Map_ResetFramePool. */
 void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(batch->entries, entries);
-#else
-#line 56
-    batch->entries = entries;
-#endif
+    ((batch->entries) = (entries));
     batch->half = count / 2;
     for (i = 0; i < count; i++) {
         R_MtxIdent(&entries[i * 16]);
@@ -101,24 +50,19 @@ void Batch_InitSlotPool(SlotPool *pool, s32 owner) {
     s32 corner;
 
     for (i = 0; i < 128; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(pool->slots[i].definition, &g_particleActorDefinition);
-#else
-#line 73
-        pool->slots[i].definition = &g_particleActorDefinition;
-#endif
+        ((pool->slots[i].definition) = (&g_particleActorDefinition));
         pool->slots[i].kind = 2;
         pool->slots[i].word5C = 0;
         pool->slots[i].word1DC = 0;
         pool->slots[i].word1E4 = 0;
     }
-    List_InitializeIntrusive(pool->freeList, 488, 492);
+    List_InitializeIntrusive(&pool->freeList, offsetof(PoolSlot, prev), offsetof(PoolSlot, next));
     for (i = 0; i < 128; i++) {
-        List_AppendIntrusive(pool->freeList, &pool->slots[i]);
+        List_AppendIntrusive(&pool->freeList, &pool->slots[i]);
     }
-    List_InitializeIntrusive(pool->liveList, 496, 500);
+    List_InitializeIntrusive(&pool->liveList, offsetof(PoolSlot, livePrev), offsetof(PoolSlot, liveNext));
     for (i = 0; i < 3; i++) {
-        List_InitializeIntrusive(pool->groups[i], 488, 492);
+        List_InitializeIntrusive(&pool->groups[i], offsetof(PoolSlot, prev), offsetof(PoolSlot, next));
     }
     Playerai_InitializeCompactAnimationState(&g_particleActorDefinition);
     for (corner = 0; corner < 4; corner++) {
@@ -181,10 +125,6 @@ unsigned int g_batchLinkGapWordsBlock1[3] = {
     0x3C010002, 0x01010821, 0x8C30B40C,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_BATCH_BATCH_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_BATCH_BATCH_C.H"
-#endif
 #endif
 /* end of guest layout checks */

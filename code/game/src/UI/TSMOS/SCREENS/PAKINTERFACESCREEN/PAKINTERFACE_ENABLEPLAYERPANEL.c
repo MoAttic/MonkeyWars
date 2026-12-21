@@ -13,12 +13,7 @@ void PAKInterface_EnablePlayerPanel(s32 index) {
     struct PakPlayerPanelView *entry;
 
     g_gameSettings.playerSettings[index].enabled = 1;
-#if __SIZEOF_POINTER__ > 4
-    entry = (struct PakPlayerPanelView *)((char *)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) + index * sizeof(PakProfilePanelState));
-#else
-#line 16
-    entry = (struct PakPlayerPanelView *)((char *)g_pakProfileScreenState + index * sizeof(PakProfilePanelState));
-#endif
+    entry = (struct PakPlayerPanelView *)((char *)((struct PakMenuController *)(g_pakProfileScreenState)) + index * sizeof(PakProfilePanelState));
     entry->second = 2;
     entry->first = 2;
 }

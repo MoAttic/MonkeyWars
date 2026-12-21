@@ -45,18 +45,10 @@ s32 XStdio_PrintText(s32 fmt0, ...) {
     va_list args;
 
     va_start(args, fmt0);
-#if __SIZEOF_POINTER__ > 4
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, GUEST_PTR(fmt0, u8 *), args);
+    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, ((u8 *)(fmt0)), args);
     va_end(args);
     if (g_stdioScratchCallback != 0) {
-        (GUEST_CALLBACK(g_stdioScratchCallback, s32 (*)(s32 *)))(&g_stdioFormatBuffer);
-#else
-#line 50
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, (u8 *)fmt0, args);
-    va_end(args);
-    if (g_stdioScratchCallback != 0) {
-        ((s32 (*)(s32 *)) g_stdioScratchCallback)(&g_stdioFormatBuffer);
-#endif
+        (((s32 (*)(s32 *))(g_stdioScratchCallback)))(&g_stdioFormatBuffer);
 #line 54
     }
     return g_stdioFormattedLength;
@@ -66,16 +58,9 @@ s32 XStdio_PrintTextWithArguments(s32 stream, s32 writeContext, s32 fmt0, ...) {
     va_list args;
 
     va_start(args, fmt0);
-#if __SIZEOF_POINTER__ > 4
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, GUEST_PTR(fmt0, u8 *), args);
+    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, ((u8 *)(fmt0)), args);
     va_end(args);
-    (GUEST_CALLBACK(g_stdioArgumentWriteCallback, s32 (*)(s32 *, s32, s32)))(&g_stdioFormatBuffer, stream, writeContext);
-#else
-#line 62
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, (u8 *)fmt0, args);
-    va_end(args);
-    ((s32 (*)(s32 *, s32, s32)) g_stdioArgumentWriteCallback)(&g_stdioFormatBuffer, stream, writeContext);
-#endif
+    (((s32 (*)(s32 *, s32, s32))(g_stdioArgumentWriteCallback)))(&g_stdioFormatBuffer, stream, writeContext);
 #line 65
     return g_stdioFormattedLength;
 }
@@ -117,52 +102,25 @@ static inline void write_resource_word(s32 *word, s32 value) {
     *word = value;
 }
 
-#if __SIZEOF_POINTER__ > 4
-static inline void write_resource_buffer(N64cGuestPtr *buffer, void *allocation) {
-    GUEST_SET(*buffer, allocation);
+static inline void write_resource_buffer(void **buffer, void *allocation) {
+    ((*buffer) = (allocation));
 }
-#else
-#line 105
-static inline void write_resource_buffer(u8 **buffer, void *allocation) {
-    *buffer = allocation;
-}
-#endif
 #line 108
 
 static inline void clear_resource_state(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_stdioResourceStream.data, 0);
-#else
-#line 110
-    g_stdioResourceStream.data = 0;
-#endif
+    ((g_stdioResourceStream.data) = (void *)(0));
 #line 111
     g_stdioResourceStream.opened = 0;
     g_stdioResourceStream.ready = 0;
 }
 
-typedef void (*FuncPtr)(void);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioOpenCallback;
-#else
-#line 148
+
 extern ResourceOpenCallback g_stdioOpenCallback;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioCloseCallback;
-#else
-#line 150
-extern FuncPtr g_stdioCloseCallback;
-#endif
+extern void (*g_stdioCloseCallback)(void);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioReadCallback;
-#else
-#line 152
 extern ResourceReadCallback g_stdioReadCallback;
-#endif
 
 /** Pass the native variadic list to the formatter and retain its result. */
 s32 XStdio_FormatBuffer(void *goal, const char *fmt0, ...) {
@@ -233,30 +191,17 @@ void XStdio_InitializeStreams(void) {
         write_resource_word(&g_stdioResourceStream.opened,0);
         g_stdioResourceStream.ready = one;
     }
-#if __SIZEOF_POINTER__ > 4
-    XStdio_SetStreamCallbacks((ResourceOpenCallback)&g_stdioResourceOpenRomEntry, (s32)n64c_callback_register((void (*)(void))&g_stdioResourceCloseRomEntry), (ResourceReadCallback)&g_stdioResourceReadRomEntry, (s32)n64c_callback_register((void (*)(void))&g_stdioResourceWriteRomEntry), (ResourceSeekCallback)&g_stdioResourceSeekRomEntry, (FuncPtr)&g_stdioResourceTellRomEntry, (FuncPtr)&g_stdioResourceEndRomEntry);
-#else
-#line 194
-    XStdio_SetStreamCallbacks((ResourceOpenCallback)&g_stdioResourceOpenRomEntry, (s32) &g_stdioResourceCloseRomEntry, (ResourceReadCallback)&g_stdioResourceReadRomEntry, (s32) &g_stdioResourceWriteRomEntry, (ResourceSeekCallback)&g_stdioResourceSeekRomEntry, &g_stdioResourceTellRomEntry, &g_stdioResourceEndRomEntry);
-#endif
+    XStdio_SetStreamCallbacks(XStdio_OpenMemoryStream, XStdio_CloseMemoryStream,
+                              XStdio_ReadMemoryStream, XStdio_WriteMemoryStreamNoop,
+                              XStdio_SeekMemoryStream, XStdio_TellMemoryStream, XStdio_IsMemoryStreamAtEnd);
 #line 195
 }
 
 void XStdio_ShutdownStreams(void) {
     g_stdioResourceOpenCount--;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_stdioResourceStream.data)!= 0) {
-#else
-#line 199
-    if (g_stdioResourceStream.data != 0) {
-#endif
+    if (((uintptr_t)(g_stdioResourceStream.data))!= 0) {
 #line 200
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(g_stdioResourceStream.data, void *));
-#else
-#line 200
-        Cache_FreeMemory(g_stdioResourceStream.data);
-#endif
+        Cache_FreeMemory(((void *)(g_stdioResourceStream.data)));
 #line 201
     }
     clear_resource_state();
@@ -264,21 +209,11 @@ void XStdio_ShutdownStreams(void) {
 
 /* Forward both open arguments and return the callback's stream handle. */
 s32 XStdio_OpenStream(const void *name, const void *mode) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET_CB(g_stdioOpenCallback, ResourceOpenCallback)(name, mode);
-#else
-#line 262
     return g_stdioOpenCallback(name, mode);
-#endif
 }
 
 void XStdio_CloseStream(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_stdioCloseCallback, FuncPtr)();
-#else
-#line 266
     g_stdioCloseCallback();
-#endif
 }
 
 s32 XStdio_ReadStream(void *destination, s32 elementSize, s32 count, s32 handle) {
@@ -289,36 +224,16 @@ s32 XStdio_ReadStream(void *destination, s32 elementSize, s32 count, s32 handle)
     if (totalBytes == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    result = GUEST_GET_CB(g_stdioReadCallback, ResourceReadCallback)(handle, destination, totalBytes);
-#else
-#line 277
     result = g_stdioReadCallback(handle, destination, totalBytes);
-#endif
     return result / elementSize;
 }
 
 /* resmgr_stream_callbacks.CPP */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioSeekCallback;
-#else
-#line 284
 extern ResourceSeekCallback g_stdioSeekCallback;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioTellCallback;
-#else
-#line 285
-extern FuncPtr g_stdioTellCallback;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_stdioEndCallback;
-#else
-#line 286
-extern FuncPtr g_stdioEndCallback;
-#endif
+extern unsigned int (*g_stdioTellCallback)(void);
+extern int (*g_stdioEndCallback)(void);
 
 
 /* Allocates the resource once and marks its five-word state ready. */
@@ -336,48 +251,23 @@ int XStdio_ReadUnavailable(void) {
 
 /* Forward every seek argument and return the configured callback status. */
 s32 XStdio_SeekStream(s32 handle, s32 offset, s32 origin) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET_CB(g_stdioSeekCallback, ResourceSeekCallback)(handle, offset, origin);
-#else
-#line 304
     return g_stdioSeekCallback(handle, offset, origin);
-#endif
 }
 
 void XStdio_QueryStreamPosition(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_stdioTellCallback, FuncPtr)();
-#else
-#line 308
     g_stdioTellCallback();
-#endif
 }
 
 void XStdio_QueryStreamEnd(void) {
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_stdioEndCallback;
-#else
-#line 312
-    extern FuncPtr g_stdioEndCallback;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_stdioEndCallback, FuncPtr)();
-#else
-#line 313
+    extern int (*g_stdioEndCallback)(void);
     g_stdioEndCallback();
-#endif
 }
 
 s32 XStdio_ReadCharacter(s32 stream) {
     u8 readByte;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_CB(g_stdioReadCallback, ResourceReadCallback)(stream, &readByte, 1) != 0) {
-#else
-#line 320
     if (g_stdioReadCallback(stream, &readByte, 1) != 0) {
-#endif
         result = readByte;
     } else {
         result = -1;
@@ -390,35 +280,22 @@ int XStdio_WriteUnavailable(void) {
 }
 
 s32 *XStdio_FormatScratchArgumentList(s32 fmt0, va_list argumentList) {
-#if __SIZEOF_POINTER__ > 4
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, GUEST_PTR(fmt0, u8 *), argumentList);
-#else
-#line 278
-    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, (u8 *)fmt0, argumentList);
-#endif
+    g_stdioFormattedLength = Gfx_FormatArgumentList((u8 *)&g_stdioFormatBuffer, ((u8 *)(fmt0)), argumentList);
 #line 279
     return &g_stdioFormatBuffer;
 }
 
-void XStdio_SetStreamCallbacks(ResourceOpenCallback openCallback, s32 closeCallback, ResourceReadCallback readCallback, s32 writeCallback, ResourceSeekCallback seekCallback, FuncPtr tellCallback, FuncPtr endCallback) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(g_stdioOpenCallback, openCallback);
-    GUEST_SET_WORD(g_stdioCloseCallback, (u32)closeCallback);
-    GUEST_SET_CB(g_stdioReadCallback, readCallback);
+void XStdio_SetStreamCallbacks(ResourceOpenCallback openCallback, void (*closeCallback)(void),
+                               ResourceReadCallback readCallback, int (*writeCallback)(void),
+                               ResourceSeekCallback seekCallback, unsigned int (*tellCallback)(void),
+                               int (*endCallback)(void)) {
+    ((g_stdioOpenCallback) = (openCallback));
+    ((g_stdioCloseCallback) = closeCallback);
+    ((g_stdioReadCallback) = (readCallback));
     g_stdioWriteCallback = writeCallback;
-    GUEST_SET_CB(g_stdioSeekCallback, seekCallback);
-    GUEST_SET_CB(g_stdioTellCallback, tellCallback);
-    GUEST_SET_CB(g_stdioEndCallback, endCallback);
-#else
-#line 283
-    g_stdioOpenCallback = openCallback;
-    g_stdioCloseCallback = (FuncPtr)closeCallback;
-    g_stdioReadCallback = readCallback;
-    g_stdioWriteCallback = writeCallback;
-    g_stdioSeekCallback = seekCallback;
-    g_stdioTellCallback = tellCallback;
-    g_stdioEndCallback = endCallback;
-#endif
+    ((g_stdioSeekCallback) = (seekCallback));
+    ((g_stdioTellCallback) = (tellCallback));
+    ((g_stdioEndCallback) = (endCallback));
 #line 290
 }
 
@@ -435,12 +312,7 @@ void XStdio_LoadMemoryStream(void) {
 #endif
         g_stdioResourceStream.size = Pack_CartMenuBytes(g_stdioResourceStream.size);
         buffer = Cache_AllocateMemory(g_stdioResourceStream.size);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_stdioResourceStream.data, buffer);
-#else
-#line 307
-        g_stdioResourceStream.data = buffer;
-#endif
+        ((g_stdioResourceStream.data) = (buffer));
 #line 308
         Cartridge_ReadChunksAndWait(&g_cartridgeReadWorker, 0x200000, g_stdioResourceStream.size, buffer);
         stream = &g_stdioResourceStream;
@@ -450,27 +322,12 @@ void XStdio_LoadMemoryStream(void) {
 }
 
 void XStdio_FreeMemoryStream(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_stdioResourceStream.data)!= 0) {
-#else
-#line 316
-    if (g_stdioResourceStream.data != 0) {
-#endif
+    if (((uintptr_t)(g_stdioResourceStream.data))!= 0) {
 #line 317
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(g_stdioResourceStream.data, void *));
-#else
-#line 317
-        Cache_FreeMemory(g_stdioResourceStream.data);
-#endif
+        Cache_FreeMemory(((void *)(g_stdioResourceStream.data)));
 #line 318
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_stdioResourceStream.data, 0);
-#else
-#line 319
-    g_stdioResourceStream.data = 0;
-#endif
+    ((g_stdioResourceStream.data) = (void *)(0));
 #line 320
     g_stdioResourceStream.opened = 0;
     g_stdioResourceStream.ready = 0;
@@ -496,12 +353,7 @@ void XStdio_CloseMemoryStream(void) {
 
 s32 XStdio_ReadMemoryStream(s32 handle, void *destination, s32 bytes) {
     MemoryStreamBuffer *stream = &g_stdioResourceStream;
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyBytes(destination, GUEST_GET(stream->data, u8 *)+ stream->cursor, bytes);
-#else
-#line 344
-    XPlus_CopyBytes(destination, stream->data + stream->cursor, bytes);
-#endif
+    XPlus_CopyBytes(destination, ((u8 *)(stream->data))+ stream->cursor, bytes);
 #line 345
     stream->cursor = stream->cursor + bytes;
     return 1;
@@ -532,7 +384,7 @@ int XStdio_IsMemoryStreamAtEnd(void) {
 }
 
 /** Store two values in the paired global words. */
-void XStdio_SetTextOutputCallbacks(int first, int second) {
+void XStdio_SetTextOutputCallbacks(s32 (*first)(s32 *), s32 (*second)(s32 *, s32, s32)) {
     g_stdioScratchCallback = first;
     g_stdioArgumentWriteCallback = second;
 }

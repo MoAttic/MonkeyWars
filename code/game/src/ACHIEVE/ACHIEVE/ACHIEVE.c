@@ -50,7 +50,10 @@ extern PresetTable *Scene_GetBlLevelData(void *table, s32 key);
    mode byte g_gameControllerMode, indexes it by the argument times 400 and hands that entry to Defs_SetBitValue
    together with the current handle g_selectedLevelId and flag 1; an unrecognised mode does nothing. */
 
-extern u8 g_profileModeOnePlayedLevels[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeOnePlayedLevels ((u8 *)(ProfileStorage() + 0x7e))
+
 
 /* Starts the ambient track for the current stage g_selectedLevelId (stage 4, 9, 22 and 35 select tracks
    0 to 3): returns -1 when the stage has no track or when Defs_TestBit reports the slot busy,
@@ -66,7 +69,8 @@ extern u8 g_profileModeOnePlayedLevels[];
 extern u8 g_playerSettings[];
 
 /* Counts the enabled entries in a fifty-entry player table. */
-extern unsigned char g_profileUnlockFlagBase[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileUnlockFlagBase ProfileAchievementBytes()
 
 /* Marks available inventory entries with their slot indices. */
 
@@ -257,7 +261,7 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
     if (table == 0) {
         return 0;
     }
-    Libc_CopyBytes(&g_achievementPresetCopy, &table->rows[row].presets[column], sizeof(Preset));
+    native_copy_bytes(&g_achievementPresetCopy, &table->rows[row].presets[column], sizeof(Preset));
     return &g_achievementPresetCopy;
 }
 
@@ -363,22 +367,12 @@ void Achieve_ApplyProfileWeaponUnlocks(WeaponUnlockPlayerView *player) {
     WeaponUnlockProfileView *profile;
     Model *model;
     s32 profileByteOffset;
-#if __SIZEOF_POINTER__ > 4
-    profile = GUEST_GET(player->profile, WeaponUnlockProfileView *);
-#else
-#line 366
-    profile = player->profile;
-#endif
+    profile = ((WeaponUnlockProfileView *)(player->profile));
 #line 367
     if (profile->locked != 1) {
         i = 0;
         if (profile->present != 0) {
-#if __SIZEOF_POINTER__ > 4
-            model = GUEST_GET(player->model, Model *);
-#else
-#line 370
-            model = (Model *)player->model;
-#endif
+            model = ((Model *)(player->model));
 #line 371
             profileByteOffset = profile->profileIndex * 400;
                         do {

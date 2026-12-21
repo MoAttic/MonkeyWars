@@ -77,21 +77,11 @@ s16 Barrel_ReadLoopingSequenceValue(BarrelSequenceCursor *sequence) {
     u16 *cur;
     u16 value;
 
-#if __SIZEOF_POINTER__ > 4
-    cur = GUEST_GET(sequence->cur, u16 *);
-#else
-#line 80
-    cur = sequence->cur;
-#endif
+    cur = ((u16 *)(sequence->cur));
 #line 81
     value = *cur;
     cur += 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(sequence->cur, cur);
-#else
-#line 83
-    sequence->cur = cur;
-#endif
+    ((sequence->cur) = (cur));
 #line 84
     if (*(s16 *) cur == -1) {
         sequence->cur = sequence->base;
@@ -102,12 +92,7 @@ s16 Barrel_ReadLoopingSequenceValue(BarrelSequenceCursor *sequence) {
 /* Runs the hook with the arguments this function was called with: its callers pass the actor, its hook state
  * and the damage record, and the hook reads them from the same argument registers. */
 void Barrel_RunDamageHook(void *actor, struct ActorDamageHookView *callbackState, void *damage) {
-#if __SIZEOF_POINTER__ > 4
-    FuncPtr fn = GUEST_GET_CB(callbackState->callback, FuncPtr);
-#else
-#line 93
-    FuncPtr fn = callbackState->callback;
-#endif
+    FuncPtr fn = ((FuncPtr)(callbackState->callback));
 #line 94
     if (fn != 0) {
         ((void (*)(void *, void *, void *))fn)(actor, callbackState, damage);
@@ -145,24 +130,14 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     void *fallback;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((Dest *)stateController)->sound, CLoopingSoundData *);
-#else
-#line 130
-    node = ((Dest *)stateController)->sound;
-#endif
+    node = ((CLoopingSoundData *)(((Dest *)stateController)->sound));
 #line 131
     fallback = (void *)-1;
     if (node != 0) {
         if (node->state == sixth) {
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), GUEST_GET(((Dest *)stateController)->sound, void *));
-#else
-#line 136
-        SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((Dest *)stateController)->sound);
-#endif
+        SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(((Dest *)stateController)->sound)));
 #line 137
     }
 
@@ -174,24 +149,12 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
             }
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        fallback = GUEST_PTR(((LevelActor *)actor)->resourceFlags, void *);
-#else
-#line 147
-        fallback = (void *)((LevelActor *)actor)->resourceFlags;
-#endif
+        fallback = ((void *)(((LevelActor *)actor)->resourceFlags));
 #line 148
     }
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Dest *)stateController)->sound, SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), sixth, &((LevelActor *)actor)->position0,
-                      &((LevelActor *)actor)->position0, GUEST_WORD(s32, fallback)));
-#else
-#line 150
-    ((Dest *)stateController)->sound =
-        SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), sixth, &((LevelActor *)actor)->position0,
-                      &((LevelActor *)actor)->position0, (s32)fallback);
-#endif
+    ((((Dest *)stateController)->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), sixth, &((LevelActor *)actor)->position0,
+                      &((LevelActor *)actor)->position0, ((s32)(fallback)))));
 #line 153
 }
 
@@ -206,50 +169,20 @@ void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
         owner = actor;
         break;
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_PTR(((LevelActor *)actor)->resourceFlags, void *);
-#else
-#line 166
-        owner = (void *)((LevelActor *)actor)->resourceFlags;
-#endif
+        owner = ((void *)(((LevelActor *)actor)->resourceFlags));
 #line 167
         break;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((Dest *)soundState)->sound)!= 0) {
-#else
-#line 170
-    if (((Dest *)soundState)->sound != 0) {
-#endif
+    if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 171
-#if __SIZEOF_POINTER__ > 4
-        SoundElement_StopAudioBySecondaryValue(GUEST_WORD(s32, owner));
-#else
-#line 171
-        SoundElement_StopAudioBySecondaryValue(GUEST_WORD(int, owner));
-#endif
+        SoundElement_StopAudioBySecondaryValue(((s32)(owner)));
 #line 172
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((Dest *)soundState)->sound)!= 0) {
-#else
-#line 172
-        if (((Dest *)soundState)->sound != 0) {
-#endif
+        if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 173
-#if __SIZEOF_POINTER__ > 4
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), GUEST_GET(((Dest *)soundState)->sound, void *));
-#else
-#line 173
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((Dest *)soundState)->sound);
-#endif
+            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(((Dest *)soundState)->sound)));
 #line 174
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(((Dest *)soundState)->sound, 0);
-#else
-#line 174
-            ((Dest *)soundState)->sound = 0;
-#endif
+            ((((Dest *)soundState)->sound) = (void *)(0));
 #line 175
         }
     }

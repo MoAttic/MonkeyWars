@@ -51,19 +51,9 @@ static inline s32 can_fire(char *player) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 50
-        if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 51
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#else
-#line 51
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
 #line 52
                           1.0f);
         }
@@ -73,23 +63,13 @@ static inline s32 can_fire(char *player) {
 void Weaponai_DecaySpinAndActivateEffect(Shared_Actor *actor, WeaponFireState *weapon) {
     char *player;
     char *model;
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, char *);
-#else
-#line 60
-    player = actor->entity;
-#endif
+    player = ((char *)(actor->entity));
 #line 61
     if (weapon->variant != 4) {
         weapon->spin = Graphu64_DecayToZero(weapon->spin, 0.013613569f);
     }
     weapon->spinStep += weapon->spin * g_frameElapsedTime * 2.0f;
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(((SharedPlayer *)(player))->views5E8.view698_37.emitter, char *);
-#else
-#line 65
-    model = ((SharedPlayer *)(player))->views5E8.view698_37.emitter;
-#endif
+    model = ((char *)(((SharedPlayer *)(player))->views5E8.view698_37.emitter));
 #line 66
     if (!(weapon->spin < 0.0f ? 1.0f < -weapon->spin * 1.7904929f
                                                    : 1.0f < weapon->spin * 1.7904929f)) {

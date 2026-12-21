@@ -28,12 +28,7 @@ struct NoteState {
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakCompanyCodeFixed;
-#else
-#line 31
-extern unsigned char * g_pakCompanyCodeFixed;
-#endif
+extern void *g_pakCompanyCodeFixed;
 
 
 
@@ -64,11 +59,7 @@ struct PakDirectory;
 extern void Note_FreeScratchBuffer(void);
 
 void Note_AllocateScratchBuffer(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT0V3_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT0V3_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

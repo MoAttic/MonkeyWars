@@ -14,11 +14,7 @@ typedef struct CROMSimpleInstance {
     s8 rotY;
     u8 pad;
 } CROMSimpleInstance;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SCENE_SIMPLE_INSTANCE_RECORD_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SCENE_SIMPLE_INSTANCE_RECORD_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

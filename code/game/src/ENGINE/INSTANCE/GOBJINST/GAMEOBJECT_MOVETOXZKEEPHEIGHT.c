@@ -24,7 +24,7 @@ extern f32 g_materialCurrentStrengthScales[];
 extern float g_frameElapsedTime;
 #define g_frameElapsedTime STORAGE_VIEW(g_frameElapsedTime, f32 [])
 
-extern s32 InstHdr_GetActorMotionState(ActorHorizontalMovementView *);
+extern s32 InstHdr_GetActorMotionState(LevelActor *);
 
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 
@@ -32,14 +32,14 @@ extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 
  extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-static inline s32 currentEnabled(ActorHorizontalMovementView *actor) {
-    if (actor->flags & 0x3000) return 1;
-    if (actor->flags & 0x4000) return InstHdr_GetActorMotionState(actor);
+static inline s32 currentEnabled(LevelActor *actor) {
+    if (actor->motionState & 0x3000) return 1;
+    if (actor->motionState & 0x4000) return InstHdr_GetActorMotionState(actor);
     return 0;
 }
 
-void GameObject_ApplyMaterialCurrents(ActorHorizontalMovementView *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent) {
-    ActorHorizontalMovementView *rider;
+void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent) {
+    LevelActor *rider;
     f32 speed;
     CVector3 v10,v20;
     f32 blendedYaw;
@@ -67,15 +67,15 @@ void GameObject_ApplyMaterialCurrents(ActorHorizontalMovementView *actor, Horizo
     if (actor->kind == 1) {
         rider=actor;
         actorCurrentEnabled=currentEnabled(actor);
-        riderMotionFlags = rider->flags & 3;
+        riderMotionFlags = rider->motionState & 3;
     } else {
         actorCurrentEnabled = 0;
         riderMotionFlags = 0;
     }
     if ((riderMotionFlags != 0) || ((actorCurrentEnabled == 0) && !(material->flags & 0x8000))) {
-        actor->current.x = 0.0f;
-        actor->current.y = 0.0f;
-        actor->current.z = 0.0f;
+        actor->motionAngles.x = 0.0f;
+        actor->motionAngles.y = 0.0f;
+        actor->motionAngles.z = 0.0f;
         return;
     }
     if ((material->flags & 0x100) && (applyDirectionalCurrent != 0)) {
@@ -132,21 +132,21 @@ void GameObject_ApplyMaterialCurrents(ActorHorizontalMovementView *actor, Horizo
     }
     currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * g_frameElapsedTime[0];
     currentBlend = ((currentBlend < 0.0f ? 0.0f : currentBlend) > 1.0f ? 1.0f : (currentBlend < 0.0f ? 0.0f : currentBlend));
-    actorCurrent=&actor->current;
+    actorCurrent=&actor->motionAngles;
     Graphu64_InterpolateVector(actorCurrent, currentBlend, actorCurrent, &v10);
-    movement->x = (f32) (movement->x + actor->current.x);
-    movement->z = (f32) (movement->z + actor->current.z);
+    movement->x = (f32) (movement->x + actor->motionAngles.x);
+    movement->z = (f32) (movement->z + actor->motionAngles.z);
     if (material->flags & 0x100) {
         if (v10.y != 0.0f) {
-            actor->vertical = 0.0f;
+            actor->position1.y = 0.0f;
         } else {
-            previousVerticalCurrent = actor->current.y;
-            actor->current.y = (f32) (previousVerticalCurrent + ((v10.y - previousVerticalCurrent) * 0.2f));
+            previousVerticalCurrent = actor->motionAngles.y;
+            actor->motionAngles.y = (f32) (previousVerticalCurrent + ((v10.y - previousVerticalCurrent) * 0.2f));
         }
-        actor->vertical = (f32) (actor->vertical + ((2.0f * (actor->current.y * 10.24f)) + 4.0f));
+        actor->position1.y = (f32) (actor->position1.y + ((2.0f * (actor->motionAngles.y * 10.24f)) + 4.0f));
         return;
     }
-    actor->current.y += (v10.y-actor->current.y)*0.2f;
+    actor->motionAngles.y += (v10.y-actor->motionAngles.y)*0.2f;
 }
 
 /* Resets an object through Insthdr_ResetInstanceRenderIndices, then clears its words from 0x1C to 0x38 and at 0x40, 0x44
@@ -163,12 +163,7 @@ void GameObject_ResetActorMotion(void *levelActor) {
     ((LevelActor *)levelActor)->motionAngles.x = 0;
     ((LevelActor *)levelActor)->motionAngles.y = 0;
     ((LevelActor *)levelActor)->motionAngles.z = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((LevelActor *)levelActor)->attached, 0);
-#else
-#line 164
-    ((LevelActor *)levelActor)->attached = 0;
-#endif
+    ((((LevelActor *)levelActor)->attached) = (void *)(0));
 #line 165
     ((LevelActor *)levelActor)->motionState = 0;
     ((LevelActor *)levelActor)->motionIndex = -1;
@@ -188,7 +183,7 @@ void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z)
     s32 keep;
     f32 height;
 
-    height = actor->pos.y - Region_GetPolygonHeight(GUEST_PTR(actor->region, void *), actor->pos.x, actor->pos.z);
+    height = actor->pos.y - Region_GetPolygonHeight(((void *)(actor->region)), actor->pos.x, actor->pos.z);
     saved = actor->velocity;
     actor->velocity.x = actor->velocity.y = actor->velocity.z = 0.0f;
     position.x = x;
@@ -198,5 +193,5 @@ void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z)
     Unicol_MoveActorWithCollision(actor, position, g_portalAlternateCollisionQuery.w);
     g_portalAlternateCollisionQuery.w[0] = keep;
     actor->velocity = saved;
-    actor->pos.y = Region_GetPolygonHeight(GUEST_PTR(actor->region, void *), actor->pos.x, actor->pos.z) + height;
+    actor->pos.y = Region_GetPolygonHeight(((void *)(actor->region)), actor->pos.x, actor->pos.z) + height;
 }

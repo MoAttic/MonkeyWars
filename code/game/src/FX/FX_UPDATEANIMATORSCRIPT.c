@@ -22,12 +22,7 @@ void Fx_UpdateAnimatorScript(Animator *a) {
     next = 0;
     switch (a->mode) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(a->loop)!= 0) {
-#else
-#line 24
-        if (a->loop != 0) {
-#endif
+        if (((uintptr_t)(a->loop))!= 0) {
 #line 25
             next = 1;
         }
@@ -63,84 +58,39 @@ void Fx_UpdateAnimatorScript(Animator *a) {
         break;
     }
     while (next) {
-#if __SIZEOF_POINTER__ > 4
-        a->mode = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 59
-        a->mode = *a->script++;
-#endif
+        a->mode = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 60
         next = 0;
         switch (a->mode) {
         case 0:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(a->script, 0);
-#else
-#line 63
-            a->script = 0;
-#endif
+            ((a->script) = (void *)(0));
 #line 64
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(a->loop, 0);
-#else
-#line 64
-            a->loop = 0;
-#endif
+            ((a->loop) = (void *)(0));
 #line 65
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            op5 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 67
-            op5 = *a->script++;
-#endif
+            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 68
             a->time = op5;
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            op0 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 71
-            op0 = *a->script++;
-#endif
+            op0 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 72
-#if __SIZEOF_POINTER__ > 4
-            op1 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 72
-            op1 = *a->script++;
-#endif
+            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 73
             a->mode = 1;
             a->time = Graphu64_RandomBetween(op0, op1);
             break;
         case 3:
             next = 1;
-#if __SIZEOF_POINTER__ > 4
-            op4 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 78
-            op4 = *a->script++;
-#endif
+            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 79
             a->value = op4;
             break;
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            op4 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 82
-            op4 = *a->script++;
-#endif
+            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 83
-#if __SIZEOF_POINTER__ > 4
-            op5 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 83
-            op5 = *a->script++;
-#endif
+            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 84
             a->valueFrom = a->value;
             a->time = 0.0f;
@@ -149,33 +99,13 @@ void Fx_UpdateAnimatorScript(Animator *a) {
             break;
         case 5:
             next = 1;
-#if __SIZEOF_POINTER__ > 4
-            op2 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 91
-            op2 = *a->script++;
-#endif
+            op2 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 92
-#if __SIZEOF_POINTER__ > 4
-            op3 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 92
-            op3 = *a->script++;
-#endif
+            op3 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 93
-#if __SIZEOF_POINTER__ > 4
-            op1 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 93
-            op1 = *a->script++;
-#endif
+            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 94
-#if __SIZEOF_POINTER__ > 4
-            op4 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 94
-            op4 = *a->script++;
-#endif
+            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 95
             a->rgb[0] = op2;
             a->rgb[1] = op3;
@@ -183,40 +113,15 @@ void Fx_UpdateAnimatorScript(Animator *a) {
             a->alpha = op4;
             break;
         case 6:
-#if __SIZEOF_POINTER__ > 4
-            op2 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 101
-            op2 = *a->script++;
-#endif
+            op2 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 102
-#if __SIZEOF_POINTER__ > 4
-            op3 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 102
-            op3 = *a->script++;
-#endif
+            op3 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 103
-#if __SIZEOF_POINTER__ > 4
-            op1 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 103
-            op1 = *a->script++;
-#endif
+            op1 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 104
-#if __SIZEOF_POINTER__ > 4
-            op4 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 104
-            op4 = *a->script++;
-#endif
+            op4 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 105
-#if __SIZEOF_POINTER__ > 4
-            op5 = *((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 105
-            op5 = *a->script++;
-#endif
+            op5 = *((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 106
             a->rgbFrom[0] = a->rgb[0];
             a->rgbFrom[1] = a->rgb[1];
@@ -231,12 +136,7 @@ void Fx_UpdateAnimatorScript(Animator *a) {
             break;
         case 7:
             next = 1;
-#if __SIZEOF_POINTER__ > 4
-            ((f32 *)n64c_guest_postinc(&(a->script), (long)sizeof(f32)));
-#else
-#line 119
-            a->script++;
-#endif
+            ((f32 *)ptr_postinc(&(a->script), (long)sizeof(f32)));
 #line 120
             break;
         case 8:
@@ -291,10 +191,6 @@ void Fx_UpdateFillMode(void) {
         g_menuModelFillEnabled = 6;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_FX_FX_UPDATEANIMATORSCRIPT_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_FX_FX_UPDATEANIMATORSCRIPT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

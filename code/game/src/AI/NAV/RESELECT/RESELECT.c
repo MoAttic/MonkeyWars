@@ -15,12 +15,7 @@ void ReselectCloseAttack(void *brainAddress) {
     WeightSource *weights;
     s32 selectedState;
     if (Graphu64_NextRandom() % 4 == 1) {
-#if __SIZEOF_POINTER__ > 4
-        weights = (WeightSource *)(&(GUEST_GET((GUEST_GET(brain->player, Player *))->definition, ActorDefinitionHeader *))->flags);
-#else
-#line 18
-        weights = (WeightSource *)(&((ActorDefinitionHeader *)((Player *)brain->player)->definition)->flags);
-#endif
+        weights = (WeightSource *)(&(((ActorDefinitionHeader *)((((Player *)(brain->player)))->definition)))->flags);
 #line 19
         selectedState = Reselect_ChooseWeightedAttackBehavior(weights);
         brain->combat = selectedState;

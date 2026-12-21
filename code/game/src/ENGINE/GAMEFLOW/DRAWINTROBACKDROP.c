@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -20,7 +21,7 @@ extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 
 
-extern CGameStatus g_matchRoundCounters; /* the session clock and round counters (RENDERCOUNTERS.H) */
+#include "COMMON/SHARED_GAMESLOT.H"
 
 
 extern u32 Defs_GetMemorySize(void);
@@ -40,10 +41,10 @@ extern u32 Defs_GetMemorySize(void);
 /* Clears g_expansionMemoryIntroEnabled when CheckTimedSessionTransition accepts its argument with 4.0 and two fours. */
 
 /** Perform no work for callers at VRAM 0x80293DDC. */
-void OnMode5DrawComplete(s32 session) {
+void OnMode5DrawComplete(void *session) {
 }
 
-void InitializeFrontendScreenState(GameSession *gameSession) {
+void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_introSelectedItem = -1;
     g_introSelectionState = 0;
     Frontend_RequestScreenMode(0);
@@ -55,40 +56,34 @@ void InitializeFrontendScreenState(GameSession *gameSession) {
     SmXlate_SwitchScreen(29);
 }
 
-void ExitSessionAndDisablePaks(void *session) {
+void Session_ExitSessionAndDisablePaks(void *session) {
     if (g_pakRecheckRequested != 0) {
         SetTransitionTarget(session, 1);
         Control_DisableAllControllerPaks();
     }
 }
 
-/** Thin wrapper around DrawSessionWithRoundTimeout. */
-void DrawRoundTimeoutSession(GameSession *session) {
-    DrawSessionWithRoundTimeout(session);
+/** Thin wrapper around Session_DrawSessionWithRoundTimeout. */
+void Session_DrawRoundTimeoutSession(GameSession *session) {
+    Session_DrawSessionWithRoundTimeout(session);
 }
 
-void ResetSceneForIntro(void *owner) {
-    s8 *p1;
-    s8 *p2;
-    int memoryBytes;
-
+void Session_ResetSceneForIntro(void *owner) {
+    GameSession *session = owner;
     SoundElement_SetMusicPlaybackEnabled(0);
-    memoryBytes = 1496;
-    p1 = ((s8 *)(&g_matchRoundCounters)) - memoryBytes;
-    g_matchRoundCounters.transitionActive = 0;
-    g_matchRoundCounters.first = 0;
-    p1[178] = 1;
-    p1[29] = 0;
-    p1[30] = 1;
-    ResetSessionPlayerPools(owner, 0, 0);
+    g_gameSettings.counters.transitionActive = 0;
+    g_gameSettings.counters.first = 0;
+    g_gameSettings.defaults.enabled = 1;
+    g_gameSettings.local = 0;
+    g_gameSettings.mode1E = 1;
+    ResetSessionPlayerPools(session, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
-    p2 = ((s8 *)(&g_matchRoundCounters)) - (((ptrdiff_t)offsetof(Shared_MenuData, game.counters)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)));
-    Pools_ResetActorPools(p2, 1);
-    ((IntroBackdropStateView *)(p2))->poolClearedWord = 0;
+    Pools_ResetActorPools(session->players, 1);
+    session->players->rendering.monochrome = 0;
     Textload_SetTextureEffect(0);
 }
 
-void AdvanceIntroForMemorySize(GameSession *session) {
+void Session_AdvanceIntroForMemorySize(GameSession *session) {
     s32 eight;
     s32 call_result;
     u32 result;
@@ -111,7 +106,7 @@ void AdvanceIntroForMemorySize(GameSession *session) {
     }
 }
 
-void DrawIntroBackdrop(void) {
+void Session_DrawIntroBackdrop(void) {
     s32 width;
     s32 height;
 
@@ -123,21 +118,21 @@ void DrawIntroBackdrop(void) {
     }
 }
 
-void ClearSessionPlayerPools(void *owner) {
+void Session_ClearSessionPlayerPools(void *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
 }
 
-void AdvanceToModeFour(struct GameSession *value) {
+void Session_AdvanceToModeFour(struct GameSession *value) {
     if (CheckTimedSessionTransition(value, 4.0f, 4, 4) != 0) {
         g_expansionMemoryIntroEnabled = 0;
     }
 }
 
 /** Preserve the empty hook at VRAM 0x80294120. */
-void InitializeMode2(void) {
+void Session_InitializeMode2(void) {
 }
 
-void AdvanceToModeFive(struct GameSession *session)
+void Session_AdvanceToModeFive(struct GameSession *session)
 {
   s32 five;
   five = 5;

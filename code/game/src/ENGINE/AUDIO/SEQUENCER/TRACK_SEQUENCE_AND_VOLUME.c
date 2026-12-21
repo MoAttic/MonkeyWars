@@ -1,4 +1,5 @@
-extern void alCSPSetSeq(void *, void *);
+#include "COMMON/AUDIO_CONTEXT.H"
+extern void rw_audio_csp_set_seq(void *, void *);
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -44,20 +45,11 @@ void *Sequencer_SelectTrackSequence(Track *state, s32 index) {
     void *result;
     Resource *command;
     f32 duration;
-#if __SIZEOF_POINTER__ > 4
-    selection = Defs_FindSortedValue(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexTable, void *), GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexCount, index);
+    selection = Defs_FindSortedValue(((void *)(((struct GameAudioContext *)(state->context))->sequenceData)), ((struct GameAudioContext *)(state->context))->sequenceCount, index);
     if (selection != -1) {
         selection *= 2;
-        result = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
-        command = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
-#else
-#line 46
-    selection = Defs_FindSortedValue(GUEST_PTR(state->context->resourceIndexTable, void *), state->context->resourceIndexCount, index);
-    if (selection != -1) {
-        selection *= 2;
-        result = GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
-        command = GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
-#endif
+        result = GetPackSection(((void *)(((struct GameAudioContext *)(state->context))->sequenceIndex)), selection | 1);
+        command = GetPackSection(((void *)(((struct GameAudioContext *)(state->context))->sequenceIndex)), selection);
 #line 51
         state->baseVolume = command->baseVolume;
         #if defined(VERSION_EU)
@@ -76,44 +68,34 @@ void Sequencer_SetTrackVolume(void *trackState, f32 volume) {
     Track *track = trackState;
     f32 f20 = volume;
     f32 f0 = f20 * g_sequencerVolumeScale;
-    alCSPSetVol(GUEST_PTR(track->sequencePlayer, void *), (s16)(s32) f0);
+    rw_audio_csp_set_vol(((void *)(track->sequencePlayer)), (s16)(s32) f0);
     track->currentVolume = f20;
 }
 
 void Sequencer_UpdateTrackVolume(void *trackState) {
-    MusicTrackVolumeView *o = trackState;
+    Track *o = trackState;
     f32 effectiveVolume;
     GameAudioContext *context;
 
-    if (o->gainOverrideActive != 0) {
-#if __SIZEOF_POINTER__ > 4
-        f32 prod = GUEST_GET(o->context, struct GameAudioContext *)->green;
-#else
-#line 78
-        f32 prod = o->context->green;
-#endif
+    if (o->gainOverride != 0) {
+        f32 prod = ((struct GameAudioContext *)(o->context))->green;
 #line 79
         prod = prod * g_sequencerOverrideVolumePercentScale;
         effectiveVolume = (f32) (o->baseVolume);
         effectiveVolume = effectiveVolume * prod;
-        effectiveVolume = effectiveVolume * o->currentGain;
+        effectiveVolume = effectiveVolume * o->overrideGain;
         goto do_update;
     }
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_GET(o->context, GameAudioContext *);
-#else
-#line 85
-    context = o->context;
-#endif
+    context = ((GameAudioContext *)(o->context));
 #line 86
     effectiveVolume = (f32) (o->baseVolume) * (context->green * g_sequencerVolumePercentScale);
     if (context->dialogEnabled != 0) {
         effectiveVolume = effectiveVolume * (0.699999988079071f);
     }
-    if (effectiveVolume != o->appliedVolume) {
+    if (effectiveVolume != o->currentVolume) {
 do_update:
-        alCSPSetVol(GUEST_PTR(o->sequencePlayer, void *), (s16) (s32) (effectiveVolume * g_sequencerContextVolumeScale[0]));
-        o->appliedVolume = effectiveVolume;
+        rw_audio_csp_set_vol(((void *)(o->sequencePlayer)), (s16) (s32) (effectiveVolume * g_sequencerContextVolumeScale[0]));
+        o->currentVolume = effectiveVolume;
     }
 }
 
@@ -123,44 +105,24 @@ void Sequencer_AttachTrackSequence(Track *track) {
 
     i = 0;
     extern void rw_audio_cseq_new(void *, const void *, const void *, s32);
-#if __SIZEOF_POINTER__ > 4
-    rw_audio_cseq_new(GUEST_GET(track->sequence, void *), GUEST_GET(track->midiHeader, const void *),
-                      GUEST_PTR(GUEST_GET(track->context, struct AudioPlaybackContextView *)->songs, void *),
-                      GUEST_GET(track->context, struct AudioPlaybackContextView *)->resourceIndexCount);
-#else
-    rw_audio_cseq_new(track->sequence, track->midiHeader, GUEST_PTR(track->context->songs, void *),
-                      track->context->resourceIndexCount);
-#endif
-    alCSPSetSeq(GUEST_PTR(track->sequencePlayer, void *), GUEST_GET(track->sequence, void *));
-#if __SIZEOF_POINTER__ > 4
+    rw_audio_cseq_new(((void *)(track->sequence)), ((const void *)(track->midiHeader)),
+                      ((void *)(((struct GameAudioContext *)(track->context))->sequenceIndex)),
+                      ((struct GameAudioContext *)(track->context))->sequenceCount);
+    rw_audio_csp_set_seq(((void *)(track->sequencePlayer)), ((void *)(track->sequence)));
     {
-        extern u32 rw_audio_control_file_bank(u32);
-        alCSPSetBank((void *)(__UINTPTR_TYPE__)track->sequencePlayer, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_file_bank(GUEST_GET_WORD(track->sequenceTable)));
+        extern uintptr_t rw_audio_control_file_bank(uintptr_t);
+        rw_audio_csp_set_bank((void *)(__UINTPTR_TYPE__)track->sequencePlayer, (void *)rw_audio_control_file_bank(((uintptr_t)(track->sequenceTable))));
     }
-#else
-    alCSPSetBank(GUEST_PTR(track->sequencePlayer, void *),
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_PTR(GUEST_GET(track->sequenceTable, struct IntPair *)->second, void *));
-#else
-#line 111
-                  GUEST_PTR(track->sequenceTable->second, void *));
-#endif
-#endif
 #line 112
     do {
-        alCSPSetChlFXMix(GUEST_PTR(track->sequencePlayer, void *), i & 0xFF, 0);
+        rw_audio_csp_set_fx(((void *)(track->sequencePlayer)), i & 0xFF, 0);
         i++;
     } while (i < 20);
 
     scaled = (f32)track->baseVolume *
-#if __SIZEOF_POINTER__ > 4
-             (GUEST_GET(track->context, struct AudioPlaybackContextView *)->volumePercent * g_sequencerContextVolumeScale[1]);
-#else
-#line 118
-             (track->context->volumePercent * g_sequencerContextVolumeScale[1]);
-#endif
+             (((struct GameAudioContext *)(track->context))->green * g_sequencerContextVolumeScale[1]);
 #line 119
-    alCSPSetVol(GUEST_PTR(track->sequencePlayer, void *), (s16)(s32)(scaled * g_sequencerInitialVolumeScale));
+    rw_audio_csp_set_vol(((void *)(track->sequencePlayer)), (s16)(s32)(scaled * g_sequencerInitialVolumeScale));
     track->currentVolume = scaled;
 }
 

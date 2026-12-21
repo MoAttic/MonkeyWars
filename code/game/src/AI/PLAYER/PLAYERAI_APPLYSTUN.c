@@ -30,12 +30,7 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
             && player->views5D8.view5D8_2.controls->team != 0
 #endif
-#if __SIZEOF_POINTER__ > 4
-            && GUEST_GET(player->views5D8.view5D8_2.controls, struct Controls *)->mode == 11 && g_matchRoundCounters->protect > 0)
-#else
-#line 31
-            && player->views5D8.view5D8_2.controls->mode == 11 && g_matchRoundCounters->protect > 0)
-#endif
+            && ((struct Controls *)(player->views5D8.view5D8_2.controls))->mode == 11 && g_matchRoundCounters->protect > 0)
 #line 32
         && !(player->views122C.view122C_2.options & 0x8000)) {
         stun = player->views5E8.view11D8_149.stun + amount * 15.0f;
@@ -52,52 +47,22 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
             player->views5E8.view1214_156.markerShown = 0;
         }
         player->views1C.view100_9.flags &= ~0x01000000;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->views5DC.view5DC_2.view)!= 0) {
-#else
-#line 47
-        if (player->views5DC.view5DC_2.view != 0) {
-#endif
+        if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
 #line 48
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_GET(player->views5DC.view5DC_2.view, PlayerFlashView *))->flash == 0) {
-#else
-#line 48
-            if (((PlayerFlashView *)player->views5DC.view5DC_2.view)->flash == 0) {
-#endif
+            if ((((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->flash == 0) {
 #line 49
-#if __SIZEOF_POINTER__ > 4
-                Gsky_StartFade(GUEST_GET(player->views5DC.view5DC_2.view, PlayerFlashView *), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
+                Gsky_StartFade(((PlayerFlashView *)(player->views5DC.view5DC_2.view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
                               (u8) (u32) ((player->views5E8.view11D8_149.stun * 0.06666667f - 1.5f) * 15.0f));
-#else
-#line 49
-                Gsky_StartFade((PlayerFlashView *)player->views5DC.view5DC_2.view, 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
-                              (u8) (u32) ((player->views5E8.view11D8_149.stun * 0.06666667f - 1.5f) * 15.0f));
-#endif
 #line 51
             } else {
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(player->views5DC.view5DC_2.view, PlayerFlashView *))->flash = 3;
-#else
-#line 52
-                ((PlayerFlashView *)player->views5DC.view5DC_2.view)->flash = 3;
-#endif
+                (((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->flash = 3;
 #line 53
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(player->views5DC.view5DC_2.view, PlayerFlashView *))->level = (u32) player->views5E8.view11D8_149.stun;
-#else
-#line 53
-                ((PlayerFlashView *)player->views5DC.view5DC_2.view)->level = (u32) player->views5E8.view11D8_149.stun;
-#endif
+                (((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->level = (u32) player->views5E8.view11D8_149.stun;
 #line 54
             }
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_PLAYERAI_APPLYSTUN_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_PLAYERAI_APPLYSTUN_C.H"
-#endif
 #endif
 /* end of guest layout checks */

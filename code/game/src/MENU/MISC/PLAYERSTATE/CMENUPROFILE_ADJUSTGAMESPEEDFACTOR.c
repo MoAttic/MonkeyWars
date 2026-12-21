@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -32,7 +33,7 @@ s32 CMenuProfile_HasDialogRoundProgress(void) {
 
 /* Clears menuContext->selectionPlayer's alternateDialogFlag flag and its characterKindView's characterKind, then forwards to Menu_OpenDialog. */
 
-extern void Menu_OpenDialog(void *parent, void *list, int player, s32 controller, s32 dialogParameter);
+extern void Menu_OpenDialog(void *parent, void *list, intptr_t player, intptr_t controller, intptr_t dialogParameter);
 extern s32 g_playerMenuDialogTable;
 
 
@@ -44,27 +45,12 @@ extern s32 g_playerMenuDialogTable;
 s32 CMenuProfile_OpenPrimaryPlayerDialog(void *unused0, PlayerDialogMenuContext *menuContext) {
     Obj1C *selectionPlayer;
 
-#if __SIZEOF_POINTER__ > 4
-    selectionPlayer = GUEST_GET(menuContext->selectionPlayer, Obj1C *);
-#else
-#line 47
-    selectionPlayer = menuContext->selectionPlayer;
-#endif
+    selectionPlayer = ((Obj1C *)(menuContext->selectionPlayer));
 #line 48
     selectionPlayer->alternateDialogFlag = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(selectionPlayer->characterKindView, PlayerCharacterKindView *)->characterKind = 0;
-#else
-#line 49
-    selectionPlayer->characterKindView->characterKind = 0;
-#endif
+    ((PlayerCharacterKindView *)(selectionPlayer->characterKindView))->characterKind = 0;
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog((char *)&(GUEST_PTR(selectionPlayer->dialogParentBase, GameplayCamera *))->messageList, &g_playerMenuDialogTable, GUEST_WORD(int, selectionPlayer), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
-#else
-#line 50
-    Menu_OpenDialog((char *)&((GameplayCamera *)selectionPlayer->dialogParentBase)->messageList, &g_playerMenuDialogTable, GUEST_WORD(int, selectionPlayer), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
-#endif
+    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->dialogParentBase)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
 #line 51
     return 1;
 }
@@ -81,27 +67,12 @@ s32 CMenuProfile_OpenPrimaryPlayerDialog(void *unused0, PlayerDialogMenuContext 
 s32 CMenuProfile_OpenAlternatePlayerDialog(void *unused0, PlayerDialogMenuContext *menuContext) {
     Obj1C *selectionPlayer;
 
-#if __SIZEOF_POINTER__ > 4
-    selectionPlayer = GUEST_GET(menuContext->selectionPlayer, Obj1C *);
-#else
-#line 66
-    selectionPlayer = menuContext->selectionPlayer;
-#endif
+    selectionPlayer = ((Obj1C *)(menuContext->selectionPlayer));
 #line 67
     selectionPlayer->alternateDialogFlag = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(selectionPlayer->characterKindView, PlayerCharacterKindView *)->characterKind = 0;
-#else
-#line 68
-    selectionPlayer->characterKindView->characterKind = 0;
-#endif
+    ((PlayerCharacterKindView *)(selectionPlayer->characterKindView))->characterKind = 0;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog((char *)&(GUEST_PTR(selectionPlayer->dialogParentBase, GameplayCamera *))->messageList, &g_playerMenuDialogTable, GUEST_WORD(int, selectionPlayer), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
-#else
-#line 69
-    Menu_OpenDialog((char *)&((GameplayCamera *)selectionPlayer->dialogParentBase)->messageList, &g_playerMenuDialogTable, GUEST_WORD(int, selectionPlayer), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
-#endif
+    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->dialogParentBase)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
 #line 70
     return 1;
 }
@@ -126,12 +97,7 @@ s32 CMenuProfile_AdjustGameSpeedFactor(void *menuItem, struct GameSpeedMenuValue
     f32 scale;
 
     g_profileGameSpeedSelection = Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsRightPressed(GUEST_PTR(obj->controllerIndex, struct ControllerProfile *)) != 0 || Control_IsAButtonPressed(GUEST_PTR(obj->controllerIndex, struct ControllerProfile *)) != 0) {
-#else
-#line 93
-    if (Control_IsRightPressed(GUEST_PTR(obj->controllerIndex, struct ControllerProfile *)) != 0 || Control_IsAButtonPressed(GUEST_PTR(obj->controllerIndex, void *)) != 0) {
-#endif
+    if (Control_IsRightPressed(((struct ControllerProfile *)(obj->controllerIndex))) != 0 || Control_IsAButtonPressed(((struct ControllerProfile *)(obj->controllerIndex))) != 0) {
 #line 94
         Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
     }
@@ -154,12 +120,7 @@ s32 CMenuProfile_AdjustGameSpeedFactor(void *menuItem, struct GameSpeedMenuValue
 #include "COMMON/SHARED_DEBUGFIELD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 extern f32 g_profileGameSpeedDefault;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileGameSpeedScaledLabel[], g_profileGameSpeedDefaultLabel[];
-#else
-#line 115
-extern char *g_profileGameSpeedScaledLabel[], *g_profileGameSpeedDefaultLabel[];
-#endif
+extern void *g_profileGameSpeedScaledLabel[], *g_profileGameSpeedDefaultLabel[];
 extern char g_profileGameSpeedFormat[];
 extern s32 Menu_CountLineChars(void *);
 
@@ -173,30 +134,15 @@ s32 CMenuProfile_UpdateGameSpeedLabel(Shared_DebugWidget *widget) {
 #else
     if (g_gameSettings.speedFactor == g_profileGameSpeedDefault) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, g_profileGameSpeedDefaultLabel);
-#else
-#line 129
-        widget->text = g_profileGameSpeedDefaultLabel;
-#endif
+        ((widget->text) = (g_profileGameSpeedDefaultLabel));
 #line 130
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, g_profileGameSpeedScaledLabel);
-#else
-#line 131
-        widget->text = g_profileGameSpeedScaledLabel;
-#endif
+        ((widget->text) = (g_profileGameSpeedScaledLabel));
 #line 132
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         text = widget->text[game->language];
 #else
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*GUEST_GET(widget->text, N64cGuestPtr *), char *);
-#else
-#line 135
-        text = *widget->text;
-#endif
+        text = ((char *)(*((void **)(widget->text))));
 #line 136
 #endif
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(widget) - 3), g_profileGameSpeedFormat, g_profileGameSpeedSelection - 5);

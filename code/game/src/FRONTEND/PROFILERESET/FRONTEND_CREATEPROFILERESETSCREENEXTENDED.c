@@ -9,12 +9,7 @@ extern void Frontend_PrepareProfileResetPrompt(void *widget);
 #include "COMMON/WORLD.H"
 extern void *Cache_AllocateMemory(s32 size);
 extern void Player_InitializeProfile(Profile *);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileResetScreen;
-#else
-#line 11
-extern Pulse *g_profileResetScreen;
-#endif
+extern void *g_profileResetScreen;
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
@@ -30,12 +25,7 @@ s32 Frontend_CreateProfileResetScreenExtended(MenuWidget *tree) {
     Shared_PlayerSettingsRecord *record;
     Shared_MenuObject *object;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_profileResetScreen, Cache_AllocateMemory(sizeof(*GUEST_GET(g_profileResetScreen, Pulse *))));
-#else
-#line 27
-    g_profileResetScreen = Cache_AllocateMemory(sizeof(*g_profileResetScreen));
-#endif
+    ((g_profileResetScreen) = (Cache_AllocateMemory(sizeof(*((Pulse *)(g_profileResetScreen))))));
     object = &g_playerViewRenderContext.object;
     Pools_ResetActorPools(object, 0);
     Player_InitializePlayerPool(&g_playerViewRenderContext, 0, 0);
@@ -52,19 +42,9 @@ s32 Frontend_CreateProfileResetScreenExtended(MenuWidget *tree) {
         i--;
         record--;
     } while (i >= 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileResetScreen, Pulse *)->widget = Node_FindWidgetByResourceId(tree, 923);
-#else
-#line 44
-    g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 923);
-#endif
+    ((Pulse *)(g_profileResetScreen))->widget = Node_FindWidgetByResourceId(tree, 923);
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 923));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;
-#else
-#line 45
-    g_profileResetScreen->phase = 0;
-#endif
+    ((Pulse *)(g_profileResetScreen))->phase = 0;
     settings = &g_gameSettings;
     settings->laps = 10;
     settings->players = 10;

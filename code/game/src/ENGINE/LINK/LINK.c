@@ -129,12 +129,7 @@ s32 Link_SumWorldSectionCounts(void) {
     char *base = (char *)&g_world;
 
     for (i = 0; i < ((WorldSectionCountView *)(base))->sectorCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        total += ((struct ActorAnimationEventTable *)GetPackSection(GUEST_GET(*GUEST_GET(((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, N64cGuestPtr *), void *), 2))->entryCount;
-#else
-#line 132
-        total += ((struct ActorAnimationEventTable *)GetPackSection(GUEST_PTR(*((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, void *), 2))->entryCount;
-#endif
+        total += ((struct ActorAnimationEventTable *)GetPackSection(((void *)(*((void **)(((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource)))), 2))->entryCount;
 #line 133
     }
     return total;
@@ -151,7 +146,7 @@ void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
     s32 dy;
     s32 dz;
 
-    t = GetPackSection(GUEST_PTR(table, void *), 1);
+    t = GetPackSection(((void *)(table)), 1);
 #line 149
     if (t->count != 0) {
         zero = 0;

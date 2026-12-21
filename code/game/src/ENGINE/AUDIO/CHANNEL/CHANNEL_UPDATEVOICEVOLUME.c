@@ -18,7 +18,7 @@
 #include "stddef.h"
 int Cinema_IsSequenceActive(void);
 f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
-void alSndpSetVol(void *soundPlayer, s16 eventVolume);
+void rw_audio_snd_vol(void *soundPlayer, s16 eventVolume);
 /* Spatial mix and runtime envelope controls embedded in a sound voice. */
 #include "AUDIO/VOLUME_MIX.H"
 
@@ -29,7 +29,6 @@ typedef struct AudioVolumeControl {
     u16 reservedA;
 } AudioVolumeControl;
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct AudioVolumeVoice {
     s32 slotIndex, sound, primaryKey, secondaryKey;
     AudioVolumeMix mix;
@@ -37,28 +36,12 @@ typedef struct AudioVolumeVoice {
     f32 envelopeValue, envelopeStep;
     u8 reserved88[0x18];
     s32 pending, flags, soundId, releasePending;
-    N64cGuestPtr context;
+    void *context;
     s32 reservedWordA;
     f32 reservedFloat;
     s32 reservedWordB, fixedPosition, musicGainScalingEnabled;
     f32 volumeScale;
 } AudioVolumeVoice;
-#else
-#line 32
-typedef struct AudioVolumeVoice {
-    s32 slotIndex, sound, primaryKey, secondaryKey;
-    AudioVolumeMix mix;
-    AudioVolumeControl control;
-    f32 envelopeValue, envelopeStep;
-    u8 reserved88[0x18];
-    s32 pending, flags, soundId, releasePending;
-    GameAudioContext *context;
-    s32 reservedWordA;
-    f32 reservedFloat;
-    s32 reservedWordB, fixedPosition, musicGainScalingEnabled;
-    f32 volumeScale;
-} AudioVolumeVoice;
-#endif
 
 /* Converts the attenuated level to a volume and applies it, scaled, to the voice sound. */
 static inline void apply_volume(AudioVolumeVoice *voice, f32 level) {
@@ -66,16 +49,11 @@ static inline void apply_volume(AudioVolumeVoice *voice, f32 level) {
     ALSndPlayer *outputSound;
     s32 volume;
 
-#if __SIZEOF_POINTER__ > 4
-    outputContext = GUEST_GET(voice->context, GameAudioContext *);
-#else
-#line 52
-    outputContext = voice->context;
-#endif
+    outputContext = ((GameAudioContext *)(voice->context));
     outputSound = outputContext->list;
     volume = (s32)level;
-    alSndpSetSound(outputSound, outputContext->handles[voice->slotIndex]);
-    alSndpSetVol(outputSound, (s16)(s32)((f32)volume * voice->volumeScale));
+    rw_audio_snd_select(outputSound, outputContext->handles[voice->slotIndex]);
+    rw_audio_snd_vol(outputSound, (s16)(s32)((f32)volume * voice->volumeScale));
 }
 
 /* Updates spatial attenuation and the volume envelope, then applies the scaled level. */
@@ -92,12 +70,7 @@ void Channel_UpdateVoiceVolume(AudioVolumeVoice *voice) {
     s32 increasing;
     s32 value;
 
-#if __SIZEOF_POINTER__ > 4
-    listener = GUEST_GET(GUEST_GET(voice->context, GameAudioContext *)->listenerCamera, GameplayCamera *);
-#else
-#line 73
-    listener = voice->context->listenerCamera;
-#endif
+    listener = ((GameplayCamera *)(((GameAudioContext *)(voice->context))->listenerCamera));
 #line 74
     radius = listener->farPlane;
     squared = radius < 3072.0f ? 3072.0f : radius;
@@ -115,12 +88,7 @@ void Channel_UpdateVoiceVolume(AudioVolumeVoice *voice) {
     }
     mix = &voice->mix;
     envelope = voice->control.levels;
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_GET(voice->context, GameAudioContext *);
-#else
-#line 90
-    context = voice->context;
-#endif
+    context = ((GameAudioContext *)(voice->context));
     if (voice->flags & 0x200) {
         masterGain = context->blue;
     } else {
@@ -130,12 +98,7 @@ void Channel_UpdateVoiceVolume(AudioVolumeVoice *voice) {
         }
     }
     if ((voice->flags & 0x400) && voice->fixedPosition == 0 && !(voice->flags & 0x800)) {
-#if __SIZEOF_POINTER__ > 4
-        listener = GUEST_GET(GUEST_GET(voice->context, GameAudioContext *)->listenerCamera, GameplayCamera *);
-#else
-#line 100
-        listener = voice->context->listenerCamera;
-#endif
+        listener = ((GameplayCamera *)(((GameAudioContext *)(voice->context))->listenerCamera));
 #line 101
         position = &mix->position;
         ear = &listener->position;
@@ -193,25 +156,15 @@ void Channel_UpdateVoiceVolume(AudioVolumeVoice *voice) {
                         ALSndPlayer *stoppedSound;
                         GameAudioContext *stopContext;
 
-#if __SIZEOF_POINTER__ > 4
-                        stopContext = GUEST_GET(voice->context, GameAudioContext *);
-#else
-#line 157
-                        stopContext = voice->context;
-#endif
+                        stopContext = ((GameAudioContext *)(voice->context));
                         voice->releasePending = 1;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(voice->mix.tracked, 0);
-#else
-#line 159
-                        voice->mix.tracked = 0;
-#endif
+                        ((voice->mix.tracked) = (void *)(0));
 #line 160
                         stoppedSound = stopContext->list;
                         if (voice->mix.frame != stopContext->frame) {
-                            alSndpSetSound(stoppedSound, stopContext->handles[voice->slotIndex]);
-                            if (alSndpGetState(stoppedSound)) {
-                                alSndpStop(stoppedSound);
+                            rw_audio_snd_select(stoppedSound, stopContext->handles[voice->slotIndex]);
+                            if (rw_audio_snd_state(stoppedSound)) {
+                                rw_audio_snd_stop(stoppedSound);
                             }
                             voice->sound = -1;
                         }
@@ -236,23 +189,22 @@ void Channel_UpdateVoiceVolume(AudioVolumeVoice *voice) {
 
 /* Updates a voice pan from its sweep, position or centered fallback and applies it to the owner sound. */
 
-extern s32 Audio_GetSpatialPanMode(AudioOwnerView *);
+_Static_assert(offsetof(struct VoiceChannelUpdateVoicePan, owner) == offsetof(Voice, context), "pan owner");
+_Static_assert(offsetof(struct ViewChannelUpdateVoicePitch, context) == offsetof(Voice, context), "pitch owner");
+_Static_assert(offsetof(AudioVolumeVoice, context) == offsetof(Voice, context), "volume owner");
+_Static_assert(offsetof(struct ViewChannelUpdateVoicePlayback, context) == offsetof(Voice, context), "playback owner");
+extern s32 Audio_GetSpatialPanMode(GameAudioContext *);
 extern s16 Channel_ComputeListenerRelativePan(void *, GameplayCamera *);
 
-extern void alSndpSetPan(void *, unsigned char);
+extern void rw_audio_snd_pan(void *, unsigned char);
 
 static inline void apply_pan(VoiceChannelUpdateVoicePan *voice, u8 pan) {
-#if __SIZEOF_POINTER__ > 4
-    AudioOwnerView *owner = GUEST_GET(voice->owner, AudioOwnerView *);
-#else
-#line 195
-    AudioOwnerView *owner = voice->owner;
-#endif
+    GameAudioContext *owner = ((GameAudioContext *)(voice->owner));
 #line 196
-    char *sound = owner->sound;
+    char *sound = (char *)owner->list;
 
-    alSndpSetSound(sound, owner->samples[voice->index]);
-    alSndpSetPan(sound, pan);
+    rw_audio_snd_select(sound, owner->handles[voice->index]);
+    rw_audio_snd_pan(sound, pan);
 }
 
 void Channel_UpdateVoicePan(VoiceChannelUpdateVoicePan *voice) {
@@ -260,12 +212,7 @@ void Channel_UpdateVoicePan(VoiceChannelUpdateVoicePan *voice) {
     VoiceVolumeParameters *params;
 
     params = &voice->params;
-#if __SIZEOF_POINTER__ > 4
-    if (Audio_GetSpatialPanMode(GUEST_GET(voice->owner, AudioOwnerView *)) == 0) {
-#else
-#line 207
-    if (Audio_GetSpatialPanMode(voice->owner) == 0) {
-#endif
+    if (Audio_GetSpatialPanMode(((GameAudioContext *)(voice->owner))) == 0) {
 #line 208
         apply_pan(voice, 64);
         return;
@@ -294,12 +241,7 @@ clamp_done:
         goto apply;
     }
     if ((voice->flags & 0x400) && voice->fixed == 0) {
-#if __SIZEOF_POINTER__ > 4
-        params->pan = Channel_ComputeListenerRelativePan(voice->position, GUEST_GET(GUEST_GET(voice->owner, struct AudioOwnerView *)->listener, GameplayCamera *));
-#else
-#line 235
-        params->pan = Channel_ComputeListenerRelativePan(voice->position, voice->owner->listener);
-#endif
+        params->pan = Channel_ComputeListenerRelativePan(voice->position, ((GameplayCamera *)(((struct GameAudioContext *)(voice->owner))->listenerCamera)));
 #line 236
     apply:
         apply_pan(voice, params->pan);
@@ -327,12 +269,7 @@ void Channel_UpdateDistancePitchFactor(Emitter *emitter) {
     if (emitter->reset != 0) {
         emitter->level = g_distancePitchInitialFactor;
     }
-#if __SIZEOF_POINTER__ > 4
-    listener = GUEST_GET((GUEST_GET(emitter->scene, AudioOwnerView *))->listener, char *);
-#else
-#line 262
-    listener = ((AudioOwnerView *)emitter->scene)->listener;
-#endif
+    listener = ((char *)((((GameAudioContext *)(emitter->scene)))->listenerCamera));
 #line 263
     dx = emitter->x - ((GameplayCamera *)listener)->position.x;
     dy = emitter->y - ((GameplayCamera *)listener)->position.y;
@@ -368,10 +305,6 @@ void Channel_UpdateDistancePitchFactor(Emitter *emitter) {
     }
     emitter->lastDistance = emitter->distance;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_UPDATEVOICEVOLUME_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_UPDATEVOICEVOLUME_C.H"
-#endif
 #endif
 /* end of guest layout checks */

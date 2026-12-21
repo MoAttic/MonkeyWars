@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H
 #define COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H
@@ -89,12 +89,7 @@ struct PlayerFragTagSelectionView;
 struct PlayerFragTagSelectionView {
     char pad0[0x5D4];
     int character;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr info;
-#else
-#line 90
-    PlayerCharacterKindView *info;
-#endif
+    void *info;
 #line 91
     char pad5DC[0x5EA - 0x5DC];
     short state;
@@ -146,11 +141,7 @@ extern s32 Playerai_IsRoundEndState(void *);
 extern int g_playerEyeMarkerAngle;
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

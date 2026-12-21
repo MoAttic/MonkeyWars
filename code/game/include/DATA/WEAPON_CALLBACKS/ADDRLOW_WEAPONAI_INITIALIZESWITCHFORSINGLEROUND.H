@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_CALLBACKS_ADDRLOW_WEAPONAI_INITIALIZESWITCHFORSINGLEROUND_H
 #define DATA_WEAPON_CALLBACKS_ADDRLOW_WEAPONAI_INITIALIZESWITCHFORSINGLEROUND_H
-extern char addrLow_Weaponai_InitializeSwitchForSingleRound[];
+extern char Weaponai_InitializeSwitchForSingleRound[];
 #endif

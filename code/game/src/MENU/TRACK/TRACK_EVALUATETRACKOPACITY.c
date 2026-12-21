@@ -34,12 +34,7 @@ f32 Track_EvaluateTrackOpacity(f32 t) {
     f32 u;
     f32 v;
 
-#if __SIZEOF_POINTER__ > 4
-    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
-#else
-#line 37
-    track = GetPackSection(g_cinemaSequenceState->resource, 1);
-#endif
+    track = GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 1);
 #line 38
     count = track[1];
     key = (TrackOpacityKey *)(track + 2);

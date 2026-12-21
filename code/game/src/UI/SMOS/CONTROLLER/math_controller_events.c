@@ -20,31 +20,16 @@ extern s32 GetMenuScreenOwner(void);
 static inline s32 ControllerButtonIsHeld(s16 device, s16 control) {
     s32 index = control / 8;
     s32 bit = 1 << (control - index * 8);
-#if __SIZEOF_POINTER__ > 4
-    return (s8)GUEST_GET(g_controllerEventState, Callback *)->flags[index + device * 4] & bit;
-#else
-#line 22
-    return (s8)g_controllerEventState->flags[index + device * 4] & bit;
-#endif
+    return (s8)((Callback *)(g_controllerEventState))->flags[index + device * 4] & bit;
 }
 
 static inline void ControllerButtonSetHeld(s16 device, s16 control, s16 pressed) {
     s32 index = control / 8;
     s32 bit = 1 << (control - index * 8);
     if (pressed == 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_controllerEventState, Callback *)->flags[index + device * 4] |= bit;
-#else
-#line 29
-        g_controllerEventState->flags[index + device * 4] |= bit;
-#endif
+        ((Callback *)(g_controllerEventState))->flags[index + device * 4] |= bit;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_controllerEventState, Callback *)->flags[index + device * 4] &= ~bit;
-#else
-#line 31
-        g_controllerEventState->flags[index + device * 4] &= ~bit;
-#endif
+        ((Callback *)(g_controllerEventState))->flags[index + device * 4] &= ~bit;
     }
 }
 
@@ -105,12 +90,7 @@ void DispatchControllerButtonEvent(input_event *event) {
 }
 
 static inline ControllerAxisState *Controller_FindAxisState(s32 device, s16 control) {
-#if __SIZEOF_POINTER__ > 4
-    return &GUEST_GET(g_controllerEventState, Callback *)->axes[device][control];
-#else
-#line 92
-    return &g_controllerEventState->axes[device][control];
-#endif
+    return &((Callback *)(g_controllerEventState))->axes[device][control];
 }
 
 void DispatchControllerAxisEvents(input_event *event) {
@@ -168,12 +148,7 @@ void Controller_DispatchControllerEvent(input_event *event) {
 
     s32 source;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(g_controllerEventState, Callback *)->callback)!= 0 && GUEST_GET_CB(GUEST_GET(g_controllerEventState, Callback *)->callback, s32 (*)(void))() == 1) {
-#else
-#line 150
-    if (g_controllerEventState->callback != 0 && g_controllerEventState->callback() == 1) {
-#endif
+    if (((uintptr_t)(((Callback *)(g_controllerEventState))->callback))!= 0 && ((s32 (*)(void))(((Callback *)(g_controllerEventState))->callback))() == 1) {
 #line 151
         return;
     }
@@ -267,12 +242,7 @@ void Controller_DispatchControllerProfileChanges(char *controllerProfile) {
 }
 
 void Controller_SetControllerEventFilter(s32 (*filter)(void)) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(GUEST_GET(g_controllerEventState, Callback *)->callback, filter);
-#else
-#line 227
-    g_controllerEventState->callback = filter;
-#endif
+    ((((Callback *)(g_controllerEventState))->callback) = (filter));
 #line 228
 }
 
@@ -288,12 +258,7 @@ void Controller_ClearControllerFlags(void) {
         do {
             idx = i + j * 4;
             i += 1;
-#if __SIZEOF_POINTER__ > 4
-            context = GUEST_GET(g_controllerEventState, Callback *);
-#else
-#line 242
-            context = g_controllerEventState;
-#endif
+            context = ((Callback *)(g_controllerEventState));
             context->flags[idx] = 0;
         } while (i < 4);
         j += 1;
@@ -309,29 +274,14 @@ extern void *Cache_AllocateMemory(s32 size);
 
 void Controller_AllocateControllerContext(void) {
     Callback *callback;
-    callback = Cache_AllocateMemory(3140);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_controllerEventState, callback);
-#else
-#line 259
-    g_controllerEventState = callback;
-#endif
-    XPlus_FillBytes(callback, 0, 3140);
+    callback = Cache_AllocateMemory(sizeof *callback);
+    ((g_controllerEventState) = (callback));
+    XPlus_FillBytes(callback, 0, sizeof *callback);
 }
 
 void Controller_FreeControllerContext(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_controllerEventState, Callback *));
-#else
-#line 264
-    Cache_FreeMemory(g_controllerEventState);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_controllerEventState, 0);
-#else
-#line 265
-    g_controllerEventState = 0;
-#endif
+    Cache_FreeMemory(((Callback *)(g_controllerEventState)));
+    ((g_controllerEventState) = (0));
 }
 
 void Controller_SendControllerButtonEvent(s16 device, s16 control, s32 pressed) {

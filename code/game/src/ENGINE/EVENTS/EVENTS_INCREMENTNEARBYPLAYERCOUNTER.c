@@ -13,7 +13,6 @@
 
 extern void Barrel_SetLoopingSound(u8 *, u8 *, s32);
 
-#if __SIZEOF_POINTER__ > 4
 void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
     u8 * object = objectArg;
     struct IntPair params;
@@ -24,15 +23,6 @@ void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVect
         } while (0);
     }
 }
-#else
-void Events_SetActorLoopingSound(void *unused, u8 *object, s32 third, struct IntPair pair, s32 fifth, s32 sixth) {
-    if (g_gameSession.clockPaused == 0 && object != 0 && object[0] == 1) {
-        do {
-            Barrel_SetLoopingSound(object, &((LevelActor *)object)->behaviorFlags, sixth);
-        } while (0);
-    }
-}
-#endif
 
 /* Calls Barrel_StopActorLoopingSound on an object and its block at offset 0x170 when the object exists and its
    first byte is one. The fourth argument is a record passed by value whose first word lands in
@@ -65,7 +55,6 @@ void Events_StopActorLoopingSound(void *unused, u8 *object, s32 third, struct In
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 extern void Playerai_AddCappedEventCounter(EventCounterPlayerView *, s32);
 
-#if __SIZEOF_POINTER__ > 4
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_IncrementNearbyPlayerCounter payload has the size of the handler payload");
 void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
     EventCounterActorView * sourceActor = sourceActorArg;
@@ -78,7 +67,7 @@ void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, 
     f32 dist;
 
     if (sourceActor->kind == 1 && (sourceActor->flags & 0x300000) != 0) {
-        owner = GUEST_GET(sourceActor->owner, EventCounterPlayerView *);
+        owner = ((EventCounterPlayerView *)(sourceActor->owner));
         if (owner->alive != 0) {
             range = (f32)blastParams.first * k_nearbyPlayerBlastConstants[1];
             Graphu64_SubtractVectors(&delta, &owner->pos, &player->pos);
@@ -98,32 +87,6 @@ void Events_SetActorEffectMode(void *actorArg, void *unusedTarget, s32 unusedKin
     __builtin_memcpy(&blastParams, &blastParamsBits, sizeof blastParams);
     actor->effectMode = (u8)blastParams.first;
 }
-#else
-void Events_IncrementNearbyPlayerCounter(EventCounterActorView *sourceActor, Player *player, s32 unusedKind, Blast blast) {
-    CVector3 delta;
-    EventCounterPlayerView *owner;
-    f32 range;
-    f32 dist;
-
-    if (sourceActor->kind == 1 && (sourceActor->flags & 0x300000) != 0) {
-        owner = sourceActor->owner;
-        if (owner->alive != 0) {
-            range = (f32)blast.radius * k_nearbyPlayerBlastConstants[1];
-            Graphu64_SubtractVectors(&delta, &owner->pos, &player->pos);
-            dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-            range = range * range;
-            if (range < dist) {
-                return;
-            }
-            Playerai_AddCappedEventCounter(owner, (s32)(((range - dist) / range) * (f32)blast.damage) & 0xFFFF);
-        }
-    }
-}
-
-void Events_SetActorEffectMode(LevelActor *actor, int unusedTarget, int unusedKind, Blast blast) {
-    actor->effectMode = (u8)blast.radius;
-}
-#endif
 
 /* Calls Barrel_StopActorLoopingSound on an object and its block at 0x170, sets bit 0x20 in that block's first word, clears flags 0x10000, 0x2000 and 0x100 at offset 0x100, and calls Animpool_ReleaseSceneEffect when flag 0x80000 remains set. Adapted from Link_DeactivateActorState with the block taken at offset 0x170 of the object, a by-value record added as the fourth argument, and each flag update written as a compound assignment to memory. */
 

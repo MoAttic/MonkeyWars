@@ -23,34 +23,19 @@ s32 Menu_DispatchSoundSliderEvent(void *eventTarget, s32 event, s32 itemId, s32 
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_soundSliderEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 26
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 27
         do {
             if (row->event == event) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, event, itemId, value, context);
-#else
-#line 32
-                    return row->handler(eventTarget, event, itemId, value, context);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, event, itemId, value, context);
 #line 33
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 36
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 37
     }
     return 0;

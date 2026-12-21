@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_ADDRESS.H"
 #line 1
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
@@ -43,16 +42,11 @@
 
 extern void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx);
 
-#if __SIZEOF_POINTER__ > 4
-extern void *alHeapDBAlloc(const char *, s32, ALHeap *, s32, s32);
+extern void *rw_audio_heap_alloc(const char *, s32, ALHeap *, s32, s32);
 /* The native bank answers (code/audio/s_game_players.c): guest words, 0 where the bank holds none. */
 extern u32 rw_audio_control_word(u32);
-extern u32 rw_audio_control_font(void);
-extern void rw_audio_touch_container(unsigned step);
-#else
-#line 44
-extern void *alHeapDBAlloc(void *, s32, void *, s32, s32);
-#endif
+extern uintptr_t rw_audio_control_font(void);
+extern uintptr_t rw_audio_control_file(u32);
 #line 45
 
 /* Returns the physical address of a ROM offset through the 0x300-byte ROM window cache: a cached window
@@ -68,12 +62,7 @@ extern void Cartridge_SubmitReadChunks(void *, u32, s32, void *, void *, s32, s3
 
 void Sound_RetireCompletedSampleWindows(void) {
     u32 i;
-#if __SIZEOF_POINTER__ > 4
     OSMesg value;
-#else
-#line 57
-    s32 value;
-#endif
 #line 58
     Window *node;
     Window *next;
@@ -83,68 +72,23 @@ void Sound_RetireCompletedSampleWindows(void) {
         osRecvMesg(&g_audioDmaCompletionQueue, &value, 1);
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(g_audioDmaUsedWindowHead[0], Window *);
-#else
-#line 66
-    node = g_audioDmaUsedWindowHead[0];
-#endif
+    node = ((Window *)(g_audioDmaUsedWindowHead[0]));
     if (node != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(node->next, Window *);
-#else
-#line 69
-            next = node->next;
-#endif
+            next = ((Window *)(node->next));
 #line 70
             if (node->frame + 1 < g_audioTaskFrameIndex) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_audioDmaUsedWindowHead[0], Window *) == node) {
-#else
-#line 71
-                if (g_audioDmaUsedWindowHead[0] == node) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_audioDmaUsedWindowHead[0], next);
-#else
-#line 72
-                    g_audioDmaUsedWindowHead[0] = next;
-#endif
+                if (((Window *)(g_audioDmaUsedWindowHead[0])) == node) {
+                    ((g_audioDmaUsedWindowHead[0]) = (next));
                 }
-                alUnlink((ListLink *)node);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_audioDmaUsedWindowHead[1], Window *) != 0) {
-#else
-#line 75
-                if (g_audioDmaUsedWindowHead[1] != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    alLink(node, (void **)GUEST_GET(g_audioDmaUsedWindowHead[1], Window *));
-#else
-#line 76
-                    alLink(node, (void **)g_audioDmaUsedWindowHead[1]);
-#endif
+                rw_audio_unlink((ListLink *)node);
+                if (((Window *)(g_audioDmaUsedWindowHead[1])) != 0) {
+                    rw_audio_link(node, (void **)((Window *)(g_audioDmaUsedWindowHead[1])));
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_audioDmaUsedWindowHead[1], node);
-#else
-#line 78
-                    g_audioDmaUsedWindowHead[1] = node;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(node->next, 0);
-#else
-#line 79
-                    node->next = 0;
-#endif
+                    ((g_audioDmaUsedWindowHead[1]) = (node));
+                    ((node->next) = (void *)(0));
 #line 80
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(node->prev, 0);
-#else
-#line 80
-                    node->prev = 0;
-#endif
+                    ((node->prev) = (void *)(0));
 #line 81
                 }
             }
@@ -156,36 +100,21 @@ void Sound_RetireCompletedSampleWindows(void) {
     g_audioTaskFrameIndex++;
 }
 
-u32 Sound_GetCachedAudioBlockAddress(void *block, s32 size) {
+void *Sound_GetCachedAudioBlockAddress(void *block, s32 size) {
     CacheEntry *entry;
     CacheEntry *unused;
 
     unused = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (entry = GUEST_GET(g_audioCacheCountdownHead, CacheEntry *); entry != 0; entry = GUEST_GET(entry->next, CacheEntry *)) {
-#else
-#line 96
-    for (entry = g_audioCacheCountdownHead; entry != 0; entry = entry->next) {
-#endif
+    for (entry = ((CacheEntry *)(g_audioCacheCountdownHead)); entry != 0; entry = ((CacheEntry *)(entry->next))) {
 #line 97
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(entry->key, void *)== block) {
-#else
-#line 97
-        if (entry->key == block) {
-#endif
+        if (((void *)(entry->key))== block) {
 #line 98
             entry->state = 3;
             if (entry->size != size) {
                 entry->size = size;
-                Libc_CopyBytes(entry->data, block, size);
+                native_copy_bytes(entry->data, block, size);
             }
-#if __SIZEOF_POINTER__ > 4
-            return n64c_memory_physical(entry->data);
-#else
-#line 104
-            return osVirtualToPhysical(entry->data);
-#endif
+            return entry->data;
 #line 105
         }
         if (entry->state == 0) {
@@ -193,49 +122,24 @@ u32 Sound_GetCachedAudioBlockAddress(void *block, s32 size) {
         }
     }
     if (unused == 0) {
-#if __SIZEOF_POINTER__ > 4
-        unused = alHeapDBAlloc(0, 0, GUEST_GET(g_audioHeap, void *), 1, sizeof(*unused));
+        unused = rw_audio_heap_alloc(0, 0, ((void *)(g_audioHeap)), 1, sizeof(*unused));
         if (!unused) return 0;
-#else
-#line 111
-        unused = (CacheEntry *)alHeapDBAlloc(0, 0, g_audioHeap, 1, 144);
-#endif
 #line 112
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(unused->next, GUEST_GET(g_audioCacheCountdownHead, CacheEntry *));
-#else
-#line 112
-        unused->next = g_audioCacheCountdownHead;
-#endif
+        ((unused->next) = (((CacheEntry *)(g_audioCacheCountdownHead))));
 #line 113
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_audioCacheCountdownHead, unused);
-#else
-#line 113
-        g_audioCacheCountdownHead = unused;
-#endif
+        ((g_audioCacheCountdownHead) = (unused));
         g_audioCacheEntryAllocCount++;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(unused->key, block);
-#else
-#line 116
-    unused->key = block;
-#endif
+    ((unused->key) = (block));
 #line 117
     unused->state = 3;
     unused->size = size;
-    Libc_CopyBytes(unused->data, block, size);
-#if __SIZEOF_POINTER__ > 4
-    return n64c_memory_physical(unused->data);
-#else
-#line 120
-    return osVirtualToPhysical(unused->data);
-#endif
+    native_copy_bytes(unused->data, block, size);
+    return unused->data;
 #line 121
 }
 
-u32 Sound_GetSampleDmaWindowAddress(s32 offset, s32 length) {
+void *Sound_GetSampleDmaWindowAddress(s32 offset, s32 length) {
     Window *window;
     Window *after;
     Window **pool;
@@ -248,12 +152,7 @@ u32 Sound_GetSampleDmaWindowAddress(s32 offset, s32 length) {
     after = 0;
     address = offset + g_audioSampleRomBase;
     end = address + length;
-#if __SIZEOF_POINTER__ > 4
-    for (window = GUEST_GET(g_audioDmaState.firstUsed, Window *); window != 0; window = GUEST_GET(window->next, Window *)) {
-#else
-#line 136
-    for (window = g_audioDmaState.firstUsed; window != 0; window = window->next) {
-#endif
+    for (window = ((Window *)(g_audioDmaState.firstUsed)); window != 0; window = ((Window *)(window->next))) {
 #line 137
         top = window->base + 0x300;
         word = window->base;
@@ -263,110 +162,69 @@ u32 Sound_GetSampleDmaWindowAddress(s32 offset, s32 length) {
         after = window;
         if (top >= end) {
             window->frame = g_audioTaskFrameIndex;
-#if __SIZEOF_POINTER__ > 4
-            u8 *buffer = n64c_guest_to_host(window->buffer, 0x300);
-            return buffer ? n64c_memory_physical(buffer + (address - window->base)) : 0;
-#else
-#line 145
-            return osVirtualToPhysical(GUEST_PTR(window->buffer + address - window->base, void *));
-#endif
+            u8 *buffer = ((void *)(uintptr_t)(window->buffer));
+            return buffer ? buffer + (address - window->base) : 0;
 #line 146
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    window = GUEST_GET(g_audioDmaState.firstFree, Window *);
+    window = ((Window *)(g_audioDmaState.firstFree));
     g_audioDmaState.firstFree = window->next;
-    alUnlink((ListLink *)window);
+    rw_audio_unlink((ListLink *)window);
     if (after != 0) {
-        alLink(window, (void **)after);
-    } else if (GUEST_GET_WORD(g_audioDmaState.firstUsed) != 0) {
-        after = GUEST_GET(g_audioDmaState.firstUsed, Window *);
-        GUEST_SET(g_audioDmaState.firstUsed, window);
-        GUEST_SET(window->next, after);
-        GUEST_SET_WORD(window->prev, 0);
-        GUEST_SET(after->prev, window);
+        rw_audio_link(window, (void **)after);
+    } else if (((uintptr_t)(g_audioDmaState.firstUsed)) != 0) {
+        after = ((Window *)(g_audioDmaState.firstUsed));
+        ((g_audioDmaState.firstUsed) = (window));
+        ((window->next) = (after));
+        ((window->prev) = (void *)(0));
+        ((after->prev) = (window));
     } else {
-        GUEST_SET(g_audioDmaState.firstUsed, window);
-        GUEST_SET_WORD(window->next, 0);
-        GUEST_SET_WORD(window->prev, 0);
+        ((g_audioDmaState.firstUsed) = (window));
+        ((window->next) = (void *)(0));
+        ((window->prev) = (void *)(0));
     }
-#else
-#line 148
-    pool = &g_audioDmaState.firstFree;
-    window = *pool;
-    *pool = window->next;
-    alUnlink((ListLink *)window);
-    if (after != 0) {
-        alLink(window, after);
-    } else if (pool[-1] != 0) {
-        after = pool[-1];
-        pool[-1] = window;
-        window->next = after;
-        window->prev = 0;
-        after->prev = window;
-    } else {
-        pool[-1] = window;
-        window->next = 0;
-        window->prev = 0;
-    }
-#endif
 #line 164
     odd = address & 1;
     address -= odd;
     window->base = address;
     window->frame = g_audioTaskFrameIndex;
-#if __SIZEOF_POINTER__ > 4
     {
-        void *buffer = n64c_guest_to_host(window->buffer, 0x300);
+        void *buffer = ((void *)(uintptr_t)(window->buffer));
         if (!buffer) return 0;
         g_audioDmaPendingReadCount++;
         Cartridge_SubmitReadChunks(&g_cartridgeReadWorker, address, 768, buffer, &g_audioDmaCompletionQueue, 0, 1);
-        return n64c_memory_physical(buffer) + odd;
+        return (u8 *)buffer + odd;
     }
-#else
-#line 169
-    word = window->buffer;
-    g_audioDmaPendingReadCount++;
-    Cartridge_SubmitReadChunks(&g_cartridgeReadWorker, address, 768, GUEST_PTR(word, void *), &g_audioDmaCompletionQueue, 0, 1);
-    return osVirtualToPhysical(GUEST_PTR(word, void *)) + odd;
-#endif
 #line 173
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_audioContextHeapBuffer;
-#else
-#line 302
-extern u8 *g_audioContextHeapBuffer;
-#endif
+extern void *g_audioContextHeapBuffer;
 extern int g_audioContextHeapBytes;
 extern float g_soundContextVolumePercentScale, g_soundContextInitialPlaybackScale;
-#if __SIZEOF_POINTER__ > 4
 typedef struct AudioBankHeader {
     s32 reserved0;
     s32 table;
     s32 reserved8;
-    N64cGuestPtr bankFile;
+    void *bankFile;
 } AudioBankHeader;
-#else
-#line 305
-typedef struct AudioBankHeader {
-    s32 reserved0;
-    s32 table;
-    s32 reserved8;
-    ALBankFile *bankFile;
-} AudioBankHeader;
-#endif
 extern void Mutex_InitializeQueueLock(MenuRules *lock);
-extern void Audiomgr_InitializeAudioWorker(ALSynConfig *, s32, AudioInitializeTiming *);
-extern void alSndpNew(void *, void *);
-extern void Audio_InitializeMusicPlayer(void *, void *);
-extern void AudioWorld_InitializePendingSoundPool(ChannelSet *set, s32 owner);
-extern void Audio_InitializeVoicePool(s32 *voicePool, s32 ownerAddress);
-extern void Audio_InitializeDialogPlayer(struct DialogPlayerState *record, s32 resource);
+extern void rw_audio_start_worker(ALSynConfig *, s32, AudioInitializeTiming *);
+extern void rw_audio_snd_new(void *, void *);
+extern void Audio_InitializeMusicPlayer(Track *, GameAudioContext *);
+extern void AudioWorld_InitializePendingSoundPool(ChannelSet *set, void *owner);
+extern void Audio_InitializeVoicePool(GameAudioContext *ctx);
+extern void Audio_InitializeDialogPlayer(struct DialogGroupPlayer *record, void *resource);
 extern s32 g_audioWorkerThreadPriority;
 extern s32 g_audioFxConfigParams;
-void *Vhandler_AllocateVirtualRegion(s32 byteCount, s32 arg1_unused, s32 allocationMode);
+#include "SCENE/CACHE_REQUESTRESOURCE.H"
+
+/* Both banks remain pinned for the lifetime of the audio context. */
+static void *Sound_LoadBank(s32 size, u32 source)
+{
+    void **bank = Cache_RequestResource(0, source, source, size, 16, 0, 0, "Audio bank", 1);
+    if (!bank || !*bank) __builtin_trap();
+    return *bank;
+}
 static inline void LockEnter(MenuRules *lock) {
     if (++lock->locked != 1) {
         osRecvMesg(lock, 0, 1);
@@ -388,12 +246,7 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     AudioInitializeTiming timing;
     AudioBankHeader *loaded;
     ALInstrument *instrument;
-#if __SIZEOF_POINTER__ > 4
     ALSound_s *swap;
-#else
-#line 221
-    ALSound *swap;
-#endif
 #line 222
     s32 size;
     s32 j, i;
@@ -402,125 +255,47 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     Mutex_InitializeQueueLock(&ctx->lock);
     LockEnter(&ctx->lock);
     ctx->soundState = 0;
-#if __SIZEOF_POINTER__ > 4
-    alHeapInit(ctx->frames, GUEST_GET(g_audioContextHeapBuffer, u8 *), g_audioContextHeapBytes);
-#else
-#line 229
-    alHeapInit(ctx->frames, g_audioContextHeapBuffer, g_audioContextHeapBytes);
-#endif
+    rw_audio_heap_init(ctx->frames, ((u8 *)(g_audioContextHeapBuffer)), g_audioContextHeapBytes);
     config.maxVVoices = 37;
     config.maxPVoices = 37;
     config.maxUpdates = 256;
     config.fxType = 6;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(config.params, &g_audioFxConfigParams);
-#else
-#line 234
-    config.params = &g_audioFxConfigParams;
-#endif
+    ((config.params) = (&g_audioFxConfigParams));
 #line 235
     timing.frequency = 22050;
     timing.frameTime = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(config.dmaproc, 0);
-#else
-#line 237
-    config.dmaproc = 0;
-#endif
+    ((config.dmaproc) = (void *)(0));
 #line 238
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(config.heap, ctx->frames);
-#else
-#line 238
-    config.heap = ctx->frames;
-#endif
+    ((config.heap) = (ctx->frames));
 #line 239
     timing.samples = 2048;
-    Audiomgr_InitializeAudioWorker(&config, g_audioWorkerThreadPriority, &timing);
+    rw_audio_start_worker(&config, g_audioWorkerThreadPriority, &timing);
     g_audioSampleRomBase = Defs_ReadResourceWord(8);
     size = Defs_ReadResourceWord(4) - Defs_ReadResourceWord(0);
-    loaded = Vhandler_AllocateVirtualRegion(size, 0, Defs_ReadResourceWord(0));
+    loaded = Sound_LoadBank(size, Defs_ReadResourceWord(0));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     {
         extern void S_AudioRegisterControl(const void *, int);
         S_AudioRegisterControl(loaded, size);
     }
 #endif
-#if __SIZEOF_POINTER__ > 4
-    ctx->soundTable = (s32)rw_audio_control_word(1);
-#else
-    ctx->soundTable = loaded->table;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(ctx->resource, rw_audio_control_word(3));
-#else
-#line 251
-    ctx->resource = loaded->bankFile;
-#endif
+    ctx->panel.sequenceTable = (void *)rw_audio_control_file(1);
+    ((ctx->resource) = (void *)(rw_audio_control_file(3)));
 #line 252
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(ctx->font, rw_audio_control_font());
-    rw_audio_touch_container(0); /* the 32 bit guest reads the head words and the bank array here: the pager takes those requests */
-#else
-#line 252
-    ctx->font = ctx->resource->bankArray[0];
-#endif
+    ((ctx->font) = (void *)(rw_audio_control_font()));
 #line 253
     Sound_LoadSoundAndSequenceTables(ctx);
-    Audio_InitializeMusicPlayer(ctx->panel, ctx);
-#if __SIZEOF_POINTER__ > 4
-    /* The native bank keeps the first instrument's sounds in address order itself: nothing is sorted in RDRAM. The 32 bit
-       guest reads the instrument array and the sound count here, and the pager takes those requests on both builds. */
-    rw_audio_touch_container(1);
+    Audio_InitializeMusicPlayer(&ctx->panel, ctx);
     (void)instrument;
     (void)swap;
     (void)i;
     (void)j;
-#else
-#line 255
-    instrument = ctx->font->instArray[0];
-#endif
-#if !(__SIZEOF_POINTER__ > 4)
-#line 256
-    for (i = 0; i < instrument->soundCount; i++) {
-        for (j = i + 1; j < instrument->soundCount; j++) {
-#if __SIZEOF_POINTER__ > 4
-            if (n64c_guest_word(GUEST_GET(instrument->soundArray[j], const void *)) < n64c_guest_word(GUEST_GET(instrument->soundArray[i], const void *))) {
-#else
-#line 258
-            if ((u32)instrument->soundArray[j] < (u32)instrument->soundArray[i]) {
-#endif
-#line 259
-#if __SIZEOF_POINTER__ > 4
-                swap = GUEST_GET(instrument->soundArray[i], ALSound_s *);
-#else
-#line 259
-                swap = instrument->soundArray[i];
-#endif
-#line 260
-                instrument->soundArray[i] = instrument->soundArray[j];
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(instrument->soundArray[j], swap);
-#else
-#line 261
-                instrument->soundArray[j] = swap;
-#endif
-#line 262
-            }
-        }
-    }
-#endif
 #line 265
     ctx->maximumSoundCount = 17;
     ctx->eventCount = 192;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->soundHeap, ctx->frames);
-#else
-#line 267
-    ctx->soundHeap = ctx->frames;
-#endif
+    ((ctx->soundHeap) = (ctx->frames));
 #line 268
-    alSndpNew(ctx->list, &ctx->maximumSoundCount);
+    rw_audio_snd_new(ctx->list, &ctx->maximumSoundCount);
     {
         s16 noHandle = -1;
 
@@ -532,31 +307,15 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     ctx->selectedSound = -1;
     ctx->soundCounter = 0;
     ctx->frame = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(ctx->selectedEntry, 0);
-#else
-#line 280
-    ctx->selectedEntry = 0;
-#endif
+    ((ctx->selectedEntry) = (void *)(0));
 #line 281
     ctx->randomPan = 64;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(ctx->listenerCamera, 0);
-#else
-#line 282
-    ctx->listenerCamera = 0;
-#endif
+    ((ctx->listenerCamera) = (void *)(0));
 #line 283
     ctx->dialogEnabled = 0;
     ctx->effectMixOffset = 0;
-#if __SIZEOF_POINTER__ > 4
-    AudioWorld_InitializePendingSoundPool(ctx->view, GUEST_WORD(s32, ctx));
-    Audio_InitializeVoicePool(ctx->menu, GUEST_WORD(s32, ctx));
-#else
-#line 285
-    AudioWorld_InitializePendingSoundPool(ctx->view, GUEST_WORD(int, ctx));
-    Audio_InitializeVoicePool(ctx->menu, GUEST_WORD(int, ctx));
-#endif
+    AudioWorld_InitializePendingSoundPool(ctx->view, ctx);
+    Audio_InitializeVoicePool(ctx);
 #line 287
     ctx->red = g_gameSettings.volume[1] * g_soundContextVolumePercentScale;
     ctx->green = g_gameSettings.volume[0] * g_soundContextVolumePercentScale;
@@ -565,12 +324,7 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     ctx->spatialPanMode = g_gameSettings.stereo;
     ctx->spatialAudioEnabled = 1;
     ctx->alpha = g_soundContextInitialPlaybackScale;
-#if __SIZEOF_POINTER__ > 4
-    Audio_InitializeDialogPlayer(ctx->dialog, GUEST_WORD(s32, ctx));
-#else
-#line 294
-    Audio_InitializeDialogPlayer(ctx->dialog, GUEST_WORD(int, ctx));
-#endif
+    Audio_InitializeDialogPlayer(ctx->dialog, ctx);
 #line 295
     g_audioContextInitialized = 1;
     LockLeave(&ctx->lock);
@@ -589,101 +343,41 @@ void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx) {
     void *section;
 
     total = Defs_ReadResourceWord(20) - Defs_ReadResourceWord(16);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->soundData, Vhandler_AllocateVirtualRegion(total, 0, Defs_ReadResourceWord(16)));
-#else
-#line 312
-    ctx->soundData = Vhandler_AllocateVirtualRegion(total, 0, Defs_ReadResourceWord(16));
-#endif
+    ((ctx->soundData) = (Sound_LoadBank(total, Defs_ReadResourceWord(16))));
 #line 313
-#if __SIZEOF_POINTER__ > 4
-    section = GetPackSection(GUEST_GET(ctx->soundData, void *), 0);
-#else
-#line 313
-    section = GetPackSection(ctx->soundData, 0);
-#endif
+    section = GetPackSection(((void *)(ctx->soundData)), 0);
 #line 314
-#if __SIZEOF_POINTER__ > 4
-    GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
-#else
-#line 314
-    GetPackSection(ctx->soundData, 1);
-#endif
+    GetPackSection(((void *)(ctx->soundData)), 1);
 #line 315
     tables = GetPackSection(section, 0);
     names = GetPackSection(section, 1);
     index = GetPackSection(section, 2);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->instrumentIndex, index);
-#else
-#line 318
-    ctx->instrumentIndex = index;
-#endif
+    ((ctx->instrumentIndex) = (index));
 #line 319
     ctx->instrumentCount = *index;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->instrumentData, tables + 2);
-#else
-#line 320
-    ctx->instrumentData = tables + 2;
-#endif
+    ((ctx->instrumentData) = (tables + 2));
 #line 321
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->envelopeData, names + 2);
-#else
-#line 321
-    ctx->envelopeData = names + 2;
-#endif
+    ((ctx->envelopeData) = (names + 2));
 #line 322
     rest = GetPackSection(section, 3);
     refs = GetPackSection(section, 4);
     sounds = GetPackSection(section, 5);
     ctx->tableCount2B7C = rest[1];
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->table2B70, rest + 2);
-#else
-#line 326
-    ctx->table2B70 = rest + 2;
-#endif
+    ((ctx->table2B70) = (rest + 2));
 #line 327
     ctx->tableCount2B80 = refs[1];
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->table2B74, refs + 2);
-#else
-#line 328
-    ctx->table2B74 = refs + 2;
-#endif
+    ((ctx->table2B74) = (refs + 2));
 #line 329
     ctx->tableCount2B84 = sounds[1];
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->table2B78, sounds + 2);
-#else
-#line 330
-    ctx->table2B78 = sounds + 2;
-#endif
+    ((ctx->table2B78) = (sounds + 2));
 #line 331
-#if __SIZEOF_POINTER__ > 4
-    group = GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
-#else
-#line 331
-    group = GetPackSection(ctx->soundData, 1);
-#endif
+    group = GetPackSection(((void *)(ctx->soundData)), 1);
 #line 332
     seq = GetPackSection(group, 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->sequenceData, seq + 2);
-#else
-#line 333
-    ctx->sequenceData = seq + 2;
-#endif
+    ((ctx->sequenceData) = (seq + 2));
 #line 334
     ctx->sequenceCount = seq[1];
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->sequenceIndex, GetPackSection(group, 1));
-#else
-#line 335
-    ctx->sequenceIndex = GetPackSection(group, 1);
-#endif
+    ((ctx->sequenceIndex) = (GetPackSection(group, 1)));
 #line 336
 }
 
@@ -704,15 +398,15 @@ typedef struct VoiceMix {
 } VoiceMix;
 /* The mix block keeps the pitch as a float's bits. A 64 bit host passes a float in a float register and an integer
  * in an integer register, so the player gets the float itself there. */
-extern void alSndpSetPitch(void *, f32);
+extern void rw_audio_snd_pitch(void *, f32);
 static inline f32 voiceMixPitch(const VoiceMix *mix) {
     f32 pitch;
     __builtin_memcpy(&pitch, &mix->pitch, sizeof(pitch));
     return pitch;
 }
-extern void alSndpSetFXMix(void *, u8);
-extern void alSndpSetPan(void *, u8);
-extern void alSndpSetVol(void *, s16);
+extern void rw_audio_snd_fx(void *, u8);
+extern void rw_audio_snd_pan(void *, u8);
+extern void rw_audio_snd_vol(void *, s16);
 static inline s32 findVoiceById(GameAudioContext *context, s32 id) {
     s32 i;
     Voice *voice = context->voices;
@@ -750,9 +444,9 @@ s32 Sound_UpdateSoundSlot(GameAudioContext *context, s32 id, s32 unused, CVector
         return 0;
     }
     if (!Audio_GetVoiceSoundState((AudioVoiceSoundSlotView *)context->menu, index)) {
-        alSndpSetPitch(player, voiceMixPitch(mix));
-        alSndpSetFXMix(player, (mix->volume + context->effectMixOffset < 128) ? (u8)mix->volume + (u8)context->effectMixOffset : 127);
-        alSndpSetPan(player, (u8)mix->pan);
+        rw_audio_snd_pitch(player, voiceMixPitch(mix));
+        rw_audio_snd_fx(player, (mix->volume + context->effectMixOffset < 128) ? (u8)mix->volume + (u8)context->effectMixOffset : 127);
+        rw_audio_snd_pan(player, (u8)mix->pan);
         if (context->voices[index].flags & 0x200) {
             gain = context->blue;
         } else {
@@ -761,7 +455,7 @@ s32 Sound_UpdateSoundSlot(GameAudioContext *context, s32 id, s32 unused, CVector
                 gain *= 0.5f;
             }
         }
-        alSndpSetVol(player, (s16)(s32)((f32)mix->left * gain * mix->attenuation));
+        rw_audio_snd_vol(player, (s16)(s32)((f32)mix->left * gain * mix->attenuation));
         if (!context->voices[index].pending) {
             Audio_PlayVoiceSound((AudioVoiceSoundSlotView *)context->menu, index);
         }
@@ -778,7 +472,7 @@ s32 Sound_UpdateSoundSlot(GameAudioContext *context, s32 id, s32 unused, CVector
  * adapted from Audio_StopAudioBySecondaryValue; the voice records are addressed by offset from the manager.
  */
 
-extern void Audio_StopVoiceSlot(s32 voicePoolAddress, s16 slotIndex);
+extern void Audio_StopVoiceSlot(GameAudioContext *context, s16 slotIndex);
 
 s32 Sound_StopSoundsByIdentifier(void *context, s32 id) {
     void *contextLock;
@@ -818,12 +512,7 @@ s32 Sound_StopSoundsByIdentifier(void *context, s32 id) {
                     voice->flags &= ~0x10;
                 }
                 if ((&((AudioVoiceContextView *)context)->slots)[0].ids[i] != -1) {
-#if __SIZEOF_POINTER__ > 4
-                    Audio_StopVoiceSlot(GUEST_WORD(s32, &((GameAudioContext *)(context))->menu[0]), i);
-#else
-#line 467
-                    Audio_StopVoiceSlot(GUEST_WORD(int, &((GameAudioContext *)(context))->menu[0]), i);
-#endif
+                    Audio_StopVoiceSlot(context, i);
 #line 468
                 }
             }
@@ -846,31 +535,21 @@ extern s32 Audio_FindVoiceByKeyPair(void *, s32, s32);
 extern s32 AudioWorld_QueuePrioritizedSound(void *, Item57BD4 *, CVector3 *, s32, s32);
 
 extern void *Channel_StartNoteVoice(void *, Item57BD4 *, s32, s32);
-extern void Audio_SetVoicePositionTracking(void *, CVector3 *, s32);
+extern void Audio_SetVoicePositionTracking(void *, CVector3 *, void *);
 
 extern void Audio_InitializeVoiceParameters(void *, Item57BD4 *, s32);
 
 s32 Sound_StartSoundRecord(void *context, Item57BD4 *soundRecord, CVector3 *position, s32 playbackValue,
-                  s32 voiceUserData, s32 extra, s32 trackedPosition) {
+                  s32 voiceUserData, s32 extra, void *trackedPosition) {
     void *node;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((GameAudioContext *)(context))->listenerCamera, Gsky_FindNearestCamera(&g_frontendScreenStatus, position));
-#else
-#line 500
-    ((GameAudioContext *)(context))->listenerCamera = Gsky_FindNearestCamera(&g_frontendScreenStatus, position);
-#endif
+    ((((GameAudioContext *)(context))->listenerCamera) = (Gsky_FindNearestCamera(&g_frontendScreenStatus, position)));
 #line 501
     if (soundRecord->flags & 1) {
         if (Audio_HasVoiceWithKey(&((GameAudioContext *)(context))->menu[0], ((GameAudioContext *)(context))->selectedSound) != 0) {
             return -1;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (Audio_ComputeDistanceAttenuation(position, &GUEST_GET(((GameAudioContext *)context)->listenerCamera, struct GameplayCamera *)->position) == 0.0f) {
-#else
-#line 505
-        if (Audio_ComputeDistanceAttenuation(position, &((GameAudioContext *)context)->listenerCamera->position) == 0.0f) {
-#endif
+        if (Audio_ComputeDistanceAttenuation(position, &((struct GameplayCamera *)(((GameAudioContext *)context)->listenerCamera))->position) == 0.0f) {
 #line 506
             return -1;
         }
@@ -904,12 +583,7 @@ s32 Sound_StartSoundRecord(void *context, Item57BD4 *soundRecord, CVector3 *posi
         } else {
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    Sound_UpdateSoundSlot(context, ((s32)GUEST_GET_WORD(((Draw *)(node))->model)), 0, position);
-#else
-#line 541
-    Sound_UpdateSoundSlot(context, GUEST_WORD(int, ((Draw *)(node))->model), 0, position);
-#endif
+    Sound_UpdateSoundSlot(context, ((Voice *)node)->soundHandleIndex, 0, position);
 #line 542
     {
         char *queue = &((GameAudioContext *)(context))->lock;
@@ -956,35 +630,20 @@ static inline s32 selectSoundVariant(GameAudioContext *context, s32 sound, s16 a
     s32 threshold;
     total = 0;
     if (context->instrumentCount != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (!Defs_FindSortedGroupRange(GUEST_GET(context->instrumentData, u32 *), context->instrumentCount, (s16)sound, &first, &last)) {
-#else
-#line 596
-        if (!Defs_FindSortedGroupRange((u32 *)context->instrumentData, context->instrumentCount, (s16)sound, &first, &last)) {
-#endif
+        if (!Defs_FindSortedGroupRange(((u32 *)(context->instrumentData)), context->instrumentCount, (s16)sound, &first, &last)) {
 #line 597
             return -1;
         }
         index = first;
         if (index != last) {
             for (i = first; i <= last; i++) {
-#if __SIZEOF_POINTER__ > 4
-                total += GUEST_GET(context->envelopeData, s32 *)[i] * 10;
-#else
-#line 602
-                total += context->envelopeData[i] * 10;
-#endif
+                total += ((s32 *)(context->envelopeData))[i] * 10;
 #line 603
             }
             threshold = Graphu64_NextRandom() % total;
             total = 0;
             for (index = first; index < last; index++) {
-#if __SIZEOF_POINTER__ > 4
-                total += GUEST_GET(context->envelopeData, s32 *)[index] * 10;
-#else
-#line 607
-                total += context->envelopeData[index] * 10;
-#endif
+                total += ((s32 *)(context->envelopeData))[index] * 10;
 #line 608
                 if (total >= threshold) {
                     break;
@@ -1027,7 +686,7 @@ static inline s32 soundVoiceLimitReached(GameAudioContext *context, s32 sound) {
  * 0x100 avoid repeating the previous variant and get a random pan), records the entry, sound and owner as
  * the current selection, hands out a play id under the recursive lock and starts every voice record of the
  * variant; returns the play id, or -1 when nothing was started. */
-s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 position, s32 spatialMode, s32 owner) {
+s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 position, void *trackedPosition, s32 owner) {
     SoundVoiceGroup *group;
     u32 count;
     u32 i;
@@ -1044,21 +703,11 @@ s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 pos
         index = selectSoundVariant(context, sound, 0);
     }
     if (index != -1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(context->selectedEntry, GetPackSection(GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 0));
-#else
-#line 666
-        context->selectedEntry = GetPackSection(GetPackSection(context->instrumentIndex, (s16)index), 0);
-#endif
+        ((context->selectedEntry) = (GetPackSection(GetPackSection(((void *)(context->instrumentIndex)), (s16)index), 0)));
 #line 667
         context->selectedSound = sound;
         context->selectedOwner = owner;
-#if __SIZEOF_POINTER__ > 4
-        group = GetPackSection(GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 1);
-#else
-#line 669
-        group = GetPackSection(GetPackSection(context->instrumentIndex, (s16)index), 1);
-#endif
+        group = GetPackSection(GetPackSection(((void *)(context->instrumentIndex)), (s16)index), 1);
 #line 670
         count = group->count;
         if (count != 0) {
@@ -1073,7 +722,7 @@ s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 pos
         }
         for (i = 0; i < count; i++) {
             Sound_StartSoundRecord(context, (Item57BD4 *)((u8 *)(group + 1) + i * group->stride), &position, index,
-                                     playId, 0, spatialMode);
+                                     playId, 0, trackedPosition);
         }
         context->selectedOwner = -1;
         return playId;
@@ -1085,7 +734,7 @@ s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 pos
  * selection (0x2B88/0x2B8C/0x2B90), takes the recursive lock at 0x110 to hand out a new play id (counter
  * at 0x10C), then starts every voice record of the entry through Sound_StartSoundRecord at the given position;
  * returns the play id, or -1 for an out-of-range index or an empty entry. */
-s32 Sound_PlayInstrumentAtPosition(GameAudioContext *self, s32 index, CVector3 position, s32 voiceParameter) {
+s32 Sound_PlayInstrumentAtPosition(GameAudioContext *self, s32 index, CVector3 position, void *trackedPosition) {
     SoundVoiceGroup *group;
     u32 count;
     u32 i;
@@ -1093,21 +742,11 @@ s32 Sound_PlayInstrumentAtPosition(GameAudioContext *self, s32 index, CVector3 p
     if (index >= self->instrumentCount) {
         return -1;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(self->selectedEntry, GetPackSection(GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 0));
-#else
-#line 703
-    self->selectedEntry = GetPackSection(GetPackSection(self->instrumentIndex, (s16)index), 0);
-#endif
+    ((self->selectedEntry) = (GetPackSection(GetPackSection(((void *)(self->instrumentIndex)), (s16)index), 0)));
 #line 704
     self->selectedSound = 256;
     self->selectedOwner = -1;
-#if __SIZEOF_POINTER__ > 4
-    group = GetPackSection(GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 1);
-#else
-#line 706
-    group = GetPackSection(GetPackSection(self->instrumentIndex, (s16)index), 1);
-#endif
+    group = GetPackSection(GetPackSection(((void *)(self->instrumentIndex)), (s16)index), 1);
 #line 707
     count = group->count;
     if (count != 0) {
@@ -1118,14 +757,10 @@ s32 Sound_PlayInstrumentAtPosition(GameAudioContext *self, s32 index, CVector3 p
         playId = -1;
     }
     for (i = 0; i < count; i++) {
-        Sound_StartSoundRecord(self, (Item57BD4 *)((u8 *)(group + 1) + i * group->stride), &position, index, playId, 0, voiceParameter);
+        Sound_StartSoundRecord(self, (Item57BD4 *)((u8 *)(group + 1) + i * group->stride), &position, index, playId, 0, trackedPosition);
     }
     return playId;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_SOUND_SOUND_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_SOUND_SOUND_C.H"
-#endif
 #endif
 /* end of guest layout checks */

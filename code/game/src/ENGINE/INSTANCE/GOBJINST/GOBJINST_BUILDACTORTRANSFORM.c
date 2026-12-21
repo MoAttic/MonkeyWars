@@ -43,13 +43,13 @@ void Gobjinst_BuildActorTransform(void *levelActor) {
 
     angle = ((struct LevelActor *)(levelActor))->yaw;
     scale = (0.5f);
-    sine = Gu_Sinf(angle * scale);
+    sine = R_Sinf(angle * scale);
     trig.x = 0.0f;
     trig.y = sine;
     trig.z = 0.0f;
     angle = ((struct LevelActor *)(levelActor))->yaw * scale;
     g_turretAimSine = sine;
-    trig.w = Math_Cosf(angle);
+    trig.w = R_Cosf(angle);
 
     product_ptr = &product;
     MultiplyQuaternions(product_ptr, &trig, copy_ptr);
@@ -79,10 +79,11 @@ void Gobjinst_QueueAnimation(void *actorStorage, unsigned int animationIndex)
 }
 
 void Gobjinst_RestartAnimation(void *actorAnimationState) {
-    (((struct ActorAnimationResetState *) ((s8 *) actorAnimationState))->animationChanged) = 1;
-    (((struct ActorAnimationResetState *) ((s8 *) actorAnimationState))->animationTime) = 0;
-    (((struct ActorAnimationResetState *) ((s8 *) actorAnimationState))->animationPending) = 0;
-    (((struct ActorAnimationResetState *) ((s8 *) actorAnimationState))->flags) = (s32) ((((struct ActorAnimationResetState *) ((s8 *) actorAnimationState))->flags) & ~0x400);
+    LevelActor *actor = actorAnimationState;
+    actor->animationChanged = 1;
+    actor->animationTime = 0;
+    actor->animationPending = 0;
+    actor->flags &= ~0x400;
 }
 
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
@@ -128,15 +129,15 @@ s16 Gobjinst_ChooseAvailableAnimationKind(void *actor, s16 *callback, s32 exclud
     return Lists_ChooseWeightedTableEntry(&eligibleKinds);
 }
 
-extern s32 *Gobjinst_RequestAnimatedModelVariant(void *actor, int variantIndex);
-extern s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model);
+extern void **Gobjinst_RequestAnimatedModelVariant(void *actor, int variantIndex);
+extern s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model);
 extern void Cache_UnlockResource(void *cache, void *resource);
 
 s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
 {
   void *resource;
-  s32 *entry;
-  s32 value;
+  void **entry;
+  void *value;
   s32 result;
   result = 0;
   if ((((struct LevelActor *)(actorStorage))->flags) & 0x40000)
@@ -150,36 +151,22 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
     if (entry != 0)
     {
       value = *entry;
-#if __SIZEOF_POINTER__ > 4
-      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
-#else
-#line 160
-      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(int, GetPackSection(*((void **) resource), 0)));
-#endif
+      result = Gobjinst_BuildActorPose(actorStorage, ((void *)(value)), GetPackSection(*(void **)resource, 0));
 #line 161
-#if __SIZEOF_POINTER__ > 4
       Cache_UnlockResource(0, entry);
     }
     Cache_UnlockResource(0, resource);
-#else
-#line 161
-      Cache_UnlockResource(0, GUEST_PTR(entry, void *));
-    }
-    Cache_UnlockResource(0, GUEST_PTR(resource, void *));
-#endif
 #line 164
   }
   return result;
 }
 
 void Gobjinst_RotatePoseMatrixBuffers(void *actorRenderState) {
-    s32 previousPoseMatrices;
-    previousPoseMatrices = (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->poseMatrices);
-    (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->poseMatrices) = 0;
-    (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->clearedWordFirst) = 0;
-    (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->clearedWordSecond) = 0;
-    (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->flags) = (s32) ((((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->flags) & ~0x200);
-    (((struct ActorPoseBufferState *) ((s8 *) actorRenderState))->previousPoseMatrices) = previousPoseMatrices;
+    LevelActor *actor = actorRenderState;
+    actor->alternateAnimationMatrices = actor->animationMatrices;
+    actor->animationMatrices = NULL;
+    actor->shadow = NULL;
+    actor->flags &= ~0x200;
 }
 
 extern s32 g_lightingBufferIndex;
@@ -194,29 +181,14 @@ void Gobjinst_DrawMaskedModel(void *actor, void *unusedShadowContext, void *rend
     if (index != -1) {
         ((struct LevelActor *)(actor))->mask = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GameObject_DrawActorShadow(actor, GUEST_WORD(s32, unusedShadowContext), renderSettings);
-#else
-#line 190
-            GameObject_DrawActorShadow(actor, GUEST_WORD(int, unusedShadowContext), renderSettings);
-#endif
+            GameObject_DrawActorShadow(actor, 0, renderSettings);
 #line 191
         }
         if (*(s32 *)renderSettings != 0) {
             one = 1;
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawModelResource(GUEST_PTR(((struct ActorRenderSettings *)(renderSettings))->view, void **),
-#else
-#line 194
-            Geometry_DrawModelResource(GUEST_PTR(((struct ActorRenderSettings *)(renderSettings))->view, void *),
-#endif
+            Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 195
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(((struct LevelActor *)(actor))->animationMatrices, void *), one,
-#else
-#line 195
-                          ((struct LevelActor *)(actor))->animationMatrices, one,
-#endif
+                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), one,
 #line 196
                           (char *)&((LevelActor *)actor)->lighting + (((g_lightingBufferIndex << one) + g_lightingBufferIndex) << 3),
                           0, ((struct LevelActor *)(actor))->renderPass);
@@ -235,29 +207,14 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
     if (index != -1) {
         ((struct LevelActor *)(actor))->mask = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GameObject_DrawActorShadow(actor, GUEST_WORD(s32, unusedShadowContext), renderSettings);
-#else
-#line 213
-            GameObject_DrawActorShadow(actor, GUEST_WORD(int, unusedShadowContext), renderSettings);
-#endif
+            GameObject_DrawActorShadow(actor, 0, renderSettings);
 #line 214
         }
         if (*(s32 *)renderSettings != 0) {
             one = 1;
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawModelResource(GUEST_PTR(((struct ActorRenderSettings *)(renderSettings))->view, void **),
-#else
-#line 217
-            Geometry_DrawModelResource(GUEST_PTR(((struct ActorRenderSettings *)(renderSettings))->view, void *),
-#endif
+            Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 218
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(((struct LevelActor *)(actor))->animationMatrices, void *), one,
-#else
-#line 218
-                          ((struct LevelActor *)(actor))->animationMatrices, one,
-#endif
+                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), one,
 #line 219
                           (char *)&((LevelActor *)actor)->lighting + (((g_lightingBufferIndex << one) + g_lightingBufferIndex) << 3),
                           0, ((struct LevelActor *)(actor))->renderPass);

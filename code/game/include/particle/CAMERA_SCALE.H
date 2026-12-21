@@ -36,24 +36,14 @@ static inline f32 particleCameraScale(Shared_Particle *particle, f32 distFromCam
     f32 farness;
     f32 fov;
     ASSERT(distFromCamera >= 0.0f);
-#if __SIZEOF_POINTER__ > 4
-    desc = GUEST_GET(particle->desc, struct Shared_ParticleDesc *);
-#else
-#line 39
-    desc = particle->desc;
-#endif
+    desc = ((struct Shared_ParticleDesc *)(particle->desc));
 #line 40
     ASSERT(desc);
     ASSERT(camera);
     if (desc->flags & 4) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
-#if __SIZEOF_POINTER__ > 4
-        scale *= GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->nearScale + (GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->farScale - GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->nearScale) * farness;
-#else
-#line 45
-        scale *= desc->scaling->nearScale + (desc->scaling->farScale - desc->scaling->nearScale) * farness;
-#endif
+        scale *= ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale + (((struct Shared_ParticleScaling *)(desc->scaling))->farScale - ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale) * farness;
 #line 46
         farness = RW_MAX_GT(0.0f, (distFromCamera - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
         scale *= 0.001f;
@@ -71,14 +61,14 @@ static inline f32 particleFovScale(Shared_Particle *particle, f32 distFromCamera
     f32 scale;
     f32 farness;
     ASSERT(distFromCamera >= 0.0f);
-    desc = GUEST_GET(particle->desc, struct Shared_ParticleDesc *);
+    desc = ((struct Shared_ParticleDesc *)(particle->desc));
     ASSERT(desc);
     if (desc->flags & 4) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
-        scale *= GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->nearScale +
-                 (GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->farScale -
-                  GUEST_GET(desc->scaling, struct Shared_ParticleScaling *)->nearScale) * farness;
+        scale *= ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale +
+                 (((struct Shared_ParticleScaling *)(desc->scaling))->farScale -
+                  ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale) * farness;
         scale *= 0.001f;
     } else {
         scale = 1.0f;

@@ -1,4 +1,6 @@
+#include <stdint.h>
 #include "MENU/BUILD/DEFINITION_DATA.H"
+#include "MENU/BUILD/DEFINITION_ROWS.H"
 
 /* k_Ovl3EncodedWords_Ovl3.CPP */
 #if defined(VERSION_US_REV1)
@@ -34,23 +36,17 @@ struct {
     0x00000385,
 };
 
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_menuItemFragment3, 4, 4)
-".long g_menuPaged_Menu_DrawMenuOptionSprite\n"
-N64C_ASM_DATA_END);
-#else
 #line 37
 struct {
-    unsigned int resourceCallback1;
+    uintptr_t resourceCallback1;
 } g_menuItemFragment3 = {
-    (unsigned int)g_menuPaged_Menu_DrawMenuOptionSprite,
+    (uintptr_t)g_menuPaged_Menu_DrawMenuOptionSprite,
 };
-#endif
 #line 42
 
 struct {
-    unsigned int callback1;
-    unsigned int initializeCallback1;
+    uintptr_t callback1;
+    uintptr_t initializeCallback1;
     unsigned int parameter1;
     short type1;
     unsigned short reserved021;

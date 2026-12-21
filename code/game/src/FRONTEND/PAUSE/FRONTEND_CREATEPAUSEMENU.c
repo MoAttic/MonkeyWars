@@ -29,19 +29,8 @@ InitFrontendMenus
 }
 
 /* Allocates menu state, selects the language-dependent title and enables the appropriate menu item. */
-#if __SIZEOF_POINTER__ > 4
-#include "PORT/GUEST_ADDRESS.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-extern u32 g_pauseMenuState;
-#else
-#line 31
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pauseMenuState;
-#else
-#line 37
-extern s32 *g_pauseMenuState;
-#endif
-#endif
+extern uintptr_t g_pauseMenuState;
 #line 32
 extern void *Cache_AllocateMemory(s32 size);
 extern void Tsmos_ActivateControllerState(void);
@@ -63,15 +52,10 @@ enum { PAUSE_MENU_PANEL_ID = 59 };
 s32 Frontend_CreatePauseMenu(MenuWidget *root) {
     s32 *pauseMenuState;
     pauseMenuState = Cache_AllocateMemory(20);
-#if __SIZEOF_POINTER__ > 4
-    if (!n64c_host_to_guest(pauseMenuState, 20, &g_pauseMenuState)) {
+    if (!((g_pauseMenuState) = (uintptr_t)(pauseMenuState), 1)) {
         if (pauseMenuState) Cache_FreeMemory(pauseMenuState);
         return 0;
     }
-#else
-#line 44
-    g_pauseMenuState = pauseMenuState;
-#endif
 #line 45
     *pauseMenuState = 0;
     SoundElement_StopAudioExceptKey(-1);
@@ -92,12 +76,7 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
      * Arcade and Quickmatch both start in controller mode 0, so only the matches of the other modes (Trials) have the
      * row disabled and left out. */
     if ((g_gameSettings.controllerMode != 0) && (Menu_IsQuickmatchMatch() == 0)) {
-#if __SIZEOF_POINTER__ > 4
         Widget_SetWidgetFlag100((struct Widget *)Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
-#else
-#line 56
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
-#endif
 #line 57
         UI_Options_RemovePauseSkipMap(root);
     } else {

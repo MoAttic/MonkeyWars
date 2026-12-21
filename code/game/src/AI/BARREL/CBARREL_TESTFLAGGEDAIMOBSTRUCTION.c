@@ -31,20 +31,10 @@ s32 Cbarrel_TestFlaggedAimObstruction(ActorInstanceHeader *probingActor, void *u
     CCollision_SweepPoint(probingActor, ((Player *)(probingActor))->pos, desired, &g_particleCollisionProbeResult);
     *probingActor = saved;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_collisionProbeActorOne, StateFlags *) != 0 && (GUEST_GET(g_collisionProbeActorOne, StateFlags *)->flags & 2)) {
-#else
-#line 32
-    if (g_collisionProbeActorOne != 0 && (g_collisionProbeActorOne->flags & 2)) {
-#endif
+    if (((StateFlags *)(g_collisionProbeActorOne)) != 0 && (((StateFlags *)(g_collisionProbeActorOne))->flags & 2)) {
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_collisionProbeActorTwo, StateFlags *) != 0 && (GUEST_GET(g_collisionProbeActorTwo, StateFlags *)->flags & 2)) {
-#else
-#line 35
-    if (g_collisionProbeActorTwo != 0 && (g_collisionProbeActorTwo->flags & 2)) {
-#endif
+    if (((StateFlags *)(g_collisionProbeActorTwo)) != 0 && (((StateFlags *)(g_collisionProbeActorTwo))->flags & 2)) {
         return 1;
     }
     return 0;

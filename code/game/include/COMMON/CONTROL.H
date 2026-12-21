@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_CONTROL_H
 #define COMMON_CONTROL_H
@@ -14,20 +14,10 @@ struct ScreenScenarioSetupSelectPreviousCatalogueCategory {
     char view[0x434 - 0x308];
     s32 category;
     s32 selection;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 15
-    struct MenuMarker *item;
-#endif
+    void *item;
 #line 16
     char pad440[0x448 - 0x440];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr marker;
-#else
-#line 17
-    struct MenuMarker *marker;
-#endif
+    void *marker;
 #line 18
     char pad44C[0x45C - 0x44C];
     s32 word45C;
@@ -51,12 +41,7 @@ struct G {
     s32 reservedWord2;
     s32 reservedWord3;
     s32 reservedWord4;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reservedPointer;
-#else
-#line 40
-    ResourceSmpFlickerCreateFlickerWidget *reservedPointer;
-#endif
+    void *reservedPointer;
 #line 41
 };
 
@@ -71,19 +56,9 @@ struct VersusResultsScreen {
     s32 winnerSlot;
     s32 winner;
     char pad43C[0x450 - 0x43C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bannerShadow;
-#else
-#line 54
-    struct ResourceSmpFlickerCreateFlickerWidget *bannerShadow;
-#endif
+    void *bannerShadow;
 #line 55
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr banner;
-#else
-#line 55
-    struct ResourceSmpFlickerCreateFlickerWidget *banner;
-#endif
+    void *banner;
 #line 56
     char pad458[0x464 - 0x458];
     s32 frames;
@@ -100,33 +75,13 @@ struct ScreenScenarioSetupSelectPreviousCatalogueItem {
     char view[0x434 - 0x308];
     s32 category;
     s32 selection;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 71
-    struct MenuMarker *item;
-#endif
+    void *item;
 #line 72
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 72
-    struct MenuMarker *left;
-#endif
+    void *left;
 #line 73
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 73
-    struct MenuMarker *right;
-#endif
+    void *right;
 #line 74
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr marker;
-#else
-#line 74
-    struct MenuMarker *marker;
-#endif
+    void *marker;
 #line 75
     char pad44C[0x45C - 0x44C];
     s32 word45C;
@@ -156,58 +111,23 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 struct Label;
 struct ScreenScenarioSetupRefreshSelectedArenaLabel;
 struct ScreenScenarioSetupRefreshSelectedArenaLabel {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 103
     void *window;
-#endif
 #line 104
     char pad4[0x3EC - 0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 105
-    struct Label *label;
-#endif
-#line 106
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widgetB;
-#else
+    void *label;
 #line 106
     void *widgetB;
-#endif
 #line 107
     char text[0x434 - 0x3F4];
     s32 category;
     s32 selection;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 110
     void *item;
-#endif
-#line 111
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widgetC;
-#else
 #line 111
     void *widgetC;
-#endif
-#line 112
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widgetD;
-#else
 #line 112
     void *widgetD;
-#endif
-#line 113
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widgetE;
-#else
 #line 113
     void *widgetE;
-#endif
 #line 114
 };
 
@@ -229,11 +149,7 @@ extern s32 g_cupCategoryTwoArenaControls[];
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTROL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTROL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

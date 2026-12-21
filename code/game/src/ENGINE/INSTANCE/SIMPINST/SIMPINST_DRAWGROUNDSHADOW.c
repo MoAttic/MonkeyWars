@@ -63,7 +63,7 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 extern void Cache_UnlockResource(void *, void *);
 
-extern char g_simpleModelResourceCallbackAddress;
+extern void Geometry_ExpandModelWithSentinel();
 
 
 
@@ -78,12 +78,7 @@ void Simpinst_SpawnModelEffect(ActorSimpleInstanceSpawnModelEffect *actor, void 
     if (Geometry_GetViewEffect() != 0) {
         rotation.x = rotation.y = rotation.z = 0.0f;
         rotation.w = g_simpleObjectViewEffectRotationAndHeight[0];
-#if __SIZEOF_POINTER__ > 4
-        node = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
-#else
-#line 78
-        node = GetPackSection(*resource, 2);
-#endif
+        node = GetPackSection(((void *)(*(void **)resource)), 2);
 #line 79
         if ((*node != 0) &&
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -140,34 +135,17 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
                                 staticObject->animationKey, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), staticObject->animationKey, 1);
+            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
             Cache_ReleaseResource(0, resource);
-            found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1));
-#else
-#line 134
-            key = GetDirectoryEntry(*resource, staticObject->animationKey, 1);
-            Cache_ReleaseResource(0, resource);
-            found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1));
-#endif
+            found = ((s32)(Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1)));
 #line 137
             if (found != 0) {
-#if __SIZEOF_POINTER__ > 4
                 staticObject->resource = LocatePackSection(variantDirectory, key,
-#else
-#line 138
-                staticObject->resource = LocatePackSection(GUEST_PTR(variantDirectory, void *), key,
-#endif
 #line 139
                                                     index % *(s32 *)variantDirectory,
                                                     &staticObject->resourceSize);
                 staticObject->animation = index;
-#if __SIZEOF_POINTER__ > 4
-                Cache_ReleaseResource(0, GUEST_PTR(found, void *));
-#else
-#line 142
-                Cache_ReleaseResource(0, (void *)found);
-#endif
+                Cache_ReleaseResource(0, ((void *)(found)));
 #line 143
             }
         }
@@ -175,7 +153,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
     if (staticObject->resource != 0) {
         resource = Cache_RequestResource(0, staticObject->resource,
                                 staticObject->resource, staticObject->resourceSize,
-                                0, 0, &g_simpleModelResourceCallbackAddress, g_simpModelText, 0);
+                                0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     } else {
         resource = 0;
     }

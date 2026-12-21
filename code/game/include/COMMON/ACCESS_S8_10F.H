@@ -67,12 +67,7 @@ typedef struct ActorHorizontalMovementView ActorHorizontalMovementView;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cinemaLetterboxEnabled;
-#else
-#line 70
-extern void * g_cinemaLetterboxEnabled;
-#endif
+extern void *g_cinemaLetterboxEnabled;
 
 extern void Cinema_ResetViewport(void);
 

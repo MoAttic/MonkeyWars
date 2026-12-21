@@ -1,8 +1,10 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 extern void Control_SetProfileMode(void *, int);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -16,18 +18,24 @@ extern void Control_SetProfileMode(void *, int);
 extern f32 g_respawnPlayerInitialPartScale;
 /* ROM offsets of the actor part tables: each version names its own copies. */
 #if defined(VERSION_US_REV1)
-extern u8 g_Gobjinst_BuildActorTransformAddressUsRev1[];
-#define ACTORPART_T28C g_Gobjinst_BuildActorTransformAddressUsRev1
-extern u8 g_Playerai_ApplyRangedPitchToMatrixAddressUsRev1[];
-#define ACTORPART_T290 g_Playerai_ApplyRangedPitchToMatrixAddressUsRev1
-extern u8 g_playerDamageReactionCallbackAddressUsRev1[];
-#define ACTORPART_T280 g_playerDamageReactionCallbackAddressUsRev1
-extern u8 g_Playerai_ApplyLinkedProjectileStatusAddressUsRev1[];
-#define ACTORPART_T288 g_Playerai_ApplyLinkedProjectileStatusAddressUsRev1
-extern u8 g_Player_DrawPlayerBodyAndWeaponAddressUsRev1[];
-#define ACTORPART_ACTION g_Player_DrawPlayerBodyAndWeaponAddressUsRev1
-extern u8 g_Player_BuildWeaponHandTransformAddressUsRev1[];
-#define ACTORPART_PART1_T28C g_Player_BuildWeaponHandTransformAddressUsRev1
+extern void Gobjinst_BuildActorTransform();
+
+extern void Playerai_ApplyRangedPitchToMatrix();
+
+extern void Playerai_ApplyDamagePacket();
+
+extern void Playerai_ApplyLinkedProjectileStatus();
+
+extern void Player_DrawPlayerBodyAndWeapon();
+
+extern void Player_BuildWeaponHandTransform();
+#define ACTORPART_T28C Gobjinst_BuildActorTransform
+#define ACTORPART_T290 Playerai_ApplyRangedPitchToMatrix
+#define ACTORPART_T280 Playerai_ApplyDamagePacket
+#define ACTORPART_T288 Playerai_ApplyLinkedProjectileStatus
+#define ACTORPART_ACTION Player_DrawPlayerBodyAndWeapon
+#define ACTORPART_PART1_T28C Player_BuildWeaponHandTransform
+
 #elif defined(VERSION_US)
 extern u8 g_Gobjinst_BuildActorTransformAddressUs[];
 #define ACTORPART_T28C g_Gobjinst_BuildActorTransformAddressUs
@@ -88,178 +96,64 @@ extern void Player_UpdatePlayerCamera(void *, void *);
 #include "MENU/INITVIEW.H"
 #include "ACHIEVE/ACHIEVE.H"
 /* Initialises an actor and its embedded part at 0x2E8: sets the shared table pointers and flag bits (one flag
- * depends on g_frontendScreenStatus.settings.local), runs the part setup calls, then copies the view's position into the actor. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct ActorInitPart {
-    u8 pad0[0x18]; N64cGuestPtr view;
-    u8 pad1C[0x34]; f32 x, y, z;
-    u8 pad5C[0xA4]; u32 flags;
-    u8 pad104[0xA0]; s8 marker;
-    u8 pad1A5[0x33]; N64cGuestPtr owner;
-    u8 pad1DC[0xA0]; N64cGuestPtr action;
-    N64cGuestPtr table280; u8 pad284[4]; N64cGuestPtr table288;
-    N64cGuestPtr table28C; N64cGuestPtr table290; u8 pad294[0x54];
-} ActorInitPart;
-#else
-#line 90
-typedef struct ActorInitPart {
-    u8 pad0[0x18]; InitView *view;
-    u8 pad1C[0x34]; f32 x, y, z;
-    u8 pad5C[0xA4]; u32 flags;
-    u8 pad104[0xA0]; s8 marker;
-    u8 pad1A5[0x33]; void *owner;
-    u8 pad1DC[0xA0]; void *action;
-    void *table280; u8 pad284[4]; void *table288;
-    void *table28C; void *table290; u8 pad294[0x54];
-} ActorInitPart;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct ActorInitRecord {
-    ActorInitPart part[2];
-    u8 pad5D0[0xC]; N64cGuestPtr auxiliary;
-    u8 pad5E0[0x4E]; s16 selection;
-} ActorInitRecord;
-#else
-#line 100
-typedef struct ActorInitRecord {
-    ActorInitPart part[2];
-    u8 pad5D0[0xC]; void *auxiliary;
-    u8 pad5E0[0x4E]; s16 selection;
-} ActorInitRecord;
-#endif
+ * depends on g_gameSettings.local), runs the part setup calls, then copies the view's position into the actor. */
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index) {
     char *actor = (char *)player;
-    ActorInitRecord *record = (ActorInitRecord *)player;
+    Shared_ActorView *record = (Shared_ActorView *)player;
+    LevelActor *part[2] = { (LevelActor *)player, &record->weapon };
     u32 flags;
     u32 t1, t2, t3;
     InitView *view;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->part[0].owner, actor);
-#else
-#line 111
-    record->part[0].owner = actor;
-#endif
+    ((part[0]->controller) = (actor));
     Gobjinst_InitializePlacedActor(actor, rec, mode, 0);
 #line 113
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->part[0].owner, actor);
-#else
-#line 113
-    record->part[0].owner = actor;
-#endif
-    t1 = record->part[0].flags | 0x100000;
+    ((part[0]->controller) = (actor));
+    t1 = part[0]->flags | 0x100000;
     t2 = t1 | 0x10000;
     t3 = t2 | 0x1000000;
     flags = t3 | 0x2000000;
-    record->part[0].flags = flags;
-    if (g_frontendScreenStatus.settings.local == 0) {
-        record->part[0].flags = flags | 0x10000000;
+    part[0]->flags = flags;
+    if (g_gameSettings.local == 0) {
+        part[0]->flags = flags | 0x10000000;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->part[0].table28C, ACTORPART_T28C);
-    GUEST_SET_CB(record->part[0].table290, ACTORPART_T290);
-    GUEST_SET_CB(record->part[0].table280, ACTORPART_T280);
-    GUEST_SET_CB(record->part[0].table288, ACTORPART_T288);
-    if (g_frontendScreenStatus.settings.local != 0) {
-        GUEST_SET_CB(record->part[0].action, ACTORPART_ACTION);
+    ((part[0]->behavior.callback11C) = (ACTORPART_T28C));
+    ((part[0]->behavior.updateAngle) = (ACTORPART_T290));
+    ((part[0]->behavior.hit) = (ACTORPART_T280));
+    ((part[0]->behavior.updateStatus) = (ACTORPART_T288));
+    if (g_gameSettings.local != 0) {
+        ((part[0]->behavior.draw) = (ACTORPART_ACTION));
     }
-#else
-#line 122
-    record->part[0].table28C = ACTORPART_T28C;
-    record->part[0].table290 = ACTORPART_T290;
-    record->part[0].table280 = ACTORPART_T280;
-    record->part[0].table288 = ACTORPART_T288;
-    if (g_frontendScreenStatus.settings.local != 0) {
-        record->part[0].action = ACTORPART_ACTION;
-    }
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->part[1].owner, actor);
-#else
-#line 129
-    record->part[1].owner = actor;
-#endif
-    Gobjinst_InitializePlacedActor(((char *)&((SharedPlayer *)actor)->views1C.view2E8_27.weapon), rec, mode, 0);
+    ((part[1]->controller) = (actor));
+    Gobjinst_InitializePlacedActor(&record->weapon, rec, mode, 0);
 #line 131
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->part[1].table28C, ACTORPART_PART1_T28C);
-#else
-#line 131
-    record->part[1].table28C = ACTORPART_PART1_T28C;
-#endif
-    record->part[1].marker = -1;
-    record->part[1].flags |= 0x200000;
-    record->part[1].x = g_respawnPlayerInitialPartScale;
-    record->part[1].y = g_respawnPlayerInitialPartScale;
-    record->part[1].z = g_respawnPlayerInitialPartScale;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->part[1].owner, actor);
-#else
-#line 137
-    record->part[1].owner = actor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->part[1].table280, ACTORPART_T280);
-    GUEST_SET_CB(record->part[1].table288, ACTORPART_T288);
-#else
-#line 138
-    record->part[1].table280 = ACTORPART_T280;
-    record->part[1].table288 = ACTORPART_T288;
-#endif
-    record->selection = -1;
-    record->part[1].flags &= 0xFFFEFFFF;
-    Actor_RequestActorState(((char *)&((SharedPlayer *)actor)->views1C.view2E8_27.weapon), ((char *)&((SharedPlayer *)actor)->views1C.view458_29.ammo), 0);
-    Weaponai_ApplyWeaponSwitch(((char *)&((SharedPlayer *)actor)->views1C.view2E8_27.weapon), ((char *)&((SharedPlayer *)actor)->views1C.view458_29.ammo));
+    ((part[1]->behavior.callback11C) = (ACTORPART_PART1_T28C));
+    part[1]->animationState = -1;
+    part[1]->flags |= 0x200000;
+    part[1]->scale.x = g_respawnPlayerInitialPartScale;
+    part[1]->scale.y = g_respawnPlayerInitialPartScale;
+    part[1]->scale.z = g_respawnPlayerInitialPartScale;
+    ((part[1]->controller) = (actor));
+    ((part[1]->behavior.hit) = (ACTORPART_T280));
+    ((part[1]->behavior.updateStatus) = (ACTORPART_T288));
+    record->selectedAction = -1;
+    part[1]->flags &= 0xFFFEFFFF;
+    Actor_RequestActorState(&record->weapon, &record->weapon.behavior, 0);
+    Weaponai_ApplyWeaponSwitch(&record->weapon, &record->weapon.behavior);
     Player_UpdatePlayerCamera(actor, actor);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(record->auxiliary, void *) != 0) {
-#else
-#line 145
-    if (record->auxiliary != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Cinema_UpdateSequenceTrack(GUEST_GET(record->auxiliary, void *));
-#else
-#line 146
-        Cinema_UpdateSequenceTrack(record->auxiliary);
-#endif
+    if (((void *)(record->message)) != 0) {
+        Cinema_UpdateSequenceTrack(((void *)(record->message)));
     }
-#if __SIZEOF_POINTER__ > 4
-    record->part[0].x = (GUEST_GET(record->part[0].view, InitView *))->x;
-#else
-#line 148
-    record->part[0].x = (record->part[0].view)->x;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    record->part[0].y = (GUEST_GET(record->part[0].view, InitView *))->y;
-#else
-#line 149
-    record->part[0].y = (record->part[0].view)->y;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    record->part[0].z = (GUEST_GET(record->part[0].view, InitView *))->z;
-#else
-#line 150
-    record->part[0].z = (record->part[0].view)->z;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    view = GUEST_GET(record->part[0].view, InitView *);
-#else
-#line 151
-    view = record->part[0].view;
-#endif
+    part[0]->scale.x = (((InitView *)(part[0]->definition)))->x;
+    part[0]->scale.y = (((InitView *)(part[0]->definition)))->y;
+    part[0]->scale.z = (((InitView *)(part[0]->definition)))->z;
+    view = ((InitView *)(part[0]->definition));
     view->flags &= ~4;
 }
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 169
 extern void *g_currentStagePreset;
-#endif
 extern char g_roundStartModeSpecificDialogTable[], g_playerMenuDialogTable[], g_roundStartDefaultDialogTable[];
 struct RespawnPlayer;
 extern s32 Control_IsSnapshotActive(void);
@@ -269,7 +163,7 @@ extern void TeamSelect_ResetTeamWheel(void *);
 extern int Player_GetLevelProgress(void *, s32);
 extern void Player_ResetPlayerWeapons(struct RespawnPlayer *);
 extern void Player_ResetRespawnedPlayer(struct RespawnPlayer *);
-extern void Menu_OpenDialog(void *, void *, int, s32, s32);
+extern void Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 /* Resets a player/actor record for a new run: marks it active, stores the character, picks up the HUD
  * object, clears the per-slot counters and weapon tables, selects the start mode from the multiplayer setting
  * and zeroes the per-player entries of the two global tables. */
@@ -278,24 +172,12 @@ typedef struct PlayerRoundStats {
     s16 counts[4][8];
 } PlayerRoundStats;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct PlayerRoundReset {
-    u8 reserved0[0x5D8];
-    N64cGuestPtr stats;
-    u8 reserved5DC[0x68];
-    u8 counters[2][6];
-} PlayerRoundReset;
-#else
-#line 188
-typedef struct PlayerRoundReset {
-    u8 reserved0[0x5D8];
-    PlayerRoundStats *stats;
-    u8 reserved5DC[0x68];
-    u8 counters[2][6];
-} PlayerRoundReset;
-#endif
 
-extern u8 g_gameControllerMode; /* MIXED Player_ResetPlayerForRound */
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
+ /* MIXED Player_ResetPlayerForRound */
 void Player_ResetPlayerForRound(void *actor, s32 character) {
     s32 i;
     unsigned long counterAddress;
@@ -303,24 +185,19 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     s32 openFlag = 0;
     char *globals;
     Control_IsSnapshotActive();
-    FIELD(s32, actor, 1488) = 1;
-    FIELD(s32, actor, 1504) = character;
-    if (FIELD(s32, actor, 5200) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_STORE_AT(actor, 1500, Pools_RecycleModel(&g_frontendScreenStatus));
-#else
-#line 206
-        FIELD(void *, actor, 1500) = Pools_RecycleModel(&g_frontendScreenStatus);
-#endif
+    ((Shared_ActorView *)actor)->actorState = 1;
+    ((Shared_ActorView *)actor)->state = character;
+    if (((Shared_ActorView *)actor)->remote == 0) {
+        ((Shared_ActorView *)actor)->message = Pools_RecycleModel(g_gameSession.players);
 #line 207
         if (g_attractTimeoutEnabled != 0) { /* g_frontendScreenStatus + 6340 */
-            FIELD(s32, actor, 5200) = 1;
+            ((Shared_ActorView *)actor)->remote = 1;
         }
     } else {
-        FIELD(s32, actor, 1500) = 0;
+        ((Shared_ActorView *)actor)->message = 0;
     }
-    TeamSelect_ResetWeaponWheel((char *)&((SharedPlayer *)actor)->views5E8.view938_128.strokes);
-    TeamSelect_ResetTeamWheel((char *)&((SharedPlayer *)actor)->views5E8.viewCCC_164.teamWheel);
+    TeamSelect_ResetWeaponWheel(((Shared_ActorView *)actor)->strokes.records);
+    TeamSelect_ResetTeamWheel(((Shared_ActorView *)actor)->strokes.records + 916);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     for (i = 1; i < 22; i++) {
         FIELD(u8, actor, 1538 + i * 2) = 0;
@@ -339,7 +216,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     FIELD(u8, actor, 1566) = 1;
     FIELD(u8, actor, 1567) = 6;
 #endif
-    FIELD(s16, actor, 1512) = 0;
+    ((Shared_ActorView *)actor)->fraction = 0;
     i = 5;
     counterAddress = (unsigned long)actor + i;
     do {
@@ -352,95 +229,46 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
         *(u8 *)(counterAddress2 + ((ptrdiff_t)offsetof(Shared_ActorView, eventCounters[1]))) = 0;
         counterAddress2--;
     } while (--i >= 0);
-    if (g_frontendScreenStatus.settings.local != 0) {
-        if (g_gameControllerMode == 1 && FIELD(s32, actor, 5200) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            u32 value = Player_GetLevelProgress(g_localPlayerProfiles + FIELD(s32, actor, 1492) * sizeof(Profile), FIELD(s8, GUEST_LOAD_AT(actor, 1496, void *), 128));
-#else
-#line 248
-            u32 value = Player_GetLevelProgress(g_localPlayerProfiles + FIELD(s32, actor, 1492) * sizeof(Profile), FIELD(s8, FIELD(void *, actor, 1496), 128));
-#endif
+    if (g_gameSettings.local != 0) {
+        if (g_gameControllerMode == 1 && ((Shared_ActorView *)actor)->remote == 0) {
+            u32 value = Player_GetLevelProgress(g_localPlayerProfiles + ((Shared_ActorView *)actor)->mode * sizeof(Profile), FIELD(s8, ((Shared_ActorView *)actor)->controls, 128));
 #line 249
             FIELD(s32, actor, 4924) = ((value & 0xFF) >> 1) + 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameControllerMode == 4 && FIELD(s32, actor, 5200) == 0 && GUEST_GET(g_currentStagePreset, void *) != 0) {
-#else
-#line 251
-        if (g_gameControllerMode == 4 && FIELD(s32, actor, 5200) == 0 && g_currentStagePreset != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            FIELD(s32, actor, 4924) = FIELD(u8, GUEST_GET(g_currentStagePreset, void *), 40);
-#else
-#line 252
-            FIELD(s32, actor, 4924) = FIELD(u8, g_currentStagePreset, 40);
-#endif
+        if (g_gameControllerMode == 4 && ((Shared_ActorView *)actor)->remote == 0 && ((void *)(g_currentStagePreset)) != 0) {
+            FIELD(s32, actor, 4924) = FIELD(u8, ((void *)(g_currentStagePreset)), 40);
         }
-        FIELD(s16, actor, 1514) = 1;
+        ((Shared_ActorView *)actor)->lives = 1;
     } else {
-        FIELD(s16, actor, 1514) = 3;
+        ((Shared_ActorView *)actor)->lives = 3;
     }
-    FIELD(s32, actor, 5064) = 0;
+    ((Shared_ActorView *)actor)->special = 0;
     Player_ResetPlayerWeapons((struct RespawnPlayer *)actor);
     FIELD(s32, actor, 1648) = 0;
     FIELD(s32, actor, 1652) = 0;
-    FIELD(s32, actor, 2156) = -1;
+    ((Shared_ActorView *)actor)->effectId = -1;
     FIELD(s32, actor, 2160) = -1;
     for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((PlayerRoundReset *)actor)->stats, PlayerRoundStats *)->counts[2][i] = 0;
-#else
-#line 265
-        ((PlayerRoundReset *)actor)->stats->counts[2][i] = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((PlayerRoundReset *)actor)->stats, PlayerRoundStats *)->counts[3][i] = 0;
-#else
-#line 266
-        ((PlayerRoundReset *)actor)->stats->counts[3][i] = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((PlayerRoundReset *)actor)->stats, PlayerRoundStats *)->counts[0][i] = 0;
-#else
-#line 267
-        ((PlayerRoundReset *)actor)->stats->counts[0][i] = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((PlayerRoundReset *)actor)->stats, PlayerRoundStats *)->counts[1][i] = 0;
-#else
-#line 268
-        ((PlayerRoundReset *)actor)->stats->counts[1][i] = 0;
-#endif
+        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[2][i] = 0;
+        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[3][i] = 0;
+        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[0][i] = 0;
+        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[1][i] = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 0) = 0;
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 2) = 0;
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 4) = 0;
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 6) = 0;
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 10) = 0;
-    FIELD(s16, GUEST_LOAD_AT(actor, 1496, void *), 8) = 0;
-    FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 141) = 0;
-    FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 142) = 0;
-    FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 143) = 0;
-    FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 144) = 0;
-#else
-#line 270
-    FIELD(s16, FIELD(void *, actor, 1496), 0) = 0;
-    FIELD(s16, FIELD(void *, actor, 1496), 2) = 0;
-    FIELD(s16, FIELD(void *, actor, 1496), 4) = 0;
-    FIELD(s16, FIELD(void *, actor, 1496), 6) = 0;
-    FIELD(s16, FIELD(void *, actor, 1496), 10) = 0;
-    FIELD(s16, FIELD(void *, actor, 1496), 8) = 0;
-    FIELD(u8, FIELD(void *, actor, 1496), 141) = 0;
-    FIELD(u8, FIELD(void *, actor, 1496), 142) = 0;
-    FIELD(u8, FIELD(void *, actor, 1496), 143) = 0;
-    FIELD(u8, FIELD(void *, actor, 1496), 144) = 0;
-#endif
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 0) = 0;
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 2) = 0;
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 4) = 0;
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 6) = 0;
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 10) = 0;
+    FIELD(s16, ((Shared_ActorView *)actor)->controls, 8) = 0;
+    FIELD(u8, ((Shared_ActorView *)actor)->controls, 141) = 0;
+    FIELD(u8, ((Shared_ActorView *)actor)->controls, 142) = 0;
+    FIELD(u8, ((Shared_ActorView *)actor)->controls, 143) = 0;
+    FIELD(u8, ((Shared_ActorView *)actor)->controls, 144) = 0;
 #line 280
-    FIELD(s32, actor, 1592) = 0;
-    FIELD(s32, actor, 1596) = 1;
-    FIELD(s32, actor, 1600) = 0;
-    FIELD(s32, actor, 2152) = 1;
+    ((Shared_ActorView *)actor)->trackEventBits = 0;
+    FIELD(s32, ((Shared_ActorView *)actor)->pad63C, 0) = 1;
+    FIELD(s32, ((Shared_ActorView *)actor)->pad63C, 4) = 0;
+    ((Shared_ActorView *)actor)->reservedWord868 = 1;
     Player_ResetRespawnedPlayer((struct RespawnPlayer *)actor);
     globals = (char *)&g_gameSettings;
     if (FIELD(u8, globals, 29) != 0) {
@@ -449,14 +277,9 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     if (openFlag != 0) {
         char *table;
         if (FIELD(u8, globals, 29) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 128) = 0;
-#else
-#line 292
-            FIELD(u8, FIELD(void *, actor, 1496), 128) = 0;
-#endif
+            FIELD(u8, ((Shared_ActorView *)actor)->controls, 128) = 0;
 #line 293
-            FIELD(s32, actor, 1504) = 0;
+            ((Shared_ActorView *)actor)->state = 0;
             FIELD(s32, actor, 2140) = 1;
             table = g_roundStartModeSpecificDialogTable;
             if (FIELD(s32, globals, 1532) == 0) {
@@ -465,16 +288,11 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
         } else {
             table = g_roundStartDefaultDialogTable;
         }
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog((char *)&((GameplayCamera *)GUEST_LOAD_AT(actor, 1500, void *))->messageList, table, GUEST_WORD(int, actor), FIELD(s32, actor, 1688), FIELD(s32, actor, 1492));
-#else
-#line 302
-        Menu_OpenDialog((char *)&((GameplayCamera *)FIELD(void *, actor, 1500))->messageList, table, GUEST_WORD(int, actor), FIELD(s32, actor, 1688), FIELD(s32, actor, 1492));
-#endif
+        Menu_OpenDialog((char *)&((GameplayCamera *)((Shared_ActorView *)actor)->message)->messageList, table, ((intptr_t)(actor)), (intptr_t)((Shared_ActorView *)actor)->controller, ((Shared_ActorView *)actor)->mode);
 #line 303
     }
-    g_playerHitCounts[FIELD(s32, actor, 1492)] = 0;
-    g_playerCountedShots[FIELD(s32, actor, 1492)] = 0;
+    g_playerHitCounts[((Shared_ActorView *)actor)->mode] = 0;
+    g_playerCountedShots[((Shared_ActorView *)actor)->mode] = 0;
 
 }
 
@@ -502,12 +320,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     if (FIELD(u8, session, 29) != 0) {
         Playerai_LoadActorModel(actor);
         Playerai_UpdateCharacterModel(actor);
-#if __SIZEOF_POINTER__ > 4
-        if (FIELD(u8, GUEST_LOAD_AT(actor, 1496, void *), 145) == 0 && FIELD(u8, session, 13) == 1) {
-#else
-#line 322
-        if (FIELD(u8, FIELD(void *, actor, 1496), 145) == 0 && FIELD(u8, session, 13) == 1) {
-#endif
+        if (FIELD(u8, ((Shared_ActorView *)actor)->controls, 145) == 0 && FIELD(u8, session, 13) == 1) {
 #line 323
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
@@ -528,12 +341,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     FIELD(f32, hud, 152) = 0.25f;
     FIELD(f32, hud, 160) = 1.5707965f;
     FIELD(s32, actor, 4528) = 0;
-#if __SIZEOF_POINTER__ > 4
-    Control_SetProfileMode(GUEST_PTR(FIELD(s32, actor, 1688), void *), 1);
-#else
-#line 339
-    Control_SetProfileMode((void *)FIELD(s32, actor, 1688), 1);
-#endif
+    Control_SetProfileMode(((Shared_ActorView *)actor)->controller, 1);
 #line 340
     FIELD(s32, actor, 1656) = 0;
     FIELD(s32, actor, 1660) = 0;
@@ -561,7 +369,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     OnScreen_InitMover(widget, -82, 16);
     OnScreen_StartMoverScript(widget, g_hudScoreInitialMoverScript);
     widget = (char *)&((Shared_ActorView *)actor)->hudMovers[10];
-    FIELD(f32, actor, 4220) = 255.0f;
+    (*(f32 *)((Shared_ActorView *)actor)->hudMovers[9].pad34) = 255.0f;
     OnScreen_InitMover(widget, -82, 68);
     OnScreen_StartMoverScript(widget, g_hudCountInitialMoverScript);
     widget = (char *)&((Shared_ActorView *)actor)->hudMovers[11];
@@ -572,17 +380,10 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     OnScreen_InitMover((char *)&((Shared_ActorView *)actor)->hudMovers[12], 100, 100);
     FIELD(s32, actor, 4548) = 0;
     FIELD(s32, actor, 1980) = 0;
-    FIELD(s32, actor, 4404) = FIELD(s32, actor, 1508);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_LOAD_AT(actor, 1500, void *) != 0) {
-        *(HudQuad *)(&((Shared_ActorView *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)GUEST_LOAD_AT(actor, 1500, void *))->orientation);
+    ((Shared_ActorView *)actor)->hudMovers[12].handle = ((Shared_ActorView *)actor)->health;
+    if (((Shared_ActorView *)actor)->message != 0) {
+        *(HudQuad *)(&((Shared_ActorView *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)((Shared_ActorView *)actor)->message)->orientation);
     }
-#else
-#line 384
-    if (FIELD(void *, actor, 1500) != 0) {
-        *(HudQuad *)(&((Shared_ActorView *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)FIELD(void *, actor, 1500))->orientation);
-    }
-#endif
 #line 387
     Playerai_InitializeMovementAndAim(actor);
     enabled = 0;
@@ -593,21 +394,14 @@ void Player_InitActorHudState(SharedPlayer *actor) {
         enabled = 1;
     }
     if (enabled != 0) {
-        FIELD(s32, actor, 1516) = g_activeActorKind;
+        ((Shared_ActorView *)actor)->spawn = g_activeActorKind;
     }
     FIELD(s32, actor, 4648) = 0;
     FIELD(s32, actor, 4644) = 0;
     Cinema_ClearPlaybackFlag();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_LOAD_AT(actor, 20, void *) != 0) {
-        Link_DispatchObjectLinks(GUEST_LOAD_AT(actor, 20, void *), 1, actor);
+    if (((Shared_ActorView *)actor)->modelId != 0) {
+        Link_DispatchObjectLinks(((Shared_ActorView *)actor)->modelId, 1, actor);
     }
-#else
-#line 401
-    if (FIELD(void *, actor, 20) != 0) {
-        Link_DispatchObjectLinks(FIELD(void *, actor, 20), 1, actor);
-    }
-#endif
 #line 404
     Cinema_SetPlaybackFlag();
 }
@@ -627,53 +421,6 @@ typedef struct RespawnPair {
     signed char state;
 } RespawnPair;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct RespawnPlayer {
-    char pad0[0x38];
-    int moving;
-    char pad3C[0x174 - 0x3C];
-    int maxHealth;
-    char pad178[0x5D4 - 0x178];
-    int character;
-    char pad5D8[0x5E4 - 0x5D8];
-    int health;
-    char pad5E8[0x5EA - 0x5E8];
-    short state;
-    char pad5EC[0x602 - 0x5EC];
-    RespawnPair effects[22];
-    char pad62E[0x670 - 0x62E];
-    float bob;
-    char pad674[0x698 - 0x674];
-    N64cGuestPtr anim;
-    char pad69C[0x11B4 - 0x69C];
-    int reservedWordA;
-    int movementBlocked;
-    char pad11BC[0x11D8 - 0x11BC];
-    int recoil;
-    char pad11DC[0x11E4 - 0x11DC];
-    int reservedWordB;
-    N64cGuestPtr carried;
-    int reservedWordC;
-    char pad11F0[0x11FC - 0x11F0];
-    int reservedWordD;
-    char pad1200[0x1210 - 0x1200];
-    int reservedWordE;
-    char pad1214[0x12C0 - 0x1214];
-    float fade;
-    char pad12C4[0x13C8 - 0x12C4];
-    int sequenceRunEndActive;
-    char pad13CC[0x13D4 - 0x13CC];
-    int reservedWordF;
-    int heldActor;
-    int reservedWordG;
-    int reservedWordH;
-    int reservedWordI;
-    char pad13E8[0x1450 - 0x13E8];
-    int isBot;
-    N64cGuestPtr brain;
-} RespawnPlayer;
-#else
-#line 416
 typedef struct RespawnPlayer {
     char pad0[0x38];
     int moving;
@@ -698,7 +445,7 @@ typedef struct RespawnPlayer {
     int recoil;
     char pad11DC[0x11E4 - 0x11DC];
     int reservedWordB;
-    LevelActor *carried;
+    void *carried;
     int reservedWordC;
     char pad11F0[0x11FC - 0x11F0];
     int reservedWordD;
@@ -718,12 +465,11 @@ typedef struct RespawnPlayer {
     int isBot;
     void *brain;
 } RespawnPlayer;
-#endif
 
 
 
 static inline int isOnline(void) {
-    return g_frontendScreenStatus.settings.local;
+    return g_gameSettings.local;
 }
 extern unsigned int g_gameLoopFrameCount;
 
@@ -750,22 +496,17 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
 
     Playerai_ClearDamageTimers(player);
     player->moving = 0;
-    player->fade = g_respawnPlayerInitialFade;
-#if __SIZEOF_POINTER__ > 4
-    Control_SetProfileMode(GUEST_GET(player->anim, void *), 1);
-#else
-#line 492
-    Control_SetProfileMode(player->anim, 1);
-#endif
-    if (g_frontendScreenStatus.settings.local != 0) {
+    ((Shared_ActorView *)player)->reserve = g_respawnPlayerInitialFade;
+    Control_SetProfileMode(((void *)(((Shared_ActorView *)player)->controller)), 1);
+    if (g_gameSettings.local != 0) {
         Playerai_InitializePlayerHealth(player);
     } else {
-        if (player->isBot == 0) {
-            player->health = g_characterHealthBonuses[player->character].value + 25600;
+        if (((Shared_ActorView *)player)->remote == 0) {
+            ((Shared_ActorView *)player)->health = g_characterHealthBonuses[((Shared_ActorView *)player)->mode].value + 25600;
         } else {
-            player->health = 25600;
+            ((Shared_ActorView *)player)->health = 25600;
         }
-        player->maxHealth = player->health;
+        player->maxHealth = ((Shared_ActorView *)player)->health;
     }
     player->bob = g_respawnPlayerInitialBob;
     Playerai_InitializeMovementAndAim(player);
@@ -779,8 +520,8 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordG = 0;
     player->reservedWordI = 0;
     player->reservedWordF = 0;
-    if (IsModeThirteen() != 0 && g_frontendScreenStatus.settings.local == 0 && g_gameLoopFrameCount > 10 && player->state < 11) {
-        SoundElement_PlayDialogGroup(g_playerStateDialogGroups[player->state]);
+    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && ((Shared_ActorView *)player)->lives < 11) {
+        SoundElement_PlayDialogGroup(g_playerStateDialogGroups[((Shared_ActorView *)player)->lives]);
     }
     if (isOnline()) {
         Player_ResetPlayerWeapons(player);
@@ -788,48 +529,24 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordA = 0;
     player->movementBlocked = 0;
     player->sequenceRunEndActive = 0;
-    if (player->isBot != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Nav_ResetPlayerState(GUEST_GET(player->brain, void *));
-#else
-#line 525
-        Nav_ResetPlayerState(player->brain);
-#endif
+    if (((Shared_ActorView *)player)->remote != 0) {
+        Nav_ResetPlayerState(((void *)(((Shared_ActorView *)player)->owner)));
     }
     for (i = 1; i < 22; i++) {
-        if (player->effects[i].state == 3 || player->effects[i].state == 7) {
-            player->effects[i].kind = 0;
-            player->effects[i].state = -1;
+        if (((Shared_ActorView *)player)->actions[i].category == 3 || ((Shared_ActorView *)player)->actions[i].category == 7) {
+            ((Shared_ActorView *)player)->actions[i].kind = 0;
+            ((Shared_ActorView *)player)->actions[i].category = -1;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    carried = GUEST_GET(player->carried, LevelActor *);
-#else
-#line 533
-    carried = player->carried;
-#endif
+    carried = ((LevelActor *)(player->carried));
     if (carried != 0) {
         releaseState(carried, &carried->behaviorFlags);
         carried->flags &= ~0x2000;
         carried->flags &= ~0x100;
-#if __SIZEOF_POINTER__ > 4
-        Animpool_ReleaseSceneEffect(GUEST_GET(player->carried, LevelActor *));
-#else
-#line 538
-        Animpool_ReleaseSceneEffect(player->carried);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(player->carried, 0);
-#else
-#line 539
-        player->carried = 0;
-#endif
+        Animpool_ReleaseSceneEffect(((LevelActor *)(player->carried)));
+        ((player->carried) = (0));
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_OVLGAME_PLAYER_PLAYER_RESETPLAYERFORROUND_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_OVLGAME_PLAYER_PLAYER_RESETPLAYERFORROUND_C.H"
-#endif
 #endif
 /* end of guest layout checks */

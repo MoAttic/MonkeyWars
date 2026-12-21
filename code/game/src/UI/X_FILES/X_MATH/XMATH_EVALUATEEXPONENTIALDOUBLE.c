@@ -86,7 +86,7 @@ f32 XMath_SquareFloat(f32 value) {
 
 void XMath_EvaluatePositiveSquareRoot(f32 value) {
     if (!(value <= 0.0f)) {
-        Gu_Sqrtf(value);
+        R_Sqrtf(value);
     }
 }
 
@@ -96,7 +96,7 @@ f32 XMath_EvaluateReciprocalSquareRoot(f32 value) {
     if (value <= 0.0f) {
         squareRoot = 0.0f;
     } else {
-        squareRoot = Gu_Sqrtf(value);
+        squareRoot = R_Sqrtf(value);
     }
     return k_xmathReciprocalSquareRootUnit / squareRoot;
 }
@@ -306,7 +306,7 @@ f32 XMath_EvaluateArcSine(f32 x) {
         if (x <= 0.0f) {
             root = 0.0f;
         } else {
-            root = Gu_Sqrtf(x);
+            root = R_Sqrtf(x);
         }
     } while (0);
     result = k_xmathArcSineResultConstants[0] - root * poly;
@@ -340,7 +340,7 @@ f32 XMath_EvaluateArcCosine(f32 x) {
         if (x <= 0.0f) {
             root = 0.0f;
         } else {
-            root = Gu_Sqrtf(x);
+            root = R_Sqrtf(x);
         }
     } while (0);
     result = k_xmathArcCosineCoefficientAndOffset[1] - root * poly;

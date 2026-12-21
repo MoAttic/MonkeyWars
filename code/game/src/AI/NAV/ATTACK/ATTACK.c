@@ -1,5 +1,4 @@
 #include "COMMON/LEVEL_ACTOR.H"
-#include <stddef.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORREC.H"
@@ -20,12 +19,7 @@ s32 Reselect_ChooseWeightedAttackBehavior(void *);
 /* The original MIPS preserves a0 for either close-attack update. */
 s32 UpdateCloseAttack(void *brainAddress) {
     AiController *brain = brainAddress;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(brain->target)!= 0) {
-#else
-#line 22
-    if (brain->target != 0) {
-#endif
+    if (((uintptr_t)(brain->target))!= 0) {
 #line 23
         if ((u32)(brain->state - 3) < 3U) {
             ReselectCloseAttack(brainAddress);
@@ -39,12 +33,7 @@ s32 UpdateCloseAttack(void *brainAddress) {
 
 void Attack_SelectWeightedAttackBehavior(void *brainAddress) {
     s32 selectedBehavior;
-#if __SIZEOF_POINTER__ > 4
-    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) (GUEST_GET(((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor, s8 *)))->attackDefinitionAddress) + ((ptrdiff_t)offsetof(ActorDefinitionHeader, flags)), void *));
-#else
-#line 35
-    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) ((s8 *) ((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor))->attackDefinitionAddress) + ((ptrdiff_t)offsetof(ActorDefinitionHeader, flags)), void *));
-#endif
+    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(((void *)((((struct AttackBehaviorDefinitionView *) (((s8 *)(((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor))))->attackDefinitionAddress) + ((char *)&((ActorDefinitionHeader *)0)->flags - (char *)0))));
 #line 36
     (((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->selectedBehavior) = selectedBehavior;
     Scaled_SetBehaviourState(brainAddress, selectedBehavior);

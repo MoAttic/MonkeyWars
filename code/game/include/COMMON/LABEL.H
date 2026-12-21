@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LABEL_H
 #define COMMON_LABEL_H
@@ -83,12 +83,7 @@ struct FrontendPreviewMenuView {
 
 struct ProfileStatisticsScreen;
 struct ProfileStatisticsScreen {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle;
-#else
-#line 84
     void *handle;
-#endif
 #line 85
     char pad4[0x10C - 4];
     s32 index;
@@ -103,7 +98,7 @@ struct ProfileStatisticsScreen {
 
 struct NodeFrontendAnimateSlotSelectionMenu;
 struct NodeFrontendAnimateSlotSelectionMenu {
-    char pad0[0x10];
+    char pad0[3 * sizeof(void *) + 4];
     u8 style;
     char pad11[0x14 - 0x11];
     u16 x;
@@ -114,19 +109,9 @@ struct Label;
 struct MenuFrontendRefreshUnlockedFocusLabel;
 struct MenuFrontendRefreshUnlockedFocusLabel {
     char pad0[0xEC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr focus;
-#else
-#line 109
-    MenuActorInputView *focus;
-#endif
+    void *focus;
 #line 110
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 110
-    struct Label *label;
-#endif
+    void *label;
 #line 111
     char padF4[0x18];
     s32 player;
@@ -143,12 +128,7 @@ struct OverlayWidgetListView;
 struct OverlayWidgetListView {
     char pad[0x48];
     int count;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr items[1];
-#else
-#line 126
     void *items[1];
-#endif
 #line 127
 };
 
@@ -159,75 +139,34 @@ struct FrontendPanelTransitionView;
 struct NodeFrontendAnimateSlotSelectionMenu;
 struct FrontendPanelTransitionView {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle;
-#else
-#line 136
     void *handle;
-#endif
 #line 137
     char pad8[0xC8 - 8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 138
-    struct NodeFrontendAnimateSlotSelectionMenu *left;
-#endif
+    void *left;
 #line 139
     char padCC[2];
     u16 leftStep;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 141
-    struct NodeFrontendAnimateSlotSelectionMenu *right;
-#endif
+    void *right;
 #line 142
     char padD4[2];
     u16 rightStep;
     s32 state;
     s32 timer;
-    s32 fade;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr groupA;
-#else
-#line 147
-    struct NodeFrontendAnimateSlotSelectionMenu *groupA;
-#endif
+    void *fade;
+    void *groupA;
 #line 148
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cursor;
-#else
-#line 148
-    struct NodeFrontendAnimateSlotSelectionMenu *cursor;
-#endif
+    void *cursor;
 #line 149
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr focus;
-#else
-#line 149
-    struct NodeFrontendAnimateSlotSelectionMenu *focus;
-#endif
+    void *focus;
 #line 150
     char padF0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr groupB;
-#else
-#line 151
-    struct NodeFrontendAnimateSlotSelectionMenu *groupB;
-#endif
+    void *groupB;
 #line 152
     s32 styleStep;
     s32 styleValue;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr groupC;
-#else
-#line 154
-    struct NodeFrontendAnimateSlotSelectionMenu *groupC;
-#endif
+    void *groupC;
 #line 155
-    char pad104[3];
-    u8 alphaStep;
+    s32 alphaStep;
     s32 clock;
 };
 
@@ -243,11 +182,7 @@ extern void SmpOverlay_SetObjectValue(struct Object6C *object, s32 value);
 extern void Focus_ShowUnlockedEntries(s32 style);
 
 extern void Model_SetPreviewRenderFlags(struct ObjectB8 *, s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LABEL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LABEL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

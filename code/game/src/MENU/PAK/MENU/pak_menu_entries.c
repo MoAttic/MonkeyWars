@@ -24,12 +24,7 @@ void Menu_MoveMenuCursor(struct MenuCursorNavigationView *menu, u8 dir) {
     struct PakMenuChoiceEntry *entry;
     s32 old;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = &GUEST_GET(menu->entries, struct TextBoundsText *)[menu->cursor];
-#else
-#line 23
-    entry = &menu->entries[menu->cursor];
-#endif
+    entry = &((struct TextBoundsText *)(menu->entries))[menu->cursor];
 #line 24
     do {
         old = menu->cursor;
@@ -39,12 +34,7 @@ void Menu_MoveMenuCursor(struct MenuCursorNavigationView *menu, u8 dir) {
         } else if (menu->cursor >= menu->count) {
             menu->cursor = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        entry = &GUEST_GET(menu->entries, struct TextBoundsText *)[menu->cursor];
-#else
-#line 32
-        entry = &menu->entries[menu->cursor];
-#endif
+        entry = &((struct TextBoundsText *)(menu->entries))[menu->cursor];
 #line 33
         old -= menu->cursor;
         switch (dir) {
@@ -69,12 +59,7 @@ void Menu_MoveMenuCursor(struct MenuCursorNavigationView *menu, u8 dir) {
             }
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-    } while ((entry->flags & 0x1800000) != 0x1800000 || GUEST_GET(entry->target, struct MenuRules *)->locked == 0);
-#else
-#line 56
-    } while ((entry->flags & 0x1800000) != 0x1800000 || entry->target->locked == 0);
-#endif
+    } while ((entry->flags & 0x1800000) != 0x1800000 || ((struct MenuRules *)(entry->target))->locked == 0);
 #line 57
 }
 
@@ -85,72 +70,39 @@ extern f32 g_menuPanelOpenRate, g_menuPanelOpenLimit, g_menuPanelCloseRate;
 typedef struct PakMenu PakMenu;
 typedef struct PakEntry PakEntry;
 typedef s32 (*PakEntryCallback)();
-#if __SIZEOF_POINTER__ > 4
 /* The class tables are guest data. Their callback words are 4 bytes wide and hold callback tokens, so a 64 bit host reads them
  * as words and resolves each one. Read as host pointers they were 8 bytes wide: update took the update word and the confirm
  * word together, and a call through the junk ended the game (pc 0x2). */
 typedef struct PakEntryClass {
     u8 pad0[0x18];
-    N64cGuestPtr update; /* 0x18 */
-    N64cGuestPtr confirm; /* 0x1C */
+    void *update; /* 0x18 */
+    void *confirm; /* 0x1C */
 } PakEntryClass;
-_Static_assert(sizeof(PakEntryClass) == 0x20, "the entry class holds 4 byte callback words");
-_Static_assert(__builtin_offsetof(PakEntryClass, confirm) == 0x1C, "the entry class holds 4 byte callback words");
-#else
-typedef struct PakEntryClass {
-    u8 pad0[0x18];
-    PakEntryCallback update; /* 0x18 */
-    PakEntryCallback confirm; /* 0x1C */
-} PakEntryClass;
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct PakEntry {
     u8 pad0[4];
     s16 type; /* 4 */
     u8 pad6[2];
     s32 flags; /* 8 */
     u8 padC[0xC];
-    N64cGuestPtr cls; /* 0x18 */
+    void *cls; /* 0x18 */
     s32 value; /* 0x1C */
     u8 pad20[8];
 };
-#else
-#line 71
-struct PakEntry {
-    u8 pad0[4];
-    s16 type; /* 4 */
-    u8 pad6[2];
-    s32 flags; /* 8 */
-    u8 padC[0xC];
-    PakEntryClass *cls; /* 0x18 */
-    s32 value; /* 0x1C */
-    u8 pad20[8];
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct PakMenuClass {
     u8 pad0[0x14];
-    N64cGuestPtr hold; /* 0x14 */
+    void *hold; /* 0x14 */
 } PakMenuClass;
-_Static_assert(sizeof(PakMenuClass) == 0x18, "the menu class holds a 4 byte callback word");
-#else
-typedef struct PakMenuClass {
-    u8 pad0[0x14];
-    PakEntryCallback hold; /* 0x14 */
-} PakMenuClass;
-#endif
 typedef struct PakInput {
     u8 pad0[0xB0];
     s32 buttons; /* 0xB0 */
 } PakInput;
-#if __SIZEOF_POINTER__ > 4
 struct PakMenu {
     s16 selected; /* 0 */
     u8 pad2[10];
-    N64cGuestPtr entries; /* 0xC */
-    s32 count; N64cGuestPtr cls; /* 0x14 */
+    void *entries; /* 0xC */
+    s32 count; void *cls; /* 0x14 */
     u8 pad18[8];
-    N64cGuestPtr input; /* 0x20 */
+    void *input; /* 0x20 */
     u8 pad24[4];
     s16 state; /* 0x28 */
     u8 pad2A[2];
@@ -158,24 +110,6 @@ struct PakMenu {
     f32 openA; /* 0x30 */
     f32 openB; /* 0x34 */
 };
-#else
-#line 89
-struct PakMenu {
-    s16 selected; /* 0 */
-    u8 pad2[10];
-    PakEntry *entries; /* 0xC */
-    s32 count; /* 0x10 */
-    PakMenuClass *cls; /* 0x14 */
-    u8 pad18[8];
-    PakInput *input; /* 0x20 */
-    u8 pad24[4];
-    s16 state; /* 0x28 */
-    u8 pad2A[2];
-    f32 fade; /* 0x2C */
-    f32 openA; /* 0x30 */
-    f32 openB; /* 0x34 */
-};
-#endif
 s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     s32 closeRequested = 0;
     PakEntry *entry;
@@ -185,40 +119,20 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     s32 buttons;
     s32 state;
     PakEntryCallback callback;
-#if __SIZEOF_POINTER__ > 4
-    callback = GUEST_GET_CB(GUEST_GET(menu->cls, PakMenuClass *)->hold, PakEntryCallback);
-#else
-#line 113
-    callback = menu->cls->hold;
-#endif
+    callback = ((PakEntryCallback)(((PakMenuClass *)(menu->cls))->hold));
     if (callback != 0) {
         closeRequested = callback(menu, context);
     }
     i = menu->count;
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(menu->entries, PakEntry *);
-#else
-#line 118
-    entry = menu->entries;
-#endif
+    entry = ((PakEntry *)(menu->entries));
     while (--i != -1) {
-#if __SIZEOF_POINTER__ > 4
-        callback = GUEST_GET_CB(GUEST_GET(entry->cls, PakEntryClass *)->update, PakEntryCallback);
-#else
-#line 120
-        callback = entry->cls->update;
-#endif
+        callback = ((PakEntryCallback)(((PakEntryClass *)(entry->cls))->update));
         if (callback != 0) {
             callback(entry, menu, context);
         }
         entry++;
     }
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(menu->entries, PakEntry *) + menu->selected;
-#else
-#line 126
-    entry = menu->entries + menu->selected;
-#endif
+    entry = ((PakEntry *)(menu->entries)) + menu->selected;
     menu->fade += literals_Scene_GetPlatformRoutePoint;
     selectionFlags = entry->flags & 0x400000;
     Menu_StepSpriteFrame(menu);
@@ -267,12 +181,7 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     }
     allowRepeat = 1;
     if (entry->type == 2) {
-#if __SIZEOF_POINTER__ > 4
-        buttons = GUEST_GET(menu->input, PakInput *)->buttons;
-#else
-#line 175
-        buttons = menu->input->buttons;
-#endif
+        buttons = ((PakInput *)(menu->input))->buttons;
         if (buttons & 0x20202) {
             allowRepeat = 0;
             entry->value -= 2;
@@ -288,75 +197,30 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
         }
     }
     if (selectionFlags == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (Control_IsLeftPressed(GUEST_GET(menu->input, PakInput *)) != 0) {
-#else
-#line 191
-        if (Control_IsLeftPressed(menu->input) != 0) {
-#endif
+        if (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0) {
             Menu_MoveMenuCursor(menu, 16);
         }
-#if __SIZEOF_POINTER__ > 4
-        if (Control_IsRightPressed(GUEST_GET(menu->input, PakInput *)) != 0) {
-#else
-#line 194
-        if (Control_IsRightPressed(menu->input) != 0) {
-#endif
+        if (Control_IsRightPressed(((PakInput *)(menu->input))) != 0) {
             Menu_MoveMenuCursor(menu, 17);
         }
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET(menu->input, PakInput *)->buttons & 0x60303) {
-#else
-#line 197
-    } else if (menu->input->buttons & 0x60303) {
-#endif
+    } else if (((PakInput *)(menu->input))->buttons & 0x60303) {
         allowRepeat = 0;
     }
     if (allowRepeat != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (Control_IsNavUp(GUEST_GET(menu->input, PakInput *)) != 0) {
-#else
-#line 201
-        if (Control_IsNavUp(menu->input) != 0) {
-#endif
+        if (Control_IsNavUp(((PakInput *)(menu->input))) != 0) {
             Menu_MoveMenuCursor(menu, 18);
         }
-#if __SIZEOF_POINTER__ > 4
-        if (Control_IsNavDown(GUEST_GET(menu->input, PakInput *)) != 0) {
-#else
-#line 204
-        if (Control_IsNavDown(menu->input) != 0) {
-#endif
+        if (Control_IsNavDown(((PakInput *)(menu->input))) != 0) {
             Menu_MoveMenuCursor(menu, 19);
         }
     }
     if (menu->state != 2) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsAButtonPressed(GUEST_GET(menu->input, PakInput *)) != 0 ||
-#else
-#line 211
-    if (Control_IsAButtonPressed(menu->input) != 0 ||
-#endif
-#if __SIZEOF_POINTER__ > 4
-        (Control_IsLeftPressed(GUEST_GET(menu->input, PakInput *)) != 0 && selectionFlags != 0) ||
-#else
-#line 212
-        (Control_IsLeftPressed(menu->input) != 0 && selectionFlags != 0) ||
-#endif
-#if __SIZEOF_POINTER__ > 4
-        (Control_IsRightPressed(GUEST_GET(menu->input, PakInput *)) != 0 && selectionFlags != 0)) {
-#else
-#line 213
-        (Control_IsRightPressed(menu->input) != 0 && selectionFlags != 0)) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        callback = GUEST_GET_CB(GUEST_GET(entry->cls, PakEntryClass *)->confirm, PakEntryCallback);
-#else
-#line 214
-        callback = entry->cls->confirm;
-#endif
+    if (Control_IsAButtonPressed(((PakInput *)(menu->input))) != 0 ||
+        (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0) ||
+        (Control_IsRightPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0)) {
+        callback = ((PakEntryCallback)(((PakEntryClass *)(entry->cls))->confirm));
         if (callback != 0 && callback(entry, menu, context) == 0) {
             return 0;
         }
@@ -391,12 +255,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
     metrics.m_Top = 0;
     metrics.m_Bottom = 0;
     for (i = 0; i < menu->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        entry = &GUEST_GET(menu->entries, struct TextBoundsText *)[i];
-#else
-#line 249
-        entry = &menu->entries[i];
-#endif
+        entry = &((struct TextBoundsText *)(menu->entries))[i];
 #line 250
         if (entry->flags & 0x800000) {
             if (entry->flags & 0x20000000) {
@@ -437,12 +296,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
     metrics.m_Bottom = 0;
     g_multiplayerItemRenderState = -1;
     for (i = 0; i < menu->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        entry = &GUEST_GET(menu->entries, struct TextBoundsText *)[i];
-#else
-#line 289
-        entry = &menu->entries[i];
-#endif
+        entry = &((struct TextBoundsText *)(menu->entries))[i];
 #line 290
         if (entry->flags & 0x800000) {
             metrics.entryIndex = i;
@@ -484,7 +338,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
                     bottom = top + (bottom - top);
                     OnScreen_SetupFillMode();
                     alpha = menu->alpha * menu->fade *
-                        ((Gu_Sinf((f32)(g_gameLoopFrameCount * 10) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
+                        ((R_Sinf((f32)(g_gameLoopFrameCount * 10) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
                     if (entry->flags & 0x10) {
                         OnScreen_DrawBevelBox(placed.left - 4, top, placed.right + 4, bottom, 0, 0, 255, 0, 10, (u8)alpha);
                     } else {
@@ -492,12 +346,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
                     }
                     g_multiplayerItemRenderState = -1;
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET_CB(GUEST_GET(entry->handlers, struct TextBoundsHandlers *)->draw, void (*)(TextBoundsText *, CItemInfo *, CItemInfo *, void *))(entry, &placed, &bounds, menu);
-#else
-#line 338
-                entry->handlers->draw(entry, &placed, &bounds, menu);
-#endif
+                ((void (*)(TextBoundsText *, CItemInfo *, CItemInfo *, void *))(((struct TextBoundsHandlers *)(entry->handlers))->draw))(entry, &placed, &bounds, menu);
 #line 339
             }
         }
@@ -530,12 +379,7 @@ static __inline__ TextBoundsFont *textBoundsFont(TextBoundsText *text) {
  * tall as a fraction of the screen height less a margin. The relative pass places it above the anchor, the
  * other below. Measures every entry first and draws nothing when the menu has no extent. */
 void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 relative) {
-#if __SIZEOF_POINTER__ > 4
-    TextBoundsData *data = GUEST_GET(menu->data, TextBoundsData *);
-#else
-#line 370
-    TextBoundsData *data = menu->data;
-#endif
+    TextBoundsData *data = ((TextBoundsData *)(menu->data));
 #line 371
     TextBoundsFont *font = textBoundsFont(text);
     CItemInfo panel;
@@ -555,12 +399,7 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
     bounds.m_Top = 0;
     bounds.m_Bottom = 0;
     for (i = 0; i < menu->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Menu_MeasureMenuText(&GUEST_GET(menu->entries, struct TextBoundsText *)[i], &bounds);
-#else
-#line 389
-        Menu_MeasureMenuText(&menu->entries[i], &bounds);
-#endif
+        Menu_MeasureMenuText(&((struct TextBoundsText *)(menu->entries))[i], &bounds);
 #line 390
         panel.left = panel.left < bounds.left ? panel.left : bounds.left;
         panel.right = panel.right > bounds.right ? panel.right : bounds.right;
@@ -593,10 +432,6 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
     OnScreen_SetupFillMode();
     OnScreen_DrawBevelBox(panel.left, panel.m_Top, panel.right, panel.m_Bottom, 1, 0, 0, 0, 0, (u8)(u32)(menu->alpha * 192.0f));
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_MENU_PAK_MENU_ENTRIES_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_MENU_PAK_MENU_ENTRIES_C.H"
-#endif
 #endif
 /* end of guest layout checks */

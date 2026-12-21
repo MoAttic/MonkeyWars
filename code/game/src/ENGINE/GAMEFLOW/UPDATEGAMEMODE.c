@@ -1,3 +1,4 @@
+#include "COMMON/SESSION_CALLBACKS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -49,7 +50,7 @@ extern int UI_BootSkip(void);
 extern int UI_SequencePending(void);
 extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
 extern void Control_DisableAllControllerPaks(void);
-extern void ResetMode4Effects(void);
+extern void Session_ResetMode4Effects(void);
 extern void SmXlate_SwitchScreen(s32 index);
 extern void UI_Options_BootGameSettings(void);
 
@@ -62,7 +63,7 @@ static int SkipBootSequence(GameSession *session) {
     /* The skipped intro ran the init of mode 4, the last one before the title, and that init clears the texture
        effect the data section starts with (every CI palette drawn through the monochrome recolour). The skip runs
        the same init, so the title never draws in green noise. */
-    ResetMode4Effects();
+    Session_ResetMode4Effects();
     if (session->mode == BOOT_MODE_TRANSITION) {
         if (skip_intro && session->target == BOOT_MODE_PAK_PROBE) {
             Control_DisableAllControllerPaks();
@@ -110,12 +111,7 @@ void UpdateGameMode(void *session) {
     }
     Control_TickSnapshotCountdown();
     field = ((GameSession *)session)->mode;
-#if __SIZEOF_POINTER__ > 4
-    fn = GUEST_GET_CB(((SessionHandlerRow *)g_sessionUpdateHandlers)[field].update, SessionUpdateHandler);
-#else
-#line 53
-    fn = ((SessionHandlerRow *)g_sessionUpdateHandlers)[field].update;
-#endif
+    fn = ((SessionUpdateHandler)(g_sessionCallbacks[field].update));
 #line 54
     UI_Options_BootGameSettings();
     if (SkipBootSequence(session)) {

@@ -8,6 +8,8 @@
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "AI/NAV/PICKUP.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
+#undef g_navigationGraph
 
 /* 80208000_12.CPP */
 /* Advances a committed selection's stage against the node list g_navigationGraph: finishes through
@@ -16,13 +18,13 @@
    Nav_InsertPickupRouteNode on the stage right after it and Nav_ComputeScaledPointCentroid on the one after that. */
 /* Navigation selection/list/node canonical ownership remains unresolved. */
 
-extern Link *Portal_GetStridedTableEntry(PickupGoalNodeList *, s32);
+extern void *Portal_GetStridedTableEntry(CNavData *, s32);
 extern s32 Nav_ComputeScaledPointCentroid(Selection *sel);
 extern s32 Nav_FindSpecialLinkedCandidate(Selection *sel);
 
 s32 Nav_AdvancePickupRouteSelection(Selection *sel)
 {
-    NodeList *list = (NodeList *)&g_navigationGraph;
+    CNavData *list = &g_navigationGraph;
     PickupGoalAvailabilityNode *node;
     s32 i;
 
@@ -33,8 +35,8 @@ s32 Nav_AdvancePickupRouteSelection(Selection *sel)
         return Nav_FindSpecialLinkedCandidate(sel);
     }
     if (sel->selection != -1 && sel->matches == 0) {
-        for (i = 0; i < list->count; i++) {
-            node = (PickupGoalAvailabilityNode *)Portal_GetStridedTableEntry((PickupGoalNodeList *)list, i);
+        for (i = 0; i < list->m_nNavLinks; i++) {
+            node = (PickupGoalAvailabilityNode *)Portal_GetStridedTableEntry((CNavData *)list, i);
             if (node->id == sel->selection && node->kind == 6) {
                 sel->matches++;
             }
@@ -55,7 +57,7 @@ s32 Nav_AdvancePickupRouteSelection(Selection *sel)
 /* 80208000_14.CPP */
 /* Records the next stage of a selection: finds the kind-6 link from the selection's node in the route g_navigationGraph (stopping at the stage number at 0x1BC), stores its two node ids in that stage's entry, measures the distance from the selection's own node through Nav_MeasureNodeDistance_de and Graphu64_GetSquaredDistance, multiplies the unit directions from each attached object to the stage's node (Graphu64_NormalizeVector_de) into a facing term, and stores the distance scaled by that term (made positive for a single object) before advancing the stage count. Returns zero. */
 
-extern CVector3 *Portal_GetGraphPoint(PickupGoalNodeList *, s32);
+extern CVector3 *Portal_GetGraphPoint(CNavData *, s32);
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 
 s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel) {
@@ -66,13 +68,13 @@ s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel
     Link *link;
     f32 distance;
     f32 term;
-    PickupGoalNodeList *route;
+    CNavData *route;
 
     node = 0;
     i = 0;
     stage = 0;
     route = &g_navigationGraph;
-    for (; i < route->count; i++) {
+    for (; i < route->m_nNavLinks; i++) {
         link = Portal_GetStridedTableEntry(route, i);
         if (link->from == sel->id && link->type == 6) {
             node = Portal_GetGraphPoint(route, link->to);
@@ -87,35 +89,15 @@ s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel
     distance = Graphu64_GetSquaredDistance(node, Portal_GetGraphPoint(route, sel->node));
     facing.x = facing.y = facing.z = 1.0f;
     for (i = 0; i < sel->objectCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(sel->objects[i])== 0) {
-#else
-#line 90
-        if (sel->objects[i] == 0) {
-#endif
+        if (((uintptr_t)(sel->objects[i]))== 0) {
 #line 91
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        sel->dirs[stage].x = node->x - GUEST_GET(sel->objects[i], Player *)->pos.x;
-#else
-#line 93
-        sel->dirs[stage].x = node->x - sel->objects[i]->pos.x;
-#endif
+        sel->dirs[stage].x = node->x - ((Player *)(sel->objects[i]))->pos.x;
 #line 94
-#if __SIZEOF_POINTER__ > 4
-        sel->dirs[stage].y = node->y - GUEST_GET(sel->objects[i], Player *)->pos.y;
-#else
-#line 94
-        sel->dirs[stage].y = node->y - sel->objects[i]->pos.y;
-#endif
+        sel->dirs[stage].y = node->y - ((Player *)(sel->objects[i]))->pos.y;
 #line 95
-#if __SIZEOF_POINTER__ > 4
-        sel->dirs[stage].z = node->z - GUEST_GET(sel->objects[i], Player *)->pos.z;
-#else
-#line 95
-        sel->dirs[stage].z = node->z - sel->objects[i]->pos.z;
-#endif
+        sel->dirs[stage].z = node->z - ((Player *)(sel->objects[i]))->pos.z;
 #line 96
         Graphu64_NormalizeVec3(&sel->dirs[stage]);
         facing.x *= sel->dirs[stage].x;
@@ -131,12 +113,12 @@ s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel
     return 0;
 }
 
-extern s32 Portal_FindLinkIndex(PickupGoalNodeList *list, s32 from, s32 to);
+extern s32 Portal_FindLinkIndex(CNavData *list, s32 from, s32 to);
 s32 Nav_InsertPickupRouteNode(SelectionNavAppendDirectionalRouteStage *sel) {
     CVector3 avg;
     Shared_PickupGoalNode *info;
     CVector3 *node;
-    PickupGoalNodeList *list;
+    CNavData *list;
     s32 next;
     s32 best;
     s32 i;

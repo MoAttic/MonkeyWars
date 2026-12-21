@@ -15,7 +15,7 @@ extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 
 void PAKInterface_LoadLinkedPlayerProfile(s32 linkIndex) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const s32 place = menu->links[linkIndex].player;
     const s32 owner = menu->links[linkIndex].entry;
     char *record = &g_localPlayerProfiles[linkIndex * (long)PROFILE_BYTES];

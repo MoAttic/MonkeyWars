@@ -4,6 +4,7 @@
    face, lowers the world's minimum height to every triangle vertex, and flags triangles whose group
    bit, callback or neighbours mark them with the default surface mask. */
 #include "TYPES.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/PACKED.H"
 #include "COMMON/RESOURCELOCKSTATE.H"
@@ -29,7 +30,7 @@ extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView
 
 
 
-extern s32 GetSizedPackSection(s32 node, s32 index, s32 *size);
+extern void *GetSizedPackSection(void * node, s32 index, s32 *size);
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 static inline s32 testBit(s32 n, u8 *bits) {
@@ -38,7 +39,7 @@ static inline s32 testBit(s32 n, u8 *bits) {
     return bits[n / 8] & mask;
 }
 
-void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMeshHandle **handle) {
+void Scene_BuildCollisionGeometry(Shared_World *world, CollisionBuildMeshHandle **handle) {
     s32 size0;
     s32 size1;
     s32 size3;
@@ -71,27 +72,17 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
     u8 *bits;
 
     if (Ppdecom_UnpackResource((void*)handle, 1) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)handle, CollisionBuildMeshHandle *)->payload.data, void *);
-#else
-#line 74
-        node = (*handle)->payload.data;
-#endif
-        first = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 0, &size0), void *);
-        vlist = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 1, &size1), void *);
+        node = ((void *)(((CollisionBuildMeshHandle *)(*(void **)handle))->payload.data));
+        first = ((void *)(GetSizedPackSection(node, 0, &size0)));
+        vlist = ((void *)(GetSizedPackSection(node, 1, &size1)));
         flist = (void*)GetPackSection(node, 2);
         ntris = flist->count;
-        chunk = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 3, &size3), void *);
-        tableSize = (ntris << 5) | 8;
+        chunk = ((void *)(GetSizedPackSection(node, 3, &size3)));
+        tableSize = ntris * sizeof(*tris) + 8;
         block = (void*)Cache_AllocResourceBlock(0, handle, size0 + 24 + size1 + tableSize + size3);
         if (block != 0) {
             offset = 24;
-#if __SIZEOF_POINTER__ > 4
-            hdr = GUEST_GET(block->payload.data, CollisionBuildHeader *);
-#else
-#line 89
-            hdr = block->payload.data;
-#endif
+            hdr = ((CollisionBuildHeader *)(block->payload.data));
 #line 90
             i = 0;
             hdr->count = 0;
@@ -109,7 +100,7 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
             TransposeRecords(flist, dst, 1);
             face = flist->items;
             copiedTriangles=(void*)dst;
-            copiedTriangles->kind = 32;
+            copiedTriangles->kind = sizeof(*tris);
             copiedTriangles->count = ntris;
             base = (char *) hdr;
             tris = copiedTriangles->items;
@@ -124,25 +115,15 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
                 /* The caller supplies a sixth bounds value; the decoder uses the first five. */
                 ((void (*)(CGameRegion *,Packed *,char *,int,char *,int))Region_DecodePackedRegion)(&tri->canonical, &face[j], (char*)verts, nverts, (char*)tris, ntris);
                 for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-                    y = GUEST_GET(tri->fields.v[i], CollisionBuildVertex *)->y;
-#else
-#line 116
-                    y = tri->fields.v[i]->y;
-#endif
+                    y = ((CollisionBuildVertex *)(tri->fields.v[i]))->y;
 #line 117
-                    if (!(y <= world->minY)) {
-                        y = world->minY;
+                    if (!(y <= world->resources.minimumCollisionY)) {
+                        y = world->resources.minimumCollisionY;
                     }
-                    world->minY = y;
+                    world->resources.minimumCollisionY = y;
                 }
-                index = world->group;
-#if __SIZEOF_POINTER__ > 4
-                group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(GUEST_GET(world->tree, void *), 0), index), 0);
-#else
-#line 123
-                group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(world->tree, 0), index), 0);
-#endif
+                index = world->level;
+                group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 124
                 GetPackSection(group, 0);
                 GetPackSectionSize(group, 1);
@@ -163,12 +144,7 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
             for (j = 0; j < ntris; j++) {
                 tri = &tris[j];
                 for (k = 0; k < 3; k++) {
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET_WORD(tri->fields.adj[k]) != 0 && (GUEST_GET(tri->fields.adj[k], CollisionBuildTriangle *)->fields.flags & 0x2000)) {
-#else
-#line 145
-                    if (tri->fields.adj[k] != 0 && (tri->fields.adj[k]->fields.flags & 0x2000)) {
-#endif
+                    if (((uintptr_t)(tri->fields.adj[k])) != 0 && (((CollisionBuildTriangle *)(tri->fields.adj[k]))->fields.flags & 0x2000)) {
 #line 146
                         { s32 *surface = &tri->fields.mask; *surface = g_defaultCameraSurfaceType; }
                     }

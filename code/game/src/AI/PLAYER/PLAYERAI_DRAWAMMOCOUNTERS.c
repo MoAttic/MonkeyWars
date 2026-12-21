@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "TYPES.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -13,10 +15,10 @@
 
 void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
     f32 sx,sy,numberScale,offset,halfWidth,x,y;
-    /* The counters are placed from the view's left edge (player->a.x * sx + view->x). */
+    /* The counters are placed from the view's left edge (((Shared_ActorView *)player)->hudMovers[0].x * sx + ((GameplayCamera *)view)->viewLeft). */
     HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
-    sx=view->width/(f32)g_hudReferenceViewportWidth;
-    sy=view->height/(f32)g_hudReferenceViewportHeight;
+    sx=((GameplayCamera *)view)->viewWidth/(f32)g_hudReferenceViewportWidth;
+    sy=((GameplayCamera *)view)->viewHeight/(f32)g_hudReferenceViewportHeight;
     sx=sy=SplitText_Uniform(sx,sy);
     if (Frontend_GetScreenMode()==0) {
         numberScale=g_playerAmmoNumberScaleStandard;
@@ -26,69 +28,54 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
         offset=g_playerAmmoNumberOffsetAlternate;
     }
     halfWidth=sx*g_playerAmmoIconHalfWidth;
-    if(player->first!=player->a.last || player->refreshA) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->a,g_playerAmmoFirstMoverScript);
-        else OnScreen_StartMoverScript(&player->a,g_playerAmmoFirstMoverScript+12);
-        player->refreshA=0;
-        player->a.last=player->first; DBG_AMMO_PROBE(0, player->first);
+    if(((Shared_ActorView *)player)->ammo[0]!=((Shared_ActorView *)player)->hudMovers[0].handle || ((Shared_ActorView *)player)->weaponChanged) {
+        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[0],g_playerAmmoFirstMoverScript);
+        else OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[0],g_playerAmmoFirstMoverScript+12);
+        ((Shared_ActorView *)player)->weaponChanged=0;
+        ((Shared_ActorView *)player)->hudMovers[0].handle=((Shared_ActorView *)player)->ammo[0]; DBG_AMMO_PROBE(0, ((Shared_ActorView *)player)->ammo[0]);
     }
-    if(player->second!=player->b.last || player->refreshB) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->b,g_playerAmmoSecondMoverScript-12);
-        else OnScreen_StartMoverScript(&player->b,g_playerAmmoSecondMoverScript);
-        player->refreshB=0;
-        player->b.last=player->second; DBG_AMMO_PROBE(1, player->second);
+    if(((Shared_ActorView *)player)->ammo[1]!=((Shared_ActorView *)player)->hudMovers[1].handle || ((Shared_ActorView *)player)->secondaryChanged) {
+        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[1],g_playerAmmoSecondMoverScript-12);
+        else OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[1],g_playerAmmoSecondMoverScript);
+        ((Shared_ActorView *)player)->secondaryChanged=0;
+        ((Shared_ActorView *)player)->hudMovers[1].handle=((Shared_ActorView *)player)->ammo[1]; DBG_AMMO_PROBE(1, ((Shared_ActorView *)player)->ammo[1]);
     }
-    if(player->third!=player->c.last || player->refreshC) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->c,g_playerAmmoThirdMoverScriptStandard);
-        else OnScreen_StartMoverScript(&player->c,g_playerAmmoThirdMoverScriptAlternate);
-        player->refreshC=0;
-        player->c.last=player->third; DBG_AMMO_PROBE(2, player->third);
+    if(((Shared_ActorView *)player)->ammo[2]!=((Shared_ActorView *)player)->hudMovers[2].handle || ((Shared_ActorView *)player)->specialChanged) {
+        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[2],g_playerAmmoThirdMoverScriptStandard);
+        else OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[2],g_playerAmmoThirdMoverScriptAlternate);
+        ((Shared_ActorView *)player)->specialChanged=0;
+        ((Shared_ActorView *)player)->hudMovers[2].handle=((Shared_ActorView *)player)->ammo[2]; DBG_AMMO_PROBE(2, ((Shared_ActorView *)player)->ammo[2]);
     }
     if(Playerai_GetSelectedAmmoIcon(player)!=-1) {
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET_WORD(player->a.object) && player->a.state && player->weapon<18) {
-#else
-#line 40
-        if(player->a.object && player->a.state && player->weapon<18) {
-#endif
+        if(((uintptr_t)(((Shared_ActorView *)player)->hudMovers[0].active)) && ((Shared_ActorView *)player)->hudMovers[0].state && ((Shared_ActorView *)player)->selectedAction<18) {
 #line 41
-            x=player->a.x*sx+view->x;
-            y=player->a.y*sy+view->y+view->height;
+            x=((Shared_ActorView *)player)->hudMovers[0].x*sx+((GameplayCamera *)view)->viewLeft;
+            y=((Shared_ActorView *)player)->hudMovers[0].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
             x+=offset;
             OnScreen_DrawSpriteResource(3050,0,x-halfWidth,(y-sy*g_playerAmmoFirstIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoFirstNumberXOffset;
             y-=sy*g_playerAmmoFirstNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->first,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
+            OnScreen_DrawSpriteNumber(((Shared_ActorView *)player)->ammo[0],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET_WORD(player->b.object) && player->b.state && player->weapon<18) {
-#else
-#line 49
-        if(player->b.object && player->b.state && player->weapon<18) {
-#endif
+        if(((uintptr_t)(((Shared_ActorView *)player)->hudMovers[1].active)) && ((Shared_ActorView *)player)->hudMovers[1].state && ((Shared_ActorView *)player)->selectedAction<18) {
 #line 50
-            x=player->b.x*sx+view->x;
-            y=player->b.y*sy+view->y+view->height;
+            x=((Shared_ActorView *)player)->hudMovers[1].x*sx+((GameplayCamera *)view)->viewLeft;
+            y=((Shared_ActorView *)player)->hudMovers[1].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
             x+=offset;
             OnScreen_DrawSpriteResource(3051,0,x-halfWidth,(y-sy*g_playerAmmoSecondIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoSecondNumberXOffset;
             y-=sy*g_playerAmmoSecondNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->second,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
+            OnScreen_DrawSpriteNumber(((Shared_ActorView *)player)->ammo[1],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET_WORD(player->c.object) && player->c.state && player->weapon<18) {
-#else
-#line 58
-        if(player->c.object && player->c.state && player->weapon<18) {
-#endif
+        if(((uintptr_t)(((Shared_ActorView *)player)->hudMovers[2].active)) && ((Shared_ActorView *)player)->hudMovers[2].state && ((Shared_ActorView *)player)->selectedAction<18) {
 #line 59
-            x=player->c.x*sx+view->x;
-            y=player->c.y*sy+view->y+view->height;
+            x=((Shared_ActorView *)player)->hudMovers[2].x*sx+((GameplayCamera *)view)->viewLeft;
+            y=((Shared_ActorView *)player)->hudMovers[2].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
             x+=offset;
             OnScreen_DrawSpriteResource(3052,0,x-halfWidth,(y-sy*g_playerAmmoThirdIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoThirdNumberXOffset;
             y-=sy*g_playerAmmoThirdNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->third,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
+            OnScreen_DrawSpriteNumber(((Shared_ActorView *)player)->ammo[2],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
     }
     HUD_ANCHOR_END();

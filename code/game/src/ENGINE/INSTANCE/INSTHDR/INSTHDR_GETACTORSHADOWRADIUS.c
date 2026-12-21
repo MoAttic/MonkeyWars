@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PROBE.H"
@@ -27,12 +28,7 @@ f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor) {
     Resource_u1 *state;
 
     {
-#if __SIZEOF_POINTER__ > 4
-        s32 state_value = GUEST_GET(actor->resource, Resource_u1 *)->kind;
-#else
-#line 30
-        s32 state_value = actor->resource->kind;
-#endif
+        s32 state_value = ((Resource_u1 *)(((LevelActor *)actor)->definition))->kind;
 #line 31
         s32 sw_state_value = state_value - 1;
         if ((unsigned int)sw_state_value > 10) {
@@ -54,48 +50,23 @@ f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor) {
     }
     do {
     sw_state_11:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->valueEC;
-#else
-#line 51
-        return actor->resource->valueEC;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueEC;
 #line 52
     sw_state_1:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value2C;
-#else
-#line 53
-        return actor->resource->value2C;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value2C;
 #line 54
     sw_state_2:
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 55
-        state = actor->resource;
-#endif
+        state = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 56
         if (((CollisionShapeResource *)state)->mode == 0) {
             return g_inactiveCollisionShapeShadowRadius;
         }
         return ((CollisionShapeResource *)state)->height;
     sw_state_5:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->radius;
-#else
-#line 61
-        return actor->resource->radius;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->radius;
 #line 62
     sw_state_8:
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 63
-        state = actor->resource;
-#endif
+        state = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 64
         if ((state->flags14 & 1) != 0) {
             return g_hiddenStaticObjectShadowRadius;
@@ -108,12 +79,7 @@ f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor) {
 }
 
 f32 InstHdr_GetInactiveActorHeight(Actor_u1 *actor) {
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 75
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 76
     s32 kind = resource->kind;
 
@@ -133,12 +99,7 @@ f32 InstHdr_GetActorBaseOffset(void *actorStorage) {
     if (*(u8 *)actorStorage == 1) {
         return ((LevelActor *)actorStorage)->eyeHeight;
     }
-#if __SIZEOF_POINTER__ > 4
-    nested = GUEST_GET(((Actor_u1 *)actorStorage)->resource, Resource_u1 *);
-#else
-#line 94
-    nested = ((Actor_u1 *)actorStorage)->resource;
-#endif
+    nested = ((Resource_u1 *)(((LevelActor *)actorStorage)->definition));
 #line 95
     if (nested->kind == 0) {
         return nested->value20;
@@ -146,7 +107,7 @@ f32 InstHdr_GetActorBaseOffset(void *actorStorage) {
     return 0.0f;
 }
 
-typedef struct MeasureObject MeasureObject;
+
 typedef struct MeasureDefinition {
     s32 kind;
     char pad4[0x14];
@@ -160,89 +121,23 @@ typedef struct MeasureResource {
     char pad0[0x14];
     u16 packedValue;
 } MeasureResource;
-#if __SIZEOF_POINTER__ > 4
 typedef struct MeasureModel {
     char pad0[0x30];
-    N64cGuestPtr resource;
+    void *resource;
 } MeasureModel;
-#else
-#line 115
-typedef struct MeasureModel {
-    char pad0[0x30];
-    MeasureResource *resource;
-} MeasureModel;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct MeasureOwner {
-    char pad0[0x80C];
-    N64cGuestPtr redirect;
-} MeasureOwner;
-#else
-#line 119
-typedef struct MeasureOwner {
-    char pad0[0x80C];
-    MeasureObject *redirect;
-} MeasureOwner;
-#endif
-#if __SIZEOF_POINTER__ > 4
-struct MeasureObject {
-    u8 kind;
-    char pad1[0x17];
-    N64cGuestPtr definition;
-    char pad1C[0xE4];
-    u32 flags;
-    char pad104[0x14];
-    N64cGuestPtr model;
-    char pad11C[0xBC];
-    N64cGuestPtr owner;
-};
-#else
-#line 123
-struct MeasureObject {
-    u8 kind;
-    char pad1[0x17];
-    MeasureDefinition *definition;
-    char pad1C[0xE4];
-    u32 flags;
-    char pad104[0x14];
-    MeasureModel *model;
-    char pad11C[0xBC];
-    MeasureOwner *owner;
-};
-#endif
 
-f32 InstHdr_GetActorReach(MeasureObject *object) {
+f32 InstHdr_GetActorReach(LevelActor *object) {
     MeasureDefinition *definition;
 top:
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(object->definition, MeasureDefinition *);
-#else
-#line 138
-    definition = object->definition;
-#endif
+    definition = ((MeasureDefinition *)(object->definition));
     switch (definition->kind) {
     case 11:
         if (object->kind == 1 && (object->flags & 0x300000) != 0 &&
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(object->owner, MeasureOwner *)->redirect, MeasureObject *) != 0) {
-#else
-#line 142
-            object->owner->redirect != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(GUEST_GET(object->owner, MeasureOwner *)->redirect, MeasureObject *);
-#else
-#line 143
-            object = object->owner->redirect;
-#endif
+            ((Shared_ActorView *)object->controller)->mount != 0) {
+            object = ((Shared_ActorView *)object->controller)->mount;
             goto top;
         }
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(object->definition, MeasureDefinition *)->valueF0;
-#else
-#line 146
-        return object->definition->valueF0;
-#endif
+        return ((MeasureDefinition *)(object->definition))->valueF0;
     case 4:
     case 1:
         return definition->value2C;
@@ -250,12 +145,7 @@ top:
         return definition->value18;
     default:
         if (object->kind == 2) {
-#if __SIZEOF_POINTER__ > 4
-            return Menu_ExpandFloatHighWord(GUEST_GET(GUEST_GET(object->model, MeasureModel *)->resource, MeasureResource *)->packedValue);
-#else
-#line 154
-            return Menu_ExpandFloatHighWord(object->model->resource->packedValue);
-#endif
+            return Menu_ExpandFloatHighWord(((MeasureResource *)(((MeasureModel *)(object->currentTrack.resource))->resource))->packedValue);
         }
         return 0.0f;
     }
@@ -271,12 +161,7 @@ extern void Barrel_ComputeTargetOffset(void *player, void *motionState, void *re
 /** Return a nested float field when the nested record type is one, else zero. */
 float InstHdr_GetTypeOneResourceValue50(void *object) {
     Actor_u1 *actor = object;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *nested = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 170
-    Resource_u1 *nested = actor->resource;
-#endif
+    Resource_u1 *nested = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 171
     if (nested->kind == 1) {
         return nested->value50;
@@ -287,12 +172,7 @@ float InstHdr_GetTypeOneResourceValue50(void *object) {
 /** Return a nested float field when the nested record type is one, else zero. */
 float InstHdr_GetActorTerritoryRadius(void *object) {
     Actor_u1 *actor = object;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *nested = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 180
-    Resource_u1 *nested = actor->resource;
-#endif
+    Resource_u1 *nested = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 181
     if (nested->kind == 1) {
         return nested->value3C;
@@ -303,19 +183,9 @@ float InstHdr_GetActorTerritoryRadius(void *object) {
 void InstHdr_ProjectPositionToActorGround(void *actor, void *position, void *positionOut) {
     CVector3 *source = position;
     CVector3 *output = positionOut;
-    ActorSurfaceSampleVector t;
-    s32 groundNode;
-
-    t.a = source->x;
-    t.b = 0;
-    t.c = source->z;
-    InstHdr_CopyActorPositionAndModel(actor, *(Triple *)&t, positionOut, &groundNode, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-    output->y = Region_GetPolygonHeight(GUEST_PTR(groundNode, struct Node75 *), output->x, output->z);
-#else
-#line 197
-    output->y = Region_GetPolygonHeight((struct Node75 *)groundNode, output->x, output->z);
-#endif
+    output->x = source->x;
+    output->z = source->z;
+    output->y = Region_GetPolygonHeight(((LevelActor *)actor)->model, output->x, output->z);
 #line 198
 }
 
@@ -323,12 +193,7 @@ void InstHdr_ProjectPositionToActorGround(void *actor, void *position, void *pos
 int InstHdr_GetTypeOneItemValue(void *actorStorage) {
     struct InstanceItemValueView *item = actorStorage;
     if (item->kind == 1) {
-#if __SIZEOF_POINTER__ > 4
-        return ((int)GUEST_GET_WORD(item->value));
-#else
-#line 204
-        return (int)item->value;
-#endif
+        return ((int)((uintptr_t)(item->value)));
 #line 205
     }
     return 0;
@@ -343,44 +208,21 @@ int InstHdr_GetActorMotionState(void *levelActor) {
     return 0;
 }
 
-f32 InstHdr_GetActorGroundHeight(Shared_CollisionActor *actor)
-{
-  if ((actor->type) != 1)
-  {
-    if (actor)
-    {
-      return actor->y;
-    }
-    else
-    {
-      return actor->y;
-    }
-  }
-  return actor->groundY;
+f32 InstHdr_GetActorGroundHeight(Shared_CollisionActor *actor) {
+    return actor->type == 1 ? ((LevelActor *)actor)->floorHeight : actor->y;
 }
 
-/** Select one of two float fields according to the leading byte. */
 float InstHdr_GetShadowGroundHeight(Shared_CollisionActor *object, s32 mode) {
     if (object->type != 1) {
         return object->y;
     }
-    return object->groundY;
+    return ((LevelActor *)object)->floorHeight;
 }
 
 void *InstHdr_GetEnabledItemValue(struct InstanceItemValueView *item) {
-#if __SIZEOF_POINTER__ > 4
-    if (item->kind == 1 && GUEST_GET_WORD(item->value)!= 0 && (item->flags & 3) != 0) {
-#else
-#line 243
-    if (item->kind == 1 && item->value != 0 && (item->flags & 3) != 0) {
-#endif
+    if (item->kind == 1 && ((uintptr_t)(item->value))!= 0 && (item->flags & 3) != 0) {
 #line 244
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(item->value, void *);
-#else
-#line 244
-        return item->value;
-#endif
+        return ((void *)(item->value));
 #line 245
     }
     return 0;
@@ -430,37 +272,17 @@ void InstHdr_CopyActorPositionAndModel(void *levelActor, Triple t, void *positio
     *modelOut = ((LevelActor *)levelActor)->model;
 }
 
-int InstHdr_FindActorModelEntry(void *actorStorage) {
-    int actorModel = ((LevelActor *)actorStorage)->model;
-    int result = 0;
-    if (actorModel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_WORD(int, Scene_GetModelRecordByIndexPointer(&g_world, GUEST_PTR(actorModel, void *)));
-#else
-#line 297
-        result = (int)Scene_GetModelRecordByIndexPointer(&g_world, (void *)actorModel);
-#endif
-#line 298
-    }
-    return result;
+void *InstHdr_FindActorModelEntry(void *actorStorage) {
+    void *model = ((LevelActor *)actorStorage)->model;
+    return model ? Scene_GetModelRecordByIndexPointer(&g_world, model) : 0;
 }
 
 f32 InstHdr_GetModelRecordValue20(struct ActorSurfaceKeyView *object) {
     struct PlayerMovementScalarView *entry;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(object->key)!= 0 && (GUEST_GET(object->key, struct StateFlags *)->flags & 1)) {
-#else
-#line 305
-    if (object->key != 0 && (object->key->flags & 1)) {
-#endif
+    if (((uintptr_t)(object->key))!= 0 && (((struct StateFlags *)(object->key))->flags & 1)) {
 #line 306
-#if __SIZEOF_POINTER__ > 4
-        entry = Scene_GetModelRecordByIndexPointer(&g_world, GUEST_GET(object->key, void *));
-#else
-#line 306
-        entry = Scene_GetModelRecordByIndexPointer(&g_world, object->key);
-#endif
+        entry = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->key)));
 #line 307
         if (entry != 0) {
             return entry->scalar;
@@ -479,36 +301,16 @@ f32 InstHdr_GetActorTriangleTopOffset(void *actor) {
     f32 upperPairHeight;
     f32 highestVertexHeight;
     void *groundTriangle;
-#if __SIZEOF_POINTER__ > 4
-    groundTriangle = GUEST_GET((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle), void *);
-#else
-#line 324
-    groundTriangle = (((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle);
-#endif
+    groundTriangle = ((void *)((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle)));
 #line 325
-#if __SIZEOF_POINTER__ > 4
-    upperPairHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->cur, s8 *)))->value);
-#else
-#line 325
-    upperPairHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->cur))->value);
-#endif
+    upperPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
 #line 326
-#if __SIZEOF_POINTER__ > 4
-    previousVertexHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->prev, s8 *)))->value);
-#else
-#line 326
-    previousVertexHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->prev))->value);
-#endif
+    previousVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->prev))))->value);
 #line 327
     if (!(previousVertexHeight <= upperPairHeight)) {
         upperPairHeight = previousVertexHeight;
     }
-#if __SIZEOF_POINTER__ > 4
-    highestVertexHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->next, s8 *)))->value);
-#else
-#line 330
-    highestVertexHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->next))->value);
-#endif
+    highestVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->next))))->value);
 #line 331
     if (!(upperPairHeight <= highestVertexHeight)) {
         highestVertexHeight = upperPairHeight;
@@ -521,36 +323,16 @@ f32 InstHdr_GetActorTriangleBottomOffset(void *actor) {
     f32 lowerPairHeight;
     f32 lowestVertexHeight;
     void *groundTriangle;
-#if __SIZEOF_POINTER__ > 4
-    groundTriangle = GUEST_GET((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle), void *);
-#else
-#line 342
-    groundTriangle = (((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle);
-#endif
+    groundTriangle = ((void *)((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle)));
 #line 343
-#if __SIZEOF_POINTER__ > 4
-    lowerPairHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->cur, s8 *)))->value);
-#else
-#line 343
-    lowerPairHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->cur))->value);
-#endif
+    lowerPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
 #line 344
-#if __SIZEOF_POINTER__ > 4
-    previousVertexHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->prev, s8 *)))->value);
-#else
-#line 344
-    previousVertexHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->prev))->value);
-#endif
+    previousVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->prev))))->value);
 #line 345
     if (!(lowerPairHeight <= previousVertexHeight)) {
         lowerPairHeight = previousVertexHeight;
     }
-#if __SIZEOF_POINTER__ > 4
-    lowestVertexHeight = (((struct PaddedFloatView *) (GUEST_GET(((struct Node75 *) ((s8 *) groundTriangle))->next, s8 *)))->value);
-#else
-#line 348
-    lowestVertexHeight = (((struct PaddedFloatView *) ((s8 *) ((struct Node75 *) ((s8 *) groundTriangle))->next))->value);
-#endif
+    lowestVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->next))))->value);
 #line 349
     if (!(lowestVertexHeight <= lowerPairHeight)) {
         lowestVertexHeight = lowerPairHeight;
@@ -621,12 +403,7 @@ s32 InstHdr_CanActorCastShadow(void *actor) {
             return 1;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(((LevelActor *)actor)->definition, struct ActorDefinitionFlagsView *)->kind) {
-#else
-#line 418
-    switch (((LevelActor *)actor)->definition->kind) {
-#endif
+    switch (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind) {
 #line 419
     case 1:
     case 2:
@@ -646,12 +423,7 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (!(((LevelActor *)actor)->flags & 0x2000)) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((ActorMotionState *)((Player *)actor)->motion)->hooks, void *);
-#else
-#line 437
-    actor = ((ActorMotionState *)((Player *)actor)->motion)->hooks;
-#endif
+    actor = ((void *)(((ActorMotionState *)((Player *)actor)->motion)->hooks));
 #line 438
     if (actor == 0) {
         goto ret1;
@@ -669,12 +441,7 @@ extern s32 Cinema_IsSequenceInWindow(void);
 
 s32 InstHdr_IsActorControllerActive(char *actor)
 {
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(((LevelActor *)actor)->definition, struct ActorDefinitionFlagsView *)->kind) {
-#else
-#line 454
-    switch (((LevelActor *)actor)->definition->kind) {
-#endif
+    switch (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind) {
 #line 455
     case 1:
     case 5:
@@ -686,12 +453,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
         if (!(((LevelActor *)actor)->flags & 0x300000)) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(((Shared_Actor *)actor)->entity, Player *))->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
-#else
-#line 465
-        if (((Player *)((Shared_Actor *)actor)->entity)->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
-#endif
+        if ((((Player *)(((Shared_Actor *)actor)->entity)))->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
 #line 466
             return 1;
         }
@@ -702,33 +464,18 @@ s32 InstHdr_IsActorControllerActive(char *actor)
 
 /** Return bit two of the nested state word. */
 unsigned int InstHdr_UsesGroundRotation(char *object) {
-#if __SIZEOF_POINTER__ > 4
-    return ((GUEST_GET(((LevelActor *)object)->definition, struct NavigationTrack *))->flags >> 2) & 1;
-#else
-#line 475
-    return (((struct NavigationTrack *)((LevelActor *)object)->definition)->flags >> 2) & 1;
-#endif
+    return ((((struct NavigationTrack *)(((LevelActor *)object)->definition)))->flags >> 2) & 1;
 #line 476
 }
 
 /** Report whether the object pointed to at offset 0x18 equals one. */
 int InstHdr_IsDefinitionKindOne(LevelActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(actor->definition, struct ActorDefinitionFlagsView *)->kind == 1;
-#else
-#line 480
-    return actor->definition->kind == 1;
-#endif
+    return ((struct ActorDefinitionFlagsView *)(actor->definition))->kind == 1;
 #line 481
 }
 
 int InstHdr_UsesDefaultDefinitionHandling(LevelActor *source) {
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(source->definition, struct ActorDefinitionFlagsView *)->kind) {
-#else
-#line 484
-    switch (source->definition->kind) {
-#endif
+    switch (((struct ActorDefinitionFlagsView *)(source->definition))->kind) {
 #line 485
         case 0: case 2: case 3: case 5: case 6: case 7: case 8: case 10: case 12: case 13: case 14:
         default:
@@ -739,10 +486,6 @@ int InstHdr_UsesDefaultDefinitionHandling(LevelActor *source) {
 }
 
 /* 800C3D3C.CPP */
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_INSTHDR_INSTHDR_GETACTORSHADOWRADIUS_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_INSTHDR_INSTHDR_GETACTORSHADOWRADIUS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

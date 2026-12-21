@@ -9,22 +9,12 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_courseOptionsScreen;
-#else
-#line 11
 extern void *g_courseOptionsScreen;
-#endif
 extern unsigned int g_rewardItemTiers[102];
 #define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, struct TextEntry [][17])
 extern u8 *XPlus_CopyString(u8 *, u8 *);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-struct JoinNameEntry { N64cGuestPtr names; s32 pad; };
-#else
-#line 15
-struct JoinNameEntry { u8 **names; s32 pad; };
-#endif
+struct JoinNameEntry { void *names; s32 pad; };
 extern struct JoinNameEntry g_joinPlayerNamesLocalized[];
 #endif
 #if defined(VERSION_EU_X)
@@ -44,18 +34,8 @@ void Join_UpdateJoinRequestDisplay(s32 index) {
     void *widgetObject;
     void *variantObject;
     char ***variantSlot;
-#if __SIZEOF_POINTER__ > 4
-    screen = GUEST_GET(g_courseOptionsScreen, void *);
-#else
-#line 35
-    screen = g_courseOptionsScreen;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    window = GUEST_GET(screen->roots[index], void *);
-#else
-#line 36
-    window = screen->roots[index];
-#endif
+    screen = ((void *)(g_courseOptionsScreen));
+    window = ((void *)(screen->roots[index]));
 #line 37
     if (screen->count < index || g_joinRequestEntries[index].id < 0) {
         Widget_SetWidgetFlag08(window, 0);
@@ -75,21 +55,11 @@ void Join_UpdateJoinRequestDisplay(s32 index) {
         XPlus_CopyString((u8 *)name, g_joinPlayerNamesLocalized[g_joinRequestEntries[index].variant * 17 + model].names[game->language]);
 #else
         XPlus_CopyString((u8 *)name,
-#if __SIZEOF_POINTER__ > 4
-          (u8 *)GUEST_GET(*GUEST_GET(g_rewardItemTiers[g_joinRequestEntries[index].variant][model].text, N64cGuestPtr *), char *)
-#else
-#line 55
-          (u8 *)*g_rewardItemTiers[g_joinRequestEntries[index].variant][model].text
-#endif
+          (u8 *)((char *)(*((void **)(g_rewardItemTiers[g_joinRequestEntries[index].variant][model].text))))
 #line 56
         );
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, name);
-#else
-#line 58
-        widget->text = name;
-#endif
+        ((widget->text) = (name));
 #line 59
         widgetObject = Node_FindWidgetByResourceId(window, DRAW_VARIANT);
         widget = widgetObject;
@@ -99,12 +69,7 @@ void Join_UpdateJoinRequestDisplay(s32 index) {
 #else
         variantObject = &g_resultsRankTexts[g_joinRequestEntries[index].variant];
         variantSlot = variantObject;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(widget->text, GUEST_GET(*GUEST_GET(*(N64cGuestPtr *)variantObject, N64cGuestPtr *), char *));
-#else
-#line 67
-        widget->text = **variantSlot;
-#endif
+        ((widget->text) = (((char *)(*((void **)(*(void **)variantObject))))));
 #line 68
 #endif
         widgetObject = Node_FindWidgetByResourceId(window, DRAW_FIRST);
@@ -179,11 +144,7 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
 #else
         XPlus_CopyString(
             (u8 *)g_joinRequestEntries[i].name,
-#if __SIZEOF_POINTER__ > 4
-            (u8 *)GUEST_GET(*GUEST_GET(g_rewardItemTiers[tier][col].text, N64cGuestPtr *), char *)
-#else
-            (u8 *)*g_rewardItemTiers[tier][col].text
-#endif
+            (u8 *)((char *)(*((void **)(g_rewardItemTiers[tier][col].text))))
         );
 #endif
     }

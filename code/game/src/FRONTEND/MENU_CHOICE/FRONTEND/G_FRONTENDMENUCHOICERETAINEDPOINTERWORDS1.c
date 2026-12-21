@@ -8,17 +8,17 @@ unsigned int g_FrontendMenuChoiceRetainedWords1[2] = { 0x048000A2U, 0x00001821U 
 
 /* FrontendMenuChoiceRetainedPointerWords1.CPP */
 #if defined(VERSION_US)
-extern char addrLow_Snapshot_BeginProfileSave[];
-extern char addrLow_Snapshot_BeginProfileLoad[];
-extern char addrLow_Snapshot_CheckControllerPak[];
-extern char addrLow_Snapshot_BeginSnapshotSave[];
-extern char addrLow_Snapshot_BeginBlockLoad[];
-extern char addrLow_Snapshot_SelectNote[];
-extern char addrLow_Snapshot_UpdateNoteLabel[];
-extern char addrLow_Snapshot_UpdateSpaceLabel[];
-extern char addrLow_Snapshot_HandleMenuAction[];
-extern char addrLow_Snapshot_CloseNoteBrowser[];
-extern char addrLow_Snapshot_UpdateThresholdLabel[];
+extern char Snapshot_BeginProfileSave[];
+extern char Snapshot_BeginProfileLoad[];
+extern char Snapshot_CheckControllerPak[];
+extern char Snapshot_BeginSnapshotSave[];
+extern char Snapshot_BeginBlockLoad[];
+extern char Snapshot_SelectNote[];
+extern char Snapshot_UpdateNoteLabel[];
+extern char Snapshot_UpdateSpaceLabel[];
+extern char Snapshot_HandleMenuAction[];
+extern char Snapshot_CloseNoteBrowser[];
+extern char Snapshot_UpdateThresholdLabel[];
 extern char g_Pak_ConfirmProfileOrDeleteNotePackedAddress24[];
 extern char g_Pak_ClosePromptByKindPackedAddress24[];
 extern char g_Pak_ConfirmPendingOperationPackedAddress24[];
@@ -27,8 +27,8 @@ extern char g_Timer_CheckMenuPakChangePackedAddress24[];
 extern char g_Timer_CheckChangedMenuChannelPackedAddress24[];
 extern char g_Timer_UpdateManagerStatusPackedAddress24[];
 extern char g_Timer_UpdateManagerChannelLabelPackedAddress24[];
-extern char addrLow_Timer_UpdateOwnerChannelLabel[];
-extern char addrLow_Timer_UpdateOperationChoiceLabel[];
+extern char Timer_UpdateOwnerChannelLabel[];
+extern char Timer_UpdateOperationChoiceLabel[];
 extern char g_Timer_SetManagerHeadingPackedAddress24[];
 extern char g_Timer_EnableAlternatePromptPackedAddress24[];
 extern char g_Timer_DisableAlternatePromptPackedAddress24[];
@@ -36,7 +36,7 @@ extern char g_Timer_UpdateAlternatePromptLabelPackedAddress24[];
 extern char g_Timer_UpdatePreviewDepthLabelPackedAddress24[];
 extern char g_Timer_FormatPreviewPageCountPackedAddress24[];
 extern char g_Timer_FormatPreviewValuePackedAddress24[];
-extern char addrLow_Timer_FormatPreviewDottedTriple[];
+extern char Timer_FormatPreviewDottedTriple[];
 extern char g_Timer_FormatPreviewDottedTriplePackedAddress24[];
 extern char g_Timer_UpdateAlternateActionLabelPackedAddress24[];
 extern char g_Timer_OpenSelectedPromptPackedAddress24[];
@@ -75,7 +75,7 @@ extern char g_Pak_SelectPromptTextGroupFivePackedAddress24[];
 extern char g_Pak_SelectModalPromptLabelPackedAddress24[];
 extern char g_Pak_CheckOperationPakChangePackedAddress24[];
 extern char g_Pak_EnableOperationHeadingPackedAddress24[];
-extern char addrLow_Pak_FormatOperationChannelLabel[];
+extern char Pak_FormatOperationChannelLabel[];
 extern char g_Pak_SelectOperationHeadingPackedAddress24[];
 extern char g_Pak_SelectOperationDescriptionPackedAddress24[];
 extern char g_Pak_FormatOperationChannelLabelPackedAddress24[];
@@ -161,7 +161,7 @@ extern char g_CMenuProfile_GameSpeedReturnZeroPackedAddress24_PlaymodeRegionalSt
 extern char g_CMenuProfile_HasDialogRoundProgressPackedAddress24[];
 extern char g_CMenuProfile_OpenPrimaryPlayerDialogPackedAddress24[];
 extern char g_CMenuProfile_OpenAlternatePlayerDialogPackedAddress24[];
-extern char addrLow_Initial_OpenDialogWithControllerPak[];
+extern char Initial_OpenDialogWithControllerPak[];
 extern char g_Initial_OpenMatchSetupMenuPackedAddress24_PlaymodeRegionalStorage3[];
 extern char g_Initial_ProbeMenuControllerPakPackedAddress24[];
 extern char g_Initial_EnableMenuControllerPakPackedAddress24[];
@@ -224,38 +224,38 @@ extern char g_Pak_FormatPackedButtonOptionPackedAddress24[];
 unsigned int g_FrontendMenuChoiceRetainedPointerWords1[3559] = {
     0x00000004, 0x00000000, 0x00235041, 0x00010000, 0x90000000, 0x00000000, 0x0000FF01, 0x00000385,
     (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress242, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x08000041, 0x0000000A, 0x0000FF01,
-    0x800D2390, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Timer_UpdateOwnerChannelLabel, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x0000FFF8,
-    0x0000FF01, 0x800D23E8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Timer_UpdateOperationChoiceLabel, 0x00000000, 0x00000000, 0x00000000, 0x00011001,
-    0x00000006, 0x0000FF01, 0x800D2394, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000,
-    0x00011001, 0x00000000, 0x0000FF01, 0x800D2398, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000,
-    0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D239C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote,
-    0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel,
-    (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
-    (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A8,
-    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01,
-    0x800D23AC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000,
-    0x0000FF01, 0x800D23B0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001,
-    0x00000000, 0x0000FF01, 0x800D23B4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000,
-    0x00011001, 0x00000000, 0x0000FF01, 0x800D23B8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000,
-    0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23BC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote,
-    0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel,
-    (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
-    (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C8,
-    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01,
-    0x800D23CC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000,
-    0x0000FF01, 0x800D23D0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateNoteLabel, (unsigned int)addrLow_Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001,
-    0x00000003, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateSpaceLabel, 0x00000000, 0x00000000, 0x00000000,
-    0x00010041, 0x0000000A, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_UpdateManagerChannelLabelPackedAddress24, (unsigned int)addrLow_Snapshot_HandleMenuAction, 0x00000000,
-    0x00000000, 0x00010041, 0x00000004, 0x0000FF01, 0x800D23F8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_SetManagerHeadingPackedAddress24, (unsigned int)addrLow_Snapshot_CloseNoteBrowser,
-    0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)addrLow_Snapshot_BeginProfileLoad, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckMenuPakChangePackedAddress24, 0x00150000,
-    0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)addrLow_Snapshot_BeginProfileSave, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckMenuPakChangePackedAddress24,
-    0x00140000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)addrLow_Snapshot_BeginBlockLoad, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242,
-    (unsigned int)g_Timer_CheckChangedMenuChannelPackedAddress24, 0x00150000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)addrLow_Snapshot_BeginSnapshotSave, 0x00000000,
-    (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckChangedMenuChannelPackedAddress24, 0x00140000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)addrLow_Snapshot_CheckControllerPak,
+    0x800D2390, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Timer_UpdateOwnerChannelLabel, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x0000FFF8,
+    0x0000FF01, 0x800D23E8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Timer_UpdateOperationChoiceLabel, 0x00000000, 0x00000000, 0x00000000, 0x00011001,
+    0x00000006, 0x0000FF01, 0x800D2394, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000,
+    0x00011001, 0x00000000, 0x0000FF01, 0x800D2398, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000,
+    0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D239C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote,
+    0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel,
+    (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
+    (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23A8,
+    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01,
+    0x800D23AC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000,
+    0x0000FF01, 0x800D23B0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001,
+    0x00000000, 0x0000FF01, 0x800D23B4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000,
+    0x00011001, 0x00000000, 0x0000FF01, 0x800D23B8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000,
+    0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23BC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote,
+    0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel,
+    (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
+    (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800D23C8,
+    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000, 0x0000FF01,
+    0x800D23CC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001, 0x00000000,
+    0x0000FF01, 0x800D23D0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateNoteLabel, (unsigned int)Snapshot_SelectNote, 0x00000000, 0x00000000, 0x00011001,
+    0x00000003, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateSpaceLabel, 0x00000000, 0x00000000, 0x00000000,
+    0x00010041, 0x0000000A, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_UpdateManagerChannelLabelPackedAddress24, (unsigned int)Snapshot_HandleMenuAction, 0x00000000,
+    0x00000000, 0x00010041, 0x00000004, 0x0000FF01, 0x800D23F8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_SetManagerHeadingPackedAddress24, (unsigned int)Snapshot_CloseNoteBrowser,
+    0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)Snapshot_BeginProfileLoad, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckMenuPakChangePackedAddress24, 0x00150000,
+    0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)Snapshot_BeginProfileSave, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckMenuPakChangePackedAddress24,
+    0x00140000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)Snapshot_BeginBlockLoad, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242,
+    (unsigned int)g_Timer_CheckChangedMenuChannelPackedAddress24, 0x00150000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)Snapshot_BeginSnapshotSave, 0x00000000,
+    (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_CheckChangedMenuChannelPackedAddress24, 0x00140000, 0x00000000, 0x00000000, 0x0044E2C0, 0x00160000, (unsigned int)Snapshot_CheckControllerPak,
     0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Timer_UpdateManagerStatusPackedAddress24, 0x00140000, 0x00000000, 0x00000000, 0x00010000, 0x90000000,
     0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress242, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
     0x08000801, 0x00000008, 0x0000FF01, 0x800D244C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_UpdateAlternatePromptLabelPackedAddress24, 0x00000000, 0x00000000,
-    0x00000000, 0x00010041, 0x00000014, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Timer_FormatPreviewDottedTriple, 0x00000000,
+    0x00000000, 0x00010041, 0x00000014, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Timer_FormatPreviewDottedTriple, 0x00000000,
     0x00000000, 0x00000000, 0x00010041, 0x00000005, 0x0000FF01, 0x800D2468, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Timer_FormatPreviewDottedTriplePackedAddress24,
     0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x0000000A, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
     (unsigned int)g_Timer_UpdatePreviewDepthLabelPackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000000, 0x0000FF01, 0x800D2460,
@@ -272,7 +272,7 @@ unsigned int g_FrontendMenuChoiceRetainedPointerWords1[3559] = {
     0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Status_FormatRightAlignedPreviewNamePackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000002,
     0x0000FF01, 0x800D2484, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Status_UpdateStatusTextPackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041,
     0x00000002, 0x0000FF01, 0x800D2488, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Pak_FormatPreviewFourDigitValuePackedAddress24, 0x00000000, 0x00000000, 0x00000000,
-    0x00010041, 0x00000002, 0x0000FF01, 0x800D248C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)addrLow_Snapshot_UpdateThresholdLabel, 0x00000000, 0x00000000,
+    0x00010041, 0x00000002, 0x0000FF01, 0x800D248C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)Snapshot_UpdateThresholdLabel, 0x00000000, 0x00000000,
     0x00000000, 0x00010041, 0x00000010, 0x0000FF01, 0x800D2490, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Pak_UpdateProfileActionLabelPackedAddress24, 0x00000000,
     0x00000000, 0x00000000, 0x00010040, 0x007D000A, 0x00010000, 0x800D2710, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, 0x00000000,
     (unsigned int)g_Pak_ConfirmProfileOrDeleteNotePackedAddress24, 0x00000000, 0x00000000, 0x00024040, 0x000A0000, 0xFF000000, 0x800D2714, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
@@ -318,7 +318,7 @@ unsigned int g_FrontendMenuChoiceRetainedPointerWords1[3559] = {
     0x0000FF01, 0x800D260C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, 0x00000000, (unsigned int)g_Pak_OpenPakStatusPromptPackedAddress24, 0x00000000, 0x00000000, 0x00010041,
     0x00000005, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Pak_SelectPakLoadHeadingPackedAddress24, (unsigned int)g_Pak_CancelPakActionPackedAddress24, 0x00000000, 0x0044ED70,
     0x00080000, (unsigned int)g_Pak_EnableOperationHeadingPackedAddress24, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Pak_CheckOperationPakChangePackedAddress24, 0x00070000, 0x00000000, 0x00000000,
-    0x0044ED70, 0x00080000, (unsigned int)addrLow_Pak_FormatOperationChannelLabel, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Pak_CheckOperationPakChangePackedAddress24, 0x00050000, 0x00000000,
+    0x0044ED70, 0x00080000, (unsigned int)Pak_FormatOperationChannelLabel, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242, (unsigned int)g_Pak_CheckOperationPakChangePackedAddress24, 0x00050000, 0x00000000,
     0x00000000, 0x00010000, 0x90000000, 0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress242, 0x00000000,
     0x00000000, 0x00000000, 0x00000000, 0x08000801, 0x00000008, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
     (unsigned int)g_Pak_SelectPakOperationTextOnePackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000023, 0x0000FF01, 0x800D2A94,
@@ -441,15 +441,15 @@ unsigned int g_FrontendMenuChoiceRetainedPointerWords1[3559] = {
     0x00010000, 0x10000000, 0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress242, 0x00000000, 0x00000000,
     0x00000000, 0x00000000, 0x08000201, 0x0000000C, 0x0000FF01, 0x800D29BC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, 0x00000000,
     0x00000000, 0x00000000, 0x00000000, 0x00410041, 0x0000001E, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
-    (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94,
-    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01,
-    0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000,
-    0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041,
-    0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000,
-    0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000,
-    0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)addrLow_Initial_OpenDialogWithControllerPak,
+    (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94,
+    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01,
+    0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041, 0x00000000,
+    0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00410041,
+    0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000,
+    0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000,
+    0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24, (unsigned int)Initial_OpenDialogWithControllerPak,
     0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800D2A94, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242, (unsigned int)g_Items_SelectToggleRowTextGermanPackedAddress24,
-    (unsigned int)addrLow_Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00010201, 0x0000002D, 0x0000FF01, 0x800D2734, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
+    (unsigned int)Initial_OpenDialogWithControllerPak, 0x00000000, 0x00000000, 0x00010201, 0x0000002D, 0x0000FF01, 0x800D2734, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress242,
     0x00000000, (unsigned int)g_Menu_TryCreateMenuPackedAddress24, 0x00000000, 0x0044FDB4, 0x000B0000, 0x00000000, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress242,
     0x00000000, 0x000A0000, 0x00000000, 0x0044FFF4, 0x00010000, 0x10000000, 0x00000000, 0x0000FF01,
     0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress242, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x08000021, 0x00000008,

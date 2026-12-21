@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PLAYER_POOL_AND_INODE_CACHE_VIEWS_H
 #define COMMON_PLAYER_POOL_AND_INODE_CACHE_VIEWS_H
@@ -17,19 +17,9 @@ struct __OSInodeCache {
 typedef struct CPlayerPool_t CPlayerPool;
 /* Player_ResetMenuPool_GameSession clears0x44 and initializes lists+C,+20. */
 struct CPlayerPool_t {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pmePlayers;
-#else
-#line 18
     void *m_pmePlayers;
-#endif
 #line 19
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_Players;
-#else
-#line 19
-    char *m_Players;
-#endif
+    void *m_Players;
 #line 20
     s32 count;
     IntrusiveList m_FreeList;
@@ -152,11 +142,7 @@ s32 Control_IsSnapshotActive(void);
 extern s32 Pfs_ComputeIdChecksums(u16 *ptr, u16 *csum, u16 *icsum);
 extern s32 osPfsChecker(OSPfs *pfs);
 extern s32 __osGetId(OSPfs *pfs);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_POOL_AND_INODE_CACHE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_POOL_AND_INODE_CACHE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

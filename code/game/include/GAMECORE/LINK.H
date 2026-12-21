@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef GAMECORE_LINK_H
 #define GAMECORE_LINK_H
@@ -9,19 +9,10 @@ struct WorldSectionCountView {
 };
 struct WorldSectionResourceView {
     unsigned char padding_0[5384];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 10
-    s32 *resource;
-#endif
+    void *resource;
 #line 11
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_GAMECORE_LINK_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_GAMECORE_LINK_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

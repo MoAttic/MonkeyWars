@@ -32,21 +32,11 @@ extern f32 Graphu64_GetPointDistance(void *, void *);
 s32 Nav_CheckCloseAttackRoute(Brain *brain) {
     void *pos;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(brain->target)== 0) {
-#else
-#line 33
-    if (brain->target == 0) {
-#endif
+    if (((uintptr_t)(brain->target))== 0) {
 #line 34
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (Scaled_HasLineOfSight(brain, GUEST_GET(brain->target, void *)) != 0) {
-#else
-#line 36
-    if (Scaled_HasLineOfSight(brain, brain->target) != 0) {
-#endif
+    if (Scaled_HasLineOfSight(brain, ((void *)(brain->target))) != 0) {
 #line 37
         UpdateCloseAttack(brain);
     }

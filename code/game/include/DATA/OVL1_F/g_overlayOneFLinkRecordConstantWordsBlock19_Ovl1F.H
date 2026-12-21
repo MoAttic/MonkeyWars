@@ -1,4 +1,4 @@
 #ifndef DATA_OVL1_F_G_OVERLAYONEFLINKRECORDCONSTANTWORDSBLOCK19_OVL1F_H
 #define DATA_OVL1_F_G_OVERLAYONEFLINKRECORDCONSTANTWORDSBLOCK19_OVL1F_H
-extern char addrLow_Weapon_UpdateSpecialFireAndAmmo[];
+extern char Weapon_UpdateSpecialFireAndAmmo[];
 #endif

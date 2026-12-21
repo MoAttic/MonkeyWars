@@ -15,26 +15,27 @@ enum { SLOT_ROWS = 4, FIRST_SLOT_ROW_ID = 651, SLOT_ROW_ID_STEP = 2 };
 
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
-extern s8 g_profileSlotIndices[];
-extern struct ItemFrontendRelabelSlotRows *Node_FindWidgetByResourceId(void *, s32);
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
+extern struct Shared_Item *Node_FindWidgetByResourceId(void *, s32);
 extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
-extern struct ItemFrontendRelabelSlotRows *SmpOverlay_GetSlotValue(void *, s32);
+extern struct Shared_Item *SmpOverlay_GetSlotValue(void *, s32);
 
 void PAKInterface_RelabelSlotRows(s32 player) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     s32 row;
     for (row = 0; row < SLOT_ROWS; row++) {
-        struct ItemFrontendRelabelSlotRows *item =
-            Node_FindWidgetByResourceId(GUEST_GET(menu->window, void *), FIRST_SLOT_ROW_ID + SLOT_ROW_ID_STEP * row);
+        struct Shared_Item *item =
+            Node_FindWidgetByResourceId(((void *)(menu->window)), FIRST_SLOT_ROW_ID + SLOT_ROW_ID_STEP * row);
         struct WidgetLabelTextView *label;
         Widget_SetWidgetFlag100(item, 0);
-        label = GUEST_GET(item->label, struct WidgetLabelTextView *);
-        if (player != -1 && item == SmpOverlay_GetSlotValue(GUEST_GET(menu->list, void *), player)) {
-            GUEST_SET(label->text, menu->players[player].slots[menu->players[player].chosen]);
+        label = ((struct WidgetLabelTextView *)(item->label));
+        if (player != -1 && item == SmpOverlay_GetSlotValue(((void *)(menu->list)), player)) {
+            ((label->text) = (menu->players[player].slots[menu->players[player].chosen]));
         } else if (g_profileSlotIndices[row * PROFILE_RECORD_BYTES] >= 0) {
-            GUEST_SET(label->text, &g_localPlayerProfiles[row * PROFILE_RECORD_BYTES]);
+            ((label->text) = (&g_localPlayerProfiles[row * PROFILE_RECORD_BYTES]));
         } else {
-            GUEST_SET_WORD(label->text, 0);
+            ((label->text) = (void *)(0));
         }
     }
 }

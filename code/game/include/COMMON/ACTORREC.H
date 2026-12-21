@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ACTORREC_H
 #define COMMON_ACTORREC_H
@@ -6,8 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
-struct ActorRec;
-typedef struct ActorRec ActorRec;
 
 extern float g_pointCentroidUnitScale;
 
@@ -42,12 +40,7 @@ struct SelectionNavAppendDirectionalRouteStage {
     s32 ids[4];
     char pad24[0x14];
     s32 objectCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objects[33];
-#else
-#line 43
-    Player *objects[33];
-#endif
+    void *objects[33];
 #line 44
     NavigationStage stages[10];
     CVector3 dirs[10];
@@ -56,43 +49,6 @@ struct SelectionNavAppendDirectionalRouteStage {
     s32 id;
     s32 lastNode;
     s32 failed;
-};
-
-
-/* The trajectory mode belongs to the full instance, beyond its 20-byte header. */
-typedef struct BallisticInstance {
-    InstanceHdr header;
-    u8 pad014[0x62E - 0x14];
-    s16 trajectoryMode;
-} BallisticInstance;
-
-struct ActorRec;
-struct ActorRec {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instance;
-#else
-#line 63
-    BallisticInstance *instance;
-#endif
-#line 64
-    u8 pad004[0x248 - 4];
-    f32 initialPitch;
-    f32 previousPitch;
-    f32 pitchDelta;
-    f32 previousPitchDelta;
-    union {
-        struct { f32 destinationX; f32 destinationY; f32 destinationZ; };
-        CVector3 destination;
-    };
-    f32 trajectoryDistance;
-    s32 trajectoryInitialized;
-    s32 trajectoryMode;
-    s32 trajectoryPending;
-    s32 trajectoryComplete;
-    f32 targetPitch;
-    f32 upperPitchBound;
-    f32 lowerPitchBound;
-    s32 pitchSearchStep;
 };
 
 
@@ -149,17 +105,8 @@ typedef struct BallisticResourceRecords {
     BallisticParamsHolder records[1];
 } BallisticResourceRecords;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_ballisticParameterResource;
-#else
-#line 152
-extern s32 *g_ballisticParameterResource;
-#endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+extern void *g_ballisticParameterResource;
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORREC_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORREC_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

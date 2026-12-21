@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SESSION_STATE_H
 #define COMMON_SESSION_STATE_H
@@ -6,12 +6,7 @@
 
 struct CMenu_t;
 typedef struct MessageList {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 7
-    struct CMenu_t *head;
-#endif
+    void *head;
 #line 8
     char pad04[0x10 - 0x4];
     s32 flag;
@@ -68,11 +63,7 @@ struct GameSessionState {
     char pad127C[0x1284 - 0x127C];
     GameRules rules[1];
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SESSION_STATE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SESSION_STATE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

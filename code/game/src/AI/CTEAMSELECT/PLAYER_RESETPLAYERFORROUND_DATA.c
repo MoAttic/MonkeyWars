@@ -27,20 +27,12 @@ void TeamSelect_ResetTeamWheel(TeamMenu *menu) {
 }
 
 /* 80217388_11.CPP */
-#if __SIZEOF_POINTER__ > 4
 extern void Cteamselect_DrawTeamWheel(void *menu, int unused1, void *player);
-#else
-extern void Cteamselect_DrawTeamWheel(void *menu, s32 unused1, void *player);
-#endif
 
 /* The team wheel is one overlay centred on the crosshair: its four icons and the Select Team caption between them.
    It declares no HUD anchor, so the widescreen HUD keeps it in the frame with the layout the original game gives it. */
-#if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawTeamWheelSprites(void *menu, void *unused1, void *player) {
-#else
-void TeamSelect_DrawTeamWheelSprites(s32 menu, s32 unused1, s32 player) {
-#endif
-    Cteamselect_DrawTeamWheel(GUEST_PTR(menu, void *), GUEST_WORD(int, unused1), GUEST_PTR(player, void *));
+    Cteamselect_DrawTeamWheel(((void *)(uintptr_t)(menu)), ((uintptr_t)(unused1)), ((void *)(uintptr_t)(player)));
 }
 
 /** Reset a record and mark its word at offset 0x6C as invalid. */

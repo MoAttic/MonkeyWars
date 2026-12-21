@@ -1,5 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RESIDENTSTATE.H"
+#include "COMMON/WORLD.H"
 #include "RENDER/RESIDENT_TEXTURE_MENU_VIEWS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -19,17 +20,17 @@
 #if defined(VERSION_US_REV1)
 
 extern ResidentSlot g_artsendTextureViewerOverridesOff;
-extern GUEST_PTR_FIELD(void *) g_artsendSelectedTextureResource;
+extern void * g_artsendSelectedTextureResource;
 #define g_artsendSelectedTextureResource STORAGE_VIEW(g_artsendSelectedTextureResource, ResidentEntry)
 
 void TextLoad_ResetArtsendTextureState(void) {
-    s32 *base = &g_artsendTextureSelection;
+    struct ArtsendTextureMenuState *viewer = &g_artsendTextureViewer;
+    *viewer = (struct ArtsendTextureMenuState){0};
 
     g_artsendTextureViewer.alternateTitle = 0;
     g_artsendTextureViewerState = 0;
     g_artsendTextureSelectionIndex = 0;
     g_artsendTextureFrameSelection = 0;
-    *base = 1;
     g_artsendTextureViewerReservedWord = 0;
     g_artsendTextureSelectionChanged = 0;
     *(s32 *)&g_artsendSelectedTextureResource = 0;
@@ -41,22 +42,9 @@ void TextLoad_ResetArtsendTextureState(void) {
     g_artsendTextureViewerPaletteTable = 0;
     g_artsendTextureViewerFrameCount = 0;
 
-#if __SIZEOF_POINTER__ > 4
-    XPlus_FillMemory(GUEST_PTR(GUEST_WORD(s32, ((char *)&((struct ArtsendTextureMenuState *)((char *)base - 8))->textureData)), void *), 0, 0x2000);
-    XPlus_FillMemory(GUEST_PTR(GUEST_WORD(s32, ((char *)&((struct ArtsendTextureMenuState *)((char *)base - 8))->paletteData)), void *), 0xFF, 0x100);
-#else
-#line 42
-    XPlus_FillMemory(GUEST_PTR(((char *)&((struct ArtsendTextureMenuState *)((char *)base - 8))->textureData), void *), 0, 0x2000);
-    XPlus_FillMemory(GUEST_PTR(((char *)&((struct ArtsendTextureMenuState *)((char *)base - 8))->paletteData), void *), 0xFF, 0x100);
-#endif
-#line 44
-
-#if __SIZEOF_POINTER__ > 4
-    *base = *GUEST_GET(g_textureResourceSectionRoot, s32 *);
-#else
-#line 45
-    *base = *g_textureResourceSectionRoot;
-#endif
+    XPlus_FillMemory(viewer->paletteData, 0xFF, sizeof viewer->paletteData);
+    viewer->active = *(const s32 *)g_world.textureDirectory;
+    g_artsendTextureSelection = (ResidentState){ .count = viewer->active };
 }
 #endif
 
@@ -97,15 +85,10 @@ void TextLoad_ApplyArtsendTextureOverride(s32 resource, s32 **texture) {
         }
         if (resource == *(s32 *)&g_artsendSelectedTextureResource) {
             if (choose != 0) {
-                *texture = &((SelectionTextLoadApplyArtsendTextureOverride *)&g_artsendSelectedTextureResource)->alternative;
+                *texture = g_artsendTextureViewer.textureData;
                 return;
             }
-#if __SIZEOF_POINTER__ > 4
-            *texture = GUEST_GET(g_artsendTextureViewer.textureOverride, s32 *);
-#else
-#line 89
-            *texture = g_artsendTextureViewer.textureOverride;
-#endif
+            *texture = ((s32 *)(g_artsendTextureViewer.textureOverride));
 #line 90
         }
     }
@@ -134,15 +117,10 @@ void TextLoad_ApplyArtsendPaletteOverride(s32 resource, s32 **palette) {
         }
         if (resource == *(s32 *)&g_artsendSelectedTextureResource) {
             if (paletteOverrideSelected != 0) {
-                *palette = &g_artsendSelectedTextureResource.palette;
+                *palette = g_artsendTextureViewer.paletteData;
                 return;
             }
-#if __SIZEOF_POINTER__ > 4
-            *palette = GUEST_GET(g_artsendTextureViewer.paletteOverride, s32 *);
-#else
-#line 120
-            *palette = g_artsendTextureViewer.paletteOverride;
-#endif
+            *palette = ((s32 *)(g_artsendTextureViewer.paletteOverride));
 #line 121
         }
     }
@@ -189,48 +167,18 @@ void TextLoad_SelectPreviousArtsendTexture(void) {
 }
 
 void TextLoad_ReleaseArtsendTextureResource(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_artsendTextureViewer.resource)!= 0) {
-#else
-#line 166
-    if (g_artsendTextureViewer.resource != 0) {
-#endif
+    if (((uintptr_t)(g_artsendTextureViewer.resource))!= 0) {
 #line 167
-#if __SIZEOF_POINTER__ > 4
-        Cache_UnlockResource(0, GUEST_GET(g_artsendTextureViewer.resource, struct CacheResourceNode *));
-#else
-#line 167
-        Cache_UnlockResource(0, g_artsendTextureViewer.resource);
-#endif
+        Cache_UnlockResource(0, ((struct CacheResourceNode *)(g_artsendTextureViewer.resource)));
 #line 168
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_artsendTextureViewer.resource, 0);
-#else
-#line 169
-    g_artsendTextureViewer.resource = 0;
-#endif
+    ((g_artsendTextureViewer.resource) = (void *)(0));
 #line 170
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_artsendTextureViewer.textureOverride, 0);
-#else
-#line 170
-    g_artsendTextureViewer.textureOverride = 0;
-#endif
+    ((g_artsendTextureViewer.textureOverride) = (void *)(0));
 #line 171
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_artsendTextureViewer.paletteOverride, 0);
-#else
-#line 171
-    g_artsendTextureViewer.paletteOverride = 0;
-#endif
+    ((g_artsendTextureViewer.paletteOverride) = (void *)(0));
 #line 172
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_artsendTextureViewer.selector, 0);
-#else
-#line 172
-    g_artsendTextureViewer.selector = 0;
-#endif
+    ((g_artsendTextureViewer.selector) = (void *)(0));
 #line 173
 }
 
@@ -245,54 +193,19 @@ void TextLoad_InitializeArtsendPreviewState(void) {
     object->active = 1;
     object->reservedWord = 0;
     object->titleWasShown = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->resource, 0);
-#else
-#line 186
-    object->resource = 0;
-#endif
+    ((object->resource) = (void *)(0));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->textureOverride, 0);
-#else
-#line 187
-    object->textureOverride = 0;
-#endif
+    ((object->textureOverride) = (void *)(0));
 #line 188
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->paletteOverride, 0);
-#else
-#line 188
-    object->paletteOverride = 0;
-#endif
+    ((object->paletteOverride) = (void *)(0));
 #line 189
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->selector, 0);
-#else
-#line 189
-    object->selector = 0;
-#endif
+    ((object->selector) = (void *)(0));
 #line 190
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->entryTable, 0);
-#else
-#line 190
-    object->entryTable = 0;
-#endif
+    ((object->entryTable) = (void *)(0));
 #line 191
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->textureTable, 0);
-#else
-#line 191
-    object->textureTable = 0;
-#endif
+    ((object->textureTable) = (void *)(0));
 #line 192
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(object->paletteTable, 0);
-#else
-#line 192
-    object->paletteTable = 0;
-#endif
+    ((object->paletteTable) = (void *)(0));
 #line 193
     object->frameCount = 0;
 }
@@ -382,43 +295,23 @@ void TextLoad_SelectNextArtsendPage(void) {
 }
 
 int TextLoad_GetArtsendTextureOverride(void) {
-#if __SIZEOF_POINTER__ > 4
-    return ((int)GUEST_GET_WORD(g_artsendTextureViewer.textureOverride));
-#else
-#line 281
-    return (int)g_artsendTextureViewer.textureOverride;
-#endif
+    return ((int)((uintptr_t)(g_artsendTextureViewer.textureOverride)));
 #line 282
 }
 
 int TextLoad_GetArtsendPaletteOverride(void) {
-#if __SIZEOF_POINTER__ > 4
-    return ((int)GUEST_GET_WORD(g_artsendTextureViewer.paletteOverride));
-#else
-#line 285
-    return (int)g_artsendTextureViewer.paletteOverride;
-#endif
+    return ((int)((uintptr_t)(g_artsendTextureViewer.paletteOverride)));
 #line 286
 }
 
 /** Compute a bit mask from the byte at offset 2 of the global record. */
 int TextLoad_GetArtsendPrimaryButtonMask(void) {
-#if __SIZEOF_POINTER__ > 4
-    return 1 << GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->primaryButton;
-#else
-#line 290
-    return 1 << g_artsendTextureViewer.selector->primaryButton;
-#endif
+    return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;
 #line 291
 }
 
 int TextLoad_GetArtsendSecondaryButtonMask(void) {
-#if __SIZEOF_POINTER__ > 4
-    unsigned char shift = GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->secondaryButton;
-#else
-#line 294
-    unsigned char shift = g_artsendTextureViewer.selector->secondaryButton;
-#endif
+    unsigned char shift = ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->secondaryButton;
 #line 295
     return 1 << shift;
 }
@@ -426,12 +319,7 @@ int TextLoad_GetArtsendSecondaryButtonMask(void) {
 /** Return the mode mask selected by the global record's leading byte. */
 int TextLoad_GetArtsendModeMask(void) {
     {
-#if __SIZEOF_POINTER__ > 4
-        int sw_mode_value = GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->mode;
-#else
-#line 301
-        int sw_mode_value = g_artsendTextureViewer.selector->mode;
-#endif
+        int sw_mode_value = ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->mode;
 #line 302
         if ((unsigned int)sw_mode_value > 5) {
             goto sw_mode_default;

@@ -16,12 +16,7 @@ static inline s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         return g_introSelectedItem;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 19
-    return record->owner->controllerPort;
-#endif
+    return ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 20
 }
 

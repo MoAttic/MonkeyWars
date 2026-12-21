@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MANAGER_H
 #define COMMON_MANAGER_H
@@ -26,87 +26,47 @@ typedef struct GeometryVariantByteView GeometryVariantByteView;
 
 struct CMemEntry;
 struct CMemEntry {
-    s32 resource;
+    void *resource;
     s32 size;
     s32 references;
     s32 flags;
     s32 lastUsed;
-    s32 owner;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 33
-    struct CMemEntry *next;
-#endif
-#line 34
-    s32 key;
-    s32 pending;
-    s32 callback;
+    void *owner;
+    void *next;
+    void *key;
+    void *pending;
+    void *callback;
 };
 
 struct CachedResource;
 struct ResourceLoadRequest;
 struct CachedResource {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 42
     void *data;
-#endif
 #line 43
     s32 dataSize;
     s32 count;
     s32 flags;
     s32 stamp;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 47
-    struct ResourceLoadRequest *owner;
-#endif
+    void *owner;
 #line 48
 };
 
 struct ResourceLoadRequest {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 51
-    struct CachedResource *node;
-#endif
+    void *node;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr extra;
-#else
-#line 52
-    struct CachedResource *extra; /* 0x04: optional companion resource */
-#endif
+    void *extra;
 #line 53
     s32 key;
     s32 priority;
     s32 flags;                         /* 0x10 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tag;
-#else
-#line 56
-    void *tag;                         /* 0x14 */
-#endif
+    void *tag;
 #line 57
-    s32 owner;                         /* 0x18: bank/variation id */
+    uintptr_t owner; /* Decoder context or numeric bank id. */
     s32 mode;                          /* 0x1C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr replyQueue;
-#else
-#line 59
-    void *replyQueue;                  /* 0x20 */
-#endif
+    void *replyQueue;
 #line 60
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 60
-    struct ResourceLoadRequest *next; /* 0x24 */
-#endif
+    void *next;
+    void *prev;
 #line 61
 };
 
@@ -114,20 +74,10 @@ struct ResourceHashEntry;
 struct ResourceLoadRequest;
 struct ResourceHashEntry {
     s32 key;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 67
-    struct ResourceLoadRequest *value;
-#endif
+    void *value;
 #line 68
     s32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 69
-    struct ResourceHashEntry *next;
-#endif
+    void *next;
 #line 70
 };
 
@@ -148,12 +98,7 @@ struct Manager;
 
 struct NodeCacheRunResourceCompletionWorker;
 struct NodeCacheRunResourceCompletionWorker {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 89
     void *data;
-#endif
 #line 90
     s32 pad4;
     s32 count;
@@ -163,14 +108,10 @@ struct NodeCacheRunResourceCompletionWorker {
 struct NodeCacheRunResourceCompletionWorker;
 struct RequestCacheRunResourceCompletionWorker;
 struct RequestCacheRunResourceCompletionWorker {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 98
-    struct NodeCacheRunResourceCompletionWorker *node;
-#endif
+    void *node;
 #line 99
-    s32 pad4[3];
+    void *extra;
+    s32 key, priority;
     s32 flags;
 };
 
@@ -227,11 +168,7 @@ struct ResourceLoadRequest;
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MANAGER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MANAGER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

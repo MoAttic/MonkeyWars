@@ -43,24 +43,9 @@ s32 Menu_PositionSelectionMenuModel(void) {
     position.x = 17.0f;
     position.y = -10.0f;
     position.z = -50.0f;
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitModelPreviewTransform(((FrontendPreviewMenuView *) GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *))->model, 0, scale, position);
-#else
-#line 46
-    Frontend_InitModelPreviewTransform(((FrontendPreviewMenuView *) g_profileStatisticsScreen)->model, 0, scale, position);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_SetPreviewRotation(((FrontendPreviewMenuView *) GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *))->model, rotation);
-#else
-#line 47
-    Frontend_SetPreviewRotation(((FrontendPreviewMenuView *) g_profileStatisticsScreen)->model, rotation);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_SetPreviewRotationSpeed(((FrontendPreviewMenuView *) GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *))->model, offset);
-#else
-#line 48
-    Frontend_SetPreviewRotationSpeed(((FrontendPreviewMenuView *) g_profileStatisticsScreen)->model, offset);
-#endif
+    Frontend_InitModelPreviewTransform(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->record, 0, scale, position);
+    Frontend_SetPreviewRotation(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->record, rotation);
+    Frontend_SetPreviewRotationSpeed(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->record, offset);
     SoundElement_PlayFlatSound(3704);
     return 0;
 }
@@ -76,12 +61,7 @@ extern s32 Menu_IsDispatchingTopScreen(void);
  * colour g_menuModelFillColor to opaque white, scissors the display list to the full screen and, when the block record at
  * +0x08 holds a model, draws it once in fill mode 1 at alpha 210, then restores the fill state. Returns zero. */
 s32 Menu_DrawMenuBlockModel(void *window, void *item, s32 event) {
-#if __SIZEOF_POINTER__ > 4
-    if (event == 1 && Menu_IsDispatchingTopScreen() && GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->menuPhase == 3) {
-#else
-#line 63
-    if (event == 1 && Menu_IsDispatchingTopScreen() && g_profileStatisticsScreen->menuPhase == 3) {
-#endif
+    if (event == 1 && Menu_IsDispatchingTopScreen() && ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->menuPhase == 3) {
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
@@ -89,20 +69,10 @@ s32 Menu_DrawMenuBlockModel(void *window, void *item, s32 event) {
         g_menuModelFillColor[3] = 255.0f;
         R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
-#if __SIZEOF_POINTER__ > 4
-        if (Model_GetModelRecordCount(&GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->record) != 0) {
-#else
-#line 70
-        if (Model_GetModelRecordCount(&g_profileStatisticsScreen->record) != 0) {
-#endif
+        if (Model_GetModelRecordCount(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->record) != 0) {
             g_menuModelFillEnabled = 1;
             g_menuModelFillColor[3] = 210.0f;
-#if __SIZEOF_POINTER__ > 4
-            Preview_DrawMenuModelItem(&GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->record);
-#else
-#line 73
-            Preview_DrawMenuModelItem(&g_profileStatisticsScreen->record);
-#endif
+            Preview_DrawMenuModelItem(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->record);
             g_menuModelFillEnabled = 0;
             g_menuModelFillColor[3] = 255.0f;
         }
@@ -120,39 +90,19 @@ extern void MarkMenuEventHandled(void);
 s32 Menu_HandleNextProfileEvent(void *first, void *second, u32 event, s32 value) {
     if ((event >> 16) == 3 && value == 0) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        Focus_AdvanceActiveSlot(&GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->activeSlot);
-#else
-#line 91
-        Focus_AdvanceActiveSlot(&g_profileStatisticsScreen->activeSlot);
-#endif
+        Focus_AdvanceActiveSlot(&((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->activeSlot);
         Focus_ShowUnlockedEntries(110);
         Focus_RefreshProfileStatistics();
         Focus_RefreshUnlockedFocusLabel();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->focus = 0;
-#else
-#line 95
-        g_profileStatisticsScreen->focus = 0;
-#endif
+        ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->focus = 0;
     }
     return 0;
 }
 
 s32 Menu_BeginSelectionMenuExit(void) {
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->menuPhase = 5;
-#else
-#line 102
-    g_profileStatisticsScreen->menuPhase = 5;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->reservedWord = 4;
-#else
-#line 103
-    g_profileStatisticsScreen->reservedWord = 4;
-#endif
+    ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->menuPhase = 5;
+    ((SlotSelectionMenuBlock *)(g_profileStatisticsScreen))->reservedWord = 4;
     return 0;
 }
 
@@ -175,33 +125,18 @@ s32 Menu_DispatchSelectionMenuEvent(void *actor, s32 event, s32 eventValue, s32 
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_selectionMenuHandlersTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 126
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 127
         do {
             if (row->event == event) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) actor))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(actor, event, eventValue, eventData, eventContext);
-#else
-#line 131
-                    return row->handler(actor, event, eventValue, eventData, eventContext);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(actor, event, eventValue, eventData, eventContext);
 #line 132
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 135
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 136
     }
     return 0;

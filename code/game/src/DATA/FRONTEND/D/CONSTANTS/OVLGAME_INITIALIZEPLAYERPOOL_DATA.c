@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* g_playerMovementTuningProfileThreeUsRev1_OvlgameInitializeplayerpoolData.CPP */
@@ -72,16 +73,10 @@ float g_playerViewTuningProfileTailUsRev1[9] = {
 /* ROM-grounded data: src/rw_player_state_normal_callbacks_00_us_rev1.c */
 extern char g_Player_UpdateFlyModeAddress[];
 extern char g_Player_ZeroBodyVelocityAddressVariant2[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_playerMovementProfileFiveStateFlagUsRev1, 4, 8)
-".long g_Player_ZeroBodyVelocityAddressVariant2,g_Player_UpdateFlyModeAddress\n"
-N64C_ASM_DATA_END);
-#else
 #line 75
-unsigned int g_playerMovementProfileFiveStateFlagUsRev1[2] = {
-    (unsigned int)g_Player_ZeroBodyVelocityAddressVariant2, (unsigned int)g_Player_UpdateFlyModeAddress,
+uintptr_t g_playerMovementProfileFiveStateFlagUsRev1[2] = {
+    (uintptr_t)g_Player_ZeroBodyVelocityAddressVariant2, (uintptr_t)g_Player_UpdateFlyModeAddress,
 };
-#endif
 #line 78
 #endif
 
@@ -89,16 +84,9 @@ unsigned int g_playerMovementProfileFiveStateFlagUsRev1[2] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800CE75C_unclaimed_CF474_unclaimed_CF4A4_unclaimed_CF4D0 */
 extern char g_secondaryCollisionContext[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_playerMovementProfileThreeStateFlagUsRev1[1] = {
+void *g_playerMovementProfileThreeStateFlagUsRev1[1] = {
     { 0x801044F8u },
 };
-#else
-#line 97
-void *g_playerMovementProfileThreeStateFlagUsRev1[1] = {
-    (void *)(g_secondaryCollisionContext + 192),
-};
-#endif
 #endif
 
 /* g_playerMovementProfileFourStateFlagUsRev1_OvlgameInitializeplayerpoolData.CPP */

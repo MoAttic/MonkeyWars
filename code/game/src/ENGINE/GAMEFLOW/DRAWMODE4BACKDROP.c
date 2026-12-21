@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -39,18 +40,18 @@ extern void SmXlate_SwitchScreen(s32 index);
 /* Scene_ResetTransitionViewport: types.declaration: solved callee prototype */
 
 
-void ResetMode4Effects(void) {
+void Session_ResetMode4Effects(void) {
     g_mode4TextureEffectState = 0;
     Textload_SetTextureEffect(0U);
 }
 
-void AdvanceToModeEight(struct GameSession *session) {
+void Session_AdvanceToModeEight(struct GameSession *session) {
     s32 eight;
     eight = 8;
     CheckTimedSessionTransition(session, 12.0f, eight, eight);
 }
 
-void DrawMode4Backdrop(void) {
+void Session_DrawMode4Backdrop(void) {
     s32 width;
     s32 height;
 
@@ -63,45 +64,40 @@ void DrawMode4Backdrop(void) {
     }
 }
 
-void ResetMode5Items(s32 sessionAddress) {
+void Session_ResetMode5Items(void *sessionAddress) {
     Scene_ResetTransitionViewport();
-    ((s32 (*)(s32, s32))ResetPlayerItems)(sessionAddress, 90);
+    ResetPlayerItems(sessionAddress, 90);
 }
 
-void HandleMode5Input(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 7, 7);
-#else
-#line 78
-    HandleSessionTransitionInput(GUEST_PTR(session, void *), 7, 7);
-#endif
+void Session_HandleMode5Input(void *session) {
+    HandleSessionTransitionInput(((GameSession *)(session)), 7, 7);
 #line 79
 }
 
-void DrawMode5Session(s32 session) {
-    DrawSessionWithAttractTimeout(GUEST_PTR(session, void *));
+void Session_DrawMode5Session(void *session) {
+    DrawSessionWithAttractTimeout(((void *)(session)));
 #line 83
     OnMode5DrawComplete(session);
 }
 
 /** Perform no operation. */
-void InitializeMode6(void) {
+void Session_InitializeMode6(void) {
 }
 
 /** Perform no operation. */
-void UpdateMode6(void) {
+void Session_UpdateMode6(void) {
 }
 
 /** Perform no operation. */
-void DrawMode6(void) {
+void Session_DrawMode6(void) {
 }
 
 /** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
-void SetMode7AudioState(void) {
+void Session_SetMode7AudioState(void) {
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_TITLE);
 }
 
-void HandleMode7Transition(struct GameSession *session) {
+void Session_HandleMode7Transition(struct GameSession *session) {
     CheckTimedSessionTransition(session, 20.0f, 9, 8);
 }
 
@@ -136,7 +132,7 @@ void AdvanceBootOnPress(GameSession *session) {
     SetTransitionTarget(session, next);
 }
 #line 107
-void InitializeMode8Scene(void *owner) {
+void Session_InitializeMode8Scene(void *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
@@ -148,12 +144,12 @@ void InitializeMode8Scene(void *owner) {
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
 }
 
-void UpdateMode8(void) {
+void Session_UpdateMode8(void) {
 }
 
-/** Thin wrapper around DrawSessionWithRoundTimeout. */
-void DrawMode8Session(GameSession *session) {
-    DrawSessionWithRoundTimeout(session);
+/** Thin wrapper around Session_DrawSessionWithRoundTimeout. */
+void Session_DrawMode8Session(GameSession *session) {
+    Session_DrawSessionWithRoundTimeout(session);
 }
 
 /* ResetPlayerItems_GameFlowDrawmode4backdrop: types.abi.declared: reuse existing C; propagated semantic conflicts remain named */
@@ -161,28 +157,23 @@ void DrawMode8Session(GameSession *session) {
 
                                                   /* size = 0x18 */
 
-void ResetMode9Items(s32 sessionAddress) {
+void Session_ResetMode9Items(void *sessionAddress) {
     g_modeFourFrameCounter += 1;
     Scene_ResetTransitionViewport();
     Cinema_SetResponse(0.5f);
     ResetPlayerItems(sessionAddress, 111);
 }
 
-void HandleMode9Input(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 7, 8);
-#else
-#line 136
-    HandleSessionTransitionInput(GUEST_PTR(session, void *), 7, 8);
-#endif
+void Session_HandleMode9Input(void *session) {
+    HandleSessionTransitionInput(((GameSession *)(session)), 7, 8);
 #line 137
 }
 
-void DrawMode9Session(void *session) {
+void Session_DrawMode9Session(void *session) {
     DrawSessionWithAttractTimeout(session);
 }
 
-void ResetMode11Items(s32 sessionAddress) {
+void Session_ResetMode11Items(void *sessionAddress) {
     Scene_ResetTransitionViewport();
-    ((s32 (*)(s32, s32))ResetPlayerItems)(sessionAddress, 111);
+    ResetPlayerItems(sessionAddress, 111);
 }

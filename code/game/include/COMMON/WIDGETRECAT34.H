@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_WIDGETRECAT34_H
 #define COMMON_WIDGETRECAT34_H
@@ -61,51 +61,22 @@ extern signed char Node_GetFontCharacterHeight(int entry, int index);
 struct WidgetTextureRetentionView;
 struct WidgetTextureRetentionView {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 62
-    struct WidgetTextureRetentionView *next;
-#endif
+    void *next;
 #line 63
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr child;
-#else
-#line 63
-    struct WidgetTextureRetentionView *child;
-#endif
+    void *child;
 #line 64
     char padC[2];
     u16 type;
     char pad10[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr normal;
-#else
-#line 67
-    struct WidgetTextureRetentionView *normal;
-#endif
+    void *normal;
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr highlighted;
-#else
-#line 68
-    struct WidgetTextureRetentionView *highlighted;
-#endif
+    void *highlighted;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pressed;
-#else
-#line 69
-    struct WidgetTextureRetentionView *pressed;
-#endif
+    void *pressed;
 #line 70
 };
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_WIDGETRECAT34_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_WIDGETRECAT34_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

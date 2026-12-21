@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_MOVINGAI_H
 #define RENDER_MOVINGAI_H
@@ -52,19 +52,9 @@ struct PathMotionInterpolationState {
 };
 struct Rec {
     char pad0[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr a;
-#else
-#line 53
     void *a;
-#endif
-#line 54
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr b;
-#else
 #line 54
     void *b;
-#endif
 #line 55
 };
 struct PathMotionActorView {
@@ -105,12 +95,7 @@ struct MovingPlatformActorView {
     f32 y;
     f32 z;
     s32 model;
-#if __SIZEOF_POINTER__ > 4
-    union { N64cGuestPtr track; N64cGuestPtr motionTrack; };
-#else
-#line 94
-    union { char *track; struct MovingPlatformTrackView *motionTrack; };
-#endif
+    union { void *track; void *motionTrack; };
 #line 95
     char pad1C[0x1C];
     u32 inputFlags;
@@ -126,11 +111,7 @@ extern void MovingAI_DeviceHealthNoOp(void);
 extern s32 MovingAI_CanSpawnActorKind(s32 actorKind);
 extern void MovingAI_EnableTriggerActor(struct Trigger *trigger);
 extern void MovingAI_RequestMotionAnimation(void *a, struct ActorMotionState *b, s32 c);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_MOVINGAI_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_MOVINGAI_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -53,35 +53,15 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
     SteeringSound *sound;
 
     if (steeringParticle->flags & 0x10000) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(steeringParticle->sound)!= 0) {
-#else
-#line 55
-        if (steeringParticle->sound != 0) {
-#endif
+        if (((uintptr_t)(steeringParticle->sound))!= 0) {
 #line 56
-#if __SIZEOF_POINTER__ > 4
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), GUEST_GET(steeringParticle->sound, void *));
-#else
-#line 56
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), steeringParticle->sound);
-#endif
+            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(steeringParticle->sound)));
 #line 57
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(steeringParticle->sound, 0);
-#else
-#line 57
-            steeringParticle->sound = 0;
-#endif
+            ((steeringParticle->sound) = (void *)(0));
 #line 58
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        id=1840;sound = GUEST_GET(steeringParticle->sound, SteeringSound *);
-#else
-#line 60
-        id=1840;sound = steeringParticle->sound;
-#endif
+        id=1840;sound = ((SteeringSound *)(steeringParticle->sound));
 #line 61
         if (sound != 0) {
             if ((sound->id != id) || (sound->handle == -1)) {
@@ -90,20 +70,10 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
             }
         } else {
 block_7:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(steeringParticle->sound, SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 1840, &steeringParticle->position, &steeringParticle->position, -1));
-#else
-#line 68
-            steeringParticle->sound = SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 1840, &steeringParticle->position, &steeringParticle->position, -1);
-#endif
+            ((steeringParticle->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 1840, &steeringParticle->position, &steeringParticle->position, -1)));
 #line 69
         }
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(steeringParticle->target, SteeringTarget *);
-#else
-#line 70
-        target = steeringParticle->target;
-#endif
+        target = ((SteeringTarget *)(steeringParticle->target));
 #line 71
         if ((target != 0) && (steeringParticle->time > g_particleAttractionDelay)) {
             direction = &steeringParticle->direction;
@@ -111,11 +81,11 @@ block_7:
             initialVelocityX = steeringParticle->velocity.x;
             initialVelocityY = steeringParticle->velocity.y;
             initialVelocityZ = steeringParticle->velocity.z;
-            initialSpeed = Gu_Sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
+            initialSpeed = R_Sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
 
             targetPosition = target->position;
             Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->position);
-            amount = Gu_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
+            amount = R_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             if (amount < g_particleAttractionMinimumDistance) {
                 steeredDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
                 MatrixFromQuaternion(&steeredDirectionQuaternion.x, steeringMatrix.m);
@@ -129,7 +99,7 @@ block_7:
             if (g_particleAttractionFarDistance < amount) {
                 targetPosition.y += g_particleAttractionMinimumDistance;
                 Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->position);
-                amount = Gu_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
+                amount = R_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             }
             Graphu64_NormalizeVec3(&offsetToTarget.x);
             wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
@@ -157,12 +127,7 @@ block_7:
             goto block_21;
         }
 block_21:
-#if __SIZEOF_POINTER__ > 4
-        scale = Menu_ExpandFloatHighWord((s32) GUEST_GET(GUEST_GET(steeringParticle->descriptor, SteeringDescriptor *)->motion, SteeringSettings *)->acceleration);
-#else
-#line 123
-        scale = Menu_ExpandFloatHighWord((s32) steeringParticle->descriptor->motion->acceleration);
-#endif
+        scale = Menu_ExpandFloatHighWord((s32) ((SteeringSettings *)(((SteeringDescriptor *)(steeringParticle->descriptor))->motion))->acceleration);
 #line 124
         if (scale != 0.0f) {
             accelerationDirection = steeringParticle->direction;
@@ -172,13 +137,8 @@ block_21:
             acceleratedVelocityX = steeringParticle->velocity.x;
             acceleratedVelocityY = steeringParticle->velocity.y;
             acceleratedVelocityZ = steeringParticle->velocity.z;
-            acceleratedSpeed = Gu_Sqrtf((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY) + (acceleratedVelocityZ * acceleratedVelocityZ));
-#if __SIZEOF_POINTER__ > 4
-            speedLimit = Menu_ExpandFloatHighWord((s32) GUEST_GET(GUEST_GET(steeringParticle->descriptor, SteeringDescriptor *)->motion, SteeringSettings *)->speed);
-#else
-#line 133
-            speedLimit = Menu_ExpandFloatHighWord((s32) steeringParticle->descriptor->motion->speed);
-#endif
+            acceleratedSpeed = R_Sqrtf((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY) + (acceleratedVelocityZ * acceleratedVelocityZ));
+            speedLimit = Menu_ExpandFloatHighWord((s32) ((SteeringSettings *)(((SteeringDescriptor *)(steeringParticle->descriptor))->motion))->speed);
 #line 134
             if (scale > 0.0f) {if (!(speedLimit < acceleratedSpeed)) goto after_clamp;} else {if (!(acceleratedSpeed < speedLimit)) goto after_clamp;}
             Graphu64_ScaleVector(acceleratedVelocity, &accelerationDirection, speedLimit);
@@ -228,22 +188,12 @@ void Particle_SteerHoming(void *particle) {
     CVector3 *velocity;
     SteeringSound *sound;
     q78 = Graphu64_BuildDirectionQuaternion(&homingParticle->direction);
-    speed = Gu_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
+    speed = R_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
                              homingParticle->velocity.z * homingParticle->velocity.z);
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_LOAD_AT(GUEST_LOAD_AT(homingParticle, 300, void *), 472, void *);
-#else
-#line 183
-    owner = FIELD(void *, FIELD(void *, homingParticle, 300), 472);
-#endif
+    owner = (*(void * *)((char *)((*(void * *)((char *)(homingParticle) + (300)))) + (472)));
 #line 184
     id = 2220;
-#if __SIZEOF_POINTER__ > 4
-    sound = GUEST_GET(homingParticle->sound, SteeringSound *);
-#else
-#line 185
-    sound = homingParticle->sound;
-#endif
+    sound = ((SteeringSound *)(homingParticle->sound));
 #line 186
     if (sound != 0) {
         if ((sound->id != id) || (sound->handle == -1)) {
@@ -252,37 +202,22 @@ void Particle_SteerHoming(void *particle) {
         }
     } else {
 create_sound:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(homingParticle->sound, SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 2220, &homingParticle->position, &homingParticle->position, -1));
-#else
-#line 193
-        homingParticle->sound = SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 2220, &homingParticle->position, &homingParticle->position, -1);
-#endif
+        ((homingParticle->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 2220, &homingParticle->position, &homingParticle->position, -1)));
 #line 194
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_LOAD_AT(homingParticle, 308, void *) != 0) {
+    if ((*(void * *)((char *)(homingParticle) + (308))) != 0) {
         if (homingParticle->time >= g_homingParticleSteeringStartTime) {
-            GUEST_STORE_AT(homingParticle, 308, 0);
+            (*(void **)((char *)(homingParticle) + (308)) = (void *)(0));
         }
     }
-    if (GUEST_LOAD_AT(homingParticle, 308, void *) == 0) {
-#else
-#line 195
-    if (FIELD(void *, homingParticle, 308) != 0) {
-        if (homingParticle->time >= g_homingParticleSteeringStartTime) {
-            FIELD(void *, homingParticle, 308) = 0;
-        }
-    }
-    if (FIELD(void *, homingParticle, 308) == 0) {
-#endif
+    if ((*(void * *)((char *)(homingParticle) + (308))) == 0) {
 #line 201
         v58.x = 0;
         v58.y = 0;
         v58.z = g_homingParticleForwardZ;
         Player_TransformPointByViewOrOwnerMatrix(owner, &v58);
         Graphu64_SubtractVectors(&v68, &v58, &homingParticle->position);
-        distance = Gu_Sqrtf(v68.x * v68.x + v68.y * v68.y + v68.z * v68.z);
+        distance = R_Sqrtf(v68.x * v68.x + v68.y * v68.y + v68.z * v68.z);
         if (distance < g_homingParticleNearTargetDistance && homingParticle->time > g_homingParticleNearTargetDelay) {
             Particle_DispatchActorContactEvents(homingParticle);
             Particle_Release(g_actorParticleEffectSystem, homingParticle);
@@ -290,14 +225,8 @@ create_sound:
             return;
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        v18 = FIELD(CVector3, GUEST_LOAD_AT(homingParticle, 308, void *), 8);
-        v18.y += Gobjinst_GetActorHeight(GUEST_LOAD_AT(homingParticle, 308, void *)) * g_homingParticleTargetHeightScale;
-#else
-#line 214
-        v18 = FIELD(CVector3, FIELD(void *, homingParticle, 308), 8);
-        v18.y += Gobjinst_GetActorHeight(FIELD(void *, homingParticle, 308)) * g_homingParticleTargetHeightScale;
-#endif
+        v18 = FIELD(CVector3, (*(void * *)((char *)(homingParticle) + (308))), 8);
+        v18.y += Gobjinst_GetActorHeight((*(void * *)((char *)(homingParticle) + (308)))) * g_homingParticleTargetHeightScale;
 #line 216
         Graphu64_SubtractVectors(&v68, &v18, &homingParticle->position);
     }
@@ -313,12 +242,7 @@ create_sound:
     rate = 0.0f;
     if (!(homingParticle->time < g_homingParticleTrackingDelay)) {
         rate = g_homingParticleAcquiredTurnRate;
-#if __SIZEOF_POINTER__ > 4
-        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homingParticle->time) || GUEST_LOAD_AT(homingParticle, 308, void *) != 0) {
-#else
-#line 230
-        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homingParticle->time) || FIELD(void *, homingParticle, 308) != 0) {
-#endif
+        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homingParticle->time) || (*(void * *)((char *)(homingParticle) + (308))) != 0) {
 #line 231
             rate = g_homingParticleDefaultTurnRate;
         }
@@ -336,25 +260,15 @@ create_sound:
         FIELD(s8, homingParticle, 441) = 0;
         FIELD(s8, homingParticle, 442) = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    accel = Menu_ExpandFloatHighWord((s32)GUEST_GET(GUEST_GET(homingParticle->descriptor, SteeringDescriptor *)->motion, SteeringSettings *)->acceleration);
-#else
-#line 247
-    accel = Menu_ExpandFloatHighWord((s32)homingParticle->descriptor->motion->acceleration);
-#endif
+    accel = Menu_ExpandFloatHighWord((s32)((SteeringSettings *)(((SteeringDescriptor *)(homingParticle->descriptor))->motion))->acceleration);
 #line 248
     if (accel != 0.0f) {
         vF8 = homingParticle->direction;
         makeImpulse(&vF8, accel, &vE8);
         addImpulse(velocity, &vE8);
-        speed2 = Gu_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
+        speed2 = R_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
                                   homingParticle->velocity.z * homingParticle->velocity.z);
-#if __SIZEOF_POINTER__ > 4
-        limit = Menu_ExpandFloatHighWord((s32)GUEST_GET(GUEST_GET(homingParticle->descriptor, SteeringDescriptor *)->motion, SteeringSettings *)->speed);
-#else
-#line 254
-        limit = Menu_ExpandFloatHighWord((s32)homingParticle->descriptor->motion->speed);
-#endif
+        limit = Menu_ExpandFloatHighWord((s32)((SteeringSettings *)(((SteeringDescriptor *)(homingParticle->descriptor))->motion))->speed);
 #line 255
         if (accel > 0.0f) {
             if (!(limit < speed2)) goto after_clamp;
@@ -388,7 +302,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
     AccelSteeringVec *vel;
 
     Graphu64_SubtractVectors(&offset, goal, &particle->position);
-    distance = Gu_Sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    distance = R_Sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
     if (distance <= 51.199997f) {
         particle->position = *goal;
         return;
@@ -396,7 +310,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
     Graphu64_NormalizeVec3(&offset.x);
     wanted = Graphu64_BuildDirectionQuaternion(&offset.x);
     current = Graphu64_BuildDirectionQuaternion(&particle->direction.x);
-    speed = Gu_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
+    speed = R_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
     if (distance < 1024.0f) {
         blend = distance - 204.79999f;
         if (blend < 0.0f) {
@@ -415,25 +329,15 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
     forward.z = 1.0f;
     Graphu64_TransformPoint(rotation, &forward, &particle->direction);
     Graphu64_ScaleVector(&particle->velocity, &particle->direction, speed);
-#if __SIZEOF_POINTER__ > 4
-    acceleration = Menu_ExpandFloatHighWord(GUEST_GET(GUEST_GET(particle->link, AccelSteeringLink *)->params, AccelSteeringParams *)->accel);
-#else
-#line 314
-    acceleration = Menu_ExpandFloatHighWord(particle->link->params->accel);
-#endif
+    acceleration = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->accel);
 #line 315
     vel = &particle->velocity;
     if (acceleration != 0.0f) {
         heading = particle->direction;
         makeImpulse(&heading, acceleration, &impulse);
         addImpulse(vel, &impulse);
-        newSpeed = Gu_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
-#if __SIZEOF_POINTER__ > 4
-        limit = Menu_ExpandFloatHighWord(GUEST_GET(GUEST_GET(particle->link, AccelSteeringLink *)->params, AccelSteeringParams *)->limit);
-#else
-#line 321
-        limit = Menu_ExpandFloatHighWord(particle->link->params->limit);
-#endif
+        newSpeed = R_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
+        limit = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->limit);
 #line 322
         if (acceleration > 0.0f) {
             if (!(limit < newSpeed)) goto skip;
@@ -447,13 +351,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
 /* 8027A0F4_2.CPP */
 /* Reports an actor to the active collision state g_currentActorInstance when that state is of kind 1: an actor whose owner is a kind 1 object flagged 0x300000 is reported with bit 8, 4 or 0x10 for each of three type groups its type belongs to, and otherwise an actor whose descriptor is of kind 1 or 4 is reported with bit 0x80, 0x40 or 0x100 for the same groups, each through Link_DispatchActorLinks. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentActorInstance;
-#else
-#line 418
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ActorEmitterSource *)
-#endif
+extern void *g_currentActorInstance;
 
 extern void Link_DispatchActorLinks(ActorEmitterSource *state, s32 bits, ActorParticleDispatchOwnerContactLinks *actor);
 
@@ -499,28 +397,13 @@ void Particle_UpdateTargetedAcceleration(AccelSteeringObj *particle) {
     AccelSteeringVec *velocity;
     f32 accel, length, limit;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(particle->target)!= 0 && particle->distance > 1.0f) {
-#else
-#line 380
-    if (particle->target != 0 && particle->distance > 1.0f) {
-#endif
+    if (((uintptr_t)(particle->target))!= 0 && particle->distance > 1.0f) {
 #line 381
-#if __SIZEOF_POINTER__ > 4
-        Particle_SteerToward(particle, &GUEST_GET(particle->target, AccelSteeringTarget *)->point);
-#else
-#line 381
-        Particle_SteerToward(particle, &particle->target->point);
-#endif
+        Particle_SteerToward(particle, &((AccelSteeringTarget *)(particle->target))->point);
 #line 382
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    accel = Menu_ExpandFloatHighWord(GUEST_GET(GUEST_GET(particle->link, AccelSteeringLink *)->params, AccelSteeringParams *)->accel);
-#else
-#line 384
-    accel = Menu_ExpandFloatHighWord(particle->link->params->accel);
-#endif
+    accel = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->accel);
 #line 385
     if (accel != 0.0f) {
         do {
@@ -529,13 +412,8 @@ void Particle_UpdateTargetedAcceleration(AccelSteeringObj *particle) {
             velocity = &particle->velocity;
             Graphu64_AddVec3(velocity, velocity, &delta);
         } while (0);
-        length = Gu_Sqrtf(particle->velocity.x * particle->velocity.x + particle->velocity.y * particle->velocity.y + particle->velocity.z * particle->velocity.z);
-#if __SIZEOF_POINTER__ > 4
-        limit = Menu_ExpandFloatHighWord(GUEST_GET(GUEST_GET(particle->link, AccelSteeringLink *)->params, AccelSteeringParams *)->limit);
-#else
-#line 393
-        limit = Menu_ExpandFloatHighWord(particle->link->params->limit);
-#endif
+        length = R_Sqrtf(particle->velocity.x * particle->velocity.x + particle->velocity.y * particle->velocity.y + particle->velocity.z * particle->velocity.z);
+        limit = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->limit);
 #line 394
         if (accel > 0.0f) {
             if (!(limit < length)) goto done;
@@ -662,12 +540,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   }
   goto block_common;
   block_46:
-#if __SIZEOF_POINTER__ > 4
-  nearbyActorCursor = GUEST_GET(g_transientPlayerList.actorList, void *);
-#else
-#line 519
-  nearbyActorCursor = g_transientPlayerList.actorList;
-#endif
+  nearbyActorCursor = ((void *)(g_transientPlayerList.actorList));
 #line 520
 
   if (nearbyActorCursor != ((void *) 0))
@@ -686,7 +559,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
       targetPosition.y += nearby_height;
       targetPosition.y += Gobjinst_GetActorHeight(nearbyActorCursor) * nearby_scale;
       Graphu64_SubtractVectors(&offsetToTarget, nearby_position, &particle->inst.pos);
-      neighborInfluence = Gu_Sqrtf(((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y)) + (offsetToTarget.z * offsetToTarget.z));
+      neighborInfluence = R_Sqrtf(((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y)) + (offsetToTarget.z * offsetToTarget.z));
       if (neighborInfluence < g_particleNeighborInfluenceThreshold)
       {
         neighborInfluence = g_particleNeighborInfluenceBase - (neighborInfluence * g_particleNeighborInfluenceScale);
@@ -695,23 +568,13 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
         offsetToTarget.z *= neighborInfluence * Graphu64_RandomBetween(nearby_scale, nearby_random_max);
         Graphu64_SubtractVectors(velocity, velocity, &offsetToTarget);
       }
-#if __SIZEOF_POINTER__ > 4
-      nearbyActorCursor = GUEST_GET(nearbyActor->next, void *);
-#else
-#line 546
-      nearbyActorCursor = nearbyActor->next;
-#endif
+      nearbyActorCursor = ((void *)(nearbyActor->next));
 #line 547
       nearbyActor = nearbyActorCursor;
     }
     while (nearbyActorCursor != ((void *) 0));
   }
-#if __SIZEOF_POINTER__ > 4
-  attractionTarget = GUEST_GET(particle->target, ParticleAttractionTargetView *);
-#else
-#line 551
-  attractionTarget = particle->target;
-#endif
+  attractionTarget = ((ParticleAttractionTargetView *)(particle->target));
 #line 552
   attractionTargetHeight = InstHdr_GetActorBaseOffset(attractionTarget);
   targetPosition = attractionTarget->pos;
@@ -727,12 +590,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 #if defined(VERSION_EU)
   Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi));
 #else
-#if __SIZEOF_POINTER__ > 4
-  Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) GUEST_GET((GUEST_GET(particle->desc, BallisticParamsHolder *))->parameters, BallisticParams *)->speedLimitHi));
-#else
-#line 566
-  Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi));
-#endif
+  Graphu64_ClampMotionLength(motionVector, Menu_ExpandFloatHighWord((s32) ((BallisticParams *)((((BallisticParamsHolder *)(particle->desc)))->parameters))->speedLimitHi));
 #line 567
 #endif
   return;
@@ -750,12 +608,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 #if defined(VERSION_EU)
   targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->motionSpeedHi);
 #else
-#if __SIZEOF_POINTER__ > 4
-  targetMotionSpeed = Menu_ExpandFloatHighWord((s32) GUEST_GET((GUEST_GET(particle->desc, BallisticParamsHolder *))->parameters, BallisticParams *)->motionSpeedHi);
-#else
-#line 583
-  targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->motionSpeedHi);
-#endif
+  targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)((((BallisticParamsHolder *)(particle->desc)))->parameters))->motionSpeedHi);
 #line 584
 #endif
   if (targetMotionSpeed != 0.0f)
@@ -768,16 +621,11 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     specialVelocityX = particle->inst.velocity.x;
     specialVelocityY = particle->inst.velocity.y;
     specialVelocityZ = particle->inst.velocity.z;
-    specialSpeed = Gu_Sqrtf(((specialVelocityX * specialVelocityX) + (specialVelocityY * specialVelocityY)) + (specialVelocityZ * specialVelocityZ));
+    specialSpeed = R_Sqrtf(((specialVelocityX * specialVelocityX) + (specialVelocityY * specialVelocityY)) + (specialVelocityZ * specialVelocityZ));
 #if defined(VERSION_EU)
     specialSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
 #else
-#if __SIZEOF_POINTER__ > 4
-    specialSpeedLimit = Menu_ExpandFloatHighWord((s32) GUEST_GET((GUEST_GET(particle->desc, BallisticParamsHolder *))->parameters, BallisticParams *)->speedLimitHi);
-#else
-#line 599
-    specialSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
-#endif
+    specialSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)((((BallisticParamsHolder *)(particle->desc)))->parameters))->speedLimitHi);
 #line 600
 #endif
     if (targetMotionSpeed > 0.0f)
@@ -801,27 +649,12 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   Particle_UpdateSineMotion(particle, 1.0f);
   return;
   block_common:
-#if __SIZEOF_POINTER__ > 4
-  targetValue = GUEST_GET(particle->target, ParticleAttractionTargetView *);
-#else
-#line 622
-  targetValue = particle->target;
-#endif
+  targetValue = ((ParticleAttractionTargetView *)(particle->target));
 #line 623
 
-#if __SIZEOF_POINTER__ > 4
-  particleDescriptor = GUEST_GET(particle->desc, void *);
-#else
-#line 624
-  particleDescriptor = particle->desc;
-#endif
+  particleDescriptor = ((void *)(particle->desc));
 #line 625
-#if __SIZEOF_POINTER__ > 4
-  if (((targetValue != ((void *) 0)) && (GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->flags & 0x40000)) && ((GUEST_GET(particle->desc, BallisticParamsHolder *))->steeringAngleLimit != 0))
-#else
-#line 625
-  if (((targetValue != ((void *) 0)) && (particle->desc->flags & 0x40000)) && (((BallisticParamsHolder *)particle->desc)->steeringAngleLimit != 0))
-#endif
+  if (((targetValue != ((void *) 0)) && (((struct Shared_ParticleDesc *)(particle->desc))->flags & 0x40000)) && ((((BallisticParamsHolder *)(particle->desc)))->steeringAngleLimit != 0))
 #line 626
   {
     targetBaseOffset = InstHdr_GetActorBaseOffset(targetValue);
@@ -838,14 +671,9 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     steeringVelocityX = particle->inst.velocity.x;
     steeringVelocityY = particle->inst.velocity.y;
     steeringVelocityZ = particle->inst.velocity.z;
-    steeringSpeed = Gu_Sqrtf(((steeringVelocityX * steeringVelocityX) + (steeringVelocityY * steeringVelocityY)) + (steeringVelocityZ * steeringVelocityZ));
+    steeringSpeed = R_Sqrtf(((steeringVelocityX * steeringVelocityX) + (steeringVelocityY * steeringVelocityY)) + (steeringVelocityZ * steeringVelocityZ));
     steeringAngle = Graphu64_ArcCos(((currentDirection.x * directionToTarget.x) + (currentDirection.y * directionToTarget.y)) + (currentDirection.z * directionToTarget.z));
-#if __SIZEOF_POINTER__ > 4
-    steeringAngleLimit = ((f32) (GUEST_GET(particle->desc, BallisticParamsHolder *))->steeringAngleLimit) * g_particleBallisticParameterScale;
-#else
-#line 643
-    steeringAngleLimit = ((f32) ((BallisticParamsHolder *)particle->desc)->steeringAngleLimit) * g_particleBallisticParameterScale;
-#endif
+    steeringAngleLimit = ((f32) (((BallisticParamsHolder *)(particle->desc)))->steeringAngleLimit) * g_particleBallisticParameterScale;
 #line 644
     steeringBlend = g_particleBallisticDefaultValue;
     if (steeringAngleLimit < steeringAngle)
@@ -866,12 +694,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 #if defined(VERSION_EU)
     ballisticMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->motionSpeedHi);
 #else
-#if __SIZEOF_POINTER__ > 4
-    ballisticMotionSpeed = Menu_ExpandFloatHighWord((s32) GUEST_GET((GUEST_GET(particle->desc, BallisticParamsHolder *))->parameters, BallisticParams *)->motionSpeedHi);
-#else
-#line 663
-    ballisticMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->motionSpeedHi);
-#endif
+    ballisticMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)((((BallisticParamsHolder *)(particle->desc)))->parameters))->motionSpeedHi);
 #line 664
 #endif
     if (ballisticMotionSpeed != 0.0f)
@@ -884,16 +707,11 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
       acceleratedVelocityX = particle->inst.velocity.x;
       acceleratedVelocityY = particle->inst.velocity.y;
       acceleratedVelocityZ = particle->inst.velocity.z;
-      acceleratedSpeed = Gu_Sqrtf(((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY)) + (acceleratedVelocityZ * acceleratedVelocityZ));
+      acceleratedSpeed = R_Sqrtf(((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY)) + (acceleratedVelocityZ * acceleratedVelocityZ));
 #if defined(VERSION_EU)
       acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
 #else
-#if __SIZEOF_POINTER__ > 4
-      acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) GUEST_GET((GUEST_GET(particle->desc, BallisticParamsHolder *))->parameters, BallisticParams *)->speedLimitHi);
-#else
-#line 679
-      acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
-#endif
+      acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParams *)((((BallisticParamsHolder *)(particle->desc)))->parameters))->speedLimitHi);
 #line 680
 #endif
       if (ballisticMotionSpeed > 0.0f)
@@ -924,76 +742,31 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 void Particle_DispatchOwnerContactLinks(ActorParticleDispatchOwnerContactLinks *actor) {
     ActorEmitterSource *owner;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_currentActorInstance, ActorEmitterSource *) == 0 || GUEST_GET(g_currentActorInstance, ActorEmitterSource *)->actorKind != 1) {
-#else
-#line 709
-    if (g_currentActorInstance == 0 || g_currentActorInstance->actorKind != 1) {
-#endif
+    if (((ActorEmitterSource *)(g_currentActorInstance)) == 0 || ((ActorEmitterSource *)(g_currentActorInstance))->actorKind != 1) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(actor->owner, ActorEmitterSource *);
-#else
-#line 712
-    owner = actor->owner;
-#endif
+    owner = ((ActorEmitterSource *)(actor->owner));
 #line 713
     if (owner != 0 && owner->actorKind == 1 && (owner->flags & 0x300000)) {
         if (is_group_a(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 8, actor);
-#else
-#line 715
-            Link_DispatchActorLinks(g_currentActorInstance, 8, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 8, actor);
         }
         if (is_group_b(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 4, actor);
-#else
-#line 718
-            Link_DispatchActorLinks(g_currentActorInstance, 4, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 4, actor);
         }
         if (is_group_c(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 16, actor);
-#else
-#line 721
-            Link_DispatchActorLinks(g_currentActorInstance, 16, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 16, actor);
         }
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET(actor->descriptor, struct MemoryUsageStats *)->value == 1 || GUEST_GET(actor->descriptor, struct MemoryUsageStats *)->value == 4) {
-#else
-#line 723
-    } else if (actor->descriptor->value == 1 || actor->descriptor->value == 4) {
-#endif
+    } else if (((struct MemoryUsageStats *)(actor->descriptor))->value == 1 || ((struct MemoryUsageStats *)(actor->descriptor))->value == 4) {
 #line 724
         if (is_group_a(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 128, actor);
-#else
-#line 725
-            Link_DispatchActorLinks(g_currentActorInstance, 128, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 128, actor);
         }
         if (is_group_b(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 64, actor);
-#else
-#line 728
-            Link_DispatchActorLinks(g_currentActorInstance, 64, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 64, actor);
         }
         if (is_group_c(actor)) {
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, ActorEmitterSource *), 0x100, actor);
-#else
-#line 731
-            Link_DispatchActorLinks(g_currentActorInstance, 0x100, actor);
-#endif
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 0x100, actor);
         }
     }
 }

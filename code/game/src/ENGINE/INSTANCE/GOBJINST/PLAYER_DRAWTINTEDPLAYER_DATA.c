@@ -34,12 +34,7 @@ static inline void Gobjinst_SpawnViewEffectForModel(FadedActorRenderView *actor,
     s32 *node;
 
     if (Geometry_GetViewEffect() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        node = GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
-#else
-#line 35
-        node = GetPackSection(*lookup->value, 2);
-#endif
+        node = GetPackSection(((void *)(*((void **)(lookup->value)))), 2);
 #line 36
         if ((*node != 0) &&
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -70,22 +65,12 @@ void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *actor, void *c
     s32 one;
 
     if (lookup->drawShadow != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GameObject_DrawActorShadow(actor, GUEST_WORD(s32, context), lookup);
-#else
-#line 65
-        GameObject_DrawActorShadow(actor, GUEST_WORD(int, context), lookup);
-#endif
+        GameObject_DrawActorShadow(actor, ((s32)(context)), lookup);
 #line 66
     }
     if (lookup->drawModel != 0) {
         one = 1;
-#if __SIZEOF_POINTER__ > 4
-        Geometry_DrawModelResource(GUEST_GET(lookup->value, void **), GUEST_GET(actor->animation, void *), one,
-#else
-#line 69
-        Geometry_DrawModelResource(lookup->value, actor->animation, one,
-#endif
+        Geometry_DrawModelResource(((void **)(lookup->value)), ((void *)(actor->animation)), one,
 #line 70
                       &actor->lighting[g_lightingBufferIndex],
                       0, actor->pass);
@@ -103,20 +88,10 @@ void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, PlayerControllerV
         GameObject_DrawActorShadow(actor, animationContext, params);
     }
     if (params->drawModel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Geometry_DrawActorModelParts(GUEST_GET(params->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1, &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-#else
-#line 86
-        Geometry_DrawActorModelParts(params->model, player, actor->animationMatrices, 1, &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-#endif
+        Geometry_DrawActorModelParts(((void **)(params->model)), player, ((void *)(actor->animationMatrices)), 1, &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
 #line 87
         if (Geometry_GetViewEffect() != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GetPackSection(GUEST_GET(*GUEST_GET(params->model, N64cGuestPtr *), void *), 2);
-#else
-#line 88
-            node = GetPackSection(*params->model, 2);
-#endif
+            node = GetPackSection(((void *)(*((void **)(params->model)))), 2);
 #line 89
             if ((*node != 0) &&
                 (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -136,7 +111,7 @@ void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, PlayerControllerV
 /* GOBJINST_7.CPP */
 /* Optionally runs GameObject_DrawActorShadow, then starts the actor's current block through Geometry_DrawBlendParts and, when the resulting animation node is flagged, spawns an effect at the actor raised by its height and scales it to the actor's size, always clearing g_menuModelFillEnabled at the end. Adapted from Gobjinst_DrawActorPartsWithViewEffects with Geometry_DrawActorModelParts changed to Geometry_DrawBlendParts and the height and scale constants taken from g_actorBlendedViewEffectTuning[1] and g_actorBlendedViewEffectScale. */
 
-extern void Geometry_DrawBlendParts(void **resource, s32 unused, s32 matrix, s32 segment, s32 lights, void *textures, s32 pass);
+extern void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 pass);
 
 
 
@@ -158,20 +133,10 @@ void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 
         GameObject_DrawActorShadow(actor, animationContext, params);
     }
     if (params->drawModel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Geometry_DrawBlendParts(GUEST_GET(params->value, void **), drawView, actor->poseMatrices, 1, GUEST_WORD(s32, &actor->blocks[g_lightingBufferIndex]), 0, actor->renderVariant);
-#else
-#line 129
-        Geometry_DrawBlendParts(params->value, drawView, actor->poseMatrices, 1, GUEST_WORD(int, &actor->blocks[g_lightingBufferIndex]), 0, actor->renderVariant);
-#endif
+        Geometry_DrawBlendParts(((void **)(params->value)), drawView, actor->poseMatrices, 1, &actor->blocks[g_lightingBufferIndex], 0, actor->renderVariant);
 #line 130
         if (Geometry_GetViewEffect() != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
-#else
-#line 131
-            node = GetPackSection(*params->value, 2);
-#endif
+            node = GetPackSection(((void *)(*((void **)(params->value)))), 2);
 #line 132
             if ((*node != 0) &&
                 (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {

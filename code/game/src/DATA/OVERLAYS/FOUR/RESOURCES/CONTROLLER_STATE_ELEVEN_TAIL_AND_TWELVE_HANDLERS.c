@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "DATA/ACTOR_STATE_CALLBACKS/ACTOR_STATE_CALLBACK_LABELS.H"
 
 #if defined(VERSION_US_REV1)
@@ -6,15 +7,9 @@ unsigned int g_controllerState11TrailerWords[5] = {
     0x00000000, 0x00000000, 0x3F800000, 0x00000005, 0x00000000,
 };
 
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_controllerState12HandlerWords, 4, 12)
-".long 0x0000000C,addrLow_Nav_InitNearbyUnrestrictedGoal,addrLow_Nav_SeekNearbyUnrestrictedGoal\n"
-N64C_ASM_DATA_END);
-#else
 #line 9
-unsigned int g_controllerState12HandlerWords[3] = {
-    0x0000000C, (unsigned int)addrLow_Nav_InitNearbyUnrestrictedGoal, (unsigned int)addrLow_Nav_SeekNearbyUnrestrictedGoal,
+uintptr_t g_controllerState12HandlerWords[3] = {
+    0x0000000C, (uintptr_t)Nav_InitNearbyUnrestrictedGoal, (uintptr_t)Nav_SeekNearbyUnrestrictedGoal,
 };
-#endif
 #line 12
 #endif

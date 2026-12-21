@@ -10,12 +10,7 @@
 
 void Nav_InitCarrierRoute(AiTarget *aiTarget) {
     AiController *controller;
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(GUEST_GET(aiTarget->player, Player *)->controller, AiController *);
-#else
-#line 12
-    controller = aiTarget->player->controller;
-#endif
+    controller = ((AiController *)(((Player *)(aiTarget->player))->controller));
 #line 13
     ((CloseAttackBrain *)controller)->state = 0;
     Scaled_ResetBehaviorState(controller);
@@ -40,30 +35,15 @@ void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
     AiController *controller;
     void *v0;
 
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(GUEST_GET(aiTarget->player, Player *)->controller, AiController *);
-#else
-#line 34
-    controller = aiTarget->player->controller;
-#endif
+    controller = ((AiController *)(((Player *)(aiTarget->player))->controller));
 #line 35
     v0 = Playerai_FindPlayerWithMarker(&g_playerViewRenderContext);
-#if __SIZEOF_POINTER__ > 4
-    if (v0 == 0 || v0 != GUEST_GET(controller->player, void *)) {
-#else
-#line 36
-    if (v0 == 0 || v0 != (void *)controller->player) {
-#endif
+    if (v0 == 0 || v0 != ((void *)(controller->player))) {
 #line 37
         Scaled_SetBehaviourState(controller, 2);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(GUEST_GET(aiTarget->player, Player *)->controller, AiController *);
-#else
-#line 40
-    controller = aiTarget->player->controller;
-#endif
+    controller = ((AiController *)(((Player *)(aiTarget->player))->controller));
 #line 41
     Nav_RunBehaviorHandler(controller);
     Scaled_DistanceToNode(controller, controller->mode);

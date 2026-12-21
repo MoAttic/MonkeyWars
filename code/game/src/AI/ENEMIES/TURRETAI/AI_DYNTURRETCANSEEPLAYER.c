@@ -55,13 +55,7 @@ extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 57
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, Player **)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern unsigned char g_particleCollisionProbeResult[];
 #define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, char[])
@@ -106,31 +100,16 @@ void Turret_SpecialEffects(void *actor, ActorEffectEventView *event) {
 
     struct NavigationTrack *track;
 
-#if __SIZEOF_POINTER__ > 4
-    eventOwner = GUEST_GET(event->actor, TurretAimOwnerView *);
-#else
-#line 101
-    eventOwner = event->actor;
-#endif
+    eventOwner = ((TurretAimOwnerView *)(event->actor));
 #line 102
-#if __SIZEOF_POINTER__ > 4
-    track = GUEST_GET(eventOwner->definition, void *);
-#else
-#line 102
-    track = (void *)eventOwner->definition;
-#endif
+    track = ((void *)(eventOwner->definition));
 #line 103
     turretInfo = &track->segment;
     if (event->eventIndex == turretInfo->m_GunNode) {
         PitchMatrix(actor, eventOwner->pitch);
     }
     if (event->eventIndex == turretInfo->m_RotNode) {
-#if __SIZEOF_POINTER__ > 4
-        headingOwner = GUEST_GET(event->actor, TurretAimOwnerView *);
-#else
-#line 108
-        headingOwner = event->actor;
-#endif
+        headingOwner = ((TurretAimOwnerView *)(event->actor));
 #line 109
         RollMatrix(actor,
                       headingOwner->targetHeading -
@@ -152,22 +131,12 @@ void Turret_DecreaseHealth(void *actor, Dest *state, CDamageInfo *damage) {
 }
 
 int AI_DynTurretOpposingPlayer(TurretPlayerRelation *self, int unused, TurretPlayerRelation *target) {
-#if __SIZEOF_POINTER__ > 4
-    TurretPlayerRelation *linked = GUEST_GET(self->linked, TurretPlayerRelation *);
-#else
-#line 129
-    TurretPlayerRelation *linked = self->linked;
-#endif
+    TurretPlayerRelation *linked = ((TurretPlayerRelation *)(self->linked));
 #line 130
     if (linked == target || target->active == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (g_gameSettings.counters.teams != 0) { if (GUEST_GET(linked->info, Record *)->team == GUEST_GET(target->info, Record *)->team) { return 0; } } return 1;
-#else
-#line 133
-    if (g_gameSettings.counters.teams != 0) { if (linked->info->team == target->info->team) { return 0; } } return 1;
-#endif
+    if (g_gameSettings.counters.teams != 0) { if (((Record *)(linked->info))->team == ((Record *)(target->info))->team) { return 0; } } return 1;
 #line 134
 }
 
@@ -187,12 +156,7 @@ s32 AI_DynTurretCanSeePlayer(Player *player, TurretTargetVisibilityView *rider, 
     to = other->pos;
     to.y += Gobjinst_GetActorHeight(other) * lift;
     blocked = CCollision_SweepPoint(player, from, to, g_particleCollisionProbeResult);
-#if __SIZEOF_POINTER__ > 4
-    if (blocked != 0 && GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_collisionCurrentActor, void *), Player *) != other) {
-#else
-#line 152
-    if (blocked != 0 && *g_collisionCurrentActor != other) {
-#endif
+    if (blocked != 0 && ((Player *)(*(void **)((void *)(g_collisionCurrentActor)))) != other) {
         return 0;
     }
     return 1;

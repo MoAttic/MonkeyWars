@@ -20,12 +20,7 @@ void CCinema_DrawMessages(void)
   s32 firstMessageIndex;
   s32 screenHeight;
   void *sequenceContext;
-#if __SIZEOF_POINTER__ > 4
-  if ((GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->messageCount) > 0)
-#else
-#line 23
-  if ((g_cinemaSequenceState->messageCount) > 0)
-#endif
+  if ((((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount) > 0)
   {
     s32 messageLineHeight;
     s32 messageCenterX;
@@ -51,12 +46,7 @@ void CCinema_DrawMessages(void)
     }
     firstMessageIndex = 0;
     OnScreen_SetTextScale(messageScaleX, messageScaleY);
-#if __SIZEOF_POINTER__ > 4
-    sequenceContext = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 49
-    sequenceContext = g_cinemaSequenceState;
-#endif
+    sequenceContext = ((Shared_MenuContext *)(g_cinemaSequenceState));
     g_tutorialStatusBars.shadowX = 1;
     g_tutorialStatusBars.shadowY = 1;
     messageIndex = firstMessageIndex;
@@ -75,12 +65,7 @@ void CCinema_DrawMessages(void)
         OnScreen_SetTextScale(screenScaleX * followingMessageScale, messageScaleY);
         messageIndex += 1;
       }
-#if __SIZEOF_POINTER__ > 4
-      while (messageIndex < ((Shared_MenuContext *)(sequenceContext = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)))->messageCount);
-#else
-#line 68
-      while (messageIndex < ((Shared_MenuContext *)(sequenceContext = g_cinemaSequenceState))->messageCount);
-#endif
+      while (messageIndex < ((Shared_MenuContext *)(sequenceContext = ((Shared_MenuContext *)(g_cinemaSequenceState))))->messageCount);
     }
   }
 }
@@ -89,34 +74,14 @@ s32 CCinema_RequestTrackWithCallbacks(s32 requestId, ContextCallback requestCont
     s32 result;
 
     result = Track_RequestTrackByKey(requestId);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0 == requestId) {
-#else
-#line 77
-    if (g_cinemaSequenceState->requestE0 == requestId) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->callbackE4, requestContextCallback);
-#else
-#line 78
-        g_cinemaSequenceState->callbackE4 = requestContextCallback;
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 == requestId) {
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE4) = (requestContextCallback));
 #line 79
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->callbackE8, completionCallback);
-#else
-#line 79
-        g_cinemaSequenceState->callbackE8 = completionCallback;
-#endif
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE8) = (completionCallback));
 #line 80
     } else {
         if (requestContextCallback != 0) {
-#if __SIZEOF_POINTER__ > 4
-            requestContextCallback(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *));
-#else
-#line 82
-            requestContextCallback(g_cinemaSequenceState);
-#endif
+            requestContextCallback(((Shared_MenuContext *)(g_cinemaSequenceState)));
         }
         if (completionCallback != 0) {
             completionCallback();

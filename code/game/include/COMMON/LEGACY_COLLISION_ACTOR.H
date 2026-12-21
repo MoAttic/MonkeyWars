@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LEGACY_COLLISION_ACTOR_H
 #define COMMON_LEGACY_COLLISION_ACTOR_H
@@ -11,24 +11,14 @@ struct Shared_CollisionActor {
     f32 x; /* +0x8: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 y; /* +0xC: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 z; /* +0x10: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr collision;
-#else
-#line 11
-    u16 * collision; /* +0x14: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *collision;
 #line 12
     u8 pad18[4]; /* +0x18: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     s32 room; /* +0x1C: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 velY; /* +0x20: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     s32 room2; /* +0x24: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u8 pad28[12]; /* +0x28: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr attached;
-#else
-#line 17
-    void * attached; /* +0x34: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *attached;
 #line 18
     u32 flags; /* +0x38: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u8 pad3C[4]; /* +0x3C: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
@@ -71,12 +61,7 @@ struct Shared_CollisionSurface {
 
 typedef struct Shared_CollisionMoveFrame Shared_CollisionMoveFrame;
 struct Shared_CollisionMoveFrame {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 59
-    void * actor; /* +0x0: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *actor;
 #line 60
     s32 motionContinuation; /* +0x4: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u8 pad_20[8]; /* +0x8: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
@@ -91,12 +76,7 @@ struct Shared_CollisionMoveFrame {
     s32 verticalResponseTicks; /* +0x34: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     s32 motionSettingsBit19; /* +0x38: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u32 motionFlags; /* +0x3C: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr motionSettings;
-#else
-#line 73
-    u32 * motionSettings; /* +0x40: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *motionSettings;
 #line 74
     f32 startX; /* +0x44: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 startY; /* +0x48: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
@@ -109,12 +89,7 @@ struct Shared_CollisionMoveFrame {
     f32 velY; /* +0x78: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     s32 room2; /* +0x7C: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u8 pad_98[44]; /* +0x80: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 85
-    u16 * surface; /* +0xAC: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *surface;
 #line 86
     s32 hitType; /* +0xB0: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     u8 pad_CC[4]; /* +0xB4: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
@@ -123,12 +98,7 @@ struct Shared_CollisionMoveFrame {
     f32 contactX; /* +0xF8: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     s32 contactBits; /* +0xFC: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 contactZ; /* +0x100: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr hitActor;
-#else
-#line 93
-    struct Shared_CollisionActor * hitActor; /* +0x104: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-#endif
+    void *hitActor;
 #line 94
     u8 pad_120[120]; /* +0x108: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
     f32 resultX; /* +0x180: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
@@ -170,11 +140,7 @@ typedef Shared_CollisionProbeState CollisionProbeState;
 extern unsigned char g_playerCollisionProbe[];
 #define g_playerCollisionProbe STORAGE_VIEW(g_playerCollisionProbe, CollisionProbeState)
 typedef Shared_CollisionSurface UnicolSurfaceRecord;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LEGACY_COLLISION_ACTOR_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LEGACY_COLLISION_ACTOR_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

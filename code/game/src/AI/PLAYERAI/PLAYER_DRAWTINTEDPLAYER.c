@@ -51,31 +51,16 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
     PlayerControllerView *player;
 
     if (actor != 0) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(actor->controller, PlayerControllerView *);
-#else
-#line 55
-        player = actor->controller;
-#endif
+        player = ((PlayerControllerView *)(actor->controller));
 #line 56
         if (player != 0) {
             R_CaptureMaterialRender(0xC4404B50, 0);
             Geometry_SetCombineMode(2);
-#if __SIZEOF_POINTER__ > 4
-            if (g_matchRoundCounters->countRule != 0 && GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled != 0) {
-#else
-#line 59
-            if (g_matchRoundCounters->countRule != 0 && player->controls->fragTagEnabled != 0) {
-#endif
+            if (g_matchRoundCounters->countRule != 0 && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled != 0) {
 #line 60
                 actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                actor->team = (u8)GUEST_GET(actor->definition, struct ActorDefinitionHeader *)->first;
-#else
-#line 62
-                actor->team = (u8)actor->definition->first;
-#endif
+                actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 63
             }
             if (player->tintMode == 0) {
@@ -89,12 +74,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
                 colour->w = ((255.0f - player->tintTime * 8.533334f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 8.533334f));
                 Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
                 colour->w = ((255.0f - colour->w * 2.0f) < 0.0f ? 0.0f : (255.0f - colour->w * 2.0f));
-#if __SIZEOF_POINTER__ > 4
-                Geometry_DrawOwnerFilteredPass(GUEST_GET(draw->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 75
-                Geometry_DrawOwnerFilteredPass(draw->model, player, actor->animationMatrices, 1,
-#endif
+                Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 76
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
             } else if (player->tintMode == 1) {
@@ -106,12 +86,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
                 colour->y = ((255.0f - player->tintTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 17.0f));
                 colour->z = 0.0f;
                 colour->w = ((128.0f - player->tintTime * 8.533334f) < 0.0f ? 0.0f : (128.0f - player->tintTime * 8.533334f));
-#if __SIZEOF_POINTER__ > 4
-                Geometry_DrawOwnerFilteredPass(GUEST_GET(draw->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 86
-                Geometry_DrawOwnerFilteredPass(draw->model, player, actor->animationMatrices, 1,
-#endif
+                Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 87
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
             } else if (player->tintMode == 3) {
@@ -124,11 +99,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
     }
 }
 
-#if __SIZEOF_POINTER__ > 4
 extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
-#else
-extern void Barrel_FillDamagePacket(void *packet, s32 damageSource, s32 damage, float radius, s32 damageFlags, s32 shield);
-#endif
 extern void Playerai_ApplyDamagePacket(void *attacker, void *damageState, void *packet);
 
 extern float g_frameElapsedTime;
@@ -167,12 +138,7 @@ void Playerai_UpdateDamageTimers(void *actor) {
                     frameDamage += scaledTotalDamage - damageProgressValue;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            damageSource = GUEST_GET(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource, void *);
-#else
-#line 136
-            damageSource = ((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource;
-#endif
+            damageSource = ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource));
 #line 137
             if (damageSource != 0 && *(u8 *)damageSource == 1 &&
                 (((DamageSourceFlagsView *)(damageSource))->flags & 0x300000) &&
@@ -180,23 +146,13 @@ void Playerai_UpdateDamageTimers(void *actor) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (((CPlayerDamageOverTime *)(damageEffect))->m_bIsInflator != 0) {
-#if __SIZEOF_POINTER__ > 4
-                Playerai_AddReactionReserve(actor, 0.0933333337f, GUEST_GET(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource, void *));
-#else
-#line 143
-                Playerai_AddReactionReserve(actor, 0.0933333337f, GUEST_WORD(int, ((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource));
-#endif
+                Playerai_AddReactionReserve(actor, 0.0933333337f, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)));
 #line 144
                 if ((f32)((PlayerDamageVisualState *)(actor))->health <= frameDamage) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            Barrel_FillDamagePacket((void *)&damage, GUEST_GET(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource, void *),
-#else
-#line 148
-            Barrel_FillDamagePacket((void *)&damage, (s32)((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource,
-#endif
+            Barrel_FillDamagePacket((void *)&damage, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)),
 #line 149
                           (s32)frameDamage, 25.599998f, 0x100080, 0);
             Playerai_ApplyDamagePacket(actor, &((PlayerDamageVisualState *)(actor))->damageState, (void *)&damage);
@@ -255,12 +211,7 @@ static inline s32 max_ammo(SharedPlayer *player, s32 type) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {
-#if __SIZEOF_POINTER__ > 4
-        max = GUEST_GET(player->views18.view18_4.character, struct Character *)->caps[type];
-#else
-#line 206
-        max = player->views18.view18_4.character->caps[type];
-#endif
+        max = ((struct Character *)(player->views18.view18_4.character))->caps[type];
 #line 207
     } else {
         max = g_baseAmmoCapacities[type];
@@ -286,12 +237,7 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
         XPlus_FormatDecimalInteger(amount, number);
         XPlus_CopyString(message, number);
         XPlus_AppendString(message, s_ammoPickupMessageSeparator);
-#if __SIZEOF_POINTER__ > 4
-        XPlus_AppendString(message, GUEST_PTR(Weapon_GetIndexedTableValue(type), char *));
-#else
-#line 231
-        XPlus_AppendString(message, GUEST_PTR(Weapon_GetIndexedTableValue(type), void *));
-#endif
+        XPlus_AppendString(message, ((char *)(Weapon_GetIndexedTableValue(type))));
 #line 232
         if (amount >= 2) {
             XPlus_AppendString(message, s_ammoPickupPluralSuffix);

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PARAMSRECAT8V3_H
 #define COMMON_PARAMSRECAT8V3_H
@@ -17,7 +17,7 @@ union ALSndpEvent {
     ALEvent msg;
     struct {
         s16 type;
-        GUEST_PTR_FIELD(void *) state; /* a guest word on 64 bit: the event is queued in guest memory */
+        void * state; /* a guest word on 64 bit: the event is queued in guest memory */
     } common;
 };
 
@@ -26,20 +26,10 @@ struct ALSndPlayer {
     ALPlayer_s node;
     ALEventQueue evtq;
     ALEvent nextEvent;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr drvr;
-#else
-#line 27
     void *drvr;
-#endif
 #line 28
     s32 target;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sndState;
-#else
-#line 29
     void *sndState;
-#endif
 #line 30
     s32 maxSounds;
     s32 frameTime;
@@ -77,11 +67,7 @@ typedef struct SoundPlayerWordParameterEvent SoundPlayerWordParameterEvent;
 
 
 extern const f32 g_soundPlayerMinimumPitch;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PARAMSRECAT8V3_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PARAMSRECAT8V3_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

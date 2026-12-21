@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PARTICLE_ATTACHMENT_AND_OWNER_VIEWS_H
 #define COMMON_PARTICLE_ATTACHMENT_AND_OWNER_VIEWS_H
@@ -17,20 +17,10 @@ struct ObjParticleInitializeAttachmentsAndSound {
     char pad28[0x34];
     u32 flags;
     char pad60[0xB8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr effectFlags;
-#else
-#line 18
-    s32 *effectFlags; /* 0x118 */
-#endif
+    void *effectFlags;
 #line 19
     char pad11C[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr effectResource;
-#else
-#line 20
-    void *effectResource; /* 0x12C */
-#endif
+    void *effectResource;
 #line 21
     s32 effectIndex; /* 0x130 */
     s32 effectCount; /* 0x134 */
@@ -55,12 +45,7 @@ struct ParticleObjectLinkView;
 struct ParticleObjectLinkView {
     s8 kind;
     unsigned char padding_1[23];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actorDefinition;
-#else
-#line 44
-    s32 *actorDefinition;
-#endif
+    void *actorDefinition;
 #line 45
     unsigned char padding_1C[64];
     s32 flags;
@@ -125,12 +110,7 @@ struct TrailNode;
 struct TrailState;
 struct TrailNode {
     char pad0[0x38];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 108
-    struct TrailState *state;
-#endif
+    void *state;
 #line 109
 };
 struct TrailActor;
@@ -143,20 +123,10 @@ struct TrailActor {
     char pad14[8];
     Triple position;
     char pad28[0x118 - 0x28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 120
-    struct TrailNode *node;
-#endif
+    void *node;
 #line 121
     char pad11C[0x12C - 0x11C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 122
     void *owner;
-#endif
 #line 123
     s32 property;
     s32 type;
@@ -170,12 +140,7 @@ extern float g_particleAveragePositionConstants[2];
 struct ParticleResourceHandleEntry;
 struct ParticleResourceHandleEntry {
     int state;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handle;
-#else
-#line 135
     void *handle;
-#endif
 #line 136
     char pad8[0xC];
 };
@@ -198,11 +163,7 @@ struct ParticleKindFlagsView;
 typedef struct ParticleKindFlagsView ParticleKindFlagsView;
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PARTICLE_ATTACHMENT_AND_OWNER_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PARTICLE_ATTACHMENT_AND_OWNER_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

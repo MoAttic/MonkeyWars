@@ -64,48 +64,23 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     Location *loc;
     boost = 0; /* the shared tracker-callback slot (unused, as in Barrel_FillAnchorTargetInfo) holds the boost flag */
     mode = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(actor->kind, s32 *) != 1) {
-#else
-#line 62
-    if (*actor->kind != 1) {
-#endif
+    if (*((s32 *)(actor->kind)) != 1) {
 #line 63
         mode = -1;
     }
     if (tracker->team == g_world.kind1Cursor) {
-#if __SIZEOF_POINTER__ > 4
-        if ((tracker->flags & 0x40000) && GUEST_GET_WORD(tracker->lockedTarget)== 0) {
-#else
-#line 66
-        if ((tracker->flags & 0x40000) && tracker->lockedTarget == 0) {
-#endif
+        if ((tracker->flags & 0x40000) && ((uintptr_t)(tracker->lockedTarget))== 0) {
 #line 67
-#if __SIZEOF_POINTER__ > 4
-            if (Cbarrel_UpdateTrackerAim(actor, tracker, GUEST_GET(tracker->target, BarrelAnchorActorView *)) == 0) {
-#else
-#line 67
-            if (Cbarrel_UpdateTrackerAim(actor, tracker, tracker->target) == 0) {
-#endif
+            if (Cbarrel_UpdateTrackerAim(actor, tracker, ((BarrelAnchorActorView *)(tracker->target))) == 0) {
 #line 68
                 tracker->flags &= ~0x40000;
             }
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(tracker->target, Cbarrel_SelectCombatTarget(actor, tracker, 0, 1));
-#else
-#line 71
-            tracker->target = Cbarrel_SelectCombatTarget(actor, tracker, 0, 1);
-#endif
+            ((tracker->target) = (Cbarrel_SelectCombatTarget(actor, tracker, 0, 1)));
 #line 72
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(tracker->target, BarrelAnchorActorView *);
-#else
-#line 74
-    target = tracker->target;
-#endif
+    target = ((BarrelAnchorActorView *)(tracker->target));
 #line 75
     kind = 6;
     if (tracker->active != 0) {
@@ -114,39 +89,19 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
             if (tracker->slot != 0) {
                 kind = 4;
             }
-#if __SIZEOF_POINTER__ > 4
-        } else if (target == GUEST_GET(tracker->self, BarrelAnchorActorView *)) {
-#else
-#line 82
-        } else if (target == tracker->self) {
-#endif
+        } else if (target == ((BarrelAnchorActorView *)(tracker->self))) {
 #line 83
             kind = 2;
-#if __SIZEOF_POINTER__ > 4
-        } else if (*GUEST_GET(target->kind, s32 *) == 5) {
-#else
-#line 84
-        } else if (*target->kind == 5) {
-#endif
+        } else if (*((s32 *)(target->kind)) == 5) {
 #line 85
             kind = 5;
         } else if (target->id == 1615) {
             kind = 7;
         } else if (g_world.visibilityEnabled != 0) {
             kind = 0;
-#if __SIZEOF_POINTER__ > 4
-        } else if (((target->flags100 & 0x300000) && GUEST_GET(GUEST_GET(target->controller, struct Controller *)->owner, BarrelAnchorActorView *)== actor &&
-#else
-#line 90
-        } else if (((target->flags100 & 0x300000) && target->controller->owner == actor &&
-#endif
+        } else if (((target->flags100 & 0x300000) && ((BarrelAnchorActorView *)(((struct Controller *)(target->controller))->owner))== actor &&
 #line 91
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(target->controller, struct Controller *)->state == 2) ||
-#else
-#line 91
-                    target->controller->state == 2) ||
-#endif
+                    ((struct Controller *)(target->controller))->state == 2) ||
 #line 92
                    ((actor->flags2E0 & 2) && actor->id != 202)) {
             kind = 1;
@@ -156,12 +111,7 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     }
     if (target != 0) {
         if (kind == 7) {
-#if __SIZEOF_POINTER__ > 4
-            Weapons_PlaceGoalBeside(actor, target, GUEST_GET(tracker->anchor, BarrelAnchorActorView *), &pos, &room);
-#else
-#line 100
-            Weapons_PlaceGoalBeside(actor, target, tracker->anchor, &pos, &room);
-#endif
+            Weapons_PlaceGoalBeside(actor, target, ((BarrelAnchorActorView *)(tracker->anchor)), &pos, &room);
 #line 101
         } else {
             pos = target->pos;
@@ -213,17 +163,17 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     if (gap > 0.0f) {
         Graphu64_SubtractVectors(&away, &actor->pos, &pos);
         angle = Graphu64_GetHorizontalAngle(&away);
-        pos.x -= gap * Gu_Sinf(angle);
-        pos.z -= gap * Math_Cosf(angle);
+        pos.x -= gap * R_Sinf(angle);
+        pos.z -= gap * R_Cosf(angle);
     }
     if (mode == 2) {
         pos.y = RW_MIN_LT(pos.y, InstHdr_GetModelRecordValue20(actor));
     }
     if (boost) {
         reach = InstHdr_GetActorReach(actor);
-        probe.x = actor->pos.x + reach * Gu_Sinf(tracker->angle);
+        probe.x = actor->pos.x + reach * R_Sinf(tracker->angle);
         probe.y = tracker->height;
-        probe.z = actor->pos.z + reach * Math_Cosf(tracker->angle);
+        probe.z = actor->pos.z + reach * R_Cosf(tracker->angle);
         range = Barrel_FindClearAimAngle(actor, probe, target, k_barrelClearAimSearchRange);
         pos.y = tracker->height;
     } else {
@@ -231,20 +181,15 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     }
     Graphu64_SubtractVectors(&delta, &pos, &actor->pos);
     out->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(out->target, target);
-#else
-#line 169
-    out->target = target;
-#endif
+    ((out->target) = (target));
 #line 170
     out->m_DeltaAngle = range;
     out->m_vTargetPos = pos;
     out->m_vDeltaTargetPos = delta;
-    out->m_DistFrom = Gu_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    out->m_DistFrom = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
     delta.y = 0.0f;
     pos.y = 0.0f;
     out->m_vXZTargetPos = pos;
     out->m_vXZDeltaTargetPos = delta;
-    out->m_XZDistFrom = Gu_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    out->m_XZDistFrom = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
 }

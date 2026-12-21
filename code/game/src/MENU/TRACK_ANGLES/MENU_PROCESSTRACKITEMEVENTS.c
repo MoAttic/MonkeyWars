@@ -19,13 +19,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_cinemaSequenceState;
-#else
-#line 21
-extern GUEST_PTR_FIELD(void *) g_cinemaSequenceState;
-#define g_cinemaSequenceState STORAGE_VIEW(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)
-#endif
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 
 extern s32 Cinema_IsSequenceActive(void);
 extern void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *obj);
@@ -33,6 +27,7 @@ extern void Link_ActivateTrigger(TriggerStateBitDescriptor *item);
 extern void Scene_SetTriggerStateBit(Shared_World *world, TriggerStateBitDescriptor *item, s32 mode);
 
 void Menu_ProcessTrackItemEvents(void) {
+    Shared_MenuContext *context = g_cinemaSequenceState;
     f32 time;
     s32 late;
     s32 *track;
@@ -43,42 +38,22 @@ void Menu_ProcessTrackItemEvents(void) {
     s32 i;
     s32 hit;
 
-#if __SIZEOF_POINTER__ > 4
-    time = GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->time;
-#else
-#line 39
-    time = g_cinemaSequenceState->time;
-#endif
+    time = context->time;
     late = 0;
     if (Cinema_IsSequenceActive() == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->active == 0) {
-#else
-#line 44
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (context->sequenceAdvanceRequested == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    track = GetPackSection(GUEST_PTR(GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->resource, void *), 2);
-#else
-#line 47
-    track = GetPackSection(GUEST_PTR(g_cinemaSequenceState->resource, void *), 2);
-#endif
+    track = GetPackSection(((void *)(context->resource)), 2);
 #line 48
     n = track[1];
     entry = (TrackTimedItemEvent *)(track + 2);
     if (n == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->endTime <= time) {
-#else
-#line 53
-    if (g_cinemaSequenceState->endTime <= time) {
-#endif
+    if (context->end <= time) {
         late = 1;
     }
     for (i = 0; i < n; i++) {
@@ -90,20 +65,10 @@ void Menu_ProcessTrackItemEvents(void) {
             continue;
         }
         if (entry[i].side == 0) {
-#if __SIZEOF_POINTER__ > 4
-            item = &(GUEST_GET(tables->recordArray, TriggerStateBitDescriptor *))[entry[i].index];
-#else
-#line 65
-            item = &((TriggerStateBitDescriptor *)tables->recordArray)[entry[i].index];
-#endif
+            item = &(((TriggerStateBitDescriptor *)(tables->recordArray)))[entry[i].index];
 #line 66
         } else {
-#if __SIZEOF_POINTER__ > 4
-            item = &(GUEST_GET(tables->alternateRecordArray, TriggerStateBitDescriptor *))[entry[i].index];
-#else
-#line 67
-            item = &((TriggerStateBitDescriptor *)tables->alternateRecordArray)[entry[i].index];
-#endif
+            item = &(((TriggerStateBitDescriptor *)(tables->alternateRecordArray)))[entry[i].index];
 #line 68
         }
         hit = 0;
@@ -129,12 +94,7 @@ void Menu_ProcessTrackItemEvents(void) {
         }
         if (hit) {
             Track_RequestTrackByIds(0, item);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->pending = 0;
-#else
-#line 92
-            g_cinemaSequenceState->pending = 0;
-#endif
+            context->pendingTrackId = 0;
         } else {
             Link_ActivateTrigger(item);
         }

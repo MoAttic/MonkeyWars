@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJRECAT4V6_H
 #define COMMON_OBJRECAT4V6_H
@@ -28,7 +28,8 @@ struct AudioVoiceRecordView {
     char pad3C[4];
     s32 f40;
     CVector3 position; /* +0x44, Channel_InitializeVoiceMix */
-    u8 reserved50[8];
+    void *tracked;
+    u8 reserved54[4];
     s32 f58;
     s32 f5C;
     u8 reserved60[0x14];
@@ -39,12 +40,7 @@ struct AudioVoiceRecordView {
     s32 fA4;
     s32 soundId; /* +0xA8 */
     s32 fAC;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 40
-    struct GameAudioContext *owner; /* probe 20261019T012703451174Z */
-#endif
+    void *owner;
 #line 41
     s32 fB4;
     f32 fB8;
@@ -116,12 +112,7 @@ struct AudioVoiceStopKeySlotView {
     char pad2[0x54];
     s32 value;
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 111
-    struct AudioSoundPlayerOwnerView *owner;
-#endif
+    void *owner;
 #line 112
     char pad3[0x18];
 };
@@ -135,12 +126,7 @@ struct AudioVoiceSoundSlotView {
     char pad0[0xA8];
     s32 flags;
     char padaC[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 124
-    char *owner;
-#endif
+    void *owner;
 #line 125
     char end[20];
 };
@@ -192,12 +178,7 @@ struct AudioVoiceSecondarySlotView {
     char pad2[0x54];
     s32 other;
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 175
-    AudioSoundPlayerOwnerView *owner;
-#endif
+    void *owner;
 #line 176
     s32 value;
     char pad3[0x14];
@@ -210,19 +191,9 @@ typedef struct Slots Slots;
 
 /* A voice waiting in the context queue; the queue head is a sentinel node inside the context. */
 typedef struct VoiceQueueNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 187
-    struct VoiceQueueNode *prev;
-#endif
+    void *prev;
 #line 188
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 188
-    struct VoiceQueueNode *next;
-#endif
+    void *next;
 #line 189
     char pad8[0x38];
     s16 priority;
@@ -265,12 +236,7 @@ struct AudioVoiceControlSlotView {
     s32 mask;
     s32 value;
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 230
-    AudioSoundPlayerOwnerView *owner;
-#endif
+    void *owner;
 #line 231
     s32 releaseMarkerB;
     char padB8[0x14];
@@ -284,12 +250,7 @@ typedef struct AudioVoiceControlSlotView AudioVoiceControlSlotView;
 
 struct AudioVoiceFlagsPoolView;
 struct AudioVoiceFlagsPoolView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 243
-    AudioSelectedHandleView *header;
-#endif
+    void *header;
 #line 244
     AudioVoiceControlSlotView slots[17];
 };
@@ -353,11 +314,7 @@ typedef struct Emitter Emitter;
 struct VoiceKeyPairTable;
 typedef struct VoiceKeyPairTable VoiceKeyPairTable;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT4V6_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT4V6_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

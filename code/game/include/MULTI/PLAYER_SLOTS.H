@@ -21,11 +21,7 @@ typedef struct PlayerSlotTable {
 } PlayerSlotTable;
 
 extern PlayerSlotTable *g_playerSlotTable;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MULTI_PLAYER_SLOTS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MULTI_PLAYER_SLOTS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

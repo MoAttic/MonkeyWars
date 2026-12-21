@@ -24,14 +24,8 @@
 extern void * Rumble_AllocatePoolNode(void *, void *, CVector3, f32, f32, void *);
 #line 25
 
-#if __SIZEOF_POINTER__ > 4
 extern void R_RenderSubmitTransitionOverlay(u8 r, u8 g, u8 b, u8 a,
                                                          s32 ref_width, s32 ref_height);
-#else
-#line 26
-extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
-                          s32 right, s32 bottom);
-#endif
 #line 28
 
 void Scene_SetTypeThreeActorStateBits(void *world) {
@@ -51,19 +45,9 @@ void Scene_SetTypeThreeActorStateBits(void *world) {
         offset = 0;
         do {
             object = world;
-#if __SIZEOF_POINTER__ > 4
-            entry = (void *)(GUEST_GET(object->actors, char *) + offset);
-#else
-#line 46
-            entry = (void *)((char *)object->actors + offset);
-#endif
+            entry = (void *)(((char *)(object->actors)) + offset);
 #line 47
-#if __SIZEOF_POINTER__ > 4
-            field = (GUEST_GET(entry->definition, struct Def *))->type;
-#else
-#line 47
-            field = ((struct Def *)entry->definition)->type;
-#endif
+            field = (((struct Def *)(entry->definition)))->type;
 #line 48
             if (field != three) {
                 i += 1;
@@ -93,19 +77,9 @@ void Scene_ClearTypeThreeActorStateBits(void *world) {
         offset = 0;
         do {
             object = world;
-#if __SIZEOF_POINTER__ > 4
-            entry = (void *)(GUEST_GET(object->actors, char *) + offset);
-#else
-#line 76
-            entry = (void *)((char *)object->actors + offset);
-#endif
+            entry = (void *)(((char *)(object->actors)) + offset);
 #line 77
-#if __SIZEOF_POINTER__ > 4
-            field = (GUEST_GET(entry->definition, struct Def *))->type;
-#else
-#line 77
-            field = ((struct Def *)entry->definition)->type;
-#endif
+            field = (((struct Def *)(entry->definition)))->type;
 #line 78
             if (field != three) {
                 i += 1;
@@ -120,12 +94,7 @@ void Scene_ClearTypeThreeActorStateBits(void *world) {
 
 /** Return an indexed record from the world's strided table. */
 void *Scene_GetEffectCurveRecord(Shared_World *world, s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    StridedTable *table = GUEST_GET(world->stridedRecords, StridedTable *);
-#else
-#line 91
-    StridedTable *table = world->stridedRecords;
-#endif
+    StridedTable *table = ((StridedTable *)(world->stridedRecords));
 #line 92
     void *base = table;
     char *bytes = base;
@@ -138,48 +107,24 @@ void CScene_StartEventClips(ObjectCSceneStartEventClips *scene,void *resource,s3
 #line 99
  s32 groupFirstIndex,groupLastIndex; void *data; s32 count; StridedTable *clipRecords; s32 i; StridedTable *clipGroups;
  f32 firstValue,secondValue;
-#if __SIZEOF_POINTER__ > 4
- clipGroups=GUEST_GET(scene->clipGroupKeys, StridedTable *);
-#else
-#line 101
- clipGroups=scene->clipGroupKeys;
-#endif
+ clipGroups=((StridedTable *)(scene->clipGroupKeys));
 #line 102
  firstValue=scaleFirst;secondValue=scaleSecond;
 #line 103
  data=clipGroups->data;count=clipGroups->count;
  if(Defs_FindSortedGroupRange(data,count,group,&groupFirstIndex,&groupLastIndex)) {
   for(i=groupFirstIndex;i<=groupLastIndex;i++) {
-#if __SIZEOF_POINTER__ > 4
-   clipRecords=GUEST_GET(scene->clipDefinitions, StridedTable *);
-#else
-#line 106
-   clipRecords=scene->clipDefinitions;
-#endif
+   clipRecords=((StridedTable *)(scene->clipDefinitions));
 #line 107
-   Rumble_AllocatePoolNode(GUEST_PTR(resource, void *),(char *)clipRecords+(i*clipRecords->stride+8),pos,firstValue,secondValue,0);
+   Rumble_AllocatePoolNode(((void *)(resource)),(char *)clipRecords+(i*clipRecords->stride+8),pos,firstValue,secondValue,0);
   }
  }
 }
 
 void *Scene_GetActorDefinition(void *world, s32 index) {
-    void *result;
-
-    if (index == -1) {
-        goto ret_null;
-    }
-#if __SIZEOF_POINTER__ > 4
-    result = GetPackSection(GUEST_GET(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, void *), index);
-#else
-#line 118
-    result = GetPackSection(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, index);
-#endif
-#line 119
-    goto end;
-ret_null:
-    result = 0;
-end:
-    return result;
+    Shared_World *scene = world;
+    if (index == -1) return 0;
+    return GetPackSection(scene->actorDefinitions, index);
 }
 
 void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind) {
@@ -188,21 +133,11 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
     s32 i;
     ActorDefinitionHeader *entry;
 
-#if __SIZEOF_POINTER__ > 4
-    descriptor = GUEST_GET(world->actorDefinitions, s32 *);
-#else
-#line 132
-    descriptor = world->actorDefinitions;
-#endif
+    descriptor = ((s32 *)(world->actorDefinitions));
 #line 133
     count = *descriptor;
     for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        entry = GetPackSection(GUEST_GET(world->actorDefinitions, void *), i);
-#else
-#line 135
-        entry = GetPackSection(world->actorDefinitions, i);
-#endif
+        entry = GetPackSection(((void *)(world->actorDefinitions)), i);
 #line 136
         if (selection != -1 && entry->kind != selection) {
             continue;
@@ -222,12 +157,7 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
 s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s32 key2, SceneActorMatchRecord **out, s32 max) {
     s32 i = container->actorCursor;
     s32 end = container->actorCount;
-#if __SIZEOF_POINTER__ > 4
-    SceneActorMatchRecord *base = GUEST_GET(container->actors, SceneActorMatchRecord *);
-#else
-#line 154
-    SceneActorMatchRecord *base = container->actors;
-#endif
+    SceneActorMatchRecord *base = ((SceneActorMatchRecord *)(container->actors));
 #line 155
     s32 count = 0;
     SceneActorMatchRecord *rec;
@@ -237,19 +167,9 @@ s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s
         if (count >= max) {
             return count;
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((key0 == -1 || rec->modelId == key0) && (key1 == -1 || GUEST_GET(rec->kindDescriptor, struct SceneActorMatchDescriptor *)->kindId == key1)
-#else
-#line 163
-        if ((key0 == -1 || rec->modelId == key0) && (key1 == -1 || rec->kindDescriptor->kindId == key1)
-#endif
+        if ((key0 == -1 || rec->modelId == key0) && (key1 == -1 || ((struct SceneActorMatchDescriptor *)(rec->kindDescriptor))->kindId == key1)
 #line 164
-#if __SIZEOF_POINTER__ > 4
-            && (key2 == -1 || GUEST_GET(rec->kindDescriptor, struct SceneActorMatchDescriptor *)->teamId == key2)) {
-#else
-#line 164
-            && (key2 == -1 || rec->kindDescriptor->teamId == key2)) {
-#endif
+            && (key2 == -1 || ((struct SceneActorMatchDescriptor *)(rec->kindDescriptor))->teamId == key2)) {
 #line 165
             *out++ = rec;
             count++;
@@ -288,15 +208,9 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
                 converted = (s32)R_F32ToU32(alpha);
             }
             color[3] = converted;
-#if __SIZEOF_POINTER__ > 4
             R_RenderSubmitTransitionOverlay((u8)color[0], (u8)color[1], (u8)color[2],
                                                          (u8)color[3], g_hudReferenceViewportWidth,
                                                          g_hudReferenceViewportHeight);
-#else
-#line 204
-            DrawColorRectangle(&g_gameSession, color, 0, 0, g_hudReferenceViewportWidth,
-                          g_hudReferenceViewportHeight);
-#endif
 #line 206
         }
     }
@@ -304,11 +218,6 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
 
 /* SCENE_13.CPP */
 char *Scene_GetPlatformRoute(void *world, s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection(GetPackSection((GUEST_GET(((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable, void *)), index), 0);
-#else
-#line 212
-    return GetPackSection(GetPackSection((((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable), index), 0);
-#endif
+    return GetPackSection(GetPackSection((((void *)(((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable))), index), 0);
 #line 213
 }

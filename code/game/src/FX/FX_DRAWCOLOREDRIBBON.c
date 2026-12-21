@@ -31,67 +31,27 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
     RibbonClockNode *clock, *next;
     Vtx *vertices;
     u32 count;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(morph->blends, GUEST_GET(actor->track, struct CROMSwoosh_t *)->blends);
-#else
-#line 28
-    morph->blends = actor->track->blends;
-#endif
+    ((morph->blends) = (((struct CROMSwoosh_t *)(actor->track))->blends));
 #line 29
-#if __SIZEOF_POINTER__ > 4
-    morph->count = GUEST_GET(actor->track, struct CROMSwoosh_t *)->count;
-#else
-#line 29
-    morph->count = actor->track->count;
-#endif
+    morph->count = ((struct CROMSwoosh_t *)(actor->track))->count;
 #line 30
     if (actor->flags & 2) { morph->first = actor->first; morph->second = actor->second; }
     else { morph->first = actor->first; morph->second = actor->first; }
-#if __SIZEOF_POINTER__ > 4
-    morph->scaleS = GUEST_GET(actor->track, struct CROMSwoosh_t *)->scaleS * g_coloredRibbonTextureCoordinateScale;
-#else
-#line 32
-    morph->scaleS = actor->track->scaleS * g_coloredRibbonTextureCoordinateScale;
-#endif
+    morph->scaleS = ((struct CROMSwoosh_t *)(actor->track))->scaleS * g_coloredRibbonTextureCoordinateScale;
 #line 33
-#if __SIZEOF_POINTER__ > 4
-    morph->scaleT = GUEST_GET(actor->track, struct CROMSwoosh_t *)->scaleT * g_coloredRibbonTextureCoordinateScale;
-#else
-#line 33
-    morph->scaleT = actor->track->scaleT * g_coloredRibbonTextureCoordinateScale;
-#endif
+    morph->scaleT = ((struct CROMSwoosh_t *)(actor->track))->scaleT * g_coloredRibbonTextureCoordinateScale;
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    clock = GUEST_GET(actor->clock, RibbonClockNode *);
-#else
-#line 34
-    clock = actor->clock;
-#endif
+    clock = ((RibbonClockNode *)(actor->clock));
 #line 35
-#if __SIZEOF_POINTER__ > 4
-    next = GUEST_GET(clock->next, RibbonClockNode *);
-#else
-#line 35
-    next = clock->next;
-#endif
+    next = ((RibbonClockNode *)(clock->next));
 #line 36
-#if __SIZEOF_POINTER__ > 4
-    count = GUEST_GET(actor->track, struct CROMSwoosh_t *)->count;
-#else
-#line 36
-    count = actor->track->count;
-#endif
+    count = ((struct CROMSwoosh_t *)(actor->track))->count;
 #line 37
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&clock->matrix[g_lightingBufferIndex],
                                     &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
     while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time) {
-#if __SIZEOF_POINTER__ > 4
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
-#else
-#line 40
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), void *);
-#endif
+        vertices = ((Vtx *)(Fx_AllocateRibbonVertices(pool, count)));
 #line 41
         if (vertices == 0) break;
         Linked_BuildColoredRibbonVertices(actor, clock, vertices, &storage);
@@ -99,26 +59,16 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                         (uintptr_t)&next->matrix[g_lightingBufferIndex],
                                         &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
-#else
-#line 45
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), void *);
-#endif
+        vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
 #line 46
         if (vertices == 0) return;
         Linked_BuildColoredRibbonVertices(actor, next, vertices, &storage);
-        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+        SubmitEffect(((const void *)(g_displayListCursor)),
                      R_CaptureRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
                                      &next->matrix[g_lightingBufferIndex], count,
-                                     GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed));
+                                     ((struct CROMSwoosh_t *)(actor->track))->closed));
         clock = next;
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(clock->next, RibbonClockNode *);
-#else
-#line 64
-        next = clock->next;
-#endif
+        next = ((RibbonClockNode *)(clock->next));
 #line 65
 
     }
@@ -192,52 +142,27 @@ void Fx_DetachParticleSwooshes(Root752C *effectWorld, Entity1DC *detachedEntity)
     ChildB4 *segment;
     Node44 *ribbon;
     struct MenuPlayerScissorRect *unusedPointer2;
-#if __SIZEOF_POINTER__ > 4
-    ribbon = GUEST_GET(effectWorld->activeRibbons, Node44 *);
-#else
-#line 141
-    ribbon = effectWorld->activeRibbons;
-#endif
+    ribbon = ((Node44 *)(effectWorld->activeRibbons));
 #line 142
     if (ribbon != 0) {
         do {
             effectFlags = ribbon->flags;
             if (effectFlags & 8) {
-#if __SIZEOF_POINTER__ > 4
-                segment = GUEST_GET(ribbon->segments, ChildB4 *);
-#else
-#line 146
-                segment = ribbon->segments;
-#endif
+                segment = ((ChildB4 *)(ribbon->segments));
 #line 147
                 if (segment != 0) {
 loop_4:
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(segment->attachedEntity, Entity1DC *)== detachedEntity) {
-#else
-#line 149
-                    if (segment->attachedEntity == detachedEntity) {
-#endif
+                    if (((Entity1DC *)(segment->attachedEntity))== detachedEntity) {
 #line 150
                         if (detachedEntity != 0) {
                             if (detachedEntity == (void *)-1) {
                                 ((struct RibbonFrameBufferView *) (((char *) segment) + (g_lightingBufferIndex << 6)))->matrix=((struct RibbonFrameBufferView *) (((char *) segment) + ((g_lightingBufferIndex ^ 1) << 6)))->matrix;
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_SET_WORD(segment->attachedEntity, 0);
-#else
-#line 153
-                                segment->attachedEntity = 0;
-#endif
+                                ((segment->attachedEntity) = (void *)(0));
 #line 154
                             } else {
                                 Graphu64_ConvertMatrixToFloat(&localMatrix, &((struct EffectActor *)detachedEntity)->u60.matrices[g_lightingBufferIndex]);
                                 scale = g_detachedRibbonActorScale;
-#if __SIZEOF_POINTER__ > 4
-                                if (GUEST_GET(detachedEntity->renderDefinition, LinkedWorldFlagsView *)->flags != 0) {
-#else
-#line 157
-                                if (detachedEntity->renderDefinition->flags != 0) {
-#endif
+                                if (((LinkedWorldFlagsView *)(detachedEntity->renderDefinition))->flags != 0) {
 #line 158
                                     scale = g_detachedRibbonSpecialActorScale;
                                 }
@@ -250,61 +175,30 @@ loop_4:
                                     Graphu64_ConvertMatrixToFixed(&localMatrix, &segment->mat[g_lightingBufferIndex]);
                                 }
                             }
-#if __SIZEOF_POINTER__ > 4
-                            segment->remainingLifetime = (f32) GUEST_GET(ribbon->definition, DefC *)->segmentLifetime;
-#else
-#line 169
-                            segment->remainingLifetime = (f32) ribbon->definition->segmentLifetime;
-#endif
+                            segment->remainingLifetime = (f32) ((DefC *)(ribbon->definition))->segmentLifetime;
 #line 170
                         }
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(segment->attachedEntity, (unsigned int)-1);
-#else
-#line 171
-                        segment->attachedEntity = (Entity1DC *)-1;
-#endif
+                        ((segment->attachedEntity) = (void *)((unsigned int)-1));
 #line 172
                     }
-#if __SIZEOF_POINTER__ > 4
-                    segment = GUEST_GET(segment->next, ChildB4 *);
-#else
-#line 173
-                    segment = segment->next;
-#endif
+                    segment = ((ChildB4 *)(segment->next));
 #line 174
                     if (segment != 0) {
                         goto loop_4;
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-            } else if (GUEST_GET(ribbon->attachedEntity, Entity1DC *)== detachedEntity) {
-#else
-#line 178
-            } else if (ribbon->attachedEntity == detachedEntity) {
-#endif
+            } else if (((Entity1DC *)(ribbon->attachedEntity))== detachedEntity) {
 #line 179
                 if (effectFlags & 2) {
                     unsigned int offset = g_lightingBufferIndex << 6;
-#if __SIZEOF_POINTER__ > 4
-                    char *matrix = GUEST_PTR(offset, char *);
-                    matrix += GUEST_WORD(unsigned int, detachedEntity);
-#else
-#line 181
-                    char *matrix = (char *)offset;
-                    matrix += (unsigned int)detachedEntity;
-#endif
+                    char *matrix = ((char *)(offset));
+                    matrix += ((unsigned int)(detachedEntity));
 #line 183
                     matrix += ((ptrdiff_t)offsetof(struct EffectActor, u60));
                     if (ribbon->lifetime > 0.0f) {
                     Graphu64_ConvertMatrixToFloat(&localMatrix, matrix);
                     entityScale = g_detachedRibbonEntityScale;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(detachedEntity->renderDefinition, LinkedWorldFlagsView *)->flags != 0) {
-#else
-#line 187
-                    if (detachedEntity->renderDefinition->flags != 0) {
-#endif
+                    if (((LinkedWorldFlagsView *)(detachedEntity->renderDefinition))->flags != 0) {
 #line 188
                         entityScale = g_detachedRibbonSpecialEntityScale;
                     }
@@ -313,12 +207,7 @@ loop_4:
                     Linked_AppendRibbonSegment(&g_actorParticleScene, ribbon, &localMatrix);
                 }
                 }
-#if __SIZEOF_POINTER__ > 4
-                attachedEntity = GUEST_GET(ribbon->attachedEntity, Entity1DC *);
-#else
-#line 195
-                attachedEntity = ribbon->attachedEntity;
-#endif
+                attachedEntity = ((Entity1DC *)(ribbon->attachedEntity));
 #line 196
                 if (attachedEntity != 0) {
                     if (ribbon->flags & 1) {
@@ -328,12 +217,7 @@ loop_4:
                         }
                     }
                     if (ribbon->flags & 2) {
-#if __SIZEOF_POINTER__ > 4
-                        ribbonEntity = GUEST_GET(ribbon->attachedEntity, Entity1DC *);
-#else
-#line 204
-                        ribbonEntity = ribbon->attachedEntity;
-#endif
+                        ribbonEntity = ((Entity1DC *)(ribbon->attachedEntity));
 #line 205
                         ribbonReferences = ribbonEntity->ribbonReferenceCount;
                         if (ribbonReferences != 0) {
@@ -341,30 +225,15 @@ loop_4:
                         }
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(ribbon->attachedEntity, 0);
-#else
-#line 211
-                ribbon->attachedEntity = 0;
-#endif
+                ((ribbon->attachedEntity) = (void *)(0));
 #line 212
-#if __SIZEOF_POINTER__ > 4
-                minimumLifetime = GUEST_GET(ribbon->definition, DefC *)->minimumLifetime;
-#else
-#line 212
-                minimumLifetime = ribbon->definition->minimumLifetime;
-#endif
+                minimumLifetime = ((DefC *)(ribbon->definition))->minimumLifetime;
 #line 213
                 if (ribbon->lifetime < minimumLifetime) {
                     ribbon->lifetime = minimumLifetime;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            ribbon = GUEST_GET(ribbon->next, Node44 *);
-#else
-#line 217
-            ribbon = ribbon->next;
-#endif
+            ribbon = ((Node44 *)(ribbon->next));
 #line 218
         } while (ribbon != 0);
     }
@@ -375,48 +244,20 @@ loop_4:
 typedef struct EffectResource {
     f32 value; char pad04[0xC]; s16 attachment; char pad12[0xD]; u8 first, second;
 } EffectResource;
-#if __SIZEOF_POINTER__ > 4
 typedef struct FxActor {
-    char pad00[4]; u16 kind; char pad06[0x112]; N64cGuestPtr flags;
-    char pad11C[0x10]; N64cGuestPtr owner; char pad130[0xA9]; u8 references;
-} FxActor;
-#else
-#line 227
-typedef struct FxActor {
-    char pad00[4]; u16 kind; char pad06[0x112]; u32 *flags;
+    char pad00[4]; u16 kind; char pad06[0x112]; void *flags;
     char pad11C[0x10]; void *owner; char pad130[0xA9]; u8 references;
 } FxActor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct EffectList { N64cGuestPtr head, tail; s32 count; } EffectList;
-#else
-#line 231
 typedef struct EffectList { void *head, *tail; s32 count; } EffectList;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct EffectNode {
-    N64cGuestPtr previous, next; N64cGuestPtr resource;
-    N64cGuestPtr first, second; f32 coordinates[2]; N64cGuestPtr owner; s32 kind;
-    f32 value; s32 reservedWordAfterValue, clearedWordAfterReserved, clearedWordBeforeAttachment, attachment, handle, flags;
-    EffectList children; s32 reservedWordAfterChildren, reservedWordTrailing;
-} EffectNode;
-#else
-#line 232
-typedef struct EffectNode {
-    struct EffectNode *previous, *next; EffectResource *resource;
+    void *previous, *next; void *resource;
     void *first, *second; f32 coordinates[2]; void *owner; s32 kind;
     f32 value; s32 reservedWordAfterValue, clearedWordAfterReserved, clearedWordBeforeAttachment, attachment, handle, flags;
     EffectList children; s32 reservedWordAfterChildren, reservedWordTrailing;
 } EffectNode;
-#endif
 typedef struct EffectPool { EffectList free, used; } EffectPool;
 typedef struct EffectWorld { char pad00[0x751C]; EffectPool pool; } EffectWorld;
-#if __SIZEOF_POINTER__ > 4
-typedef struct EffectInstance { char pad00[0xB0]; N64cGuestPtr actor; } EffectInstance;
-#else
-#line 240
-typedef struct EffectInstance { char pad00[0xB0]; FxActor *actor; } EffectInstance;
-#endif
+typedef struct EffectInstance { char pad00[0xB0]; void *actor; } EffectInstance;
 extern EffectResource *Scene_GetLinkedResourceSection(void *, s32);
 extern void Lists_ClearHeader(void *);
 extern void Textload_LocateTextureResource(void *, s32);
@@ -425,25 +266,10 @@ extern void Graphu64_IdentityMatrix(void *);
 
 static inline EffectNode *FX_FIND_NODE(EffectWorld *world, FxActor *actor) {
     EffectNode *it;
-#if __SIZEOF_POINTER__ > 4
-    void *owner = GUEST_GET(actor->owner, void *);
-#else
-#line 249
-    void *owner = actor->owner;
-#endif
+    void *owner = ((void *)(actor->owner));
     s32 kind = actor->kind;
-#if __SIZEOF_POINTER__ > 4
-    for (it = GUEST_GET(world->pool.used.head, void *); it; it = GUEST_GET(it->next, struct EffectNode *)) {
-#else
-#line 251
-    for (it = world->pool.used.head; it; it = it->next) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(it->owner, void *) == owner && it->kind == kind) return it;
-#else
-#line 252
-        if (it->owner == owner && it->kind == kind) return it;
-#endif
+    for (it = ((void *)(world->pool.used.head)); it; it = ((struct EffectNode *)(it->next))) {
+        if (((void *)(it->owner)) == owner && it->kind == kind) return it;
     }
     return 0;
 }
@@ -453,12 +279,7 @@ void Fx_AttachActorRibbon(EffectWorld *world, FxActor *actor, s32 resourceId) {
     void *first, *second;
     f32 matrix[4][4];
     EffectInstance *instance;
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(actor->flags, u32 *) & 0x10000) {
-#else
-#line 262
-    if (*actor->flags & 0x10000) {
-#endif
+    if (*((u32 *)(actor->flags)) & 0x10000) {
         node = FX_FIND_NODE(world, actor);
     } else {
         node = 0;
@@ -467,56 +288,21 @@ void Fx_AttachActorRibbon(EffectWorld *world, FxActor *actor, s32 resourceId) {
         node = Lists_MoveHeadToInactiveList(&world->pool);
         if (node) {
         resource = Scene_GetLinkedResourceSection(&g_world, resourceId);
-#if __SIZEOF_POINTER__ > 4
-        first = GUEST_GET(((N64cGuestPtr *)g_ribbonBlendResourceTable)[resource->first], void *);
-#else
-#line 271
-        first = ((void **)g_ribbonBlendResourceTable)[resource->first];
-#endif
-#if __SIZEOF_POINTER__ > 4
-        second = GUEST_GET(((N64cGuestPtr *)g_ribbonBlendResourceTable)[resource->second], void *);
-#else
-#line 272
-        second = ((void **)g_ribbonBlendResourceTable)[resource->second];
-#endif
+        first = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->first]));
+        second = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->second]));
         Lists_ClearHeader(&node->children);
         node->flags = 2;
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(actor->flags, u32 *) & 0x10000) {
-#else
-#line 275
-        if (*actor->flags & 0x10000) {
-#endif
+        if (*((u32 *)(actor->flags)) & 0x10000) {
             node->flags = 10;
             node->owner = actor->owner;
             node->kind = actor->kind;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(node->owner, actor);
-#else
-#line 280
-            node->owner = actor;
-#endif
+            ((node->owner) = (actor));
             node->kind = -1;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->resource, resource);
-#else
-#line 283
-        node->resource = resource;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->first, first);
-#else
-#line 284
-        node->first = first;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->second, second);
-#else
-#line 285
-        node->second = second;
-#endif
+        ((node->resource) = (resource));
+        ((node->first) = (first));
+        ((node->second) = (second));
         node->value = resource->value;
         node->reservedWordAfterValue = 0;
         node->attachment = resource->attachment;
@@ -533,20 +319,10 @@ void Fx_AttachActorRibbon(EffectWorld *world, FxActor *actor, s32 resourceId) {
     }
     if (node) {
     ++actor->references;
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(actor->flags, u32 *) & 0x10000) {
-#else
-#line 302
-    if (*actor->flags & 0x10000) {
-#endif
+    if (*((u32 *)(actor->flags)) & 0x10000) {
         Graphu64_IdentityMatrix(matrix);
         instance = ((EffectInstance *(*)(void *, void *, void *))Linked_AppendRibbonSegment)(world, node, matrix);
-#if __SIZEOF_POINTER__ > 4
-        if (instance) GUEST_SET(instance->actor, actor);
-#else
-#line 306
-        if (instance) instance->actor = actor;
-#endif
+        if (instance) ((instance->actor) = (actor));
     }
     }
 }
@@ -555,18 +331,10 @@ extern void TextLoad_ResetTextureCache(void);
 extern void Linked_UpdateLinkedNodeTransforms(RibbonActor *ribbon);
 extern void Linked_UpdateRibbonMatrices(RibbonActor *ribbon, GameplayCamera *camera);
 extern void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera);
-#if __SIZEOF_POINTER__ > 4
 struct VertexArena {
     u8 pad[0x7528];
-    N64cGuestPtr ribbons; /* 0x7528 */
+    void * ribbons; /* 0x7528 */
 };
-#else
-#line 316
-struct VertexArena {
-    u8 pad[0x7528];
-    RibbonActor *ribbons; /* 0x7528 */
-};
-#endif
 /* Updates one ribbon's linked transforms and points, then draws it once it has at least two points. */
 static inline void Render_DrawLinkedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera) {
     if (ribbon->flags & 8) {
@@ -593,29 +361,15 @@ void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
     R_CaptureMaterialRender(g_geometryAntialiasingEnabled ? 0x005049D8 : 0x00504A50, 0);
     R_CaptureMaterialCombine(28);
     R_CaptureMaterialUntextured();
-#if __SIZEOF_POINTER__ > 4
-    for (ribbon = GUEST_GET(pool->ribbons, RibbonActor *); ribbon != 0; ribbon = GUEST_GET(ribbon->next, RibbonActor *)) {
-#else
-#line 359
-    for (ribbon = pool->ribbons; ribbon != 0; ribbon = ribbon->next) {
-#endif
+    for (ribbon = ((RibbonActor *)(pool->ribbons)); ribbon != 0; ribbon = ((RibbonActor *)(ribbon->next))) {
 #line 360
         if (ribbon->layer < 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
     }
-#if __SIZEOF_POINTER__ > 4
-    for (ribbon = GUEST_GET(pool->ribbons, RibbonActor *); ribbon != 0; ribbon = GUEST_GET(ribbon->next, RibbonActor *)) {
-#else
-#line 362
-    for (ribbon = pool->ribbons; ribbon != 0; ribbon = ribbon->next) {
-#endif
+    for (ribbon = ((RibbonActor *)(pool->ribbons)); ribbon != 0; ribbon = ((RibbonActor *)(ribbon->next))) {
 #line 363
         if (ribbon->layer > 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_FX_FX_DRAWCOLOREDRIBBON_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_FX_FX_DRAWCOLOREDRIBBON_C.H"
-#endif
 #endif
 /* end of guest layout checks */

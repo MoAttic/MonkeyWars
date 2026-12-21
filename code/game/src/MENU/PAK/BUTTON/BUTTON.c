@@ -24,12 +24,7 @@ s32 Pak_AdjustPackedButtonOption(void *first, void *second) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "SYSTEM/DEFS.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_packedButtonOptionZeroTextTableEu[], g_packedButtonOptionStepTextTableEu[];
-#else
-#line 27
-extern u8 *g_packedButtonOptionZeroTextTableEu[], *g_packedButtonOptionStepTextTableEu[];
-#endif
+extern void *g_packedButtonOptionZeroTextTableEu[], *g_packedButtonOptionStepTextTableEu[];
 
 s32 Pak_FormatPackedButtonOption(LayeredText *item) {
     u32 code;
@@ -52,19 +47,9 @@ s32 Pak_FormatPackedButtonOption(LayeredText *item) {
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern u8 *g_packedButtonOptionZeroTextTableEu[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_packedButtonOptionStepTextTableEu[];
+extern void *g_packedButtonOptionStepTextTableEu[];
 #else
-#line 50
-extern u8 *g_packedButtonOptionStepTextTableEu[];
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_packedButtonOptionStepText;
-#else
-#line 52
-extern u8 *g_packedButtonOptionStepText;
-#endif
+extern void *g_packedButtonOptionStepText;
 #endif
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(u32);
@@ -81,12 +66,7 @@ s32 Pak_FormatPackedButtonOption(LayeredText *item) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         item->text = g_packedButtonOptionZeroTextTableEu;
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->text, &g_packedButtonOptionZeroText);
-#else
-#line 69
-        item->text = &g_packedButtonOptionZeroText;
-#endif
+        ((item->text) = (&g_packedButtonOptionZeroText));
 #line 70
 #endif
     } else {
@@ -94,19 +74,9 @@ s32 Pak_FormatPackedButtonOption(LayeredText *item) {
         item->text = g_packedButtonOptionStepTextTableEu;
         text = item->text[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->text, &g_packedButtonOptionStepText);
-#else
-#line 76
-        item->text = &g_packedButtonOptionStepText;
-#endif
+        ((item->text) = (&g_packedButtonOptionStepText));
 #line 77
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_PTR(*GUEST_GET(item->text, char *), u8 *);
-#else
-#line 77
-        text = GUEST_PTR(*item->text, void *);
-#endif
+        text = ((u8 *)(*((char *)(item->text))));
 #line 78
 #endif
         length = Menu_CountLineChars(item);

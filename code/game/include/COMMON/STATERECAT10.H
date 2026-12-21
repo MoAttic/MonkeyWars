@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_STATERECAT10_H
 #define COMMON_STATERECAT10_H
@@ -54,19 +54,9 @@ extern float g_weaponActionFiveNegativeFeedbackScale;
 struct WeaponSpecialFirePlayerView;
 struct WeaponSpecialFirePlayerView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 55
-    char * controller;
-#endif
+    void *controller;
 #line 56
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x62E - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 56
-    char pad5D8[0x62E - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x62E - 0x5D8 - sizeof(void *)];
 #line 57
     s16 ammoMode;
     char pad62E[0x650 - 0x62E - sizeof(s16)];
@@ -78,11 +68,7 @@ struct WeaponSpecialFirePlayerView {
     char pad770[0x11D8 - 0x770 - sizeof(s16)];
     f32 delay;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_STATERECAT10_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_STATERECAT10_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

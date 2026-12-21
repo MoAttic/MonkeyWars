@@ -13,38 +13,13 @@
 #include "TYPES.H"
 struct MenuFadeWidget;
 struct MenuResourceWidget;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsPage;
-#else
-#line 16
-extern OptionsCommitContext *g_optionsPage;
-#endif
+extern void *g_optionsPage;
 /* Per-language label pointer tables, indexed by the settings language byte (0x581). */
 extern u8 *g_optionsFirstChoiceLabels[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionFirstChoiceLabels[];
-#else
-#line 19
-extern u8 *g_optionsResolutionFirstChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionSecondChoiceLabels[];
-#else
-#line 20
-extern u8 *g_optionsResolutionSecondChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionThirdChoiceLabels[];
-#else
-#line 21
-extern u8 *g_optionsResolutionThirdChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsLocalizedShortcutText[];
-#else
-#line 22
-extern u8 *g_optionsLocalizedShortcutText[];
-#endif
+extern void *g_optionsResolutionFirstChoiceLabels[];
+extern void *g_optionsResolutionSecondChoiceLabels[];
+extern void *g_optionsResolutionThirdChoiceLabels[];
+extern void *g_optionsLocalizedShortcutText[];
 extern void *Cache_AllocateMemory(s32 size);
 extern s32 Defs_GetMemorySize(void);
 extern struct MenuFadeWidget *SmpFade_CreateFadeWidget(s32, s32);
@@ -64,140 +39,40 @@ s32 Menu_CreateLocalizedSettingsPage(void *node) {
     void *thirdList;
     void *title;
     void *slider;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsPage, Cache_AllocateMemory(40));
-#else
-#line 42
-    g_optionsPage = Cache_AllocateMemory(40);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->menu = SmpFade_CreateFadeWidget(79, 80);
-#else
-#line 43
-    g_optionsPage->menu = SmpFade_CreateFadeWidget(79, 80);
-#endif
+    ((g_optionsPage) = (Cache_AllocateMemory(sizeof(OptionsCommitContext))));
+    ((OptionsCommitContext *)(g_optionsPage))->menu = SmpFade_CreateFadeWidget(79, 80);
     SmpButton_WrapButtonWidget(82);
     SmpButton_WrapButtonWidget(85);
     firstList = SmpButton_CreateListWidget(83, 84);
     settings = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList = firstList;
-#else
-#line 48
-    g_optionsPage->bloodModeList = firstList;
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->bloodModeList = firstList;
     SmpButton_AppendListText(firstList, g_optionsFirstChoiceLabels[settings->language]);
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, g_optionsFirstListChoiceZeroLabels[settings->language]);
-#else
-#line 50
-    SmpButton_AppendListText(g_optionsPage->bloodModeList, g_optionsFirstListChoiceZeroLabels[settings->language]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, g_optionsFirstListChoiceOneLabels[settings->language]);
-#else
-#line 51
-    SmpButton_AppendListText(g_optionsPage->bloodModeList, g_optionsFirstListChoiceOneLabels[settings->language]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, settings->bloodMode);
-#else
-#line 52
-    SmpButton_SelectListEntry(g_optionsPage->bloodModeList, settings->bloodMode);
-#endif
+    SmpButton_AppendListText(((OptionsCommitContext *)(g_optionsPage))->bloodModeList, g_optionsFirstListChoiceZeroLabels[settings->language]);
+    SmpButton_AppendListText(((OptionsCommitContext *)(g_optionsPage))->bloodModeList, g_optionsFirstListChoiceOneLabels[settings->language]);
+    SmpButton_SelectListEntry(((OptionsCommitContext *)(g_optionsPage))->bloodModeList, settings->bloodMode);
     secondList = SmpButton_CreateListWidget(86, 87);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList = secondList;
-#else
-#line 54
-    g_optionsPage->twoPlayerScreenList = secondList;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(secondList, GUEST_GET(g_optionsSecondListChoiceZeroLabels[settings->language], u8 *));
-#else
-#line 55
-    SmpButton_AppendListText(secondList, g_optionsSecondListChoiceZeroLabels[settings->language]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, GUEST_GET(g_optionsSecondListChoiceOneLabels[settings->language], u8 *));
-#else
-#line 56
-    SmpButton_AppendListText(g_optionsPage->twoPlayerScreenList, g_optionsSecondListChoiceOneLabels[settings->language]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, settings->twoPlayerScreenPreference);
-#else
-#line 57
-    SmpButton_SelectListEntry(g_optionsPage->twoPlayerScreenList, settings->twoPlayerScreenPreference);
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList = secondList;
+    SmpButton_AppendListText(secondList, ((u8 *)(g_optionsSecondListChoiceZeroLabels[settings->language])));
+    SmpButton_AppendListText(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList, ((u8 *)(g_optionsSecondListChoiceOneLabels[settings->language])));
+    SmpButton_SelectListEntry(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList, settings->twoPlayerScreenPreference);
     thirdList = SmpButton_CreateListWidget(88, 89);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList = thirdList;
-#else
-#line 59
-    g_optionsPage->resolutionList = thirdList;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(thirdList, GUEST_GET(g_optionsResolutionFirstChoiceLabels[settings->language], u8 *));
-#else
-#line 60
-    SmpButton_AppendListText(thirdList, g_optionsResolutionFirstChoiceLabels[settings->language]);
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->resolutionList = thirdList;
+    SmpButton_AppendListText(thirdList, ((u8 *)(g_optionsResolutionFirstChoiceLabels[settings->language])));
     if (Defs_GetMemorySize() != 0x400000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, GUEST_GET(g_optionsResolutionSecondChoiceLabels[settings->language], u8 *));
-#else
-#line 62
-        SmpButton_AppendListText(g_optionsPage->resolutionList, g_optionsResolutionSecondChoiceLabels[settings->language]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, GUEST_GET(g_optionsResolutionThirdChoiceLabels[settings->language], u8 *));
-#else
-#line 63
-        SmpButton_AppendListText(g_optionsPage->resolutionList, g_optionsResolutionThirdChoiceLabels[settings->language]);
-#endif
+        SmpButton_AppendListText(((OptionsCommitContext *)(g_optionsPage))->resolutionList, ((u8 *)(g_optionsResolutionSecondChoiceLabels[settings->language])));
+        SmpButton_AppendListText(((OptionsCommitContext *)(g_optionsPage))->resolutionList, ((u8 *)(g_optionsResolutionThirdChoiceLabels[settings->language])));
     }
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, settings->resolution);
-#else
-#line 65
-    SmpButton_SelectListEntry(g_optionsPage->resolutionList, settings->resolution);
-#endif
+    SmpButton_SelectListEntry(((OptionsCommitContext *)(g_optionsPage))->resolutionList, settings->resolution);
     slider = SmpSlider_CreateSliderWidget(90, 91, 128);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->gammaSlider = slider;
-#else
-#line 67
-    g_optionsPage->gammaSlider = slider;
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->gammaSlider = slider;
     SmpSlider_SetSliderItem(slider, settings->lightingGamma);
     SmpButton_WrapButtonWidget(93);
-#if __SIZEOF_POINTER__ > 4
-    Node_FindWidgetByResourceId(node, 94)->text = GUEST_GET(g_optionsLocalizedShortcutText[settings->language], u8 *);
-#else
-#line 70
-    Node_FindWidgetByResourceId(node, 94)->text = g_optionsLocalizedShortcutText[settings->language];
-#endif
+    Node_FindWidgetByResourceId(node, 94)->text = ((u8 *)(g_optionsLocalizedShortcutText[settings->language]));
     SmpButton_WrapButtonWidget(92);
     title = SmpFlicker_CreateFlickerWidget(81, 110);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->state = 3;
-#else
-#line 73
-    g_optionsPage->state = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->title = title;
-#else
-#line 74
-    g_optionsPage->title = title;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->value = -1;
-#else
-#line 75
-    g_optionsPage->value = -1;
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->state = 3;
+    ((OptionsCommitContext *)(g_optionsPage))->title = title;
+    ((OptionsCommitContext *)(g_optionsPage))->value = -1;
     return 0;
 }
 #endif
@@ -206,12 +81,7 @@ s32 Menu_CreateLocalizedSettingsPage(void *node) {
 #if defined(VERSION_DE)
 extern char s_nodeDefaultFieldText[];
 extern char s_nodeAlternateFieldText[];
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad0[0x14]; N64cGuestPtr text; } PakOperationLabelItem;
-#else
-#line 84
-typedef struct { char pad0[0x14]; char *text; } PakOperationLabelItem;
-#endif
+typedef struct { char pad0[0x14]; void *text; } PakOperationLabelItem;
 s32 Menu_SelectPakOperationActionLabel(PakOperationLabelItem *labelItem) {
     switch (g_frontendResourceLoadStage) {
     case 0:
@@ -240,14 +110,9 @@ unsigned char g_MenuCreatelocalizedsettingspageTrailingBytes[4] = { 0xD3, 0x1F, 
 /* 80408CB0_24.CPP */
 #if defined(VERSION_EU)
 #include "COMMON/REQUESTRECAT10.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_courseOptionsScreen;
-#else
-#line 113
-extern struct CourseOptionsScreen *g_courseOptionsScreen;
-#endif
+extern void *g_courseOptionsScreen;
 extern void *Cache_AllocateMemory(s32 size);
-extern s32 SmpOverlay_CreateOverlayNode(void *, s32);
+extern void *SmpOverlay_CreateOverlayNode(void *, s32);
 extern void SmpOverlay_ShowSlotById(void *, s32, s32);
 extern void Widget_SetWidgetFlag08(MenuWidget *, s32);
 extern void Tsmos_ActivateControllerState(void);
@@ -255,24 +120,9 @@ extern void Tsmos_ActivateControllerState(void);
 s32 Menu_CreateEuJoinOptions(void *handle) {
     MenuWidget *widget;
     s32 i;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_courseOptionsScreen, Cache_AllocateMemory(32));
-#else
-#line 123
-    g_courseOptionsScreen = Cache_AllocateMemory(32);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->handle = handle;
-#else
-#line 124
-    g_courseOptionsScreen->handle = handle;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->mode = SmpOverlay_CreateOverlayNode(handle, 4);
-#else
-#line 125
-    g_courseOptionsScreen->mode = SmpOverlay_CreateOverlayNode(handle, 4);
-#endif
+    ((g_courseOptionsScreen) = (Cache_AllocateMemory(sizeof(struct CourseOptionsScreen))));
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->handle = handle;
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->mode = SmpOverlay_CreateOverlayNode(handle, 4);
     SmpOverlay_ShowSlotById(handle, 0, 905);
     SmpOverlay_ShowSlotById(handle, 1, 905);
     SmpOverlay_ShowSlotById(handle, 2, 905);
@@ -282,58 +132,18 @@ s32 Menu_CreateEuJoinOptions(void *handle) {
     if (Menu_GetPreviousScreenOwner(0) == 22) {
         Widget_SetWidgetFlag08(widget, 0);
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->timer = 0;
-#else
-#line 135
-    g_courseOptionsScreen->timer = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection = 0;
-#else
-#line 136
-    g_courseOptionsScreen->selection = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[0] = Node_FindWidgetByResourceId(handle, 908);
-#else
-#line 137
-    g_courseOptionsScreen->rows[0] = Node_FindWidgetByResourceId(handle, 908);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[1] = Node_FindWidgetByResourceId(handle, 917);
-#else
-#line 138
-    g_courseOptionsScreen->rows[1] = Node_FindWidgetByResourceId(handle, 917);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[2] = Node_FindWidgetByResourceId(handle, 918);
-#else
-#line 139
-    g_courseOptionsScreen->rows[2] = Node_FindWidgetByResourceId(handle, 918);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->step = Join_CountUsedSlots();
-#else
-#line 140
-    g_courseOptionsScreen->step = Join_CountUsedSlots();
-#endif
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer = 0;
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection = 0;
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[0] = Node_FindWidgetByResourceId(handle, 908);
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[1] = Node_FindWidgetByResourceId(handle, 917);
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[2] = Node_FindWidgetByResourceId(handle, 918);
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->step = Join_CountUsedSlots();
     for (i = 0; i < 3; i++) {
         Join_UpdateJoinRequestDisplay(i);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[i], 914), 0);
-#else
-#line 143
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[i], 914), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[i], 914), 0);
     }
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection], 914), 1);
-#else
-#line 146
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[g_courseOptionsScreen->selection], 914), 1);
-#endif
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection], 914), 1);
     return 0;
 }
 #endif

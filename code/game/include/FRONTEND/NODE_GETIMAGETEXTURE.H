@@ -3,5 +3,5 @@
 #include "COMMON/SLOTRECATCV1.H"
 extern void Node_CloseResourceArchive(void);
 extern void Node_EvictExpiredImages(void);
-extern s32 Node_GetImageTexture(s32 index, s32 mode);
+extern void *Node_GetImageTexture(s32 index, s32 mode);
 #endif

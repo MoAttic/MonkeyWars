@@ -9,19 +9,9 @@
 /* 802106E0_15.CPP */
 #if !(defined(VERSION_DE))
 void Nav_InitRangedCombat(CloseAttackActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackActor *level1 = GUEST_GET(actor->self, CloseAttackActor *);
-#else
-#line 12
-    CloseAttackActor *level1 = actor->self;
-#endif
+    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
 #line 13
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackBrain *inner = GUEST_GET(level1->brain, CloseAttackBrain *);
-#else
-#line 13
-    CloseAttackBrain *inner = level1->brain;
-#endif
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
 #line 14
     s32 r1, r2, r3;
 
@@ -42,19 +32,9 @@ void Nav_InitRangedCombat(CloseAttackActor *actor) {
 }
 
 void Nav_InitCloseCombat(CloseAttackActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackActor *level1 = GUEST_GET(actor->self, CloseAttackActor *);
-#else
-#line 33
-    CloseAttackActor *level1 = actor->self;
-#endif
+    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackBrain *inner = GUEST_GET(level1->brain, CloseAttackBrain *);
-#else
-#line 34
-    CloseAttackBrain *inner = level1->brain;
-#endif
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
 #line 35
     s32 r1, r2, r3;
 
@@ -77,19 +57,9 @@ void Nav_InitCloseCombat(CloseAttackActor *actor) {
 }
 
 void Nav_InitVisiblePursuit(CloseAttackActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackActor *level1 = GUEST_GET(actor->self, CloseAttackActor *);
-#else
-#line 56
-    CloseAttackActor *level1 = actor->self;
-#endif
+    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
 #line 57
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackBrain *inner = GUEST_GET(level1->brain, CloseAttackBrain *);
-#else
-#line 57
-    CloseAttackBrain *inner = level1->brain;
-#endif
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
 #line 58
     s32 r1, r2;
 

@@ -12,11 +12,7 @@ extern f32 InstHdr_GetActorBaseOffset(void *);
 extern f32 Gobjinst_GetActorHeight(void *);
 extern void CPlatformCollision_ProcessRiderMotion(void *, void *);
 extern void CPlatformCollision_TraceShape(void *, void *);
-#if __SIZEOF_POINTER__ > 4
 extern s32 Pickup_CanCollect(void *, void *);
-#else
-extern s32 Pickup_CanCollect(int, void *);
-#endif
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern s32 CCollision_TestSegmentPolygon(void *, void *, s32);
 extern s32 CCollision_TestRayCylinder(void *, CVector3 *, f32, f32, f32, s32, void *, s32);
@@ -29,12 +25,7 @@ static inline f32 Anim_GetContactRadius(struct Query *sweep, f32 actorRadius) {
 }
 
 static inline s8 Anim_GetSurfaceKind(LevelActor *entity) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(entity->definition, struct ActorDefinitionHeader *)->gate & 0x80) return 2;
-#else
-#line 28
-    if (entity->definition->gate & 0x80) return 2;
-#endif
+    if (((struct ActorDefinitionHeader *)(entity->definition))->gate & 0x80) return 2;
 #line 29
     return 7;
 }
@@ -70,38 +61,18 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
         return;
     }
     special = 0;
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(motion->actor, LevelActor *);
-#else
-#line 63
-    owner = motion->actor;
-#endif
+    owner = ((LevelActor *)(motion->actor));
 #line 64
-#if __SIZEOF_POINTER__ > 4
-    surface = GUEST_GET(motion->surface, CCollisionInfo2_t *);
-#else
-#line 64
-    surface = motion->surface;
-#endif
+    surface = ((CCollisionInfo2_t *)(motion->surface));
 #line 65
-#if __SIZEOF_POINTER__ > 4
-    if (owner->kind == 1 && GUEST_GET(owner->definition, struct ActorDefinitionFlagsView *)->kind == 2) {
-#else
-#line 65
-    if (owner->kind == 1 && owner->definition->kind == 2) {
-#endif
+    if (owner->kind == 1 && ((struct ActorDefinitionFlagsView *)(owner->definition))->kind == 2) {
 #line 66
         if (entity->kind == owner->kind) {
             CPlatformCollision_ProcessRiderMotion(motion, entity);
         }
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (entity->kind == 1 && GUEST_GET(entity->definition, struct ActorDefinitionFlagsView *)->kind == 2) {
-#else
-#line 71
-    if (entity->kind == 1 && entity->definition->kind == 2) {
-#endif
+    if (entity->kind == 1 && ((struct ActorDefinitionFlagsView *)(entity->definition))->kind == 2) {
 #line 72
         if (owner->kind == entity->kind) {
             CPlatformCollision_TraceShape(motion, entity);
@@ -109,11 +80,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
         return;
     }
     if (entity->kind == 3) {
-#if __SIZEOF_POINTER__ > 4
         if (Pickup_CanCollect(entity, owner) == 0) {
-#else
-        if (Pickup_CanCollect(GUEST_WORD(int, entity), owner) == 0) {
-#endif
             return;
         }
         special = 1;
@@ -124,12 +91,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     contact.count = 0;
     contact.flags = 0;
     contact.valid = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(contact.actor, (BoxContactActor *)entity);
-#else
-#line 88
-    contact.actor = (BoxContactActor *)entity;
-#endif
+    ((contact.actor) = ((BoxContactActor *)entity));
 #line 89
     contact.index = -1;
     bottom = entity->position0.y + InstHdr_GetActorBaseOffset(entity);
@@ -183,12 +145,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     contact.kind = special != 0 ? 7 : surface->InstanceBehavior;
     CCollision_TestRayCylinder(motion, &entity->position0, radius,
                     top - sweep->bottom, bottom - sweep->top, 1, &contact, 1);
-#if __SIZEOF_POINTER__ > 4
-    if (special != 0 && GUEST_GET(motion->unk104, LevelActor *)!= entity &&
-#else
-#line 141
-    if (special != 0 && motion->unk104 != entity &&
-#endif
+    if (special != 0 && ((LevelActor *)(motion->unk104))!= entity &&
 #line 142
         sweep->bottom1 <= top && bottom < sweep->top1) {
         deltaX = entityX - ownerX;
@@ -225,12 +182,7 @@ void CInstanceCollision_TraceInteractiveActors(char *obj) {
     f32 radius;
     f32 bound;
 
-#if __SIZEOF_POINTER__ > 4
-    shape = GUEST_GET(((ActorMotion *)obj)->surface, CCollisionInfo2_t *);
-#else
-#line 177
-    shape = ((ActorMotion *)obj)->surface;
-#endif
+    shape = ((CCollisionInfo2_t *)(((ActorMotion *)obj)->surface));
 #line 178
     if (shape->InstanceBehavior == 0 || shape == (void *)&g_collisionSurfaceExcludedFromTrace) {
         return;
@@ -238,12 +190,7 @@ void CInstanceCollision_TraceInteractiveActors(char *obj) {
     table = &g_world;
     q = &query;
     radius = ((ActorMotion *)obj)->radius;
-#if __SIZEOF_POINTER__ > 4
-    self = GUEST_GET(((ActorMotion *)obj)->actor, void *);
-#else
-#line 184
-    self = ((ActorMotion *)obj)->actor;
-#endif
+    self = ((void *)(((ActorMotion *)obj)->actor));
 #line 185
     q->radius = radius;
     count = table->interactiveCount;
@@ -275,12 +222,7 @@ void CInstanceCollision_TraceInteractiveActors(char *obj) {
     }
     q->maxZ = bound + radius;
     for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        entity = GUEST_GET(table->interactive[i], u8 *);
-#else
-#line 215
-        entity = (u8 *)table->interactive[i];
-#endif
+        entity = ((u8 *)(table->interactive[i]));
 #line 216
         if (entity == self) {
             continue;
@@ -310,12 +252,7 @@ void CInstanceCollision_BuildSweepQuery(ActorMotion *motion, f32 *queryStorage)
   f32 value;
   u32 *surfaceFlags;
   f32 bound;
-#if __SIZEOF_POINTER__ > 4
-  surfaceFlags = &GUEST_GET(motion->surface, CCollisionInfo2_t *)->dwFlags;
-#else
-#line 244
-  surfaceFlags = &motion->surface->dwFlags;
-#endif
+  surfaceFlags = &((CCollisionInfo2_t *)(motion->surface))->dwFlags;
 #line 245
   ((Query *)queryStorage)->radius = motion->radius;
   ((Query *)queryStorage)->flag = (*surfaceFlags) & 0x400;

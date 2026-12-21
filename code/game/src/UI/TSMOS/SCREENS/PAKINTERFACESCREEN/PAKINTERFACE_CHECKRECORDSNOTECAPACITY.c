@@ -17,16 +17,9 @@ s32 PAKInterface_CheckRecordsNoteCapacity(void *slot, s32 *out)
 
     *out = 0;
 
-#if __SIZEOF_POINTER__ > 4
-    ret = Note_GetFreePages(GUEST_WORD(int, slot), &a);
+    ret = Note_GetFreePages(((int)(slot)), &a);
     if (ret == 0) {
-        ret = Note_CountFreeNotes(GUEST_WORD(s32, slot), &b);
-#else
-#line 20
-    ret = Note_GetFreePages(GUEST_WORD(int, slot), &a);
-    if (ret == 0) {
-        ret = Note_CountFreeNotes(GUEST_WORD(int, slot), &b);
-#endif
+        ret = Note_CountFreeNotes(((s32)(slot)), &b);
 #line 23
         if (ret == 0) {
             val = Note_BytesToPakPages(PAKInterface_GetRecordsNoteSize());

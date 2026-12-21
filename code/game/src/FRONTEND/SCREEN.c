@@ -80,7 +80,7 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     u32 scaleY;
     s32 centerX, scaleX;
 
-    Libc_CopyBytes(mode, &g_videoModeLabels[(s16)g_frontendVideoModeId], 80);
+    native_copy_bytes(mode, &g_videoModeLabels[(s16)g_frontendVideoModeId], 80);
     hFirst = (u16)(mode->comRegs.hStart >> 16);
     hLast = (u16)mode->comRegs.hStart;
     vFirst[0] = (u16)(mode->fldRegs[0].vStart >> 16);
@@ -242,21 +242,12 @@ s32 Frontend_GetScreenMode(void) {
 /* Selects the video mode and resets viewport dimensions on the linked views. */
 extern int g_frontendVideoModeVariantBit;
 extern unsigned int VideoModeIds[3][8];
-#if __SIZEOF_POINTER__ > 4
 struct VideoViewList {
-    N64cGuestPtr head;
+    void *head;
     char reserved[0x1C];
     FrontendScreenViewport defaultView;
 };
-#else
-#line 254
-struct VideoViewList {
-    FrontendScreenViewport *head;
-    char reserved[0x1C];
-    FrontendScreenViewport defaultView;
-};
-#endif
-extern GUEST_PTR_FIELD(void *) g_gameplayCameraList;
+extern void * g_gameplayCameraList;
 #define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, struct VideoViewList)
 
 void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int offsetX, int offsetY, int borderX, int borderY) {
@@ -283,30 +274,16 @@ void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int o
         node->y = 0;
         node->height = height;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(g_gameplayCameraList.head, FrontendScreenViewport *);
-#else
-#line 285
-    node = g_gameplayCameraList.head;
-#endif
+    node = ((FrontendScreenViewport *)(g_gameplayCameraList.head));
     while (node) {
         node->x = 0;
         node->y = 0;
         node->width = g_hudReferenceViewportWidth;
         node->height = g_hudReferenceViewportHeight;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, FrontendScreenViewport *);
-#else
-#line 291
-        node = node->next;
-#endif
+        node = ((FrontendScreenViewport *)(node->next));
 #line 292
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_SCREEN_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_SCREEN_C.H"
-#endif
 #endif
 /* end of guest layout checks */

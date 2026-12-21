@@ -22,12 +22,7 @@ void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
 
     if (motion->orientationActive != 0) {
         dt = g_frameElapsedTime * g_collisionMotionTimeScale;
-#if __SIZEOF_POINTER__ > 4
-        surface = GUEST_GET(motion->surface, CCollisionInfo2_t *);
-#else
-#line 25
-        surface = motion->surface;
-#endif
+        surface = ((CCollisionInfo2_t *)(motion->surface));
 #line 26
         if (dt != 0.0f) {
             drag = surface->AirFriction;
@@ -66,12 +61,7 @@ extern void CPolyCollision_TraceWorldElements(void *ray);
 extern void CPolyCollision_TraceCeilingTriangle(void *actor);
 
 s32 CCollision_TraceActorMotion(ActorMotion *object) {
-#if __SIZEOF_POINTER__ > 4
-    u32 *flags = &GUEST_GET(object->surface, CCollisionInfo2_t *)->dwFlags;
-#else
-#line 63
-    u32 *flags = &object->surface->dwFlags;
-#endif
+    u32 *flags = &((CCollisionInfo2_t *)(object->surface))->dwFlags;
 #line 64
     f32 magnitude;
     f32 minimumX;
@@ -85,7 +75,7 @@ s32 CCollision_TraceActorMotion(ActorMotion *object) {
     Graphu64_SubtractVectors(&object->velocity,
                   &object->end,
                   &object->start);
-    magnitude = Gu_Sqrtf(
+    magnitude = R_Sqrtf(
         (object->velocity.x * object->velocity.x) +
         (object->velocity.y * object->velocity.y) +
         (object->velocity.z * object->velocity.z));

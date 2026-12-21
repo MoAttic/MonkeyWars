@@ -24,34 +24,19 @@ s32 Frontend_DispatchOptionsPageEvent(void *menuActor, s32 eventKind, s32 eventD
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_gameOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 28
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 29
         do {
             if (row->event == eventKind) {
                 actor = menuActor;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#else
-#line 34
-                    return row->handler(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
 #line 35
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 38
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 39
     }
     return 0;
@@ -69,19 +54,13 @@ s32 Frontend_DispatchOptionsPageEvent(void *menuActor, s32 eventKind, s32 eventD
    registers (0x1C3 - OPTIONS_RESOURCE_SHIFT) and (0x1C4 - OPTIONS_RESOURCE_SHIFT), clears the word at 0xC, resets through Tsmos_DeactivateControllerState and returns
    zero. */
 struct SliderScreen {
-    s32 slider;
+    void *slider;
     s32 first_list;
     s32 second_list;
     s32 state;
 };
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameOptionsScreenState;
-#else
-#line 79
-extern GUEST_PTR_FIELD(void *) g_gameOptionsScreenState;
-#define g_gameOptionsScreenState STORAGE_VIEW(g_gameOptionsScreenState, struct SliderScreen *)
-#endif
+extern void *g_gameOptionsScreenState;
 typedef struct SliderSettings { char pad0[0x10]; s32 value; char pad14[7]; u8 first; char pad1C[0x564]; u8 second; } SliderSettings;
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, SliderSettings)
@@ -99,54 +78,25 @@ extern void Tsmos_DeactivateControllerState(void);
 s32 Frontend_CreateGameOptionsScreen(void) {
 
     SliderSettings *settings;
-    s32 slider;
+    void *slider;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_gameOptionsScreenState, Cache_AllocateMemory(16));
-#else
-#line 81
-    g_gameOptionsScreenState = Cache_AllocateMemory(16);
-#endif
+    ((g_gameOptionsScreenState) = (Cache_AllocateMemory(sizeof(struct SliderScreen))));
     SmpButton_WrapButtonWidget((445 - OPTIONS_RESOURCE_SHIFT));
     UI_Options_WrapGatewayRows(GAME_PAGE_COMPACT_OPTIONS);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list = 0;
-#else
-#line 85
-    g_gameOptionsScreenState->first_list = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list = 0;
-#else
-#line 86
-    g_gameOptionsScreenState->second_list = 0;
-#endif
+    ((struct SliderScreen *)(g_gameOptionsScreenState))->first_list = 0;
+    ((struct SliderScreen *)(g_gameOptionsScreenState))->second_list = 0;
     settings = &g_gameSettings;
-    slider = GUEST_WORD(int, SmpSlider_CreateSliderWidget((448 - OPTIONS_RESOURCE_SHIFT), (449 - OPTIONS_RESOURCE_SHIFT), 128));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->slider = slider;
-#else
-#line 112
-    g_gameOptionsScreenState->slider = slider;
-#endif
+    slider = ((void *)(SmpSlider_CreateSliderWidget((448 - OPTIONS_RESOURCE_SHIFT), (449 - OPTIONS_RESOURCE_SHIFT), 128)));
+    ((struct SliderScreen *)(g_gameOptionsScreenState))->slider = slider;
 
-    SmpSlider_SetSliderItem(GUEST_PTR(slider, void *), settings->value);
+    SmpSlider_SetSliderItem(((void *)(slider)), settings->value);
     SmpButton_WrapButtonWidget((451 - OPTIONS_RESOURCE_SHIFT));
     SmpButton_WrapButtonWidget((452 - OPTIONS_RESOURCE_SHIFT));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->state = 0;
-#else
-#line 117
-    g_gameOptionsScreenState->state = 0;
-#endif
+    ((struct SliderScreen *)(g_gameOptionsScreenState))->state = 0;
     Tsmos_DeactivateControllerState();
     return 0;
 }
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_GAME_FRONTEND_CREATEGAMEOPTIONSSCREEN_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_GAME_FRONTEND_CREATEGAMEOPTIONSSCREEN_C.H"
-#endif
 #endif
 /* end of guest layout checks */

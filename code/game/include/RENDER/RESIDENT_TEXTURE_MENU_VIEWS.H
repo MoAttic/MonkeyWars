@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_RESIDENT_TEXTURE_MENU_VIEWS_H
 #define RENDER_RESIDENT_TEXTURE_MENU_VIEWS_H
@@ -43,56 +43,21 @@ struct ArtsendTextureMenuState {
     s32 selectionValue; /* +0x10 */
     s32 titleWasShown; /* +0x14: set when the selection changed */
     s32 overridesOff; /* +0x18: no texture or palette override while set */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 44
-    struct CacheResourceNode *resource; /* +0x1C: the loaded entry */
-#endif
+    void *resource;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr selector;
-#else
-#line 45
-    FrontendInputSelector *selector; /* +0x20 */
-#endif
+    void *selector;
 #line 46
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr textureOverride;
-#else
-#line 46
-    s32 *textureOverride; /* +0x24 */
-#endif
+    void *textureOverride;
 #line 47
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr paletteOverride;
-#else
-#line 47
-    s32 *paletteOverride; /* +0x28 */
-#endif
+    void *paletteOverride;
 #line 48
     s32 textureData[8192 / 4]; /* +0x2C */
     s32 paletteData[256 / 4]; /* +0x202C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entryTable;
-#else
-#line 50
-    s32 *entryTable; /* +0x212C */
-#endif
+    void *entryTable;
 #line 51
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr textureTable;
-#else
-#line 51
-    s32 *textureTable; /* +0x2130 */
-#endif
+    void *textureTable;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr paletteTable;
-#else
-#line 52
-    s32 *paletteTable; /* +0x2134 */
-#endif
+    void *paletteTable;
 #line 53
     char displayData[128]; /* +0x2138 */
     s32 frameCount; /* +0x21B8 */
@@ -104,11 +69,7 @@ struct ArtsendTextureSelection {
     s32 changed; /* +0x8: == g_artsendTextureSelectionChanged */
 };
 extern void Simppool_ResetEffectsAndControllers(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_RESIDENT_TEXTURE_MENU_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_RESIDENT_TEXTURE_MENU_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -15,7 +15,7 @@
 #include <stdint.h>
 #include "renderer/r_queue.h"
 
-extern GUEST_PTR_FIELD(void *) g_displayListCursor;
+extern void * g_displayListCursor;
 extern unsigned char g_combineRenderSwitches[];
 #define g_combineRenderSwitches STORAGE_VIEW(g_combineRenderSwitches, Triple)
 extern void ENG_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
@@ -138,7 +138,7 @@ static int gradient_submit(f32 left, f32 top, f32 right, f32 bottom, u32 tl, u32
     if (id == 0) {
         return 0;
     }
-    R_QueueDraw(GUEST_GET(g_displayListCursor, const void *), id);
+    R_QueueDraw(((const void *)(g_displayListCursor)), id);
     return 1;
 }
 

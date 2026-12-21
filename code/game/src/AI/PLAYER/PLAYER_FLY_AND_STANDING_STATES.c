@@ -47,12 +47,7 @@ extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateStandingStat
 
 static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateStandingState *body) {
     if (player->views5E8.view7E8_106.zoomed == 0 && !(11.25f < player->views5E8.view6E4_62.depth) && !(body->flags & 0xC0000)
-#if __SIZEOF_POINTER__ > 4
-        && (GUEST_GET(body->surface, LinkedWorldFlagsView *)->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
-#else
-#line 48
-        && (body->surface->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
-#endif
+        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
 #line 49
         Player_SetPlayerState(player, body, 5);
         return 1;
@@ -77,22 +72,12 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
     held = g_playerFlyYawInputScale[1];
     Graphu64_EaseValueToward(&((PlayerFlyBodyView *)(bodyActor))->yaw,
                   ((PlayerFlyBodyView *)bodyActor)->yaw +
-#if __SIZEOF_POINTER__ > 4
-                      (f32)(GUEST_GET(((PlayerFlyModeView *)player)->controller, ControllerAxesView *))->x * g_playerFlyYawInputScale[0],
-#else
-#line 72
-                      (f32)((ControllerAxesView *)((PlayerFlyModeView *)player)->controller)->x * g_playerFlyYawInputScale[0],
-#endif
+                      (f32)(((ControllerAxesView *)(((PlayerFlyModeView *)player)->controller)))->x * g_playerFlyYawInputScale[0],
 #line 73
                   held);
     Graphu64_EaseValueToward(&((PlayerFlyModeView *)(player))->pitch,
                   ((PlayerFlyModeView *)player)->pitch +
-#if __SIZEOF_POINTER__ > 4
-                      (f32)-(GUEST_GET(((PlayerFlyModeView *)player)->controller, ControllerAxesView *))->y * g_playerFlyPitchInputScale[0],
-#else
-#line 76
-                      (f32)-((ControllerAxesView *)((PlayerFlyModeView *)player)->controller)->y * g_playerFlyPitchInputScale[0],
-#endif
+                      (f32)-(((ControllerAxesView *)(((PlayerFlyModeView *)player)->controller)))->y * g_playerFlyPitchInputScale[0],
 #line 77
                   held);
 
@@ -146,16 +131,16 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         f32 angle;
         angle = ((PlayerFlyBodyView *)bodyActor)->yaw;
         angle += (held = g_playerFlyPositiveYawPeriod);
-        direction.x = ((PlayerFlyModeView *)player)->forwardSpeed * Gu_Sinf(angle);
+        direction.x = ((PlayerFlyModeView *)player)->forwardSpeed * R_Sinf(angle);
     }
     direction.y = ((PlayerFlyBodyView *)bodyActor)->verticalSpeed;
     direction.z = ((PlayerFlyModeView *)player)->forwardSpeed *
-                  Math_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw + held);
+                  R_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw + held);
     held = g_playerFlyNegativeYawPeriod;
     direction.x += ((PlayerFlyModeView *)player)->lateralSpeed *
-                   Gu_Sinf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
+                   R_Sinf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
     direction.z += ((PlayerFlyModeView *)player)->lateralSpeed *
-                   Math_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
+                   R_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
 
     Graphu64_ScaleVector(&direction, &direction, g_frameElapsedTime);
     Graphu64_AddVec3(&((PlayerFlyModeView *)(player))->previousPosition,
@@ -169,12 +154,7 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         (((PlayerFlyModeView *)player)->motionFlags & 0xE000) == 0xE000 &&
         (((PlayerFlyModeView *)player)->inputFlags & 0xE000)) {
         Player_SetPlayerState(player, bodyActor, 2);
-#if __SIZEOF_POINTER__ > 4
-        data = GUEST_GET(((PlayerFlyModeView *)player)->view, void *);
-#else
-#line 152
-        data = ((PlayerFlyModeView *)player)->view;
-#endif
+        data = ((void *)(((PlayerFlyModeView *)player)->view));
 #line 153
         if (data != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus, data, &s_flyModeOffText);
@@ -225,12 +205,7 @@ void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingSt
             } else if ((u32) (player->views5E8.view86C_127.animation - 1) >= 2) {
                 player->views5E8.view86C_127.animation = 1;
             }
-#if __SIZEOF_POINTER__ > 4
-        } else if (GUEST_GET(player->views13B4.view13B4_3.character, char *)== &g_playerSpecialAnimationTable) {
-#else
-#line 198
-        } else if (player->views13B4.view13B4_3.character == &g_playerSpecialAnimationTable) {
-#endif
+        } else if (((char *)(player->views13B4.view13B4_3.character))== &g_playerSpecialAnimationTable) {
 #line 199
             if (body->flags & 0xC0000) {
                 player->views5E8.view86C_127.animation = 2600;

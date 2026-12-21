@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H
 #define OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H
@@ -13,12 +13,7 @@ struct PlayerSpawnActivationActor {
     char pad[0x2E8];
     char firstEffect[368]; /* 0x2E8 */
     char secondEffect[384]; /* 0x458 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr part;
-#else
-#line 14
-    struct Part *part;
-#endif
+    void *part;
 #line 15
 };
 /* A 0x44-byte record: three leading words, two lists of 0x16DC/0x16E0-linked nodes, four trailing words. */
@@ -33,11 +28,7 @@ struct MenuPlayerPoolRecord {
     s32 m_TeamTriangleTimer;
     s32 m_TriangleSpin;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

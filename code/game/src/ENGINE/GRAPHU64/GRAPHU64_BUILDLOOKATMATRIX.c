@@ -47,111 +47,41 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
         g_cachedCeilingCrossProduct.x = 0;
         g_cachedCeilingCrossProduct.z = 0;
         g_cachedCeilingCrossProduct.y = g_defaultCeilingNormalY;
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_WORD(int, node) != g_cachedCeilingCrossProductNode) {
-#else
-#line 50
-    } else if ((int)node != g_cachedCeilingCrossProductNode) {
-#endif
+    } else if (((int)(node)) != g_cachedCeilingCrossProductNode) {
 #line 51
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 51
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 52
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 52
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 53
         a.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 54
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 55
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 55
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 56
         a.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 57
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 58
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 58
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 59
         a.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 60
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 61
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 61
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 62
         b.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 63
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 64
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 64
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 65
         b.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 66
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 67
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 67
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 68
         b.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
         Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
     }
-#if __SIZEOF_POINTER__ > 4
-    g_cachedCeilingCrossProductNode = GUEST_WORD(int, node);
-#else
-#line 71
-    g_cachedCeilingCrossProductNode = (int)node;
-#endif
+    g_cachedCeilingCrossProductNode = ((int)(node));
 #line 72
     *out = g_cachedCeilingCrossProduct;
     return out;
@@ -469,7 +399,7 @@ void Graphu64_NormalizeEdgeHorizontal(void *geometryEdge)
             (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
-        mag = Gu_Sqrtf(magSq);
+        mag = R_Sqrtf(magSq);
         magSq = *(f32 *)&g_horizontalEdgeNormalizeScale / mag;
         o->unitDirectionX = o->directionX * magSq;
         o->unitDirectionY = o->directionY * magSq;
@@ -493,7 +423,7 @@ void Graphu64_NormalizeEdgeDirection(void *geometryEdge)
             (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
-        mag = Gu_Sqrtf(magSq);
+        mag = R_Sqrtf(magSq);
         magSq = g_edgeDirectionNormalizeScale / mag;
         o->unitDirectionX = o->directionX * magSq;
         o->unitDirectionY = o->directionY * magSq;
@@ -551,7 +481,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
     yLook = yAt - yEye;
     zLook = zAt - zEye;
 
-    len = g_lookAtNormalizeAndFallbackConstants[0] / Gu_Sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
+    len = g_lookAtNormalizeAndFallbackConstants[0] / R_Sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
     xLook *= len;
     yLook *= len;
     zLook *= len;
@@ -563,7 +493,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
         xRight = g_lookAtNormalizeAndFallbackConstants[1];
     }
     one = g_lookAtHomogeneousScale;
-    len = one / Gu_Sqrtf(xRight * xRight + yRight * yRight + zRight * zRight);
+    len = one / R_Sqrtf(xRight * xRight + yRight * yRight + zRight * zRight);
     xRight *= len;
     yRight *= len;
     zRight *= len;
@@ -571,7 +501,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
     xUp = yLook * zRight - zLook * yRight;
     yUp = zLook * xRight - xLook * zRight;
     zUp = xLook * yRight - yLook * xRight;
-    len = one / Gu_Sqrtf(xUp * xUp + yUp * yUp + zUp * zUp);
+    len = one / R_Sqrtf(xUp * xUp + yUp * yUp + zUp * zUp);
     xUp *= len;
     yUp *= len;
     zUp *= len;
@@ -602,23 +532,13 @@ CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node) {
         ((CVector3 *)&g_cachedSurfaceNormal)->x = 0;
         ((CVector3 *)&g_cachedSurfaceNormal)->z = 0;
         ((CVector3 *)&g_cachedSurfaceNormal)->y = g_cachedSurfaceDefaultNormalY;
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_WORD(int, node) != g_cachedSurfaceNormalNode) {
-#else
-#line 521
-    } else if ((int)node != g_cachedSurfaceNormalNode) {
-#endif
+    } else if (((int)(node)) != g_cachedSurfaceNormalNode) {
 #line 522
         cross_edges((CVector3 *)&g_cachedSurfaceNormal, node);
         Graphu64_NormalizeVec3((CVector3 *)&g_cachedSurfaceNormal);
     }
     *out = *(CVector3 *)&g_cachedSurfaceNormal;
-#if __SIZEOF_POINTER__ > 4
-    g_cachedSurfaceNormalNode = GUEST_WORD(int, node);
-#else
-#line 526
-    g_cachedSurfaceNormalNode = (int)node;
-#endif
+    g_cachedSurfaceNormalNode = ((int)(node));
 #line 527
     return out;
 }
@@ -634,158 +554,58 @@ f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z) {
     if (node == 0) {
         return 0.0f;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_WORD(int, node) != g_cachedCeilingCrossProductNode) {
-#else
-#line 541
-    if ((int)node != g_cachedCeilingCrossProductNode) {
-#endif
+    if (((int)(node)) != g_cachedCeilingCrossProductNode) {
 #line 542
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 542
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 543
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 543
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 544
         a.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 545
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 546
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 546
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 547
         a.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->cur, char *);
-#else
-#line 548
-        p = node->cur;
-#endif
+        p = ((char *)(node->cur));
 #line 549
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->prev, char *);
-#else
-#line 549
-        q = node->prev;
-#endif
+        q = ((char *)(node->prev));
 #line 550
         a.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 551
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 552
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 552
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 553
         b.x = ((CollisionBuildVertex *)p)->x - ((CollisionBuildVertex *)q)->x;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 554
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 555
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 555
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 556
         b.y = ((CollisionBuildVertex *)p)->ceiling - ((CollisionBuildVertex *)q)->ceiling;
-#if __SIZEOF_POINTER__ > 4
-        p = GUEST_GET(node->next, char *);
-#else
-#line 557
-        p = node->next;
-#endif
+        p = ((char *)(node->next));
 #line 558
-#if __SIZEOF_POINTER__ > 4
-        q = GUEST_GET(node->cur, char *);
-#else
-#line 558
-        q = node->cur;
-#endif
+        q = ((char *)(node->cur));
 #line 559
         b.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
         Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
     }
     normal = g_cachedCeilingCrossProduct;
-#if __SIZEOF_POINTER__ > 4
-    g_cachedCeilingCrossProductNode = GUEST_WORD(int, node);
-#else
-#line 563
-    g_cachedCeilingCrossProductNode = (int)node;
-#endif
+    g_cachedCeilingCrossProductNode = ((int)(node));
 #line 564
     if (normal.y == 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-        return ((GUEST_GET(node->prev, CollisionBuildVertex *))->ceiling +
-#else
-#line 565
-        return (((CollisionBuildVertex *)node->prev)->ceiling +
-#endif
+        return ((((CollisionBuildVertex *)(node->prev)))->ceiling +
 #line 566
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(node->cur, CollisionBuildVertex *))->ceiling +
-#else
-#line 566
-                ((CollisionBuildVertex *)node->cur)->ceiling +
-#endif
+                (((CollisionBuildVertex *)(node->cur)))->ceiling +
 #line 567
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(node->next, CollisionBuildVertex *))->ceiling) * g_cachedSurfaceCeilingAverageScale;
-#else
-#line 567
-                ((CollisionBuildVertex *)node->next)->ceiling) * g_cachedSurfaceCeilingAverageScale;
-#endif
+                (((CollisionBuildVertex *)(node->next)))->ceiling) * g_cachedSurfaceCeilingAverageScale;
 #line 568
     }
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(node->prev, char *);
-#else
-#line 569
-    p = node->prev;
-#endif
+    p = ((char *)(node->prev));
 #line 570
     point.x = ((CollisionBuildVertex *)p)->x;
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(node->prev, char *);
-#else
-#line 571
-    p = node->prev;
-#endif
+    p = ((char *)(node->prev));
 #line 572
     point.y = ((CollisionBuildVertex *)p)->ceiling;
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(node->prev, char *);
-#else
-#line 573
-    p = node->prev;
-#endif
+    p = ((char *)(node->prev));
 #line 574
     point.z = ((CollisionBuildVertex *)p)->z;
     return (((point.z - z) * normal.z) +

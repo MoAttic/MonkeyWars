@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_SCROLL_H
 #define MENU_SCROLL_H
@@ -11,21 +11,17 @@
 struct SmpButtonOwnerView;
 struct MenuListWidget;
 struct MenuListWidget {
-    s32 words_00[3];
+    void *parent, *next, *child;
     s16 activeKind;
     s16 widgetKind;
     s32 words_10[2];
     s16 itemExtent;
     s16 reservedWord;
     s32 words_1C[4];
-    s32 fields_2C[5];
-    s32 reservedWord1;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 21
-    struct SmpButtonOwnerView *owner;
-#endif
+    void *links[4];
+    s32 linkedId;
+    void *handler;
+    void *owner;
 #line 22
     struct Key entries[10];
     s32 index;
@@ -38,13 +34,8 @@ extern s32 SmpButton_DispatchListEvent(void *actor, s32 event, s32 itemId, s32 v
 struct SequenceTicksPerQuarterView;
 struct Scroll;
 struct Scroll {
-    char pad[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bar;
-#else
-#line 34
-    struct SequenceTicksPerQuarterView *bar;
-#endif
+    char pad[__builtin_offsetof(struct Element, defaultFocus)];
+    void *bar;
 #line 35
     s32 length;
     s32 count;
@@ -54,21 +45,17 @@ typedef struct Scroll Scroll;
 
 struct MenuSliderWidget;
 struct MenuSliderWidget {
-    s32 words_00[3];
+    void *parent, *next, *child;
     s16 activeKind;
     s16 widgetKind;
     s32 words_10[2];
     s16 itemExtent;
     s16 reservedWord2;
     s32 words_1C[4];
-    s32 fields_2C[5];
-    s32 reservedWord3;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bar;
-#else
-#line 52
-    struct MenuSliderWidget *bar;
-#endif
+    void *links[4];
+    s32 linkedId;
+    void *handler;
+    void *bar;
 #line 53
     s32 length;
     s32 count;
@@ -84,11 +71,7 @@ struct Scroll;
 
 struct MenuSliderWidget;
 typedef struct MenuSliderWidget MenuSliderWidget;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_SCROLL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_SCROLL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -81,11 +81,7 @@ static inline s32 Player_RespawnPromptAlpha(s32 amount)
     return 85 + amount * 170 / 255;
 }
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_ITEM_METRICS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_ITEM_METRICS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

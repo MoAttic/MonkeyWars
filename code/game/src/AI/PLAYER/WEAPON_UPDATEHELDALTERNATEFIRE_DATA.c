@@ -32,20 +32,10 @@ void *Playerai_FindHighestScoringOtherPlayer(Context *context) {
     ScoredPlayerRecord *bestNode = 0;
     int best = -1;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(context->head, ScoredPlayerRecord *);
-#else
-#line 35
-    node = context->head;
-#endif
+    node = ((ScoredPlayerRecord *)(context->head));
 #line 36
     if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(context->base, ScoredPlayerRecord *);
-#else
-#line 37
-        base = context->base;
-#endif
+        base = ((ScoredPlayerRecord *)(context->base));
 #line 38
         do {
             unsigned int own = (unsigned int)((u8 *)node - (u8 *)base) / sizeof(ScoredPlayerRecord);
@@ -55,24 +45,14 @@ void *Playerai_FindHighestScoringOtherPlayer(Context *context) {
                 if (i == own) {
                     continue;
                 }
-#if __SIZEOF_POINTER__ > 4
-                score += GUEST_GET(node->scores, struct ScoreTable *)->value[i];
-#else
-#line 46
-                score += node->scores->value[i];
-#endif
+                score += ((struct ScoreTable *)(node->scores))->value[i];
 #line 47
                 if (best < score) {
                     best = score;
                     bestNode = node;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, ScoredPlayerRecord *);
-#else
-#line 52
-            node = node->next;
-#endif
+            node = ((ScoredPlayerRecord *)(node->next));
 #line 53
         } while (node != 0);
     }

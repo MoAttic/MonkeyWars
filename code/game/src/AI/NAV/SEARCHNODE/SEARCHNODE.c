@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -5,39 +6,20 @@
 #include "TYPES.H"
 #include "AI/NAV/SEARCH_NODE_STATE.H"
 
-/* Stores an id in the first free (-1) of the object's 64 id slots at 0x38 and flags the node with that
-   id in the object's list at 0x24 as active. */
-
-
-
-
-static inline Node *find_node(ObjNavAddGoalNode *obj, int id) {
-    Node *node;
-
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(obj->list, Node *); node != 0; node = GUEST_GET(node->next, Node *)) {
-#else
-#line 17
-    for (node = obj->list; node != 0; node = node->next) {
-#endif
-#line 18
-        if (node->id == id) {
-            return node;
+/* A goal is both an entry in the graph and a flag on its search node. */
+void Nav_AddGoalNode(CNavData *graph, int id) {
+    for (int i = 0; i < 64; ++i) {
+        if (graph->m_nGoalList[i] != -1) continue;
+        for (NavigationSearchNode *node = graph->nodes; node; node = node->next) {
+            if (node->key == id) {
+                graph->m_nGoalList[i] = id;
+                node->goal = 1;
+                return;
+            }
         }
+        abort();
     }
-    return 0;
-}
-
-void Nav_AddGoalNode(ObjNavAddGoalNode *obj, int id) {
-    int i;
-
-    for (i = 0; i < 64; i++) {
-        if (obj->ids[i] == -1) {
-            obj->ids[i] = id;
-            find_node(obj, id)->active = 1;
-            return;
-        }
-    }
+    abort();
 }
 
 int Nav_OpenSearchNode(void *navigationSearchNode) {
@@ -52,12 +34,7 @@ void *Nav_TakeLowestCostOpenNode(void *cNavData) {
     NavigationSearchNode *best;
     f32 best_value;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 49
-    node = graph->nodes;
-#endif
+    node = ((NavigationSearchNode *)(graph->nodes));
 #line 50
     best_value = (-1.0f);
     best = 0;
@@ -70,12 +47,7 @@ void *Nav_TakeLowestCostOpenNode(void *cNavData) {
                     best_value = value;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 61
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 62
         } while (node != 0);
     }
@@ -100,24 +72,14 @@ int Nav_IsSearchNodeClosed(void *navigationSearchNode) {
 
 s32 Nav_HasOpenSearchNodes(CNavData *cNavData) {
     CNavData *graph = cNavData;
-#if __SIZEOF_POINTER__ > 4
-    NavigationSearchNode *record = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 85
-    NavigationSearchNode *record = graph->nodes;
-#endif
+    NavigationSearchNode *record = ((NavigationSearchNode *)(graph->nodes));
 #line 86
     if (record != 0) {
         do {
             if (record->open == 1) {
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, NavigationSearchNode *);
-#else
-#line 91
-            record = record->next;
-#endif
+            record = ((NavigationSearchNode *)(record->next));
 #line 92
         } while (record != 0);
     }
@@ -126,6 +88,6 @@ s32 Nav_HasOpenSearchNodes(CNavData *cNavData) {
 
 /** Clear the word at offset 0x28. */
 void Nav_ClearSearchNodeStatus(void *controller) {
-    ObjRecAt28V2 *record = controller;
-    record->state = 0;
+    NavigationSearchNode *node = controller;
+    node->open = 0;
 }

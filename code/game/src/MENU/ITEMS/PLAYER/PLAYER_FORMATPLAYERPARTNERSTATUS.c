@@ -73,108 +73,45 @@ s32 Player_RestoreControlsOrCreateMenu(void *first, void *second, void *third) {
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
 
-/* Formats a player's status line into a menu field's text through Libc_FormatString (sprintf): one message when the player is its own partner, otherwise a message chosen by the player's mode at 0x12F0 (0 to 6), naming the partner's character from 0x84 of its record at 0x5D8 when there is a partner. */
-#if __SIZEOF_POINTER__ > 4
+/* Formats a player's status line into a menu field's text through native_sprintf (sprintf): one message when the player is its own partner, otherwise a message chosen by the player's mode at 0x12F0 (0 to 6), naming the partner's character from 0x84 of its record at 0x5D8 when there is a partner. */
 typedef struct StatusPlayer {
     char pad0[0x5D8];
-    N64cGuestPtr record;
+    void *record;
     char pad5DC[0x12EC - 0x5DC];
-    N64cGuestPtr partner;
+    void *partner;
     unsigned int mode;
 } StatusPlayer;
-#else
-#line 108
-typedef struct StatusPlayer {
-    char pad0[0x5D8];
-    char *record;
-    char pad5DC[0x12EC - 0x5DC];
-    struct StatusPlayer *partner;
-    unsigned int mode;
-} StatusPlayer;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct {
     char pad0[0x10];
-    N64cGuestPtr text;
+    void *text;
 } Field;
-#else
-#line 116
-typedef struct {
-    char pad0[0x10];
-    char **text;
-} Field;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct {
     char pad0[0x18];
-    N64cGuestPtr field;
+    void *field;
 } Item;
-#else
-#line 121
-typedef struct {
-    char pad0[0x18];
-    Field *field;
-} Item;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct {
     char pad0[0x1C];
-    N64cGuestPtr player;
+    void *player;
 } Owner;
-#else
-#line 126
-typedef struct {
-    char pad0[0x1C];
-    StatusPlayer *player;
-} Owner;
-#endif
 
 
 s32 Player_FormatPlayerPartnerStatus(Item *item, Owner *owner) {
-#if __SIZEOF_POINTER__ > 4
-    StatusPlayer *player = GUEST_GET(owner->player, StatusPlayer *);
-#else
-#line 133
-    StatusPlayer *player = owner->player;
-#endif
+    StatusPlayer *player = ((StatusPlayer *)(owner->player));
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    char *text = GUEST_GET(GUEST_GET(GUEST_GET(item->field, Field *)->text, N64cGuestPtr *)[g_languageIndex], char *);
+    char *text = ((char *)(((void **)(((Field *)(item->field))->text))[g_languageIndex]));
 #else
-    char *text = item->field->text[g_languageIndex];
+    char *text = ((char *)(*(void **)((void *)(((Field *)(item->field))->text))));
 #endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    char *text = GUEST_GET(*(N64cGuestPtr *)GUEST_GET(GUEST_GET(item->field, Field *)->text, void *), char *);
-#else
-#line 137
-    char *text = *item->field->text;
-#endif
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->partner, struct StatusPlayer *) == player) {
-#else
-#line 139
-    if (player->partner == player) {
-#endif
-        Libc_FormatString(text, playerStatusText0());
+    if (((struct StatusPlayer *)(player->partner)) == player) {
+        native_sprintf(text, playerStatusText0());
         Player_CollapseKillSpaces(text);
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET(player->partner, struct StatusPlayer *) != 0) {
-#else
-#line 141
-    } else if (player->partner != 0) {
-#endif
+    } else if (((struct StatusPlayer *)(player->partner)) != 0) {
         char partnerName[16];
         const char *format = NULL;
-#if __SIZEOF_POINTER__ > 4
-        const char *rawName = (const char *)&((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name;
-#else
-        const char *rawName = (const char *)&((Shared_PlayerSettingsRecord *)player->partner->record)->name;
-#endif
+        const char *rawName = (const char *)&((Shared_PlayerSettingsRecord *)((char *)(((struct StatusPlayer *)(player->partner))->record)))->name;
         switch (player->mode) {
         case 0: format = playerStatusText1(); break;
         case 1: format = playerStatusText2(); break;
@@ -187,27 +124,23 @@ s32 Player_FormatPlayerPartnerStatus(Item *item, Owner *owner) {
         }
         if (format != NULL) {
             Player_CopyTrimmedName(partnerName, sizeof partnerName, rawName);
-            Libc_FormatString(text, format, partnerName);
+            native_sprintf(text, format, partnerName);
             Player_CollapseKillSpaces(text);
         }
     } else {
         switch (player->mode) {
-        case 0: Libc_FormatString(text, playerStatusText8()); break;
-        case 1: Libc_FormatString(text, playerStatusText9()); break;
-        case 2: Libc_FormatString(text, playerStatusText10()); break;
-        case 3: Libc_FormatString(text, playerStatusText11()); break;
-        case 4: Libc_FormatString(text, playerStatusText12()); break;
-        case 5: Libc_FormatString(text, playerStatusText13()); break;
-        case 6: Libc_FormatString(text, playerStatusText14()); break;
+        case 0: native_sprintf(text, playerStatusText8()); break;
+        case 1: native_sprintf(text, playerStatusText9()); break;
+        case 2: native_sprintf(text, playerStatusText10()); break;
+        case 3: native_sprintf(text, playerStatusText11()); break;
+        case 4: native_sprintf(text, playerStatusText12()); break;
+        case 5: native_sprintf(text, playerStatusText13()); break;
+        case 6: native_sprintf(text, playerStatusText14()); break;
         }
         Player_CollapseKillSpaces(text);
     }
     return 0;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_PLAYER_PLAYER_FORMATPLAYERPARTNERSTATUS_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_PLAYER_PLAYER_FORMATPLAYERPARTNERSTATUS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

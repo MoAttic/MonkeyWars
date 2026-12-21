@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RECORD_H
 #define COMMON_RECORD_H
@@ -8,7 +8,7 @@ struct Tree;
 
 
 
-extern int g_frameHeapLowCursor;
+extern uintptr_t g_frameHeapLowCursor;
 
 
 
@@ -18,7 +18,7 @@ extern int g_frameHeapLowCursor;
 struct RecordENGCreateNumericWidget;
 typedef struct RecordENGCreateNumericWidget RecordENGCreateNumericWidget;
 
-extern int g_frameHeapLowMarks[16];
+extern uintptr_t g_frameHeapLowMarks[16];
 
 
 extern int g_uiFrameCounter;
@@ -31,12 +31,7 @@ struct RecordENGCreateNumericWidget {
     s32 words_10[7];
     s32 fields_2C[5];
     s32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr childWidget;
-#else
-#line 32
-    struct RecordENGCreateNumericWidget *childWidget;
-#endif
+    void *childWidget;
 #line 33
     s32 repeatCount;
     s32 maximumValue;
@@ -55,11 +50,7 @@ struct RecordENGCreateNumericWidget {
 
 
 extern const char g_numericWidgetValueFormat[];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORD_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORD_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

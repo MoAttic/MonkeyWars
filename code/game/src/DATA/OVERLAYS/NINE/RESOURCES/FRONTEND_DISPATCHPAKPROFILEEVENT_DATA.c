@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "DATA/SCENARIO_SETUP/FRONTEND_DISPATCHPAKPROFILEEVENT_DATA.H"
 
@@ -43,18 +44,11 @@ unsigned int D_src_95297a43[42] = {
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded exact candidate, normalized from prior lane proof. */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_FrontendDispatchpakprofileeventPointerWords1, 4, 36)
-".long 0x00000E07,0x00000013,g_Frontend_ReturnProfileEventZeroPackedAddress242,0x00000E0A,0x00000013,g_Frontend_UpdatePakScreenExitPackedAddress242,0x00000E08,0x00000013\n"
-".long g_Frontend_UpdatePakScreenPanelsPackedAddress242\n"
-N64C_ASM_DATA_END);
-#else
 #line 46
-unsigned int g_FrontendDispatchpakprofileeventPointerWords1[9] = {
-    0x00000E07, 0x00000013, (unsigned int)g_Frontend_ReturnProfileEventZeroPackedAddress242, 0x00000E0A, 0x00000013, (unsigned int)g_Frontend_UpdatePakScreenExitPackedAddress242, 0x00000E08, 0x00000013,
-    (unsigned int)g_Frontend_UpdatePakScreenPanelsPackedAddress242,
+uintptr_t g_FrontendDispatchpakprofileeventPointerWords1[9] = {
+    0x00000E07, 0x00000013, (uintptr_t)g_Frontend_ReturnProfileEventZeroPackedAddress242, 0x00000E0A, 0x00000013, (uintptr_t)g_Frontend_UpdatePakScreenExitPackedAddress242, 0x00000E08, 0x00000013,
+    (uintptr_t)g_Frontend_UpdatePakScreenPanelsPackedAddress242,
 };
-#endif
 #line 50
 #endif
 

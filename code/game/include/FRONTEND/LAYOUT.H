@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef FRONTEND_LAYOUT_H
 #define FRONTEND_LAYOUT_H
@@ -28,12 +28,7 @@ struct EntryFrontendSetGridCellValues;
 struct IntPair;
 struct EntryFrontendSetGridCellValues {
     char pad_00[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cells;
-#else
-#line 29
-    struct IntPair *cells;
-#endif
+    void *cells;
 #line 30
     u8 pad_48[3];
     u8 width;
@@ -46,12 +41,7 @@ struct OwnedImage;
 struct ObjectFrontendDestroyGridList;
 struct ObjectFrontendDestroyGridList {
     char pad[0x44];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr child;
-#else
-#line 41
     void *child;
-#endif
 #line 42
 };
 
@@ -79,19 +69,9 @@ struct OwnedImage {
     s16 paletteEntries;
     char padC[4];
     s32 paletteCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr palette;
-#else
-#line 68
     void *palette;
-#endif
-#line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pixels;
-#else
 #line 69
     void *pixels;
-#endif
 #line 70
     s32 resourceId;
 };
@@ -133,12 +113,7 @@ struct sm_dllistbox;
 struct sm_dllistbox {
     Layout layout;
     s32 pad2C[6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr contents;
-#else
-#line 110
-    s32 *contents;
-#endif
+    void *contents;
 #line 111
     char pad48[3];
     u8 columns;
@@ -154,19 +129,9 @@ struct sm_dllistbox {
     u8 bg;
     u8 selectedFg;
     u8 selectedBg;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widths;
-#else
-#line 125
-    s32 *widths;
-#endif
+    void *widths;
 #line 126
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr heights;
-#else
-#line 126
-    s32 *heights;
-#endif
+    void *heights;
 #line 127
 };
 
@@ -180,39 +145,14 @@ struct sm_dllistbox;
 typedef struct sm_dllistbox sm_dllistbox;
 
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct ImageDescriptor { u8 format; char pad1[7]; s16 width; char padA[0xA]; N64cGuestPtr pixels; N64cGuestPtr palette; } ImageDescriptor;
-#else
-#line 139
-typedef struct ImageDescriptor { u8 format; char pad1[7]; s16 width; char padA[0xA]; void *pixels, *palette; } ImageDescriptor;
-#endif
+typedef struct ImageDescriptor { u8 format; char pad1[7]; s16 width; char padA[0xA]; void *pixels; void *palette; } ImageDescriptor;
 #line 140
 extern Format g_destinationPixelFormat;
 extern Format g_sourcePixelFormat;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_writeDestinationColor;
-#else
-#line 192
-extern void (*g_writeDestinationColor)(void);
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_readSourceColor;
-#else
-#line 193
-extern void (*g_readSourceColor)(void);
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_writeDestinationIndex;
-#else
-#line 194
-extern void (*g_writeDestinationIndex)(void);
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_readSourceIndex;
-#else
-#line 195
-extern void (*g_readSourceIndex)(void);
-#endif
+extern void *g_writeDestinationColor;
+extern void *g_readSourceColor;
+extern void *g_writeDestinationIndex;
+extern void *g_readSourceIndex;
 extern void g_Frontend_WriteDestinationHalfwordPixelAddress(void);
 extern void g_Frontend_WriteDestinationThreeBytePixelAddress(void);
 extern void g_Frontend_WriteDestinationWordPixelAddress(void);
@@ -226,11 +166,7 @@ extern void g_Frontend_ReadSourceByteIndexAddress(void);
 extern void g_Frontend_UseHalfwordPixelOffsetAddress(void);
 extern void g_Frontend_UseThreeBytePixelOffsetAddress(void);
 extern void g_Frontend_UseWordPixelOffsetAddress(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_LAYOUT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_LAYOUT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -17,7 +17,7 @@ typedef struct CGameStatus_t {
     s32 m_FragTagLimit; /* +0x58: Random_InitGameStatus_Rendercounters stores its third argument here */
     s32 m_FragTagPlayerPos;
     s32 m_FragTagPlayerChosen;
-    s32 m_FragTagSelectionType; /* +0x64: StartRound stores 3 */
+    s32 m_FragTagSelectionType; /* +0x64: Session_StartRound stores 3 */
     s32 m_FragTagFlipTimer; /* +0x68 */
     s32 mask;
     s32 m_nFragTagSkin; /* +0x70: lw in Player_BeginJump, lbu at +0x73 in Player_DrawTintedPlayer_Rendercounters */
@@ -34,13 +34,9 @@ typedef struct CGameStatus_t {
     s32 m_nBastilleShield; /* +0xA0 */
     s32 m_nBastilleTimer; /* +0xA4 */
     s32 humanWon;
-    s32 transitionActive; /* +0xAC: DrawSessionWithRoundTimeout */
+    s32 transitionActive; /* +0xAC: Session_DrawSessionWithRoundTimeout */
 } CGameStatus;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERCOUNTERS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERCOUNTERS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

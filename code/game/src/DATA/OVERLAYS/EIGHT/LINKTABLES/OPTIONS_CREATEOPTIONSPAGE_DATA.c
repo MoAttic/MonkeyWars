@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "DATA/OVLTBL/OPTIONS_CREATEOPTIONSPAGE_DATA.H"
 
@@ -50,16 +51,10 @@ unsigned int D_src_4b23fe05[65] = {
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded us-rev1 data; explicit withholding in other holders. */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_OptionsCreateoptionspageEncodedWords, 4, 12)
-".long 0x00000E08,0x00000004,g_frontend_UpdateOptionsPageExitEntry\n"
-N64C_ASM_DATA_END);
-#else
 #line 53
-unsigned int g_OptionsCreateoptionspageEncodedWords[3] = {
-    0x00000E08, 0x00000004, (unsigned int)g_frontend_UpdateOptionsPageExitEntry,
+uintptr_t g_OptionsCreateoptionspageEncodedWords[3] = {
+    0x00000E08, 0x00000004, (uintptr_t)g_frontend_UpdateOptionsPageExitEntry,
 };
-#endif
 #line 56
 #endif
 
@@ -68,20 +63,20 @@ extern char g_Menu_DispatchOptionsTransitionEventAddress[];
 extern char g_frontend_UpdateOptionsPageExitEntry[];
 extern char g_Frontend_DispatchOptionsPageEventAddress[];
 extern char g_Frontend_DispatchCompactOptionsEventAddress[];
-unsigned int g_optionsCreateOptionsPageEntryTriples[54] = {
-    0xe06, 4, (unsigned int)(g_Menu_DispatchOptionsTransitionEventAddress + 148), 0xe03,
-    4, (unsigned int)(g_Menu_DispatchOptionsTransitionEventAddress + 3936), 2, 4,
-    (unsigned int)(g_frontend_UpdateOptionsPageExitEntry + 316), 1, 4, (unsigned int)(g_frontend_UpdateOptionsPageExitEntry + 124),
+uintptr_t g_optionsCreateOptionsPageEntryTriples[54] = {
+    0xe06, 4, (uintptr_t)(g_Menu_DispatchOptionsTransitionEventAddress + 148), 0xe03,
+    4, (uintptr_t)(g_Menu_DispatchOptionsTransitionEventAddress + 3936), 2, 4,
+    (uintptr_t)(g_frontend_UpdateOptionsPageExitEntry + 316), 1, 4, (uintptr_t)(g_frontend_UpdateOptionsPageExitEntry + 124),
     0, 0, 0, 0xe08,
-    11, (unsigned int)(g_Frontend_DispatchOptionsPageEventAddress + 604), 0xe06, 11,
-    (unsigned int)(g_Frontend_DispatchOptionsPageEventAddress + 144), 0xe03, 11, (unsigned int)(g_Frontend_DispatchOptionsPageEventAddress + 548),
-    2, 11, (unsigned int)(g_Frontend_DispatchOptionsPageEventAddress + 860), 1,
-    11, (unsigned int)(g_Frontend_DispatchOptionsPageEventAddress + 656), 0, 0,
-    0, 0xe08, 22, (unsigned int)(g_Menu_DispatchOptionsTransitionEventAddress + 2520),
-    0xe0a, 22, (unsigned int)(g_Menu_DispatchOptionsTransitionEventAddress + 1956), 0xe06,
-    22, (unsigned int)(g_Menu_DispatchOptionsTransitionEventAddress + 684), 0xe03, 22,
-    (unsigned int)(g_Frontend_DispatchCompactOptionsEventAddress + 144), 2, 22, (unsigned int)(g_Frontend_DispatchCompactOptionsEventAddress + 568),
-    1, 22, (unsigned int)(g_Frontend_DispatchCompactOptionsEventAddress + 208), 0,
+    11, (uintptr_t)(g_Frontend_DispatchOptionsPageEventAddress + 604), 0xe06, 11,
+    (uintptr_t)(g_Frontend_DispatchOptionsPageEventAddress + 144), 0xe03, 11, (uintptr_t)(g_Frontend_DispatchOptionsPageEventAddress + 548),
+    2, 11, (uintptr_t)(g_Frontend_DispatchOptionsPageEventAddress + 860), 1,
+    11, (uintptr_t)(g_Frontend_DispatchOptionsPageEventAddress + 656), 0, 0,
+    0, 0xe08, 22, (uintptr_t)(g_Menu_DispatchOptionsTransitionEventAddress + 2520),
+    0xe0a, 22, (uintptr_t)(g_Menu_DispatchOptionsTransitionEventAddress + 1956), 0xe06,
+    22, (uintptr_t)(g_Menu_DispatchOptionsTransitionEventAddress + 684), 0xe03, 22,
+    (uintptr_t)(g_Frontend_DispatchCompactOptionsEventAddress + 144), 2, 22, (uintptr_t)(g_Frontend_DispatchCompactOptionsEventAddress + 568),
+    1, 22, (uintptr_t)(g_Frontend_DispatchCompactOptionsEventAddress + 208), 0,
     0, 0,
 };
 #endif

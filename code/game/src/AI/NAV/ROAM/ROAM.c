@@ -10,7 +10,7 @@
 #include "AI/NAV/ROAM.H"
 
 /* Runs a computer player's think step: when it has reached its goal node or the goal at 0x22C is past
-   the node count g_navigationNodeCount, it picks a new goal as Nav_InitRoamingWithJumps does (Nav_SelectFlaggedRoamingGoal for a player
+   the node count g_navigationGraph.m_nNavNodes, it picks a new goal as Nav_InitRoamingWithJumps does (Nav_SelectFlaggedRoamingGoal for a player
    flagged at 0x94 in mode 12, otherwise up to ten random nodes of g_navigationGraph not flagged 0x400); then
    it counts down the jump timer at 0x320 and on expiry makes its player jump (bit 0x10 at 0x6B0)
    unless the player is in state 0xF, holds input bits 0x3000 or the bot is busy at 0x314, rerolls an
@@ -40,12 +40,7 @@ extern void Nav_UpdatePlayerSteering(void *);
 
 
 void Nav_UpdateRoamingWithJumps(Shared_Actor *actorContext) {
-#if __SIZEOF_POINTER__ > 4
-    void *actor = GUEST_GET((GUEST_GET((actorContext->entity), Shared_ActorView *))->owner, void *);
-#else
-#line 43
-    void *actor = ((Shared_ActorView *)(actorContext->entity))->owner;
-#endif
+    void *actor = ((Shared_ActorView *)actorContext)->owner;
 #line 44
     void *player;
     s32 busy;
@@ -53,18 +48,13 @@ void Nav_UpdateRoamingWithJumps(Shared_Actor *actorContext) {
     s32 state;
 
     if (((NavigationBrainView *)(actor))->node == ((NavigationBrainView *)(actor))->goal
-        || !(((NavigationBrainView *)(actor))->goal < g_navigationNodeCount)) {
-#if __SIZEOF_POINTER__ > 4
-        void *data = GUEST_GET(((Shared_ActorView *)(GUEST_GET(*(N64cGuestPtr *)actor, void *)))->controls, void *);
-#else
-#line 51
-        void *data = ((Shared_ActorView *)(*(void **) actor))->controls;
-#endif
+        || !(((NavigationBrainView *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
+        void *data = ((void *)(((Shared_ActorView *)(((void *)(*(void **)actor))))->controls));
 #line 52
         if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);
         } else {
-            s32 global_count = g_navigationNodeCount;
+            s32 global_count = g_navigationGraph.m_nNavNodes;
             s32 *table = (void *)&g_navigationGraph;
             s32 tries = 0;
             s32 candidate;
@@ -72,7 +62,7 @@ void Nav_UpdateRoamingWithJumps(Shared_Actor *actorContext) {
                 candidate = ((NavigationBrainView *)(actor))->goal;
 loop:
                 if (tries < 10) {
-                    candidate = Graphu64_NextRandom() % table[1];
+                    candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                     if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
                         candidate = ((NavigationBrainView *)(actor))->goal;
                     }
@@ -95,12 +85,7 @@ store_c:
         }
     }
     if (--((NavigationBrainView *)(actor))->jumpTimer == 0) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(*(N64cGuestPtr *)actor, void *);
-#else
-#line 87
-        player = *(void **) actor;
-#endif
+        player = ((void *)(*(void **)actor));
         state = ((Shared_ActorView *)(player))->action != 15;
         busy = ((NavigationBrainView *)(actor))->busy != 0;
         held = (((Shared_ActorView *)(player))->unk_0x0038 & 0x3000) != 0;
@@ -136,27 +121,17 @@ store_c:
 
 void Nav_InitRoamingWithJumps(Shared_Actor *actorStorage)
 {
-#if __SIZEOF_POINTER__ > 4
-    void *actor = GUEST_GET((GUEST_GET((actorStorage->entity), Shared_ActorView *))->owner, void *);
-#else
-#line 123
-    void *actor = ((Shared_ActorView *)(actorStorage->entity))->owner;
-#endif
+    void *actor = ((Shared_ActorView *)actorStorage)->owner;
 #line 124
 
     ((NavigationBrainView *)(actor))->state = 0;
     {
-#if __SIZEOF_POINTER__ > 4
-        void *data = GUEST_GET(((Shared_ActorView *)(GUEST_GET(*(N64cGuestPtr *)actor, void *)))->controls, void *);
-#else
-#line 127
-        void *data = ((Shared_ActorView *)(*(void **)actor))->controls;
-#endif
+        void *data = ((void *)(((Shared_ActorView *)(((void *)(*(void **)actor))))->controls));
 #line 128
         if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);
         } else {
-            s32 global_count = g_navigationNodeCount;
+            s32 global_count = g_navigationGraph.m_nNavNodes;
             s32 *table = (void *)&g_navigationGraph;
             s32 tries = 0;
             s32 candidate;
@@ -164,7 +139,7 @@ void Nav_InitRoamingWithJumps(Shared_Actor *actorStorage)
                 candidate = ((NavigationBrainView *)(actor))->goal;
 loop:
                 if (tries < 10) {
-                    candidate = Graphu64_NextRandom() % table[1];
+                    candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                     if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
                         candidate = ((NavigationBrainView *)(actor))->goal;
                     }
@@ -202,11 +177,11 @@ void Nav_ChooseNewRoamingGoal(void *controller)
     s32 *table = (void *)&g_navigationGraph;
     s32 tries = 0;
     s32 candidate;
-    if (table[1] >= 2) {
+    if (g_navigationGraph.m_nNavNodes >= 2) {
         candidate = ((NavigationBrainView *)(controller))->goal;
 loop:
         if (tries < 10) {
-            candidate = Graphu64_NextRandom() % table[1];
+            candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
             if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
                 candidate = ((NavigationBrainView *)(controller))->goal;
             }

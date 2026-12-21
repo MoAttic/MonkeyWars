@@ -18,12 +18,7 @@ s32 PAKInterface_FindEmptyPlayerLink(void) {
         if (found != -1) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].player == -1) {
-#else
-#line 21
-        if (g_pakProfileScreenState->links[i].player == -1) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->links[i].player == -1) {
             found = i;
         }
     }

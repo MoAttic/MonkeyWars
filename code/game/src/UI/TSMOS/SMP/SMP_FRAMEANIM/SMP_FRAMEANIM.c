@@ -31,12 +31,7 @@ s32 SmpFrameAnim_HasSequenceFlags(struct FrameSequence *sequence, s32 bits);
 s32 SmpFrameAnim_UpdateFrameSequence(struct FrameSequence *sequence, s32 unused, s32 elapsed) {
     if (SmpFrameAnim_HasSequenceFlags(sequence, 4) == 0) {
         sequence->elapsed += elapsed;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(sequence->target, struct FrontendArchiveHandleView *)->archiveHandle = GUEST_GET(sequence->frames, s32 *)[sequence->frame];
-#else
-#line 34
-        sequence->target->archiveHandle = sequence->frames[sequence->frame];
-#endif
+        ((struct FrontendArchiveHandleView *)(sequence->target))->archiveHandle = ((s32 *)(sequence->frames))[sequence->frame];
 #line 35
         if (sequence->elapsed > sequence->duration) {
             sequence->elapsed = 0;
@@ -99,34 +94,24 @@ void SmpFrameAnim_SetLoopCount(struct FrameSequence *sequence, s32 loops);
 extern void Node_InsertWidgetBefore(struct Tree *node, struct Tree *added);
 
 void SmpFrameAnim_RegisterFrameAnimClass(void) {
-    SmSmngr_RegisterElementHandlers(2911, g_SmpFrameAnim_DispatchEventAddress, g_SmpFrameAnim_IgnoreEventAddress, 3);
+    SmSmngr_RegisterElementHandlers(2911, SmpFrameAnim_DispatchEvent, SmpFrameAnim_IgnoreEvent, 3);
 }
 
 Animation *SmpFrameAnim_CreateFrameSequence(s32 id, s32 *frames) {
-    s32 widget;
+    void *widget;
     Animation *anim;
 
-#if __SIZEOF_POINTER__ > 4
-    widget = GUEST_WORD(s32, Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), (u16)id));
-#else
-#line 103
-    widget = (s32)Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), (u16)id);
-#endif
+    widget = ((void *)(Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), (u16)id)));
 #line 104
     Node_GetScreenData(GetMenuScreenOwner());
-    anim = Cache_AllocateMemory(100);
-    XPlus_FillBytes(anim, 0, 100);
+    anim = Cache_AllocateMemory(sizeof *anim);
+    XPlus_FillBytes(anim, 0, sizeof *anim);
     anim->kindB = 2911;
     anim->flags = 8;
     anim->kindA = 2911;
     anim->widget = widget;
     anim->reservedWordA = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(anim->frames, frames);
-#else
-#line 112
-    anim->frames = frames;
-#endif
+    ((anim->frames) = (frames));
 #line 113
     anim->reservedWordB = 0;
     anim->count = 0;
@@ -137,12 +122,7 @@ Animation *SmpFrameAnim_CreateFrameSequence(s32 id, s32 *frames) {
     SmpFrameAnim_SetSequenceFrame(anim, 0);
     SmpFrameAnim_SetSequenceDuration(anim, 0);
     SmpFrameAnim_SetLoopCount(anim, 0);
-#if __SIZEOF_POINTER__ > 4
-    Node_InsertWidgetBefore(GUEST_PTR(widget, struct Tree *), anim);
-#else
-#line 122
-    Node_InsertWidgetBefore(GUEST_PTR(widget, void *), anim);
-#endif
+    Node_InsertWidgetBefore(((struct Tree *)(widget)), anim);
 #line 123
     return anim;
 }
@@ -230,33 +210,18 @@ s32 SmpFrameAnim_DispatchEvent(void *widget, s32 eventId, s32 eventData0, s32 ev
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_frameAnimationEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 209
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 210
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 214
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 215
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 218
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 219
     }
     return 0;

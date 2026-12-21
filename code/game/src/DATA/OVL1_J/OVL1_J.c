@@ -1,3 +1,4 @@
+#include <stdint.h>
 
 
 /* 80408CB0_16.CPP */
@@ -55,63 +56,41 @@ unsigned int g_LoadoutAbilitiesItemsUsRev1[16] = {
 
 /* g_MenuEventHandlersE6804UsRev1_Ovl1J.CPP */
 #if defined(VERSION_US_REV1)
-extern char addrLow_Player_StartFourPlayerResults[];
-extern char addrLow_Player_UpdateFourPlayerResults[];
-extern char addrLow_Player_DrawFourPlayerResults[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_MenuEventHandlersE6804UsRev1, 4, 36)
-".long 0x00000E07,0x00000008,addrLow_Player_StartFourPlayerResults,0x00000E08,0x00000008,addrLow_Player_UpdateFourPlayerResults,0x00000E0A,0x00000008\n"
-".long addrLow_Player_DrawFourPlayerResults\n"
-N64C_ASM_DATA_END);
-#else
+extern char Player_StartFourPlayerResults[];
+extern char Player_UpdateFourPlayerResults[];
+extern char Player_DrawFourPlayerResults[];
 #line 61
-unsigned int g_MenuEventHandlersE6804UsRev1[9] = {
-    0x00000E07, 0x00000008, (unsigned int)addrLow_Player_StartFourPlayerResults, 0x00000E08, 0x00000008, (unsigned int)addrLow_Player_UpdateFourPlayerResults, 0x00000E0A, 0x00000008,
-    (unsigned int)addrLow_Player_DrawFourPlayerResults,
+uintptr_t g_MenuEventHandlersE6804UsRev1[9] = {
+    0x00000E07, 0x00000008, (uintptr_t)Player_StartFourPlayerResults, 0x00000E08, 0x00000008, (uintptr_t)Player_UpdateFourPlayerResults, 0x00000E0A, 0x00000008,
+    (uintptr_t)Player_DrawFourPlayerResults,
 };
-#endif
 #line 65
 #endif
 
 /* g_MenuEventHandlersE6834UsRev1_Ovl1J.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E59E6_unclaimed_E6828 */
-extern char addrLow_Player_CreateFourPlayerResults[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_Ovl1JEncodedWords, 4, 12)
-".long 0x00000E06,0x00000008,addrLow_Player_CreateFourPlayerResults\n"
-N64C_ASM_DATA_END);
-#else
 #line 71
-unsigned int g_Ovl1JEncodedWords[3] = {
-    0x00000E06, 0x00000008, (unsigned int)addrLow_Player_CreateFourPlayerResults,
+extern char Player_CreateFourPlayerResults[];
+uintptr_t g_Ovl1JEncodedWords[3] = {
+    0x00000E06, 0x00000008, (uintptr_t)Player_CreateFourPlayerResults,
 };
-#endif
 #line 74
 
-extern char addrLow_Frontend_ConfirmEquipmentSelection[];
-extern char addrLow_Frontend_FreeEquipmentScreen[];
-extern char addrLow_Frontend_RestoreEquipmentSelections[];
-extern char addrLow_Frontend_SelectPreviousEquipmentColumn[];
-extern char addrLow_Frontend_SelectNextEquipmentColumn[];
-extern char addrLow_Frontend_SelectPreviousEquipmentChoice[];
-extern char addrLow_Frontend_SelectNextEquipmentChoice[];
-extern char addrLow_Frontend_CancelEquipmentSelection[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_MenuEventHandlersE6834UsRev1, 4, 108)
-".long 0x00000E03,0x00000008,addrLow_Frontend_FreeEquipmentScreen,0x0000000A,0x00000008,addrLow_Frontend_RestoreEquipmentSelections,0x00000002,0x00000008\n"
-".long addrLow_Frontend_CancelEquipmentSelection,0x00000001,0x00000008,addrLow_Frontend_ConfirmEquipmentSelection,0x00000007,0x00007530,addrLow_Frontend_SelectPreviousEquipmentChoice,0x00000005\n"
-".long 0x00007530,addrLow_Frontend_SelectPreviousEquipmentColumn,0x00000008,0x00007530,addrLow_Frontend_SelectNextEquipmentChoice,0x00000006,0x00007530,addrLow_Frontend_SelectNextEquipmentColumn\n"
-".long 0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
+extern char Frontend_ConfirmEquipmentSelection[];
+extern char Frontend_FreeEquipmentScreen[];
+extern char Frontend_RestoreEquipmentSelections[];
+extern char Frontend_SelectPreviousEquipmentColumn[];
+extern char Frontend_SelectNextEquipmentColumn[];
+extern char Frontend_SelectPreviousEquipmentChoice[];
+extern char Frontend_SelectNextEquipmentChoice[];
+extern char Frontend_CancelEquipmentSelection[];
 #line 83
-unsigned int g_MenuEventHandlersE6834UsRev1[27] = {
-    0x00000E03, 0x00000008, (unsigned int)addrLow_Frontend_FreeEquipmentScreen, 0x0000000A, 0x00000008, (unsigned int)addrLow_Frontend_RestoreEquipmentSelections, 0x00000002, 0x00000008,
-    (unsigned int)addrLow_Frontend_CancelEquipmentSelection, 0x00000001, 0x00000008, (unsigned int)addrLow_Frontend_ConfirmEquipmentSelection, 0x00000007, 0x00007530, (unsigned int)addrLow_Frontend_SelectPreviousEquipmentChoice, 0x00000005,
-    0x00007530, (unsigned int)addrLow_Frontend_SelectPreviousEquipmentColumn, 0x00000008, 0x00007530, (unsigned int)addrLow_Frontend_SelectNextEquipmentChoice, 0x00000006, 0x00007530, (unsigned int)addrLow_Frontend_SelectNextEquipmentColumn,
+uintptr_t g_MenuEventHandlersE6834UsRev1[27] = {
+    0x00000E03, 0x00000008, (uintptr_t)Frontend_FreeEquipmentScreen, 0x0000000A, 0x00000008, (uintptr_t)Frontend_RestoreEquipmentSelections, 0x00000002, 0x00000008,
+    (uintptr_t)Frontend_CancelEquipmentSelection, 0x00000001, 0x00000008, (uintptr_t)Frontend_ConfirmEquipmentSelection, 0x00000007, 0x00007530, (uintptr_t)Frontend_SelectPreviousEquipmentChoice, 0x00000005,
+    0x00007530, (uintptr_t)Frontend_SelectPreviousEquipmentColumn, 0x00000008, 0x00007530, (uintptr_t)Frontend_SelectNextEquipmentChoice, 0x00000006, 0x00007530, (uintptr_t)Frontend_SelectNextEquipmentColumn,
     0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 89
 #endif

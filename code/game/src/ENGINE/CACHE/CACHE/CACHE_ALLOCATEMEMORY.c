@@ -13,21 +13,21 @@
 extern OSMesgQueue g_resourceHeapLockQueue;
 extern s32 s_allocText;
 
-extern struct CacheAllocationNodeView *Cache_AllocateResourceNodeStorage(s32, s32, u32);
+extern struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32, s32, u32);
 extern void Cache_WaitForResourceSlotRelease(void);
 extern s32 Cache_SelectAllocationCandidate(s32, s32, s32);
 
 /* Allocates size bytes (plus a 16-byte heap header) from the scene heap under the heap lock; when the
    heap is full it purges unused resources and retries. The game uses it as its malloc. */
 void *Cache_AllocateMemory(s32 size) {
-    struct CacheAllocationNodeView *node;
-    struct CacheAllocationNodeView *current;
+    struct CacheResourceBlockView *node;
+    struct CacheResourceBlockView *current;
     s32 allocation_size;
     s32 counter;
     s32 counter2;
     s32 counter3;
     s32 counter4;
-    s32 payload;
+    unsigned char *payload;
     void *result;
 
     allocation_size = size + 16;
@@ -80,15 +80,9 @@ void *Cache_AllocateMemory(s32 size) {
         }
     }
     if (current != 0) {
-        payload = current->payload;
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_PTR((payload + 16), void *);
-        GUEST_SET(*GUEST_PTR(payload, N64cGuestPtr *), current);
-#else
-#line 106
-        result = (void *)(payload + 16);
-        *(struct CacheAllocationNodeView **)payload = current;
-#endif
+        payload = current->data;
+        result = ((void *)((payload + 16)));
+        ((*((void **)(payload))) = (current));
 #line 108
         return result;
     }

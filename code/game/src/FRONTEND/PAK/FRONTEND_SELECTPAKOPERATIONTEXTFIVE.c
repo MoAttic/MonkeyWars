@@ -29,48 +29,23 @@ s32 Frontend_SelectPakOperationTextFive(struct PakActionLabelView *field) {
         case 4: goto case_4;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationFiveDefaultLabel);
-#else
-#line 32
-    field->text = g_pakOperationFiveDefaultLabel;
-#endif
+    ((field->text) = (g_pakOperationFiveDefaultLabel));
 #line 33
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationFiveStateOneLabel);
-#else
-#line 35
-    field->text = g_pakOperationFiveStateOneLabel;
-#endif
+    ((field->text) = (g_pakOperationFiveStateOneLabel));
 #line 36
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationFiveStateTwoLabel);
-#else
-#line 38
-    field->text = g_pakOperationFiveStateTwoLabel;
-#endif
+    ((field->text) = (g_pakOperationFiveStateTwoLabel));
 #line 39
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationFiveStateThreeLabel);
-#else
-#line 41
-    field->text = g_pakOperationFiveStateThreeLabel;
-#endif
+    ((field->text) = (g_pakOperationFiveStateThreeLabel));
 #line 42
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationFiveStateFourLabel);
-#else
-#line 44
-    field->text = g_pakOperationFiveStateFourLabel;
-#endif
+    ((field->text) = (g_pakOperationFiveStateFourLabel));
 #line 45
 done:
     return 0;

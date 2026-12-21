@@ -88,18 +88,10 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 goto identity;
             }
             if (((LevelActor *)(obj))->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-                if (Region_TestPolygonSlopeFlag(GUEST_PTR(((LevelActor *)(obj))->model, Triangle *)) != 0) {
+                if (Region_TestPolygonSlopeFlag(((Triangle *)(((LevelActor *)(obj))->model))) != 0) {
                     goto identity;
                 }
-                Region_GetNodeNormal(&normal, GUEST_PTR(((LevelActor *)(obj))->model, Node75 *));
-#else
-#line 89
-                if (Region_TestPolygonSlopeFlag(GUEST_PTR(((LevelActor *)(obj))->model, void *)) != 0) {
-                    goto identity;
-                }
-                Region_GetNodeNormal(&normal, GUEST_PTR(((LevelActor *)(obj))->model, void *));
-#endif
+                Region_GetNodeNormal(&normal, ((Node75 *)(((LevelActor *)(obj))->model)));
 #line 93
                 up.x = 0.0f;
                 up.y = 1.0f;
@@ -107,14 +99,14 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 Graphu64_CrossVectors(&axis, &up, &normal);
                 Graphu64_NormalizeVec3(&axis);
                 slope = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
-                g_turretAimSine = Gu_Sinf(RW_MIN(slope, 0.43633235f) * 0.375f);
+                g_turretAimSine = R_Sinf(RW_MIN(slope, 0.43633235f) * 0.375f);
                 tilt.x = axis.x * g_turretAimSine;
                 tilt.y = axis.y * g_turretAimSine;
                 tilt.z = axis.z * g_turretAimSine;
-                tilt.w = Math_Cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
+                tilt.w = R_Cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
                 tilt = Gobjinst_BuildActorDirectionTilt(obj);
-                sine = Gu_Sinf(((LevelActor *)(self))->yaw);
-                cosine = Math_Cosf(((LevelActor *)(self))->yaw);
+                sine = R_Sinf(((LevelActor *)(self))->yaw);
+                cosine = R_Cosf(((LevelActor *)(self))->yaw);
                 probe.dir = ((LevelActor *)(self))->floorDirection;
                 probe.start.x = ((LevelActor *)(self))->position0.x;
                 probe.start.y = ((LevelActor *)(self))->floorHeight;
@@ -124,11 +116,11 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 slope = RW_MIN(slope, 25.0f) * 0.75f;
                 half = 0.5f;
                 angle = slope * half;
-                g_turretAimSine = Gu_Sinf(angle);
+                g_turretAimSine = R_Sinf(angle);
                 lean.y = 0.0f;
                 lean.x = cosine * g_turretAimSine;
                 lean.z = -sine * g_turretAimSine;
-                lean.w = Math_Cosf(angle);
+                lean.w = R_Cosf(angle);
                 Graphu64_InterpolateQuaternionWithLinearFallback(&result, half, &lean, &tilt);
                 return result;
             }
@@ -167,12 +159,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     if (sound != 3031) {
         Graphu64_ScaleVector(&velocity, &dir, 409.59998f);
     }
-#if __SIZEOF_POINTER__ > 4
     SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
-#else
-#line 156
-    SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
-#endif
 #line 157
 }
 
@@ -189,12 +176,7 @@ s32 Insthdr_GetSharedModelFlag20(void *actorStorage)
     struct Model *model;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(object->owner, struct Model *);
-#else
-#line 172
-    model = (struct Model *)object->owner;
-#endif
+    model = ((struct Model *)(object->owner));
 #line 173
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -209,12 +191,7 @@ s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
     struct Model *model;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(object->owner, struct Model *);
-#else
-#line 186
-    model = (struct Model *)object->owner;
-#endif
+    model = ((struct Model *)(object->owner));
 #line 187
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -229,12 +206,7 @@ s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
 
 int Insthdr_GetModelPropertyFlag1(void *other) {
     Actor_u1 *actor = other;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 200
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 201
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -249,12 +221,7 @@ int Insthdr_GetModelPropertyFlag1(void *other) {
 
 int Insthdr_GetModelPropertyFlag2(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 214
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 215
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -273,12 +240,7 @@ s32 Insthdr_GetSharedModelFlag80(void *actorStorage)
     struct Model *model;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(object->owner, struct Model *);
-#else
-#line 232
-    model = (struct Model *)object->owner;
-#endif
+    model = ((struct Model *)(object->owner));
 #line 233
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -297,12 +259,7 @@ s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
     struct Model *model;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(object->owner, struct Model *);
-#else
-#line 250
-    model = (struct Model *)object->owner;
-#endif
+    model = ((struct Model *)(object->owner));
 #line 251
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -313,12 +270,7 @@ s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
 
 int Insthdr_GetModelPropertyFlag200(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 260
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 261
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -337,12 +289,7 @@ s32 Insthdr_HasActorTerritory(void *actorStorage)
     struct Model *model;
     s32 kind;
 
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(object->owner, struct Model *);
-#else
-#line 278
-    model = (struct Model *)object->owner;
-#endif
+    model = ((struct Model *)(object->owner));
 #line 279
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -357,12 +304,7 @@ s32 Insthdr_HasActorTerritory(void *actorStorage)
 
 s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
     void *actorDefinition;
-#if __SIZEOF_POINTER__ > 4
-    actorDefinition = GUEST_GET((((struct ActorDefinitionPointerView *) ((s8 *) actorStorage))->definition), void *);
-#else
-#line 292
-    actorDefinition = (((struct ActorDefinitionPointerView *) ((s8 *) actorStorage))->definition);
-#endif
+    actorDefinition = ((void *)((((LevelActor *)actorStorage)->definition)));
 #line 293
     if ((((struct ActorDefinitionFlagsView *) ((s8 *) actorDefinition))->kind) == 11) {
         if (g_gameSettings.local != 0) {
@@ -375,12 +317,7 @@ s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
 
 int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 304
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 305
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -394,12 +331,7 @@ int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
 }
 
 s32 Insthdr_IsInactiveOrCollisionOption2(LevelActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    void *definition = GUEST_GET(actor->definition, void *);
-#else
-#line 317
-    void *definition = actor->definition;
-#endif
+    void *definition = ((void *)(actor->definition));
 #line 318
     s32 actorKind = ((ModelBlend *)definition)->kind;
 
@@ -424,12 +356,7 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
     ModelBlend *modelBlend;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    modelBlend = GUEST_GET(((LevelActor *)actor)->definition, ModelBlend *);
-#else
-#line 341
-    modelBlend = ((LevelActor *)actor)->definition;
-#endif
+    modelBlend = ((ModelBlend *)(((LevelActor *)actor)->definition));
 #line 342
     if (modelBlend->kind == 1) {
         result = 0;
@@ -443,12 +370,7 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
 
 int Insthdr_GetModelCollisionFlag8(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 354
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 355
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -465,12 +387,7 @@ s32 Insthdr_IsInactiveOrCollisionOption800(LevelActor *actor) {
     ModelBlend *definition;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(actor->definition, ModelBlend *);
-#else
-#line 370
-    definition = actor->definition;
-#endif
+    definition = ((ModelBlend *)(actor->definition));
 #line 371
     if (definition->kind == 1) {
         result = 0;
@@ -487,12 +404,7 @@ s32 Insthdr_GetModelCollisionFlag1000(void *actorStorage)
     Actor_u1 *actor = actorStorage;
   unsigned int defaultResult;
   Resource_u1 *actorDefinition;
-#if __SIZEOF_POINTER__ > 4
-  actorDefinition = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 386
-  actorDefinition = actor->resource;
-#endif
+  actorDefinition = ((Resource_u1 *)(actor->resource));
 #line 387
   defaultResult = 0;
   if ((actorDefinition->kind) != 1)
@@ -513,12 +425,7 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
     ModelBlend *definition;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(actor->definition, ModelBlend *);
-#else
-#line 406
-    definition = actor->definition;
-#endif
+    definition = ((ModelBlend *)(actor->definition));
 #line 407
     if (definition->kind == 1) {
         result = 0;
@@ -532,12 +439,7 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
 
 int Insthdr_GetModelCollisionFlag20(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 419
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 420
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -555,12 +457,7 @@ s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
     Actor_u1 *actor = actorStorage;
   Resource_u1 *actorDefinition;
   int typeOne;
-#if __SIZEOF_POINTER__ > 4
-  actorDefinition = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 436
-  actorDefinition = actor->resource;
-#endif
+  actorDefinition = ((Resource_u1 *)(actor->resource));
 #line 437
   typeOne = 1;
   if ((actorDefinition->kind) != typeOne)
@@ -576,12 +473,7 @@ s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
 
 int Insthdr_GetModelCollisionFlag400(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 450
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 451
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -600,12 +492,7 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
   Resource_u1 *modelDefinition;
   int propertyByteOffset;
   Resource_u1 *actorDefinition;
-#if __SIZEOF_POINTER__ > 4
-  actorDefinition = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 468
-  actorDefinition = actor->resource;
-#endif
+  actorDefinition = ((Resource_u1 *)(actor->resource));
 #line 469
   modelDefinition = actorDefinition;
   if ((modelDefinition->kind) != 1)
@@ -618,12 +505,7 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
 
 int Insthdr_GetModelCollisionFlag4000(void *actorStorage) {
     Actor_u1 *actor = actorStorage;
-#if __SIZEOF_POINTER__ > 4
-    Resource_u1 *resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 487
-    Resource_u1 *resource = actor->resource;
-#endif
+    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
 #line 488
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {

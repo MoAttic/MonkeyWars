@@ -27,16 +27,9 @@
 
 extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 
-#if __SIZEOF_POINTER__ > 4
-extern s32 Cache_RequestWordCountedResourcePinned(s32 cacheAddress, void **handle, s32 resourceKey, void *loadTag);
+extern void *Cache_RequestWordCountedResourcePinned(s32 cacheAddress, void **handle, s32 resourceKey, void *loadTag);
 
 extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
-#else
-#line 29
-extern s32 Cache_RequestWordCountedResourcePinned(s32 cacheAddress, s32 *handle, s32 resourceKey, void *loadTag);
-
-extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
-#endif
 
 
 
@@ -44,9 +37,9 @@ extern void Scene_ReleaseCachedLevelData(Shared_World *world);
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, s32)
+
+extern void CResource_UnpackRequest();
+
 
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
 
@@ -63,12 +56,7 @@ void *Scene_GetPlatformRoutePoint(void *a, s32 b, s32 c) {
     ResidentDataChunk *r2;
     s32 field;
 
-#if __SIZEOF_POINTER__ > 4
-    r1 = GetPackSection(GUEST_GET(((Shared_World *)a)->routeCount, void *), b);
-#else
-#line 56
-    r1 = GetPackSection(((Shared_World *)a)->routeCount, b);
-#endif
+    r1 = GetPackSection(((void *)(((Shared_World *)a)->routeCount)), b);
 #line 57
     r2 = GetPackSection(r1, 1);
     field = r2->width;
@@ -89,12 +77,7 @@ s32 Scene_FindNearestRouteFrame(void *worldPointer, s32 routeIndex, void *queryP
     bestIndex = g_nearestRouteFrameAbsentIndex;
     bestDist = 0.0f;
     index = 0;
-#if __SIZEOF_POINTER__ > 4
-    list = GetPackSection(GetPackSection(GUEST_GET(world->routeCount, void *), routeIndex), 1);
-#else
-#line 76
-    list = GetPackSection(GetPackSection(world->routeCount, routeIndex), 1);
-#endif
+    list = GetPackSection(GetPackSection(((void *)(world->routeCount)), routeIndex), 1);
 #line 77
     count = list->count;
     item = list->frames;
@@ -116,52 +99,27 @@ s32 Scene_FindNearestRouteFrame(void *worldPointer, s32 routeIndex, void *queryP
 }
 
 void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes) {
-#if __SIZEOF_POINTER__ > 4
     void *specialTable;
-#else
-#line 98
-    s32 specialTable;
-#endif
     s32 resourceKey;
-    s32 levelIndexHandle;
+    void *levelIndexHandle;
     CachedResource *node;
     s32 count;
 
-#if __SIZEOF_POINTER__ > 4
-    resourceKey = GetDirectoryEntry(GUEST_GET(world->resourceDirectory, s32 *), world->resourceBank, type);
-#else
-#line 103
-    resourceKey = GetDirectoryEntry(world->resourceDirectory, world->resourceBank, type);
-#endif
+    resourceKey = GetDirectoryEntry(((s32 *)(world->resourceDirectory)), world->resourceBank, type);
 #line 104
     levelIndexHandle = Cache_RequestWordCountedResourcePinned(0, &specialTable, resourceKey, g_levelIndexText);
-#if __SIZEOF_POINTER__ > 4
     node = (CachedResource *)Cache_RequestPackSection(0, specialTable, 8, resourceKey, world, 0, &g_sceneLevelNameRequestTagDe + 4);
-#else
-#line 105
-    node = Cache_RequestPackSection(0, GUEST_PTR(specialTable, void *), 8, resourceKey, GUEST_PTR(world, void *), 0, &g_sceneLevelNameRequestTagDe + 4);
-#endif
 #line 106
     count = node->dataSize;
     if (maximumBytes < count) {
         count = maximumBytes;
     }
-#if __SIZEOF_POINTER__ > 4
-    Libc_CopyBytes(levelName, GUEST_GET(node->data, const void *), count);
-#else
-#line 110
-    Libc_CopyBytes(levelName, node->data, count);
-#endif
+    native_copy_bytes(levelName, ((const void *)(node->data)), count);
 #line 111
-#if __SIZEOF_POINTER__ > 4
-    Cache_ReleaseResource(0, GUEST_PTR(GUEST_WORD(s32, node), void *));
-#else
-#line 111
-    Cache_ReleaseResource(0, GUEST_PTR(node, void *));
-#endif
+    Cache_ReleaseResource(0, node);
 #line 112
     if (world->level != type) {
-        Cache_ReleaseResource(0, GUEST_PTR(levelIndexHandle, void *));
+        Cache_ReleaseResource(0, ((void *)(levelIndexHandle)));
 #line 114
     }
 }
@@ -183,27 +141,13 @@ void *Scene_GetBlLevelData(void *world, s32 record) {
                                      ((struct RegionAllocatedBlockSizeView *)(world))->value, size, 0, 0,
                                      g_sceneResourceRequestSpareDe, one);
             if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-                key = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)resource), void *), ((struct WorldResourceKeyView *)(world))->value,
-#else
-#line 134
-                key = LocatePackSection(GUEST_PTR(*resource, void *), ((struct WorldResourceKeyView *)(world))->value,
-#endif
+                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), ((struct WorldResourceKeyView *)(world))->value,
 #line 135
                                     record, &sectionSize);
                 Cache_ReleaseResource(0, resource);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_SET(((struct WorldResourceHandleView *)(world))->value,
-                     Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, one)) != 0) {
+                if (((((struct WorldResourceHandleView *)(world))->value) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
+                                   &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one))) != 0) {
                     ((struct WorldTrackedRecordView *)(world))->value = record;
-#else
-#line 137
-                if ((((struct WorldResourceHandleView *)(world))->value =
-                     Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, one)) != 0) {
-                    ((struct WorldTrackedRecordView *)(world))->value = record;
-#endif
 #line 141
                 } else {
                     return 0;
@@ -211,59 +155,28 @@ void *Scene_GetBlLevelData(void *world, s32 record) {
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((struct WorldResourceHandleView *)(world))->value)!= 0) {
-#else
-#line 147
-    if (((struct WorldResourceHandleView *)(world))->value != 0) {
-#endif
+    if (((uintptr_t)(((struct WorldResourceHandleView *)(world))->value))!= 0) {
 #line 148
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(*GUEST_GET(((struct SceneLevelNameView *)(world))->value, N64cGuestPtr *), void *);
-#else
-#line 148
-        return *((struct SceneLevelNameView *)(world))->value;
-#endif
+        return ((void *)(*((void **)(((struct SceneLevelNameView *)(world))->value))));
 #line 149
     }
     return 0;
 }
 
 void Scene_ReleaseCachedGeometry(void *world) {
-    SceneSceneDrawCachedOpaqueGeometry *object = world;
-    s32 *list;
-    s32 val;
-
-    if (object->loaded != 0) {
-#if __SIZEOF_POINTER__ > 4
-        list = (s32 *) GetPackSection(GUEST_GET(object->model, void *), 0);
-#else
-#line 159
-        list = (s32 *) GetPackSection(object->model, 0);
-#endif
-#line 160
-        if (*list != 0) {
-            do {
-                val = *list;
-                list += 1;
-                Cache_UnlockResource(0, GUEST_PTR(val, void *));
-            } while (*list != 0);
-        }
-        Cache_ReleaseResource(0, GUEST_PTR(object->loaded, void *));
-#line 168
-        object->loaded = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(object->model, 0);
-#else
-#line 169
-        object->model = 0;
-#endif
-#line 170
+    Shared_World *scene = world;
+    if (scene->geometryHandle) {
+        void **list = GetPackSection(scene->geometryCache, 0);
+        for (; *list; ++list) Cache_UnlockResource(0, *list);
+        Cache_ReleaseResource(0, scene->geometryHandle);
+        scene->geometryHandle = NULL;
+        scene->geometryCache = NULL;
+        scene->geometryReplay[0] = scene->geometryReplay[1] = 0;
     }
 }
 
-void Scene_CollectVisibleEffects(s32 results) {
-    CollectVisibleEffectNodes(GUEST_PTR(results + 0x11778, void *), GUEST_PTR(results, void *));
+void Scene_CollectVisibleEffects(void *results) {
+    CollectVisibleEffectNodes(&((Shared_World *)results)->system11778, results);
 }
 
 /** Clear the object field at offset 0x10BC. */
@@ -316,7 +229,7 @@ void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scen
     do
     {
       object = scene->values[instanceIndex];
-      Statinst_DispatchAttachmentEvents(GUEST_PTR(object, void *), dispatchAll);
+      Statinst_DispatchAttachmentEvents(((void *)(object)), dispatchAll);
       instanceIndex += 1;
     }
     while (instanceIndex < scene->trackedInstanceCount);
@@ -331,21 +244,11 @@ s32 Scene_GetLevelActorIndex(void *container, void *actorStorage) {
     if (actor->flags & 0x80000) {
         return -1;
     }
-#if __SIZEOF_POINTER__ > 4
-    base = GUEST_GET(scene->actors, void *);
-#else
-#line 242
-    base = scene->actors;
-#endif
+    base = ((void *)(scene->actors));
 #line 243
     if (actorStorage >= base &&
         (char *)actorStorage <= (char *)base + ((u32)scene->actorCount * sizeof(LevelActor) - sizeof(LevelActor))) {
-#if __SIZEOF_POINTER__ > 4
-        return (GUEST_WORD(u32, actorStorage) - GUEST_WORD(u32, base)) / 744;
-#else
-#line 245
-        return ((u32)actorStorage - (u32)base) / 744;
-#endif
+        return (((u32)(actorStorage)) - ((u32)(base))) / 744;
 #line 246
     }
     return -1;
@@ -359,40 +262,20 @@ void Scene_FindSelectedTriggerRange(char *world, s32 useAlternateRecords, s32 gr
     s32 offset;
 
     if (useAlternateRecords != 0) {
-#if __SIZEOF_POINTER__ > 4
-        recordIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->alternateRecordIndex));
+        recordIndex = ((s32)((uintptr_t)(((Shared_World *)world)->alternateRecordIndex)));
         recordCount = ((Shared_World *)world)->alternateRecordCount;
     } else {
-        recordIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->recordIndex));
-#else
-#line 258
-        recordIndex = (s32)((Shared_World *)world)->alternateRecordIndex;
-        recordCount = ((Shared_World *)world)->alternateRecordCount;
-    } else {
-        recordIndex = (s32)((Shared_World *)world)->recordIndex;
-#endif
+        recordIndex = ((s32)((uintptr_t)(((Shared_World *)world)->recordIndex)));
 #line 262
         recordCount = ((Shared_World *)world)->recordCount;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_FindSortedGroupRange(GUEST_PTR(recordIndex, u32 *), recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
-#else
-#line 264
-    if (Defs_FindSortedGroupRange(GUEST_PTR(recordIndex, void *), recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
-#endif
+    if (Defs_FindSortedGroupRange(((u32 *)(recordIndex)), recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
 #line 265
         offset = firstRecordIndex * 20;
         if (useAlternateRecords != 0) {
-#if __SIZEOF_POINTER__ > 4
-            *recordsOutput = ((s32)GUEST_GET_WORD(((Shared_World *)world)->alternateRecordArray)) + offset;
+            *recordsOutput = ((s32)((uintptr_t)(((Shared_World *)world)->alternateRecordArray))) + offset;
         } else {
-            *recordsOutput = ((s32)GUEST_GET_WORD(((Shared_World *)world)->recordArray)) + offset;
-#else
-#line 267
-            *recordsOutput = (s32)((Shared_World *)world)->alternateRecordArray + offset;
-        } else {
-            *recordsOutput = (s32)((Shared_World *)world)->recordArray + offset;
-#endif
+            *recordsOutput = ((s32)((uintptr_t)(((Shared_World *)world)->recordArray))) + offset;
 #line 270
         }
         *countOutput = (lastRecordIndex - firstRecordIndex) + 1;
@@ -402,23 +285,15 @@ void Scene_FindSelectedTriggerRange(char *world, s32 useAlternateRecords, s32 gr
     }
 }
 
-void Scene_UnlockActiveSectionResources(OwnerSceneUnlockActiveSectionResources *owner) {
-    s32 i;
-    s32 n;
-    s32 count;
-    Triple *entries;
-
-    n = owner->count;
-    entries = owner->entries;
-    for (i = 0; i < n; i++) {
-        Cache_UnlockResource(0, GUEST_PTR(entries[i].x, void *));
-    }
-    count = owner->count;
-    owner->reservedWord944 = 0;
-    owner->reservedWordC4C = 0;
-    owner->activeResourceCount = 0;
-    owner->count = 0;
-    owner->prevCount = count;
+void Scene_UnlockActiveSectionResources(void *world) {
+    Shared_World *scene = world;
+    for (s32 i = 0; i < scene->sectorCount; ++i)
+        Cache_UnlockResource(0, scene->sectors[i].resource);
+    scene->interactiveCount = 0;
+    scene->queuedCount = 0;
+    scene->drawableCount = 0;
+    scene->sectorEntryCount = scene->sectorCount;
+    scene->sectorCount = 0;
 }
 
 void Scene_ResetTransitionViewport(void) {
@@ -454,27 +329,13 @@ void Scene_CacheBlLevelData(void *world, s32 sectionIndex) {
                                      ((struct RegionAllocatedBlockSizeView *)(world))->value, size, 0, 0,
                                      g_sceneResourceRequestSpareDe, one);
             if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-                key = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)resource), void *), ((struct WorldResourceKeyView *)(world))->value,
-#else
-#line 330
-                key = LocatePackSection(GUEST_PTR(*resource, void *), ((struct WorldResourceKeyView *)(world))->value,
-#endif
+                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), ((struct WorldResourceKeyView *)(world))->value,
 #line 331
                                     sectionIndex, &sectionSize);
                 Cache_ReleaseResource(0, resource);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_SET(((struct WorldResourceHandleView *)(world))->value,
-                     Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, one)) != 0) {
+                if (((((struct WorldResourceHandleView *)(world))->value) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
+                                   &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one))) != 0) {
                     ((struct WorldTrackedRecordView *)(world))->value = sectionIndex;
-#else
-#line 333
-                if ((((struct WorldResourceHandleView *)(world))->value =
-                     Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, one)) != 0) {
-                    ((struct WorldTrackedRecordView *)(world))->value = sectionIndex;
-#endif
 #line 337
                 }
             }
@@ -494,21 +355,11 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 void Scene_ReleaseCachedLevelData(Shared_World *world) {
     void *handle;
 
-#if __SIZEOF_POINTER__ > 4
-    handle = GUEST_GET(world->resourceHandle, void *);
-#else
-#line 355
-    handle = world->resourceHandle;
-#endif
+    handle = ((void *)(world->resourceHandle));
 #line 356
     if (handle != 0) {
         Cache_ReleaseResource(0, handle);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(world->resourceHandle, 0);
-#else
-#line 358
-        world->resourceHandle = 0;
-#endif
+        ((world->resourceHandle) = (void *)(0));
 #line 359
         world->resourceKey = -1;
     }
@@ -519,20 +370,10 @@ void Scene_AccessLevelStateSection(struct WorldSceneDispatchEnabledEntityTrigger
     void *table;
 
     if (usePrimaryLevels != 0) {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->levels, void *);
-#else
-#line 368
-        base = world->levels;
-#endif
+        base = ((void *)(world->levels));
 #line 369
     } else {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->secondaryLevels, void *);
-#else
-#line 370
-        base = world->secondaryLevels;
-#endif
+        base = ((void *)(world->secondaryLevels));
 #line 371
     }
     table = GetPackSection(GetPackSection(GetPackSection(base, 0), levelIndex), index);
@@ -551,20 +392,10 @@ void Scene_SetSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigge
     s32 idx2;
 
     if (usePrimaryLevels != 0) {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->levels, void *);
-#else
-#line 388
-        base = world->levels;
-#endif
+        base = ((void *)(world->levels));
 #line 389
     } else {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->secondaryLevels, void *);
-#else
-#line 390
-        base = world->secondaryLevels;
-#endif
+        base = ((void *)(world->secondaryLevels));
 #line 391
     }
     table = GetPackSection(GetPackSection(GetPackSection(base, 0), levelIndex), index);
@@ -596,20 +427,10 @@ s32 Scene_TestSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigge
     s32 i;
 
     if (usePrimaryLevels != 0) {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->levels, void *);
-#else
-#line 421
-        base = world->levels;
-#endif
+        base = ((void *)(world->levels));
 #line 422
     } else {
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(world->secondaryLevels, void *);
-#else
-#line 423
-        base = world->secondaryLevels;
-#endif
+        base = ((void *)(world->secondaryLevels));
 #line 424
     }
     table = GetPackSection(GetPackSection(GetPackSection(base, 0), levelIndex), index);
@@ -631,12 +452,7 @@ s32 Scene_TestSecondaryLevelBit(void *worldStorage, s32 index, s32 bitIndex) {
     s32 mask;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->secondaryLevels, void *), 0), index), 0);
-#else
-#line 444
-    table = GetPackSection(GetPackSection(GetPackSection(world->secondaryLevels, 0), index), 0);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 445
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -655,12 +471,7 @@ s32 Scene_TestActorBitForLevel(Field_void_80 *world, s32 index, s32 actorIndex) 
     s32 mask;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->value, void *), 0), index), 0);
-#else
-#line 462
-    table = GetPackSection(GetPackSection(GetPackSection(world->value, 0), index), 0);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 0);
 #line 463
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -679,12 +490,7 @@ s32 Scene_TestRecordBitForLevel(Field_void_80 *world, s32 index, s32 recordIndex
     s32 mask;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->value, void *), 0), index), 1);
-#else
-#line 480
-    table = GetPackSection(GetPackSection(GetPackSection(world->value, 0), index), 1);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 1);
 #line 481
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -703,12 +509,7 @@ s32 Scene_TestTriggerBitForLevel(Field_void_80 *world, s32 index, s32 triggerInd
     s32 mask;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->value, void *), 0), index), 2);
-#else
-#line 498
-    table = GetPackSection(GetPackSection(GetPackSection(world->value, 0), index), 2);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 2);
 #line 499
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -722,22 +523,12 @@ s32 Scene_TestTriggerBitForLevel(Field_void_80 *world, s32 index, s32 triggerInd
 }
 
 /* world_actorscan.CPP */
-s32 Scene_GetTriggerCounterAddress(Shared_World *world, s32 triggerIndex) {
+u8 *Scene_GetTriggerCounterAddress(Shared_World *world, s32 triggerIndex) {
     void *packSectionResult;
-#if __SIZEOF_POINTER__ > 4
-    packSectionResult = GetPackSection(GUEST_GET(world->bitSections, void *), 1);
-#else
-#line 513
-    packSectionResult = GetPackSection(world->bitSections, 1);
-#endif
+    packSectionResult = GetPackSection(((void *)(world->bitSections)), 1);
 #line 514
     GetPackSection(packSectionResult, 0);
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(s32, GetPackSection(packSectionResult, 1) + triggerIndex);
-#else
-#line 515
-    return GUEST_WORD(int, GetPackSection(packSectionResult, 1) + triggerIndex);
-#endif
+    return (u8 *)GetPackSection(packSectionResult, 1) + triggerIndex;
 #line 516
 }
 
@@ -785,21 +576,11 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
 
     found = 0;
     clear_index = 15;
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(world->actors, LevelActor *);
-#else
-#line 558
-    record = world->actors;
-#endif
+    record = ((LevelActor *)(world->actors));
 #line 559
     world->specialActorCount = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(world->specialActors[clear_index], 0);
-#else
-#line 561
-        world->specialActors[clear_index] = 0;
-#endif
+        ((world->specialActors[clear_index]) = (void *)(0));
 #line 562
         clear_index--;
     } while (clear_index >= 0);
@@ -808,19 +589,9 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
         clear_index = 0;
         wanted_type = 14;
         do {
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_GET(record->definition, struct Def *))->type == wanted_type) {
-#else
-#line 569
-            if (((struct Def *)record->definition)->type == wanted_type) {
-#endif
+            if ((((struct Def *)(record->definition)))->type == wanted_type) {
 #line 570
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(world->specialActors[found], record);
-#else
-#line 570
-                world->specialActors[found] = record;
-#endif
+                ((world->specialActors[found]) = (record));
 #line 571
                 found++;
             }
@@ -837,93 +608,38 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
     world->specialActorCount = found;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sceneTrackedActors[4];
-#else
-#line 831
-extern LevelActor *g_sceneTrackedActors[4];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_fragTagObjectiveActor;
-#else
-#line 832
-extern LevelActor *g_fragTagObjectiveActor;
-#endif
+extern void *g_sceneTrackedActors[4];
+extern void *g_fragTagObjectiveActor;
 extern s32 Scene_GetModelIdAtIndex(Shared_World *world, s32 id);
 void Scene_FindTrackedActors(Shared_World *world) {
-#if __SIZEOF_POINTER__ > 4
-    LevelActor *actor = GUEST_GET(world->actors, LevelActor *);
-#else
-#line 590
-    LevelActor *actor = world->actors;
-#endif
+    LevelActor *actor = ((LevelActor *)(world->actors));
 #line 591
     s32 i;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_fragTagObjectiveActor, 0);
-#else
-#line 592
-    g_fragTagObjectiveActor = 0;
-#endif
+    ((g_fragTagObjectiveActor) = (0));
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_sceneTrackedActors[i], 0);
-#else
-#line 594
-        g_sceneTrackedActors[i] = 0;
-#endif
+        ((g_sceneTrackedActors[i]) = (0));
     }
     for (i = 0; i < world->actorCount; actor++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        struct Def *def = GUEST_GET(actor->definition, struct Def *);
-#else
-#line 597
-        struct Def *def = (struct Def *)actor->definition;
-#endif
+        struct Def *def = ((struct Def *)(actor->definition));
 #line 598
         if (def->type == 3) {
             if (Scene_GetModelIdAtIndex(&g_world, def->id) == 3031) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_fragTagObjectiveActor, actor);
-#else
-#line 600
-                g_fragTagObjectiveActor = actor;
-#endif
+                ((g_fragTagObjectiveActor) = (actor));
                 return;
             }
         } else if (def->type == 10) {
             switch (actor->type) {
             case 1619:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneTrackedActors[0], actor);
-#else
-#line 606
-                g_sceneTrackedActors[0] = actor;
-#endif
+                ((g_sceneTrackedActors[0]) = (actor));
                 break;
             case 1620:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneTrackedActors[1], actor);
-#else
-#line 609
-                g_sceneTrackedActors[1] = actor;
-#endif
+                ((g_sceneTrackedActors[1]) = (actor));
                 break;
             case 1621:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneTrackedActors[2], actor);
-#else
-#line 612
-                g_sceneTrackedActors[2] = actor;
-#endif
+                ((g_sceneTrackedActors[2]) = (actor));
                 break;
             case 1622:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_sceneTrackedActors[3], actor);
-#else
-#line 615
-                g_sceneTrackedActors[3] = actor;
-#endif
+                ((g_sceneTrackedActors[3]) = (actor));
                 break;
             }
         }

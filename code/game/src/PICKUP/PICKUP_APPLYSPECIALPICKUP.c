@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/VECTOR4F.H"
@@ -16,102 +17,22 @@
 #include "COMMON/CHANNEL.H"
 
 /* 802ABDBC_9.CPP */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupFlagCarriedText[];
-#else
-#line 18
-extern u8 *g_pickupFlagCarriedText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionOneText[];
-#else
-#line 19
-extern u8 *g_pickupReactionOneText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionTwoText[];
-#else
-#line 20
-extern u8 *g_pickupReactionTwoText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionFourText[];
-#else
-#line 21
-extern u8 *g_pickupReactionFourText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionEightText[];
-#else
-#line 22
-extern u8 *g_pickupReactionEightText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionSixteenText[];
-#else
-#line 23
-extern u8 *g_pickupReactionSixteenText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionThirtyTwoText[];
-#else
-#line 24
-extern u8 *g_pickupReactionThirtyTwoText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionSixtyFourText[];
-#else
-#line 25
-extern u8 *g_pickupReactionSixtyFourText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionOneTwentyEightText[];
-#else
-#line 26
-extern u8 *g_pickupReactionOneTwentyEightText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionTwoFiftySixText[];
-#else
-#line 27
-extern u8 *g_pickupReactionTwoFiftySixText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionFiveTwelveText[];
-#else
-#line 28
-extern u8 *g_pickupReactionFiveTwelveText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionOneThousandTwentyFourText[];
-#else
-#line 29
-extern u8 *g_pickupReactionOneThousandTwentyFourText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionTwoThousandFortyEightText[];
-#else
-#line 30
-extern u8 *g_pickupReactionTwoThousandFortyEightText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionFourThousandNinetySixText[];
-#else
-#line 31
-extern u8 *g_pickupReactionFourThousandNinetySixText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupReactionDefaultText[];
-#else
-#line 32
-extern u8 *g_pickupReactionDefaultText[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pickupEffectClearedText[];
-#else
-#line 33
-extern u8 *g_pickupEffectClearedText[];
-#endif
+extern void *g_pickupFlagCarriedText[];
+extern void *g_pickupReactionOneText[];
+extern void *g_pickupReactionTwoText[];
+extern void *g_pickupReactionFourText[];
+extern void *g_pickupReactionEightText[];
+extern void *g_pickupReactionSixteenText[];
+extern void *g_pickupReactionThirtyTwoText[];
+extern void *g_pickupReactionSixtyFourText[];
+extern void *g_pickupReactionOneTwentyEightText[];
+extern void *g_pickupReactionTwoFiftySixText[];
+extern void *g_pickupReactionFiveTwelveText[];
+extern void *g_pickupReactionOneThousandTwentyFourText[];
+extern void *g_pickupReactionTwoThousandFortyEightText[];
+extern void *g_pickupReactionFourThousandNinetySixText[];
+extern void *g_pickupReactionDefaultText[];
+extern void *g_pickupEffectClearedText[];
 
 typedef struct CPersistentPlayerData_t CPersistentPlayerData;
 struct CPersistentPlayerData_t {
@@ -136,179 +57,8 @@ struct Shared_MenuAmountColumn {
     u8 rest[396]; /* +0x4: src/Pickup_ApplySpecialPickup.c */
 };
 
-typedef struct SpecialPickupRecipientView SpecialPickupRecipientView;
-#if __SIZEOF_POINTER__ > 4
-struct SpecialPickupRecipientView {
-    char pad0[0x8];
-    CVector3 position; /* +0x8: passed by value to SoundElement_PlaySoundAtPosition */
-    char pad14[0x4];
-    N64cGuestPtr definition; /* +0x18: src/Pickup_ApplySpecialPickup.c */
-    char pad1C[0x5B8];
-    s32 playerIndex; N64cGuestPtr options; N64cGuestPtr messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0x4];
-    s32 health; /* +0x5E4: src/Pickup_ApplySpecialPickup.c */
-    char pad5E8[0xC];
-    u16 firstBonusCount; /* +0x5F4: src/Pickup_ApplySpecialPickup.c */
-    u16 secondBonusCount; /* +0x5F6: src/Pickup_ApplySpecialPickup.c */
-    u16 ammoBonusCount; /* +0x5F8: src/Pickup_ApplySpecialPickup.c */
-    char pad5FA[0xBEA];
-    f32 pickupDelay; /* +0x11E4: src/Pickup_ApplySpecialPickup.c */
-    char pad11E8[0x44];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    f32 reactionDuration; /* +0x1230: src/Pickup_ApplySpecialPickup.c */
-    char pad1234[0x4];
-    s32 reactionTarget; /* +0x1238: src/Pickup_ApplySpecialPickup.c */
-    u8 tintRed; /* +0x123C: src/Pickup_ApplySpecialPickup.c */
-    u8 tintGreen; /* +0x123D: src/Pickup_ApplySpecialPickup.c */
-    u8 tintBlue; /* +0x123E: src/Pickup_ApplySpecialPickup.c */
-    char pad123F[0x1];
-    f32 tintAlpha; /* +0x1240: src/Pickup_ApplySpecialPickup.c */
-    f32 rightAxisValue; /* +0x1244: src/Pickup_ApplySpecialPickup.c */
-    char pad1248[0x198];
-    s32 pickupExpiryKind; /* +0x13E0: src/Pickup_ApplySpecialPickup.c */
-};
-#else
-#line 59
-struct SpecialPickupRecipientView {
-    char pad0[0x8];
-    CVector3 position; /* +0x8: passed by value to SoundElement_PlaySoundAtPosition */
-    char pad14[0x4];
-    struct SpecialPickupActorDefinitionView * definition; /* +0x18: src/Pickup_ApplySpecialPickup.c */
-    char pad1C[0x5B8];
-    s32 playerIndex; /* +0x5D4: src/Pickup_ApplySpecialPickup.c */
-    struct SpecialPickupPlayerOptions * options; /* +0x5D8: src/Pickup_ApplySpecialPickup.c */
-    void * messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0x4];
-    s32 health; /* +0x5E4: src/Pickup_ApplySpecialPickup.c */
-    char pad5E8[0xC];
-    u16 firstBonusCount; /* +0x5F4: src/Pickup_ApplySpecialPickup.c */
-    u16 secondBonusCount; /* +0x5F6: src/Pickup_ApplySpecialPickup.c */
-    u16 ammoBonusCount; /* +0x5F8: src/Pickup_ApplySpecialPickup.c */
-    char pad5FA[0xBEA];
-    f32 pickupDelay; /* +0x11E4: src/Pickup_ApplySpecialPickup.c */
-    char pad11E8[0x44];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    f32 reactionDuration; /* +0x1230: src/Pickup_ApplySpecialPickup.c */
-    char pad1234[0x4];
-    s32 reactionTarget; /* +0x1238: src/Pickup_ApplySpecialPickup.c */
-    u8 tintRed; /* +0x123C: src/Pickup_ApplySpecialPickup.c */
-    u8 tintGreen; /* +0x123D: src/Pickup_ApplySpecialPickup.c */
-    u8 tintBlue; /* +0x123E: src/Pickup_ApplySpecialPickup.c */
-    char pad123F[0x1];
-    f32 tintAlpha; /* +0x1240: src/Pickup_ApplySpecialPickup.c */
-    f32 rightAxisValue; /* +0x1244: src/Pickup_ApplySpecialPickup.c */
-    char pad1248[0x198];
-    s32 pickupExpiryKind; /* +0x13E0: src/Pickup_ApplySpecialPickup.c */
-};
-#endif
+#include "COMMON/PICKUP_VIEWS.H"
 
-typedef struct SpecialPickupDefinition SpecialPickupDefinition;
-#if __SIZEOF_POINTER__ > 4
-struct SpecialPickupDefinition {
-    N64cGuestPtr text; /* +0x0: src/Pickup_ApplySpecialPickup.c */
-    s16 id; /* +0x4: src/Pickup_ApplySpecialPickup.c */
-    s16 sound; /* +0x6: src/Pickup_ApplySpecialPickup.c */
-    s16 event; /* +0x8: src/Pickup_ApplySpecialPickup.c */
-    char padA[0x2];
-};
-#else
-#line 92
-struct SpecialPickupDefinition {
-    u8 ** text; /* +0x0: src/Pickup_ApplySpecialPickup.c */
-    s16 id; /* +0x4: src/Pickup_ApplySpecialPickup.c */
-    s16 sound; /* +0x6: src/Pickup_ApplySpecialPickup.c */
-    s16 event; /* +0x8: src/Pickup_ApplySpecialPickup.c */
-    char padA[0x2];
-};
-#endif
-
-typedef struct SpecialPickupActorDefinitionView SpecialPickupActorDefinitionView;
-struct SpecialPickupActorDefinitionView {
-    char pad0[0xC];
-    s16 levelProgressId; /* +0xC: src/Pickup_ApplySpecialPickup.c */
-};
-
-typedef struct SpecialPickupMatchModeView SpecialPickupMatchModeView;
-struct SpecialPickupMatchModeView {
-    char pad0[0x24];
-    s32 teamMode; /* +0x24: src/Pickup_ApplySpecialPickup.c */
-    char pad28[0x2C];
-    s32 flagPickupEnabled; /* +0x54: src/Pickup_ApplySpecialPickup.c */
-    char pad58[0x1C];
-    s32 flagReturnState; /* +0x74: src/Pickup_ApplySpecialPickup.c */
-    char pad78[0x8];
-    s32 flagCarried; /* +0x80: src/Pickup_ApplySpecialPickup.c */
-    s32 flagDropped; /* +0x84: src/Pickup_ApplySpecialPickup.c */
-};
-
-typedef struct SpecialPickupPlayerOptions SpecialPickupPlayerOptions;
-struct SpecialPickupPlayerOptions {
-    char pad0[0x8F];
-    u8 carryingFlag; /* +0x8F: src/Pickup_ApplySpecialPickup.c */
-    u8 flagReturned; /* +0x90: src/Pickup_ApplySpecialPickup.c */
-    char pad91[0x1];
-    u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
-};
-
-typedef struct SpecialPickupLinkedPlayerView SpecialPickupLinkedPlayerView;
-#if __SIZEOF_POINTER__ > 4
-struct SpecialPickupLinkedPlayerView {
-    char pad0[0x5D8];
-    N64cGuestPtr options; N64cGuestPtr messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0xBFC];
-    f32 bonusDuration; /* +0x11DC: src/Pickup_ApplySpecialPickup.c */
-    char pad11E0[0x4C];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    char pad1230[0x4B0];
-    N64cGuestPtr nextPlayer; /* +0x16E0: src/Pickup_ApplySpecialPickup.c */
-    char pad16E4[0x4];
-};
-#else
-#line 129
-struct SpecialPickupLinkedPlayerView {
-    char pad0[0x5D8];
-    struct SpecialPickupLinkedPlayerOptions * options; /* +0x5D8: src/Pickup_ApplySpecialPickup.c */
-    void * messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0xBFC];
-    f32 bonusDuration; /* +0x11DC: src/Pickup_ApplySpecialPickup.c */
-    char pad11E0[0x4C];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    char pad1230[0x4B0];
-    struct SpecialPickupLinkedPlayerView * nextPlayer; /* +0x16E0: src/Pickup_ApplySpecialPickup.c */
-    char pad16E4[0x4];
-};
-#endif
-
-typedef struct SpecialPickupLinkedPlayerOptions SpecialPickupLinkedPlayerOptions;
-struct SpecialPickupLinkedPlayerOptions {
-    char pad0[0x92];
-    u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
-};
-
-/* g_gamePlayerAndMenuState is the game root: the player records, the list of active players, then the match globals
-   g_frontendScreenStatus at +0x44, whose modes block g_matchRoundCounters (+0x185C) the pickup commands write. */
-typedef struct Shared_FullPlayerMenuGlobals Shared_FullPlayerMenuGlobals;
-struct Shared_FullPlayerMenuGlobals {
-    GUEST_PTR_FIELD(struct SpecialPickupLinkedPlayerView *) entries; /* +0x0: player records, a guest word on 64 bit */
-    s32 count; /* +0x4 */
-    u8 pad8[0x14];
-    GUEST_PTR_FIELD(struct SpecialPickupLinkedPlayerView *) players; /* +0x1C: active players, a guest word on 64 bit */
-    u8 pad20[0x24];
-    union {
-        MenuMatchGlobals match; /* +0x44: g_frontendScreenStatus */
-        struct {
-            u8 pad0[0x1818];
-            SpecialPickupMatchModeView modes; /* +0x185C: g_matchRoundCounters */
-        } view;
-    } game;
-};
-#if __SIZEOF_POINTER__ > 4
-/* The root is guest memory: every offset here is the guest one, so a pointer member is a 32 bit word. */
-_Static_assert(__builtin_offsetof(Shared_FullPlayerMenuGlobals, count) == 0x4, "root count offset");
-_Static_assert(__builtin_offsetof(Shared_FullPlayerMenuGlobals, players) == 0x1C, "root players offset");
-_Static_assert(__builtin_offsetof(Shared_FullPlayerMenuGlobals, game) == 0x44, "root match globals offset");
-_Static_assert(__builtin_offsetof(Shared_FullPlayerMenuGlobals, game.view.modes) == 0x185C, "root match modes offset");
-#endif
 #line 304
 void Player_IncrementLevelProgress(void *, int);
 
@@ -319,13 +69,28 @@ extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, PlayerMenuData [])
 typedef Shared_MenuBonusColumn MenuBonusColumn;
 
-extern MenuBonusColumn g_playerFirstBonusProfileCounters[];
-extern MenuBonusColumn g_playerSecondBonusProfileCounters[];
-extern MenuBonusColumn g_playerPickupProfileCounters[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerFirstBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x15))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerSecondBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x16))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerPickupProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x17))
+
 typedef Shared_MenuAmountColumn MenuAmountColumn;
-extern MenuAmountColumn g_characterHealthBonuses[];
-extern MenuBonusColumn g_playerAmmoBonusProfileCounters[];
-extern GUEST_PTR_FIELD(void *) g_gamePlayerAndMenuState;
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_characterHealthBonuses ((MenuAmountColumn *)(ProfileStorage() + 0x10))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_playerAmmoBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x14))
+
+extern void * g_gamePlayerAndMenuState;
 #define g_gamePlayerAndMenuState STORAGE_VIEW(g_gamePlayerAndMenuState, Shared_FullPlayerMenuGlobals)
 
            /* const */
@@ -373,12 +138,7 @@ typedef Shared_FullPlayerMenuGlobals FullPlayerMenuGlobals;
 #define PICKUP_TEXT(table) ((table)[PICKUP_CONTEXT->settings.language])
 #else
 #define PICKUP_CONTEXT (&g_frontendScreenStatus)
-#if __SIZEOF_POINTER__ > 4
-#define PICKUP_TEXT(table) GUEST_GET((table)[0], u8 *)
-#else
-#line 306
-#define PICKUP_TEXT(table) ((table)[0])
-#endif
+#define PICKUP_TEXT(table) ((u8 *)((table)[0]))
 #endif
 /* Special pickup handler; pickupRow is the pickup row (text per language, id, sound, event). The id selects the effect:
    match-mode switches (0xBD6, 0xBD7, which tells every other player), a random reaction (0xBD8: one of 13 flags
@@ -471,21 +231,11 @@ s32 Pickup_ApplySpecialPickup(ObjRecV4 *recipientActor, ObjRecV9 *pickupActor) {
             if (pickupId == 5057) goto case_13C1;
             goto command_done;
 case_BD6:
-#if __SIZEOF_POINTER__ > 4
-                playerOptions = GUEST_GET(recipientActor->options, struct SpecialPickupLinkedPlayerOptions *);
-#else
-#line 399
-                playerOptions = recipientActor->options;
-#endif
+                playerOptions = ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options));
                 previousFlagState = playerOptions->carryingFlag;
                 if ((previousFlagState == 1) && ((commandMenuData = &g_gamePlayerAndMenuState.game.view.modes)->flagPickupEnabled != 0)) {
                     playerOptions->carryingFlag = 0U;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(recipientActor->options, struct SpecialPickupPlayerOptions *)->flagReturned = previousFlagState;
-#else
-#line 403
-                    recipientActor->options->flagReturned = previousFlagState;
-#endif
+                    ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->flagReturned = previousFlagState;
                     commandMenuData->flagReturnState = 2;
                     g_pickupSavedMusicPlaybackEnabled = SoundElement_GetMusicPlaybackEnabled();
                     if (SoundElement_GetMusicPlaybackEnabled() != 0) {
@@ -503,13 +253,8 @@ case_BD7:
 #endif
                 listMenuData->flagDropped = 0;
                 listMenuData->flagCarried = 1;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(recipientActor->options, struct SpecialPickupPlayerOptions *)->carryingFlag = 1U;
-#else
-#line 421
-                recipientActor->options->carryingFlag = 1U;
-#endif
-                linkedPlayer = GUEST_GET(g_gamePlayerAndMenuState.players, struct SpecialPickupLinkedPlayerView *);
+                ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->carryingFlag = 1U;
+                linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(g_gamePlayerAndMenuState.players));
                 handled = 1;
                 if (linkedPlayer != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -518,31 +263,16 @@ case_BD7:
 #endif
                     do {
                     if ((const void *)linkedPlayer != (const void *)recipientActor) {
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera = GUEST_GET(linkedPlayer->messageCamera, void *);
-#else
-#line 431
-                        messageCamera = linkedPlayer->messageCamera;
-#endif
+                        messageCamera = ((void *)(linkedPlayer->messageCamera));
                         if (messageCamera != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-                            Camera_PostScreenMessage(game, messageCamera, GUEST_GET(g_pickupFlagCarriedText[settings->language], u8 *));
-#else
-#line 354
-                            Camera_PostScreenMessage(game, messageCamera, g_pickupFlagCarriedText[settings->language]);
-#endif
+                            Camera_PostScreenMessage(game, messageCamera, ((u8 *)(g_pickupFlagCarriedText[settings->language])));
 #else
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera, PICKUP_TEXT(g_pickupFlagCarriedText));
 #endif
                         }
                     }
-#if __SIZEOF_POINTER__ > 4
-                    linkedPlayer = GUEST_GET(linkedPlayer->nextPlayer, struct SpecialPickupLinkedPlayerView *);
-#else
-#line 360
-                    linkedPlayer = linkedPlayer->nextPlayer;
-#endif
+                    linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(linkedPlayer->nextPlayer));
                     } while (linkedPlayer != 0);
                 }
                 goto command_done;
@@ -556,12 +286,7 @@ case_BD8:
                 recipientActor->tintGreen = 0;
                 recipientActor->tintBlue = 0;
                 if (old_unk11E4 != zeroReactionValue) {
-#if __SIZEOF_POINTER__ > 4
-                    messageCamera2 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 374
-                    messageCamera2 = recipientActor->messageCamera;
-#endif
+                    messageCamera2 = ((void *)(recipientActor->messageCamera));
                     recipientActor->pickupDelay = zeroReactionValue;
                     recipientActor->pickupExpiryKind = 0;
                     if (messageCamera2 != 0) {
@@ -588,26 +313,12 @@ case_BD8:
                             loopMenuData = &menuGlobals->game.view.modes;
                             loopBonus = 195.0f;
                             do {
-#if __SIZEOF_POINTER__ > 4
-                                linkedPlayer = &GUEST_GET(*(N64cGuestPtr *)loopEntries, ObjRecV3 *)[playerIndex];
-#else
-                                linkedPlayer = &(*loopEntries)[playerIndex];
-#endif
-#if __SIZEOF_POINTER__ > 4
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teamMode) == 0) || (GUEST_GET(linkedPlayer->options, struct SpecialPickupLinkedPlayerOptions *)->team != GUEST_GET(recipientActor->options, struct SpecialPickupLinkedPlayerOptions *)->team))) {
-#else
-#line 402
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teamMode) == 0) || (linkedPlayer->options->team != recipientActor->options->team))) {
-#endif
+                                linkedPlayer = &((ObjRecV3 *)(*(void **)loopEntries))[playerIndex];
+                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teamMode) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->options))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
                                     linkedPlayer->reactionFlags = (s32) (linkedPlayer->reactionFlags | 0x2000);
                                     linkedPlayer->bonusDuration = (f32) (linkedPlayer->bonusDuration + loopBonus);
                                 }
-#if __SIZEOF_POINTER__ > 4
-                                messageCamera3 = GUEST_GET(linkedPlayer->messageCamera, void *);
-#else
-#line 406
-                                messageCamera3 = linkedPlayer->messageCamera;
-#endif
+                                messageCamera3 = ((void *)(linkedPlayer->messageCamera));
                                 if (messageCamera3 != 0) {
                                     Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera3, PICKUP_TEXT(g_pickupReactionOneText));
                                 }
@@ -617,12 +328,7 @@ case_BD8:
                     case 2:                       /* switch 3 */
                         recipientActor->reactionDuration = 300.0f;
                         SoundElement_PlayDialogGroup(356);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera4 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 416
-                        messageCamera4 = recipientActor->messageCamera;
-#endif
+                        messageCamera4 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera4 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera4, PICKUP_TEXT(g_pickupReactionTwoText));
                         }
@@ -633,12 +339,7 @@ case_BD8:
                     case 4:                       /* switch 3 */
                         recipientActor->reactionDuration = 225.0f;
                         SoundElement_PlayDialogGroup(351);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 427
-                        messageCamera11 = recipientActor->messageCamera;
-#endif
+                        messageCamera11 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionFourText));
                         }
@@ -646,12 +347,7 @@ case_BD8:
                     case 8:                       /* switch 3 */
                         recipientActor->reactionDuration = 150.0f;
                         SoundElement_PlayDialogGroup(357);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera5 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 435
-                        messageCamera5 = recipientActor->messageCamera;
-#endif
+                        messageCamera5 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera5 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera5, PICKUP_TEXT(g_pickupReactionEightText));
                         }
@@ -664,12 +360,7 @@ block_114:
                     case 16:                      /* switch 3 */
                         recipientActor->reactionDuration = 150.0f;
                         SoundElement_PlayDialogGroup(352);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera6 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 448
-                        messageCamera6 = recipientActor->messageCamera;
-#endif
+                        messageCamera6 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera6 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera6, PICKUP_TEXT(g_pickupReactionSixteenText));
                         }
@@ -681,12 +372,7 @@ block_114:
                     case 32:                      /* switch 3 */
                         recipientActor->reactionDuration = 180.0f;
                         SoundElement_PlayDialogGroup(358);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 460
-                        messageCamera11 = recipientActor->messageCamera;
-#endif
+                        messageCamera11 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionThirtyTwoText));
                         }
@@ -694,12 +380,7 @@ block_114:
                     case 64:                      /* switch 3 */
                         recipientActor->reactionDuration = 225.0f;
                         SoundElement_PlayDialogGroup(353);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 468
-                        messageCamera11 = recipientActor->messageCamera;
-#endif
+                        messageCamera11 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionSixtyFourText));
                         }
@@ -707,12 +388,7 @@ block_114:
                     case 128:                      /* switch 3 */
                         recipientActor->reactionDuration = 225.0f;
                         SoundElement_PlayDialogGroup(361);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 476
-                        messageCamera11 = recipientActor->messageCamera;
-#endif
+                        messageCamera11 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionOneTwentyEightText));
                         }
@@ -720,12 +396,7 @@ block_114:
                     case 0x100:                     /* switch 3 */
                         recipientActor->reactionDuration = 450.0f;
                         SoundElement_PlayDialogGroup(354);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 484
-                        messageCamera11 = recipientActor->messageCamera;
-#endif
+                        messageCamera11 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionTwoFiftySixText));
                         }
@@ -733,12 +404,7 @@ block_114:
                     case 0x200:                     /* switch 3 */
                         recipientActor->reactionDuration = 270.0f;
                         SoundElement_PlayDialogGroup(362);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera7 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 492
-                        messageCamera7 = recipientActor->messageCamera;
-#endif
+                        messageCamera7 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera7 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera7, PICKUP_TEXT(g_pickupReactionFiveTwelveText));
                         }
@@ -749,12 +415,7 @@ block_114:
                     case 0x400:                     /* switch 3 */
                         recipientActor->reactionDuration = 180.0f;
                         SoundElement_PlayDialogGroup(355);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera8 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 503
-                        messageCamera8 = recipientActor->messageCamera;
-#endif
+                        messageCamera8 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera8 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera8, PICKUP_TEXT(g_pickupReactionOneThousandTwentyFourText));
                         }
@@ -767,12 +428,7 @@ block_114:
                     case 0x800:                     /* switch 3 */
                         recipientActor->reactionDuration = 300.0f;
                         SoundElement_PlayDialogGroup(360);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera9 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 516
-                        messageCamera9 = recipientActor->messageCamera;
-#endif
+                        messageCamera9 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera9 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera9, PICKUP_TEXT(g_pickupReactionTwoThousandFortyEightText));
                         }
@@ -783,12 +439,7 @@ block_114:
                     case 0x1000:                    /* switch 3 */
                         recipientActor->reactionDuration = 300.0f;
                         SoundElement_PlayDialogGroup(351);
-#if __SIZEOF_POINTER__ > 4
-                        messageCamera10 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 527
-                        messageCamera10 = recipientActor->messageCamera;
-#endif
+                        messageCamera10 = ((void *)(recipientActor->messageCamera));
                         if (messageCamera10 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera10, PICKUP_TEXT(g_pickupReactionFourThousandNinetySixText));
                         }
@@ -806,12 +457,7 @@ block_116:
                     recipientActor->rightAxisValue = (f32) (flashAlpha / flashDuration);
                     goto block_after_alpha;
 block_default:
-#if __SIZEOF_POINTER__ > 4
-                    messageCamera11 = GUEST_GET(recipientActor->messageCamera, void *);
-#else
-#line 545
-                    messageCamera11 = recipientActor->messageCamera;
-#endif
+                    messageCamera11 = ((void *)(recipientActor->messageCamera));
                     if (messageCamera11 != 0) {
                         Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionDefaultText));
                     }
@@ -848,20 +494,10 @@ case_13C1:
             Track_RequestTrackByKey(504);
             goto command_done;
 case_1389:
-#if __SIZEOF_POINTER__ > 4
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) GUEST_GET(recipientActor->definition, struct SpecialPickupActorDefinitionView *)->levelProgressId);
-#else
-#line 582
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) recipientActor->definition->levelProgressId);
-#endif
+                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->definition))->levelProgressId);
 block_126:
                 handled = 1;
-#if __SIZEOF_POINTER__ > 4
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) GUEST_GET(recipientActor->definition, struct SpecialPickupActorDefinitionView *)->levelProgressId);
-#else
-#line 585
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) recipientActor->definition->levelProgressId);
-#endif
+                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->definition))->levelProgressId);
                 Track_RequestTrackByKey(500);
                 goto command_done;
 case_13BD:
@@ -877,33 +513,13 @@ command_done:
         ;
     }
     if (handled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        feedbackText = GUEST_GET(pickupActor->text, u8 **);
-#else
-#line 601
-        feedbackText = pickupActor->text;
-#endif
+        feedbackText = ((u8 **)(pickupActor->text));
         soundId = pickupActor->sound;
         feedbackDialogId = pickupActor->event;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(recipientActor->messageCamera, void *) != 0) {
-#else
-#line 604
-        if (recipientActor->messageCamera != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Gsky_StartFade(GUEST_GET(recipientActor->messageCamera, void *), 128, 50, 50, 75, 0, 0, 2);
-#else
-#line 605
-            Gsky_StartFade(recipientActor->messageCamera, 128, 50, 50, 75, 0, 0, 2);
-#endif
+        if (((void *)(recipientActor->messageCamera)) != 0) {
+            Gsky_StartFade(((void *)(recipientActor->messageCamera)), 128, 50, 50, 75, 0, 0, 2);
             if (feedbackText != 0) {
-#if __SIZEOF_POINTER__ > 4
-                Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(recipientActor->messageCamera, void *), GUEST_GET(((N64cGuestPtr *)feedbackText)[MENU_LANGUAGE], u8 *));
-#else
-#line 607
-                Camera_PostScreenMessage(&g_frontendScreenStatus, recipientActor->messageCamera, feedbackText[MENU_LANGUAGE]);
-#endif
+                Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(recipientActor->messageCamera)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
             }
         }
         if (soundId != 0) {
@@ -920,11 +536,7 @@ command_done:
    the action slot the powerup fills, the ammunition it grants and its pickup handler. */
 #line 622
 typedef struct PowerupEntry {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text; /* 0x0: pickup message, one per language */
-#else
-    u8 **text; /* 0x0: pickup message, one per language */
-#endif
+    void *text; /* 0x0: pickup message, one per language */
     s16 id; /* 0x4: item id looked up by Pickup_DispatchHandler */
     s16 sound; /* 0x6 */
     s16 event; /* 0x8 */
@@ -932,12 +544,8 @@ typedef struct PowerupEntry {
     s16 slot; /* 0xC: row in Player.actions */
     s16 ammoSlot; /* 0xE: Player.ammo index for Player_AddAmmo_PickupApplyspecialpickup */
     s16 ammoCount; /* 0x10 */
-#if __SIZEOF_POINTER__ > 4
     s16 reserved12; /* 0x12 */
-    N64cGuestPtr handle; /* 0x14 */
-#else
-    s32 (*handle)(struct Player *player, struct PowerupEntry *entry); /* 0x14 */
-#endif
+    void *handle; /* 0x14 */
 } PowerupEntry;
 /* Team ids that may always pick up items (Pickup_CanCollect reads the same pair). */
 extern s32 g_playerSpecialModelIds[2];
@@ -946,34 +554,14 @@ extern int Player_AddAmmo(void *, int, int);
    play its sound at the player and raise its event. */
 static inline void announcePowerup(struct Player *player, PowerupEntry *entry)
 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr *text = GUEST_GET(entry->text, N64cGuestPtr *);
-#else
-#line 640
-    u8 **text = entry->text;
-#endif
+    void **text = ((void **)(entry->text));
     s32 sound = entry->sound;
     s32 event = entry->event;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->camera)) {
-#else
-#line 643
-    if (player->camera) {
-#endif
+    if (((uintptr_t)(player->camera))) {
 #line 644
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartFade(GUEST_GET(player->camera, void *), 128, 50, 50, 75, 0, 0, 2);
-#else
-#line 644
-        Gsky_StartFade(player->camera, 128, 50, 50, 75, 0, 0, 2);
-#endif
+        Gsky_StartFade(((void *)(player->camera)), 128, 50, 50, 75, 0, 0, 2);
 #line 645
-#if __SIZEOF_POINTER__ > 4
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->camera, struct ScreenMessagePool *), GUEST_GET(text[MENU_LANGUAGE], u8 *));
-#else
-#line 645
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, player->camera, text[MENU_LANGUAGE]);
-#endif
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->camera)), ((u8 *)(text[MENU_LANGUAGE])));
 #line 646
     }
     if (sound) SoundElement_PlaySoundAtPosition(sound, player->pos, 0, -1);
@@ -988,12 +576,7 @@ s32 Pickup_HandlePowerWeaponPickup(struct Player *player, PowerupEntry *entry)
     s32 key3Free = 1, key7Free = 1, i;
     s32 skipAmmo = 0;
     if (player->actions[entry->slot][1] != -1 &&
-#if __SIZEOF_POINTER__ > 4
-        (!GUEST_GET(player->profile, AiProfile *)->bonus || !g_frontendScreenStatus.modes.tag || player->objectId == g_playerSpecialModelIds[0] ||
-#else
-#line 659
-        (!player->profile->bonus || !g_frontendScreenStatus.modes.tag || player->objectId == g_playerSpecialModelIds[0] ||
-#endif
+        (!((AiProfile *)(player->profile))->bonus || !g_frontendScreenStatus.modes.tag || player->objectId == g_playerSpecialModelIds[0] ||
 #line 660
          player->objectId == g_playerSpecialModelIds[1])) {
         announcePowerup(player, entry);
@@ -1004,12 +587,7 @@ s32 Pickup_HandlePowerWeaponPickup(struct Player *player, PowerupEntry *entry)
         }
         player->actions[entry->slot][0] = 1;
         if (key3Free || key7Free) {
-#if __SIZEOF_POINTER__ > 4
-            if (!GUEST_GET(player->profile, AiProfile *)->bonus || !g_frontendScreenStatus.modes.tag) {
-#else
-#line 669
-            if (!player->profile->bonus || !g_frontendScreenStatus.modes.tag) {
-#endif
+            if (!((AiProfile *)(player->profile))->bonus || !g_frontendScreenStatus.modes.tag) {
 #line 670
                 player->pendingWeapon = key3Free ? 3 : 7;
                 player->actions[entry->slot][1] = key3Free ? 3 : 7;
@@ -1039,10 +617,10 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
     f32 *data = (f32 *)(&obj->definition->flags);
 
     switch ((s16)(pickup->id - 1800)) {
-    case 0: player->damageCooldown = g_specialPickupShieldDurationEu; break;
-    case 1: player->unk674 = k_pickupEuropeanSecondEffectValue; break;
+    case 0: ((Shared_ActorView *)player)->shieldTime = g_specialPickupShieldDurationEu; break;
+    case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
-    case 3: player->rangeTimer += data[3]; break;
+    case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
     case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
@@ -1052,9 +630,9 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
     text = pickup->text;
     sound = pickup->sound;
     event = pickup->event;
-    if (player->camera != 0) {
-        Gsky_StartFade(player->camera, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, player->camera, ((char **)text)[g_languageIndex]);
+    if (((Shared_ActorView *)player)->message != 0) {
+        Gsky_StartFade(((Shared_ActorView *)player)->message, 128, 50, 50, 75, 0, 0, 2);
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((char **)text)[g_languageIndex]);
     }
     if (sound) SoundElement_PlaySoundAtPosition(sound, player->pos, 0, -1);
     if (event) SoundElement_PlayDialogGroup(event);
@@ -1075,18 +653,13 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
     u8 **text;
     s32 sound;
     s32 event;
-#if __SIZEOF_POINTER__ > 4
-    f32 *data = (f32 *)(&GUEST_GET(obj->definition, struct SpecialPickupActorDefinitionView *)->flags);
-#else
-#line 734
-    f32 *data = (f32 *)(&obj->definition->flags);
-#endif
+    f32 *data = (f32 *)(&((struct SpecialPickupActorDefinitionView *)(obj->definition))->flags);
 
     switch ((s16)(pickup->id - 1800)) {
-    case 0: player->damageCooldown = g_specialPickupShieldDurationEu; break;
-    case 1: player->unk674 = k_pickupEuropeanSecondEffectValue; break;
+    case 0: ((Shared_ActorView *)player)->shieldTime = g_specialPickupShieldDurationEu; break;
+    case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
-    case 3: player->rangeTimer += data[3]; break;
+    case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
     case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
@@ -1096,9 +669,9 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
     text = pickup->text;
     sound = pickup->sound;
     event = pickup->event;
-    if (player->camera != 0) {
-        Gsky_StartFade(player->camera, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, player->camera, ((char **)text)[g_languageIndex]);
+    if (((Shared_ActorView *)player)->message != 0) {
+        Gsky_StartFade(((Shared_ActorView *)player)->message, 128, 50, 50, 75, 0, 0, 2);
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((char **)text)[g_languageIndex]);
     }
     if (sound) SoundElement_PlaySoundAtPosition(sound, player->pos, 0, -1);
     if (event) SoundElement_PlayDialogGroup(event);
@@ -1108,10 +681,6 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
 
 /* PICKUP_APPLYSPECIALPICKUP_DATA.CPP */
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_APPLYSPECIALPICKUP_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_APPLYSPECIALPICKUP_C.H"
-#endif
 #endif
 /* end of guest layout checks */

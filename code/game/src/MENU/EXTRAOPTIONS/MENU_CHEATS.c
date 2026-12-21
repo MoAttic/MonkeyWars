@@ -11,7 +11,8 @@
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, struct MemoryUsageStats)
 
-extern s8 g_profileSlotIndices[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
 extern s32 Achieve_CountEarnedAchievements(s32);
 extern int mwui_enable_all_cheats(void);
 
@@ -94,10 +95,6 @@ const char *Credits_Line(int i) {
     if (i < 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    text = GUEST_GET(GUEST_GET(CREDITS_LINES, __typeof__(CREDITS_LINES) *)[i], char *);
-#else
-    text = CREDITS_LINES[i];
-#endif
+    text = ((char *)(((__typeof__(CREDITS_LINES) *)(CREDITS_LINES))[i]));
     return text;
 }

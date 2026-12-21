@@ -20,11 +20,7 @@ typedef union AttachmentEffectArgs {
     AttachmentEffectFields fields;
     s32 words[2];
 } AttachmentEffectArgs;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FX_ATTACHMENT_EFFECT_ARGS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FX_ATTACHMENT_EFFECT_ARGS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_NODERECAT2A8_H
 #define COMMON_NODERECAT2A8_H
@@ -51,12 +51,7 @@ struct Shared_PakMenu;
 struct FrontendScreenViewport;
 struct FrontendScreenViewport {
     int unused;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 52
-    struct FrontendScreenViewport *next;
-#endif
+    void *next;
 #line 53
     char pad[0x294];
     float width;
@@ -68,12 +63,7 @@ struct FrontendScreenViewport {
 struct PakCancelActionView;
 struct PakCancelActionView {
     char a[28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 63
-    ActorOwnerView *player;
-#endif
+    void *player;
 #line 64
     s32 controller;
     s32 dialogList;
@@ -96,11 +86,7 @@ struct Shared_PakMenu;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 s32 Pak_FormatOperationChannelLabel(struct LayeredText *field, struct Shared_PakMenu *holder);
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_NODERECAT2A8_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_NODERECAT2A8_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

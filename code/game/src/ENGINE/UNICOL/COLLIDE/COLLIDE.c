@@ -14,29 +14,19 @@
 /* Points the active collision state at g_currentActorInstance and fills the collision infos from the setup table
  * g_collisionSetupTableResource (the KUSEG alias of g_collisionSetupTable). */
 
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, u8 [])
 
-extern CCollisionSetup_t g_collisionSetupTableResource[];
+extern CCollisionSetup_t g_collisionSetupTable[];
 
 void CCollision_Initialize(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_collisionCurrentActor, g_currentActorInstance);
-#else
-#line 21
-    g_collisionCurrentActor = g_currentActorInstance;
-#endif
-    CCollision_ApplySetupTable(g_collisionSetupTableResource);
+    ((g_collisionCurrentActor) = (g_currentActorInstance));
+    CCollision_ApplySetupTable(g_collisionSetupTable);
 }
 
 /** Reset the selected fields of the current global record. */
 void CCollision_ResetResult(void) {
-#if __SIZEOF_POINTER__ > 4
-    Reusable *record = GUEST_GET(g_collisionCurrentActor, void *);
-#else
-#line 27
-    Reusable *record = g_collisionCurrentActor;
-#endif
+    Reusable *record = ((void *)(g_collisionCurrentActor));
     record->reservedWord = 0;
     record->collisionCounter = -1;
     record->reservedWord2 = 0;
@@ -54,64 +44,19 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
     CCollisionSetup_t *setup = setupTable;
     s32 counter = -1;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(setup->m_pCollInfo)!= 0) {
-#else
-#line 45
-    if (setup->m_pCollInfo != 0) {
-#endif
+    if (((uintptr_t)(setup->m_pCollInfo))!= 0) {
 #line 46
         do {
-#if __SIZEOF_POINTER__ > 4
-            CCollisionInfo2_t *info = GUEST_GET(setup->m_pCollInfo, CCollisionInfo2_t *);
-#else
-#line 47
-            CCollisionInfo2_t *info = setup->m_pCollInfo;
-#endif
+            CCollisionInfo2_t *info = ((CCollisionInfo2_t *)(setup->m_pCollInfo));
 #line 48
 
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord = 0;
-#else
-#line 49
-            ((Reusable *)g_collisionCurrentActor)->reservedWord = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->collisionCounter = counter;
-#else
-#line 50
-            ((Reusable *)g_collisionCurrentActor)->collisionCounter = counter;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord2 = 0;
-#else
-#line 51
-            ((Reusable *)g_collisionCurrentActor)->reservedWord2 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord3 = 0;
-#else
-#line 52
-            ((Reusable *)g_collisionCurrentActor)->reservedWord3 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord4 = 0;
-#else
-#line 53
-            ((Reusable *)g_collisionCurrentActor)->reservedWord4 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord5 = 0;
-#else
-#line 54
-            ((Reusable *)g_collisionCurrentActor)->reservedWord5 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            ((Reusable *)GUEST_GET(g_collisionCurrentActor, void *))->reservedWord6 = 0;
-#else
-#line 55
-            ((Reusable *)g_collisionCurrentActor)->reservedWord6 = 0;
-#endif
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord = 0;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->collisionCounter = counter;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord2 = 0;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord3 = 0;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord4 = 0;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord5 = 0;
+            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord6 = 0;
 
             info->dwFlags = setup->m_dwFlags;
             info->InstanceBehavior = setup->m_InstanceBehavior;
@@ -123,12 +68,7 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
             info->AirFriction = setup->m_AirFriction;
             info->WaterFriction = setup->m_WaterFriction;
             setup += 1;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(setup->m_pCollInfo)!= 0);
-#else
-#line 67
-        } while (setup->m_pCollInfo != 0);
-#endif
+        } while (((uintptr_t)(setup->m_pCollInfo))!= 0);
 #line 68
     }
 }

@@ -11,7 +11,7 @@
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
-/* Sets the word at 0x54 of commandListMenu to 2, calls SoundElement_PlayFlatSound with 0xE74, and sets the byte at 0x10 of every child in the list at 0x8 whose halfword at 0xE is not 8 to 100, returning zero. Adapted from ENG_SetLinkedCommand100WithSound with the two stores to 0x5C and 0x48 replaced by a single store of 2 to 0x54. */
+/* Sets the word at 0x54 of commandListMenu to 2, calls SoundElement_PlayFlatSound with 0xE74, and sets the byte at 0x10 of every child in the list at 0x8 whose halfword at 0xE is not 8 to 100, returning zero. Adapted from Widget_SetLinkedCommand100WithSound with the two stores to 0x5C and 0x48 replaced by a single store of 2 to 0x54. */
 
 
 /* Marks a menu's state word at offset 0x54 as 2 when XMath_AbsoluteInteger's value for the fifth argument
@@ -42,24 +42,14 @@ s32 SmpList_ResetEntryCommands(struct CommandListMenu *commandListMenu) {
 
     commandListMenu->state = 2;
     if (UI_MenuFocusTickAudible()) SoundElement_PlayFlatSound(3700);
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(commandListMenu->entries, struct LinkedCommandEntry *);
-#else
-#line 44
-    p = commandListMenu->entries;
-#endif
+    p = ((struct LinkedCommandEntry *)(commandListMenu->entries));
 #line 45
     if (p != 0) {
         do {
             if (p->kind != 8) {
                 p->command = 100;
             }
-#if __SIZEOF_POINTER__ > 4
-            p = GUEST_GET(p->next, struct LinkedCommandEntry *);
-#else
-#line 50
-            p = p->next;
-#endif
+            p = ((struct LinkedCommandEntry *)(p->next));
 #line 51
         } while (p != 0);
     }
@@ -124,5 +114,5 @@ s32 SmpList_DestroyController(void *allocation) {
 }
 
 void SmpList_RegisterListClass(void) {
-    SmSmngr_RegisterElementHandlers(2916, g_SmpButton_DispatchListEventAddress, g_SmpButton_DrawListWidgetAddress, 3);
+    SmSmngr_RegisterElementHandlers(2916, SmpButton_DispatchListEvent, SmpButton_DrawListWidget, 3);
 }

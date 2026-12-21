@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJRECAT30_H
 #define COMMON_OBJRECAT30_H
@@ -20,19 +20,9 @@ struct BreakableHitContext {
     char pad0[0x8];
     CVector3 position;
     char pad8[0x18 - 0x8 - sizeof(CVector3)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 21
-    char * descriptor;
-#endif
+    void *descriptor;
 #line 22
-#if __SIZEOF_POINTER__ > 4
-    char pad18[0xE6 - 0x18 - sizeof(N64cGuestPtr)];
-#else
-#line 22
-    char pad18[0xE6 - 0x18 - sizeof(char*)];
-#endif
+    char pad18[0xE6 - 0x18 - sizeof(void *)];
 #line 23
     s8 forced;
     char padE6[0x100 - 0xE6 - sizeof(s8)];
@@ -118,11 +108,7 @@ typedef struct BreakableDefinition {
     u8 reserved22[6];
     s16 health; /* 0x28 */
 } BreakableDefinition;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT30_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT30_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

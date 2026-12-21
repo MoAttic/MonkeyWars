@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RECORDRECATCV1.H"
 #include "COMMON/LONE/g_controllerPakReadyDialogResource.H"
@@ -6,12 +7,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/NAME.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakSnapshotPayload;
-#else
-#line 8
-extern PakPreview *g_controllerPakSnapshotPayload;
-#endif
+extern void *g_controllerPakSnapshotPayload;
 #include "MENU/PAK/PROFILE_PREVIEW_AND_LINE_TEXT.H"
 #include "SYSTEM/DEFS.H"
 #include "MENU/PAK/TIMER.H"
@@ -45,11 +41,11 @@ extern s32 Menu_CountLineChars(struct Field *);
 
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 
 
-extern void Menu_OpenDialog(void *, void *, s32, s32, s32);
+extern void Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 
 /* Stores 1 in g_pakProfileLoaded and 0 in g_pakUseDefaultPreviewLabels. */
 
@@ -64,12 +60,7 @@ Menu_ClassifyResourceRange
 #else
 Pickup_ClassifyMenuCode
 #endif
-#if __SIZEOF_POINTER__ > 4
-(GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->handle);
-#else
-#line 59
-(g_controllerPakSnapshotPayload->handle);
-#endif
+(((PakPreview *)(g_controllerPakSnapshotPayload))->handle);
     return 0;
 }
 
@@ -78,35 +69,15 @@ Pickup_ClassifyMenuCode
    length Menu_CountLineChars reports. Returns zero. */
 
 s32 Timer_FormatPreviewDottedTriple(struct Field *field) {
-#if __SIZEOF_POINTER__ > 4
-    s32 x = GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->x;
-#else
-#line 68
-    s32 x = g_controllerPakSnapshotPayload->x;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    s32 y = GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->y;
-#else
-#line 69
-    s32 y = g_controllerPakSnapshotPayload->y;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    s32 z = GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->z;
-#else
-#line 70
-    s32 z = g_controllerPakSnapshotPayload->z;
-#endif
+    s32 x = ((PakPreview *)(g_controllerPakSnapshotPayload))->x;
+    s32 y = ((PakPreview *)(g_controllerPakSnapshotPayload))->y;
+    s32 z = ((PakPreview *)(g_controllerPakSnapshotPayload))->z;
     char *text =
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         field->text[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 76
-        *field->text;
-#endif
+        ((char *)(*((void **)(field->text))));
 #line 77
 #endif
 
@@ -120,20 +91,10 @@ s32 Timer_FormatPreviewDottedTriple(struct Field *field) {
 
 s32 Timer_UpdateAlternateActionLabel(struct PakActionLabelView *field) {
     if (g_pakAlternateOptionEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternateActionLabel);
-#else
-#line 89
-        field->text = g_pakAlternateActionLabel;
-#endif
+        ((field->text) = (g_pakAlternateActionLabel));
 #line 90
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakActionLabel);
-#else
-#line 91
-        field->text = g_pakActionLabel;
-#endif
+        ((field->text) = (g_pakActionLabel));
 #line 92
     }
     return 0;
@@ -144,12 +105,7 @@ s32 Timer_OpenSelectedPrompt(void *unused, struct PakSelectedPromptView *record)
         if (g_pakAlternateOptionEnabled != 0) {
             Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakReadyDialogResource, record->first, record->second, 0);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(record->resource, void *), record->first, record->second, 0);
-#else
-#line 101
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, record->resource, record->first, record->second, 0);
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, ((void *)(record->resource)), record->first, record->second, 0);
 #line 102
         }
     } while (0);
@@ -167,48 +123,23 @@ void Timer_ClearProfilePreview(void) {
 }
 
 void Timer_DisablePreviewSelection(struct PakPreviewSelectionView *record) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(record->target, struct TargetPakDisablePreviewSelection *)->first &= ~0x01800000;
-#else
-#line 118
-    record->target->first &= ~0x01800000;
-#endif
+    ((struct TargetPakDisablePreviewSelection *)(record->target))->first &= ~0x01800000;
 #line 119
     g_pakProfileLoaded = 0;
     g_pakUseDefaultPreviewLabels = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(record->target, struct TargetPakDisablePreviewSelection *)->second &= ~0x01800000;
-#else
-#line 121
-    record->target->second &= ~0x01800000;
-#endif
+    ((struct TargetPakDisablePreviewSelection *)(record->target))->second &= ~0x01800000;
 #line 122
 }
 
 s32 Timer_UpdatePreviewKindLabel(struct PakActionLabelView *field) {
     if (g_pakProfileLoaded != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakPreviewKindLabelProfile);
-#else
-#line 126
-        field->text = g_pakPreviewKindLabelProfile;
-#endif
+        ((field->text) = (g_pakPreviewKindLabelProfile));
 #line 127
     } else if (g_pakUseDefaultPreviewLabels != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakPreviewKindLabelDefault);
-#else
-#line 128
-        field->text = g_pakPreviewKindLabelDefault;
-#endif
+        ((field->text) = (g_pakPreviewKindLabelDefault));
 #line 129
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakPreviewKindLabelSelected);
-#else
-#line 130
-        field->text = g_pakPreviewKindLabelSelected;
-#endif
+        ((field->text) = (g_pakPreviewKindLabelSelected));
 #line 131
     }
     return 0;

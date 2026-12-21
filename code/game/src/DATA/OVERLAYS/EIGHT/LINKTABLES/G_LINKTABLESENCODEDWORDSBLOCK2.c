@@ -24,7 +24,7 @@ extern char g_smpList_HandleIncrementInputEntry[];
 extern char g_smpList_HandleDecrementInputEntry[];
 extern char g_smpList_HandleStopEventEntry[];
 extern char g_smpList_UpdateSliderMotionEntry[];
-extern char addrLow_SmpList_HandleStopEvent[];
+extern char SmpList_HandleStopEvent[];
 extern char g_smpButton_DimListItemsEntry[];
 extern char g_smpButton_HighlightListItemsEntry[];
 extern char g_smpButton_DimListItemsWithSoundEntry[];
@@ -46,7 +46,7 @@ extern char g_smpOverlay_SetListWidgetFlag40Entry[];
 extern char g_smpOverlay_CreatePakDialogEntry[];
 extern char g_smpOverlay_DestroyPakDialogEntry[];
 extern char g_smpOverlay_TickPakDialogEntry[];
-extern char addrLow_SmpOverlay_ReturnUnhandledPakDialogEvent[];
+extern char SmpOverlay_ReturnUnhandledPakDialogEvent[];
 extern char g_smpOverlay_ConsumePakDialogEventEntry[];
 extern char g_smpOverlay_HandlePakDialogChoiceEntry[];
 extern char g_frontend_CreateSlotSelectionMenuEntry[];
@@ -1762,7 +1762,7 @@ unsigned int g_LinktablesEncodedWordsBlock2[14109] = {
     0x00000E08, 0x00007530, (unsigned int)g_smp_UpdateFadeProgressEntry, 0x00000000, 0x00000000, 0x00000000, 0x2E72F7DB, 0x41101240,
     0x13558300, 0x00000E07, 0x00007530, (unsigned int)g_smpSlider_DimSliderItemsEntry, 0x0000000F, 0x00007530, (unsigned int)g_smpSlider_HighlightSliderItemsEntry, 0x00000010,
     0x00007530, (unsigned int)g_smpList_ResetEntryCommandsEntry, 0x00000008, 0x00007530, (unsigned int)g_smpList_HandleIncrementInputEntry, 0x00000007, 0x00007530, (unsigned int)g_smpList_HandleDecrementInputEntry,
-    0x00000E03, 0x00007530, (unsigned int)addrLow_SmpList_HandleStopEvent, 0x0000000B, 0x00007530, (unsigned int)g_smpList_HandleStopEventEntry, 0x00000E08, 0x00007530,
+    0x00000E03, 0x00007530, (unsigned int)SmpList_HandleStopEvent, 0x0000000B, 0x00007530, (unsigned int)g_smpList_HandleStopEventEntry, 0x00000E08, 0x00007530,
     (unsigned int)g_smpList_UpdateSliderMotionEntry, 0x00000000, 0x00000000, 0x00000000, 0x00F20030, 0x00000E07, 0x00007530, (unsigned int)g_smpButton_DimListItemsEntry,
     0x0000000F, 0x00007530, (unsigned int)g_smpButton_HighlightListItemsEntry, 0x00000010, 0x00007530, (unsigned int)g_smpButton_DimListItemsWithSoundEntry, 0x00000008, 0x00007530,
     (unsigned int)g_smpButton_SelectNextListEntryEntry, 0x00000007, 0x00007530, (unsigned int)g_smpButton_SelectPreviousListEntryEntry, 0x00000E03, 0x00007530, (unsigned int)g_smpButton_DestroyListControllerEntry, 0x00000000,
@@ -1774,7 +1774,7 @@ unsigned int g_LinktablesEncodedWordsBlock2[14109] = {
     0x00007530, (unsigned int)g_smpOverlay_FollowSlotTarget30Entry, 0x00000001, 0x00007530, (unsigned int)g_smpOverlay_ForwardSlotEventEntry, 0x00000000, 0x00000000, 0x00000000,
     0x1E33D131, 0xFFFFFFFF, 0x00000000, 0x00000000, 0x00000E08, 0x0000001D, (unsigned int)g_smpOverlay_TickPakDialogEntry, 0x00000E06,
     0x0000001D, (unsigned int)g_smpOverlay_CreatePakDialogEntry, 0x00000E03, 0x0000001D, (unsigned int)g_smpOverlay_DestroyPakDialogEntry, 0x00000001, 0x0000001D, (unsigned int)g_smpOverlay_HandlePakDialogChoiceEntry,
-    0x00000002, 0x0000001D, (unsigned int)g_smpOverlay_ConsumePakDialogEventEntry, 0x0000000A, 0x0000001D, (unsigned int)addrLow_SmpOverlay_ReturnUnhandledPakDialogEvent, 0x00000000, 0x00000000,
+    0x00000002, 0x0000001D, (unsigned int)g_smpOverlay_ConsumePakDialogEventEntry, 0x0000000A, 0x0000001D, (unsigned int)SmpOverlay_ReturnUnhandledPakDialogEvent, 0x00000000, 0x00000000,
     0x00000000, 0x96969600, 0x96969600, 0xC8C8C800, 0xC8C8C800, 0x00003200, 0x00000000, 0xDC002342,
     0x04141B72, 0x00000000, 0x000001FD, 0x800D3390, 0x000001FE, 0x800D3394, 0x000001FF, 0x800D3398,
     0x00000200, 0x800D339C, 0x00000201, 0x800D33A0, 0x00000202, 0x800D33A4, 0x00000203, 0x800D33A8,

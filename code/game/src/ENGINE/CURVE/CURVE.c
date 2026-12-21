@@ -4,19 +4,9 @@
 /* Two LSB-first bit streams, each a 32-bit window, its count of valid bits and the next byte to load:
  * g_curvePredictorBitWindow.. carries the 6-bit predictor codes, g_curveSampleBitWindow.. the 3-bit sample deltas. */
 extern s32 g_curvePredictorBitCount;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_curvePredictorByteCursor;
-#else
-#line 7
-extern u8 *g_curvePredictorByteCursor;
-#endif
+extern void *g_curvePredictorByteCursor;
 extern s32 g_curveSampleBitCount_de;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_curveSampleByteCursor;
-#else
-#line 9
-extern u8 *g_curveSampleByteCursor;
-#endif
+extern void *g_curveSampleByteCursor;
 
 /* Q16 predictor coefficient pairs, indexed by the top 2 bits of a predictor code. */
 extern s32 g_curvePredictorFirstCoefficients[4];
@@ -31,19 +21,9 @@ static inline void skip_sample_bits(s32 width) {
     g_curveSampleBitWindow = shifted;
     g_curveSampleBitCount_de = remaining;
     if (remaining < 25) {
-#if __SIZEOF_POINTER__ > 4
-        u8 *cursor = GUEST_GET(g_curveSampleByteCursor, u8 *);
-#else
-#line 24
-        u8 *cursor = g_curveSampleByteCursor;
-#endif
+        u8 *cursor = ((u8 *)(g_curveSampleByteCursor));
         u32 next = *cursor++;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_curveSampleByteCursor, cursor);
-#else
-#line 26
-        g_curveSampleByteCursor = cursor;
-#endif
+        ((g_curveSampleByteCursor) = (cursor));
         g_curveSampleBitCount_de = remaining + 8;
         g_curveSampleBitWindow = shifted | (next << remaining);
     }
@@ -59,19 +39,9 @@ static inline u32 read_predictor_code(void) {
     g_curvePredictorBitWindow = shifted;
     g_curvePredictorBitCount = remaining;
     if (remaining < 25) {
-#if __SIZEOF_POINTER__ > 4
-        u8 *cursor = GUEST_GET(g_curvePredictorByteCursor, u8 *);
-#else
-#line 42
-        u8 *cursor = g_curvePredictorByteCursor;
-#endif
+        u8 *cursor = ((u8 *)(g_curvePredictorByteCursor));
         u32 next = *cursor++;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_curvePredictorByteCursor, cursor);
-#else
-#line 44
-        g_curvePredictorByteCursor = cursor;
-#endif
+        ((g_curvePredictorByteCursor) = (cursor));
         g_curvePredictorBitCount = remaining + 8;
         g_curvePredictorBitWindow = shifted | (next << remaining);
     }
@@ -143,12 +113,7 @@ void Curve_DecodeThreeBitSamples(s16 *out, s32 count) {
 
 /* Initializes the packed control and sample bit streams, then decodes each output channel. */
 s32 Curve_DecodePackedChannels(s32 destinations, void *encoded, s32 channel_count) {
-#if __SIZEOF_POINTER__ > 4
-    s32 *channels = GUEST_PTR(destinations, s32 *);
-#else
-#line 116
-    s32 *channels = (s32 *)destinations;
-#endif
+    s32 *channels = ((s32 *)(destinations));
 #line 117
     u8 *packed = (u8 *)encoded;
     s32 sample_count;
@@ -170,12 +135,7 @@ s32 Curve_DecodePackedChannels(s32 destinations, void *encoded, s32 channel_coun
     last_byte = sample_bytes[3];
     last_byte <<= 24;
     g_curveSampleBitCount_de = 32 - shift;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_curveSampleByteCursor, sample_bytes + 4);
-#else
-#line 137
-    g_curveSampleByteCursor = sample_bytes + 4;
-#endif
+    ((g_curveSampleByteCursor) = (sample_bytes + 4));
     g_curveSampleBitWindow = (g_curveSampleBitWindow | last_byte) >> shift;
 
     for (i = 0; i < channel_count; i++) {
@@ -186,20 +146,10 @@ s32 Curve_DecodePackedChannels(s32 destinations, void *encoded, s32 channel_coun
         g_curvePredictorBitWindow |= *cursor++ << 16;
         tail = *cursor++;
         g_curvePredictorBitCount = 32;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_curvePredictorByteCursor, cursor);
-#else
-#line 148
-        g_curvePredictorByteCursor = cursor;
-#endif
+        ((g_curvePredictorByteCursor) = (cursor));
         tail <<= 24;
         g_curvePredictorBitWindow |= tail;
-#if __SIZEOF_POINTER__ > 4
-        Curve_DecodeThreeBitSamples(GUEST_PTR(channels[i], s16 *), sample_count);
-#else
-#line 151
-        Curve_DecodeThreeBitSamples((s16 *)channels[i], sample_count);
-#endif
+        Curve_DecodeThreeBitSamples(((s16 *)(channels[i])), sample_count);
 #line 152
     }
     return sample_count;

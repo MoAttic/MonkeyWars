@@ -10,7 +10,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
 
-/* Returns one less than the word g_trackResourceDirectory points to. */
+/* Returns one less than the word g_world.trackBundle points to. */
 
 /* Looks up the current menu resource through LocatePackSection from the fields at 0x74 and 0x34 of
    g_world_AchieveUpdateresultsscreen and, when found, opens it through Cache_RequestResource as widget 0x33 with the handler table
@@ -33,35 +33,20 @@ extern int LocatePackSection(void *, int, int, int *);
 
 
 s32 Menu_GetCinemaSequenceCount(void) {
-#if __SIZEOF_POINTER__ > 4
-    return *GUEST_GET(g_trackResourceDirectory, s32 *) - 1;
-#else
-#line 36
-    return *g_trackResourceDirectory - 1;
-#endif
+    return *((s32 *)(g_world.trackBundle)) - 1;
 }
 
-int Menu_RequestTrackBundle(void) {
+void *Menu_RequestTrackBundle(void) {
     int size;
-    void *res;
+    u32 res;
     Shared_World *menu = &g_world;
 
-#if __SIZEOF_POINTER__ > 4
-    res = GUEST_PTR(LocatePackSection(GUEST_PTR(((int)GUEST_GET_WORD(menu->trackBundle)), void *), menu->trackLookup, 0, &size), void *);
-#else
-#line 44
-    res = GUEST_PTR(LocatePackSection(GUEST_PTR((int)menu->trackBundle, void *), menu->trackLookup, 0, &size), void *);
-#endif
+    res = LocatePackSection(menu->trackBundle, menu->trackLookup, 0, &size);
 #line 45
     if (res == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(int, Cache_RequestResource(0, GUEST_WORD(u32, res), GUEST_WORD(u32, res), size, 51, 0, 0, g_cinemaDirectoryText, 1));
-#else
-#line 48
-    return GUEST_WORD(int, Cache_RequestResource(0, GUEST_WORD(int, res), GUEST_WORD(int, res), size, 51, 0, 0, g_cinemaDirectoryText, 1));
-#endif
+    return Cache_RequestResource(0, res, res, size, 51, 0, 0, g_cinemaDirectoryText, 1);
 #line 49
 }
 
@@ -76,52 +61,27 @@ f32 Menu_BlendLinear(f32 from, f32 to, f32 weight) {
 }
 
 void *Menu_GetPackEntry(s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key);
-#else
-#line 62
-    return GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key);
-#endif
+    return GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), key);
 #line 63
 }
 
 s32 Menu_GetTrackEyeHoldFlag(s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[0];
-#else
-#line 66
-    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[0];
-#endif
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), key), 2))[0];
 #line 67
 }
 
 s32 Menu_GetTrackTargetHoldFlag(s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[1];
-#else
-#line 70
-    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[1];
-#endif
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), key), 2))[1];
 #line 71
 }
 
 void *Menu_GetTrackTargetClip(s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 1);
-#else
-#line 74
-    return GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 1);
-#endif
+    return GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), key), 1);
 #line 75
 }
 
 void CTrackResource_AccessResourceSection(void) {
-#if __SIZEOF_POINTER__ > 4
-    GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
-#else
-#line 78
-    GetPackSection(g_cinemaSequenceState->resource, 3);
-#endif
+    GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 3);
 #line 79
 }
 

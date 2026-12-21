@@ -51,12 +51,7 @@ void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
     } else {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
     }
-#if __SIZEOF_POINTER__ > 4
-    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->flags & 0xC0000) && (GUEST_GET(body->model, struct Model *)->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-#else
-#line 52
-    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->flags & 0xC0000) && (body->model->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-#endif
+    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->flags & 0xC0000) && (((struct Model *)(body->model))->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
 #line 53
     if (jumpStarted == 0) {
         if ((player->views5E8.view6C0_51.movementSpeed == 0.0f) && (player->views5E8.view6C4_54.sideSpeed == 0.0f)) {
@@ -94,12 +89,7 @@ void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
         if (forwardSpeedMagnitude < strafeSpeed) {
 sideways:
             if (player->views5E8.view6C4_54.sideSpeed < 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2050; return; }
-#else
-#line 89
-                if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2050; return; }
-#endif
+                if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2050; return; }
 #line 90
                 leftStrafeAnimation = player->views5E8.view86C_125.animationId;
                 if ((u32)(leftStrafeAnimation - 24150) < 7U) {
@@ -112,12 +102,7 @@ sideways:
                 }
                 player->views5E8.view86C_125.animationId = 24107;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2060; return; }
-#else
-#line 101
-                if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2060; return; }
-#endif
+                if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2060; return; }
 #line 102
                 rightStrafeAnimation = player->views5E8.view86C_125.animationId;
                 if ((u32)(rightStrafeAnimation - 24150) < 7U) {
@@ -133,12 +118,7 @@ sideways:
         } else {
 forward:
             if (player->views5E8.view6C0_51.movementSpeed >= 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2010; return; }
-#else
-#line 116
-                if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2010; return; }
-#endif
+                if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2010; return; }
 #line 117
                 forwardAnimation = player->views5E8.view86C_125.animationId;
                 if ((u32)(forwardAnimation - 24150) < 9U) {
@@ -151,12 +131,7 @@ forward:
                 }
                 player->views5E8.view86C_125.animationId = 24105;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2015; return; }
-#else
-#line 128
-                if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2015; return; }
-#endif
+                if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) { player->views5E8.view86C_125.animationId = 2015; return; }
 #line 129
                 backwardAnimation = player->views5E8.view86C_125.animationId;
                 if ((u32)(backwardAnimation - 24150) < 7U) {

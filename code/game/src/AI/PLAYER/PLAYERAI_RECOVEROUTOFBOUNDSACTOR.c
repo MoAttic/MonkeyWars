@@ -6,7 +6,7 @@
 #include "TYPES.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 
-extern s32 InstHdr_FindActorModelEntry(void *);
+extern void *InstHdr_FindActorModelEntry(void *);
 extern s32 InstHdr_GetActorMotionState(void *levelActor);
 extern f32 g_playerOutOfBoundsAndMarkerHeightConstants;
 
@@ -23,7 +23,7 @@ extern f32 g_playerOutOfBoundsAndMarkerHeightConstants;
 void Playerai_RecoverOutOfBoundsActor(Shared_ActorView *player, LevelActor *actor) {
     void *actorModelEntryResult;
 
-    actorModelEntryResult = GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *);
+    actorModelEntryResult = ((void *)(InstHdr_FindActorModelEntry(actor)));
 #line 27
     if ((actorModelEntryResult != 0) && (((Shared_Surface *)actorModelEntryResult)->flags & 0x4000)) {
         actor->position1.y = 0;

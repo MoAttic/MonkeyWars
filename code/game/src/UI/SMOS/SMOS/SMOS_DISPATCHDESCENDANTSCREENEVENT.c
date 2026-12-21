@@ -18,35 +18,15 @@ void Smos_DispatchDescendantScreenEvent(ScreenEventTreeNode *node, s32 event, s3
         saved = context->handled;
         context->handled = 0;
         value = &context->handled;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->left)!= 0) {
-#else
-#line 21
-        if (node->left != 0) {
-#endif
+        if (((uintptr_t)(node->left))!= 0) {
 #line 22
-#if __SIZEOF_POINTER__ > 4
-            Smos_DispatchDescendantScreenEvent(GUEST_GET(node->left, ScreenEventTreeNode *), event, source, control, extra, depth + 1);
-#else
-#line 22
-            Smos_DispatchDescendantScreenEvent(node->left, event, source, control, extra, depth + 1);
-#endif
+            Smos_DispatchDescendantScreenEvent(((ScreenEventTreeNode *)(node->left)), event, source, control, extra, depth + 1);
 #line 23
         }
         if (context->handled == 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(node->right)!= 0) {
-#else
-#line 25
-            if (node->right != 0) {
-#endif
+            if (((uintptr_t)(node->right))!= 0) {
 #line 26
-#if __SIZEOF_POINTER__ > 4
-                Smos_DispatchDescendantScreenEvent(GUEST_GET(node->right, ScreenEventTreeNode *), event, source, control, extra, depth + 1);
-#else
-#line 26
-                Smos_DispatchDescendantScreenEvent(node->right, event, source, control, extra, depth + 1);
-#endif
+                Smos_DispatchDescendantScreenEvent(((ScreenEventTreeNode *)(node->right)), event, source, control, extra, depth + 1);
 #line 27
             }
             if ((context->handled == 0) && (depth > 0) && (node->value != -1) &&

@@ -70,12 +70,7 @@ s32 Encoded_HandleUnlockedLevelSelection(s32 levelId, Shared_MenuInput *pad) {
         break;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsAButtonPressed(GUEST_PTR(pad->buttons, struct ControllerProfile *)) != 0) {
-#else
-#line 73
-    if (Control_IsAButtonPressed((struct ControllerProfile *)pad->buttons) != 0) {
-#endif
+    if (Control_IsAButtonPressed(((struct ControllerProfile *)(pad->buttons))) != 0) {
 #line 74
         if (target == 8000) {
             g_gameSettings.mode1E = 1;
@@ -95,9 +90,9 @@ s32 Encoded_HandleUnlockedLevelSelection(s32 levelId, Shared_MenuInput *pad) {
         return 1;
     }
 
-    if (Control_IsLeftPressed(GUEST_PTR(pad->buttons, struct ControllerProfile *)) != 0) {
+    if (Control_IsLeftPressed(((struct ControllerProfile *)(pad->buttons))) != 0) {
         g_encodedSelectedLevelIndex = findUnlocked(g_encodedSelectedLevelIndex, -1);
-    } else if (Control_IsRightPressed(GUEST_PTR(pad->buttons, struct ControllerProfile *)) != 0) {
+    } else if (Control_IsRightPressed(((struct ControllerProfile *)(pad->buttons))) != 0) {
         g_encodedSelectedLevelIndex = findUnlocked(g_encodedSelectedLevelIndex, 1);
     }
     return 0;

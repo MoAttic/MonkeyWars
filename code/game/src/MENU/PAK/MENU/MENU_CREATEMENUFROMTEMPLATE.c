@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
@@ -18,19 +19,9 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 char *Menu_GetObjectDetailData(struct GamePlayerListView *object) {
     char *result = 0;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(object->players)!= 0) {
-#else
-#line 20
-    if (object->players != 0) {
-#endif
+    if (((uintptr_t)(object->players))!= 0) {
 #line 21
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET(object->players, char *)+ sizeof(Profile);
-#else
-#line 21
-        result = object->players + sizeof(Profile);
-#endif
+        result = ((char *)(object->players))+ sizeof(Profile);
 #line 22
     }
     return result;
@@ -110,12 +101,7 @@ s32 Menu_ReturnZeroTemplateHook(void) {
 /* Returns the word at offset 0x1C of the object that offset 0x14 of a record points to. */
 
 s32 Menu_GetInnerMenuLock(struct Outer *outer) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(outer->inner, struct MenuRules *)->locked;
-#else
-#line 100
-    return outer->inner->locked;
-#endif
+    return ((struct MenuRules *)(outer->inner))->locked;
 #line 101
 }
 
@@ -126,8 +112,8 @@ s32 Control_IsAButtonPressed(void *); /* extern */
  /* extern */
 
 s32 Menu_AdjustValue(MenuValueStepView *menu,s32 value,s32 step,s32 minimum,s32 maximum,s32 wrap) {
- if(Control_IsLeftPressed(GUEST_PTR(menu->flags, struct ControllerProfile *)))value-=step;
- if(Control_IsRightPressed(GUEST_PTR(menu->flags, struct ControllerProfile *))||Control_IsAButtonPressed(GUEST_PTR(menu->flags, void *)))value+=step;
+ if(Control_IsLeftPressed(((struct ControllerProfile *)(menu->flags))))value-=step;
+ if(Control_IsRightPressed(((struct ControllerProfile *)(menu->flags)))||Control_IsAButtonPressed(((void *)(menu->flags))))value+=step;
  if(value<minimum) {
   value=minimum;if(wrap)value=maximum;
  } else if(value>maximum) {
@@ -147,7 +133,7 @@ s32 Menu_StepValue(MenuValueStepView *menu, s32 value, s32 step, s32 minimum, s3
     s32 result;
 
     current = value;
-    if (Control_IsLeftPressed(GUEST_PTR(menu->flags, struct ControllerProfile *)) != 0) {
+    if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->flags))) != 0) {
         current -= step;
         if (current < minimum) {
             current = minimum;
@@ -157,7 +143,7 @@ s32 Menu_StepValue(MenuValueStepView *menu, s32 value, s32 step, s32 minimum, s3
         }
     }
     result = current;
-    if (Control_IsRightPressed(GUEST_PTR(menu->flags, struct ControllerProfile *)) != 0) {
+    if (Control_IsRightPressed(((struct ControllerProfile *)(menu->flags))) != 0) {
         stepped = current + step;
         result = stepped;
         if (maximum < stepped) {
@@ -182,7 +168,7 @@ void Menu_InitMenuMessageList(void *object) {
 extern char g_menuText[];
 extern void **Cache_AllocateResource(s32, s32, s32, char *);
 
-void *Menu_OpenDialog(void *parent, struct Dialog *list, s32 player, s32 controller, s32 d) {
+void *Menu_OpenDialog(void *parent, struct Dialog *list, intptr_t player, intptr_t controller, intptr_t d) {
     struct MenuCreationOwnerView *owner;
     s32 size = list->count * 40 + 472;
     s32 i;
@@ -191,12 +177,7 @@ void *Menu_OpenDialog(void *parent, struct Dialog *list, s32 player, s32 control
 
     for (i = 0; i < list->count; i++) {
         s32 extra = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(list->entries, struct EntryPakCreateMenuFromParameters *)[i].type == 3) {
-#else
-#line 175
-        if (list->entries[i].type == 3) {
-#endif
+        if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
 #line 176
             extra = 1152;
         }
@@ -206,15 +187,11 @@ void *Menu_OpenDialog(void *parent, struct Dialog *list, s32 player, s32 control
     if (block == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-    first = *block;
-#endif
+    first = ((void *)(*(void **)block));
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, 0, player, GUEST_PTR(controller, void *), d, parent);
+    Menu_InitializeMenu(first, block, list, 0, player, ((void *)(controller)), d, parent);
     List_PrependIntrusive(parent, first);
     owner = parent;
     if (++owner->menuFlags >= 4) {
@@ -237,12 +214,7 @@ void *Menu_CreateMenuFromTemplate(struct MenuCreationOwnerView *owner, struct Me
 
     for (i = 0; i < list->count; i++) {
         s32 extra = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(list->entries, struct EntryPakCreateMenuFromParameters *)[i].type == 3) {
-#else
-#line 211
-        if (list->entries[i].type == 3) {
-#endif
+        if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
 #line 212
             extra = 1152;
         }
@@ -252,15 +224,11 @@ void *Menu_CreateMenuFromTemplate(struct MenuCreationOwnerView *owner, struct Me
     if (block == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-    first = *block;
-#endif
+    first = ((void *)(*(void **)block));
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, a, b, GUEST_PTR(c, void *), d, owner);
+    Menu_InitializeMenu(first, block, list, a, b, ((void *)(c)), d, owner);
     List_PrependIntrusive(owner, first);
     if (++owner->menuFlags >= 4) {
         owner->menuFlags = 0;
@@ -282,12 +250,7 @@ void *Menu_AllocateMenu(struct MenuCreationOwnerView *owner, struct ParamsPakAll
 
     for (i = 0; i < list->count; i++) {
         s32 extra = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(list->entries, struct EntryPakCreateMenuFromParameters *)[i].type == 3) {
-#else
-#line 246
-        if (list->entries[i].type == 3) {
-#endif
+        if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
 #line 247
             extra = 1152;
         }
@@ -297,15 +260,11 @@ void *Menu_AllocateMenu(struct MenuCreationOwnerView *owner, struct ParamsPakAll
     if (block == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-    first = *block;
-#endif
+    first = ((void *)(*(void **)block));
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, a, b, GUEST_PTR(c, void *), d, owner);
+    Menu_InitializeMenu(first, block, list, a, b, ((void *)(c)), d, owner);
     List_PrependIntrusive(owner, first);
     if (++owner->menuFlags >= 4) {
         owner->menuFlags = 0;
@@ -320,7 +279,7 @@ void *Menu_AllocateMenu(struct MenuCreationOwnerView *owner, struct ParamsPakAll
    0xBC of the state it owns at 0x20, unlinks it with List_RemoveIntrusive and releases its handle at 0x8
    through Cache_ReleaseResource. */
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MessageList)
 extern s32 Menu_UpdateMenuEntries(CMenu *, MessageList *);
 
@@ -329,50 +288,25 @@ void Menu_UpdateDialogList(MessageList *list) {
     CMenu *next;
     PakMenuInputStateView *state;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(list->head, CMenu *);
-#else
-#line 281
-    node = list->head;
-#endif
+    node = ((CMenu *)(list->head));
 #line 282
     while (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(node->next, CMenu *);
-#else
-#line 283
-        next = node->next;
-#endif
+        next = ((CMenu *)(node->next));
 #line 284
         if (!((node->kind == 2) && (list != &g_matchEndingTeamWheelClose) && (g_matchEndingTeamWheelClose.flag != 0))) {
             if (Menu_UpdateMenuEntries(node, list) != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(GUEST_GET(node->table, struct TablePakUpdateDialogList *)->handler)!= 0) {
-#else
-#line 286
-                if (node->table->handler != 0) {
-#endif
+                if (((uintptr_t)(((struct TablePakUpdateDialogList *)(node->table))->handler))!= 0) {
 #line 287
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET_CB(GUEST_GET(node->table, struct TablePakUpdateDialogList *)->handler, void (*)(CMenu *, MessageList *))(node, list);
-#else
-#line 287
-                    node->table->handler(node, list);
-#endif
+                    ((void (*)(CMenu *, MessageList *))(((struct TablePakUpdateDialogList *)(node->table))->handler))(node, list);
 #line 288
                 }
-#if __SIZEOF_POINTER__ > 4
-                state = GUEST_GET(node->state, PakMenuInputStateView *);
-#else
-#line 289
-                state = node->state;
-#endif
+                state = ((PakMenuInputStateView *)(node->state));
 #line 290
                 state->buttons = 0;
                 state->pressedButtons = 0;
                 state->history1 = 0;
                 List_RemoveIntrusive(list, node);
-                Cache_ReleaseResource(0, GUEST_PTR(node->handle, void *));
+                Cache_ReleaseResource(0, ((void *)(node->handle)));
 #line 295
             }
         }
@@ -381,51 +315,26 @@ void Menu_UpdateDialogList(MessageList *list) {
 }
 
 void Menu_DispatchMenuListCallback(struct MenuCallbackListOwner *owner) {
-#if __SIZEOF_POINTER__ > 4
-    struct PakMenuVirtualNode *node = GUEST_GET(owner->head, struct PakMenuVirtualNode *);
-#else
-#line 302
-    struct PakMenuVirtualNode *node = owner->head;
-#endif
+    struct PakMenuVirtualNode *node = ((struct PakMenuVirtualNode *)(owner->head));
 #line 303
 
     while (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(GUEST_GET(node->vtable, N64cGuestPtr *)[4], void (*)(struct PakMenuVirtualNode *, struct MenuCallbackListOwner *))(node, owner);
-#else
-#line 305
-        ((void (*)(struct PakMenuVirtualNode *, struct MenuCallbackListOwner *))node->vtable[4])(node, owner);
-#endif
+        ((void (*)(struct PakMenuVirtualNode *, struct MenuCallbackListOwner *))(((void **)(node->vtable))[4]))(node, owner);
 #line 306
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct PakMenuVirtualNode *);
-#else
-#line 306
-        node = node->next;
-#endif
+        node = ((struct PakMenuVirtualNode *)(node->next));
 #line 307
     }
 }
 
 int Menu_CountLiveNodes(Node_Pak_CountLiveNodes **head) {
-#if __SIZEOF_POINTER__ > 4
-    Node_Pak_CountLiveNodes *node = GUEST_GET(*(N64cGuestPtr *)head, Node_Pak_CountLiveNodes *);
-#else
-#line 311
-    Node_Pak_CountLiveNodes *node = *head;
-#endif
+    Node_Pak_CountLiveNodes *node = ((Node_Pak_CountLiveNodes *)(*(void **)head));
 #line 312
     int count = 0;
     while (node != 0) {
         if (node->kind != 4) {
             count++;
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, Node_Pak_CountLiveNodes *);
-#else
-#line 317
-        node = node->next;
-#endif
+        node = ((Node_Pak_CountLiveNodes *)(node->next));
 #line 318
     }
     return count;

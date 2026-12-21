@@ -23,11 +23,7 @@ typedef struct {
 /* The simulation takes each input edge once. */
 WeaponWheelInput IN_TakeWeaponInput(int port);
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CONTPAD_WEAPON_SELECT_H.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CONTPAD_WEAPON_SELECT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

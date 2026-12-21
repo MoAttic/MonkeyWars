@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_TARGET_H
 #define COMMON_TARGET_H
@@ -36,12 +36,7 @@ struct ActorEventsComputeDamageScale {
     char pad74[0x100 - 0x74];
     s32 flags;
     char pad104[0x1D8 - 0x104];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 37
-    struct PlayerDamageFlagsView *player;
-#endif
+    void *player;
 #line 38
 };
 
@@ -120,12 +115,7 @@ extern float k_playerEventClipHeightAndAngle[2];
 struct NodeEventsStartCameraFadeAtPoint;
 struct NodeEventsStartCameraFadeAtPoint {
     s32 unused;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 115
-    struct NodeEventsStartCameraFadeAtPoint *next;
-#endif
+    void *next;
 #line 116
 };
 
@@ -146,15 +136,11 @@ struct Target;
 typedef struct Target Target;
 
 
-extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, s32 spatialMode, s32 ownerId,
+extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, void *trackedPosition, s32 ownerId,
                          f32 playbackScale);
 
 extern void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_TARGET_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_TARGET_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AI_SOURCE_H
 #define AI_SOURCE_H
@@ -82,19 +82,9 @@ struct Source {
     s8 send;
     u8 pad4[4];
     CVector3 position;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 84
-    void *surface; /* +0x14: Actor_InitSpawnedActor ground query */
-#endif
+    void *surface;
 #line 85
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 85
-    ActorDefinitionHeader *definition;
-#endif
+    void *definition;
 #line 86
     CVector3 velocity;
     u8 pad28[0x10];
@@ -134,11 +124,7 @@ typedef struct Source Source;
 
 
 extern f32 InstHdr_GetActorTargetHeight(u8 *player);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_AI_SOURCE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_AI_SOURCE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

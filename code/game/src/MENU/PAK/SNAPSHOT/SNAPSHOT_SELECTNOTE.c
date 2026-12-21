@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "TYPES.H"
 #include "RESMGR/resmgr_string_memory.H"
 #include "MENU/PAK/SAVE_SNAPSHOT.H"
@@ -13,22 +14,17 @@
 #include "RESMGR/X_PLUS.H"
 #include "input/in_pakfmt.h"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakSnapshotPayload;
-#else
-#line 15
-extern u8 *g_controllerPakSnapshotPayload;
-#endif
+extern void *g_controllerPakSnapshotPayload;
 extern s32 g_worldSnapshotNoteBytes;
 extern s32 g_pakUseScannedChannel;
 s32 Note_ReadNoteInfo(s32, s32, s32 *, u8 *, u8 *, s32 *, u8 *, u8 *);
 s32 XPlus_StringLength(u8 *);
-s32 Note_ReadNoteData(s32, s32, s32, s32);
+s32 Note_ReadNoteData(s32, s32, void *, s32);
 u32 Note_Crc32(u8 *, u32, u32);
 s32 Note_RewriteNoteData(s32, s32, s32, void *);
 s32 Note_ContainsInvalidNameByte(u8 *, s32);
 u8 *XPlus_CopyString(u8 *, u8 *);
-void *Menu_OpenDialog(struct MenuCreationOwnerView *, struct Dialog *, s32, s32, s32);
+void *Menu_OpenDialog(struct MenuCreationOwnerView *, struct Dialog *, intptr_t, intptr_t, intptr_t);
 s32 Snapshot_CheckStatusPrompt(void *, s32, s32);
 static __inline__ s32 pak_note_has_game_id(u8 *company, u8 *code) { if ((XPlus_StringLength(code) == 4) && (XPlus_StringLength(company) == 2) && (XPlus_CompareStrings(code, rw_pak_game_code(&g_playerViewRenderContext.game)) == 0) && (XPlus_CompareStrings(company, rw_pak_company(&g_playerViewRenderContext.game)) == 0)) return 1; return 0; }
 static __inline__ s32 pak_block_has_size(u8 *data,s32 expected) { return *(s32 *)data==expected; }
@@ -77,12 +73,7 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
     if (g_pakUseScannedChannel != 0) {
         channel = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        channel = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 65
-        channel = menu->slot->controllerPort;
-#endif
+        channel = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 66
     }
     if (Snapshot_CheckStatusPrompt(menu, channel, 0) != 0) {
@@ -107,12 +98,7 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
         }
         if ((status == 0) && (exists != 0)) {
             if (profileMatches != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (Note_ReadNoteData(channel, noteIndex, GUEST_WORD(s32, &g_pakControllerRecord), 24)!=0) {
-#else
-#line 89
-                if (Note_ReadNoteData(channel, noteIndex, (s32)&g_pakControllerRecord, 24)!=0) {
-#endif
+                if (Note_ReadNoteData(channel, noteIndex, ((void *)(&g_pakControllerRecord)), 24)!=0) {
 #line 90
                     profileMatches=0;
                     goto profile_failed;
@@ -125,12 +111,7 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
                 if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
                     g_controllerPakOverwriteNoteIndex=noteIndex;
-#if __SIZEOF_POINTER__ > 4
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_profile_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->dialogData)));
-#else
-#line 99
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_profile_dialog(), (s32)menu->player, (s32)menu->slot, (s32)menu->dialogData);
-#endif
+                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_profile_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->dialogData))));
 #line 100
                     return 1;
 profile_failed:
@@ -138,77 +119,27 @@ profile_failed:
             }
             if ((blockState != 0) && (readError == 0)) {
                 blockState = pages;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *) != 0) {
-#else
-#line 106
-                if (g_pakLoadedNoteResourceHandle != 0) {
-#endif
+                if (((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)) != 0) {
                     Cache_DrainAndCompactResources(0);
-#if __SIZEOF_POINTER__ > 4
-                    Cache_ReleaseResource(0, GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *));
-#else
-#line 108
-                    Cache_ReleaseResource(0, g_pakLoadedNoteResourceHandle);
-#endif
+                    Cache_ReleaseResource(0, ((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)));
                 }
                 if (blockState != 0) blockState <<= 8;
                 else {
                     blockState = g_worldSnapshotNoteBytes + 1552;
                 }
                 handle = Cache_AllocateResource(0, blockState, 51U, g_pakSingleSaveBlockName);
-#if __SIZEOF_POINTER__ > 4
-                payload = GUEST_GET(handle->data, u8 *);
-#else
-#line 115
-                payload = handle->data;
-#endif
+                payload = ((u8 *)(handle->data));
 #line 116
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_pakLoadedNoteResourceHandle, handle);
-#else
-#line 116
-                g_pakLoadedNoteResourceHandle = handle;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_controllerPakSnapshotPayload, payload);
-#else
-#line 117
-                g_controllerPakSnapshotPayload = payload;
-#endif
+                ((g_pakLoadedNoteResourceHandle) = (handle));
+                ((g_controllerPakSnapshotPayload) = (payload));
                 XPlus_FillMemory(payload, 0, (u32) blockState);
-#if __SIZEOF_POINTER__ > 4
-                if (Note_ReadNoteData(channel, noteIndex, GUEST_WORD(s32, GUEST_GET(g_controllerPakSnapshotPayload, u8 *)), pages << 8)==0 &&
-#else
-#line 119
-                if (Note_ReadNoteData(channel, noteIndex, (s32)g_controllerPakSnapshotPayload, pages << 8)==0 &&
-#endif
+                if (Note_ReadNoteData(channel, noteIndex, ((void *)(((u8 *)(g_controllerPakSnapshotPayload)))), pages << 8)==0 &&
 #line 120
-#if __SIZEOF_POINTER__ > 4
-                    pak_block_has_size(GUEST_GET(g_controllerPakSnapshotPayload, u8 *),expectedSize) &&
-#else
-#line 120
-                    pak_block_has_size(g_controllerPakSnapshotPayload,expectedSize) &&
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    Note_Crc32(GUEST_GET(g_controllerPakSnapshotPayload, u8 *),*(s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *)-4,11)==*(s32 *)(GUEST_GET(g_controllerPakSnapshotPayload, u8 *)+(*(s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *)-4)) &&
-#else
-#line 121
-                    Note_Crc32(g_controllerPakSnapshotPayload,*(s32 *)g_controllerPakSnapshotPayload-4,11)==*(s32 *)(g_controllerPakSnapshotPayload+(*(s32 *)g_controllerPakSnapshotPayload-4)) &&
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    g_worldSnapshotNoteBytes==((s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *))[1]) {
-#else
-#line 122
-                    g_worldSnapshotNoteBytes==((s32 *)g_controllerPakSnapshotPayload)[1]) {
-#endif
+                    pak_block_has_size(((u8 *)(g_controllerPakSnapshotPayload)),expectedSize) &&
+                    Note_Crc32(((u8 *)(g_controllerPakSnapshotPayload)),*(s32 *)((u8 *)(g_controllerPakSnapshotPayload))-4,11)==*(s32 *)(((u8 *)(g_controllerPakSnapshotPayload))+(*(s32 *)((u8 *)(g_controllerPakSnapshotPayload))-4)) &&
+                    g_worldSnapshotNoteBytes==((s32 *)((u8 *)(g_controllerPakSnapshotPayload)))[1]) {
                     g_controllerPakOverwriteNoteIndex=noteIndex;
-#if __SIZEOF_POINTER__ > 4
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_block_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->dialogData)));
-#else
-#line 124
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_block_dialog(), (s32)menu->player, (s32)menu->slot, (s32)menu->dialogData);
-#endif
+                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_block_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->dialogData))));
 #line 125
                     return 1;
                 }
@@ -253,12 +184,7 @@ profile_failed:
                         i += 1;
                         text += 1;
                     } while (i < 4);
-#if __SIZEOF_POINTER__ > 4
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_other_note_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->dialogData)));
-#else
-#line 168
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_other_note_dialog(), (s32)menu->player, (s32)menu->slot, (s32)menu->dialogData);
-#endif
+                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_other_note_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->dialogData))));
 #line 169
                         return 1;
                 }
@@ -273,12 +199,7 @@ profile_failed:
             if (((status=Note_ReadNoteInfo(channel, noteIndex, &exists, name, extension, &pages, company, code)) == 0) && (exists != 0)) {
                 Shared_Game *settings = &g_playerViewRenderContext.game;
                 if (XPlus_CompareStrings(name,rw_pak_profile_name(settings)) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (Note_ReadNoteData(channel, noteIndex, GUEST_WORD(s32, &g_pakControllerRecord), 24)!=0) {
-#else
-#line 182
-                if (Note_ReadNoteData(channel, noteIndex, (s32)&g_pakControllerRecord, 24)!=0) {
-#endif
+                if (Note_ReadNoteData(channel, noteIndex, ((void *)(&g_pakControllerRecord)), 24)!=0) {
 #line 183
                     readError=1;
                     goto done;
@@ -290,12 +211,7 @@ profile_failed:
                 }
                 if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
-#if __SIZEOF_POINTER__ > 4
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_profile_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 191
-                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_profile_dialog(), (s32)menu->player, (s32)menu->slot, 0);
-#endif
+                    Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_profile_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 192
                     return 1;
                 }
@@ -307,120 +223,42 @@ profile_failed:
             {
                 if (((status=Note_ReadNoteInfo(channel, noteIndex, &exists, name, extension, &pages, company, code)) == 0) && (exists != 0) && (XPlus_CompareStrings(name, rw_pak_block_name(&g_playerViewRenderContext.game)) == 0)) {
                     allocationSize = pages;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *) != 0) {
-#else
-#line 202
-                    if (g_pakLoadedNoteResourceHandle != 0) {
-#endif
+                    if (((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)) != 0) {
                         Cache_DrainAndCompactResources(0);
-#if __SIZEOF_POINTER__ > 4
-                        Cache_ReleaseResource(0, GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *));
-#else
-#line 204
-                        Cache_ReleaseResource(0, g_pakLoadedNoteResourceHandle);
-#endif
+                        Cache_ReleaseResource(0, ((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)));
                     }
                     if (allocationSize != 0) allocationSize <<= 8;
                     else {
                         allocationSize = g_worldSnapshotNoteBytes + 1552;
                     }
                     handle2 = Cache_AllocateResource(0, allocationSize, 51U, g_pakSingleSaveBlockName);
-#if __SIZEOF_POINTER__ > 4
-                    payload2 = GUEST_GET(handle2->data, u8 *);
-#else
-#line 211
-                    payload2 = handle2->data;
-#endif
+                    payload2 = ((u8 *)(handle2->data));
 #line 212
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_pakLoadedNoteResourceHandle, handle2);
-#else
-#line 212
-                    g_pakLoadedNoteResourceHandle = handle2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_controllerPakSnapshotPayload, payload2);
-#else
-#line 213
-                    g_controllerPakSnapshotPayload = payload2;
-#endif
+                    ((g_pakLoadedNoteResourceHandle) = (handle2));
+                    ((g_controllerPakSnapshotPayload) = (payload2));
                     XPlus_FillMemory(payload2, 0, (u32) allocationSize);
-#if __SIZEOF_POINTER__ > 4
-                    if (Note_ReadNoteData(channel, noteIndex, GUEST_WORD(s32, GUEST_GET(g_controllerPakSnapshotPayload, u8 *)), pages << 8) == 0) {
-                        length = *(s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *);
-                        if ((length == expectedSize) && (Note_Crc32(GUEST_GET(g_controllerPakSnapshotPayload, u8 *), length - 4, 11U) == *(s32 *)(GUEST_GET(g_controllerPakSnapshotPayload, u8 *)+(*(s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *)-4))) && (g_worldSnapshotNoteBytes == ((s32 *)GUEST_GET(g_controllerPakSnapshotPayload, u8 *))[1])) {
-                            Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_block_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 215
-                    if (Note_ReadNoteData(channel, noteIndex, (s32)g_controllerPakSnapshotPayload, pages << 8) == 0) {
-                        length = *(s32 *)g_controllerPakSnapshotPayload;
-                        if ((length == expectedSize) && (Note_Crc32(g_controllerPakSnapshotPayload, length - 4, 11U) == *(s32 *)(g_controllerPakSnapshotPayload+(*(s32 *)g_controllerPakSnapshotPayload-4))) && (g_worldSnapshotNoteBytes == ((s32 *)g_controllerPakSnapshotPayload)[1])) {
-                            Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_block_dialog(), (s32)menu->player, (s32)menu->slot, 0);
-#endif
+                    if (Note_ReadNoteData(channel, noteIndex, ((void *)(((u8 *)(g_controllerPakSnapshotPayload)))), pages << 8) == 0) {
+                        length = *(s32 *)((u8 *)(g_controllerPakSnapshotPayload));
+                        if ((length == expectedSize) && (Note_Crc32(((u8 *)(g_controllerPakSnapshotPayload)), length - 4, 11U) == *(s32 *)(((u8 *)(g_controllerPakSnapshotPayload))+(*(s32 *)((u8 *)(g_controllerPakSnapshotPayload))-4))) && (g_worldSnapshotNoteBytes == ((s32 *)((u8 *)(g_controllerPakSnapshotPayload)))[1])) {
+                            Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_block_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 219
                         return 1;
                         }
                     }
                     readError = 1;
-#if __SIZEOF_POINTER__ > 4
-                    if ((GUEST_GET(g_pakSnapshotResourceHandle, void *) != 0) || (GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *) != 0)) {
-#else
-#line 223
-                    if ((g_pakSnapshotResourceHandle != 0) || (g_pakLoadedNoteResourceHandle != 0)) {
-#endif
+                    if ((((void *)(g_pakSnapshotResourceHandle)) != 0) || (((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)) != 0)) {
                         Cache_DrainAndCompactResources(0);
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_pakSnapshotResourceHandle, void *) != 0) {
-#else
-#line 226
-                    if (g_pakSnapshotResourceHandle != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                        Cache_ReleaseResource(0, GUEST_GET(g_pakSnapshotResourceHandle, void *));
-#else
-#line 227
-                        Cache_ReleaseResource(0, g_pakSnapshotResourceHandle);
-#endif
+                    if (((void *)(g_pakSnapshotResourceHandle)) != 0) {
+                        Cache_ReleaseResource(0, ((void *)(g_pakSnapshotResourceHandle)));
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *) != 0) {
-#else
-#line 229
-                    if (g_pakLoadedNoteResourceHandle != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                        Cache_ReleaseResource(0, GUEST_GET(g_pakLoadedNoteResourceHandle, struct CacheResourceBlockView *));
-#else
-#line 230
-                        Cache_ReleaseResource(0, g_pakLoadedNoteResourceHandle);
-#endif
+                    if (((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)) != 0) {
+                        Cache_ReleaseResource(0, ((struct CacheResourceBlockView *)(g_pakLoadedNoteResourceHandle)));
                     }
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_pakSnapshotResourceHandle, 0);
-#else
-#line 232
-                    g_pakSnapshotResourceHandle = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_pakLoadedNoteResourceHandle, 0);
-#else
-#line 233
-                    g_pakLoadedNoteResourceHandle = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_pakSaveSnapshot, 0);
-#else
-#line 234
-                    g_pakSaveSnapshot = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(g_controllerPakSnapshotPayload, 0);
-#else
-#line 235
-                    g_controllerPakSnapshotPayload = 0;
-#endif
+                    ((g_pakSnapshotResourceHandle) = (0));
+                    ((g_pakLoadedNoteResourceHandle) = (0));
+                    ((g_pakSaveSnapshot) = (0));
+                    ((g_controllerPakSnapshotPayload) = (0));
                     goto done;
                 }
                 goto done;
@@ -437,12 +275,7 @@ show_error:
         else messageExtra = g_controllerPakReadyDialogResource;
         dialog = rw_pak_load_error_dialog();
         g_controllerPakSelectedNoteIndex = noteIndex;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, dialog, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), GUEST_WORD(s32, messageExtra));
-#else
-#line 252
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, dialog, (s32)menu->player, (s32)menu->slot, (s32)messageExtra);
-#endif
+        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, dialog, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)(messageExtra)));
 #line 253
         result = 1;
     }

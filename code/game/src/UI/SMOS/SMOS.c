@@ -7,8 +7,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 
-s32 Smos_InvokeWidgetCallback(struct Shared_WidgetIdE *widget, sm_dldc event) {
-    WidgetCallback cb = Menu_FindKindDrawHandler(widget->id);
+s32 Smos_InvokeWidgetCallback(struct Widget *widget, sm_dldc event) {
+    WidgetCallback cb = Menu_FindKindDrawHandler(widget->kind);
 
     if (cb != 0) {
         cb(widget, event);

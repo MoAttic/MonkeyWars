@@ -38,81 +38,35 @@ s32 Menu_AnimateTabOptionsMenu(void) {
     Shared_OptionsScreen *finish;
     s32 *ready;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *) == 0) {
-#else
-#line 37
-    if (g_optionsShortcutScreen == 0) {
-#endif
+    if (((Shared_OptionsScreen *)(g_optionsShortcutScreen)) == 0) {
         return 0;
     }
     /* The page's frame callback draws only while its image shows: the live bay model is drawn every frame the page is up. */
     Menu_DrawPauseBayModel();
     if (g_selectionMessageStage <= 0) {
-#if __SIZEOF_POINTER__ > 4
-        if ((Frontend_GetMenuImageState(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)) != 1) && ((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->state) == 0)) {
-#else
-#line 37
-        if ((Frontend_GetMenuImageState(g_optionsShortcutScreen) != 1) && ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->state) == 0)) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->state) = 1;
-#else
-#line 38
-            (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->state) = 1;
-#endif
+        if ((Frontend_GetMenuImageState(((Shared_OptionsScreen *)(g_optionsShortcutScreen))) != 1) && ((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->state) == 0)) {
+            (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->state) = 1;
             Tsmos_ActivateControllerState();
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        cinemaState = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *) ? GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C : 0;
-#else
-#line 43
-        cinemaState = g_cinemaSequenceState ? g_cinemaSequenceState->state3C : 0;
-#endif
+        cinemaState = ((Shared_MenuContext *)(g_cinemaSequenceState)) ? ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C : 0;
         if ((cinemaState == 1) && (Cinema_IsSequenceInWindow() == cinemaState)) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
-#else
-#line 44
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->prompt))), 0);
 #line 45
             if (!mwui_enhanced_menus()) {
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->footer, SlotSelectionWidget *)), 0);
-#else
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer), 0);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->footer))), 0);
             }
 #line 46
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rumbleIcon, SlotSelectionWidget *)), 0);
-#else
-#line 46
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rumbleIcon), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rumbleIcon))), 0);
 #line 47
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C = 0;
-#else
-#line 47
-            g_cinemaSequenceState->state3C = 0;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 0;
         }
         if (UI_Options_TabSubmenuTransitionActive()) {
             s32 target;
-#if __SIZEOF_POINTER__ > 4
-            closingLeftTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftTab), MenuWidget *);
-            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftStep));
-            closingRightTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightTab), MenuWidget *);
-            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightStep));
-#else
-            closingLeftTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab);
-            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep));
-            closingRightTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab);
-            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep));
-#endif
+            closingLeftTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftTab)));
+            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftStep));
+            closingRightTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightTab)));
+            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightStep));
             if (UI_Options_StepTabSubmenuTransition(&target)) {
                 UI_Options_TabOptionsFrame(target);
                 MarkMenuEventHandled();
@@ -125,54 +79,25 @@ s32 Menu_AnimateTabOptionsMenu(void) {
         if (*ready == 1 && Menu_GetPreviousScreenOwner(-1) == GAME_PAGE_TAB_OPTIONS &&
             GetMenuScreenOwner() == GAME_PAGE_TAB_OPTIONS) {
             s32 hasTabs;
-#if __SIZEOF_POINTER__ > 4
             if (g_selectionMessageReply.value != -1 &&
-                (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->page) != 3) {
+                (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->page) != 3) {
                 goto block_11;
             }
-            hasTabs = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftTab), MenuWidget *) != 0 &&
-                      GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightTab), MenuWidget *) != 0;
-#else
-            if (g_selectionMessageReply.value != -1 &&
-                (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page) != 3) {
-                goto block_11;
-            }
-            hasTabs = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab) != 0 &&
-                      (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab) != 0;
-#endif
+            hasTabs = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftTab))) != 0 &&
+                      ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightTab))) != 0;
             *ready = 0;
             if (g_selectionMessageReply.value != -1) {
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 0);
-#else
-#line 53
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon), 0);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pakIcon))), 0);
 #line 54
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->header, SlotSelectionWidget *)), 0);
-#else
-#line 54
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header), 0);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->header))), 0);
 #line 55
                 /* The pause rows and the TAB prompt stay hidden while an Options page covers this screen. */
                 UI_Options_NoteTabSubmenuFocus(Menu_GetFocusedElementId());
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
-#else
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->prompt))), 0);
                 if (UI_Options_BeginTabSubmenuTransition(g_selectionMessageReply.value, hasTabs)) {
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *) != 0) {
-                        Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *)), 0);
+                    if (((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker)) != 0) {
+                        Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker))), 0);
                     }
-#else
-                    if ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker) != 0) {
-                        Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker), 0);
-                    }
-#endif
                     SoundElement_PlayFlatSound(3704);
                     return 0;
                 }
@@ -182,127 +107,48 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                 return 0;
             }
             if (UI_Options_TakeTabSubmenuReturn(hasTabs)) {
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 0);
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->header, SlotSelectionWidget *)), 1);
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
-                if (GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *) != 0) {
-                    Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *)), 0);
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pakIcon))), 0);
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->header))), 1);
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->prompt))), 0);
+                if (((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker)) != 0) {
+                    Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker))), 0);
                 }
-                finish = (Shared_OptionsScreen *)GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *);
-#else
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon), 0);
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header), 1);
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-                if ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker) != 0) {
-                    Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker), 0);
-                }
-                finish = (Shared_OptionsScreen *)g_optionsShortcutScreen;
-#endif
+                finish = (Shared_OptionsScreen *)((Shared_OptionsScreen *)(g_optionsShortcutScreen));
                 UI_Options_TabOptionsFrame(-1);
                 Menu_SetFocusedElement(UI_Options_TabSubmenuReturnFocus(tabRes(893)));
                 finish->page = 1;
                 finish->pages = 4;
                 goto block_11;
             }
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 1);
-#else
-#line 59
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon), 1);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pakIcon))), 1);
 #line 60
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->header, SlotSelectionWidget *)), 1);
-#else
-#line 60
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header), 1);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->header))), 1);
 #line 61
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
-#else
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->prompt))), 0);
             UI_Options_TabOptionsFrame(-1);
             Menu_SetFocusedElement(UI_Options_TabSubmenuReturnFocus(tabRes(893)));
             goto block_11;
         }
 block_11:
-#if __SIZEOF_POINTER__ > 4
-        transitionState = (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->page);
-#else
-#line 65
-        transitionState = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page);
-#endif
+        transitionState = (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->page);
         switch (transitionState) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            openingLeftTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftTab), MenuWidget *);
-#else
-#line 68
-            openingLeftTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab);
-#endif
+            openingLeftTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftTab)));
 #line 69
-#if __SIZEOF_POINTER__ > 4
-            openingLeftTab->x = (u16) (openingLeftTab->x + (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftStep));
-#else
-#line 69
-            openingLeftTab->x = (u16) (openingLeftTab->x + (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            openingRightTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightTab), MenuWidget *);
-#else
-#line 70
-            openingRightTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab);
-#endif
+            openingLeftTab->x = (u16) (openingLeftTab->x + (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftStep));
+            openingRightTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightTab)));
 #line 71
-#if __SIZEOF_POINTER__ > 4
-            openingRightTab->x = (u16) (openingRightTab->x - (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightStep));
-#else
-#line 71
-            openingRightTab->x = (u16) (openingRightTab->x - (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            openingFrames = (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pages) - 1;
-#else
-#line 72
-            openingFrames = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages) - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pages) = openingFrames;
-#else
-#line 73
-            (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages) = openingFrames;
-#endif
+            openingRightTab->x = (u16) (openingRightTab->x - (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightStep));
+            openingFrames = (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pages) - 1;
+            (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pages) = openingFrames;
             if (openingFrames <= 0) {
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *)), 1);
-#else
-#line 75
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker), 1);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker))), 1);
 #line 76
-#if __SIZEOF_POINTER__ > 4
-                Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 1);
-#else
-#line 76
-                Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon), 1);
-#endif
+                Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pakIcon))), 1);
 #line 77
-#if __SIZEOF_POINTER__ > 4
-                SmpFlicker_StartFlicker((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->title, void *)), 4);
-#else
-#line 77
-                SmpFlicker_StartFlicker((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->title), 4);
-#endif
+                SmpFlicker_StartFlicker((((void *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->title))), 4);
 #line 78
-#if __SIZEOF_POINTER__ > 4
-                finish = (Shared_OptionsScreen *)GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *);
-#else
-#line 78
-                finish = (Shared_OptionsScreen *)g_optionsShortcutScreen;
-#endif
+                finish = (Shared_OptionsScreen *)((Shared_OptionsScreen *)(g_optionsShortcutScreen));
                 finish->page = 4;
                 finish->pages = 4;
             }
@@ -310,52 +156,17 @@ block_11:
         default:
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            closingLeftTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftTab), MenuWidget *);
-#else
-#line 86
-            closingLeftTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab);
-#endif
+            closingLeftTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftTab)));
 #line 87
-#if __SIZEOF_POINTER__ > 4
-            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftStep));
-#else
-#line 87
-            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            closingRightTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightTab), MenuWidget *);
-#else
-#line 88
-            closingRightTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab);
-#endif
+            closingLeftTab->x = (u16) (closingLeftTab->x - (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->leftStep));
+            closingRightTab = ((MenuWidget *)((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightTab)));
 #line 89
-#if __SIZEOF_POINTER__ > 4
-            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rightStep));
-#else
-#line 89
-            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            closingFrames = (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pages) - 1;
-#else
-#line 90
-            closingFrames = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages) - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pages) = closingFrames;
-#else
-#line 91
-            (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages) = closingFrames;
-#endif
+            closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rightStep));
+            closingFrames = (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pages) - 1;
+            (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pages) = closingFrames;
             if (closingFrames <= 0) {
                 g_playerViewRenderContext.pause = 0;
-#if __SIZEOF_POINTER__ > 4
-                (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->page) = 3;
-#else
-#line 94
-                (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page) = 3;
-#endif
+                (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->page) = 3;
                 Pools_ResetActorPools(&g_playerViewRenderContext.object, 0);
                 Player_InitializePlayerPool(&g_playerViewRenderContext, 0, 0);
                 Scene_LoadLevelResources(&g_world, 0, 0);
@@ -364,22 +175,12 @@ block_11:
                 }
                 g_playerViewRenderContext.stage = 8;
                 MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-                SmXlate_SwitchScreen((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->selection));
-#else
-#line 103
-                SmXlate_SwitchScreen((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->selection));
-#endif
+                SmXlate_SwitchScreen((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->selection));
                 return 0;
             }
             break;
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            timer = (Shared_OptionsScreen *)GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *);
-#else
-#line 108
-            timer = (Shared_OptionsScreen *)g_optionsShortcutScreen;
-#endif
+            timer = (Shared_OptionsScreen *)((Shared_OptionsScreen *)(g_optionsShortcutScreen));
             pages = timer->pages;
             lastPage = pages - 1;
             if (lastPage >= 0) {
@@ -388,80 +189,31 @@ block_11:
                 remainingPages = 0;
             }
             timer->pages = remainingPages;
-#if __SIZEOF_POINTER__ > 4
-            if (((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pages) <= 0) && (SmpFlicker_IsFlickerIdle((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->title, struct FlickerActivityView *))) != 0)) {
-#else
-#line 117
-            if (((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages) <= 0) && (SmpFlicker_IsFlickerIdle((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->title)) != 0)) {
-#endif
+            if (((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pages) <= 0) && (SmpFlicker_IsFlickerIdle((((struct FlickerActivityView *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->title)))) != 0)) {
 #line 118
-#if __SIZEOF_POINTER__ > 4
-                SmpFlicker_RestoreFlickerValue((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->title, struct FlickerRestoreView *)));
-#else
-#line 118
-                SmpFlicker_RestoreFlickerValue((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->title));
-#endif
+                SmpFlicker_RestoreFlickerValue((((struct FlickerRestoreView *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->title))));
 #line 119
-#if __SIZEOF_POINTER__ > 4
-                (((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->page) = 3;
-#else
-#line 119
-                (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page) = 3;
-#endif
+                (((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->page) = 3;
             }
             break;
         case 5:
             SoundElement_PlayFlatSound(3704);
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *)), 0);
-#else
-#line 124
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->marker))), 0);
 #line 125
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 0);
-#else
-#line 125
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->pakIcon))), 0);
 #line 126
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->footer, SlotSelectionWidget *)), 1);
-#else
-#line 126
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer), 1);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->footer))), 1);
 #line 127
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rumbleIcon, SlotSelectionWidget *)), 1);
-#else
-#line 127
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rumbleIcon), 1);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->rumbleIcon))), 1);
 #line 128
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
-#else
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-#endif
+            Widget_SetWidgetFlag08((((SlotSelectionWidget *)(((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->prompt))), 0);
 #line 129
-#if __SIZEOF_POINTER__ > 4
-            finish = (Shared_OptionsScreen *)GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *);
-#else
-#line 129
-            finish = (Shared_OptionsScreen *)g_optionsShortcutScreen;
-#endif
+            finish = (Shared_OptionsScreen *)((Shared_OptionsScreen *)(g_optionsShortcutScreen));
             finish->page = 2;
             finish->pages = 4;
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->page) != 3) {
-#else
-#line 134
-        if ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page) != 3) {
-#endif
+        if ((((Shared_OptionsScreen *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))))->page) != 3) {
             return 0;
         }
     }

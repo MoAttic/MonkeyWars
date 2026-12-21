@@ -32,7 +32,7 @@ extern void YawMatrixLocal(void *, f32);
 extern void SwapMatrixUpForward(void *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
-void SetupLoadingBackdropRev1(TimedSessionTransitionView *state) {
+void Session_SetupLoadingBackdropRev1(TimedSessionTransitionView *state) {
     s32 handle, h2;
     u8 matrix[64];
 
@@ -53,12 +53,7 @@ void SetupLoadingBackdropRev1(TimedSessionTransitionView *state) {
         Geometry_BeginModelBatch();
         Geometry_QueueDirectModel(h2, VIEW_MATRICES + g_lightingBufferIndex * 64, &g_defaultParticleLighting, 0, -1);
         Geometry_FlushModelBatch();
-#if __SIZEOF_POINTER__ > 4
-        DrawTextLines(state, 0, GUEST_PTR(g_backdropTextLines, void *), g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
-#else
-#line 55
-        DrawTextLines(state, 0, (void *)g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
-#endif
+        DrawTextLines(state, 0, ((void *)(g_backdropTextLines)), g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
 #line 56
     }
 }

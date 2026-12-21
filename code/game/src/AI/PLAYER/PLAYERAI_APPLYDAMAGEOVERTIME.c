@@ -49,12 +49,7 @@ extern void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused);
 /** Report whether the nested pointer's word at 0x564 is nonzero. */
 int Playerai_HasActiveView(void *object) {
     LinkedActorOwnerView *object_record = object;
-#if __SIZEOF_POINTER__ > 4
-    View *nested = GUEST_GET(object_record->owner, View *);
-#else
-#line 47
-    View *nested = object_record->owner;
-#endif
+    View *nested = ((View *)(object_record->owner));
 #line 48
     if (nested != 0) {
         return nested->shieldActive != 0;
@@ -72,42 +67,22 @@ void Playerai_LoadActorModel(void *actor) {
     void *result;
 
     modelKind = ((Shared_ActorView *)actor)->state;
-#if __SIZEOF_POINTER__ > 4
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && GUEST_GET(((Shared_ActorView *)actor)->controls, struct Shared_ControlView *)->transientFlag == 1) {
-#else
-#line 64
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((Shared_ActorView *)actor)->controls->transientFlag == 1) {
-#endif
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->transientFlag == 1) {
 #line 65
         modelKind = 19;
     }
     result = Scene_FindActorDefinition(&g_world, 11, modelKind);
     if (result != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((Shared_ActorView *)actor)->model, result);
-#else
-#line 69
-        ((Shared_ActorView *)actor)->model = result;
-#endif
+        ((((Shared_ActorView *)actor)->model) = (result));
 #line 70
     } else {
         result = Scene_FindActorDefinition(&g_world, 11, -1);
         if (result != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(((Shared_ActorView *)actor)->model, result);
-#else
-#line 73
-            ((Shared_ActorView *)actor)->model = result;
-#endif
+            ((((Shared_ActorView *)actor)->model) = (result));
 #line 74
         } else {
             result = Scene_FindActorDefinition(&g_world, -1, -1);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(((Shared_ActorView *)actor)->model, result);
-#else
-#line 76
-            ((Shared_ActorView *)actor)->model = result;
-#endif
+            ((((Shared_ActorView *)actor)->model) = (result));
 #line 77
         }
     }
@@ -123,28 +98,13 @@ void Playerai_UpdateCharacterModel(void *actor) {
     base = &g_gameSettings;
     if (base->local == 0) {
         modelKind = 102;
-#if __SIZEOF_POINTER__ > 4
-    } else if (base->fragTagEnabled != 0 && GUEST_GET(((Shared_ActorView *)actor)->controls, struct Shared_ControlView *)->transientFlag != 0) {
-#else
-#line 91
-    } else if (base->fragTagEnabled != 0 && ((Shared_ActorView *)actor)->controls->transientFlag != 0) {
-#endif
+    } else if (base->fragTagEnabled != 0 && ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->transientFlag != 0) {
 #line 92
         modelKind = g_fragTagModelId;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        modelKind = g_characterModelIds[GUEST_GET(((LevelActor *)actor)->definition, struct ActorDefinitionHeader *)->character];
-#else
-#line 94
-        modelKind = g_characterModelIds[((LevelActor *)actor)->definition->character];
-#endif
+        modelKind = g_characterModelIds[((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character];
 #line 95
-#if __SIZEOF_POINTER__ > 4
-        ((Shared_ActorView *)actor)->id = GUEST_GET(((Shared_ActorView *)actor)->controls, struct Shared_ControlView *)->playerId;
-#else
-#line 95
-        ((Shared_ActorView *)actor)->id = ((Shared_ActorView *)actor)->controls->playerId;
-#endif
+        ((Shared_ActorView *)actor)->id = ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->playerId;
 #line 96
     }
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((Shared_ActorView *)actor)->effectId);
@@ -153,7 +113,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
 void Playerai_UpdateHeldWeaponModel(Player *actor) {
     s32 modelOffset;
 
-    if (actor->computer != 0) {
+    if (((Shared_ActorView *)actor)->remote != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
             modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
             goto after;
@@ -161,19 +121,9 @@ void Playerai_UpdateHeldWeaponModel(Player *actor) {
     }
     modelOffset = use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
 after:
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &actor->weaponModel,
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[actor->selectedAction], void *))->model + modelOffset,
-#else
-#line 112
-        ((WeaponInfo *)g_weaponInfoByType[actor->selectedAction])->model + modelOffset,
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(actor->weaponAnimationTable, struct AiBehaviourTable *)->defaultAnimation);
-#else
-#line 113
-        actor->weaponAnimationTable->defaultAnimation);
-#endif
+    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((Shared_ActorView *)actor)->weapon,
+        ((WeaponInfo *)((void *)(g_weaponInfoByType[((Shared_ActorView *)actor)->selectedAction])))->model + modelOffset,
+        (s32)((uintptr_t *)((WeaponInfo *)g_weaponInfoByType[((Shared_ActorView *)actor)->selectedAction])->animation)[4]);
 #line 114
 }
 
@@ -187,37 +137,17 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
     if (object->flags & 0x40000) {
         animationResource = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
         if (animationResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            actor = GUEST_GET(object->owner, Shared_ActorView *);
-#else
-#line 126
-            actor = object->owner;
-#endif
+            actor = ((Shared_ActorView *)(object->owner));
 #line 127
-#if __SIZEOF_POINTER__ > 4
-            Gobjinst_UpdateModelBounds(actorIn, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)animationResource, void *), 0)));
-#else
-#line 127
-            Gobjinst_UpdateModelBounds(actorIn, (s32)GetPackSection(*(void **)animationResource, 0));
-#endif
+            Gobjinst_UpdateModelBounds(actorIn, GetPackSection(((void *)(*(void **)animationResource)), 0));
 #line 128
             if (shadowMode != 0) {
-#if __SIZEOF_POINTER__ > 4
-                message = GUEST_GET(actor->message, PlayerCameraTargetView *);
-#else
-#line 129
-                message = actor->message;
-#endif
+                message = ((PlayerCameraTargetView *)(actor->message));
 #line 130
                 if (message != 0) {
                     viewOffset.x = message->position.x - object->position.x;
                     viewOffset.y = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-                    viewOffset.z = (GUEST_GET(actor->message, PlayerCameraTargetView *))->position.z - object->position.z;
-#else
-#line 133
-                    viewOffset.z = ((PlayerCameraTargetView *)actor->message)->position.z - object->position.z;
-#endif
+                    viewOffset.z = (((PlayerCameraTargetView *)(actor->message)))->position.z - object->position.z;
 #line 134
                     GameObject_DrawBlobShadow(actorIn, &viewOffset, shadowMode);
                 }
@@ -249,12 +179,7 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
             Playerai_NoopDamageSourceCallback_de(player, source);
         }
         if (flag_10000) {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_ApplyPeriodicHazardDamage(GUEST_WORD(s32, player), GUEST_WORD(s32, source));
-#else
-#line 164
-            Playerai_ApplyPeriodicHazardDamage(GUEST_WORD(int, player), GUEST_WORD(int, source));
-#endif
+            Playerai_ApplyPeriodicHazardDamage(((s32)(player)), ((s32)(source)));
 #line 165
         }
     }

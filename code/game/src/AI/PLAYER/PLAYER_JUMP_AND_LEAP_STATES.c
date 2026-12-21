@@ -78,12 +78,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, void *bodyActor) 
     Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters);
     if (!(player->views5E8.view6AC_45.inputFlags & 0x10)) {
         Player_SetPlayerState(player, bodyActor, 2);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(player->views13B4.view13B4_3.character, s32 *)== &g_playerSpecialAnimationTable) {
-#else
-#line 77
-        if (player->views13B4.view13B4_3.character == &g_playerSpecialAnimationTable) {
-#endif
+        if (((s32 *)(player->views13B4.view13B4_3.character))== &g_playerSpecialAnimationTable) {
 #line 78
             player->views5E8.view86C_125.animationId = 24100;
         } else {
@@ -123,12 +118,7 @@ void Player_BeginJump(Player *player, void *bodyActor) {
         scale = g_playerJumpInitialSpeedScaleSpecial;
     }
     ((LevelActor *)bodyActor)->position1.y =
-#if __SIZEOF_POINTER__ > 4
-        scale * (GUEST_GET(((LevelActor *)bodyActor)->definition, Resource_u1 *))->value20;
-#else
-#line 116
-        scale * ((Resource_u1 *)((LevelActor *)bodyActor)->definition)->value20;
-#endif
+        scale * (((Resource_u1 *)(((LevelActor *)bodyActor)->definition)))->value20;
 #line 117
     result = InstHdr_GetEnabledItemValue(bodyActor);
     if (result != 0) {
@@ -137,12 +127,7 @@ void Player_BeginJump(Player *player, void *bodyActor) {
                       &((LevelActor *)bodyActor)->position1, &vector);
     }
 
-#if __SIZEOF_POINTER__ > 4
-    state = (GUEST_GET(player->profile, Shared_ControlView *))->transientFlag;
-#else
-#line 124
-    state = ((Shared_ControlView *)player->profile)->transientFlag;
-#endif
+    state = (((Shared_ControlView *)(player->profile)))->transientFlag;
 #line 125
     if (state == 1) {
         audio = &g_gameSettings.counters;
@@ -152,34 +137,19 @@ void Player_BeginJump(Player *player, void *bodyActor) {
         case 0:
             SoundElement_PlaySoundAtPosition(6305,
                           player->pos,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_WORD(s32, &player->pos), -1);
-#else
-#line 133
-                          (s32)&player->pos, -1);
-#endif
+                          ((&player->pos)), -1);
 #line 134
             break;
         case 1:
             SoundElement_PlaySoundAtPosition(6505,
                           player->pos,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_WORD(s32, &player->pos), -1);
-#else
-#line 138
-                          (s32)&player->pos, -1);
-#endif
+                          ((&player->pos)), -1);
 #line 139
             break;
         case 2:
             SoundElement_PlaySoundAtPosition(6405,
                           player->pos,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_WORD(s32, &player->pos), -1);
-#else
-#line 143
-                          (s32)&player->pos, -1);
-#endif
+                          ((&player->pos)), -1);
 #line 144
             break;
             }
@@ -218,12 +188,7 @@ transition:
     goto finish;
 scale_value:
     actor->position1.y =
-#if __SIZEOF_POINTER__ > 4
-        scale * (GUEST_GET(actor->definition, Resource_u1 *))->value20;
-#else
-#line 181
-        scale * ((Resource_u1 *)actor->definition)->value20;
-#endif
+        scale * (((Resource_u1 *)(actor->definition)))->value20;
 #line 182
 finish:
     Player_UpdateJumpAirMotion(player, actor);
@@ -249,12 +214,7 @@ void Player_UpdateJumpAirMotion(void *player, void *body) {
             }
         } else if (InstHdr_GetShadowGroundHeight(body, 0) < g_playerJumpLandingHeightLimits[1]) {
 set_value:
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(((Player *)player)->animationTable, s32 *)== &g_playerSpecialAnimationTable) {
-#else
-#line 206
-            if (((Player *)player)->animationTable == &g_playerSpecialAnimationTable) {
-#endif
+            if (((s32 *)(((Player *)player)->animationTable))== &g_playerSpecialAnimationTable) {
 #line 207
                 ((Player *)player)->animation = 24110;
             } else {
@@ -284,37 +244,18 @@ void Player_UpdateLateralLeap(void *player, LevelActor *actor) {
     } else {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;
     }
-#if __SIZEOF_POINTER__ > 4
-    Player_UpdateLeapMotion(GUEST_WORD(s32, player), GUEST_WORD(s32, actor));
-#else
-#line 235
-    Player_UpdateLeapMotion((s32)player, (s32)actor);
-#endif
+    Player_UpdateLeapMotion(((s32)(player)), ((s32)(actor)));
 #line 236
 }
 
 void Player_UpdateLeapMotion(s32 player, s32 body) {
-#if __SIZEOF_POINTER__ > 4
-    Graphu64_EaseValueToward(GUEST_PTR(player + 1836, f32 *), 0.0f, 0.25f);
-#else
-#line 239
-    Graphu64_EaseValueToward(GUEST_PTR(player + 1836, void *), 0.0f, 0.25f);
-#endif
+    Graphu64_EaseValueToward(((f32 *)(player + 1836)), 0.0f, 0.25f);
 #line 240
-#if __SIZEOF_POINTER__ > 4
-    Player_UpdateViewAngles(GUEST_PTR(player, void *), GUEST_PTR(body, void *), &g_playerAirViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost(GUEST_PTR(player, void *), GUEST_PTR(body, void *), &g_playerLeapMovementParameters);
-    if ((GUEST_PTR(body, LevelActor *))->position1.y <= 0.0f) {
-        if (InstHdr_GetActorMotionState(GUEST_PTR(body, void *)) != 0) {
-            Player_SetPlayerState(GUEST_PTR(player, void *), GUEST_PTR(body, void *), 2);
-#else
-#line 240
-    Player_UpdateViewAngles((void *)player, (void *)body, &g_playerAirViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost((void *)player, (void *)body, &g_playerLeapMovementParameters);
-    if (((LevelActor *)body)->position1.y <= 0.0f) {
-        if (InstHdr_GetActorMotionState((void *) body) != 0) {
-            Player_SetPlayerState((void *) player, (void *) body, 2);
-#endif
+    Player_UpdateViewAngles(((void *)(player)), ((void *)(body)), &g_playerAirViewAngleParameters);
+    Player_UpdateGroundThrustAndBoost(((void *)(player)), ((void *)(body)), &g_playerLeapMovementParameters);
+    if ((((LevelActor *)(body)))->position1.y <= 0.0f) {
+        if (InstHdr_GetActorMotionState(((void *)(body))) != 0) {
+            Player_SetPlayerState(((void *)(player)), ((void *)(body)), 2);
 #line 245
         }
     }

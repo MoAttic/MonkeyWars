@@ -20,24 +20,9 @@ s32 PAKInterface_AddPlayerProfileLink(s32 first, s32 second) {
     if (index >= 0) {
         taken = 1;
         result = taken;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].player = first;
-#else
-#line 23
-        g_pakProfileScreenState->links[index].player = first;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].entry = second;
-#else
-#line 24
-        g_pakProfileScreenState->links[index].entry = second;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].state = result;
-#else
-#line 25
-        g_pakProfileScreenState->links[index].state = result;
-#endif
+        ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].player = first;
+        ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].entry = second;
+        ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].state = result;
     }
     taken = result;
     return taken;

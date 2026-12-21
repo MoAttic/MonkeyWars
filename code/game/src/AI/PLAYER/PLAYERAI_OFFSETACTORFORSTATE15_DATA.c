@@ -41,12 +41,7 @@ void Playerai_BeginRoundEndWait(Shared_ActorView *widget) {
     s32 clearedActorFlags;
 
     widget->unk_0x0860 = 0;
-#if __SIZEOF_POINTER__ > 4
-    Player_ReleaseObjectHandles(GUEST_PTR(GUEST_WORD(s32, widget), ResourceHandleOwner *));
-#else
-#line 42
-    Player_ReleaseObjectHandles(GUEST_PTR(widget, void *));
-#endif
+    Player_ReleaseObjectHandles(((ResourceHandleOwner *)(((uintptr_t)(widget)))));
 #line 43
     clearedActorFlags = widget->flags & 0xFF7FFFFF;
     widget->flags = clearedActorFlags;
@@ -57,12 +52,7 @@ void Playerai_BeginRoundEndWait(Shared_ActorView *widget) {
     widget->flags = clearedActorFlags | 0x01000000;
     widget->marker.word = 0;
     widget->flags = clearedActorFlags | 0x01000000;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(widget->animationStateTable, s32 *)== &g_playerSpecialAnimationTable) {
-#else
-#line 52
-    if (widget->animationStateTable == &g_playerSpecialAnimationTable) {
-#endif
+    if (((s32 *)(widget->animationStateTable))== &g_playerSpecialAnimationTable) {
 #line 53
         widget->effectId = 24100;
     } else {
@@ -82,12 +72,7 @@ void Playerai_UpdateRoundEndWait(Shared_ActorView *player) {
     player->stun = 0.0f;
     player->marker.word = 0;
     player->flags |= 0x01000000;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->animationStateTable, s32 *)== &g_playerSpecialAnimationTable) {
-#else
-#line 71
-    if (player->animationStateTable == &g_playerSpecialAnimationTable) {
-#endif
+    if (((s32 *)(player->animationStateTable))== &g_playerSpecialAnimationTable) {
 #line 72
         player->effectId = 24100;
     } else {
@@ -117,7 +102,7 @@ void Playerai_NoopRoundEndWaitSecond_de(void) {
 }
 
 void Playerai_UpdateRoundEndViewAngles(s32 player, s32 body) {
-    Player_UpdateViewAngles(GUEST_PTR(player, void *), GUEST_PTR(body, void *), &g_playerAirViewAngleParameters);
+    Player_UpdateViewAngles(((void *)(player)), ((void *)(body)), &g_playerAirViewAngleParameters);
 }
 
 /** Perform no operation. */
@@ -164,25 +149,15 @@ void Playerai_UpdateRunEndTransition(void *runEndPlayer)
     return;
   }
   ContPad_ClearControllerInput(((Shared_ActorView *)runEndPlayer)->profile);
-#if __SIZEOF_POINTER__ > 4
-  ((struct PlayerSequenceRunEndStateView *) (GUEST_GET(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller, char *)))->burstRequest = 0;
-#else
-#line 147
-  ((struct PlayerSequenceRunEndStateView *) ((char *) ((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))->burstRequest = 0;
-#endif
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->burstRequest = 0;
 #line 148
-#if __SIZEOF_POINTER__ > 4
-  ((struct PlayerSequenceRunEndStateView *) (GUEST_GET(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller, char *)))->actionFlagFrames = 0;
-#else
-#line 148
-  ((struct PlayerSequenceRunEndStateView *) ((char *) ((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))->actionFlagFrames = 0;
-#endif
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->actionFlagFrames = 0;
 #line 149
 }
 
 void Playerai_RequestTrackFifty(s32 requestValue) {
     g_playerTrackFiftyRequest = requestValue;
-    CCinema_RequestTrackWithCallbacks(80, 0, &g_playerTrackFiftyCallbacks);
+    CCinema_RequestTrackWithCallbacks(80, 0, &Playerai_UpdateStoredRunEndPlayer);
 }
 
 void Playerai_UpdateSequenceWait(void *player) {

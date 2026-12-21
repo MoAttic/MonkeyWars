@@ -14,7 +14,5 @@ extern void InitializeEffectSlot(struct EffectSlot *effectSlot);
 extern void UpdateEffectMotionAndBounds(SceneEffect *effect);
 extern void DrawVisibleEffects(char *effectPool, char *view);
 extern void *AllocateActorFromPool(ActorPoolFreeListView *);
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/PACK_TABLE.H"
-#endif
 #endif

@@ -23,7 +23,7 @@ extern f32 g_staticObjectFadeThresholdAndAlpha[];
 
 /* Draws an owner model with timed descriptor selection and fade setup/reset; a named descriptor-slot reference preserves reload scheduling. */
 
-extern void *Statinst_AcquireGeometry(ResourceOwner *owner,s32 index);
+extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 extern void Link_AnimateVertexColors(void *object, void *colors);
 
@@ -68,7 +68,7 @@ extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
 #line 61
 
 s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
-    OwnerStaticInstanceDrawDistanceFadedModel *owner = prop;
+    PlacedProp *owner = prop;
     GameplayCamera *camera = (GameplayCamera *)cameraAddress;
     CVector3 cameraOffset;
     f32 distanceSquared;
@@ -88,14 +88,9 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
         extern u32 R_F32ToU32(f32);
         unsignedDistanceSquared = (s32)R_F32ToU32(distanceSquared);
     }
-#if __SIZEOF_POINTER__ > 4
-    descriptor = GUEST_GET(owner->descriptor, StaticModelAnimationDescriptor *);
-#else
-#line 85
-    descriptor = owner->descriptor;
-#endif
+    descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 86
-    owner->timer = unsignedDistanceSquared;
+    owner->animationTimer = unsignedDistanceSquared;
     if ((u32)unsignedDistanceSquared >= (u32)(descriptor->period * 2)) {
         selectedResourceKey = descriptor->key2;
     } else {
@@ -105,13 +100,13 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     if (selectedResourceKey == -1) {
         if (owner->fade <= 0) {
             owner->fade = 0;
-            owner->flagsD8 =
-                owner->flagsD8 | 4;
+            owner->flags =
+                owner->flags | 4;
             return 0;
         }
-        flagsD8Value = owner->flagsD8;
+        flagsD8Value = owner->flags;
         if (flagsD8Value & 0x200) {
-            owner->flagsD8 = flagsD8Value | 4;
+            owner->flags = flagsD8Value | 4;
             owner->fade = 0;
             return 0;
         }
@@ -120,20 +115,20 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
         if (nextFade < 0) {
             owner->fade = 0;
         }
-        updatedRenderFlags = owner->flagsD8 | 4;
+        updatedRenderFlags = owner->flags | 4;
         goto block_20;
     } else if (owner->fade < 8) {
         next_timer = (u8)owner->fade + 1;
-        if (owner->flagsD8 & 0x200) {
+        if (owner->flags & 0x200) {
             owner->fade = 8;
-            owner->flagsD8 =
-                owner->flagsD8 & 0xFFFB;
+            owner->flags =
+                owner->flags & 0xFFFB;
         } else {
             owner->fade =
                 next_timer;
-            updatedRenderFlags = owner->flagsD8 | 4;
+            updatedRenderFlags = owner->flags | 4;
 block_20:
-            owner->flagsD8 = updatedRenderFlags;
+            owner->flags = updatedRenderFlags;
         }
     } else {
         owner->fade = 8;
@@ -141,7 +136,7 @@ block_20:
     return 1;
 }
 
-void Statinst_DrawDistanceFadedModel(OwnerStaticInstanceDrawDistanceFadedModel *owner) {
+void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     StaticModelAnimationDescriptor *descriptor;
     s32 remaining;
     s32 key;
@@ -151,30 +146,20 @@ void Statinst_DrawDistanceFadedModel(OwnerStaticInstanceDrawDistanceFadedModel *
     char *data;
     f32 alpha;
 
-    if (owner->flagsD8 & 0x40) {
+    if (owner->flags & 0x40) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    descriptor = GUEST_GET(owner->descriptor, StaticModelAnimationDescriptor *);
-#else
-#line 145
-    descriptor = owner->descriptor;
-#endif
+    descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 146
     remaining = descriptor->argument;
-    key = select_key(descriptor, owner->timer);
+    key = select_key(descriptor, owner->animationTimer);
     if (key == -1) {
         if (owner->fade <= 0) {
             return;
         }
         g_menuModelFillEnabled = 1;
         g_menuModelFillColor[3] = owner->fade << 5;
-#if __SIZEOF_POINTER__ > 4
-        key = GUEST_GET(owner->descriptor, StaticModelAnimationDescriptor *)->key;
-#else
-#line 154
-        { StaticModelAnimationDescriptor **slot = &owner->descriptor; key = (*slot)->key; }
-#endif
+        key = ((StaticModelAnimationDescriptor *)(owner->model))->key;
 #line 155
     } else {
         if (owner->fade < 8) {
@@ -188,22 +173,12 @@ void Statinst_DrawDistanceFadedModel(OwnerStaticInstanceDrawDistanceFadedModel *
     }
     instance = Statinst_AcquireGeometry(owner, key);
     if (instance != 0) {
-#if __SIZEOF_POINTER__ > 4
-        resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, GUEST_PTR(owner->pairedResource, CachedResource *), 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
-#else
-#line 167
-        resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, (CachedResource *)owner->pairedResource, 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
-#endif
+        resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
 #line 168
                                  s_staticLitGeometryResourceTag, 0);
         if (resource != 0) {
             Cache_MarkResourceInUse(0, resource);
-#if __SIZEOF_POINTER__ > 4
-            header = GUEST_GET(resource->data, s32 *);
-#else
-#line 171
-            header = (s32 *)resource->data;
-#endif
+            header = ((s32 *)(resource->data));
 #line 172
             if (header[0] == 1) {
                 char *object = (char *)header + header[1];
@@ -230,49 +205,29 @@ void Statinst_DrawDistanceFadedModel(OwnerStaticInstanceDrawDistanceFadedModel *
     g_menuModelFillColor[3] = g_staticObjectOpaqueAlpha;
 }
 
-void Statinst_DrawModel(ModelOwner *owner) {
+void Statinst_DrawModel(PlacedProp *owner) {
     s32 remaining;
     void *instance;
     CachedResource *resource;
     s32 *header;
     char *data;
 
-    if (owner->flagsD8 & 0x40) {
+    if (owner->flags & 0x40) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    remaining = GUEST_GET(owner->descriptor, struct StaticModelAnimationDescriptor *)->argument;
-#else
-#line 207
-    remaining = owner->descriptor->argument;
-#endif
+    remaining = ((struct StaticModelAnimationDescriptor *)(owner->model))->argument;
 #line 208
-#if __SIZEOF_POINTER__ > 4
-    instance = Statinst_AcquireGeometry(owner, GUEST_GET(owner->descriptor, struct StaticModelAnimationDescriptor *)->key);
-#else
-#line 208
-    instance = Statinst_AcquireGeometry(owner, owner->descriptor->key);
-#endif
+    instance = Statinst_AcquireGeometry(owner, ((struct StaticModelAnimationDescriptor *)(owner->model))->key);
 #line 209
     if (instance == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, GUEST_PTR(owner->pairedResource, CachedResource *), 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
-#else
-#line 212
-    resource = Cache_RequestPairedResource(0, owner->flagsD0 | g_litGeometryResourceKeyFlags, instance, (CachedResource *)owner->pairedResource, 8, owner, &g_Statinst_BuildLitGeometryResourceAddress,
-#endif
+    resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
 #line 213
                              s_staticLitGeometryResourceTag, 0);
     if (resource != 0) {
         Cache_MarkResourceInUse(0, resource);
-#if __SIZEOF_POINTER__ > 4
-        header = GUEST_GET(resource->data, s32 *);
-#else
-#line 216
-        header = (s32 *)resource->data;
-#endif
+        header = ((s32 *)(resource->data));
 #line 217
         if (header[0] == 1) {
             char *object = (char *)header + header[1];
@@ -313,12 +268,7 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     if (model == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    name = LocatePackSection(GUEST_GET(*(N64cGuestPtr *)model, void *), ((PlacedProp *)object)->owner, 3, &size);
-#else
-#line 274
-    name = LocatePackSection(*model, ((PlacedProp *)object)->owner, 3, &size);
-#endif
+    name = LocatePackSection(((void *)(*(void **)model)), ((PlacedProp *)object)->owner, 3, &size);
 #line 275
 #if defined(VERSION_DE)
     table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticObjectResourceTag, 0);
@@ -332,12 +282,7 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticPropResourceTag, 0);
 #endif
     if (table != 0) {
-#if __SIZEOF_POINTER__ > 4
-        header = GUEST_GET(*(N64cGuestPtr *)table, s32 *);
-#else
-#line 287
-        header = *table;
-#endif
+        header = ((s32 *)(*(void **)table));
 #line 288
         count = header[1];
         entries = (Attachment *)(header + 2);

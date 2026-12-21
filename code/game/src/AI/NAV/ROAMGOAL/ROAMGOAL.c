@@ -36,20 +36,20 @@ void Nav_SelectFlaggedRoamingGoal(void *controller)
         {
             s32 *table = (void *)&g_navigationGraph;
         index = 0;
-        if (table[1] > 0) {
+        if (g_navigationGraph.m_nNavNodes > 0) {
             do {
                 if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, index)) & 0x800) {
                     choices[count] = index;
                     count++;
                 }
                 index++;
-            } while (index < table[1]);
+            } while (index < g_navigationGraph.m_nNavNodes);
         }
         }
     }
 
     if (count == 0) {
-        s32 global_count = g_navigationNodeCount;
+        s32 global_count = g_navigationGraph.m_nNavNodes;
         s32 *table = (void *)&g_navigationGraph;
         s32 tries = 0;
         s32 candidate;
@@ -57,7 +57,7 @@ void Nav_SelectFlaggedRoamingGoal(void *controller)
             candidate = ((NavigationBrainView *)controller)->goal;
 loop:
             if (tries < 10) {
-                candidate = Graphu64_NextRandom() % table[1];
+                candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                 if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, candidate)) & 0x400) {
                     candidate = ((NavigationBrainView *)controller)->goal;
                 }

@@ -1,7 +1,4 @@
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4
-#include "core/n64c_completion_queue.h"
-#endif
 #include "include_asm.h"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "COMMON/MANAGER.H"
@@ -40,33 +37,20 @@ void Cache_ResumeParkedLoads(void) {
 
 static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg) {
     ResourceLoadWorker *worker = arg;
-    ResourceRequest *request;
+    ResourceLoadRequest *request;
     extern s32 g_gameFrameCounter;
 
-#if __SIZEOF_POINTER__ > 4
-    (void)message;
-    request = GUEST_PTR(guest_word, ResourceRequest *);
+    (void)guest_word;
+    request = message;
     worker->timestamp = g_gameFrameCounter;
-    GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
+    ((void (*)(uintptr_t, ResourceLoadRequest *))request->tag)(request->owner, request);
     if (Sys_TaskTakeRestart() && s_parkedLoadCount < PARKED_LOADS) {
         /* The decoder issued the reads it needs and returned. It runs again when one lands. */
         s_parkedWorker = worker;
-        s_parkedLoad[s_parkedLoadCount++] = guest_word;
+        s_parkedLoad[s_parkedLoadCount++] = (OSMesg)message;
         return;
     }
-    osSendMesg(GUEST_GET(request->replyQueue, OSMesgQueue *), GUEST_WORD(OSMesg, request), 1);
-#else
-    (void)guest_word;
-    request = (ResourceRequest *)message;
-    worker->timestamp = g_gameFrameCounter;
-    request->dispatch(request->argument, request);
-    if (Sys_TaskTakeRestart() && s_parkedLoadCount < PARKED_LOADS) {
-        s_parkedWorker = worker;
-        s_parkedLoad[s_parkedLoadCount++] = message;
-        return;
-    }
-    osSendMesg(request->replyQueue, request, 1);
-#endif
+    osSendMesg(((OSMesgQueue *)(request->replyQueue)), ((OSMesg)(request)), 1);
 }
 
 void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
@@ -77,12 +61,7 @@ void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
 }
 
 extern s32 osSetThreadPri(void *, s32);
-#if __SIZEOF_POINTER__ > 4
 extern s32 osJamMesg(OSMesgQueue *queue, OSMesg message, s32 block);
-#else
-#line 26
-extern s32 osJamMesg(OSMesgQueue *queue, void *message, s32 block);
-#endif
 #line 27
 
 
@@ -93,57 +72,29 @@ extern s32 osJamMesg(OSMesgQueue *queue, void *message, s32 block);
 
 s32 Cache_SubmitResourceLoadAndWait(ResourceLoadWorker *worker, ResourceLoadRequest *message) {
     OSMesgQueue completionQueue;
-    s32 replyMessageStorage;
+    OSMesg replyMessageStorage;
     void *completedRequest;
     s32 busyPriority;
 
-#if __SIZEOF_POINTER__ > 4
-    u32 qpin = guest_pin(&completionQueue);
-#endif
+    u32 qpin = ((uintptr_t)(&completionQueue));
     osCreateMesgQueue(&completionQueue, &replyMessageStorage, 1);
     busyPriority = g_resourceLoadBusyPriority;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(message->replyQueue, &completionQueue);
-#else
-#line 42
-    message->replyQueue = &completionQueue;
-#endif
+    ((message->replyQueue) = (&completionQueue));
 #line 43
     g_resourceLoadPriorityBoost = 2;
     osSetThreadPri(worker, busyPriority);
-#if __SIZEOF_POINTER__ > 4
-    osJamMesg(&worker->requests, GUEST_WORD(OSMesg, message), 1);
-#else
-#line 45
-    osJamMesg(&worker->requests, message, 1);
-#endif
+    osJamMesg(&worker->requests, ((OSMesg)(message)), 1);
 #line 46
-#if __SIZEOF_POINTER__ > 4
-    { OSMesg completedMsg; osRecvMesg(&completionQueue, &completedMsg, 1); completedRequest = GUEST_PTR(completedMsg, void *); (void)completedRequest; }
-    n64c_guest_release_queue(&completionQueue);
-    n64c_guest_unpin(qpin);
-#else
-#line 46
-    osRecvMesg(&completionQueue, &completedRequest, 1);
-#endif
+    { OSMesg completedMsg; osRecvMesg(&completionQueue, &completedMsg, 1); completedRequest = ((void *)(completedMsg)); (void)completedRequest; }
+    ((void)(qpin));
 #line 47
     return 1;
 }
 
-s32 Cache_TrySubmitResourceLoad(ResourceLoadWorker *worker, ResourceRequest *request, void *replyQueue) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(request->replyQueue, replyQueue);
-#else
-#line 51
-    request->replyQueue = replyQueue;
-#endif
+s32 Cache_TrySubmitResourceLoad(ResourceLoadWorker *worker, ResourceLoadRequest *request, void *replyQueue) {
+    ((request->replyQueue) = (replyQueue));
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    return ~osSendMesg(&worker->requests, GUEST_WORD(OSMesg, request), 0) != 0;
-#else
-#line 52
-    return ~osSendMesg(&worker->requests, request, 0) != 0;
-#endif
+    return ~osSendMesg(&worker->requests, ((OSMesg)(request)), 0) != 0;
 #line 53
 }
 
@@ -164,13 +115,13 @@ s32 Cache_WaitForResourceLoads(ResourceLoadWorker *resourceLoadWorker) {
 #if defined(VERSION_US)
 void Cache_RunResourceLoadWorkerUs(ResourceLoadWorker *worker)
 {
-    ResourceRequest *request;
+    ResourceLoadRequest *request;
     extern s32 g_gameFrameCounter;
 
     for (;;) {
         osRecvMesg(&worker->requests, (void **)&request, 1);
         worker->timestamp = g_gameFrameCounter;
-        request->dispatch(request->argument, request);
+        ((void (*)(uintptr_t, ResourceLoadRequest *))request->tag)(request->owner, request);
         osSendMesg(request->replyQueue, request, 1);
     }
 }
@@ -179,13 +130,13 @@ void Cache_RunResourceLoadWorkerUs(ResourceLoadWorker *worker)
 #if defined(VERSION_EU)
 void Cache_RunResourceLoadWorkerEu(ResourceLoadWorker *worker)
 {
-    ResourceRequest *request;
+    ResourceLoadRequest *request;
     extern s32 g_gameFrameCounter;
 
     for (;;) {
         osRecvMesg(&worker->requests, (void **)&request, 1);
         worker->timestamp = g_gameFrameCounter;
-        request->dispatch(request->argument, request);
+        ((void (*)(uintptr_t, ResourceLoadRequest *))request->tag)(request->owner, request);
         osSendMesg(request->replyQueue, request, 1);
     }
 }
@@ -194,13 +145,13 @@ void Cache_RunResourceLoadWorkerEu(ResourceLoadWorker *worker)
 #if defined(VERSION_DE)
 void Cache_RunResourceLoadWorkerDe(ResourceLoadWorker *worker)
 {
-    ResourceRequest *request;
+    ResourceLoadRequest *request;
     extern s32 g_gameFrameCounter;
 
     for (;;) {
         osRecvMesg(&worker->requests, (void **)&request, 1);
         worker->timestamp = g_gameFrameCounter;
-        request->dispatch(request->argument, request);
+        ((void (*)(uintptr_t, ResourceLoadRequest *))request->tag)(request->owner, request);
         osSendMesg(request->replyQueue, request, 1);
     }
 }
@@ -209,24 +160,16 @@ void Cache_RunResourceLoadWorkerDe(ResourceLoadWorker *worker)
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 void Cache_RunResourceLoadWorkerEuX(ResourceLoadWorker *worker)
 {
-    ResourceRequest *request;
+    ResourceLoadRequest *request;
     extern s32 g_gameFrameCounter;
 
     for (;;) {
-#if __SIZEOF_POINTER__ > 4
         OSMesg msg;
         osRecvMesg(&worker->requests, &msg, 1);
-        request = GUEST_PTR(msg, ResourceRequest *);
+        request = ((ResourceLoadRequest *)(msg));
         worker->timestamp = g_gameFrameCounter;
-        GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
-        osSendMesg(GUEST_GET(request->replyQueue, OSMesgQueue *), GUEST_WORD(OSMesg, request), 1);
-#else
-#line 121
-        osRecvMesg(&worker->requests, (void **)&request, 1);
-        worker->timestamp = g_gameFrameCounter;
-        request->dispatch(request->argument, request);
-        osSendMesg(request->replyQueue, request, 1);
-#endif
+        ((void (*)(uintptr_t, ResourceLoadRequest *))request->tag)(request->owner, request);
+        osSendMesg(((OSMesgQueue *)(request->replyQueue)), ((OSMesg)(request)), 1);
 #line 125
     }
 }

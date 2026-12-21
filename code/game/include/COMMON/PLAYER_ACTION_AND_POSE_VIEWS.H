@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PLAYER_ACTION_AND_POSE_VIEWS_H
 #define COMMON_PLAYER_ACTION_AND_POSE_VIEWS_H
@@ -103,26 +103,11 @@ struct PlayerRangedPitchEventView {
     char pad0[0x4];
     s32 eventIndex;
     char pad4[0x8 - 0x4 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 104
-    void * actor;
-#endif
+    void *actor;
 #line 105
-#if __SIZEOF_POINTER__ > 4
-    char pad8[0x1C - 0x8 - sizeof(N64cGuestPtr)];
-#else
-#line 105
-    char pad8[0x1C - 0x8 - sizeof(void*)];
-#endif
+    char pad8[0x1C - 0x8 - sizeof(void *)];
 #line 106
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pitchLimits;
-#else
-#line 106
-    void * pitchLimits;
-#endif
+    void *pitchLimits;
 #line 107
 };
 
@@ -176,19 +161,9 @@ extern float g_playerActionBlendMinimumRise;
 struct PlayerWeaponChargeEffectView;
 struct PlayerWeaponChargeEffectView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 159
-    char * profile;
-#endif
+    void *profile;
 #line 160
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x5E4 - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 160
-    char pad5D8[0x5E4 - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x5E4 - 0x5D8 - sizeof(void *)];
 #line 161
     s32 chargeRequested;
     char pad5E4[0x62E - 0x5E4 - sizeof(s32)];
@@ -251,11 +226,7 @@ extern float g_playerWeaponChargeBlendTarget;
 extern void Playerai_UpdateWeaponEffectBlend(void *player);
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_ACTION_AND_POSE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PLAYER_ACTION_AND_POSE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

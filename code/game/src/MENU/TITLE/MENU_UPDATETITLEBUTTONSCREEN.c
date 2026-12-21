@@ -6,12 +6,7 @@
 #include "include_asm.h"
 
 /* 804379C8_2.CPP */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_titleButtonScreen;
-#else
-#line 9
-extern ChoiceMenuState *g_titleButtonScreen;
-#endif
+extern void *g_titleButtonScreen;
 
 /* Advances a menu selection on its countdown and dispatches the exit action. */
 void SmXlate_SwitchScreen(s32);
@@ -37,7 +32,10 @@ extern void SmpSlider_SetTransitionMode(void *, s32);
    sets that word to -1; then it calls SmpSlider_SetTransitionMode on the block's first word with 2. Returns
    zero. */
 
-extern char g_profileModeOnePlayedLevels[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileModeOnePlayedLevels ((char *)(ProfileStorage() + 0x7e))
+
 
 extern short Menu_GetFocusedElementId(void);
 
@@ -56,69 +54,29 @@ s32 Menu_UpdateTitleButtonScreen(void) {
     s32 transitionCountdown;
     ChoiceMenuCellView *listSelection;
     ChoiceMenuCellView *listCursor;
-#if __SIZEOF_POINTER__ > 4
-    transitionModeResult = SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->slider, void *));
-#else
-#line 54
-    transitionModeResult = SmpSlider_GetTransitionMode(g_titleButtonScreen->slider);
-#endif
+    transitionModeResult = SmpSlider_GetTransitionMode(((void *)(((ChoiceMenuState *)(g_titleButtonScreen))->slider)));
 #line 55
     switch (transitionModeResult) { /* irregular */
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        transitionCountdown = GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->transitionTimer - 1;
-#else
-#line 57
-        transitionCountdown = g_titleButtonScreen->transitionTimer - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->transitionTimer = transitionCountdown;
-#else
-#line 58
-        g_titleButtonScreen->transitionTimer = transitionCountdown;
-#endif
+        transitionCountdown = ((ChoiceMenuState *)(g_titleButtonScreen))->transitionTimer - 1;
+        ((ChoiceMenuState *)(g_titleButtonScreen))->transitionTimer = transitionCountdown;
         if (transitionCountdown <= 0) {
-#if __SIZEOF_POINTER__ > 4
-            listCursor = GUEST_GET(GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->transitionCell, ChoiceMenuCellView *);
-#else
-#line 60
-            listCursor = g_titleButtonScreen->transitionCell;
-#endif
+            listCursor = ((ChoiceMenuCellView *)(((ChoiceMenuState *)(g_titleButtonScreen))->transitionCell));
 #line 61
             listCursor->transitionTimer = (u16) (listCursor->transitionTimer - 1);
-#if __SIZEOF_POINTER__ > 4
-            listSelection = GUEST_GET(GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->transitionCell, ChoiceMenuCellView *);
-#else
-#line 62
-            listSelection = g_titleButtonScreen->transitionCell;
-#endif
+            listSelection = ((ChoiceMenuCellView *)(((ChoiceMenuState *)(g_titleButtonScreen))->transitionCell));
 #line 63
             if (((s16) listSelection->transitionTimer + listSelection->transitionDuration) < 0) {
-#if __SIZEOF_POINTER__ > 4
-                listSelection->transitionTimer = (u16) GUEST_GET(GUEST_GET(GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->slider, struct ObjMenuUpdateSixChoiceMenu *)->transitionCell, struct ChoiceMenuCellView *)->transitionDuration;
-#else
-#line 64
-                listSelection->transitionTimer = (u16) g_titleButtonScreen->slider->transitionCell->transitionDuration;
-#endif
+                listSelection->transitionTimer = (u16) ((struct ChoiceMenuCellView *)(((struct ObjMenuUpdateSixChoiceMenu *)(((ChoiceMenuState *)(g_titleButtonScreen))->slider))->transitionCell))->transitionDuration;
 #line 65
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->transitionTimer = transitionModeResult;
-#else
-#line 66
-            g_titleButtonScreen->transitionTimer = transitionModeResult;
-#endif
+            ((ChoiceMenuState *)(g_titleButtonScreen))->transitionTimer = transitionModeResult;
         }
 block_10:
         return 0;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        nextScreen = GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->nextScreen;
-#else
-#line 72
-        nextScreen = g_titleButtonScreen->nextScreen;
-#endif
+        nextScreen = ((ChoiceMenuState *)(g_titleButtonScreen))->nextScreen;
         if (nextScreen == -1) {
             Menu_ReturnToPreviousScreen();
             return 0;
@@ -134,19 +92,9 @@ s32 Menu_CancelTitleButtonScreen(void) {
     ChoiceMenuState *state;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_titleButtonScreen, ChoiceMenuState *);
-#else
-#line 88
-    state = g_titleButtonScreen;
-#endif
+    state = ((ChoiceMenuState *)(g_titleButtonScreen));
     state->nextScreen = -1;
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(state->slider, void *), 2);
-#else
-#line 90
-    SmpSlider_SetTransitionMode(state->slider, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(state->slider)), 2);
 #line 91
     return 0;
 }
@@ -158,29 +106,14 @@ s32 Menu_HandleTitleButtonChoice(void) {
     choice = Menu_GetFocusedElementId();
     switch (choice) {
     case TITLE_BUTTON_CHOICE_CLEAR_PENDING_SCREEN:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->nextScreen = -1;
-#else
-#line 101
-        g_titleButtonScreen->nextScreen = -1;
-#endif
+        ((ChoiceMenuState *)(g_titleButtonScreen))->nextScreen = -1;
         break;
     case TITLE_BUTTON_CHOICE_RESET_PLAYED_LEVELS:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->nextScreen = 7;
-#else
-#line 104
-        g_titleButtonScreen->nextScreen = 7;
-#endif
+        ((ChoiceMenuState *)(g_titleButtonScreen))->nextScreen = 7;
         XPlus_FillMemory(g_profileModeOnePlayedLevels, 0, 5);
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_titleButtonScreen, ChoiceMenuState *)->slider, void *), 2);
-#else
-#line 108
-    SmpSlider_SetTransitionMode(g_titleButtonScreen->slider, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(((ChoiceMenuState *)(g_titleButtonScreen))->slider)), 2);
 #line 109
     return 0;
 }

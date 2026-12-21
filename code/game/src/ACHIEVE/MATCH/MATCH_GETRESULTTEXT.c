@@ -70,12 +70,7 @@ s32 Match_ApplyLevelCompletionReward(s32 index) {
         goto done;
     }
     Defs_SetBitValue(&player->achievementFlags[219 + player->slot * 5], *key, 1);
-#if __SIZEOF_POINTER__ > 4
-    code = *GUEST_GET(g_currentStagePreset, u8 *);
-#else
-#line 73
-    code = *g_currentStagePreset;
-#endif
+    code = *((u8 *)(g_currentStagePreset));
     result = code + 5000;
     do {
         if (code >= 58) {
@@ -269,301 +264,116 @@ char *Match_GetResultText(s32 result) {
     }
     switch (result) {
     case 5001:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5001TextDe, char *), g_matchResult5001TextEu, g_matchResult5001TextEu, g_languageIndex);
-#else
-#line 267
-        text = RW_LOCALIZED_TEXT(g_matchResult5001TextDe, g_matchResult5001TextEu, g_matchResult5001TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5001TextDe)), g_matchResult5001TextEu, g_matchResult5001TextEu, g_languageIndex);
         break;
     case 5002:
         if ((Player_GetLevelProgress(player, player->slot) & 1) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5002UnplayedTextDe, char *), g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
-#else
-#line 271
-            text = RW_LOCALIZED_TEXT(g_matchResult5002UnplayedTextDe, g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
-#endif
+            text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5002UnplayedTextDe)), g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5002PlayedTextDe, char *), g_matchResult5002PlayedTextEu, g_matchResult5002PlayedTextEu, g_languageIndex);
-#else
-#line 273
-            text = RW_LOCALIZED_TEXT(g_matchResult5002PlayedTextDe, g_matchResult5002PlayedTextEu, g_matchResult5002PlayedTextEu, g_languageIndex);
-#endif
+            text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5002PlayedTextDe)), g_matchResult5002PlayedTextEu, g_matchResult5002PlayedTextEu, g_languageIndex);
         }
         break;
     case 5004:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5004TextDe, char *), g_matchResult5004TextEu, g_matchResult5004TextEu, g_languageIndex);
-#else
-#line 277
-        text = RW_LOCALIZED_TEXT(g_matchResult5004TextDe, g_matchResult5004TextEu, g_matchResult5004TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5004TextDe)), g_matchResult5004TextEu, g_matchResult5004TextEu, g_languageIndex);
         break;
     case 5005:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5005TextDe, char *), g_matchResult5005TextEu, g_matchResult5005TextEuX, g_languageIndex);
-#else
-#line 280
-        text = RW_LOCALIZED_TEXT(g_matchResult5005TextDe, g_matchResult5005TextEu, g_matchResult5005TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5005TextDe)), g_matchResult5005TextEu, g_matchResult5005TextEuX, g_languageIndex);
         break;
     case 5006:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5006TextDe, char *), g_matchResult5006TextEu, g_matchResult5006TextEu, g_languageIndex);
-#else
-#line 283
-        text = RW_LOCALIZED_TEXT(g_matchResult5006TextDe, g_matchResult5006TextEu, g_matchResult5006TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5006TextDe)), g_matchResult5006TextEu, g_matchResult5006TextEu, g_languageIndex);
         break;
     case 5007:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5007TextDe, char *), g_matchResult5007TextEu, g_matchResult5007TextEu, g_languageIndex);
-#else
-#line 286
-        text = RW_LOCALIZED_TEXT(g_matchResult5007TextDe, g_matchResult5007TextEu, g_matchResult5007TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5007TextDe)), g_matchResult5007TextEu, g_matchResult5007TextEu, g_languageIndex);
         break;
     case 5008:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5008TextDe, char *), g_matchResult5008TextEu, g_matchResult5008TextEu, g_languageIndex);
-#else
-#line 289
-        text = RW_LOCALIZED_TEXT(g_matchResult5008TextDe, g_matchResult5008TextEu, g_matchResult5008TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5008TextDe)), g_matchResult5008TextEu, g_matchResult5008TextEu, g_languageIndex);
         break;
     case 5009:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5009TextDe, char *), g_matchResult5009TextEu, g_matchResult5009TextEu, g_languageIndex);
-#else
-#line 292
-        text = RW_LOCALIZED_TEXT(g_matchResult5009TextDe, g_matchResult5009TextEu, g_matchResult5009TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5009TextDe)), g_matchResult5009TextEu, g_matchResult5009TextEu, g_languageIndex);
         break;
     case 5010:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5010TextDe, char *), g_matchResult5010TextEu, g_matchResult5010TextEuX, g_languageIndex);
-#else
-#line 295
-        text = RW_LOCALIZED_TEXT(g_matchResult5010TextDe, g_matchResult5010TextEu, g_matchResult5010TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5010TextDe)), g_matchResult5010TextEu, g_matchResult5010TextEuX, g_languageIndex);
         break;
     case 5011:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5011TextDe, char *), g_matchResult5011TextEu, g_matchResult5011TextEuX, g_languageIndex);
-#else
-#line 298
-        text = RW_LOCALIZED_TEXT(g_matchResult5011TextDe, g_matchResult5011TextEu, g_matchResult5011TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5011TextDe)), g_matchResult5011TextEu, g_matchResult5011TextEuX, g_languageIndex);
         break;
     case 5012:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5012TextDe, char *), g_matchResult5012TextEu, g_matchResult5012TextEu, g_languageIndex);
-#else
-#line 301
-        text = RW_LOCALIZED_TEXT(g_matchResult5012TextDe, g_matchResult5012TextEu, g_matchResult5012TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5012TextDe)), g_matchResult5012TextEu, g_matchResult5012TextEu, g_languageIndex);
         break;
     case 5013:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5013TextDe, char *), g_matchResult5013TextEu, g_matchResult5013TextEu, g_languageIndex);
-#else
-#line 304
-        text = RW_LOCALIZED_TEXT(g_matchResult5013TextDe, g_matchResult5013TextEu, g_matchResult5013TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5013TextDe)), g_matchResult5013TextEu, g_matchResult5013TextEu, g_languageIndex);
         break;
     case 5014:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5014TextDe, char *), g_matchResult5014TextEu, g_matchResult5014TextEu, g_languageIndex);
-#else
-#line 307
-        text = RW_LOCALIZED_TEXT(g_matchResult5014TextDe, g_matchResult5014TextEu, g_matchResult5014TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5014TextDe)), g_matchResult5014TextEu, g_matchResult5014TextEu, g_languageIndex);
         break;
     case 5015:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5015TextDe, char *), g_matchResult5015TextEu, g_matchResult5015TextEu, g_languageIndex);
-#else
-#line 310
-        text = RW_LOCALIZED_TEXT(g_matchResult5015TextDe, g_matchResult5015TextEu, g_matchResult5015TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5015TextDe)), g_matchResult5015TextEu, g_matchResult5015TextEu, g_languageIndex);
         break;
     case 5016:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5016TextDe, char *), g_matchResult5016TextEu, g_matchResult5016TextEu, g_languageIndex);
-#else
-#line 313
-        text = RW_LOCALIZED_TEXT(g_matchResult5016TextDe, g_matchResult5016TextEu, g_matchResult5016TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5016TextDe)), g_matchResult5016TextEu, g_matchResult5016TextEu, g_languageIndex);
         break;
     case 5017:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5017TextDe, char *), g_matchResult5017TextEu, g_matchResult5017TextEu, g_languageIndex);
-#else
-#line 316
-        text = RW_LOCALIZED_TEXT(g_matchResult5017TextDe, g_matchResult5017TextEu, g_matchResult5017TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5017TextDe)), g_matchResult5017TextEu, g_matchResult5017TextEu, g_languageIndex);
         break;
     case 5018:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5018TextDe, char *), g_matchResult5018TextEu, g_matchResult5018TextEu, g_languageIndex);
-#else
-#line 319
-        text = RW_LOCALIZED_TEXT(g_matchResult5018TextDe, g_matchResult5018TextEu, g_matchResult5018TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5018TextDe)), g_matchResult5018TextEu, g_matchResult5018TextEu, g_languageIndex);
         break;
     case 5019:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5019TextDe, char *), g_matchResult5019TextEu, g_matchResult5019TextEu, g_languageIndex);
-#else
-#line 322
-        text = RW_LOCALIZED_TEXT(g_matchResult5019TextDe, g_matchResult5019TextEu, g_matchResult5019TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5019TextDe)), g_matchResult5019TextEu, g_matchResult5019TextEu, g_languageIndex);
         break;
     case 5020:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5020TextDe, char *), g_matchResult5020TextEu, g_matchResult5020TextEu, g_languageIndex);
-#else
-#line 325
-        text = RW_LOCALIZED_TEXT(g_matchResult5020TextDe, g_matchResult5020TextEu, g_matchResult5020TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5020TextDe)), g_matchResult5020TextEu, g_matchResult5020TextEu, g_languageIndex);
         break;
     case 5021:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5021TextDe, char *), g_matchResult5021TextEu, g_matchResult5021TextEu, g_languageIndex);
-#else
-#line 328
-        text = RW_LOCALIZED_TEXT(g_matchResult5021TextDe, g_matchResult5021TextEu, g_matchResult5021TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5021TextDe)), g_matchResult5021TextEu, g_matchResult5021TextEu, g_languageIndex);
         break;
     case 5022:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5022TextDe, char *), g_matchResult5022TextEu, g_matchResult5022TextEu, g_languageIndex);
-#else
-#line 331
-        text = RW_LOCALIZED_TEXT(g_matchResult5022TextDe, g_matchResult5022TextEu, g_matchResult5022TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5022TextDe)), g_matchResult5022TextEu, g_matchResult5022TextEu, g_languageIndex);
         break;
     case 5023:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5023TextDe, char *), g_matchResult5023TextEu, g_matchResult5023TextEu, g_languageIndex);
-#else
-#line 334
-        text = RW_LOCALIZED_TEXT(g_matchResult5023TextDe, g_matchResult5023TextEu, g_matchResult5023TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5023TextDe)), g_matchResult5023TextEu, g_matchResult5023TextEu, g_languageIndex);
         break;
     case 5024:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5024TextDe, char *), g_matchResult5024TextEu, g_matchResult5024TextEu, g_languageIndex);
-#else
-#line 337
-        text = RW_LOCALIZED_TEXT(g_matchResult5024TextDe, g_matchResult5024TextEu, g_matchResult5024TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5024TextDe)), g_matchResult5024TextEu, g_matchResult5024TextEu, g_languageIndex);
         break;
     case 5025:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5025TextDe, char *), g_matchResult5025TextEu, g_matchResult5025TextEuX, g_languageIndex);
-#else
-#line 340
-        text = RW_LOCALIZED_TEXT(g_matchResult5025TextDe, g_matchResult5025TextEu, g_matchResult5025TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5025TextDe)), g_matchResult5025TextEu, g_matchResult5025TextEuX, g_languageIndex);
         break;
     case 5026:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5026TextDe, char *), g_matchResult5026TextEu, g_matchResult5026TextEuX, g_languageIndex);
-#else
-#line 343
-        text = RW_LOCALIZED_TEXT(g_matchResult5026TextDe, g_matchResult5026TextEu, g_matchResult5026TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5026TextDe)), g_matchResult5026TextEu, g_matchResult5026TextEuX, g_languageIndex);
         break;
     case 5027:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5027TextDe, char *), g_matchResult5027TextEu, g_matchResult5027TextEuX, g_languageIndex);
-#else
-#line 346
-        text = RW_LOCALIZED_TEXT(g_matchResult5027TextDe, g_matchResult5027TextEu, g_matchResult5027TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5027TextDe)), g_matchResult5027TextEu, g_matchResult5027TextEuX, g_languageIndex);
         break;
     case 5028:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5028TextDe, char *), g_matchResult5028TextEu, g_matchResult5028TextEu, g_languageIndex);
-#else
-#line 349
-        text = RW_LOCALIZED_TEXT(g_matchResult5028TextDe, g_matchResult5028TextEu, g_matchResult5028TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5028TextDe)), g_matchResult5028TextEu, g_matchResult5028TextEu, g_languageIndex);
         break;
     case 5029:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5029TextDe, char *), g_matchResult5029TextEu, g_matchResult5029TextEu, g_languageIndex);
-#else
-#line 352
-        text = RW_LOCALIZED_TEXT(g_matchResult5029TextDe, g_matchResult5029TextEu, g_matchResult5029TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5029TextDe)), g_matchResult5029TextEu, g_matchResult5029TextEu, g_languageIndex);
         break;
     case 5030:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5030TextDe, char *), g_matchResult5030TextEu, g_matchResult5030TextEu, g_languageIndex);
-#else
-#line 355
-        text = RW_LOCALIZED_TEXT(g_matchResult5030TextDe, g_matchResult5030TextEu, g_matchResult5030TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5030TextDe)), g_matchResult5030TextEu, g_matchResult5030TextEu, g_languageIndex);
         break;
     case 5031:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5031TextDe, char *), g_matchResult5031TextEu, g_matchResult5031TextEu, g_languageIndex);
-#else
-#line 358
-        text = RW_LOCALIZED_TEXT(g_matchResult5031TextDe, g_matchResult5031TextEu, g_matchResult5031TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5031TextDe)), g_matchResult5031TextEu, g_matchResult5031TextEu, g_languageIndex);
         break;
     case 5033:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5033TextDe, char *), g_matchResult5033TextEu, g_matchResult5033TextEu, g_languageIndex);
-#else
-#line 361
-        text = RW_LOCALIZED_TEXT(g_matchResult5033TextDe, g_matchResult5033TextEu, g_matchResult5033TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5033TextDe)), g_matchResult5033TextEu, g_matchResult5033TextEu, g_languageIndex);
         break;
     case 5034:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5034TextDe, char *), g_matchResult5034TextEu, g_matchResult5034TextEuX, g_languageIndex);
-#else
-#line 364
-        text = RW_LOCALIZED_TEXT(g_matchResult5034TextDe, g_matchResult5034TextEu, g_matchResult5034TextEuX, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5034TextDe)), g_matchResult5034TextEu, g_matchResult5034TextEuX, g_languageIndex);
         break;
     case 5037:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5037TextDe, char *), g_matchResult5037TextEu, g_matchResult5037TextEu, g_languageIndex);
-#else
-#line 367
-        text = RW_LOCALIZED_TEXT(g_matchResult5037TextDe, g_matchResult5037TextEu, g_matchResult5037TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5037TextDe)), g_matchResult5037TextEu, g_matchResult5037TextEu, g_languageIndex);
         break;
     case 5057:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5057TextDe, char *), g_matchResult5057TextEu, g_matchResult5057TextEu, g_languageIndex);
-#else
-#line 370
-        text = RW_LOCALIZED_TEXT(g_matchResult5057TextDe, g_matchResult5057TextEu, g_matchResult5057TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5057TextDe)), g_matchResult5057TextEu, g_matchResult5057TextEu, g_languageIndex);
         break;
     case 5052:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5052TextDe, char *), g_matchResult5052TextEu, g_matchResult5052TextEu, g_languageIndex);
-#else
-#line 373
-        text = RW_LOCALIZED_TEXT(g_matchResult5052TextDe, g_matchResult5052TextEu, g_matchResult5052TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5052TextDe)), g_matchResult5052TextEu, g_matchResult5052TextEu, g_languageIndex);
         break;
     case 5053:
-#if __SIZEOF_POINTER__ > 4
-        text = RW_LOCALIZED_TEXT(GUEST_GET(g_matchResult5053TextDe, char *), g_matchResult5053TextEu, g_matchResult5053TextEu, g_languageIndex);
-#else
-#line 376
-        text = RW_LOCALIZED_TEXT(g_matchResult5053TextDe, g_matchResult5053TextEu, g_matchResult5053TextEu, g_languageIndex);
-#endif
+        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5053TextDe)), g_matchResult5053TextEu, g_matchResult5053TextEu, g_languageIndex);
         break;
     default:
         break;

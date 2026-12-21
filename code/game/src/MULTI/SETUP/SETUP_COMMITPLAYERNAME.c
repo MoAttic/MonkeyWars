@@ -47,12 +47,7 @@ s32 Setup_DeleteNameCharacter(s32 unused, NameEditMenuContext *menuEntry) {
     s32 i;
     s32 count;
 
-#if __SIZEOF_POINTER__ > 4
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, GUEST_GET(menuEntry->profileOwner, void *));
-#else
-#line 47
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, menuEntry->profileOwner);
-#endif
+    i = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menuEntry->profileOwner)));
 #line 48
     count = g_multiplayerNameEntryStates[i].count;
     g_multiplayerNameEntryStates[i].cursor = 0;
@@ -74,12 +69,7 @@ s32 Setup_CommitPlayerName(s32 first, NameEditMenuContext *second, s32 third) {
     u8 character;
     PlayerNameProfileView *player;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(second->profileOwner, PlayerNameProfileView *);
-#else
-#line 68
-    player = second->profileOwner;
-#endif
+    player = ((PlayerNameProfileView *)(second->profileOwner));
 #line 69
     playerIndexResult = Player_GetPlayerIndex(g_playerViewRenderContext, player);
     sourceName = (playerIndexResult * sizeof(SavedPlayerName)) + g_multiplayerSavedPlayerNames;
@@ -106,15 +96,10 @@ Items_CopyDefaultLocalizedPlayerName
 #else
 Items_SetDefaultPlayerName
 #endif
-#if __SIZEOF_POINTER__ > 4
-(GUEST_GET(player->profile, void *));
-#else
-#line 94
-(player->profile);
-#endif
+(((void *)(player->profile)));
 #line 95
     }
-    Menu_TryCreateMenu(GUEST_PTR(first, void *), second, GUEST_PTR(third, void *));
+    Menu_TryCreateMenu(((void *)(first)), second, ((void *)(third)));
 #line 97
     return 1;
 }

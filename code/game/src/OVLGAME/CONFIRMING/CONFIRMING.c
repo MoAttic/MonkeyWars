@@ -22,102 +22,22 @@ unsigned int g_confirmationDialogCallbackAddressWordsEu[1] = {
 /* Selects a field's text according to its type and option byte. */
 #include "TYPES.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow2EnabledText;
-#else
-#line 24
-extern char *g_menuToggleRow2EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow2DisabledText;
-#else
-#line 25
-extern char *g_menuToggleRow2DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow3EnabledText;
-#else
-#line 26
-extern char *g_menuToggleRow3EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow3DisabledText;
-#else
-#line 27
-extern char *g_menuToggleRow3DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow4EnabledText;
-#else
-#line 28
-extern char *g_menuToggleRow4EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow4DisabledText;
-#else
-#line 29
-extern char *g_menuToggleRow4DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow5EnabledText;
-#else
-#line 30
-extern char *g_menuToggleRow5EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow5DisabledText;
-#else
-#line 31
-extern char *g_menuToggleRow5DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow6EnabledText;
-#else
-#line 32
-extern char *g_menuToggleRow6EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow6DisabledText;
-#else
-#line 33
-extern char *g_menuToggleRow6DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow7EnabledText;
-#else
-#line 34
-extern char *g_menuToggleRow7EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow7DisabledText;
-#else
-#line 35
-extern char *g_menuToggleRow7DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow8EnabledText;
-#else
-#line 36
-extern char *g_menuToggleRow8EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow8DisabledText;
-#else
-#line 37
-extern char *g_menuToggleRow8DisabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow9EnabledText;
-#else
-#line 38
-extern char *g_menuToggleRow9EnabledText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_menuToggleRow9DisabledText;
-#else
-#line 39
-extern char *g_menuToggleRow9DisabledText;
-#endif
+extern void *g_menuToggleRow2EnabledText;
+extern void *g_menuToggleRow2DisabledText;
+extern void *g_menuToggleRow3EnabledText;
+extern void *g_menuToggleRow3DisabledText;
+extern void *g_menuToggleRow4EnabledText;
+extern void *g_menuToggleRow4DisabledText;
+extern void *g_menuToggleRow5EnabledText;
+extern void *g_menuToggleRow5DisabledText;
+extern void *g_menuToggleRow6EnabledText;
+extern void *g_menuToggleRow6DisabledText;
+extern void *g_menuToggleRow7EnabledText;
+extern void *g_menuToggleRow7DisabledText;
+extern void *g_menuToggleRow8EnabledText;
+extern void *g_menuToggleRow8DisabledText;
+extern void *g_menuToggleRow9EnabledText;
+extern void *g_menuToggleRow9DisabledText;
 #include "MENU/OPTION_TEXT_TYPE.H"
 
 
@@ -129,153 +49,73 @@ s32 Confirming_SelectToggleRowText(ToggleRowTextView *row) {
     case 2:
     default:
         if (g_gameSettings.menuToggles[0] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow2EnabledText);
-#else
-#line 51
-            row->text = &g_menuToggleRow2EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow2EnabledText));
 #line 52
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow2DisabledText);
-#else
-#line 53
-            row->text = &g_menuToggleRow2DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow2DisabledText));
 #line 54
         }
         break;
     case 3:
         if (g_gameSettings.menuToggles[1] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow3EnabledText);
-#else
-#line 58
-            row->text = &g_menuToggleRow3EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow3EnabledText));
 #line 59
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow3DisabledText);
-#else
-#line 60
-            row->text = &g_menuToggleRow3DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow3DisabledText));
 #line 61
         }
         break;
     case 4:
         if (g_gameSettings.menuToggles[2] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow4EnabledText);
-#else
-#line 65
-            row->text = &g_menuToggleRow4EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow4EnabledText));
 #line 66
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow4DisabledText);
-#else
-#line 67
-            row->text = &g_menuToggleRow4DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow4DisabledText));
 #line 68
         }
         break;
     case 5:
         if (g_gameSettings.menuToggles[3] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow5EnabledText);
-#else
-#line 72
-            row->text = &g_menuToggleRow5EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow5EnabledText));
 #line 73
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow5DisabledText);
-#else
-#line 74
-            row->text = &g_menuToggleRow5DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow5DisabledText));
 #line 75
         }
         break;
     case 6:
         if (g_gameSettings.menuToggles[4] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow6EnabledText);
-#else
-#line 79
-            row->text = &g_menuToggleRow6EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow6EnabledText));
 #line 80
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow6DisabledText);
-#else
-#line 81
-            row->text = &g_menuToggleRow6DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow6DisabledText));
 #line 82
         }
         break;
     case 7:
         if (g_gameSettings.menuToggles[5] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow7EnabledText);
-#else
-#line 86
-            row->text = &g_menuToggleRow7EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow7EnabledText));
 #line 87
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow7DisabledText);
-#else
-#line 88
-            row->text = &g_menuToggleRow7DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow7DisabledText));
 #line 89
         }
         break;
     case 8:
         if (g_gameSettings.menuToggles[6] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow8EnabledText);
-#else
-#line 93
-            row->text = &g_menuToggleRow8EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow8EnabledText));
 #line 94
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow8DisabledText);
-#else
-#line 95
-            row->text = &g_menuToggleRow8DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow8DisabledText));
 #line 96
         }
         break;
     case 9:
         if (g_gameSettings.menuToggles[8] != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow9EnabledText);
-#else
-#line 100
-            row->text = &g_menuToggleRow9EnabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow9EnabledText));
 #line 101
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(row->text, &g_menuToggleRow9DisabledText);
-#else
-#line 102
-            row->text = &g_menuToggleRow9DisabledText;
-#endif
+            ((row->text) = (&g_menuToggleRow9DisabledText));
 #line 103
         }
         break;
@@ -322,12 +162,7 @@ void Confirming_SelectConfirmingController(MenuControllerSelectionView *menuOwne
         if (Control_IsAButtonPressed(profile) != 0) {
             settings->controllerSelected = 1;
             settings->controllerIndex = i;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(menuOwner->controllerProfile, profile);
-#else
-#line 145
-            menuOwner->controllerProfile = profile;
-#endif
+            ((menuOwner->controllerProfile) = (profile));
 #line 146
             break;
         }
@@ -349,12 +184,7 @@ void Confirming_SetMenuControllerPakEnabled(void *menuStorage, s32 enabled) {
     s32 val;
     PlayerProfileMenuContext *menu = menuStorage;
 
-#if __SIZEOF_POINTER__ > 4
-    val = GUEST_GET(menu->widget, PakMenuSlot *)->controllerPort;
-#else
-#line 166
-    val = menu->widget->controllerPort;
-#endif
+    val = ((PakMenuSlot *)(menu->widget))->controllerPort;
 #line 167
     if (enabled != 0) {
         Control_EnableControllerPak(val);

@@ -15,11 +15,7 @@ extern s32 Frontend_IsMenuImageTransitionComplete(s32 *record);
 extern void Frontend_SetMenuImageResource(s32 *, s32);
 extern void Frontend_SetMenuImageColor(s32 *, s32, s32, s32);
 extern void Frontend_AdvanceMenuImageTransition(s32*record);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_MENUIMAGE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_MENUIMAGE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

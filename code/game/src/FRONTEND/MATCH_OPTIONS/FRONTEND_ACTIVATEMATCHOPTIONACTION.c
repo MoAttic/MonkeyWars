@@ -14,12 +14,7 @@
 #include "FRONTEND/FRONTEND_ACTIVATEMATCHOPTIONACTION.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchOptionsScreen;
-#else
-#line 17
-extern struct MatchOptionsScreen *g_matchOptionsScreen;
-#endif
+extern void *g_matchOptionsScreen;
 extern s32 SmpButton_GetListSelection(void *);
 extern s32 ENG_GetNumericWidgetValue(void *);
 extern s32 Frontend_GetMenuImageState(void *);
@@ -100,42 +95,17 @@ void Frontend_StoreMatchOptionWidgets(void) {
     Shared_Game *options;
     s32 value;
 
-#if __SIZEOF_POINTER__ > 4
-    value = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *));
-#else
-#line 97
-    value = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget28);
-#endif
+    value = ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget28)));
 #line 98
     options = &g_gameSettings;
     options->laps = value;
-#if __SIZEOF_POINTER__ > 4
-    options->players = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *));
-#else
-#line 100
-    options->players = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget24);
-#endif
+    options->players = ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget24)));
 #line 101
-#if __SIZEOF_POINTER__ > 4
-    options->trialOther = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *));
-#else
-#line 101
-    options->trialOther = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget2C);
-#endif
+    options->trialOther = ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget2C)));
 #line 102
-#if __SIZEOF_POINTER__ > 4
-    options->trialScore = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *));
-#else
-#line 102
-    options->trialScore = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget30);
-#endif
+    options->trialScore = ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget30)));
 #line 103
-#if __SIZEOF_POINTER__ > 4
-    options->multiplayerRuleBytes[0] = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->selectWidget, void *));
-#else
-#line 103
-    options->multiplayerRuleBytes[0] = SmpButton_GetListSelection(g_matchOptionsScreen->selectWidget);
-#endif
+    options->multiplayerRuleBytes[0] = SmpButton_GetListSelection(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->selectWidget)));
 #line 104
 }
 
@@ -145,72 +115,27 @@ void Frontend_LoadMatchOptionWidgets(void) {
     s32 cap;
 
     opts = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *), opts->players);
-#else
-#line 112
-    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget24, opts->players);
-#endif
+    ENG_SetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget24)), opts->players);
 #line 113
-#if __SIZEOF_POINTER__ > 4
-    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *), opts->laps);
-#else
-#line 113
-    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget28, opts->laps);
-#endif
+    ENG_SetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget28)), opts->laps);
 #line 114
-#if __SIZEOF_POINTER__ > 4
-    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *), opts->trialOther);
-#else
-#line 114
-    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget2C, opts->trialOther);
-#endif
+    ENG_SetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget2C)), opts->trialOther);
 #line 115
-#if __SIZEOF_POINTER__ > 4
-    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *), opts->trialScore);
-#else
-#line 115
-    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget30, opts->trialScore);
-#endif
+    ENG_SetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget30)), opts->trialScore);
 #line 116
     count = Join_CountUsedSlots();
-#if __SIZEOF_POINTER__ > 4
-    cap = GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countCap;
-#else
-#line 117
-    cap = g_matchOptionsScreen->countCap;
-#endif
+    cap = ((struct MatchOptionsScreen *)(g_matchOptionsScreen))->countCap;
     if (cap < count) {
         count = cap;
     }
     if (count == 0) {
-#if __SIZEOF_POINTER__ > 4
-        count = GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countDefault;
-#else
-#line 122
-        count = g_matchOptionsScreen->countDefault;
-#endif
+        count = ((struct MatchOptionsScreen *)(g_matchOptionsScreen))->countDefault;
     }
-#if __SIZEOF_POINTER__ > 4
-    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *), count);
-#else
-#line 124
-    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget34, count);
-#endif
+    ENG_SetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget34)), count);
 #line 125
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->selectWidget, void *), opts->multiplayerRuleBytes[0]);
-#else
-#line 125
-    SmpButton_SelectListEntry(g_matchOptionsScreen->selectWidget, opts->multiplayerRuleBytes[0]);
-#endif
+    SmpButton_SelectListEntry(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->selectWidget)), opts->multiplayerRuleBytes[0]);
 #line 126
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->cursorWidget, void *), Join_GetJoinRequestRank());
-#else
-#line 126
-    SmpButton_SelectListEntry(g_matchOptionsScreen->cursorWidget, Join_GetJoinRequestRank());
-#endif
+    SmpButton_SelectListEntry(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->cursorWidget)), Join_GetJoinRequestRank());
 #line 127
 }
 
@@ -218,19 +143,9 @@ void Frontend_SyncMatchJoinSlots(s32 force) {
     s32 selection;
     s32 count;
 
-#if __SIZEOF_POINTER__ > 4
-    selection = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->cursorWidget, void *));
-#else
-#line 133
-    selection = SmpButton_GetListSelection(g_matchOptionsScreen->cursorWidget);
-#endif
+    selection = SmpButton_GetListSelection(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->cursorWidget)));
 #line 134
-#if __SIZEOF_POINTER__ > 4
-    count = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *));
-#else
-#line 134
-    count = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget34);
-#endif
+    count = ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget34)));
 #line 135
     if (count <= 0) {
         Join_ResetJoinRequestEntries();
@@ -243,18 +158,8 @@ void Frontend_SyncMatchJoinSlots(s32 force) {
 }
 
 s32 Frontend_DestroyMatchOptions(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *));
-#else
-#line 146
-    Cache_FreeMemory(g_matchOptionsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_matchOptionsScreen, 0);
-#else
-#line 147
-    g_matchOptionsScreen = 0;
-#endif
+    Cache_FreeMemory(((struct MatchOptionsScreen *)(g_matchOptionsScreen)));
+    ((g_matchOptionsScreen) = (0));
     return 0;
 }
 
@@ -280,12 +185,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #else
         case 867:
 #endif
-#if __SIZEOF_POINTER__ > 4
-            widget = GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *);
-#else
-#line 173
-            widget = g_matchOptionsScreen->widget24;
-#endif
+            widget = ((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget24));
 #line 174
             value = 0;
             ENG_SetNumericWidgetValue(widget, value);
@@ -297,12 +197,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #else
         case 865:
 #endif
-#if __SIZEOF_POINTER__ > 4
-            widget = GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *);
-#else
-#line 184
-            widget = g_matchOptionsScreen->widget28;
-#endif
+            widget = ((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget28));
 #line 185
             value = 0;
             ENG_SetNumericWidgetValue(widget, value);
@@ -314,12 +209,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #else
         case 863:
 #endif
-#if __SIZEOF_POINTER__ > 4
-            widget = GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *);
-#else
-#line 195
-            widget = g_matchOptionsScreen->widget2C;
-#endif
+            widget = ((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget2C));
 #line 196
             value = 0;
             ENG_SetNumericWidgetValue(widget, value);
@@ -331,12 +221,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #else
         case 869:
 #endif
-#if __SIZEOF_POINTER__ > 4
-            widget = GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *);
-#else
-#line 206
-            widget = g_matchOptionsScreen->widget30;
-#endif
+            widget = ((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget30));
 #line 207
             value = 0;
             ENG_SetNumericWidgetValue(widget, value);
@@ -348,19 +233,9 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #else
         case 876:
 #endif
-#if __SIZEOF_POINTER__ > 4
-            widget = GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *);
-#else
-#line 217
-            widget = g_matchOptionsScreen->widget34;
-#endif
+            widget = ((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget34));
 #line 218
-#if __SIZEOF_POINTER__ > 4
-            value = GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countDefault;
-#else
-#line 218
-            value = g_matchOptionsScreen->countDefault;
-#endif
+            value = ((struct MatchOptionsScreen *)(g_matchOptionsScreen))->countDefault;
             ENG_SetNumericWidgetValue(widget, value);
             break;
         }
@@ -370,12 +245,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 
 s32 Frontend_ActivateMatchOptionAction(void) {
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (Frontend_GetMenuImageState(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)) == 1) {
-#else
-#line 228
-    if (Frontend_GetMenuImageState(g_matchOptionsScreen) == 1) {
-#endif
+    if (Frontend_GetMenuImageState(((struct MatchOptionsScreen *)(g_matchOptionsScreen))) == 1) {
         return 0;
     }
     switch (Menu_GetFocusedElementId()) {
@@ -397,12 +267,7 @@ s32 Frontend_ActivateMatchOptionAction(void) {
 #elif defined(VERSION_EU_X)
     case 877:
 #endif
-#if __SIZEOF_POINTER__ > 4
-        if (ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *)) > 0) {
-#else
-#line 250
-        if (ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget34) > 0) {
-#endif
+        if (ENG_GetNumericWidgetValue(((void *)(((struct MatchOptionsScreen *)(g_matchOptionsScreen))->widget34))) > 0) {
 #line 251
             Frontend_StoreMatchOptionWidgets();
             Frontend_SyncMatchJoinSlots(0);
@@ -431,12 +296,7 @@ s32 Frontend_ActivateMatchOptionAction(void) {
 
 s32 Frontend_ExitMatchOptions(void) {
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (Frontend_GetMenuImageState(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)) == 1) {
-#else
-#line 277
-    if (Frontend_GetMenuImageState(g_matchOptionsScreen) == 1) {
-#endif
+    if (Frontend_GetMenuImageState(((struct MatchOptionsScreen *)(g_matchOptionsScreen))) == 1) {
         return 0;
     }
     Frontend_StoreMatchOptionWidgets();
@@ -466,34 +326,19 @@ s32 Frontend_DispatchMatchOptionsEvent(void *object, s32 event, s32 eventData, s
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_matchOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 307
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 308
         do {
             if (row->event == event) {
                 actor = object;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(object, event, eventData, eventValue, eventContext);
-#else
-#line 313
-                    return row->handler(object, event, eventData, eventValue, eventContext);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(object, event, eventData, eventValue, eventContext);
 #line 314
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 317
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 318
     }
     return 0;

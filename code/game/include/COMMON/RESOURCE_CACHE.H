@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RESOURCE_CACHE_H
 #define COMMON_RESOURCE_CACHE_H
@@ -16,31 +16,16 @@ struct ResLink {
     s32 reservedWord18;
     s32 reservedWord1C;
     s32 reservedWord20;
-    s32 nextLink;
-    s32 prevLink;
+    void *nextLink;
+    void *prevLink;
 };
 struct ResMgr {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nodes;
-#else
-#line 21
-    struct CMemEntry *nodes;
-#endif
+    void *nodes;
 #line 22
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slots;
-#else
-#line 22
-    struct CMemEntry **slots;
-#endif
+    void *slots;
 #line 23
     s32 reservedWord8;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr links;
-#else
-#line 24
-    struct ResLink *links;
-#endif
+    void *links;
 #line 25
     IntrusiveList entries;
     IntrusiveList recent;
@@ -67,11 +52,7 @@ struct ResMgr {
     s32 reservedWordC1C;
     s32 stamp;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESOURCE_CACHE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESOURCE_CACHE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

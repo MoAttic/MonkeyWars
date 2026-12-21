@@ -10,11 +10,7 @@ typedef struct PeripheralPortStatusByteView {
     unsigned char padding_0[1];
     u8 statusByte;
 } PeripheralPortStatusByteView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PERIPHERAL_BYTE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PERIPHERAL_BYTE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

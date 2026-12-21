@@ -22,34 +22,23 @@ int Frontend_GetImagePixelByteCount(int *value) {
 }
 
 /* Returns the word at offset 0x18 of a record. */
-s32 Frontend_GetOwnedImagePixels(s32 *record) {
-#if __SIZEOF_POINTER__ > 4
-    return ((s32)GUEST_GET_WORD(((OwnedImage *)record)->pixels));
-#else
-#line 26
-    return (s32)((OwnedImage *)record)->pixels;
-#endif
+void *Frontend_GetOwnedImagePixels(s32 *record) {
+    return ((OwnedImage *)record)->pixels;
 #line 27
 }
 
 /* Returns the word at offset 0x14 of a record. */
-s32 Frontend_GetOwnedImagePalette(s32 *record) {
-#if __SIZEOF_POINTER__ > 4
-    return ((s32)GUEST_GET_WORD(((OwnedImage *)record)->palette));
-#else
-#line 31
-    return (s32)((OwnedImage *)record)->palette;
-#endif
+void *Frontend_GetOwnedImagePalette(s32 *record) {
+    return ((OwnedImage *)record)->palette;
 #line 32
 }
 
 int Frontend_HasOwnedImagePalette(void *object) {
-    AnimationResourceHandleView *record = object;
-    return record->resourceHandle > 0;
+    return ((OwnedImage *)object)->paletteCount > 0;
 }
 
 s32 Frontend_HasImageFormatMaskComponent(u8 *record) {
-    return g_frontendImageRecordFlags[*record][0] != 0;
+    return g_pixelFormatDescriptors[*record].mask[3] != 0;
 }
 
 /* Returns bit 1 of the flag byte at offset 1 of a record; Frontend_OwnsImagePixels returns bit 0. */
@@ -62,20 +51,20 @@ u8 Frontend_OwnsImagePixels(u8 *record) {
     return record[1] & 1;
 }
 
-void Frontend_ConfigureOwnedImage(struct Config *out, unsigned char type, short x, short y,
-                  short a, short b, int enable1, int d, int e, int enable2,
-                  int f, int g, short last) {
-    out->type = type;
-    out->x = x;
-    out->y = y;
+void Frontend_ConfigureOwnedImage(OwnedImage *out, unsigned char type, short x, short y,
+                  short a, short b, int enable1, int d, void *e, int enable2,
+                  int f, void *g, short last) {
+    out->stream = type;
+    out->width = x;
+    out->height = y;
     out->flags = 0;
-    out->last = last;
-    out->a = a;
-    out->b = b;
-    out->g = e;
-    out->d = d;
-    out->f = g;
-    out->e = f;
+    out->paletteEntries = last;
+    out->stride = a;
+    out->rowCount = b;
+    out->pixels = e;
+    __builtin_memcpy(out->padC, &d, sizeof(d));
+    out->palette = g;
+    out->paletteCount = f;
     if (enable1) {
         out->flags = 1;
     }

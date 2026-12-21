@@ -10,13 +10,7 @@
 #include "FRONTEND/RESULTS_FILLPROFILEWEAPONROWS.H"
 #include "FRONTEND/CTRIALCATALOGUE_SHOWTRIALOPTIONCHILDREN.H"
 #include "FRONTEND/RESULTS.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_trialCatalogueScreen;
-#else
-#line 12
-extern GUEST_PTR_FIELD(void *) g_trialCatalogueScreen;
-#define g_trialCatalogueScreen STORAGE_VIEW(g_trialCatalogueScreen, ResultsOptionsScreen *)
-#endif
+extern void *g_trialCatalogueScreen;
 
 /* Formats the name of entry g_trialCatalogueScreen's word at 0xA44 into a local 0x40-byte buffer through
    Scene_CopyLevelName from g_world_AchieveUpdateresultsscreen, passes the length XPlus_UppercaseString measures to XPlus_CopyString_ResultsFillprofileweaponrows for the
@@ -37,8 +31,8 @@ extern void XPlus_CopyString(void *, void *);
    matches, or zero when none does. */
 
 
-extern unsigned char g_trialCatalogueStages[];
-#define g_trialCatalogueStages STORAGE_VIEW(g_trialCatalogueStages, struct ProfileWeaponRowEntry [])
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+extern struct ResultsOptionEntry g_trialCatalogueStages[];
 
 /* Returns one when the two arguments are equal or when any of the sixty-four 12-byte pairs of g_arenaCompatibilityTable holds exactly that ordered pair, zero otherwise.
    Adapted from Key_GetCharacterPreviewModel with the single-key slot scan changed to an ordered-pair lookup over 64 twelve-byte entries. */
@@ -111,25 +105,10 @@ extern void Results_SetTrialWeaponRow(u32 slot, s32 item, s32 amount);
 void Results_RefreshTrialSelectionLabel(void) {
     char buffer[64];
 
-#if __SIZEOF_POINTER__ > 4
-    Scene_CopyLevelName(&g_world, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection, buffer, 63);
-#else
-#line 105
-    Scene_CopyLevelName(&g_world, g_trialCatalogueScreen->selection, buffer, 63);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyString(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->text, XPlus_UppercaseString(buffer));
-#else
-#line 106
-    XPlus_CopyString(g_trialCatalogueScreen->text, XPlus_UppercaseString(buffer));
-#endif
+    Scene_CopyLevelName(&g_world, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, buffer, 63);
+    XPlus_CopyString(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->text, XPlus_UppercaseString(buffer));
 #line 107
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owner, struct WidgetLabelTextView *)->text, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->text);
-#else
-#line 107
-    g_trialCatalogueScreen->owner->text = g_trialCatalogueScreen->text;
-#endif
+    ((((struct WidgetLabelTextView *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owner))->text) = (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->text));
 #line 108
 }
 
@@ -137,7 +116,7 @@ s32 Results_FindTrialValueIndex(s32 id) {
     s32 i;
 
     for (i = 0; i < 36; i++) {
-        if (g_trialCatalogueStages[i].value == id) {
+        if (g_trialCatalogueStages[i].id == id) {
             return i;
         }
     }
@@ -159,40 +138,15 @@ s32 Results_IsUnlockLinked(s32 a, s32 b) {
 }
 
 void Results_ShowTrialPreviewBanner(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET((GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->banner), MenuWidget *)->alpha = 0xFF;
-#else
-#line 136
-    (g_trialCatalogueScreen->banner)->alpha = 0xFF;
-#endif
+    ((MenuWidget *)((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->banner)))->alpha = 0xFF;
 #line 137
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET((GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->bannerShadow), MenuWidget *)->alpha = 0xFF;
-#else
-#line 137
-    (g_trialCatalogueScreen->bannerShadow)->alpha = 0xFF;
-#endif
+    ((MenuWidget *)((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->bannerShadow)))->alpha = 0xFF;
 #line 138
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->bannerShadow, struct ResourceSmpFlickerCreateFlickerWidget *), 1);
-#else
-#line 138
-    Widget_SetWidgetFlag08(g_trialCatalogueScreen->bannerShadow, 1);
-#endif
+    Widget_SetWidgetFlag08(((struct ResourceSmpFlickerCreateFlickerWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->bannerShadow)), 1);
 #line 139
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->banner, struct ResourceSmpFlickerCreateFlickerWidget *), 1);
-#else
-#line 139
-    Widget_SetWidgetFlag08(g_trialCatalogueScreen->banner, 1);
-#endif
+    Widget_SetWidgetFlag08(((struct ResourceSmpFlickerCreateFlickerWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->banner)), 1);
 #line 140
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinking = 0;
-#else
-#line 140
-    g_trialCatalogueScreen->blinking = 0;
-#endif
+    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->blinking = 0;
 }
 
 void Results_FillTwoPlayerWeaponRows(void) {
@@ -230,12 +184,7 @@ void Results_FillProfileWeaponRows(void) {
     s32 i;
 
     CTrialCatalogue_ShowTrialOptionChildren();
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player;
-#else
-#line 178
-    player = g_trialCatalogueScreen->player;
-#endif
+    player = ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player;
     model = Scene_FindActorDefinition(&g_world, 11, g_gameSettings.playerSettings[player].character);
     row = 0;
     for (i = 0; i < 8; i++) {
@@ -257,12 +206,7 @@ void Results_FillSelectedPlayerWeaponRows(void) {
 
     CTrialCatalogue_ShowTrialOptionChildren();
     count = 0;
-#if __SIZEOF_POINTER__ > 4
-    base = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player * 150;
-#else
-#line 200
-    base = g_trialCatalogueScreen->player * 150;
-#endif
+    base = ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player * 150;
     for (weapon = 0; weapon < 22; weapon++) {
         if (((ProfileWeaponOwnedView *)(weapon + base + (u8 *)&g_gameSettings))->owned == 1) {
             if (weapon != 0) {

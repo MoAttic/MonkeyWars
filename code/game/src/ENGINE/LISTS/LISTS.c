@@ -9,57 +9,27 @@
 
 /* Initializes an empty linked-list header by clearing its two links and count. */
 void Lists_ClearHeader(ListHeader *list) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(list->head, 0);
-#else
-#line 12
-    list->head = 0;
-#endif
+    ((list->head) = (void *)(0));
 #line 13
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(list->tail, 0);
-#else
-#line 13
-    list->tail = 0;
-#endif
+    ((list->tail) = (void *)(0));
 #line 14
     list->count = 0;
 }
 /** Push a node onto the front of a doubly-linked list. */
 void Lists_PrependNode(void *listHeader, void *node) {
     if ((((struct ListHeader *) ((s8 *) listHeader))->count) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->head), node);
-#else
-#line 19
-        (((struct ListHeader *) ((s8 *) listHeader))->head) = node;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (node));
 #line 20
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->tail), node);
-#else
-#line 20
-        (((struct ListHeader *) ((s8 *) listHeader))->tail) = node;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (node));
 #line 21
         (((struct AnimationEventMaskView *) ((s8 *) node))->value) = 0;
         (((struct ResourceKeyView *) ((s8 *) node))->key) = 0;
     } else {
         (((struct Field_void_4 *) ((s8 *) node))->value) = (((struct ListHeader *) ((s8 *) listHeader))->head);
         (((struct AnimationEventMaskView *) ((s8 *) node))->value) = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListPreviousLinkView *) (GUEST_GET(((struct ListHeader *) ((s8 *) listHeader))->head, s8 *)))->previous), node);
-#else
-#line 26
-        (((struct ListPreviousLinkView *) ((s8 *) ((struct ListHeader *) ((s8 *) listHeader))->head))->previous) = node;
-#endif
+        (((((struct ListPreviousLinkView *) (((s8 *)(((struct ListHeader *) ((s8 *) listHeader))->head))))->previous)) = (node));
 #line 27
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->head), node);
-#else
-#line 27
-        (((struct ListHeader *) ((s8 *) listHeader))->head) = node;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (node));
 #line 28
     }
     (((struct ListHeader *) ((s8 *) listHeader))->count) = (((struct ListHeader *) ((s8 *) listHeader))->count) + 1;
@@ -68,38 +38,18 @@ void Lists_PrependNode(void *listHeader, void *node) {
 s32 Lists_Append(void *listHeader, void *newNode) {
     s32 count;
     if ((((struct ListHeader *) ((s8 *) listHeader))->count) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->head), newNode);
-#else
-#line 35
-        (((struct ListHeader *) ((s8 *) listHeader))->head) = newNode;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (newNode));
 #line 36
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->tail), newNode);
-#else
-#line 36
-        (((struct ListHeader *) ((s8 *) listHeader))->tail) = newNode;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (newNode));
 #line 37
         (((struct AnimationEventMaskView *) ((s8 *) newNode))->value) = 0;
         (((struct ResourceKeyView *) ((s8 *) newNode))->key) = 0;
     } else {
         (((struct ListPreviousLinkView *) ((s8 *) newNode))->previous) = (((struct ListHeader *) ((s8 *) listHeader))->tail);
         (((struct ResourceKeyView *) ((s8 *) newNode))->key) = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct Field_void_4 *) (GUEST_GET(((struct ListHeader *) ((s8 *) listHeader))->tail, s8 *)))->value), newNode);
-#else
-#line 42
-        (((struct Field_void_4 *) ((s8 *) ((struct ListHeader *) ((s8 *) listHeader))->tail))->value) = newNode;
-#endif
+        (((((struct Field_void_4 *) (((s8 *)(((struct ListHeader *) ((s8 *) listHeader))->tail))))->value)) = (newNode));
 #line 43
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((((struct ListHeader *) ((s8 *) listHeader))->tail), newNode);
-#else
-#line 43
-        (((struct ListHeader *) ((s8 *) listHeader))->tail) = newNode;
-#endif
+        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (newNode));
 #line 44
     }
     count = (((struct ListHeader *) ((s8 *) listHeader))->count) + 1;
@@ -107,51 +57,21 @@ s32 Lists_Append(void *listHeader, void *newNode) {
     return count;
 }
 int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(listLink->prev)!= 0) {
-#else
-#line 50
-    if (listLink->prev != 0) {
-#endif
+    if (((uintptr_t)(listLink->prev))!= 0) {
 #line 51
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(listLink->prev, ListLink *)->next = listLink->next;
-#else
-#line 51
-        listLink->prev->next = listLink->next;
-#endif
+        ((ListLink *)(listLink->prev))->next = listLink->next;
 #line 52
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(listLink->next)!= 0) {
-#else
-#line 53
-    if (listLink->next != 0) {
-#endif
+    if (((uintptr_t)(listLink->next))!= 0) {
 #line 54
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(listLink->next, ListLink *)->prev = listLink->prev;
-#else
-#line 54
-        listLink->next->prev = listLink->prev;
-#endif
+        ((ListLink *)(listLink->next))->prev = listLink->prev;
 #line 55
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(listHeader->head, ListLink *)== listLink) {
-#else
-#line 56
-    if (listHeader->head == listLink) {
-#endif
+    if (((ListLink *)(listHeader->head))== listLink) {
 #line 57
         listHeader->head = listLink->prev;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(listHeader->tail, ListLink *)== listLink) {
-#else
-#line 59
-    if (listHeader->tail == listLink) {
-#endif
+    if (((ListLink *)(listHeader->tail))== listLink) {
 #line 60
         listHeader->tail = listLink->next;
     }
@@ -160,19 +80,9 @@ int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink) {
 }
 /* Reset a pool list header. */
 static inline void clear_list(ListHeader *list) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(list->head, 0);
-#else
-#line 67
-    list->head = 0;
-#endif
+    ((list->head) = (void *)(0));
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(list->tail, 0);
-#else
-#line 68
-    list->tail = 0;
-#endif
+    ((list->tail) = (void *)(0));
 #line 69
     list->count = 0;
 }
@@ -180,56 +90,21 @@ static inline void clear_list(ListHeader *list) {
 static inline s32 append(ListHeader *list, ListLink *node) {
     s32 count;
     if (list->count == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(list->head, node);
-#else
-#line 75
-        list->head = node;
-#endif
+        ((list->head) = (node));
 #line 76
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(list->tail, node);
-#else
-#line 76
-        list->tail = node;
-#endif
+        ((list->tail) = (node));
 #line 77
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->next, 0);
-#else
-#line 77
-        node->next = 0;
-#endif
+        ((node->next) = (void *)(0));
 #line 78
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->prev, 0);
-#else
-#line 78
-        node->prev = 0;
-#endif
+        ((node->prev) = (void *)(0));
 #line 79
     } else {
         node->next = list->tail;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->prev, 0);
-#else
-#line 81
-        node->prev = 0;
-#endif
+        ((node->prev) = (void *)(0));
 #line 82
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET((GUEST_GET(list->tail, ListLink *))->prev, node);
-#else
-#line 82
-        ((ListLink *)list->tail)->prev = node;
-#endif
+        (((((ListLink *)(list->tail)))->prev) = (node));
 #line 83
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(list->tail, node);
-#else
-#line 83
-        list->tail = node;
-#endif
+        ((list->tail) = (node));
 #line 84
     }
     count = list->count + 1;
@@ -250,128 +125,48 @@ ListLink *Lists_MoveHeadToInactiveList(Lists18 *lists) {
     ListLink *node;
     ListLink *tail;
     ListLinkHeader *inactive;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(lists->active.head, ListLink *);
-#else
-#line 103
-    node = lists->active.head;
-#endif
+    node = ((ListLink *)(lists->active.head));
 #line 104
     if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->prev)!= 0) {
-#else
-#line 105
-        if (node->prev != 0) {
-#endif
+        if (((uintptr_t)(node->prev))!= 0) {
 #line 106
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(node->prev, ListLink *)->next = node->next;
-#else
-#line 106
-            node->prev->next = node->next;
-#endif
+            ((ListLink *)(node->prev))->next = node->next;
 #line 107
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 108
-        if (node->next != 0) {
-#endif
+        if (((uintptr_t)(node->next))!= 0) {
 #line 109
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(node->next, ListLink *)->prev = node->prev;
-#else
-#line 109
-            node->next->prev = node->prev;
-#endif
+            ((ListLink *)(node->next))->prev = node->prev;
 #line 110
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(lists->active.head, ListLink *)== node) {
-#else
-#line 111
-        if (lists->active.head == node) {
-#endif
+        if (((ListLink *)(lists->active.head))== node) {
 #line 112
             lists->active.head = node->prev;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(lists->active.tail, ListLink *)== node) {
-#else
-#line 114
-        if (lists->active.tail == node) {
-#endif
+        if (((ListLink *)(lists->active.tail))== node) {
 #line 115
             lists->active.tail = node->next;
         }
         lists->active.count -= 1;
         inactive = &lists->inactive;
         if (inactive->count == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(inactive->head, node);
-#else
-#line 120
-            inactive->head = node;
-#endif
+            ((inactive->head) = (node));
 #line 121
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(inactive->tail, node);
-#else
-#line 121
-            inactive->tail = node;
-#endif
+            ((inactive->tail) = (node));
 #line 122
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(node->next, 0);
-#else
-#line 122
-            node->next = 0;
-#endif
+            ((node->next) = (void *)(0));
 #line 123
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(node->prev, 0);
-#else
-#line 123
-            node->prev = 0;
-#endif
+            ((node->prev) = (void *)(0));
 #line 124
         } else {
-#if __SIZEOF_POINTER__ > 4
-            tail = GUEST_GET(inactive->tail, ListLink *);
-#else
-#line 125
-            tail = inactive->tail;
-#endif
+            tail = ((ListLink *)(inactive->tail));
 #line 126
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(node->prev, 0);
-#else
-#line 126
-            node->prev = 0;
-#endif
+            ((node->prev) = (void *)(0));
 #line 127
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(node->next, tail);
-#else
-#line 127
-            node->next = tail;
-#endif
+            ((node->next) = (tail));
 #line 128
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(inactive->tail, ListLink *)->prev, node);
-#else
-#line 128
-            inactive->tail->prev = node;
-#endif
+            ((((ListLink *)(inactive->tail))->prev) = (node));
 #line 129
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(inactive->tail, node);
-#else
-#line 129
-            inactive->tail = node;
-#endif
+            ((inactive->tail) = (node));
 #line 130
         }
         inactive->count += 1;
@@ -382,119 +177,44 @@ void Lists_MoveNodeToActiveList(Lists18 *lists, ListLink *node) {
     ListLinkHeader *inactive;
     ListLink *tail;
     inactive = &lists->inactive;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->prev)!= 0) {
-#else
-#line 139
-    if (node->prev != 0) {
-#endif
+    if (((uintptr_t)(node->prev))!= 0) {
 #line 140
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->prev, ListLink *)->next = node->next;
-#else
-#line 140
-        node->prev->next = node->next;
-#endif
+        ((ListLink *)(node->prev))->next = node->next;
 #line 141
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 142
-    if (node->next != 0) {
-#endif
+    if (((uintptr_t)(node->next))!= 0) {
 #line 143
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->next, ListLink *)->prev = node->prev;
-#else
-#line 143
-        node->next->prev = node->prev;
-#endif
+        ((ListLink *)(node->next))->prev = node->prev;
 #line 144
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(inactive->head, ListLink *)== node) {
-#else
-#line 145
-    if (inactive->head == node) {
-#endif
+    if (((ListLink *)(inactive->head))== node) {
 #line 146
         inactive->head = node->prev;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(inactive->tail, ListLink *)== node) {
-#else
-#line 148
-    if (inactive->tail == node) {
-#endif
+    if (((ListLink *)(inactive->tail))== node) {
 #line 149
         inactive->tail = node->next;
     }
     inactive->count -= 1;
     if (lists->active.count == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(lists->active.head, node);
-#else
-#line 153
-        lists->active.head = node;
-#endif
+        ((lists->active.head) = (node));
 #line 154
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(lists->active.tail, node);
-#else
-#line 154
-        lists->active.tail = node;
-#endif
+        ((lists->active.tail) = (node));
 #line 155
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->next, 0);
-#else
-#line 155
-        node->next = 0;
-#endif
+        ((node->next) = (void *)(0));
 #line 156
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->prev, 0);
-#else
-#line 156
-        node->prev = 0;
-#endif
+        ((node->prev) = (void *)(0));
 #line 157
     } else {
-#if __SIZEOF_POINTER__ > 4
-        tail = GUEST_GET(lists->active.tail, ListLink *);
-#else
-#line 158
-        tail = lists->active.tail;
-#endif
+        tail = ((ListLink *)(lists->active.tail));
 #line 159
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(node->prev, 0);
-#else
-#line 159
-        node->prev = 0;
-#endif
+        ((node->prev) = (void *)(0));
 #line 160
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->next, tail);
-#else
-#line 160
-        node->next = tail;
-#endif
+        ((node->next) = (tail));
 #line 161
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(lists->active.tail, ListLink *)->prev, node);
-#else
-#line 161
-        lists->active.tail->prev = node;
-#endif
+        ((((ListLink *)(lists->active.tail))->prev) = (node));
 #line 162
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(lists->active.tail, node);
-#else
-#line 162
-        lists->active.tail = node;
-#endif
+        ((lists->active.tail) = (node));
 #line 163
     }
     lists->active.count += 1;

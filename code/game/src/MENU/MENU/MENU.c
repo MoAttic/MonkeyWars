@@ -12,23 +12,13 @@
 s32 Menu_HandleEuxExtraOptionsChoice(void) {
     s32 message;
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->open == 0) {
-#else
-#line 15
-    if (g_extraOptionsScreen->open == 0) {
-#endif
+    if (((struct NumberPadScreen *)(g_extraOptionsScreen))->open == 0) {
         Menu_ShowExtraOptionsPanel();
     } else {
         message = Menu_GetFocusedElementId();
         switch (message) {
         case 954:
-#if __SIZEOF_POINTER__ > 4
-            SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *), 2);
-#else
-#line 21
-            SmpSlider_SetTransitionMode(g_extraOptionsScreen->dialog, 2);
-#endif
+            SmpSlider_SetTransitionMode(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->title)), 2);
             Menu_ApplyExtraOptionFlags();
             break;
         case 946:
@@ -62,41 +52,19 @@ extern s16 Menu_GetFocusedElementId(void);
 extern void MarkMenuEventHandled(void);
 
 s32 Menu_HandleGermanExtraOptionsChoice(void) {
-#if __SIZEOF_POINTER__ > 4
     extern s32 SmpSlider_GetTransitionMode(void *);
     extern void SmpSlider_SetTransitionMode(void *, s32);
-    extern N64cGuestPtr g_extraOptionsScreen;
-#else
-    extern s32 SmpSlider_GetTransitionMode(s32);
-    extern void SmpSlider_SetTransitionMode(s32, s32);
-#line 57
-    extern struct RecordFrontendSetPreviewModel *g_extraOptionsScreen;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct StateMenuConfirmGermanExtraOptions *)->first, void *)) != 3) {
-#else
-#line 58
-    if (SmpSlider_GetTransitionMode(g_extraOptionsScreen->count) != 3) {
-#endif
+    extern void *g_extraOptionsScreen;
+    if (SmpSlider_GetTransitionMode(((void *)(((struct StateMenuConfirmGermanExtraOptions *)(g_extraOptionsScreen))->first))) != 3) {
         return 0;
     }
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_extraOptionsScreen, struct StateMenuConfirmGermanExtraOptions *)->ready == 0) {
-#else
-#line 62
-    if (g_extraOptionsScreen->handle == 0) {
-#endif
+    if (((struct StateMenuConfirmGermanExtraOptions *)(g_extraOptionsScreen))->ready == 0) {
         Menu_ShowExtraOptionsPanel();
     } else {
         switch (Menu_GetFocusedElementId()) {
         case menu_id_3ac:
-#if __SIZEOF_POINTER__ > 4
-            SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct StateMenuConfirmGermanExtraOptions *)->first, void *), 2);
-#else
-#line 67
-            SmpSlider_SetTransitionMode(g_extraOptionsScreen->count, 2);
-#endif
+            SmpSlider_SetTransitionMode(((void *)(((struct StateMenuConfirmGermanExtraOptions *)(g_extraOptionsScreen))->first)), 2);
             Menu_ApplyExtraOptionFlags();
             break;
         case menu_id_3b6:
@@ -110,37 +78,18 @@ s32 Menu_HandleGermanExtraOptionsChoice(void) {
 s32 Menu_ConfirmGermanExtraOptions(void) {
     extern s32 SmpSlider_GetTransitionMode(void *);
     extern void SmpSlider_SetTransitionMode(void *, s32);
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_extraOptionsScreen;
-#else
-#line 81
-    extern struct StateMenuConfirmGermanExtraOptions *g_extraOptionsScreen;
-#endif
+    extern void *g_extraOptionsScreen;
     struct StateMenuConfirmGermanExtraOptions *state;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct StateMenuConfirmGermanExtraOptions *)->first, void *)) != 3) {
-#else
-#line 85
-    if (SmpSlider_GetTransitionMode(g_extraOptionsScreen->first) != 3) {
-#endif
+    if (SmpSlider_GetTransitionMode(((void *)(((struct StateMenuConfirmGermanExtraOptions *)(g_extraOptionsScreen))->first))) != 3) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_extraOptionsScreen, struct StateMenuConfirmGermanExtraOptions *);
-#else
-#line 88
-    state = g_extraOptionsScreen;
-#endif
+    state = ((struct StateMenuConfirmGermanExtraOptions *)(g_extraOptionsScreen));
     if (state->ready == 0) {
         Menu_ShowExtraOptionsPanel();
     } else {
-#if __SIZEOF_POINTER__ > 4
-        SmpSlider_SetTransitionMode(GUEST_GET(state->first, void *), 2);
-#else
-        SmpSlider_SetTransitionMode(state->first, 2);
-#endif
+        SmpSlider_SetTransitionMode(((void *)(state->first)), 2);
         Menu_ApplyExtraOptionFlags();
     }
     return 0;

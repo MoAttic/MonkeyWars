@@ -31,12 +31,7 @@ static inline s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         return g_introSelectedItem;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 33
-    return record->owner->controllerPort;
-#endif
+    return ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 34
 }
 extern s32 Snapshot_CheckStatusPrompt(void *menu, s32 channel, s32 quiet);
@@ -104,12 +99,7 @@ s32 Timer_CheckChangedMenuChannel(struct Shared_PakMenu *record) {
 }
 
 s32 Timer_LatchControllerRequest(struct PakControllerRequestView *record) {
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(record->inner, struct ControllerButtonFlagsView *)->buttons & 0x1000) && g_pakStartButtonLatched == 0) {
-#else
-#line 99
-    if ((record->inner->buttons & 0x1000) && g_pakStartButtonLatched == 0) {
-#endif
+    if ((((struct ControllerButtonFlagsView *)(record->inner))->buttons & 0x1000) && g_pakStartButtonLatched == 0) {
 #line 100
         g_pakRequestLatched = 1;
         g_pakStartButtonLatched = 1;
@@ -146,12 +136,7 @@ s32 Timer_GetChannelAndResult(struct PakChannelResultView *record, s32 *out) {
         value = g_introSelectedItem;
         result = 0;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(record->inner, struct PakMenuSlot *)->controllerPort;
-#else
-#line 135
-        value = record->inner->controllerPort;
-#endif
+        value = ((struct PakMenuSlot *)(record->inner))->controllerPort;
 #line 136
         result = record->result;
     }
@@ -165,19 +150,14 @@ void Timer_ProbeMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         value = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 148
-        value = record->owner->controllerPort;
-#endif
+        value = ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 149
     }
     Note_ProbeStatus(value);
 }
 
 void Timer_ReturnToWorldMenu(void *unused, void *object) {
-    Control_DisableControllerPak(GUEST_WORD(int, object));
+    Control_DisableControllerPak(((int)(object)));
     Scene_SetSelection(&g_world, g_world.selectionValues[3], 2);
 }
 
@@ -214,12 +194,7 @@ static inline void Pak_GetPromptChannel(struct Shared_PakMenu *menu, s32 *channe
     if (g_pakUseScannedChannel != 0) {
         *channel = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        *channel = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 191
-        *channel = menu->owner->controllerPort;
-#endif
+        *channel = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 192
     }
 }
@@ -308,36 +283,16 @@ s32 Timer_UpdateManagerChannelLabel(struct Field *field) {
     s32 value;
 
     if (g_pakProfileLoadMode_de != 0 && g_pakSaveMenuActiveDe != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakSaveMenuProfileChannelLabels);
-#else
-#line 279
-        field->text = g_pakSaveMenuProfileChannelLabels;
-#endif
+        ((field->text) = (g_pakSaveMenuProfileChannelLabels));
 #line 280
     } else if (g_pakProfileLoadMode_de == 0 && g_pakSaveMenuActiveDe != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakSaveMenuSnapshotChannelLabels);
-#else
-#line 281
-        field->text = g_pakSaveMenuSnapshotChannelLabels;
-#endif
+        ((field->text) = (g_pakSaveMenuSnapshotChannelLabels));
 #line 282
     } else if (g_pakUseScannedChannel != 0) {
         value = g_introSelectedItem;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakScannedChannelNumberLabels);
-#else
-#line 284
-        field->text = g_pakScannedChannelNumberLabels;
-#endif
+        ((field->text) = (g_pakScannedChannelNumberLabels));
 #line 285
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(g_pakScannedChannelNumberLabels[0], char *);
-#else
-#line 285
-        text = g_pakScannedChannelNumberLabels[0];
-#endif
+        text = ((char *)(g_pakScannedChannelNumberLabels[0]));
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 1), g_pakFormatInt1, value + 1);
     }
     return 0;

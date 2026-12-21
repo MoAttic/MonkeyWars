@@ -28,24 +28,14 @@ void Gastate_ResetAnimationReference(void *record) {
 }
 
 void Gastate_ReleaseAnimationResource(void *animationState) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_UnlockResource(0, GUEST_PTR((((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle), struct CacheResourceNode *));
-#else
-#line 30
-    Cache_UnlockResource(0, (struct CacheResourceNode *)(((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle));
-#endif
+    Cache_UnlockResource(0, ((struct CacheResourceNode *)((((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle))));
 #line 31
     (((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle) = 0;
 }
 
 s32 Gastate_IsAnimationResourceRetained(void *animationState) {
     ResourceHandleLinkView *animationRecord = animationState;
-#if __SIZEOF_POINTER__ > 4
-    void *animationResourceHandle = GUEST_GET(animationRecord->resourceHandle, void *);
-#else
-#line 36
-    void *animationResourceHandle = animationRecord->resourceHandle;
-#endif
+    void *animationResourceHandle = ((void *)(animationRecord->resourceHandle));
 #line 37
     if (animationResourceHandle == 0) {
         return 0;
@@ -110,31 +100,16 @@ s32 Gastate_RequestAnimationResource(void *animationState, s32 resourceTable, s3
     s32 resourceBytes;
 
     if (animationId == -1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(out->data, 0);
-#else
-#line 98
-        out->data = 0;
-#endif
+        ((out->data) = (void *)(0));
 #line 99
         return 0;
     }
 
-    key = LocatePackSection(GUEST_PTR(resourceTable, void *), resourceGroup, animationId, &resourceBytes);
-#if __SIZEOF_POINTER__ > 4
-    resource = Cache_RequestResource(0, key, key, resourceBytes, 4, GUEST_WORD(s32, animationState),
-#else
-#line 103
-    resource = Cache_RequestResource(0, key, key, resourceBytes, 4, GUEST_WORD(int, animationState),
-#endif
+    key = LocatePackSection(((void *)(resourceTable)), resourceGroup, animationId, &resourceBytes);
+    resource = Cache_RequestResource(0, key, key, resourceBytes, 4, (uintptr_t)animationState,
 #line 104
-                            &Gastate_AnimationResourceCallbackEntry, g_animationText, 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(out->data, resource);
-#else
-#line 105
-    out->data = resource;
-#endif
+                            &Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0);
+    ((out->data) = (resource));
 #line 106
     if (!Gastate_IsAnimationResourceRetained(animationState)) {
         return 0;

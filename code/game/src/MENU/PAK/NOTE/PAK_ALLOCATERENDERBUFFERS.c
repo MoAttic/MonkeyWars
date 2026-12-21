@@ -68,7 +68,7 @@ s32 Note_NeedsIdRepair(s32 index) {
 
 
 
-extern char g_controllerSiMessageQueue[];
+extern OSMesgQueue g_controllerSiMessageQueue;
 extern PakRecord g_controllerPakChannelRecords[];
 extern s32 IN_MotorInit(void *queue, void *pak, s32 channel);
 
@@ -76,8 +76,8 @@ s32 Note_ProbeAccessoryPresence(s32 channel) {
     PakRecord *record = &g_controllerPakChannelRecords[channel];
     s32 result;
 
-    if (g_controllerReadStatusBytes[channel * 4] == 0) {
-        record->present = IN_MotorInit(g_controllerSiMessageQueue, record->pak, channel) == 0;
+    if (g_controllerQueryStatus[channel * 4 + 3] == 0) {
+        record->present = IN_MotorInit(&g_controllerSiMessageQueue, &record->pak, channel) == 0;
         result = record->present;
     } else {
         record->present = 0;
@@ -216,6 +216,7 @@ s32 Note_HasScratchBuffer(void) {
 typedef struct CacheResourceBlockView Handle;
 extern void Cache_ReleaseResource(void *heap, Handle *handle);
 extern u32 Defs_GetMemorySize(void);
+extern void *native_memory_ram(u32 offset, u32 bytes);
 extern Handle *Cache_AllocateResourceAt(void *heap, void *address, u32 size, char *name);
 extern char s_bufferText[9];  /* "Z-Buffer" */
 extern char s_displayBufferText[15];    /* "Display Buffer" */
@@ -232,208 +233,68 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     u32 megabyte = 0x100000;
     u32 bufferBytes;
     u32 memoryEnd;
-    Handle *zBuffer;
-    Handle *frameBuffers;
-    Handle *buffers;
+    u8 *colors;
     u32 i;
     s32 j;
     s32 k;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(record->zBuffer, void *)!= NULL) {
-#else
-#line 248
-    if (record->zBuffer != NULL) {
-#endif
+    if (((void *)(record->zBuffer))!= NULL) {
 #line 249
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleaseResource(NULL, GUEST_GET(record->zBuffer, Handle *));
-#else
-#line 249
-        Cache_ReleaseResource(NULL, record->zBuffer);
-#endif
+        Cache_ReleaseResource(NULL, ((Handle *)(record->zBuffer)));
 #line 250
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(record->audioHeap, void *)!= NULL) {
-#else
-#line 251
-    if (record->audioHeap != NULL) {
-#endif
+    if (((void *)(record->audioHeap))!= NULL) {
 #line 252
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleaseResource(NULL, GUEST_GET(record->audioHeap, Handle *));
-#else
-#line 252
-        Cache_ReleaseResource(NULL, record->audioHeap);
-#endif
+        Cache_ReleaseResource(NULL, ((Handle *)(record->audioHeap)));
 #line 253
     }
     for (j = 0; j < 3; j++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(record->frameBuffers[j], void *)!= NULL) {
-#else
-#line 255
-        if (record->frameBuffers[j] != NULL) {
-#endif
+        if (((void *)(record->frameBuffers[j]))!= NULL) {
 #line 256
-#if __SIZEOF_POINTER__ > 4
-            Cache_ReleaseResource(NULL, GUEST_GET(record->frameBuffers[j], Handle *));
-#else
-#line 256
-            Cache_ReleaseResource(NULL, record->frameBuffers[j]);
-#endif
+            Cache_ReleaseResource(NULL, ((Handle *)(record->frameBuffers[j])));
 #line 257
         }
     }
     record->ready = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->displayLists, 0);
-#else
-#line 260
-    record->displayLists = NULL;
-#endif
+    ((record->displayLists) = (void *)(0));
 #line 261
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->fifo, 0);
-#else
-#line 261
-    record->fifo = NULL;
-#endif
+    ((record->fifo) = (void *)(0));
 #line 262
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->zBuffer, 0);
-#else
-#line 262
-    record->zBuffer = NULL;
-#endif
+    ((record->zBuffer) = (void *)(0));
 #line 263
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->audioHeap, 0);
-#else
-#line 263
-    record->audioHeap = NULL;
-#endif
+    ((record->audioHeap) = (void *)(0));
 #line 264
     for (k = 2; k >= 0; k--) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(record->frameBuffers[k], 0);
-#else
-#line 265
-        record->frameBuffers[k] = NULL;
-#endif
+        ((record->frameBuffers[k]) = (void *)(0));
 #line 266
     }
 
-    if (Defs_GetMemorySize() >= 6 * megabyte) {
-        bufferBytes = 345600;
-        memoryEnd = Defs_GetMemorySize() | 0x80000000;
+    /* VI and the renderer share physical RDRAM. The native resource heap owns
+       commands and audio only, so no cache handle owns the image buffers. */
+    memoryEnd = Defs_GetMemorySize();
+    if (memoryEnd >= 6 * megabyte) {
         g_renderFrameBufferCount = 3;
-        zBuffer = Cache_AllocateResourceAt(NULL, GUEST_PTR(memoryEnd - megabyte, void *), 345600, s_bufferText);
-        frameBuffers = Cache_AllocateResourceAt(NULL, GUEST_PTR(memoryEnd - 2 * megabyte, void *), g_renderFrameBufferCount * bufferBytes,
-                                                s_displayBufferText);
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillMemory(GUEST_GET(frameBuffers->data, void *), 0, 1036800);
-#else
-#line 275
-        XPlus_FillMemory(frameBuffers->data, 0, 1036800);
-#endif
-#line 276
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillMemory(GUEST_GET(zBuffer->data, void *), 0, 345600);
-#else
-#line 276
-        XPlus_FillMemory(zBuffer->data, 0, 345600);
-#endif
-#line 277
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(record->zBuffer, zBuffer);
-#else
-#line 277
-        record->zBuffer = zBuffer;
-#endif
-#line 278
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(record->frameBuffers[0], frameBuffers);
-#else
-#line 278
-        record->frameBuffers[0] = frameBuffers;
-#endif
-#line 279
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_depthImageBuffer, GUEST_GET(GUEST_GET(record->zBuffer, struct CacheResourceBlockView *)->data, void *));
-#else
-#line 279
-        g_depthImageBuffer = record->zBuffer->data;
-#endif
-#line 280
-        for (i = 0; i < g_renderFrameBufferCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_colorImageBuffers[i], GUEST_GET(frameBuffers->data, u8 *) + i * bufferBytes);
-#else
-#line 281
-            g_colorImageBuffers[i] = (u8 *)frameBuffers->data + i * bufferBytes;
-#endif
-#line 282
-        }
+        bufferBytes = 345600;
+        colors = native_memory_ram(memoryEnd - 2 * megabyte, g_renderFrameBufferCount * bufferBytes);
+        g_depthImageBuffer = native_memory_ram(memoryEnd - megabyte, bufferBytes);
     } else {
+        g_renderFrameBufferCount = 2;
         bufferBytes = 126144;
-        memoryEnd = 0x80400000;
-        buffers = Cache_AllocateResourceAt(NULL, GUEST_PTR(memoryEnd - (g_renderFrameBufferCount + 1) * bufferBytes, void *),
-                                           (g_renderFrameBufferCount + 1) * bufferBytes, s_colorFramesAndZBufferText);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(record->frameBuffers[0], buffers);
-#else
-#line 288
-        record->frameBuffers[0] = buffers;
-#endif
-#line 289
-        for (i = 0; i < g_renderFrameBufferCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_colorImageBuffers[i], GUEST_GET(buffers->data, u8 *) + bufferBytes * i);
-#else
-#line 290
-            g_colorImageBuffers[i] = (u8 *)buffers->data + bufferBytes * i;
-#endif
-#line 291
-        }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_depthImageBuffer, GUEST_GET(buffers->data, u8 *) + bufferBytes * i);
-#else
-#line 292
-        g_depthImageBuffer = (u8 *)buffers->data + bufferBytes * i;
-#endif
-#line 293
+        u32 total = (g_renderFrameBufferCount + 1) * bufferBytes;
+        colors = native_memory_ram(memoryEnd - total, total);
+        g_depthImageBuffer = native_memory_ram(memoryEnd - bufferBytes, bufferBytes);
     }
-    for (i = 0; i < g_renderFrameBufferCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillMemory(GUEST_GET(g_colorImageBuffers[i], void *), 0, bufferBytes);
-#else
-#line 295
+    if (!colors || !g_depthImageBuffer) return 0;
+    for (i = 0; i < g_renderFrameBufferCount; ++i) {
+        g_colorImageBuffers[i] = colors + i * bufferBytes;
         XPlus_FillMemory(g_colorImageBuffers[i], 0, bufferBytes);
-#endif
     }
-#if __SIZEOF_POINTER__ > 4
-    XPlus_FillMemory(GUEST_GET(g_depthImageBuffer, void *), 0, bufferBytes);
-#else
-#line 297
     XPlus_FillMemory(g_depthImageBuffer, 0, bufferBytes);
-#endif
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->audioHeap, Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText));
-#else
-#line 301
-    record->audioHeap = Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText);
-#endif
+    ((record->audioHeap) = (Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText)));
 #line 302
     g_audioContextHeapBytes = 0x22000;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_audioContextHeapBuffer, GUEST_GET(GUEST_GET(record->audioHeap, struct CacheResourceBlockView *)->data, u8 *));
-#else
-#line 309
-    g_audioContextHeapBuffer = (u8 *)record->audioHeap->data;
-#endif
+    ((g_audioContextHeapBuffer) = (((u8 *)(((struct CacheResourceBlockView *)(record->audioHeap))->data))));
 #line 310
     for (i = 0; i < g_renderFrameBufferCount; i++) {
     }

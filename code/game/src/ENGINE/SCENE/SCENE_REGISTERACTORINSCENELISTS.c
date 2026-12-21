@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "include_asm.h"
 #include "COMMON/TRIPLE.H"
@@ -35,13 +36,8 @@ void Scene_DispatchSecondaryTriggersOfKind(void *world, s32 triggerKind) {
     s32 remainingFaces;
     s32 remainingEdges;
 
-    remainingFaces = ((SceneVisibilityGeometryView *)(world))->nfaces;
-#if __SIZEOF_POINTER__ > 4
-    trigger = GUEST_GET(((SceneVisibilityGeometryView *)(world))->faces, RecGobjinstSampleBoneTranslation *);
-#else
-#line 38
-    trigger = ((SceneVisibilityGeometryView *)(world))->faces;
-#endif
+    remainingFaces = ((Shared_World *)(world))->recordCount;
+    trigger = ((RecGobjinstSampleBoneTranslation *)(((Shared_World *)(world))->recordArray));
 #line 39
     remainingFaces -= 1;
     if (remainingFaces != -1) {
@@ -54,13 +50,8 @@ void Scene_DispatchSecondaryTriggersOfKind(void *world, s32 triggerKind) {
         } while (remainingFaces != -1);
     }
 
-    remainingEdges = ((SceneVisibilityGeometryView *)(world))->nedges;
-#if __SIZEOF_POINTER__ > 4
-    edgeTrigger = GUEST_GET(((SceneVisibilityGeometryView *)(world))->edges, RecGobjinstSampleBoneTranslation *);
-#else
-#line 51
-    edgeTrigger = ((SceneVisibilityGeometryView *)(world))->edges;
-#endif
+    remainingEdges = ((Shared_World *)(world))->alternateRecordCount;
+    edgeTrigger = ((RecGobjinstSampleBoneTranslation *)(((Shared_World *)(world))->alternateRecordArray));
 #line 52
     remainingEdges -= 1;
     if (remainingEdges != -1) {
@@ -74,49 +65,24 @@ void Scene_DispatchSecondaryTriggersOfKind(void *world, s32 triggerKind) {
     }
 }
 
-s32 Scene_QueueTriggerTimer(SceneVisibilityGeometryView *world, Record14 *trigger) {
+s32 Scene_QueueTriggerTimer(Shared_World *world, Record14 *trigger) {
     void *rec;
     f32 val;
     s32 flag;
 
-#if __SIZEOF_POINTER__ > 4
-    rec = GUEST_GET(world->listB.head, void *);
-#else
-#line 69
-    rec = world->listB.head;
-#endif
+    rec = ((void *)(world->freeLinks.head));
 #line 70
     if (rec != 0) {
-        List_RemoveIntrusive(&world->listB, rec);
-        List_PrependIntrusive(&world->listA, rec);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((CActiveLink *)(rec))->object, trigger);
-#else
-#line 73
-        ((CActiveLink *)(rec))->object = trigger;
-#endif
+        List_RemoveIntrusive(&world->freeLinks, rec);
+        List_PrependIntrusive(&world->activeLinks, rec);
+        ((((CActiveLink *)(rec))->object) = (trigger));
 #line 74
     } else {
-#if __SIZEOF_POINTER__ > 4
-        rec = GUEST_GET(world->listA.tail, void *);
-#else
-#line 75
-        rec = world->listA.tail;
-#endif
+        rec = ((void *)(world->activeLinks.tail));
 #line 76
-#if __SIZEOF_POINTER__ > 4
-        Link_DispatchTrigger(GUEST_GET(((CActiveLink *)(rec))->object, struct Trigger *));
-#else
-#line 76
-        Link_DispatchTrigger(((CActiveLink *)(rec))->object);
-#endif
+        Link_DispatchTrigger(((struct Trigger *)(((CActiveLink *)(rec))->object)));
 #line 77
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((CActiveLink *)(rec))->object, trigger);
-#else
-#line 77
-        ((CActiveLink *)(rec))->object = trigger;
-#endif
+        ((((CActiveLink *)(rec))->object) = (trigger));
 #line 78
     }
     val = recordValue((s32) trigger->lifetime);
@@ -146,30 +112,15 @@ void Scene_UpdateTriggerTimers(void *world) {
     f32 zero;
     f32 value;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((SceneVisibilityGeometryView *)(world))->listA.head, void *);
-#else
-#line 106
-    node = ((SceneVisibilityGeometryView *)(world))->listA.head;
-#endif
+    node = ((void *)(((Shared_World *)(world))->activeLinks.head));
 #line 107
     remove = 0;
     if (node != 0) {
         zero = 0.0f;
         do {
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(((CActiveLink *)(node))->object, void *);
-#else
-#line 111
-            object = ((CActiveLink *)(node))->object;
-#endif
+            object = ((void *)(((CActiveLink *)(node))->object));
 #line 112
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(((CActiveLink *)(node))->next, void *);
-#else
-#line 112
-            next = ((CActiveLink *)(node))->next;
-#endif
+            next = ((void *)(((CActiveLink *)(node))->next));
 #line 113
             expired = remove;
             if (((Record14 *)(object))->flags & 2) {
@@ -184,8 +135,8 @@ void Scene_UpdateTriggerTimers(void *world) {
                 Link_DispatchTrigger(object);
             }
             if (remove != 0) {
-                List_RemoveIntrusive(&((SceneVisibilityGeometryView *)(world))->listA, node);
-                List_PrependIntrusive(&((SceneVisibilityGeometryView *)(world))->listB, node);
+                List_RemoveIntrusive(&((Shared_World *)(world))->activeLinks, node);
+                List_PrependIntrusive(&((Shared_World *)(world))->freeLinks, node);
             }
             node = next;
             remove = 0;
@@ -210,12 +161,7 @@ extern void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLi
 static inline s32 worldHasLightVolumes(Shared_World *world) {
     s32 i;
     for (i = 0; i < world->sectorCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (((LightVolumeList *)GetPackSection(GUEST_GET(GUEST_GET(world->sectors[i].resource, WorldSectorModel *)->pack, void *), 2))->count != 0) {
-#else
-#line 152
-        if (((LightVolumeList *)GetPackSection(world->sectors[i].resource->pack, 2))->count != 0) {
-#endif
+        if (((LightVolumeList *)GetPackSection(((void *)(((WorldSectorModel *)(world->sectors[i].resource))->pack)), 2))->count != 0) {
 #line 153
             return 1;
         }
@@ -246,19 +192,9 @@ SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFou
     SceneDefinitionActorView *found = 0;
 
     for (i = 0; i < world->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(GUEST_GET(world->list[i], struct SceneDefinitionActorView *)->def, MenuActorInputView *)->input == id) {
-#else
-#line 182
-        if (world->list[i]->def->input == id) {
-#endif
+        if (((MenuActorInputView *)(((struct SceneDefinitionActorView *)(world->list[i]))->def))->input == id) {
 #line 183
-#if __SIZEOF_POINTER__ > 4
-            found = GUEST_GET(world->list[i], SceneDefinitionActorView *);
-#else
-#line 183
-            found = world->list[i];
-#endif
+            found = ((SceneDefinitionActorView *)(world->list[i]));
 #line 184
             break;
         }
@@ -295,15 +231,10 @@ Player *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
     best = 9999999;
     nearest = 0;
     for (i = 0; i < world->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        object = GUEST_GET(world->objects[i], Player *);
-#else
-#line 219
-        object = world->objects[i];
-#endif
+        object = ((Player *)(world->objects[i]));
 #line 220
         Graphu64_SubtractVectors(&delta, &object->pos, &player->pos);
-        distance = Gu_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        distance = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         if (distance <= best) {
             nearest = object;
             best = distance;
@@ -329,12 +260,7 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     if (InstHdr_CanActorReceiveInteraction(object) != 0) {
         s32 n = world->countA;
         if (n != 512) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->listA[n], object);
-#else
-#line 247
-            world->listA[n] = object;
-#endif
+            ((world->listA[n]) = (object));
 #line 248
             world->countA = n + 1;
         }
@@ -342,12 +268,7 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     if (InstHdr_HasEnabledMotionHooks(object) != 0) {
         s32 n = world->countB;
         if (n != 128) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->listB[n], object);
-#else
-#line 254
-            world->listB[n] = object;
-#endif
+            ((world->listB[n]) = (object));
 #line 255
             world->countB = n + 1;
         }
@@ -355,31 +276,16 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     {
         s32 n = world->countAll;
         if (n < 128) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->all[n], object);
-#else
-#line 261
-            world->all[n] = object;
-#endif
+            ((world->all[n]) = (object));
 #line 262
             world->countAll = n + 1;
         }
     }
     {
         s32 n = world->countType1;
-#if __SIZEOF_POINTER__ > 4
-        if (n < 64 && GUEST_GET(object->descriptor, struct MemoryUsageStats *)->value == 1) {
-#else
-#line 267
-        if (n < 64 && object->descriptor->value == 1) {
-#endif
+        if (n < 64 && ((struct MemoryUsageStats *)(object->descriptor))->value == 1) {
 #line 268
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->type1[n], object);
-#else
-#line 268
-            world->type1[n] = object;
-#endif
+            ((world->type1[n]) = (object));
 #line 269
             /* the original's sb at 0x23E: bits 15..8 of the word at 0x23C, whatever the host's byte order */
             object->actionReady = (object->actionReady & ~0xFF00) | ((u8)world->countType1++ << 8);
@@ -388,31 +294,16 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     {
         s32 n = world->countFlagged;
         if (n < 32 && (object->flags & 2)) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->flagged[n], object);
-#else
-#line 276
-            world->flagged[n] = object;
-#endif
+            ((world->flagged[n]) = (object));
 #line 277
             world->countFlagged = n + 1;
         }
     }
     {
         s32 n = world->countType5;
-#if __SIZEOF_POINTER__ > 4
-        if (n < 16 && GUEST_GET(object->descriptor, struct MemoryUsageStats *)->value == 5) {
-#else
-#line 282
-        if (n < 16 && object->descriptor->value == 5) {
-#endif
+        if (n < 16 && ((struct MemoryUsageStats *)(object->descriptor))->value == 5) {
 #line 283
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->type5[n], object);
-#else
-#line 283
-            world->type5[n] = object;
-#endif
+            ((world->type5[n]) = (object));
 #line 284
             world->countType5 = n + 1;
         }
@@ -420,12 +311,7 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     {
         s32 n = world->count64F;
         if (n < 32 && object->model == 1615) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->model64F[n], object);
-#else
-#line 290
-            world->model64F[n] = object;
-#endif
+            ((world->model64F[n]) = (object));
 #line 291
             world->count64F = n + 1;
         }
@@ -433,12 +319,7 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectS
     if (object->model == 1613) {
         s32 n = world->count64D;
         if (n < 4) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(world->model64D[n], object);
-#else
-#line 297
-            world->model64D[n] = object;
-#endif
+            ((world->model64D[n]) = (object));
 #line 298
             world->count64D = n + 1;
         }
@@ -460,12 +341,7 @@ SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatch
     count = world->count;
     best = 0;
     for (; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        obj = &GUEST_GET(world->objects, struct LevelActor *)[i];
-#else
-#line 318
-        obj = &world->objects[i];
-#endif
+        obj = &((struct LevelActor *)(world->objects))[i];
 #line 319
         if (obj == self) {
             continue;
@@ -473,12 +349,7 @@ SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatch
         if (team != -1 && obj->team != team) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (kind != -1 && *GUEST_GET(obj->kind, s32 *) != kind) {
-#else
-#line 325
-        if (kind != -1 && *obj->kind != kind) {
-#endif
+        if (kind != -1 && *((s32 *)(obj->kind)) != kind) {
 #line 326
             continue;
         }
@@ -517,13 +388,12 @@ struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryO
     best = 0;
     min = (3.4028234663852886e+38f);
     n = owner->count;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *gentries = owner->entries;
+        void **gentries = owner->entries;
         if (i < n) {
-            N64cGuestPtr *gp = gentries;
+            void **gp = gentries;
             do {
-                e = GUEST_GET(*gp, struct ScenePositionEntry *);
+                e = ((struct ScenePositionEntry *)(*gp));
                 dx = pos->x - e->x;
                 dx = dx * dx;
                 dy = pos->y - e->y;
@@ -540,29 +410,6 @@ struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryO
             } while (i < n);
         }
     }
-#else
-#line 363
-    entries = owner->entries;
-    if (i < n) {
-        p = entries;
-        do {
-            e = *p;
-            dx = pos->x - e->x;
-            dx = dx * dx;
-            dy = pos->y - e->y;
-            dy = dy * dy;
-            dz = pos->z - e->z;
-            dz = dz * dz;
-            distSq = (dx + dy) + dz;
-            if (distSq < min) {
-                min = distSq;
-                best = e;
-            }
-            i++;
-            p++;
-        } while (i < n);
-    }
-#endif
 #line 383
     return best;
 }
@@ -583,11 +430,10 @@ ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *
     i = 0;
     found = 0;
     count = obj->count;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *glist = obj->actors;
+        void **glist = obj->actors;
         for (; i < count; i++) {
-            ActorLinkedControllerView *a = GUEST_GET(glist[i], ActorLinkedControllerView *);
+            ActorLinkedControllerView *a = ((ActorLinkedControllerView *)(glist[i]));
             if (a->link == id) {
                 found = a;
                 found->link = 0;
@@ -595,28 +441,12 @@ ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *
             }
         }
         for (i = 0; i < count; i++) {
-            ActorLinkedControllerView *a = GUEST_GET(glist[i], ActorLinkedControllerView *);
+            ActorLinkedControllerView *a = ((ActorLinkedControllerView *)(glist[i]));
             if (a->link == id) {
-                a->link = GUEST_WORD(int, found);
+                a->link = ((int)(found));
             }
         }
     }
-#else
-#line 402
-    list = obj->actors;
-    for (; i < count; i++) {
-        if (list[i]->link == id) {
-            found = list[i];
-            found->link = 0;
-            break;
-        }
-    }
-    for (i = 0; i < count; i++) {
-        if (list[i]->link == id) {
-            list[i]->link = (int)found;
-        }
-    }
-#endif
 #line 416
     return found;
 }
@@ -629,12 +459,11 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
 
     i = 0;
     count = ((SceneActorUpdateLists *)((scene)))->count;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *garr = &((SceneActorUpdateLists *)((scene)))->objects[0];
+        void **garr = &((SceneActorUpdateLists *)((scene)))->objects[0];
         if (count > 0) {
             do {
-                entry = GUEST_GET(*garr, void *);
+                entry = ((void *)(*garr));
                 if (((ActorLinkedControllerView *)((entry)))->link == linkId) {
                     ((ActorLinkedControllerView *)((entry)))->link = 0;
                 }
@@ -643,28 +472,10 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
             } while (i < count);
         }
     }
-#else
-#line 426
-    arr = &((SceneActorUpdateLists *)((scene)))->objects[0];
-    if (count > 0) {
-        do {
-            entry = *arr;
-            if (((ActorLinkedControllerView *)((entry)))->link == linkId) {
-                ((ActorLinkedControllerView *)((entry)))->link = 0;
-            }
-            i += 1;
-            arr += 1;
-        } while (i < count);
-    }
-#endif
 #line 437
 }
 
-#if __SIZEOF_POINTER__ > 4
 extern void Barrel_FillDamagePacket(CDamageInfo *event, void *target, s32 damage, f32 radius, s32 flags, void *shield);
-#else
-extern void Barrel_FillDamagePacket(CDamageInfo *event, int target, s32 damage, float radius, s32 flags, int shield);
-#endif
 extern void Barrel_RunDamageHook(LevelActor *actor, s32 *behavior, CDamageInfo *event);
 void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags) {
     CDamageInfo event;
@@ -674,20 +485,12 @@ void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags
 
     Barrel_FillDamagePacket(&event, 0, damage, 102.399994f, flags, 0);
     count = world->kind1Count;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *gactors = world->kind1;
+        void **gactors = world->kind1;
         for (i = 0; i < count; i++) {
-            LevelActor *a = GUEST_GET(gactors[i], LevelActor *);
+            LevelActor *a = ((LevelActor *)(gactors[i]));
             Barrel_RunDamageHook(a, &a->behaviorFlags, &event);
         }
     }
-#else
-#line 449
-    actors = world->kind1;
-    for (i = 0; i < count; i++) {
-        Barrel_RunDamageHook(actors[i], &actors[i]->behaviorFlags, &event);
-    }
-#endif
 #line 453
 }

@@ -1,5 +1,5 @@
+#include "COMMON/OBJB.H"
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_ADDRESS.H"
 #line 1
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -37,7 +37,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     void *modelBounds;
     void *node;
     s32 key;
-    s32 found;
+    void **found;
 
     ((LevelActor *)actorStorage)->resourceHandle = -1;
     ((LevelActor *)actorStorage)->resourceState = 0;
@@ -46,61 +46,29 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
     resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
     if (resource1 != 0) {
-#if __SIZEOF_POINTER__ > 4
-        entry = GUEST_GET(*(N64cGuestPtr *)resource1, s32 *);
-#else
-#line 47
-        entry = *resource1;
-#endif
+        entry = ((s32 *)(*(void **)resource1));
 #line 48
         ((LevelActor *)actorStorage)->animationKey = GetDirectoryEntry(entry, key, 1);
-#if __SIZEOF_POINTER__ > 4
-        found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1));
-#else
-#line 48
-        found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1));
-#endif
+        found = Cache_RequestWordCountedResource(0, &animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1);
 #line 49
         if (found != 0) {
             ((LevelActor *)actorStorage)->stateE7 = (u8)*animationMetadata;
             ((LevelActor *)actorStorage)->resourceAlignment = ((*animationMetadata * 4) + 15) & ~7;
-#if __SIZEOF_POINTER__ > 4
-            Cache_UnlockResource(0, GUEST_PTR(found, void *));
+            Cache_UnlockResource(0, found);
         }
         ((LevelActor *)actorStorage)->resource = LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
-#else
-#line 52
-            Cache_UnlockResource(0, (void *)found);
-        }
-        ((LevelActor *)actorStorage)->resource = LocatePackSection(GUEST_PTR(entry, void *), key, 0, &((LevelActor *)actorStorage)->resourceFlags);
-#endif
 #line 55
         ((LevelActor *)actorStorage)->resourceKey = GetDirectoryEntry(entry, key, 2);
         resource2 = Cache_RequestResource(0, ((LevelActor *)actorStorage)->resource,
                                  ((LevelActor *)actorStorage)->resource, ((LevelActor *)actorStorage)->resourceFlags,
                                  0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
         if (resource2 != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(*(N64cGuestPtr *)resource2, void *);
-#else
-#line 61
-            node = *resource2;
-#endif
+            node = ((void *)(*(void **)resource2));
 #line 62
             modelBounds = GetPackSection(node, 0);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET_CB(((LevelActor *)actorStorage)->controllerUpdate, void (*)(void *, void *))(actorStorage, &((LevelActor *)actorStorage)->behaviorFlags);
-#else
-#line 62
-            ((LevelActor *)actorStorage)->controllerUpdate(actorStorage, &((LevelActor *)actorStorage)->behaviorFlags);
-#endif
+            ((void (*)(void *, void *))(((LevelActor *)actorStorage)->controllerUpdate))(actorStorage, &((LevelActor *)actorStorage)->behaviorFlags);
 #line 63
-#if __SIZEOF_POINTER__ > 4
-            Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, GUEST_PTR(GUEST_WORD(s32, modelBounds), ModelBoundingBox *), &((LevelActor *)actorStorage)->bounds);
-#else
-#line 63
-            Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, GUEST_PTR(modelBounds, void *), &((LevelActor *)actorStorage)->bounds);
-#endif
+            Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, modelBounds, &((LevelActor *)actorStorage)->bounds);
 #line 64
             Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->animationTime);
             Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->animationReference);
@@ -136,7 +104,7 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
     void **resource2;
     s32 *entry;
     s32 key;
-    s32 found;
+    void **found;
     s32 animationKey;
     s32 resource;
     s32 resourceFlags;
@@ -147,29 +115,13 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
         return;
     }
     pins[(*pinCount)++] = resource1;
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(*(N64cGuestPtr *)resource1, s32 *);
-#else
-    entry = *resource1;
-#endif
+    entry = ((s32 *)(*(void **)resource1));
     animationKey = GetDirectoryEntry(entry, key, 1);
-#if __SIZEOF_POINTER__ > 4
-    found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1));
-#else
-    found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1));
-#endif
+    found = Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1);
     if (found != 0) {
-#if __SIZEOF_POINTER__ > 4
-        pins[(*pinCount)++] = GUEST_PTR(found, void *);
-#else
-        pins[(*pinCount)++] = (void *)found;
-#endif
+        pins[(*pinCount)++] = found;
     }
-#if __SIZEOF_POINTER__ > 4
     resource = LocatePackSection(entry, key, 0, &resourceFlags);
-#else
-    resource = LocatePackSection(GUEST_PTR(entry, void *), key, 0, &resourceFlags);
-#endif
     resource2 = Cache_RequestResource(0, resource, resource, resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
     if (resource2 != 0) {
         pins[(*pinCount)++] = resource2;
@@ -201,7 +153,7 @@ typedef struct CollisionInfo CollisionInfo;
 
 extern CollisionInfo g_defaultActorCollisionInfo;
 
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ScreenMessageTextView)
 
 extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CollisionInfo *motionSettings);
@@ -223,22 +175,12 @@ void Gobjinst_UpdateActorRootDisplacement(Actor36 *actor) {
     Gobjinst_AdvanceActorRootMotion(actor);
     after = actor->position;
     actor->position = before;
-#if __SIZEOF_POINTER__ > 4
-    if (mode == 0 && *GUEST_GET(actor->kind, s32 *) != 0) {
-#else
-#line 132
-    if (mode == 0 && *actor->kind != 0) {
-#endif
+    if (mode == 0 && *((s32 *)(actor->kind)) != 0) {
 #line 133
         Graphu64_SubtractVectors(&after, &after, &before);
         Graphu64_AddVec3(&after, &after, &actor->displacement);
         Gobjinst_MoveActorWithContactCallback((void *)actor, &after);
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(actor->kind, s32 *) == 1) {
-#else
-#line 136
-        if (*actor->kind == 1) {
-#endif
+        if (*((s32 *)(actor->kind)) == 1) {
 #line 137
             Scene_UpdateMovementTriggers(&g_world, actor, &before, &actor->position);
         }
@@ -246,19 +188,9 @@ void Gobjinst_UpdateActorRootDisplacement(Actor36 *actor) {
     Gobjinst_UpdateActorGroundRotation((void *)actor);
     resource = Cache_RequestResource(0, actor->size, actor->size, actor->alignment, 0, 0, 0, s_actorModelAllocationTag, 1);
     if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-        box = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0);
-#else
-#line 143
-        box = GetPackSection(*resource, 0);
-#endif
+        box = GetPackSection(((void *)(*(void **)resource)), 0);
 #line 144
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(actor->update, void (*)(void *, void *))(actor, actor->state);
-#else
-#line 144
-        actor->update(actor, actor->state);
-#endif
+        ((void (*)(void *, void *))(actor->update))(actor, actor->state);
 #line 145
         Graphu64_TransformBoundingBox(actor->matrix, box, &actor->box);
         Cache_UnlockResource(0, (void *)resource);
@@ -277,12 +209,7 @@ void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor) {
     void *rotationDestination;
     actorFlags = actor->flags;
     flags = actorFlags & 0x300000;
-#if __SIZEOF_POINTER__ > 4
-    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (GUEST_GET(actor->modelHeader, void *)!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = GUEST_GET(actor->modelHeader, PackedMaterialHalfwordView *)->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
-#else
-#line 162
-    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (actor->modelHeader != NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = actor->modelHeader->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
-#endif
+    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->modelHeader))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((PackedMaterialHalfwordView *)(actor->modelHeader))->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
 #line 163
         if (resetRotationFlag != 0) {
             vec.x = vec.y = vec.z = 0.0f;
@@ -316,17 +243,12 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
     void (*callback)(void *, void *, CollisionInfo *);
 
     if ((((ActorModelResourceView *)(actor))->flags & 0x10000) && ((ActorModelResourceView *)(actor))->collisionResource != 0) {
-#if __SIZEOF_POINTER__ > 4
         ActorModelResourceView *view = (ActorModelResourceView *)actor;
-        ActorCollisionResourceView *resource = n64c_guest_to_host(view->collisionResource, sizeof(*resource));
+        ActorCollisionResourceView *resource = ((void *)(uintptr_t)(view->collisionResource));
         u32 previous = view->model;
         u16 *current;
         s32 *definition;
-        collision = resource ? n64c_guest_to_host(resource->collisionInfo, sizeof(*collision)) : 0;
-#else
-#line 195
-        collision = ((ActorCollisionResourceView *)(((ActorModelResourceView *)(actor))->collisionResource))->collisionInfo;
-#endif
+        collision = resource ? ((void *)(uintptr_t)(resource->collisionInfo)) : 0;
 #line 196
         if (collision == 0) {
             collision = &g_defaultActorCollisionInfo;
@@ -335,53 +257,24 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
         if ((u32)(((ActorModelResourceView *)(actor))->typeId - 11020) < 8) {
             ((ActorCollisionDataView *)(collision))->collisionParams.v1 = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        old_contact = n64c_guest_to_host(previous, sizeof(*old_contact));
+        old_contact = ((void *)(uintptr_t)(previous));
         collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
         if (previous != view->model) view->previousModel = previous;
         ((ActorCollisionDataView *)collision)->collisionParams.v0 = saved;
-        current = n64c_guest_to_host(view->model, sizeof(*current));
-        definition = n64c_guest_to_host(view->definition, sizeof(*definition));
+        current = ((void *)(uintptr_t)(view->model));
+        definition = ((void *)(uintptr_t)(view->definition));
         if (old_contact && current && *old_contact != *current && definition && *definition == 1) {
-            Link_DispatchObjectLinks(GUEST_PTR(previous, void *), 128, actor);
-            Link_DispatchObjectLinks(GUEST_PTR(view->model, void *), 64, actor);
+            Link_DispatchObjectLinks(((void *)(previous)), 128, actor);
+            Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
         }
         if (collided && !(view->flags & 0x300000) && definition && *definition == 1 &&
-            GUEST_GET_WORD(g_currentActorInstance.text) && *GUEST_GET(g_currentActorInstance.text, u8 *) == 1) {
-#else
-#line 203
-        old_contact = ((ActorModelResourceView *)(actor))->model;
-        collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
-        if (old_contact != ((ActorModelResourceView *)(actor))->model) {
-            ((ActorModelResourceView *)(actor))->previousModel = old_contact;
-        }
-        ((ActorCollisionDataView *)(collision))->collisionParams.v0 = saved;
-        if (old_contact != 0 && ((ActorModelResourceView *)(actor))->model != 0 &&
-                *old_contact != *((ActorModelResourceView *)(actor))->model &&
-                *((ActorModelResourceView *)(actor))->definition == 1) {
-            Link_DispatchObjectLinks((void *)old_contact, 128, actor);
-            Link_DispatchObjectLinks((void *)((ActorModelResourceView *)(actor))->model, 64, actor);
-        }
-        if (collided != 0 && !(((ActorModelResourceView *)(actor))->flags & 0x300000) &&
-                *((ActorModelResourceView *)(actor))->definition == 1 && g_currentActorInstance.text != 0 &&
-                *g_currentActorInstance.text == 1) {
-#endif
+            ((uintptr_t)(g_currentActorInstance.text)) && *((u8 *)(g_currentActorInstance.text)) == 1) {
 #line 218
-#if __SIZEOF_POINTER__ > 4
-            Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance.text, void *), 32, actor);
-#else
-#line 218
-            Link_DispatchActorLinks(g_currentActorInstance.text, 32, actor);
-#endif
+            Link_DispatchActorLinks(((void *)(g_currentActorInstance.text)), 32, actor);
 #line 219
         }
-#if __SIZEOF_POINTER__ > 4
         callback = (void (*)(void *, void *, CollisionInfo *))
-            n64c_callback_resolve(((ActorModelCallbackView *)actor)->callback);
-#else
-#line 220
-        callback = ((struct ActorModelCallbackView *) ((char *) actor))->callback;
-#endif
+            ((void (*)(void))(uintptr_t)(((ActorModelCallbackView *)actor)->callback));
 #line 221
         if (callback != 0) {
             callback(actor, &((LevelActor *)actor)->behaviorFlags, collision);

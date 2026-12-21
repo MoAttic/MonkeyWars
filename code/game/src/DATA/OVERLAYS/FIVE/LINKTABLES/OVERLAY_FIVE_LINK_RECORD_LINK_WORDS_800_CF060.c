@@ -1,16 +1,11 @@
+#include <stdint.h>
 #include "DATA/PLAYER_CALLBACKS/OVERLAY_FIVE_CALLBACK_ROM_ENTRY.H"
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/rw_player_state_special_callbacks_34_us_rev1.c */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_overlayFiveLinkRecordLinkWords, 4, 8)
-".long g_playerStateCallbacks34FirstTargetUsRev1,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 5
-unsigned int g_overlayFiveLinkRecordLinkWords[2] = {
-    (unsigned int)g_playerStateCallbacks34FirstTargetUsRev1, 0x00000000,
+uintptr_t g_overlayFiveLinkRecordLinkWords[2] = {
+    (uintptr_t)g_playerStateCallbacks34FirstTargetUsRev1, 0x00000000,
 };
-#endif
 #line 8
 #endif

@@ -1,4 +1,3 @@
-#include "PORT/GUEST_ADDRESS.H"
 #line 1
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
@@ -13,23 +12,13 @@
 #include "RENDER/GETPACKSECTION.H"
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection((GUEST_GET(((struct ScenePackResourceView *) ((s8 *) world))->pack, void *)), resourceId);
-#else
-#line 15
-    return GetPackSection((((struct ScenePackResourceView *) ((s8 *) world))->pack), resourceId);
-#endif
+    return GetPackSection((((void *)(((struct ScenePackResourceView *) ((s8 *) world))->pack))), resourceId);
 #line 16
 }
 
 /** Return an indexed record from the table at object offset 0xA0. */
 void *Scene_GetStridedWorldRecord(struct Shared_World *object, int index) {
-#if __SIZEOF_POINTER__ > 4
-    char *base = GUEST_GET(object->records, char *);
-#else
-#line 20
-    char *base = (char *)object->records;
-#endif
+    char *base = ((char *)(object->records));
 #line 21
     int stride = *(int *)base;
     return base + (index * stride + 8);
@@ -46,15 +35,14 @@ void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
 
     Geometry_BeginModelBatch();
     count = scene->count;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *gobjects = scene->objects;
+        void **gobjects = scene->objects;
         for (i = 0; i < count; i++) {
-            object = GUEST_GET(gobjects[i], LevelActor *);
+            object = ((LevelActor *)(gobjects[i]));
             if (object->flags & 4) {
                 late = scene->lateCount;
                 if (late != 64) {
-                    GUEST_SET(scene->late[late], object);
+                    ((scene->late[late]) = (object));
                     scene->lateCount = late + 1;
                 }
             } else {
@@ -62,22 +50,6 @@ void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
             }
         }
     }
-#else
-#line 50
-    objects = scene->objects;
-    for (i = 0; i < count; i++) {
-        object = objects[i];
-        if (object->flags & 4) {
-            late = scene->lateCount;
-            if (late != 64) {
-                scene->late[late] = object;
-                scene->lateCount = late + 1;
-            }
-        } else {
-            Gobjinst_DrawVisibleCachedActor(object, camera);
-        }
-    }
-#endif
 #line 62
     Geometry_FlushModelBatch();
 }
@@ -103,12 +75,7 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId)
   u16 *ptr;
   void *base;
   s32 masked;
-#if __SIZEOF_POINTER__ > 4
-  base = GUEST_GET(world->modelIds, void *);
-#else
-#line 93
-  base = world->modelIds;
-#endif
+  base = ((void *)(world->modelIds));
 #line 94
   count = ((struct SceneModelIdTable *)(base))->count;
   ptr = &((struct SceneModelIdTable *)(base))->entries[0];
@@ -136,119 +103,58 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId)
 }
 
 int Scene_GetModelIdAtIndex(void *world, int modelIndex) {
-#if __SIZEOF_POINTER__ > 4
-    unsigned short *base = (unsigned short *)(GUEST_GET(((struct Shared_World *)(world))->modelIds, char *) + 8);
-#else
-#line 120
-    unsigned short *base = (unsigned short *)((char *)((struct Shared_World *)(world))->modelIds + 8);
-#endif
+    unsigned short *base = (unsigned short *)(((char *)(((struct Shared_World *)(world))->modelIds)) + 8);
 #line 121
     return base[modelIndex];
 }
 
 /* Changes an object's model when the requested model id is present in the resource bank, then rebuilds its model data. */
 
-extern void Gobjinst_LoadModel(ObjectSceneChangeInstanceModel *,void *,s32,s32);
+extern void Gobjinst_LoadModel(void *, void *, s32, s32);
 static inline s32 find(SceneModelIdTable *table,u16 id) {
  s32 index=0,count; u16 *entry;entry=table->entries;count=table->count;
  if(count>0) { do {if(*entry==id) return index; index++;entry++;} while(index<count); }
  return -1;
 }
-void Scene_ChangeInstanceModel(SceneModelBankView *modelBank,ObjectSceneChangeInstanceModel *draw,s32 modelId,s32 extra) {
- s32 index=0;
- if(draw->id!=modelId) {
-#if __SIZEOF_POINTER__ > 4
- index=find(GUEST_GET(modelBank->table, SceneModelIdTable *),modelId);
-#else
-#line 137
- index=find(modelBank->table,modelId);
-#endif
-#line 138
- if(index!=-1){draw->index=index;draw->id=modelId;Gobjinst_LoadModel(draw,GUEST_PTR(modelBank->modelDirectory, void *),modelBank->directoryBank,extra);}
- }
+void Scene_ChangeInstanceModel(SceneModelBankView *modelBank, ObjectSceneChangeInstanceModel *draw,
+                               s32 modelId, s32 extra) {
+    Shared_World *world = (Shared_World *)modelBank;
+    LevelActor *actor = (LevelActor *)draw;
+    if (actor->type == modelId) return;
+    s32 index = find(world->modelIds, modelId);
+    if (index == -1) return;
+    actor->modelIndex = index;
+    actor->type = modelId;
+    Gobjinst_LoadModel(actor, world->indexedDirectory, world->indexedBank, extra);
 }
 
-
 void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex) {
-#if __SIZEOF_POINTER__ > 4
     void *sections;
     char *section;
     if (!modelIndex) return 0;
-    sections = GUEST_GET(world->modelSections, void *);
+    sections = ((void *)(world->modelSections));
     if (!sections) return 0;
     section = GetPackSection(sections, 0);
     if (!section) return 0;
     return section + 8 + *modelIndex * 100;
-#else
-#line 144
-    s32 base;
-    s32 idx;
-
-    if (modelIndex == 0) {
-        return 0;
-    }
-    base = GUEST_WORD(int, ((char *)GetPackSection(world->modelSections, 0)) + 8);
-    idx = *modelIndex;
-    return (void *)(base + idx * 100);
-#endif
 #line 153
 }
 
 
-u32 Scene_GetModelSectionTwoIndex(Shared_World *world, s32 modelId) {
-#if __SIZEOF_POINTER__ > 4
-    void *sections;
-    u8 *section;
-    u8 *record;
-    u32 base, word;
-    if (modelId == 0) return (u32)-1;
-    sections = GUEST_GET(world->modelSections, void *);
-    if (!sections) return (u32)-1;
-    section = GetPackSection(sections, 2);
-    record = n64c_guest_to_host(modelId, 32);
-    if (!n64c_host_to_guest(section, 8, &base) || !n64c_host_to_guest(record, 32, &word) ||
-        word < base + 8 || (word - base - 8) % 32) return (u32)-1;
-    return (word - base - 8) / 32;
-#else
-#line 157
-    s32 offset;
-    s32 result;
-
-    if (modelId == 0) {
-        return -1;
-    }
-    offset = GUEST_WORD(int, ((char *)GetPackSection(world->modelSections, 2)) + 8);
-    result = modelId - offset;
-    return (u32)result >> 5;
-#endif
-#line 166
+u32 Scene_GetModelSectionTwoIndex(Shared_World *world, void *record) {
+    if (!world->modelSections || !record) return (u32)-1;
+    StridedTable *table = GetPackSection(world->modelSections, 2);
+    uintptr_t offset = (uintptr_t)record - (uintptr_t)table - 8;
+    if (offset % 32 || offset / 32 >= table->count) return (u32)-1;
+    return offset / 32;
 }
 
-s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
-#if __SIZEOF_POINTER__ > 4
-    void *sections = GUEST_GET(((Shared_World *)world)->modelSections, void *);
-    StridedTable *table;
-    u32 start, offset;
+void *Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
+    void *sections = ((void *)(((Shared_World *)world)->modelSections));
     if (!sections || modelId < 0) return 0;
-    table = GetPackSection(sections, 2);
-    if (!n64c_host_to_guest(table, 8, &start) || modelId >= table->count ||
-        (u32)modelId > (0xffffffffu - 40) / 32) return 0;
-    offset = 8 + (u32)modelId * 32;
-    if (!n64c_host_to_guest(table, offset + 32, &start)) return 0;
-    return start + offset;
-#else
-#line 175
-    s32 raw;
-    s32 base;
-
-    raw = GUEST_WORD(int, GetPackSection(((Shared_World *)world)->modelSections, 2));
-    base = raw + 8;
-    if (modelId < 0 || modelId >= ((StridedTable *)raw)->count) {
-        return 0;
-    }
-    return base + (modelId << 5);
-#endif
-#line 184
+    StridedTable *table = GetPackSection(sections, 2);
+    if (modelId >= table->count) return 0;
+    return (u8 *)table + 8 + (uintptr_t)modelId * 32;
 }
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);
@@ -261,12 +167,7 @@ void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIn
     s32 idx;
     s32 idx2;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->secondaryLevels, void *), 0), index), 0);
-#else
-#line 199
-    table = GetPackSection(GetPackSection(GetPackSection(world->secondaryLevels, 0), index), 0);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 200
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -301,12 +202,7 @@ void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex,
     s32 idx;
     s32 idx2;
 
-#if __SIZEOF_POINTER__ > 4
-    secondaryLevels = GUEST_GET(world->secondaryLevels, void *);
-#else
-#line 237
-    secondaryLevels = world->secondaryLevels;
-#endif
+    secondaryLevels = ((void *)(world->secondaryLevels));
 #line 238
     levelIndex = world->level;
     table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);
@@ -338,12 +234,7 @@ s32 Scene_TestCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex)
     s32 mask;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    secondaryLevels = GUEST_GET(world->secondaryLevels, void *);
-#else
-#line 272
-    secondaryLevels = world->secondaryLevels;
-#endif
+    secondaryLevels = ((void *)(world->secondaryLevels));
 #line 273
     levelIndex = world->level;
     table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);

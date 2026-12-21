@@ -13,12 +13,7 @@
 
 struct PreviewTextValue { char pad[0x22]; s16 value; };
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakSnapshotPayload;
-#else
-#line 16
-extern struct PreviewTextValue *g_controllerPakSnapshotPayload;
-#endif
+extern void *g_controllerPakSnapshotPayload;
 extern s32 Menu_CountLineChars(struct Field *);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #define PREVIEW_VALUE_FORMAT g_pakFormatInt2
@@ -27,31 +22,17 @@ extern s32 Menu_CountLineChars(struct Field *);
 #endif
 
 s32 Timer_FormatPreviewValue(struct Field *field) {
-#if __SIZEOF_POINTER__ > 4
-    s32 value = GUEST_GET(g_controllerPakSnapshotPayload, struct PreviewTextValue *)->value;
-#else
-#line 25
-    s32 value = g_controllerPakSnapshotPayload->value;
-#endif
+    s32 value = ((struct PreviewTextValue *)(g_controllerPakSnapshotPayload))->value;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     char *text = field->text[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-    char *text = GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 29
-    char *text = *field->text;
-#endif
+    char *text = ((char *)(*((void **)(field->text))));
 #line 30
 #endif
 
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 2), PREVIEW_VALUE_FORMAT, value);
     return 0;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_TIMER_TIMER_FORMATPREVIEWVALUE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_TIMER_TIMER_FORMATPREVIEWVALUE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

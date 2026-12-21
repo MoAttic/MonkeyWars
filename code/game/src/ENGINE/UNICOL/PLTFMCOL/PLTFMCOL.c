@@ -56,24 +56,12 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     f32 angle;
 
     anim = &((LevelActor *)obj)->behaviorFlags;
-#if __SIZEOF_POINTER__ > 4
-    shape = (CollisionShapeDefinition *)(&GUEST_GET(((LevelActor *)obj)->definition, struct ActorDefinitionFlagsView *)->flags);
-#else
-#line 58
-    shape = (CollisionShapeDefinition *)(&((LevelActor *)obj)->definition->flags);
-#endif
+    shape = (CollisionShapeDefinition *)(&((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->flags);
 #line 59
     if (attachment != 0) {
-#if __SIZEOF_POINTER__ > 4
-        grow = Gobjinst_GetActorRadius(GUEST_PTR(attachment, void *));
-        lift = Gobjinst_GetActorHeight(GUEST_PTR(attachment, void *));
-        extra = InstHdr_GetActorBaseOffset(GUEST_PTR(attachment, void *));
-#else
-#line 60
-        grow = Gobjinst_GetActorRadius(GUEST_PTR(attachment, void *));
-        lift = Gobjinst_GetActorHeight(GUEST_PTR(attachment, void *));
-        extra = InstHdr_GetActorBaseOffset(GUEST_PTR(attachment, void *));
-#endif
+        grow = Gobjinst_GetActorRadius(((void *)(attachment)));
+        lift = Gobjinst_GetActorHeight(((void *)(attachment)));
+        extra = InstHdr_GetActorBaseOffset(((void *)(attachment)));
 #line 63
     } else {
         lift = 0.0f;
@@ -121,13 +109,13 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     corners[7].y = bottom;
     corners[7].z = minZ;
     BuildPitchMatrix(rest, ((Dest *)anim)->restPitch);
-    sine = Gu_Sinf(((LevelActor *)obj)->yaw * 0.5f);
+    sine = R_Sinf(((LevelActor *)obj)->yaw * 0.5f);
     yaw.x = 0.0f;
     yaw.y = sine;
     yaw.z = 0.0f;
     angle = ((LevelActor *)obj)->yaw * 0.5f;
     g_turretAimSine = sine;
-    yaw.w = Math_Cosf(angle);
+    yaw.w = R_Cosf(angle);
     MultiplyQuaternions(&orient, &yaw, &((LevelActor *)obj)->rotation);
     MatrixFromQuaternion(&orient, turn);
     Graphu64_MultiplyAffineMatrices(matrix, rest, turn);
@@ -176,34 +164,17 @@ void CPlatformCollision_PushActorFromBox(ActorCPlatformCollisionPushActorFromBox
     f32 extent3;
     void *saved_collision;
     s32 hit;
-#if __SIZEOF_POINTER__ > 4
     u32 collision_pin;
-#endif
 
     if (actor->movement.y > 0.0f) {
         query->word0 = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentPolygon(actor, query, 0)) {
-#if __SIZEOF_POINTER__ > 4
-            saved_collision = GUEST_GET(g_collisionCurrentActor, void *);
-#else
-#line 168
-            saved_collision = g_collisionCurrentActor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            collision_pin = guest_pin(collision);
-            GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
-#else
-#line 169
-            g_collisionCurrentActor = collision;
-#endif
+            saved_collision = ((void *)(g_collisionCurrentActor));
+            collision_pin = ((uintptr_t)(collision));
+            ((g_collisionCurrentActor) = (void *)(collision_pin));
             hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(input->owner, owner);
-#else
-#line 171
-            input->owner = owner;
-#endif
+            ((input->owner) = (owner));
 #line 172
             extent0 = InstHdr_GetActorReach(input);
             extent1 = Gobjinst_GetActorRadius(input);
@@ -228,13 +199,8 @@ void CPlatformCollision_PushActorFromBox(ActorCPlatformCollisionPushActorFromBox
                 }
                 input->flags38 = (input->flags38 & ~3) | 2;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_collisionCurrentActor, saved_collision);
-            n64c_guest_unpin(collision_pin);
-#else
-#line 195
-            g_collisionCurrentActor = saved_collision;
-#endif
+            ((g_collisionCurrentActor) = (saved_collision));
+            ((void)(collision_pin));
         }
     }
     if (actor->movement.y < 0.0f) {
@@ -276,43 +242,21 @@ void CPlatformCollision_PushActorFromCylinder(ActorCPlatformCollisionPushActorFr
     void *saved_collision;
     void *entry;
     void *owner_data;
-#if __SIZEOF_POINTER__ > 4
     u32 collision_pin;
-#endif
 
     owner_data = &((LevelActor *)owner)->position0;
-#if __SIZEOF_POINTER__ > 4
-    entry = &(GUEST_GET(owner->entries, ActorDefinitionHeader *))->flags;
-#else
-#line 239
-    entry = &((ActorDefinitionHeader *)owner->entries)->flags;
-#endif
+    entry = &(((ActorDefinitionHeader *)(owner->entries)))->flags;
 #line 240
     height = ((CollisionShapeDefinition *)entry)->radius + Gobjinst_GetActorRadius(input);
     if (actor->movement.y > 0.0f) {
         query->word0 = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentDisk(actor, query, owner_data, height, 0)) {
-#if __SIZEOF_POINTER__ > 4
-            saved_collision = GUEST_GET(g_collisionCurrentActor, void *);
-#else
-#line 245
-            saved_collision = g_collisionCurrentActor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            collision_pin = guest_pin(collision);
-            GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
-#else
-#line 246
-            g_collisionCurrentActor = collision;
-#endif
+            saved_collision = ((void *)(g_collisionCurrentActor));
+            collision_pin = ((uintptr_t)(collision));
+            ((g_collisionCurrentActor) = (void *)(collision_pin));
             hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(input->owner, owner);
-#else
-#line 248
-            input->owner = owner;
-#endif
+            ((input->owner) = (owner));
 #line 249
             extent0 = InstHdr_GetActorReach(input);
             extent1 = Gobjinst_GetActorRadius(input);
@@ -337,13 +281,8 @@ void CPlatformCollision_PushActorFromCylinder(ActorCPlatformCollisionPushActorFr
                 }
                 input->flags38 = (input->flags38 & ~3) | 2;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_collisionCurrentActor, saved_collision);
-            n64c_guest_unpin(collision_pin);
-#else
-#line 272
-            g_collisionCurrentActor = saved_collision;
-#endif
+            ((g_collisionCurrentActor) = (saved_collision));
+            ((void)(collision_pin));
         }
     }
     if (actor->movement.y < 0.0f) {
@@ -374,59 +313,29 @@ void CPlatformCollision_TraceShape(ActorCPlatformCollisionTraceShape *actor, Pla
 
     __builtin_memset(&query, 0, sizeof(query));
 
-#if __SIZEOF_POINTER__ > 4
-    entry = &(GUEST_GET(owner->entries, RayEntryBlock *))->entry;
-#else
-#line 301
-    entry = &((RayEntryBlock *)owner->entries)->entry;
-#endif
+    entry = &(((RayEntryBlock *)(owner->entries)))->entry;
 #line 302
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(actor->collisionShape, char *)!= &g_supportingPlatformCollisionQuery) && ((GUEST_GET(actor->collisionShape, Shape *))->enabled != 0)) {
-#else
-#line 302
-    if ((actor->collisionShape != &g_supportingPlatformCollisionQuery) && (((Shape *)actor->collisionShape)->enabled != 0)) {
-#endif
+    if ((((char *)(actor->collisionShape))!= &g_supportingPlatformCollisionQuery) && ((((Shape *)(actor->collisionShape)))->enabled != 0)) {
 #line 303
         f32 value;
         s32 *word;
         void *owner_data;
 
-#if __SIZEOF_POINTER__ > 4
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((s32)GUEST_GET_WORD(actor->owner)));
-#else
-#line 307
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, GUEST_WORD(int, actor->owner));
-#endif
-#line 308
-#if __SIZEOF_POINTER__ > 4
-        query.word4 = 0;
-#else
+        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((s32)((uintptr_t)(actor->owner))));
 #line 308
         query.word4 = 0;
-#endif
 #line 309
         query.word8 = 2;
         query.wordC = 0;
         query.word10 = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(query.owner, owner);
-#else
-#line 312
-        query.owner = owner;
-#endif
+        ((query.owner) = (owner));
 #line 313
         query.index = -1;
         switch (entry->kind) {
         case 1:
             word = &query.word0;
             owner_data = &((LevelActor *)owner)->position0;
-#if __SIZEOF_POINTER__ > 4
-            value = (GUEST_GET(owner->entries, RayEntryBlock *))->entry.value + actor->radius;
-#else
-#line 318
-            value = ((RayEntryBlock *)owner->entries)->entry.value + actor->radius;
-#endif
+            value = (((RayEntryBlock *)(owner->entries)))->entry.value + actor->radius;
 #line 319
             if ((actor->movementX != *(f32 *)&query.word4) ||
                 (actor->movementZ != *(f32 *)&query.word4)) {
@@ -500,26 +409,11 @@ void CPlatformCollision_ProcessRiderMotion(ActorCPlatformCollisionProcessRiderMo
 
     __builtin_memset(&query, 0, sizeof(query));
 
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(actor->owner, PlatformCollisionEntryOwner *);
-#else
-#line 389
-    owner = actor->owner;
-#endif
+    owner = ((PlatformCollisionEntryOwner *)(actor->owner));
 #line 390
-#if __SIZEOF_POINTER__ > 4
-    entry = (CollisionKindRecord *)(&(GUEST_GET(owner->entries, ActorDefinitionHeader *))->flags);
-#else
-#line 390
-    entry = (CollisionKindRecord *)(&((ActorDefinitionHeader *)owner->entries)->flags);
-#endif
+    entry = (CollisionKindRecord *)(&(((ActorDefinitionHeader *)(owner->entries)))->flags);
 #line 391
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(actor->flags, s32 *) & 0x40000) {
-#else
-#line 391
-    if (*actor->flags & 0x40000) {
-#endif
+    if (*((s32 *)(actor->flags)) & 0x40000) {
 #line 392
         saved_previous = actor->previous;
         saved_position = actor->position;
@@ -529,20 +423,10 @@ void CPlatformCollision_ProcessRiderMotion(ActorCPlatformCollisionProcessRiderMo
         query.word8 = 1;
         query.wordC = 0;
         query.word10 = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(query.input, input);
-#else
-#line 400
-        query.input = input;
-#endif
+        ((query.input) = (input));
 #line 401
         query.index = -1;
-#if __SIZEOF_POINTER__ > 4
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, GUEST_WORD(s32, input));
-#else
-#line 402
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, GUEST_WORD(int, input));
-#endif
+        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((s32)(input)));
 #line 403
         switch (entry->kind) {
         case 1:
@@ -568,30 +452,13 @@ void CPlatformCollision_LiftActorToSurface(PlatformSavedCollisionQueryView *acto
     f32 extent2;
     f32 extent3;
     void *saved_collision;
-#if __SIZEOF_POINTER__ > 4
     u32 collision_pin;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
-    saved_collision = GUEST_GET(g_collisionCurrentActor, void *);
-#else
-#line 428
-    saved_collision = g_collisionCurrentActor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    collision_pin = guest_pin(collision);
-    GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
-#else
-#line 429
-    g_collisionCurrentActor = collision;
-#endif
+    saved_collision = ((void *)(g_collisionCurrentActor));
+    collision_pin = ((uintptr_t)(collision));
+    ((g_collisionCurrentActor) = (void *)(collision_pin));
     hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(input->owner, owner);
-#else
-#line 431
-    input->owner = owner;
-#endif
+    ((input->owner) = (owner));
 #line 432
     extent0 = InstHdr_GetActorReach(input);
     extent1 = Gobjinst_GetActorRadius(input);
@@ -616,11 +483,6 @@ void CPlatformCollision_LiftActorToSurface(PlatformSavedCollisionQueryView *acto
         }
         input->flags38 = (input->flags38 & ~3) | 2;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_collisionCurrentActor, saved_collision);
-    n64c_guest_unpin(collision_pin);
-#else
-#line 455
-    g_collisionCurrentActor = saved_collision;
-#endif
+    ((g_collisionCurrentActor) = (saved_collision));
+    ((void)(collision_pin));
 }

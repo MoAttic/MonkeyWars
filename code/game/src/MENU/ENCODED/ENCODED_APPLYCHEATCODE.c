@@ -33,19 +33,14 @@ s32 Encoded_ApplyCheatCode(void)
 
     g_encodedCheatCharacterIndex = -1;
     for (i = 0; i < 12; i++) {
-#if __SIZEOF_POINTER__ > 4
-        code = GUEST_GET(g_encodedCheatDefinitions[i].code, u8 *);
-#else
-#line 34
-        code = g_encodedCheatDefinitions[i].code;
-#endif
+        code = ((u8 *)(g_encodedCheatDefinitions[i].code));
 #line 35
         j = 0;
-        if ((s32)Libc_StringLength((const char *)code) != (s32)Libc_StringLength((const char *)g_encodedCheatCode)) {
+        if ((s32)native_string_length((const char *)code) != (s32)native_string_length((const char *)g_encodedCheatCode)) {
             match = 0;
         } else {
             for (;;) {
-                if (j < (s32)Libc_StringLength((const char *)code)) {
+                if (j < (s32)native_string_length((const char *)code)) {
                     if ((code[j] ^ j) != g_encodedCheatCode[j]) {
                         match = 0;
                         break;
@@ -83,11 +78,7 @@ int Encoded_ApplyEveryCheatCode(int *flags) {
     u8 *code;
 
     for (i = 0; i < 12; i++) {
-#if __SIZEOF_POINTER__ > 4
-        code = GUEST_GET(g_encodedCheatDefinitions[i].code, u8 *);
-#else
-        code = g_encodedCheatDefinitions[i].code;
-#endif
+        code = ((u8 *)(g_encodedCheatDefinitions[i].code));
         for (j = 0; code[j] != 0 && j < 99; j++) {
             g_encodedCheatCode[j] = (u8)(code[j] ^ j);
         }

@@ -28,7 +28,7 @@ s32 Cbarrel_SelectWeightedAnimation(s32 owner, s32 unused, struct IntPair *table
         if (table->first == 0 && picker.count != 0) {
             goto choose;
         }
-        if ((flags & table->first) && Gobjinst_ChooseAnimationVariant(GUEST_PTR(owner, void *), table->second, -1) != -1) {
+        if ((flags & table->first) && Gobjinst_ChooseAnimationVariant(((void *)(owner)), table->second, -1) != -1) {
             Lists_AppendWeightedEntry(&picker, (s16) table->second, 10);
         }
         table++;
@@ -38,7 +38,7 @@ s32 Cbarrel_SelectWeightedAnimation(s32 owner, s32 unused, struct IntPair *table
     }
 choose:
     pick = Lists_ChooseWeightedTableEntry(&picker);
-    if (Gobjinst_ChooseAnimationVariant(GUEST_PTR(owner, void *), pick, -1) == -1) {
+    if (Gobjinst_ChooseAnimationVariant(((void *)(owner)), pick, -1) == -1) {
         return first;
     }
     return pick;

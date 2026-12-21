@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef SCENE_SHAREDRECATE4V1_H
 #define SCENE_SHAREDRECATE4V1_H
@@ -11,12 +11,7 @@ struct SceneActorKindView {
     Shared_SceneActorKind kind; /* +0xE4: src/Scene_LoadLevelResources_SceneResourceState.c */
     char padE6[0x2];
 };
-typedef char SceneActorKindViewSizeCheck[GUEST_LAYOUT(sizeof(SceneActorKindView) == 0xE8) ? 1 : -1];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SCENE_SHAREDRECATE4V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SCENE_SHAREDRECATE4V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

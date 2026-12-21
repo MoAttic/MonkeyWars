@@ -15,12 +15,7 @@
 #if defined(VERSION_US_REV1)
 /* Edits a byte, integer, or float option and propagates it to the active resource records. */
  /* extern */
-#if __SIZEOF_POINTER__ > 4
 u8 *Scene_GetModelRecordByIndexPointer(Shared_World *, void *); /* extern */
-#else
-#line 18
-void *Scene_GetModelRecordByIndexPointer(Shared_World *, void *); /* extern */
-#endif
 #line 19
 s32 Menu_CountLineChars(void *); /* extern */
 s32 Menu_TryCreateMenu(void *, void *, void *); /* extern */
@@ -39,34 +34,19 @@ s32 Pak_AdjustModelField(OptionEditState *label, OptionEditState *menu, s32 thir
     ResourceManagerState *resourceManager;
     char *modelRecord;
     fieldValue = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsStartPressed(GUEST_PTR(menu->controller, Shared_Effect *)) != 0) {
-#else
-#line 36
-    if (Control_IsStartPressed(GUEST_PTR(menu->controller, void *)) != 0) {
-#endif
+    if (Control_IsStartPressed(((Shared_Effect *)(menu->controller))) != 0) {
 #line 37
-        return Menu_TryCreateMenu(label, menu, GUEST_PTR(third, void *));
+        return Menu_TryCreateMenu(label, menu, ((void *)(third)));
     }
-#if __SIZEOF_POINTER__ > 4
-    selectedObject = GUEST_GET(menu->selectedObject, OptionEditState *);
-#else
-#line 39
-    selectedObject = menu->selectedObject;
-#endif
+    selectedObject = ((OptionEditState *)(menu->selectedObject));
 #line 40
     if (selectedObject != NULL) {
-#if __SIZEOF_POINTER__ > 4
-        modelOwner = GUEST_GET(selectedObject->modelOwner, OptionEditState *);
-#else
-#line 41
-        modelOwner = selectedObject->modelOwner;
-#endif
+        modelOwner = ((OptionEditState *)(selectedObject->modelOwner));
 #line 42
         if (modelOwner != NULL) {
             modelIndex = modelOwner->modelIndex;
             if (modelIndex != 0) {
-                fieldAddress = Scene_GetModelRecordByIndexPointer(&g_world, GUEST_PTR(modelIndex, void *)) + fieldOffset;
+                fieldAddress = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelIndex))) + fieldOffset;
 #line 46
                 switch (wrap) { /* irregular */
                 case 0:
@@ -86,25 +66,13 @@ s32 Pak_AdjustModelField(OptionEditState *label, OptionEditState *menu, s32 thir
                     *(f32 *)fieldAddress = fieldValue;
                     break;
                 }
-#if __SIZEOF_POINTER__ > 4
-                textAddress = *GUEST_GET(label->textAddressPointer, s32 *);
-#else
-#line 64
-                textAddress = *label->textAddressPointer;
-#endif
+                textAddress = *((s32 *)(label->textAddressPointer));
 #line 65
                 length=Menu_CountLineChars(label);
                 length-=6;
-#if __SIZEOF_POINTER__ > 4
-                Libc_FormatString(GUEST_PTR(textAddress + length, char *), &g_pakFormatInt06, (s32) ((f32) fieldValue / displayDivisor));
+                native_sprintf(((char *)(textAddress + length)), &g_pakFormatInt06, (s32) ((f32) fieldValue / displayDivisor));
                 if (g_modelEditorApplyToAllRecords != 0) {
-                    resourceManager = GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
-#else
-#line 67
-                Libc_FormatString(GUEST_PTR(textAddress + length, void *), &g_pakFormatInt06, (s32) ((f32) fieldValue / displayDivisor));
-                if (g_modelEditorApplyToAllRecords != 0) {
-                    resourceManager = GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
-#endif
+                    resourceManager = GetPackSection(((void *)(g_modelEditPack)), 0);
 #line 70
                     modelRecordIndexOrLimit = 0;
                     countValue = resourceManager->count;
@@ -153,60 +121,35 @@ void Pak_SetRecordTypeFour(s16 *record) {
 extern s32 Pak_AdjustModelField(OptionEditState *, OptionEditState *, s32, s32, s32, s32, s32, f32);
 
 void Pak_AdjustModelByteZero(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 0, 0, 1, 0xFF, (1.0f));
-#else
-#line 117
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 0, 0, 1, 0xFF, (1.0f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 0, 0, 1, 0xFF, (1.0f));
 #line 118
 }
 
 /* Forwards its three arguments to Pak_AdjustModelField with 0, 1, 1, 0xFF and the pooled constant (1.0f). */
 
 void Pak_AdjustModelByteOne(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 0, 1, 1, 0xFF, (1.0f));
-#else
-#line 123
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 0, 1, 1, 0xFF, (1.0f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 0, 1, 1, 0xFF, (1.0f));
 #line 124
 }
 
 /* Forwards its three arguments to Pak_AdjustModelField with 0, 2, 1, 0xFF and the pooled constant (1.0f). */
 
 void Pak_AdjustModelByteTwo(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 0, 2, 1, 0xFF, (1.0f));
-#else
-#line 129
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 0, 2, 1, 0xFF, (1.0f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 0, 2, 1, 0xFF, (1.0f));
 #line 130
 }
 
 /* Forwards its three arguments to Pak_AdjustModelField with 1, 8, 0xA, 0x7D0 and the pooled constant (1.0f). */
 
 void Pak_AdjustModelWordAt08(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 1, 8, 10, 2000, (1.0f));
-#else
-#line 135
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 1, 8, 10, 2000, (1.0f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 1, 8, 10, 2000, (1.0f));
 #line 136
 }
 
 /* Forwards its three arguments to Pak_AdjustModelField with 2, 0x10, 0x66, 0xA000 and the pooled constant (10.239999771118164f). */
 
 void Pak_AdjustModelFloatAt10(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 2, 16, 102, 0xA000, (10.239999771118164f));
-#else
-#line 141
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 2, 16, 102, 0xA000, (10.239999771118164f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 2, 16, 102, 0xA000, (10.239999771118164f));
 #line 142
 }
 
@@ -214,12 +157,7 @@ void Pak_AdjustModelFloatAt10(void *first, void *second, void *third) {
    (1.0f). */
 
 void Pak_AdjustModelFloatAt14(void *first, void *second, void *third) {
-#if __SIZEOF_POINTER__ > 4
-    Pak_AdjustModelField(first, second, GUEST_WORD(s32, third), 2, 20, 1, 180, (1.0f));
-#else
-#line 148
-    Pak_AdjustModelField(first, second, GUEST_WORD(int, third), 2, 20, 1, 180, (1.0f));
-#endif
+    Pak_AdjustModelField(first, second, ((s32)(third)), 2, 20, 1, 180, (1.0f));
 #line 149
 }
 #endif

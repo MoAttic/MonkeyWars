@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA_H
 #define RENDER_WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA_H
@@ -50,12 +50,7 @@ struct PlayerForceMarkerMatrixView {
 };
 struct PlayerForceMarkerOwnerView {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr transformOwner;
-#else
-#line 51
-    MatrixF * transformOwner;
-#endif
+    void *transformOwner;
 #line 52
 };
 struct PlayerLoopingSoundHandleView {
@@ -67,11 +62,7 @@ struct PlayerForceMarkerStateView {
     s32 remainingTime;
 };
 extern void Playerai_StopPrimaryAttachedSound(void *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

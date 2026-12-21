@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef CAMERA_COLLISION_SWEEP_VIEWS_H
 #define CAMERA_COLLISION_SWEEP_VIEWS_H
@@ -27,12 +27,7 @@ struct Access_s32_D0 {
     s32 field;
 };
 struct Group {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lead;
-#else
-#line 28
     void *lead;
-#endif
 #line 29
     char pad4[0x24];
     char members[1];
@@ -60,11 +55,7 @@ extern s32 CCollision_TraceActorMotion(ActorMotion *object);
 extern void CCollision_SetSweepRange(struct Range *range, f32 low, float mid, f32 high, f32 extra);
 extern s32 Unicol_MoveActorWithCollision(UnicolActor *actor, CVector3 position, u32 *flags);
 extern s32 CCollision_SweepUniformExtent(char *actorStorage, CVector3 startPosition, CVector3 endPosition, struct CCollisionInfo2_t *sweepSurfaceSettings, f32 sweepExtent);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_CAMERA_COLLISION_SWEEP_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_CAMERA_COLLISION_SWEEP_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

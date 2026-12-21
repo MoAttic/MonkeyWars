@@ -77,20 +77,8 @@ extern void Cinema_ReleaseSequenceContext(void);
 extern void Tsmos_DeactivateControllerState(void);
 
 /* The message screen g_gameOptionsScreenState; its word at 0xC marks the message handled. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameOptionsScreenState;
-#else
-#line 74
-extern GUEST_PTR_FIELD(void *) g_gameOptionsScreenState;
-#define g_gameOptionsScreenState STORAGE_VIEW(g_gameOptionsScreenState, struct CompactOptionsPageView *)
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 75
-extern GUEST_PTR_FIELD(void *) g_optionsShortcutScreen;
-#define g_optionsShortcutScreen STORAGE_VIEW(g_optionsShortcutScreen, struct MessageScreen *)
-#endif
+extern void *g_gameOptionsScreenState;
+extern void *g_optionsShortcutScreen;
 extern void Frontend_StartMenuImageTransition(struct MessageScreen *);
 
 extern void Widget_SetWidgetFlag08(void *object, int enabled);
@@ -110,29 +98,14 @@ extern FieldRow g_tabOptionsActorKinds[];
 extern TabOptionsEventHandler g_tabOptionsEventHandlers;
 
 s32 Frontend_DestroyCompactOptionsPage(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_gameOptionsScreenState, struct CompactOptionsPageView *));
-#else
-#line 95
-    Cache_FreeMemory(g_gameOptionsScreenState);
-#endif
+    Cache_FreeMemory(((struct CompactOptionsPageView *)(g_gameOptionsScreenState)));
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_gameOptionsScreenState, 0);
-#else
-#line 97
-    g_gameOptionsScreenState = 0;
-#endif
+    ((g_gameOptionsScreenState) = (0));
     return 0;
 }
 
 s32 Frontend_ActivateCompactOptionsPage(void) {
-#if __SIZEOF_POINTER__ > 4
-    struct CompactOptionsPageView *state = GUEST_GET(g_gameOptionsScreenState, struct CompactOptionsPageView *);
-#else
-#line 102
-    struct CompactOptionsPageView *state = g_gameOptionsScreenState;
-#endif
+    struct CompactOptionsPageView *state = ((struct CompactOptionsPageView *)(g_gameOptionsScreenState));
 
     if (state == 0) {
         return 0;
@@ -172,34 +145,19 @@ s32 Frontend_DispatchCompactOptionsEvent(void *menuActor, s32 eventKind, s32 eve
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_compactOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 182
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 183
         do {
             if (row->event == eventKind) {
                 actor = menuActor;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#else
-#line 188
-                    return row->handler(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
 #line 189
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 192
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 193
     }
     return 0;
@@ -210,19 +168,9 @@ extern void Menu_ReleasePauseBayModel(void);
 s32 Frontend_DestroyTabOptionsPage(void) {
     Menu_ReleasePauseBayModel();
     UI_Options_ResetTabSubmenuTransition();
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));
-#else
-#line 198
-    Cache_FreeMemory(g_optionsShortcutScreen);
-#endif
+    Cache_FreeMemory(((struct MessageScreen *)(g_optionsShortcutScreen)));
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsShortcutScreen, 0);
-#else
-#line 200
-    g_optionsShortcutScreen = 0;
-#endif
+    ((g_optionsShortcutScreen) = (0));
     Cinema_ReleaseSequenceContext();
     return 0;
 }
@@ -279,80 +227,25 @@ s32 Frontend_HandleTabOptionsShortcut(void) {
         }
 reopen:
     Tsmos_DeactivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));
-#else
-#line 258
-    Frontend_StartMenuImageTransition(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->shown = 1;
-#else
-#line 259
-    g_optionsShortcutScreen->shown = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->timer = -1;
-#else
-#line 260
-    g_optionsShortcutScreen->timer = -1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->window, void *), 1);
-#else
-#line 261
-    Widget_SetWidgetFlag08(g_optionsShortcutScreen->window, 1);
-#endif
+    Frontend_StartMenuImageTransition(((struct MessageScreen *)(g_optionsShortcutScreen)));
+    ((struct MessageScreen *)(g_optionsShortcutScreen))->shown = 1;
+    ((struct MessageScreen *)(g_optionsShortcutScreen))->timer = -1;
+    Widget_SetWidgetFlag08(((void *)(((struct MessageScreen *)(g_optionsShortcutScreen))->window)), 1);
 #line 262
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->second_window, void *), 1);
-#else
-#line 262
-    Widget_SetWidgetFlag08(g_optionsShortcutScreen->second_window, 1);
-#endif
+    Widget_SetWidgetFlag08(((void *)(((struct MessageScreen *)(g_optionsShortcutScreen))->second_window)), 1);
 #line 263
     Cinema_ReleaseSequenceContext();
     goto done;
 retry:
     Tsmos_DeactivateControllerState();
     if (ScenarioSetup_StartRandomCupStage() == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->mode = 5;
-#else
-#line 271
-        g_optionsShortcutScreen->mode = 5;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->next_mode = 4;
-#else
-#line 272
-        g_optionsShortcutScreen->next_mode = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->timer = 20;
-#else
-#line 273
-        g_optionsShortcutScreen->timer = 20;
-#endif
+        ((struct MessageScreen *)(g_optionsShortcutScreen))->mode = 5;
+        ((struct MessageScreen *)(g_optionsShortcutScreen))->next_mode = 4;
+        ((struct MessageScreen *)(g_optionsShortcutScreen))->timer = 20;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Frontend_StartMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));
-#else
-#line 275
-        Frontend_StartMenuImageTransition(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->shown = 1;
-#else
-#line 276
-        g_optionsShortcutScreen->shown = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *)->timer = 0;
-#else
-#line 277
-        g_optionsShortcutScreen->timer = 0;
-#endif
+        Frontend_StartMenuImageTransition(((struct MessageScreen *)(g_optionsShortcutScreen)));
+        ((struct MessageScreen *)(g_optionsShortcutScreen))->shown = 1;
+        ((struct MessageScreen *)(g_optionsShortcutScreen))->timer = 0;
     }
     goto done;
 other:
@@ -382,13 +275,8 @@ s32 Frontend_ConsumeTabOptionsEvent(void) {
        music in Menu_FinishTabOptionsTransition. Restore the match music and video mode immediately before
        rebuilding the Pause menu so Pause and resumed gameplay never get stuck at low-res ~2x pixelated scale. */
     {
-#if __SIZEOF_POINTER__ > 4
         struct ScreenMenuFinishTabOptionsTransition *tab_screen =
-            GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *);
-#else
-        struct ScreenMenuFinishTabOptionsTransition *tab_screen =
-            (struct ScreenMenuFinishTabOptionsTransition *)(void *)g_optionsShortcutScreen;
-#endif
+            ((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen));
         int humans = 0;
         int i;
         s32 mode;
@@ -419,34 +307,19 @@ s32 Frontend_DispatchTabOptionsEvent(void *menuActor, s32 eventKind, s32 eventDa
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_tabOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 308
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 309
         do {
             if (row->event == eventKind) {
                 actor = menuActor;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#else
-#line 314
-                    return row->handler(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
 #line 315
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 318
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 319
     }
     return 0;

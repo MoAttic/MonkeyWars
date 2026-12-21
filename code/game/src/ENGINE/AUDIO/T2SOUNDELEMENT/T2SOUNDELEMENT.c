@@ -17,24 +17,24 @@
 
 struct GameAudioContext;
 extern s32 Audio_PlayPositionedSoundWithScale(struct GameAudioContext *context, s32 track, CVector3 position,
-                         s32 spatialMode, s32 owner, f32 volumeScale);
+                         void *trackedPosition, s32 owner, f32 volumeScale);
 
 void SoundElement_InitializeContext(void) {
     Sound_InitializeContext(&g_soundElementContext);
 }
 
-s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, s32 position, s32 ownerId) {
+s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPosition, s32 ownerId) {
     if (g_gameSession.transitionBlocked != 0) {
         return -1;
     }
-    return Sound_PlaySoundAtPosition(&g_soundElementContext, track, soundPosition, position, ownerId);
+    return Sound_PlaySoundAtPosition(&g_soundElementContext, track, soundPosition, trackedPosition, ownerId);
 }
 
-s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, s32 spatialMode, s32 ownerId, f32 playbackScale) {
+s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, void *trackedPosition, s32 ownerId, f32 playbackScale) {
     if (g_gameSession.transitionBlocked != 0) {
         return -1;
     }
-    return Audio_PlayPositionedSoundWithScale(&g_soundElementContext, (s16)trackId, soundPosition, spatialMode, ownerId, playbackScale);
+    return Audio_PlayPositionedSoundWithScale(&g_soundElementContext, (s16)trackId, soundPosition, trackedPosition, ownerId, playbackScale);
 }
 
 s32 SoundElement_PlayFlatSound(s32 track) {
@@ -59,11 +59,11 @@ s32 SoundElement_PlayFlatSound(s32 track) {
     return playbackResult;
 }
 
-s32 SoundElement_PlayInstrumentAtPosition(s32 index, CVector3 position, s32 voiceParameter) {
+s32 SoundElement_PlayInstrumentAtPosition(s32 index, CVector3 position, void *trackedPosition) {
     if (g_gameSession.transitionBlocked != 0) {
         return -1;
     }
-    return Sound_PlayInstrumentAtPosition(&g_soundElementContext, index, position, voiceParameter);
+    return Sound_PlayInstrumentAtPosition(&g_soundElementContext, index, position, trackedPosition);
 }
 
 int SoundElement_PlayFlatInstrument(int index) {
@@ -135,12 +135,7 @@ void SoundElement_PlayDialogGroup(s32 callback) {
 }
 
 void SoundElement_StopDialog(void) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_StopContextDialog(GUEST_WORD(s32, &g_soundElementContext));
-#else
-#line 106
-    Audio_StopContextDialog((s32) &g_soundElementContext);
-#endif
+    Audio_StopContextDialog(((s32)(&g_soundElementContext)));
 #line 107
 }
 

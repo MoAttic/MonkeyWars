@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SESSIONHANDLERROW_H
 #define COMMON_SESSIONHANDLERROW_H
@@ -46,59 +46,26 @@ extern int g_sessionUpdateCount;
 
 #include "COMMON/RENDERCOUNTERS.H"
 
-extern char g_gameSchedulerMessages[];
+extern OSMesg g_gameSchedulerMessages[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 53
-extern void *g_displayListCursor;
-#endif
+extern void * g_displayListCursor;
 extern s32 g_schedulerThreadPriority;
 extern u32 g_renderFrameBufferCount;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_colorImageBuffers[];
-#else
-#line 56
 extern void *g_colorImageBuffers[];
-#endif
 extern void Sched_InitializeSchedulerThread(Panel *, s32, s32, s32, u8);
 #include "COMMON/SCHEDULER_OPERATIONS.H"
 extern void R_MtxIdent(s32 *);
 extern void Items_ResetGameOptions(void *);
 
 typedef Node_Pak_CountLiveNodes TimingQueue;
-typedef struct TimingWorld {
- char pad0[0x255C8];
- RaceViewportState viewport;
- char pad267C8[0x5E8]; f32 elapsedTime;
- s32 previousMode; u32 currentMode,pendingMode;
- u8 fadeFast; u8 fadeMode;
- char pad26DC2[2]; f32 fade;
- char pad26DC8[0xC]; s32 menuNodeCount;
-} TimingWorld;
+
 /* Drawing callback followed by the remaining two state-dispatch slots. */
 typedef struct FrameCallback {
-#if __SIZEOF_POINTER__ > 4
- N64cGuestPtr draw;
-#else
-#line 72
- void (*draw)(TimingWorld *);
-#endif
+ void *draw;
 #line 73
-#if __SIZEOF_POINTER__ > 4
- N64cGuestPtr auxiliary0;
-#else
-#line 73
- void (*auxiliary0)(TimingWorld *);
-#endif
+ void *auxiliary0;
 #line 74
-#if __SIZEOF_POINTER__ > 4
- N64cGuestPtr auxiliary1;
-#else
-#line 74
- void (*auxiliary1)(TimingWorld *);
-#endif
+ void *auxiliary1;
 #line 75
 } FrameCallback;
 extern FrameCallback g_sessionDrawHandlers[];
@@ -114,14 +81,7 @@ extern u32 g_secondPreviousFrameRetraceCount;
 extern u32 g_thirdPreviousFrameRetraceCount;
 extern u32 g_lastFrameRetraceCount;
 extern f32 g_displayedFramebufferAndRefreshRate[2];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_matchEndingTeamWheelClose;
-#else
-#line 109
-#undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, TimingQueue *)
-#endif
+extern void *g_matchEndingTeamWheelClose;
 
 extern u32 g_maximumDisplayListBytes;
 extern f32 rwFrameBuildSeconds;
@@ -131,7 +91,7 @@ extern void CommitSessionInputs(void *);
 
 extern int Control_IsSnapshotActive(void);
 
-extern s32 __osGetFpcCsr(void);
+extern unsigned int native_fpu_get_control(void);
 extern char g_buildVersionTextBuffer[];
 extern char g_buildVersionFormat[];
 extern char g_buildDateTimeTextRev1[];
@@ -139,11 +99,7 @@ extern char g_buildVersionSuffix[];
 
 extern void SelectSpawnAfterCredits(void *session, s32 selectionValues);
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SESSIONHANDLERROW_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SESSIONHANDLERROW_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

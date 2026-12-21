@@ -68,12 +68,7 @@ void Widget_DrawVisibleWidgetClipped(Widget *widget, DrawArgsFrontendDrawVisible
 
 /* Walks a sibling node list and dispatches the by-value event to every node whose flag bit 3 is set. */
 void Widget_DrawVisibleSiblings(Widget *node, DrawArgsFrontendDrawVisibleWidgetClipped event) {
-#if __SIZEOF_POINTER__ > 4
-    for (; node != 0; node = GUEST_GET(node->next, Widget *)) {
-#else
-#line 69
-    for (; node != 0; node = node->next) {
-#endif
+    for (; node != 0; node = ((Widget *)(node->next))) {
 #line 70
         if (node->flags & 8) {
             Widget_DrawWidget(node, VALUE_BITS(sm_dldc, event));
@@ -159,19 +154,9 @@ void Widget_FindWidgetAtPoint(WidgetPointHitView **hit, WidgetPointHitView *node
     if (*hit != 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 154
-    if (node->next != 0) {
-#endif
+    if (((uintptr_t)(node->next))!= 0) {
 #line 155
-#if __SIZEOF_POINTER__ > 4
-        Widget_FindWidgetAtPoint(hit, GUEST_GET(node->next, WidgetPointHitView *), args, px, py);
-#else
-#line 155
-        Widget_FindWidgetAtPoint(hit, node->next, args, px, py);
-#endif
+        Widget_FindWidgetAtPoint(hit, ((WidgetPointHitView *)(node->next)), args, px, py);
 #line 156
     }
     if (*hit != 0) {
@@ -179,19 +164,9 @@ void Widget_FindWidgetAtPoint(WidgetPointHitView **hit, WidgetPointHitView *node
     }
     args.x += node->x;
     args.y += node->y;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->child)!= 0) {
-#else
-#line 162
-    if (node->child != 0) {
-#endif
+    if (((uintptr_t)(node->child))!= 0) {
 #line 163
-#if __SIZEOF_POINTER__ > 4
-        Widget_FindWidgetAtPoint(hit, GUEST_GET(node->child, WidgetPointHitView *), args, px, py);
-#else
-#line 163
-        Widget_FindWidgetAtPoint(hit, node->child, args, px, py);
-#endif
+        Widget_FindWidgetAtPoint(hit, ((WidgetPointHitView *)(node->child)), args, px, py);
 #line 164
     }
     if (*hit != 0) {
@@ -217,12 +192,7 @@ s32 Widget_CollectSiblingFlags(struct WidgetNode *node) {
 
     while (node != 0) {
         flags |= node->flags;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetNode *);
-#else
-#line 188
-        node = node->next;
-#endif
+        node = ((struct WidgetNode *)(node->next));
 #line 189
     }
     return flags;
@@ -236,12 +206,7 @@ s32 Widget_AnyVisibleSibling(struct WidgetNode *node) {
 
     while (node != 0) {
         flags |= node->flags;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetNode *);
-#else
-#line 201
-        node = node->next;
-#endif
+        node = ((struct WidgetNode *)(node->next));
 #line 202
     }
     return (flags >> 3) & 1;
@@ -255,12 +220,7 @@ s32 Widget_AnySiblingFlag01(struct WidgetNode *node) {
 
     while (node != 0) {
         flags |= node->flags;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetNode *);
-#else
-#line 214
-        node = node->next;
-#endif
+        node = ((struct WidgetNode *)(node->next));
 #line 215
     }
     return flags & 1;
@@ -274,12 +234,7 @@ s32 Widget_AnySiblingFlag40(struct WidgetNode *node) {
 
     while (node != 0) {
         flags |= node->flags;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetNode *);
-#else
-#line 227
-        node = node->next;
-#endif
+        node = ((struct WidgetNode *)(node->next));
 #line 228
     }
     return (flags >> 6) & 1;
@@ -293,12 +248,7 @@ s32 Widget_ListHasFlag100(struct WidgetNode *node) {
 
     while (node != 0) {
         flags |= node->flags;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetNode *);
-#else
-#line 240
-        node = node->next;
-#endif
+        node = ((struct WidgetNode *)(node->next));
 #line 241
     }
     return (flags >> 8) & 1;
@@ -312,19 +262,9 @@ void Widget_SumNodeOffsets(struct WidgetAncestorOffsetView *node, s32 *x, s32 *y
     s32 sumX = node->x;
     s32 sumY = node->y;
 
-#if __SIZEOF_POINTER__ > 4
-    while (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 253
-    while (node->next != 0) {
-#endif
+    while (((uintptr_t)(node->next))!= 0) {
 #line 254
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct WidgetAncestorOffsetView *);
-#else
-#line 254
-        node = node->next;
-#endif
+        node = ((struct WidgetAncestorOffsetView *)(node->next));
 #line 255
         sumX += node->x;
         sumY += node->y;

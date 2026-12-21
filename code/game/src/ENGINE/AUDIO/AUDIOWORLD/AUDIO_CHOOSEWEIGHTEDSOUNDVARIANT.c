@@ -54,7 +54,7 @@ extern void Audio_StopVoicesExceptKey(void *record, s32 value);
 
 extern void AudioWorld_RecyclePendingSoundsExceptKey(void *channelOwner, s32 retainedKey);
 
-extern void Audio_FadeOutMusic(MusicFadeState *musicState);
+extern void Audio_FadeOutMusic(Track *musicState);
 
 extern void Audio_EnableMusicGainOverride(Track *a);
 
@@ -145,11 +145,11 @@ void Audio_StopAudioByMask(GameAudioContext *context, s32 matchMask) {
     }
 }
 
-s32 Audio_PlayPositionedSoundWithScale(GameAudioContext *context, s32 track, CVector3 position, s32 spatialMode, s32 owner, f32 volumeScale) {
+s32 Audio_PlayPositionedSoundWithScale(GameAudioContext *context, s32 track, CVector3 position, void *trackedPosition, s32 owner, f32 volumeScale) {
     s32 handle;
 
     context->alpha = volumeScale;
-    handle = Sound_PlaySoundAtPosition(context, track, position, spatialMode, owner);
+    handle = Sound_PlaySoundAtPosition(context, track, position, trackedPosition, owner);
     context->alpha = g_audioContextGainScaleConstants[1];
     return handle;
 }
@@ -197,33 +197,18 @@ void Audio_SetDialogVolume(GameAudioContext *object, float value) {
 
 /** Return the indexed twelve-byte record from the table at offset 0x2B70. */
 char *Audio_GetMetadataSectionThreeEntry(char *object, int index) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(((GameAudioContext *)(object))->table2B70, char *) + index * 12;
-#else
-#line 224
-    return ((GameAudioContext *)(object))->table2B70 + index * 12;
-#endif
+    return ((char *)(((GameAudioContext *)(object))->table2B70)) + index * 12;
 #line 225
 }
 
 void *Audio_GetMetadataSectionFourEntry(GameAudioContext *audioContext, int entryIndex) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(audioContext->table2B74, char *) + entryIndex * 12;
-#else
-#line 228
-    return (char *)audioContext->table2B74 + entryIndex * 12;
-#endif
+    return ((char *)(audioContext->table2B74)) + entryIndex * 12;
 #line 229
 }
 
 /** Return the indexed 12-byte entry under object offset 0x2B78. */
 void *Audio_GetMetadataSectionFiveEntry(GameAudioContext *audioContext, int entryIndex) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(audioContext->table2B78, char *) + entryIndex * 12;
-#else
-#line 233
-    return (char *)audioContext->table2B78 + entryIndex * 12;
-#endif
+    return ((char *)(audioContext->table2B78)) + entryIndex * 12;
 #line 234
 }
 
@@ -259,13 +244,8 @@ void Audio_StopAudioExceptKey(void *context, s32 matchValue) {
 }
 
 /** Thin wrapper forwarding an offset argument to Audio_FadeOutMusic. */
-void Audio_FadeOutContextMusic(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_FadeOutMusic((char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->panel);
-#else
-#line 277
-    Audio_FadeOutMusic((char *)&((GameAudioContext *)contextAddress)->panel);
-#endif
+void Audio_FadeOutContextMusic(GameAudioContext *contextAddress) {
+    Audio_FadeOutMusic(&contextAddress->panel);
 #line 278
 }
 
@@ -284,13 +264,8 @@ void Audio_SetPeriodicSoundEnabled(char *object, int value) {
 }
 
 /** Store a value in the field at offset 0x2B98. */
-void Audio_SetListenerCamera(GameAudioContext *object, int value) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(object->listenerCamera, GUEST_PTR(value, struct GameplayCamera *));
-#else
-#line 296
-    object->listenerCamera = GUEST_PTR(value, void *);
-#endif
+void Audio_SetListenerCamera(GameAudioContext *object, void *value) {
+    ((object->listenerCamera) = (((struct GameplayCamera *)(value))));
 #line 297
 }
 
@@ -352,13 +327,8 @@ s32 Audio_CountSoundVoices(char *obj, s32 owner)
 }
 
 /** Thin wrapper forwarding an offset argument to Audio_StopMusic. */
-void Audio_StopContextMusic(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_StopMusic(GUEST_WORD(s32, (char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->panel));
-#else
-#line 366
-    Audio_StopMusic(GUEST_WORD(int, (char *)&((GameAudioContext *)contextAddress)->panel));
-#endif
+void Audio_StopContextMusic(GameAudioContext *contextAddress) {
+    Audio_StopMusic(&contextAddress->panel);
 #line 367
 }
 
@@ -380,36 +350,20 @@ void Audio_SetClampedAudioLevel(AudioLevelSettingView *obj, float value) {
 }
 
 /** Thin wrapper forwarding an offset argument to Audio_EnableMusicGainOverride. */
-void Audio_EnableContextMusicGainOverride(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_EnableMusicGainOverride((char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->panel);
-#else
-#line 388
-    Audio_EnableMusicGainOverride((char *)&((GameAudioContext *)contextAddress)->panel);
-#endif
+void Audio_EnableContextMusicGainOverride(GameAudioContext *contextAddress) {
+    Audio_EnableMusicGainOverride(&contextAddress->panel);
 #line 389
 }
 
 /** Thin wrapper forwarding an offset argument to Audio_DisableMusicGainOverride. */
-void Audio_DisableContextMusicGainOverride(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_DisableMusicGainOverride((char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->panel);
-#else
-#line 393
-    Audio_DisableMusicGainOverride((char *)&((GameAudioContext *)contextAddress)->panel);
-#endif
+void Audio_DisableContextMusicGainOverride(GameAudioContext *contextAddress) {
+    Audio_DisableMusicGainOverride(&contextAddress->panel);
 #line 394
 }
 
 /** Thin wrapper forwarding an offset argument to Audio_ClearVoiceFlags. */
-void Audio_ClearContextVoiceFlags(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_ClearVoiceFlags(GUEST_WORD(s32, (char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->menu));
-#else
-#line 398
-    Audio_ClearVoiceFlags(GUEST_WORD(int, (char *)&((GameAudioContext *)contextAddress)->menu));
-#endif
-#line 399
+void Audio_ClearContextVoiceFlags(GameAudioContext *context) {
+    Audio_ClearVoiceFlags(context);
 }
 
 int Audio_PlayDialogGroup(GameAudioContext *audioContext, int group) {
@@ -423,12 +377,7 @@ int Audio_PlayDialogGroup(GameAudioContext *audioContext, int group) {
 
 /** Thin wrapper forwarding an offset argument to Audio_StopDialogPlayer. */
 void Audio_StopContextDialog(int contextAddress) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_StopDialogPlayer((char *)&(GUEST_PTR(contextAddress, GameAudioContext *))->dialog);
-#else
-#line 412
-    Audio_StopDialogPlayer((char *)&((GameAudioContext *)contextAddress)->dialog);
-#endif
+    Audio_StopDialogPlayer((char *)&(((GameAudioContext *)(contextAddress)))->dialog);
 #line 413
 }
 
@@ -479,35 +428,20 @@ s32 Audio_ChooseWeightedSoundVariant(AudioWeightedVariantView *scene, s16 id, s1
 
     total = 0;
     if (scene->count != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (Defs_FindSortedGroupRange(GUEST_PTR(scene->ids, u32 *), scene->count, id, &first, &last) == 0) {
-#else
-#line 462
-        if (Defs_FindSortedGroupRange(GUEST_PTR(scene->ids, void *), scene->count, id, &first, &last) == 0) {
-#endif
+        if (Defs_FindSortedGroupRange(((u32 *)(scene->ids)), scene->count, id, &first, &last) == 0) {
 #line 463
             return -1;
         }
         entry = first;
         if (entry != last) {
             for (i = first; i <= last; i++) {
-#if __SIZEOF_POINTER__ > 4
-                total += GUEST_GET(scene->weights, s32 *)[i] * 10;
-#else
-#line 468
-                total += scene->weights[i] * 10;
-#endif
+                total += ((s32 *)(scene->weights))[i] * 10;
 #line 469
             }
             draw = Graphu64_NextRandom() % total;
             total = 0;
             for (entry = first; entry < last; entry++) {
-#if __SIZEOF_POINTER__ > 4
-                total += GUEST_GET(scene->weights, s32 *)[entry] * 10;
-#else
-#line 473
-                total += scene->weights[entry] * 10;
-#endif
+                total += ((s32 *)(scene->weights))[entry] * 10;
 #line 474
                 if (total >= draw) {
                         break;
@@ -527,22 +461,12 @@ s32 Audio_ChooseWeightedSoundVariant(AudioWeightedVariantView *scene, s16 id, s1
 }
 
 void Audio_ResolveInstrumentSectionZero(void *audioContext, s16 index) {
-#if __SIZEOF_POINTER__ > 4
-    GetPackSection(GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 0);
-#else
-#line 492
-    GetPackSection(GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 0);
-#endif
+    GetPackSection(GetPackSection((((void *)(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack))), (s32) index), 0);
 #line 493
 }
 
 void Audio_ResolveInstrumentSectionOne(void *audioContext, s16 index) {
-#if __SIZEOF_POINTER__ > 4
-    GetPackSection(GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 1);
-#else
-#line 496
-    GetPackSection(GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 1);
-#endif
+    GetPackSection(GetPackSection((((void *)(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack))), (s32) index), 1);
 #line 497
 }
 

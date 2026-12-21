@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "DATA/OVL1_D/NAV_INITVISIBLEPURSUIT.H"
 #include "DATA/OVL1_D/NAV_UPDATEVISIBLEPURSUIT_Nav4.H"
 
@@ -26,32 +27,20 @@ unsigned int g_playerControllerStateIdThirteenUsRev1[1] = {
 /* NAV_INITVISIBLEPURSUIT.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800CDA3C_unclaimed_CE6E0_unclaimed_CE750_unclaimed_CEBCC_unclaimed_CEC6C_unclaimed_CEC8C_unclaimed_CECAC_unclaimed_CECCC_unclaimed_CECEC_unclaimed_CED0C_unclaimed_CED2C_unclaimed_CED4C_unclaimed_CED6C_unclaimed_CED8C_unclaimed_CEDAC_unclaimed_CEDCC_unclaimed_CEDEC_unclaimed_CEE04 */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_playerControllerStartCallbackUsRev1, 4, 4)
-".long addrLow_Nav_InitVisiblePursuit\n"
-N64C_ASM_DATA_END);
-#else
 #line 29
-unsigned int g_playerControllerStartCallbackUsRev1[1] = {
-    (unsigned int)addrLow_Nav_InitVisiblePursuit,
+uintptr_t g_playerControllerStartCallbackUsRev1[1] = {
+    (uintptr_t)Nav_InitVisiblePursuit,
 };
-#endif
 #line 32
 #endif
 
 /* NAV_UPDATEVISIBLEPURSUIT_Nav4.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/rw_controller_state_update_CEE08_us_rev1.c */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_playerControllerUpdateCallbackUsRev1, 4, 4)
-".long addrLow_Nav_UpdateVisiblePursuit\n"
-N64C_ASM_DATA_END);
-#else
 #line 37
-unsigned int g_playerControllerUpdateCallbackUsRev1[1] = {
-    (unsigned int)addrLow_Nav_UpdateVisiblePursuit,
+uintptr_t g_playerControllerUpdateCallbackUsRev1[1] = {
+    (uintptr_t)Nav_UpdateVisiblePursuit,
 };
-#endif
 #line 40
 #endif
 

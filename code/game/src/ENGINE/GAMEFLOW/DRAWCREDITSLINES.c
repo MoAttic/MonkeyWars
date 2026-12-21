@@ -32,19 +32,10 @@ void DrawCreditsLines(void) {
     OnScreen_LoadTextTileModeTwo();
     OnScreen_SetTextScale(1.0f, 1.0f);
     do {
-#if __SIZEOF_POINTER__ > 4
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = GUEST_GET(GUEST_GET(g_creditsLocalizedLines[g_gameSettings.language], N64cGuestPtr *)[line], char *);
+        text = ((char *)(((void **)(g_creditsLocalizedLines[g_gameSettings.language]))[line]));
 #else
-        text = GUEST_GET(GUEST_GET(g_creditsLocalizedLines[0], N64cGuestPtr *)[line], char *);
-#endif
-#else
-#line 31
-        #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        text = g_creditsLocalizedLines[g_gameSettings.language][line];
-#else
-        text = g_creditsLocalizedLines[0][line];
-#endif
+        text = ((char *)(((void **)(g_creditsLocalizedLines[0]))[line]));
 #endif
         if (text != 0) {
             fade = top;
@@ -66,7 +57,7 @@ void DrawCreditsLines(void) {
 #if defined(VERSION_EU_X)
                 OnScreen_DrawTextWithShadow(text,
 #else
-                OnScreen_DrawTextWithShadow(GUEST_WORD(s32, text),
+                OnScreen_DrawTextWithShadow(((s32)(text)),
 #endif
                               (f32)(g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W),
                               y,

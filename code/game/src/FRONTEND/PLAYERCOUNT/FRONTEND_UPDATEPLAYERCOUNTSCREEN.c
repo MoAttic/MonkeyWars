@@ -11,13 +11,7 @@
 #include "FRONTEND/FRONTEND_DISPATCHPLAYERCOUNTEVENT.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerCountScreen;
-#else
-#line 13
-extern GUEST_PTR_FIELD(void *) g_playerCountScreen;
-#define g_playerCountScreen STORAGE_VIEW(g_playerCountScreen, SettingsScreenState *)
-#endif
+extern void *g_playerCountScreen;
 extern void SmpSlider_SetTransitionMode(void *, s32);
 
 /* Releases the object g_playerCountScreen holds through Cache_FreeMemory, clears g_playerCountScreen and returns zero. */
@@ -57,10 +51,8 @@ extern void SmXlate_SwitchScreen(s32);
 
 
 
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, PlayerCountSettingsSlotView [])
-
-extern s8 g_profileSlotIndices[];
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/PLAYERPROFILES.H"
 
 extern void MarkMenuEventHandled(void);
 
@@ -99,18 +91,8 @@ typedef s32 (*PlayerCountEventHandler)(void *, s32, s32, s32, s32);
 extern PlayerCountEventHandler g_playerCountEventHandlers;
 
 s32 Frontend_DestroyPlayerCountScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_playerCountScreen, SettingsScreenState *));
-#else
-#line 94
-    Cache_FreeMemory(g_playerCountScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_playerCountScreen, 0);
-#else
-#line 95
-    g_playerCountScreen = 0;
-#endif
+    Cache_FreeMemory(((SettingsScreenState *)(g_playerCountScreen)));
+    ((g_playerCountScreen) = (0));
     return 0;
 }
 
@@ -122,64 +104,24 @@ s32 Frontend_UpdatePlayerCountScreen(void) {
         return 0;
     }
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    switch (result = SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.menu, struct MenuFrontendUpdatePlayModeMenu *))) {
-#else
-#line 107
-    switch (result = SmpSlider_GetTransitionMode(g_playerCountScreen->head.menu)) {
-#endif
+    switch (result = SmpSlider_GetTransitionMode(((struct MenuFrontendUpdatePlayModeMenu *)(((SettingsScreenState *)(g_playerCountScreen))->head.menu)))) {
 #line 108
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.delay <= 0) {
-#else
-#line 109
-        if (--g_playerCountScreen->head.delay <= 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.list, struct ChoiceMenuCellView *)->transitionTimer--;
-#else
-#line 110
-            g_playerCountScreen->head.list->transitionTimer--;
-#endif
+        if (--((SettingsScreenState *)(g_playerCountScreen))->head.delay <= 0) {
+            ((struct ChoiceMenuCellView *)(((SettingsScreenState *)(g_playerCountScreen))->head.list))->transitionTimer--;
 #line 111
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.list, struct ChoiceMenuCellView *)->transitionTimer + GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.list, struct ChoiceMenuCellView *)->transitionDuration < 0) {
-#else
-#line 111
-            if (g_playerCountScreen->head.list->transitionTimer + g_playerCountScreen->head.list->transitionDuration < 0) {
-#endif
+            if (((struct ChoiceMenuCellView *)(((SettingsScreenState *)(g_playerCountScreen))->head.list))->transitionTimer + ((struct ChoiceMenuCellView *)(((SettingsScreenState *)(g_playerCountScreen))->head.list))->transitionDuration < 0) {
 #line 112
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.list, struct ChoiceMenuCellView *)->transitionTimer = GUEST_GET(GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.menu, struct MenuFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionDuration;
-#else
-#line 112
-                g_playerCountScreen->head.list->transitionTimer = g_playerCountScreen->head.menu->list->transitionDuration;
-#endif
+                ((struct ChoiceMenuCellView *)(((SettingsScreenState *)(g_playerCountScreen))->head.list))->transitionTimer = ((struct ChoiceMenuCellView *)(((struct MenuFrontendUpdatePlayModeMenu *)(((SettingsScreenState *)(g_playerCountScreen))->head.menu))->list))->transitionDuration;
 #line 113
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.delay = result;
-#else
-#line 114
-            g_playerCountScreen->head.delay = result;
-#endif
+            ((SettingsScreenState *)(g_playerCountScreen))->head.delay = result;
         }
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.target != -1) {
-#else
-#line 119
-        if (g_playerCountScreen->head.target != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmXlate_SwitchScreen(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.target);
-#else
-#line 120
-            SmXlate_SwitchScreen(g_playerCountScreen->head.target);
-#endif
+        if (((SettingsScreenState *)(g_playerCountScreen))->head.target != -1) {
+            SmXlate_SwitchScreen(((SettingsScreenState *)(g_playerCountScreen))->head.target);
             return 0;
         }
         Menu_ReturnToPreviousScreen();
@@ -192,32 +134,17 @@ s32 Frontend_UpdatePlayerCountScreen(void) {
 
 int Frontend_ConfirmPlayerCount(void) {
     int i;
-    PlayerCountSettingsSlotView *slot;
+    Shared_PlayerSettingsRecord *slot;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.target = 7;
-#else
-#line 136
-    g_playerCountScreen->head.target = 7;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->head.menu, void *), 2);
-#else
-#line 137
-    SmpSlider_SetTransitionMode(g_playerCountScreen->head.menu, 2);
-#endif
+    ((SettingsScreenState *)(g_playerCountScreen))->head.target = 7;
+    SmpSlider_SetTransitionMode(((void *)(((SettingsScreenState *)(g_playerCountScreen))->head.menu)), 2);
 #line 138
-#if __SIZEOF_POINTER__ > 4
-    for (i = 0; i < GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count; i++) {
-#else
-#line 138
-    for (i = 0; i < g_playerCountScreen->count; i++) {
-#endif
-        slot = &g_playerSettings[i];
-        slot->active = 1;
-        slot->index = i;
-        if (g_profileSlotIndices[i * 400] < 0) {
+    for (i = 0; i < ((SettingsScreenState *)(g_playerCountScreen))->count; i++) {
+        slot = &g_gameSettings.playerSettings[i];
+        slot->enabled = 1;
+        slot->slot = i;
+        if (g_localPlayerProfiles[i].player < 0) {
             Player_InitializeProfileSlot(i);
         }
     }
@@ -228,19 +155,9 @@ s32 Frontend_CancelPlayerCount(void) {
     SettingsScreenState *state;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_playerCountScreen, SettingsScreenState *);
-#else
-#line 153
-    state = g_playerCountScreen;
-#endif
+    state = ((SettingsScreenState *)(g_playerCountScreen));
     state->head.target = -1;
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(state->head.menu, void *), 2);
-#else
-#line 155
-    SmpSlider_SetTransitionMode(state->head.menu, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(state->head.menu)), 2);
 #line 156
     return 0;
 }
@@ -254,23 +171,14 @@ s32 Frontend_IncreasePlayerCount(void *a0, void *a1, void *a2, s32 press) {
     MarkMenuEventHandled();
     {
         s32 limit = Control_CountConnectedControllers();
-#if __SIZEOF_POINTER__ > 4
-        object = GUEST_GET(g_playerCountScreen, SettingsScreenState *);
-#else
-        object = g_playerCountScreen;
-#endif
+        object = ((SettingsScreenState *)(g_playerCountScreen));
         if (object->count < limit && Control_IsControllerConnected(object->count) == press) {
             object->count++;
         } else if (object->count > 1) {
             object->count = 1;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    XStdio_FormatBuffer(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->text, s_playerCountFormat, GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count);
-#else
-#line 172
-    XStdio_FormatBuffer(g_playerCountScreen->text, s_playerCountFormat, g_playerCountScreen->count);
-#endif
+    XStdio_FormatBuffer(((SettingsScreenState *)(g_playerCountScreen))->text, s_playerCountFormat, ((SettingsScreenState *)(g_playerCountScreen))->count);
     SoundElement_PlayFlatSound(3713);
     return 0;
 }
@@ -282,26 +190,11 @@ s32 Frontend_DecreasePlayerCount(void *first, void *second, void *third, s32 fou
         return 0;
     }
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count;
-#else
-#line 184
-    value = g_playerCountScreen->count;
-#endif
+    value = ((SettingsScreenState *)(g_playerCountScreen))->count;
     if (value >= 2) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count = value - 1;
-#else
-#line 186
-        g_playerCountScreen->count = value - 1;
-#endif
+        ((SettingsScreenState *)(g_playerCountScreen))->count = value - 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    XStdio_FormatBuffer(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->text, s_playerCountFormat, GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count);
-#else
-#line 188
-    XStdio_FormatBuffer(g_playerCountScreen->text, s_playerCountFormat, g_playerCountScreen->count);
-#endif
+    XStdio_FormatBuffer(((SettingsScreenState *)(g_playerCountScreen))->text, s_playerCountFormat, ((SettingsScreenState *)(g_playerCountScreen))->count);
     SoundElement_PlayFlatSound(3713);
     return 0;
 }
@@ -311,34 +204,19 @@ s32 Frontend_DispatchPlayerCountEvent(void *widget, s32 eventId, s32 eventData0,
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_playerCountEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 198
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 199
         do {
             if (row->event == eventId) {
                 actor = widget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 204
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 205
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 208
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 209
     }
     return 0;

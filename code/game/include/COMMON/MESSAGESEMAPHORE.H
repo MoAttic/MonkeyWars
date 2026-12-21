@@ -24,10 +24,5 @@ extern int g_xplusSortElementSize;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_xplusSortComparator;
-#else
-#line 27
-extern signed int ( *g_xplusSortComparator)(char *, char *);
-#endif
+extern void *g_xplusSortComparator;
 #endif

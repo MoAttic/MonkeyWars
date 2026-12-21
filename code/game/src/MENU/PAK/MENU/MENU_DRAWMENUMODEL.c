@@ -68,72 +68,37 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
     Menu_MeasureMenuText(&current, &first);
     current = *source;
     current.mode = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(current.text, 0);
-#else
-#line 71
-    current.text = 0;
-#endif
+    ((current.text) = (void *)(0));
 #line 72
     Menu_MeasureMenuText(&current, &second);
     current = *source;
     current.mode = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(current.text, 0);
-#else
-#line 75
-    current.text = 0;
-#endif
+    ((current.text) = (void *)(0));
 #line 76
     Menu_MeasureMenuText(&current, &third);
     current = *source;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(current.text, 0);
-#else
-#line 78
-    current.text = 0;
-#endif
+    ((current.text) = (void *)(0));
 #line 79
     position->top += first.height;
     if (source->flags & 1) {
         position->left = center - (second.width + third.width) / 2;
     }
     position->left += third.width / 2;
-#if __SIZEOF_POINTER__ > 4
-    Menu_DrawMenuOptionSprite(&current, position, GUEST_WORD(s32, bounds), GUEST_PTR(flags, MenuOptionFade *));
-#else
-#line 84
-    Menu_DrawMenuOptionSprite(&current, position, GUEST_WORD(int, bounds), GUEST_PTR(flags, void *));
-#endif
+    Menu_DrawMenuOptionSprite(&current, position, ((s32)(bounds)), ((MenuOptionFade *)(flags)));
 #line 85
     current = *source;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(current.text, 0);
-#else
-#line 86
-    current.text = 0;
-#endif
+    ((current.text) = (void *)(0));
 #line 87
     position->left += (source->spacing * second.width) / 256 - third.width / 2;
     position->top += second.height / 2 - third.height / 2;
-#if __SIZEOF_POINTER__ > 4
-    Menu_DrawMenuOptionSprite(&current, position, GUEST_WORD(s32, bounds), GUEST_PTR(flags, MenuOptionFade *));
-#else
-#line 89
-    Menu_DrawMenuOptionSprite(&current, position, GUEST_WORD(int, bounds), GUEST_PTR(flags, void *));
-#endif
+    Menu_DrawMenuOptionSprite(&current, position, ((s32)(bounds)), ((MenuOptionFade *)(flags)));
 #line 90
     current = *source;
     if (source->flags & 1) {
         position->left = center - first.width / 2;
     }
     draw = &current;
-#if __SIZEOF_POINTER__ > 4
-    Menu_DrawStyledMenuText(draw, position, GUEST_WORD(int, bounds), GUEST_PTR(flags, void *), GUEST_PTR(RW_LOCALIZED_TEXT(GUEST_GET(*GUEST_GET(draw->text, N64cGuestPtr *), char *), draw->text, draw->text, g_languageIndex), void *), 0);
-#else
-#line 95
-    Menu_DrawStyledMenuText(draw, position, GUEST_WORD(int, bounds), GUEST_PTR(flags, void *), GUEST_PTR(RW_LOCALIZED_TEXT(*draw->text, draw->text, draw->text, g_languageIndex), void *), 0);
-#endif
+    Menu_DrawStyledMenuText(draw, position, ((int)(bounds)), ((void *)(flags)), ((void *)(RW_LOCALIZED_TEXT(((char *)(*((void **)(draw->text)))), draw->text, draw->text, g_languageIndex))), 0);
 #line 96
 }
 #endif
@@ -148,51 +113,28 @@ typedef struct PakModelDefinition {
     u8 reserved24[8];
     f32 rotationSpeed;
 } PakModelDefinition;
-#if __SIZEOF_POINTER__ > 4
 typedef struct PakModelEntry {
     u8 reserved0[8];
     u32 flags;
     u8 reservedC[8];
-    N64cGuestPtr definition;
+    void *definition;
     u8 reserved18[8];
-    N64cGuestPtr state;
+    void *state;
 } PakModelEntry;
-#else
-#line 109
-typedef struct PakModelEntry {
-    u8 reserved0[8];
-    u32 flags;
-    u8 reservedC[8];
-    PakModelDefinition *definition;
-    u8 reserved18[8];
-    MenuCharacterPreviewState *state;
-} PakModelEntry;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct PakModelContext {
     s16 selection;
     u8 reserved2[0x2E];
     f32 fade, alpha;
     u8 reserved38[8];
-    N64cGuestPtr screen;
+    void *screen;
 } PakModelContext;
-#else
-#line 117
-typedef struct PakModelContext {
-    s16 selection;
-    u8 reserved2[0x2E];
-    f32 fade, alpha;
-    u8 reserved38[8];
-    MenuModelScreen *screen;
-} PakModelContext;
-#endif
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
 extern f32 literals_Scene_GetPlatformRoutePoint;
-extern u8 addrLow_Bound_DrawActorWithRedMenuEffect[], addrLow_Bound_DrawActorWithMenuLighting[];
+extern u8 Bound_DrawActorWithRedMenuEffect[], Bound_DrawActorWithMenuLighting[];
 extern void XPlus_FillMemory(void *, s32, s32);
 extern u8 *Scene_FindActorDefinition(void *, s32, s32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
-extern void Gobjinst_InitializeActor(u8 *, s32, s32, s32, u8 *, s32, s32, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_InitializeActor(u8 *, s32, s32, s32, u8 *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(u8 *);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
@@ -201,12 +143,7 @@ extern void Gobjinst_RotatePoseMatrixBuffers(u8 *);
 extern void Gobjinst_UpdateActorRootDisplacement(u8 *);
 extern void Gobjinst_DrawVisibleCachedActor(void *object, void *camera);
 static inline PreviewWidget *pakLoadModel(PakModelEntry *entry, s32 id, s32 variant) {
-#if __SIZEOF_POINTER__ > 4
-    MenuCharacterPreviewState *owner = GUEST_GET(entry->state, MenuCharacterPreviewState *);
-#else
-#line 182
-    MenuCharacterPreviewState *owner = entry->state;
-#endif
+    MenuCharacterPreviewState *owner = ((MenuCharacterPreviewState *)(entry->state));
     PreviewWidget *source = (PreviewWidget *)Scene_FindActorDefinition(&g_world, id, variant);
     if (source == 0) {
         owner->active = 0;
@@ -241,30 +178,15 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     f32 ratioY;
     f32 wobble, opacity;
     XPlus_FillMemory(&zero, 0, 12);
-#if __SIZEOF_POINTER__ > 4
-    selectedWidget = GUEST_GET(entry->state, MenuCharacterPreviewState *);
-#else
-#line 217
-    selectedWidget = entry->state;
-#endif
+    selectedWidget = ((MenuCharacterPreviewState *)(entry->state));
     if (selectedWidget == 0) return;
     widget = selectedWidget;
-#if __SIZEOF_POINTER__ > 4
-    def = GUEST_GET(entry->definition, PakModelDefinition *);
-#else
-#line 220
-    def = entry->definition;
-#endif
+    def = ((PakModelDefinition *)(entry->definition));
     draw = &widget->actor;
     if (widget->active == 0) return;
-    R_CaptureViewProjection(&GUEST_GET(context->screen, MenuModelScreen *)->matrices[g_lightingBufferIndex]);
+    R_CaptureViewProjection(&((MenuModelScreen *)(context->screen))->matrices[g_lightingBufferIndex]);
     {
-#if __SIZEOF_POINTER__ > 4
-        MenuModelScreen *screen = GUEST_GET(context->screen, MenuModelScreen *);
-#else
-#line 225
-        MenuModelScreen *screen = context->screen;
-#endif
+        MenuModelScreen *screen = ((MenuModelScreen *)(context->screen));
         ratioX = screen->width / (f32)g_hudReferenceViewportWidth;
         ratioY = screen->height;
         scaled.x = def->scale.x * ratioX;
@@ -279,54 +201,29 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     }
     offset = def->offset;
     offset.y = offset.y - widget->size * scaled.y * 0.8f;
-#if __SIZEOF_POINTER__ > 4
-    Graphu64_TransformPoint(&GUEST_GET(context->screen, MenuModelScreen *)->camera, &offset, &placed);
-#else
-#line 240
-    Graphu64_TransformPoint(&context->screen->camera, &offset, &placed);
-#endif
+    Graphu64_TransformPoint(&((MenuModelScreen *)(context->screen))->camera, &offset, &placed);
     if (link != 0 && !(entry->flags & 0x2000000)) {
         Gobjinst_InitializeActor(draw, -1, def->kind, g_defaultCameraSurfaceType, link, -1, 0,
-#if __SIZEOF_POINTER__ > 4
-                         GUEST_GET(context->screen, MenuModelScreen *)->heading + RW_PI_F6, placed, 0,
-#else
-#line 243
-                         context->screen->heading + RW_PI_F6, placed, 0,
-#endif
+                         ((MenuModelScreen *)(context->screen))->heading + RW_PI_F6, placed, 0,
                          def->scale, zero);
         Gobjinst_DispatchActorTypeUpdate(draw);
         entry->flags |= 0x2000000;
     }
-    wobble = Gu_Sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
+    wobble = R_Sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
     opacity = context->fade * context->alpha;
     g_menuTintAlpha = (s32)(opacity * (wobble * 50.0f + 50.0f));
     if (context->selection == cursor->selection) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(draw->update, addrLow_Bound_DrawActorWithRedMenuEffect);
-#else
-#line 210
-        draw->update = addrLow_Bound_DrawActorWithRedMenuEffect;
-#endif
+        ((draw->update) = (Bound_DrawActorWithRedMenuEffect));
 #line 211
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(draw->update, addrLow_Bound_DrawActorWithMenuLighting);
-#else
-#line 212
-        draw->update = addrLow_Bound_DrawActorWithMenuLighting;
-#endif
+        ((draw->update) = (Bound_DrawActorWithMenuLighting));
 #line 213
     }
     if (Cache_GetResourceActivityState() == 0) {
         Cache_SetResourceActivityState(1);
     }
     if (widget->selection == 11) {
-#if __SIZEOF_POINTER__ > 4
-        Scene_ChangeInstanceModel(&g_world, draw, g_characterModelIds[GUEST_GET(draw->definition, struct ActorDefinitionHeader *)->character], 1);
-#else
-#line 218
-        Scene_ChangeInstanceModel(&g_world, draw, g_characterModelIds[draw->definition->character], 1);
-#endif
+        Scene_ChangeInstanceModel(&g_world, draw, g_characterModelIds[((struct ActorDefinitionHeader *)(draw->definition))->character], 1);
 #line 219
     }
     if (g_multiplayerItemRenderState != 4) {
@@ -343,12 +240,7 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     draw->position0 = placed;
     draw->referencePosition = placed;
     Geometry_BeginModelBatch();
-#if __SIZEOF_POINTER__ > 4
-    Gobjinst_DrawVisibleCachedActor(draw, GUEST_GET(context->screen, MenuModelScreen *));
-#else
-#line 238
-    Gobjinst_DrawVisibleCachedActor(draw, context->screen);
-#endif
+    Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->screen)));
     Geometry_FlushModelBatch();
 }
 
@@ -359,61 +251,8 @@ extern void Menu_StopMenuPulse(struct Object1C8 *object);
 extern void Menu_StartMenuPulse(struct Object1C8 *object);
 typedef struct MenuBuildState MenuBuildState;
 typedef struct MenuBuildEntry MenuBuildEntry;
-/* One row of a menu definition's item table (0x24 bytes). */
-#if __SIZEOF_POINTER__ > 4
-typedef struct MenuBuildItem {
-    s16 type;
-    u16 reserved02;
-    u32 flags;
-    s16 x, y;
-    u8 red, green, blue, alpha;
-    s32 resource;
-    u8 reserved14[8];
-    N64cGuestPtr initialize;
-    u8 reserved20[4];
-} MenuBuildItem;
-#else
-#line 250
-typedef struct MenuBuildItem {
-    s16 type;
-    u16 reserved02;
-    u32 flags;
-    s16 x, y;
-    u8 red, green, blue, alpha;
-    s32 resource;
-    u8 reserved14[8];
-    void (*initialize)(MenuBuildEntry *, MenuBuildState *, MessageList *);
-    u8 reserved20[4];
-} MenuBuildItem;
-#endif
-/* The definition a menu is built from: its item table and count, an optional setup callback and its
-   screen position (unit view of struct Dialog). */
-#if __SIZEOF_POINTER__ > 4
-typedef struct MenuBuildDefinition {
-    N64cGuestPtr items;
-    s16 count;
-    u16 reserved06;
-    N64cGuestPtr initialize;
-    u8 reserved0C[12];
-    s16 x, y, kind;
-    u16 reserved1E;
-    s32 value;
-} MenuBuildDefinition;
-#else
-#line 263
-typedef struct MenuBuildDefinition {
-    MenuBuildItem *items;
-    s16 count;
-    u16 reserved06;
-    void (*initialize)(MenuBuildState *, MessageList *);
-    u8 reserved0C[12];
-    s16 x, y, kind;
-    u16 reserved1E;
-    s32 value;
-} MenuBuildDefinition;
-#endif
+#include "MENU/BUILD/NATIVE.H"
 /* A live menu entry built from one item (0x28 bytes); `extra` points at its private block. */
-#if __SIZEOF_POINTER__ > 4
 struct MenuBuildEntry {
     s32 index;
     s16 type;
@@ -421,68 +260,32 @@ struct MenuBuildEntry {
     u32 flags;
     s16 x, y;
     u8 red, green, blue, alpha;
-    s32 resource;
-    N64cGuestPtr definition;
+    intptr_t resource;
+    void *definition;
     s32 selection;
-    N64cGuestPtr extra;
-    N64cGuestPtr menu;
+    void *extra;
+    void *menu;
 };
-#else
-#line 274
-struct MenuBuildEntry {
-    s32 index;
-    s16 type;
-    u16 reserved06;
-    u32 flags;
-    s16 x, y;
-    u8 red, green, blue, alpha;
-    s32 resource;
-    MenuBuildItem *definition;
-    s32 selection;
-    u8 *extra;
-    MenuBuildState *menu;
-};
-#endif
 /* The menu block: this header, then `count` entries, then the private blocks of the entries that
    need one. */
-#if __SIZEOF_POINTER__ > 4
 struct MenuBuildState {
     s16 x, y, kind;
     u16 reserved06;
-    N64cGuestPtr allocation;
-    N64cGuestPtr entries;
+    void *allocation;
+    void *entries;
     s32 count;
-    N64cGuestPtr definition;
-    s32 value18, value1C;
-    N64cGuestPtr input;
-    s32 value24;
-    u16 state, ownerSlot;
-    s32 value2C, value30, value34, value38, value3C;
-    N64cGuestPtr context;
-    N64cGuestPtr owner;
-    Vtx_t vertices[2][8];
-    u8 reserved148[0x90];
-};
-#else
-#line 289
-struct MenuBuildState {
-    s16 x, y, kind;
-    u16 reserved06;
-    void **allocation;
-    MenuBuildEntry *entries;
-    s32 count;
-    MenuBuildDefinition *definition;
-    s32 value18, value1C;
-    PakMenuInputStateView *input;
-    s32 value24;
+    void *definition;
+    s32 value18;
+    intptr_t value1C;
+    void *input;
+    intptr_t value24;
     u16 state, ownerSlot;
     s32 value2C, value30, value34, value38, value3C;
     void *context;
-    MessageList *owner;
+    void *owner;
     Vtx_t vertices[2][8];
     u8 reserved148[0x90];
 };
-#endif
 /* Private block size of an item: type 3 items own 0x480 bytes (inline copy of Menu_GetMenuItemExtraSize). */
 static inline s32 menuItemExtraSize(MenuBuildItem *definition) {
     s32 size = 0;
@@ -502,26 +305,11 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
     entry->blue = definition->blue;
     entry->alpha = definition->alpha;
     entry->resource = definition->resource;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(entry->definition, definition);
-#else
-#line 325
-    entry->definition = definition;
-#endif
+    ((entry->definition) = (definition));
     entry->selection = -1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(entry->menu, menu);
-#else
-#line 327
-    entry->menu = menu;
-#endif
+    ((entry->menu) = (menu));
     if (menuItemExtraSize(definition) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(entry->extra, *extra);
-#else
-#line 329
-        entry->extra = *extra;
-#endif
+        ((entry->extra) = (*extra));
         if (definition->type == 3) ((struct MenuItemVisibilityFlagView *)*extra)->flag = 1;
         *extra += menuItemExtraSize(definition);
     }
@@ -530,53 +318,28 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
    the private blocks packed after the entry array, stores the arguments, resets the eight highlight
    vertices of both banks from the default corner table, clears the input words, runs the definition's setup
    callback and then the setup callback of every entry whose item asks for one (flag 0x4000000). */
-void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, s32 value18, s32 value1C, PakMenuInputStateView *input, s32 value24, MessageList *owner) {
+void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, s32 value18, intptr_t value1C, PakMenuInputStateView *input, intptr_t value24, MessageList *owner) {
     u8 *extra;
     MenuBuildEntry *entry;
     s32 i, bank;
     menu->x = definition->x;
     menu->y = definition->y;
     menu->kind = definition->kind;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->allocation, allocation);
-#else
-#line 345
-    menu->allocation = allocation;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->entries, (MenuBuildEntry *)(menu + 1));
-#else
-#line 346
-    menu->entries = (MenuBuildEntry *)(menu + 1);
-#endif
+    ((menu->allocation) = (allocation));
+    ((menu->entries) = ((MenuBuildEntry *)(menu + 1)));
     menu->count = definition->count;
     extra = (u8 *)(menu + 1);
     extra += definition->count * sizeof(MenuBuildEntry);
     i = 0;
     if (definition->count > 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            initializeMenuEntry(&GUEST_GET(menu->entries, MenuBuildEntry *)[i], &GUEST_GET(definition->items, MenuBuildItem *)[i], i, menu, &extra);
-#else
-#line 353
-            initializeMenuEntry(&menu->entries[i], &definition->items[i], i, menu, &extra);
-#endif
+            initializeMenuEntry(&((MenuBuildEntry *)(menu->entries))[i], &((MenuBuildItem *)(definition->items))[i], i, menu, &extra);
         } while (++i < definition->count);
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->definition, definition);
-#else
-#line 356
-    menu->definition = definition;
-#endif
+    ((menu->definition) = (definition));
     menu->value18 = value18;
     menu->value1C = value1C;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->input, input);
-#else
-#line 359
-    menu->input = input;
-#endif
+    ((menu->input) = (input));
     menu->value24 = value24;
     menu->state = 0;
     menu->ownerSlot = owner->rotation;
@@ -585,18 +348,8 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     menu->value34 = 0;
     menu->value38 = 1;
     menu->value3C = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->context, Menu_GetListContext((s8 *)owner));
-#else
-#line 368
-    menu->context = Menu_GetListContext((s8 *)owner);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(menu->owner, owner);
-#else
-#line 369
-    menu->owner = owner;
-#endif
+    ((menu->context) = (Menu_GetListContext((s8 *)owner)));
+    ((menu->owner) = (owner));
     for (bank = 0; bank < 2; bank++) {
         for (i = 0; i < 8; i++) {
             menu->vertices[bank][i].ob[0] = g_menuBoxCorners[i].x;
@@ -615,40 +368,16 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     input->history1 = 0;
     Menu_StopMenuPulse((struct Object1C8 *)menu);
     Menu_StartMenuPulse((struct Object1C8 *)menu);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_CB(definition->initialize, void (*)(MenuBuildState *, MessageList *)) != 0) GUEST_GET_CB(definition->initialize, void (*)(MenuBuildState *, MessageList *))(menu, owner);
-#else
-#line 388
-    if (definition->initialize != 0) definition->initialize(menu, owner);
-#endif
+    if (((void (*)(MenuBuildState *, MessageList *))(definition->initialize)) != 0) ((void (*)(MenuBuildState *, MessageList *))(definition->initialize))(menu, owner);
     i = menu->count;
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(menu->entries, MenuBuildEntry *);
-#else
-#line 390
-    entry = menu->entries;
-#endif
+    entry = ((MenuBuildEntry *)(menu->entries));
     while (--i != -1) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(entry->definition, MenuBuildItem *)->flags & 0x4000000) {
-#else
-#line 392
-        if (entry->definition->flags & 0x4000000) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(GUEST_GET(entry->definition, MenuBuildItem *)->initialize) != 0) GUEST_GET_CB(GUEST_GET(entry->definition, MenuBuildItem *)->initialize, void (*)(MenuBuildEntry *, MenuBuildState *, MessageList *))(entry, menu, owner);
-#else
-#line 393
-            if (entry->definition->initialize != 0) entry->definition->initialize(entry, menu, owner);
-#endif
+        if (((MenuBuildItem *)(entry->definition))->flags & 0x4000000) {
+            if (((uintptr_t)(((MenuBuildItem *)(entry->definition))->initialize)) != 0) ((void (*)(MenuBuildEntry *, MenuBuildState *, MessageList *))(((MenuBuildItem *)(entry->definition))->initialize))(entry, menu, owner);
         }
         entry++;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_MENU_MENU_DRAWMENUMODEL_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_MENU_MENU_DRAWMENUMODEL_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -17,7 +17,7 @@ extern unsigned char g_localPlayerProfiles[];
 extern void Player_InitializeProfile(struct RecordPAKInterfaceReassignLocalProfiles *);
 
 void PAKInterface_ReassignLocalProfiles(void) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     s32 chosenBy[PROFILE_COUNT] = {0, 0, 0, 0};
     s32 chosen;
     s32 i;

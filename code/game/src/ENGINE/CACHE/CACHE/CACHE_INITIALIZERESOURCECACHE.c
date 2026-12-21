@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
+#include "PORT/STORAGE_VIEW.H"
 #include "n64c_guest_os.h"
 #include "include_asm.h"
 #include "COMMON/MANAGER.H"
@@ -27,33 +27,18 @@
 extern unsigned char g_resourceCacheFrameStamp[];
 #define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern OSMesgQueue g_resourceHeapLockQueue;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resourceFreeNodeStack;
-#else
-#line 26
-#undef g_resourceFreeNodeStack
-extern GUEST_PTR_FIELD(void *) g_resourceFreeNodeStack;
-#define g_resourceFreeNodeStack STORAGE_VIEW(g_resourceFreeNodeStack, CMemEntry **)
-#endif
-extern s32 Heap_FreeAllocation(void *, void *);
+extern void *g_resourceFreeNodeStack;
 #line 33
-extern unsigned char g_runtimeHeap[];
-#define g_runtimeHeap STORAGE_VIEW(g_runtimeHeap, s32 [3])
-extern int g_resourceRecencyList;
-#define g_resourceRecencyList STORAGE_VIEW(g_resourceRecencyList, char)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resourceAllocationCandidate;
-#else
-#line 30
-extern CMemEntry *g_resourceAllocationCandidate;
-#endif
+#include "COMMON/LONE/RUNTIME_HEAP.H"
+#include "UTIL/HEAP.H"
+extern IntrusiveList g_resourceRecencyList;
+extern void *g_resourceAllocationCandidate;
 #include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 
 #include "COMMON/ENTRYRECAT18V3.H"
 /* The resource manager record at g_resourceCacheManager: node array, free-slot stack, link records, lists and its lock queue.
  * count (0xBDC) and stamp (0xC20) are the Pool fields used by Cache_AcquirePendingResourceEntry. */
 #include "COMMON/RESOURCE_CACHE.H"
-extern void *Heap_AllocateFromFront(HeapFreeBlockList *heap, s32 request);
 extern s32 Mutex_InitializeQueueLock(OSMesgQueue *);
 extern u32 Defs_GetMemorySize(void);
 extern void osCreateThread(void *, s32, void *, void *, void *, s32);
@@ -68,53 +53,36 @@ extern struct ResMgr g_resourceCacheManager;
 void Cache_InitializeResourceCache(s32 unused, s32 count) {
     u32 i;
     void *thread;
-    Mutex_InitializeQueueLock(&g_resourceHeapLockQueue);
+    static OSMesg heapLockMessage;
+    osCreateMesgQueue(&g_resourceHeapLockQueue, &heapLockMessage, 1);
+    g_resourceHeapLockUsers = 0;
     g_resourceHeapLockUsers += 1;
     if (g_resourceHeapLockUsers != 1) {
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
-#if __SIZEOF_POINTER__ > 4
     pack_scene_assets_reset(); /* the node pool starts empty: no handle outlives the nodes that held them */
-#endif
     g_resourceCacheNodeCapacity = 1024;
     if (Defs_GetMemorySize() > 0x400000) {
         g_resourceCacheNodeCapacity *= 2;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_resourceCacheManager.nodes, (struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry)));
-    GUEST_SET(g_resourceCacheManager.slots, (struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(N64cGuestPtr)));
-    GUEST_SET(g_resourceCacheManager.links, (struct ResLink *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * 44));
-#else
-#line 67
-    g_resourceCacheManager.nodes = (struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry));
-    g_resourceCacheManager.slots = (struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(void *));
-    g_resourceCacheManager.links = (struct ResLink *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * 44);
-#endif
+    ((g_resourceCacheManager.nodes) = ((struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry))));
+    ((g_resourceFreeNodeStack) = ((struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(void *))));
+    ((g_resourceCacheManager.links) = ((struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest))));
 #line 70
     osCreateMesgQueue(&g_resourceCacheManager.lock, g_resourceCacheManager.lockSlot, 1);
     g_resourceCacheManager.reservedWord44 = 0;
     g_resourceCacheManager.reservedWord40 = 0;
-    List_InitializeIntrusive(&g_resourceCacheManager.entries, 24, 28);
-    List_InitializeIntrusive(&g_resourceCacheManager.recent, 32, 36);
-    g_resourceCacheManager.count = 0;
+    List_InitializeIntrusive(&g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
+    List_InitializeIntrusive(&g_resourcesByAddress, offsetof(struct CMemEntry, pending), offsetof(struct CMemEntry, callback));
+    g_resourceFreeNodeCount = 0;
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
-#if __SIZEOF_POINTER__ > 4
-        struct CMemEntry *node = &GUEST_GET(g_resourceCacheManager.nodes, struct CMemEntry *)[i];
-#else
-#line 77
-        struct CMemEntry *node = &g_resourceCacheManager.nodes[i];
-#endif
+        struct CMemEntry *node = &((struct CMemEntry *)(g_resourceCacheManager.nodes))[i];
 #line 78
         node->flags = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_resourceCacheManager.slots, N64cGuestPtr *)[i], node);
-#else
-#line 79
-        g_resourceCacheManager.slots[i] = node;
-#endif
+        ((((void **)(g_resourceFreeNodeStack))[i]) = (node));
 #line 80
-        g_resourceCacheManager.count += 1;
+        g_resourceFreeNodeCount += 1;
     }
     g_resourceCacheManager.enabled0 = g_resourceCacheManager.enabled1 = 1;
     g_resourceCacheManager.selected = -1;
@@ -127,30 +95,23 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     g_resourceCacheManager.reservedWordC1C = 1;
 #endif
     g_resourceCacheManager.stamp = 0;
-    List_InitializeIntrusive(&g_resourceCacheManager.freeLinks, 40, 36);
-    List_InitializeIntrusive(&g_resourceCacheManager.listBAC, 40, 36);
-    List_InitializeIntrusive(&g_resourceCacheManager.listBC0, 40, 36);
+    List_InitializeIntrusive(&g_resourceAvailableRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
+    List_InitializeIntrusive(&g_resourcePendingRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
+    List_InitializeIntrusive(&g_resourceCompletionRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
-#if __SIZEOF_POINTER__ > 4
-        struct ResLink *link = &GUEST_GET(g_resourceCacheManager.links, struct ResLink *)[i];
-#else
-#line 97
-        struct ResLink *link = &g_resourceCacheManager.links[i];
-#endif
+        struct ResourceLoadRequest *link = &((struct ResourceLoadRequest *)(g_resourceCacheManager.links))[i];
 #line 98
         link->owner = 0;
-        List_AppendIntrusive(&g_resourceCacheManager.freeLinks, link);
+        List_AppendIntrusive(&g_resourceAvailableRequests, link);
     }
     HashTable_InitializeResourceTable(g_resourceCacheNodeCapacity);
     osCreateMesgQueue(&g_resourceRequestManager.requests, g_resourceRequestManager.requestMessages, 64);
     g_resourceHeapLockUsers -= 1;
     if (g_resourceHeapLockUsers != 0) {
-        osSendMesg((OSMesgQueue *)g_resourceRequestManager.lock, 0, 1);
+        osSendMesg((OSMesgQueue *)&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
-    /* thread block g_resourceCompletionWorkerStack - 0x348 followed by its 0x800-byte stack at g_resourceCompletionWorkerStack */
-    XPlus_FillMemory(&g_resourceCompletionWorkerStack, count, 0x800);
-    thread = (char *)&g_resourceCompletionWorkerStack - (((ptrdiff_t)offsetof(struct ResMgr, completionWorkerStack)) - ((ptrdiff_t)offsetof(struct ResMgr, completionWorker)));
+    thread = &g_resourceCacheManager.completionWorker;
     Sys_TaskCreate(thread, count, g_resourceCompletionWorkerPriority, &g_resourceRequestManager, Cache_ResourceCompletionStep, 0);
     osStartThread(thread);
 }
@@ -173,12 +134,7 @@ extern void Cache_DetachResourceRequest(void *, CMemEntry *);
 static inline CMemEntry *find_stale(CMemEntry **recent) {
     CMemEntry *node;
 
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(g_resourceCompactionEntries, CMemEntry *); node != 0; node = GUEST_GET(node->next, CMemEntry *)) {
-#else
-#line 136
-    for (node = g_resourceCompactionEntries; node != 0; node = node->next) {
-#endif
+    for (node = ((CMemEntry *)(g_resourceCompactionEntries)); node != 0; node = ((CMemEntry *)(node->next))) {
 #line 137
         if (!(node->flags & 0x702)) {
             if ((u32)(g_resourceCacheFrameStamp.value - node->lastUsed) >= 5) {
@@ -188,12 +144,7 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
             break;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    for (; node != 0; node = GUEST_GET(node->next, CMemEntry *)) {
-#else
-#line 145
-    for (; node != 0; node = node->next) {
-#endif
+    for (; node != 0; node = ((CMemEntry *)(node->next))) {
 #line 146
         if (!(node->flags & 0x702) && (u32)(g_resourceCacheFrameStamp.value - node->lastUsed) >= 5) {
             return node;
@@ -215,16 +166,11 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
 static inline void *pool_alloc(s32 byteCount) {
     struct CMemEntry *cacheEntry;
 
-    if (((struct Pool *)&g_resourceFreeNodeCount)->count == 0) {
+    if (g_resourceFreeNodeCount == 0) {
         return 0;
     }
-    ((struct Pool *)&g_resourceFreeNodeCount)->count -= 1;
-#if __SIZEOF_POINTER__ > 4
-    cacheEntry = GUEST_GET(GUEST_GET(g_resourceFreeNodeStack, N64cGuestPtr *)[((struct Pool *)&g_resourceFreeNodeCount)->count], struct CMemEntry *);
-#else
-#line 170
-    cacheEntry = g_resourceFreeNodeStack[((struct Pool *)&g_resourceFreeNodeCount)->count];
-#endif
+    g_resourceFreeNodeCount -= 1;
+    cacheEntry = ((struct CMemEntry *)(((void **)(g_resourceFreeNodeStack))[g_resourceFreeNodeCount]));
     cacheEntry->flags = 0x800;
     cacheEntry->references = 0;
     cacheEntry->resource = 0;
@@ -232,7 +178,7 @@ static inline void *pool_alloc(s32 byteCount) {
     cacheEntry->pending = 0;
     cacheEntry->owner = 0;
     cacheEntry->lastUsed = g_resourceCacheManager.stamp;
-    List_PrependIntrusive((char *)&g_resourceFreeNodeCount - (((ptrdiff_t)offsetof(struct ResMgr, count)) - ((ptrdiff_t)offsetof(struct ResMgr, entries))), cacheEntry);
+    List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
     cacheEntry->flags |= (byteCount & 0xC);
     return cacheEntry;
 }
@@ -240,7 +186,6 @@ static inline void *pool_alloc(s32 byteCount) {
 
 extern void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount);
 
-extern void List_InsertBeforeIntrusive(void *, s32, s32);
 
 /* Looks up a key in the hash table under the queue lock and, if found, bumps the object's reference count, flags it, stamps it and passes it to List_MoveIntrusiveToHead, returning the object. Adapted from Cache_TouchResourceByKey, with the count/flag updates added and the object returned. */
 
@@ -254,7 +199,6 @@ extern unsigned char g_resourceHashEvenIndexMask[];
 #define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, struct MemoryUsageStats)
 
 
-extern void List_MoveIntrusiveToHead(void *, s32);
 
 void Cache_WaitForResourceSlotRelease(void) {
     s32 lockReleaseCount;
@@ -291,7 +235,7 @@ block_7:
         }
         if (pendingReleaseCount > 0) {
             do {
-                osRecvMesg(&g_resourceCompletionWakeQueue, 0, 1);
+                osRecvMesg(&g_resourceCacheManager.lock, 0, 1);
                 i += 1;
             } while (i < pendingReleaseCount);
         }
@@ -318,39 +262,19 @@ s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
     }
     if (node != 0) {
         Cache_DetachResourceRequest(0, node);
-#if __SIZEOF_POINTER__ > 4
-        result = pack_scene_node_release_word((u32)node->resource) ? 0 : Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->resource, void *));
-#else
-#line 271
-        result = Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->resource, void *));
-#endif
+        result = pack_scene_node_release_word((uintptr_t)node->resource) ? 0 : Heap_FreeAllocation(&g_runtimeHeap, node->resource);
 #line 272
         List_RemoveIntrusive(&g_resourceRecencyList, node);
         if (node->flags & 0x1000) {
             List_RemoveIntrusive(&g_resourcesByAddress, node);
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_resourceAllocationCandidate, CMemEntry *) == node) {
-#else
-#line 276
-        if (g_resourceAllocationCandidate == node) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_resourceAllocationCandidate, 0);
-#else
-#line 277
-            g_resourceAllocationCandidate = 0;
-#endif
+        if (((CMemEntry *)(g_resourceAllocationCandidate)) == node) {
+            ((g_resourceAllocationCandidate) = (0));
             node->flags = 0;
         } else {
             node->flags = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_resourceFreeNodeStack, N64cGuestPtr *)[g_resourceFreeNodeCount], node);
-#else
-#line 283
-        *(CMemEntry **)(g_resourceFreeNodeCount * 4 + (char *)g_resourceFreeNodeStack) = node;
-#endif
+        ((((void **)(g_resourceFreeNodeStack))[g_resourceFreeNodeCount]) = (node));
         g_resourceFreeNodeCount++;
         return result;
     }
@@ -376,103 +300,55 @@ void Cache_CompactResourceHeap(s32 unused, s32 compactAll) {
     CacheEvictionNode *node;
     CacheEvictionNode *next;
     CacheEvictionNode *scan;
-    u32 split;
-    s32 *arena_end;
-    s32 *arena;
-    s32 *pool;
+    u8 *split;
+    HeapArena_Entryrecat18v3 *arena;
 
-    List_InitializeIntrusive(&queue, 32, 36);
-    if (compactAll != 0 || ((s32 *)&g_resourceAllocationCandidate)[0] == 0) {
-#if __SIZEOF_POINTER__ > 4
-        ((s32 *)&g_resourceAllocationCandidate)[0] = ((s32)GUEST_GET_WORD(g_resourceCacheManager.recent.head));
-        if (((s32)GUEST_GET_WORD(g_resourceCacheManager.recent.head)) == 0) {
-#else
-#line 315
-        ((s32 *)&g_resourceAllocationCandidate)[0] = (s32)g_resourceCacheManager.recent.head;
-        if ((s32)g_resourceCacheManager.recent.head == 0) {
-#endif
+    List_InitializeIntrusive(&queue, offsetof(struct CMemEntry, pending), offsetof(struct CMemEntry, callback));
+    if (compactAll != 0 || g_resourceAllocationCandidate == 0) {
+        g_resourceAllocationCandidate = g_resourcesByAddress.head;
+        if (g_resourcesByAddress.head == 0) {
 #line 317
             goto drain;
         }
     }
 
-    pool = (s32 *)&g_resourceAllocationCandidate;
-    arena_end = &g_runtimeHeap[2];
-    arena = arena_end - 2;
+    arena = &g_runtimeHeap;
     do {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_PTR(pool[0], CacheEvictionNode *);
-#else
-#line 325
-        node = (CacheEvictionNode *)pool[0];
-#endif
+        node = g_resourceAllocationCandidate;
 #line 326
-        pool[0] = *(s32 *)&node->next;
-        if (!(*(s32 *)&node->flags & 0x701) && (u32)(*arena_end + 32) < node->start) {
-#if __SIZEOF_POINTER__ > 4
-            Heap_FreeAllocation(arena, GUEST_PTR(node->start, void *));
-            split = GUEST_WORD(u32, Heap_AllocateFromFront(arena, node->end));
+        g_resourceAllocationCandidate = node->next;
+        if (!(*(s32 *)&node->flags & 0x701) && (u8 *)arena->free + sizeof(HeapArenaBlock) < node->start) {
+            Heap_FreeAllocation(arena, node->start);
+            split = (u8 *)Heap_AllocateFromFront(arena, node->end);
             if (split < node->start) {
-                Defs_MoveMemory(GUEST_PTR(split, u8 *), GUEST_PTR(node->start, u8 *), node->end);
-#else
-#line 328
-            Heap_FreeAllocation(arena, GUEST_PTR(node->start, void *));
-            split = GUEST_WORD(int, Heap_AllocateFromFront(arena, node->end));
-            if (split < node->start) {
-                Defs_MoveMemory(GUEST_PTR(split, void *), GUEST_PTR(node->start, void *), node->end);
-#endif
+                Defs_MoveMemory(split, node->start, node->end);
 #line 332
                 node->start = split;
-                List_RemoveIntrusive(&pool[7], node);
+                List_RemoveIntrusive(&g_resourcesByAddress, node);
                 List_AppendIntrusive(&queue, node);
             }
             if (compactAll == 0) {
                 break;
             }
         }
-    } while (((s32 *)&g_resourceAllocationCandidate)[0] != 0);
+    } while (g_resourceAllocationCandidate != 0);
 
 drain:
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(queue.head, CacheEvictionNode *);
-#else
-#line 343
-    node = queue.head;
-#endif
+    node = ((CacheEvictionNode *)(queue.head));
 #line 344
     while (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(node->next, CacheEvictionNode *);
-#else
-#line 345
-        next = node->next;
-#endif
+        next = ((CacheEvictionNode *)(node->next));
 #line 346
         List_DropIntrusiveHead(&queue);
-#if __SIZEOF_POINTER__ > 4
-        scan = GUEST_GET(g_resourcesByAddress.head, CacheEvictionNode *);
-#else
-#line 347
-        scan = g_resourcesByAddress.head;
-#endif
+        scan = ((CacheEvictionNode *)(g_resourcesByAddress.head));
 #line 348
         while (scan != 0) {
             if (scan->start > node->start) {
-#if __SIZEOF_POINTER__ > 4
-                List_InsertBeforeIntrusive(&g_resourcesByAddress, GUEST_WORD(s32, scan), GUEST_WORD(s32, node));
-#else
-#line 350
-                List_InsertBeforeIntrusive(&g_resourcesByAddress, (s32)scan, (s32)node);
-#endif
+                List_InsertBeforeIntrusive(&g_resourcesByAddress, scan, node);
 #line 351
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            scan = GUEST_GET(scan->next, CacheEvictionNode *);
-#else
-#line 353
-            scan = scan->next;
-#endif
+            scan = ((CacheEvictionNode *)(scan->next));
 #line 354
         }
         if (scan == 0) {
@@ -489,7 +365,7 @@ void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
     HashNode *node;
     void *value;
     void **out;
-    struct IntrusiveList *object;
+    CMemEntry *object;
 
     lockClaimCount = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockClaimCount;
@@ -499,35 +375,16 @@ void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
     }
 
     out = &value;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_PTR((GUEST_WORD(s32, GUEST_GET(g_resourceHashBuckets, CacheHashEntry *)) +
-        ((((resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^
-           ((u32)resourceKey >> 17)) & g_resourceHashEvenIndexMask.value) * 16)), HashNode *);
-#else
-#line 384
-    node = (HashNode *)((s32)g_resourceHashBuckets +
-        ((((resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^
-           ((u32)resourceKey >> 17)) & g_resourceHashEvenIndexMask.value) * 16));
-#endif
+    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask.value);
 #line 387
     if (node->key != resourceKey) {
         goto not_initial;
     }
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(node->value, void *);
-#else
-#line 390
-    value = node->value;
-#endif
+    value = ((void *)(node->value));
 #line 391
     goto found;
 loop_found:
-#if __SIZEOF_POINTER__ > 4
-    *out = GUEST_GET(node->value, void *);
-#else
-#line 393
-    *out = node->value;
-#endif
+    *out = ((void *)(node->value));
 #line 394
     goto found;
 not_initial:
@@ -539,12 +396,7 @@ loop:
     if (node->key == resourceKey) {
         goto loop_found;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(node->next, HashNode *);
-#else
-#line 404
-    node = node->next;
-#endif
+    node = ((HashNode *)(node->next));
 #line 405
     if (node != 0) {
         goto loop;
@@ -553,21 +405,11 @@ found:
 
     object = 0;
     if (value != 0) {
-#if __SIZEOF_POINTER__ > 4
-        object = GUEST_GET(*(N64cGuestPtr *)value, void *);
-#else
-#line 411
-        object = *(void **)value;
-#endif
-        object->prevOffset += 1;
-        object->nextOffset |= 0x100;
-        object->count = g_resourceCacheFrameStamp.value;
-#if __SIZEOF_POINTER__ > 4
-        List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(s32, object));
-#else
-#line 416
-        List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(int, object));
-#endif
+        object = ((void *)(*(void **)value));
+        object->references += 1;
+        object->flags |= 0x100;
+        object->lastUsed = g_resourceCacheFrameStamp.value;
+        List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 417
     }
 

@@ -1,4 +1,4 @@
 #ifndef DATA_ACTION_CALLBACKS_ACTION_SETBREAKABLESTATE_ADDRESS_H
 #define DATA_ACTION_CALLBACKS_ACTION_SETBREAKABLESTATE_ADDRESS_H
-extern char addrLow_Action_SetBreakableState[];
+extern char Action_SetBreakableState[];
 #endif

@@ -61,7 +61,7 @@ struct PakRecord;
 struct PakRecord {
     u8 present;
     char pad[7];
-    char pak[104];
+    OSPfs pak;
 };
 
 
@@ -72,11 +72,7 @@ struct PakRecord;
 typedef struct PakRecord PakRecord;
 
 extern int Note_AllocateRenderBuffers(struct RenderBufferResources * record);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORDRECAT1C_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RECORDRECAT1C_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

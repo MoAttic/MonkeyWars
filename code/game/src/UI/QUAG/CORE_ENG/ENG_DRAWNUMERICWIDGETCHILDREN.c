@@ -1,3 +1,4 @@
+#include "COMMON/SHAREDPLAYER.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/RECORD.H"
@@ -16,7 +17,7 @@
 #include "include_asm.h"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
-extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, Args *);
 
 extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
@@ -40,64 +41,44 @@ s32 ENG_DispatchNumericWidgetEvent(struct Tree *eventTarget, s32 eventId, s32 ev
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 30
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 31
         do {
             if (row->event == eventId) {
                 actor_kind = eventTarget->id;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#else
-#line 35
-                    return row->handler(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, eventId, eventCode, eventValue, repeatCount);
 #line 36
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 39
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 40
     }
     return 0;
 }
 
 void ENG_DrawNumericWidgetChildren(void *widget, Args args) {
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((((Widget *)widget)->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(GUEST_GET(((struct Tree *)widget)->child, void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 61
-        Widget_DrawVisibleSiblings(((struct Tree *)widget)->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+        Widget_DrawVisibleSiblings(((void *)(((struct Tree *)widget)->child)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 62
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }
@@ -189,13 +170,8 @@ void ENG_ClickNumericWidget(void *widgetStorage)
 }
 
 /** Reset the object state and mark non-type-eight linked records. */
-int ENG_SetLinkedCommand100(struct CommandListController *object) {
-#if __SIZEOF_POINTER__ > 4
-    struct LinkedCommandEntry *record = GUEST_GET(object->entries, struct LinkedCommandEntry *);
-#else
-#line 141
-    struct LinkedCommandEntry *record = object->entries;
-#endif
+int Widget_SetLinkedCommand100(struct CommandListController *object) {
+    struct LinkedCommandEntry *record = ((struct LinkedCommandEntry *)(object->entries));
 #line 142
     object->state = 2;
     object->progress = 0;
@@ -203,24 +179,14 @@ int ENG_SetLinkedCommand100(struct CommandListController *object) {
         if (record->kind != 8) {
             record->command = 100;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, struct LinkedCommandEntry *);
-#else
-#line 148
-        record = record->next;
-#endif
+        record = ((struct LinkedCommandEntry *)(record->next));
 #line 149
     }
     return 0;
 }
 
-int ENG_SetLinkedCommand200(struct CommandListController *object) {
-#if __SIZEOF_POINTER__ > 4
-    struct LinkedCommandEntry *record = GUEST_GET(object->entries, struct LinkedCommandEntry *);
-#else
-#line 154
-    struct LinkedCommandEntry *record = object->entries;
-#endif
+int Widget_SetLinkedCommand200(struct CommandListController *object) {
+    struct LinkedCommandEntry *record = ((struct LinkedCommandEntry *)(object->entries));
 #line 155
     object->state = 2;
     object->progress = 0;
@@ -228,48 +194,33 @@ int ENG_SetLinkedCommand200(struct CommandListController *object) {
         if (record->kind != 8) {
             record->command = 200;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, struct LinkedCommandEntry *);
-#else
-#line 161
-        record = record->next;
-#endif
+        record = ((struct LinkedCommandEntry *)(record->next));
 #line 162
     }
     return 0;
 }
 
-s32 ENG_SetLinkedCommand100WithSound(struct CommandListController *commandListController) {
+s32 Widget_SetLinkedCommand100WithSound(struct CommandListController *commandListController) {
     struct LinkedCommandEntry *p;
 
     commandListController->state = 2;
     commandListController->progress = 0;
     SoundElement_PlayFlatSound(3700);
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(commandListController->entries, struct LinkedCommandEntry *);
-#else
-#line 172
-    p = commandListController->entries;
-#endif
+    p = ((struct LinkedCommandEntry *)(commandListController->entries));
 #line 173
     if (p != 0) {
         do {
             if (p->kind != 8) {
                 p->command = 100;
             }
-#if __SIZEOF_POINTER__ > 4
-            p = GUEST_GET(p->next, struct LinkedCommandEntry *);
-#else
-#line 178
-            p = p->next;
-#endif
+            p = ((struct LinkedCommandEntry *)(p->next));
 #line 179
         } while (p != 0);
     }
     return 0;
 }
 
-s32 ENG_HandleNumericIncrement(void *widgetStorage, s32 unused1, s32 unused2, s32 eventValue, s32 fifth) {
+s32 Widget_HandleNumericIncrement(void *widgetStorage, s32 unused1, s32 unused2, s32 eventValue, s32 fifth) {
     RecordENGCreateNumericWidget *object = widgetStorage;
     s32 repeatMagnitude;
 
@@ -287,7 +238,7 @@ s32 ENG_HandleNumericIncrement(void *widgetStorage, s32 unused1, s32 unused2, s3
     return 0;
 }
 
-s32 ENG_HandleNumericDecrement(void *widgetStorage, s32 unused1, s32 unused2, s32 eventValue, s32 fifth) {
+s32 Widget_HandleNumericDecrement(void *widgetStorage, s32 unused1, s32 unused2, s32 eventValue, s32 fifth) {
     RecordENGCreateNumericWidget *object = widgetStorage;
     s32 repeatMagnitude;
 
@@ -306,7 +257,7 @@ s32 ENG_HandleNumericDecrement(void *widgetStorage, s32 unused1, s32 unused2, s3
 }
 
 /** Apply state two for event class three when the subcode is six or seven. */
-int ENG_CancelSelectionRepeat(void *object, int unused, unsigned int event, int subcode) {
+int Widget_CancelSelectionRepeat(void *object, int unused, unsigned int event, int subcode) {
     struct CommandListController *controller = object;
     if ((event >> 16) == 3 && subcode < 8 && subcode >= 6) {
         controller->state = 2;
@@ -336,7 +287,7 @@ s32 TickSelectionRepeat(void *widget) {
     return 0;
 }
 
-s32 ENG_FreeNumericWidget(void *allocation) {
+s32 Widget_FreeNumericWidget(void *allocation) {
     Cache_FreeMemory(allocation);
     return 0;
 }

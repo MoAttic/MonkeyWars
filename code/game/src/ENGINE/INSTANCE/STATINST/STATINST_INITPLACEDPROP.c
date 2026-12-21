@@ -44,25 +44,15 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
     prop->state = 0;
     prop->id = record->id;
     prop->owner = owner;
-    prop->reservedWord = -1;
-    prop->reservedWord1 = 0;
-    prop->reservedWord2 = 0;
-    prop->reservedWord3 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(prop->model, Scene_GetActorDefinition(&g_world, record->model));
-#else
-#line 51
-    prop->model = Scene_GetActorDefinition(&g_world, record->model);
-#endif
+    prop->index = -1;
+    prop->selected = 0;
+    prop->size = 0;
+    prop->loadedResource = 0;
+    ((prop->model) = (Scene_GetActorDefinition(&g_world, record->model)));
 #line 52
     prop->fade = 16;
     prop->animationTimer = 0;
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(prop->model, PropGeometry *);
-#else
-#line 54
-    model = prop->model;
-#endif
+    model = ((PropGeometry *)(prop->model));
 #line 55
     model->radiusSquared = model->radius * model->radius;
     prop->flags = record->flags;
@@ -92,20 +82,10 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
     Graphu64_ConvertMatrixToFixed(matrix, prop->transform);
     prop->position = record->position;
     if (record->segment == 0xFFFF) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(prop->segment, 0);
-#else
-#line 83
-        prop->segment = 0;
-#endif
+        ((prop->segment) = (void *)(0));
 #line 84
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(prop->segment, segments + record->segment * 32);
-#else
-#line 85
-        prop->segment = segments + record->segment * 32;
-#endif
+        ((prop->segment) = (segments + record->segment * 32));
 #line 86
     }
     prop->key = advancePropKey() << 10;

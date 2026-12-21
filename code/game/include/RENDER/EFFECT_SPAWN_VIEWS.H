@@ -33,11 +33,7 @@ struct EffectSpawnModeView {
     char pad0[0x1];
     s8 team;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_EFFECT_SPAWN_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_EFFECT_SPAWN_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_RANGENODE_H
 #define RENDER_RANGENODE_H
@@ -36,12 +36,7 @@ struct EventCounterActorView {
     char pad1[0x100 - 1];
     s32 flags;
     char pad104[0x1D8 - 0x104];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 36
-    struct EventCounterPlayerView *owner;
-#endif
+    void *owner;
 #line 37
 };
 
@@ -63,11 +58,7 @@ struct Blast {
     s32 damage;
 };
 
-#if __SIZEOF_POINTER__ > 4
 extern void Events_IncrementNearbyPlayerCounter(void *actor, void *player, s32 event, CVector3 unusedPosition, ContactEffectStyle blastParamsBits);
-#else
-extern void Events_IncrementNearbyPlayerCounter(EventCounterActorView *actor, Player *player, s32 event, Blast blast);
-#endif
 
 struct ParamsEventsStartActorEmitter;
 struct ParamsEventsStartActorEmitter {
@@ -92,19 +83,9 @@ extern float k_teamClipFlagTwentyScale;
 struct RangeNode;
 struct RangeNode {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 82
-    struct RangeNode *next;
-#endif
+    void *next;
 #line 83
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr radius;
-#else
-#line 83
-    u16 *radius;
-#endif
+    void *radius;
 #line 84
     char padC[4];
     s16 x;
@@ -123,11 +104,7 @@ struct EventCounterParameters {
     s32 team;
 };
 
-#if __SIZEOF_POINTER__ > 4
 extern void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle params);
-#else
-extern void Events_SetActorEventBit(void *sourceActor, s32 unused1, s32 unused2, s32 eventPositionBase, s32 unused4, s32 unused5, s32 unused6);
-#endif
 
 struct Kind;
 struct Kind {
@@ -140,12 +117,7 @@ struct EventMaskActorView;
 struct EventMaskActorView {
     u8 type;
     u8 pad1[0x17];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kind;
-#else
-#line 114
-    struct Kind *kind;
-#endif
+    void *kind;
 #line 115
     u8 pad1C[0xB4];
     s32 value;
@@ -171,49 +143,29 @@ typedef struct Filter Filter;
 struct Inner;
 struct Inner {
     char pad[0x698];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 139
-    char *resource;
-#endif
+    void *resource;
 #line 140
 };
 struct ContextEventsStartActorEmitter;
 struct Inner;
 struct ContextEventsStartActorEmitter {
     char pad[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr inner;
-#else
-#line 145
-    struct Inner *inner;
-#endif
+    void *inner;
 #line 146
 };
 
 extern float g_dynamicLightDirectionScale;
 
-#if __SIZEOF_POINTER__ > 4
 extern void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle params);
 
 extern void Events_SetActorEffectMode(void *actor, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParams);
-#else
-extern void Events_ClearActorEventBit(void *actor, s32 unused1, s32 unused2, s32 context, s32 unused4, s32 unused5, s32 unused6);
-
-extern void Events_SetActorEffectMode(LevelActor *actor, int unusedTarget, int unusedKind, Blast blast);
-#endif
 
 typedef CVector3 Vec3f;
 extern struct SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
                       CVector3 color, s32 *ref);
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_RANGENODE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_RANGENODE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

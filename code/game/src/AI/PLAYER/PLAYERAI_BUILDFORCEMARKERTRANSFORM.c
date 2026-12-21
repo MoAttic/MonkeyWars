@@ -35,12 +35,7 @@ void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *po
     f32 bestDist;
     f32 distSq;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(forcePlayerList->head, Shared_ActorView *);
-#else
-#line 38
-    node = (Shared_ActorView *)forcePlayerList->head;
-#endif
+    node = ((Shared_ActorView *)(forcePlayerList->head));
 #line 39
     bestDist = 0.0f;
     bestNode = 0;
@@ -55,12 +50,7 @@ void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *po
                     bestDist = distSq;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, Shared_ActorView *);
-#else
-#line 52
-            node = node->next;
-#endif
+            node = ((Shared_ActorView *)(node->next));
 #line 53
         } while (node != 0);
     }
@@ -97,12 +87,7 @@ void Playerai_DrawForceMarker(char *player) {
     }
     if (index != -1) {
         Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, index),
-#if __SIZEOF_POINTER__ > 4
                       ((Shared_ActorView *)player)->transform1600, &g_defaultParticleLighting, 0, -1);
-#else
-#line 88
-                      GUEST_PTR(((Shared_ActorView *)player)->transform1600, void *), &g_defaultParticleLighting, 0, -1);
-#endif
 #line 89
     }
 }
@@ -123,7 +108,7 @@ void Playerai_ResetDamageTimers(s32 playerAddress) {
     s32 effectIndex;
     void *effectBase;
     effectIndex = 4;
-    effectBase = GUEST_PTR(playerAddress + 4 * sizeof(Timer), void *);
+    effectBase = ((void *)(playerAddress + 4 * sizeof(Timer)));
 #line 109
     do {
         (((struct PlayerForceMarkerStateView *) ((s8 *) effectBase))->remainingTime) = 0;

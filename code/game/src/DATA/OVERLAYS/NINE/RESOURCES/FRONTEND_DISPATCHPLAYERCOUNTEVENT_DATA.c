@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 #if !(defined(VERSION_US) || defined(VERSION_US_REV1))
@@ -36,20 +37,12 @@ extern char g_Frontend_ConfirmPlayerCountPackedAddress242[];
 extern char g_Frontend_CancelPlayerCountPackedAddress242[];
 extern char g_Frontend_IncreasePlayerCountPackedAddress242[];
 extern char g_Frontend_DecreasePlayerCountPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_FrontendDispatchplayercounteventPointerWords1, 4, 96)
-".long 0x00000E08,0x0000001A,g_Frontend_UpdatePlayerCountScreenAddress,0x00000E06,0x0000001A,g_Frontend_CreatePlayerCountScreenPackedAddress24,0x00000E03,0x0000001A\n"
-".long g_Frontend_DestroyPlayerCountScreenPackedAddress242,0x00000002,0x0000001A,g_Frontend_CancelPlayerCountPackedAddress242,0x00000001,0x0000001A,g_Frontend_ConfirmPlayerCountPackedAddress242,0x00000008\n"
-".long 0x0000001A,g_Frontend_IncreasePlayerCountPackedAddress242,0x00000007,0x0000001A,g_Frontend_DecreasePlayerCountPackedAddress242,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 39
-unsigned int g_FrontendDispatchplayercounteventPointerWords1[24] = {
-    0x00000E08, 0x0000001A, (unsigned int)g_Frontend_UpdatePlayerCountScreenAddress, 0x00000E06, 0x0000001A, (unsigned int)g_Frontend_CreatePlayerCountScreenPackedAddress24, 0x00000E03, 0x0000001A,
-    (unsigned int)g_Frontend_DestroyPlayerCountScreenPackedAddress242, 0x00000002, 0x0000001A, (unsigned int)g_Frontend_CancelPlayerCountPackedAddress242, 0x00000001, 0x0000001A, (unsigned int)g_Frontend_ConfirmPlayerCountPackedAddress242, 0x00000008,
-    0x0000001A, (unsigned int)g_Frontend_IncreasePlayerCountPackedAddress242, 0x00000007, 0x0000001A, (unsigned int)g_Frontend_DecreasePlayerCountPackedAddress242, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_FrontendDispatchplayercounteventPointerWords1[24] = {
+    0x00000E08, 0x0000001A, (uintptr_t)g_Frontend_UpdatePlayerCountScreenAddress, 0x00000E06, 0x0000001A, (uintptr_t)g_Frontend_CreatePlayerCountScreenPackedAddress24, 0x00000E03, 0x0000001A,
+    (uintptr_t)g_Frontend_DestroyPlayerCountScreenPackedAddress242, 0x00000002, 0x0000001A, (uintptr_t)g_Frontend_CancelPlayerCountPackedAddress242, 0x00000001, 0x0000001A, (uintptr_t)g_Frontend_ConfirmPlayerCountPackedAddress242, 0x00000008,
+    0x0000001A, (uintptr_t)g_Frontend_IncreasePlayerCountPackedAddress242, 0x00000007, 0x0000001A, (uintptr_t)g_Frontend_DecreasePlayerCountPackedAddress242, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 44
 #endif
 

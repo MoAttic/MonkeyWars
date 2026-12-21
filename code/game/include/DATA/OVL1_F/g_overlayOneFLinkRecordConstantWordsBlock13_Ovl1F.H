@@ -1,4 +1,4 @@
 #ifndef DATA_OVL1_F_G_OVERLAYONEFLINKRECORDCONSTANTWORDSBLOCK13_OVL1F_H
 #define DATA_OVL1_F_G_OVERLAYONEFLINKRECORDCONSTANTWORDSBLOCK13_OVL1F_H
-extern char addrLow_Weapon_UpdateHeldAlternateFire_Ovl1F[];
+extern char Weapon_UpdateHeldAlternateFire[];
 #endif

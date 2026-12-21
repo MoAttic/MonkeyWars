@@ -11,11 +11,7 @@ struct WeaponOriginScalarView { unsigned char padding[296]; f32 value; };
 
 /* Measured 4-byte access at 0x168; storage view, complete object unknown. */
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_MEASUREDRECAT1D8V3_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_MEASUREDRECAT1D8V3_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

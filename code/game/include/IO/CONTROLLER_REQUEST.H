@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef IO_CONTROLLER_REQUEST_H
 #define IO_CONTROLLER_REQUEST_H
@@ -13,12 +13,7 @@ typedef struct ControllerRequest {
     s32 argument0;
     u32 argument1;
     s32 argument2;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reply;
-#else
-#line 14
-    OSMesgQueue *reply;
-#endif
+    void *reply;
 #line 15
 } ControllerRequest;
 

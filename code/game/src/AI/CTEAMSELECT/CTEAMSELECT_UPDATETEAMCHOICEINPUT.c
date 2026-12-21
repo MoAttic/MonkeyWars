@@ -6,12 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
 s32 Cteamselect_TryConfirmTeamChoice(void *menu, void *player) {
-#if __SIZEOF_POINTER__ > 4
-    if (((((struct ControllerButtonFlagsView *) (GUEST_GET(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->controller, s8 *)))->buttons) & 0x8000) && ((((struct Record *) (GUEST_GET(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->options, s8 *)))->team) != 0xFF)) {
-#else
-#line 9
-    if (((((struct ControllerButtonFlagsView *) ((s8 *) ((struct TeamMenuPlayerLinksView *) ((s8 *) player))->controller))->buttons) & 0x8000) && ((((struct Record *) ((s8 *) ((struct TeamMenuPlayerLinksView *) ((s8 *) player))->options))->team) != 0xFF)) {
-#endif
+    if (((((struct ControllerButtonFlagsView *) (((s8 *)(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->controller))))->buttons) & 0x8000) && ((((struct Record *) (((s8 *)(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->options))))->team) != 0xFF)) {
 #line 10
         (((struct Object6C *) ((s8 *) menu))->value) = -1;
         return 1;
@@ -26,22 +21,12 @@ void Cteamselect_UpdateTeamChoiceInput(char *menu, void *player) {
     s32 result;
     s32 value;
     char *entry;
-#if __SIZEOF_POINTER__ > 4
-    flags = (GUEST_GET(((TeamWeaponRuntimePlayerView *) player)->controller, struct ControllerButtonFlagsView *))->buttons & 0x8000;
-#else
-#line 23
-    flags = ((struct ControllerButtonFlagsView *) ((TeamWeaponRuntimePlayerView *) player)->controller)->buttons & 0x8000;
-#endif
+    flags = (((struct ControllerButtonFlagsView *)(((TeamWeaponRuntimePlayerView *) player)->controller)))->buttons & 0x8000;
 #line 24
     state = *(s32 *)menu;
     if ((state == 0) || (state == 3)) {
         if ((g_gameSettings.counters.teams != 0) &&
-#if __SIZEOF_POINTER__ > 4
-            ((GUEST_GET(((TeamWeaponRuntimePlayerView *) player)->options, struct Record *))->team == 0xFF)) {
-#else
-#line 27
-            (((struct Record *) ((TeamWeaponRuntimePlayerView *) player)->options)->team == 0xFF)) {
-#endif
+            ((((struct Record *)(((TeamWeaponRuntimePlayerView *) player)->options)))->team == 0xFF)) {
 #line 28
             Cteamselect_InitTeamChoices((void *)menu);
             *(s32 *)menu = 1;
@@ -65,12 +50,7 @@ void Cteamselect_UpdateTeamChoiceInput(char *menu, void *player) {
                 if (result != ((TeamMenuSelectionPairView *)(menu))->cursor) {
                     ((TeamMenuSelectionPairView *)(menu))->cursor = result;
                 }
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(((TeamWeaponRuntimePlayerView *) player)->options, struct Record *))->team = value;
-#else
-#line 50
-                ((struct Record *) ((TeamWeaponRuntimePlayerView *) player)->options)->team = value;
-#endif
+                (((struct Record *)(((TeamWeaponRuntimePlayerView *) player)->options)))->team = value;
 #line 51
             } else {
                 return;

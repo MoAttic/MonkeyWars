@@ -1,8 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4
-#include "core/n64c_completion_queue.h"
-#endif
 #include "COMMON/OWNERRECAT8V2.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "COMMON/LLDIVRESULT.H"
@@ -39,7 +36,7 @@ extern void Cartridge_ReadChunksAndWait(void *dst, u32 rom, s32 size, void *extr
 extern u32 Defs_GetMemorySize(void);
 extern void Virtual_FinishPageJob(ResourcePageJob *req);
 extern void osMapTLB(s32 tlbIndex, s32 pageMask, s32 virtualAddress, u32 addr, s32 oddPhysicalAddress, s32 asid);
-extern void osSetEventMesg(s32 count, void *list, s32 message);
+extern void osSetEventMesg(s32 count, void *list, OSMesg message);
 static void Vhandler_PagerDispatcherStep(void *message, unsigned guest_word, void *arg);
 static void Vhandler_PageLoadStep(void *message, unsigned guest_word, void *arg);
 
@@ -52,13 +49,7 @@ static inline void fill(void *dst, u8 value, s32 n) {
 }
 
 void Vhandler_InitializePagerEuroExtended(void) {
-    u32 extra;
     u32 i;
-
-    extra = Defs_GetMemorySize() + 0x80000000;
-    if (extra <= 0x80400000) {
-        extra = 0;
-    }
     fill(&g_resourcePager, 0, sizeof(PagerState));
     fill(g_resourcePager.lookup, 0xFF, sizeof(g_resourcePager.lookup));
     fill(g_resourcePager.slots, 0xFF, sizeof(g_resourcePager.slots));
@@ -69,12 +60,7 @@ void Vhandler_InitializePagerEuroExtended(void) {
         g_resourcePager.entries[i].slot = 0xFF;
     }
     g_resourcePager.fBF4 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_resourcePager.head, 0);
-#else
-#line 66
-    g_resourcePager.head = 0;
-#endif
+    ((g_resourcePager.head) = (void *)(0));
 #line 67
     for (i = 0; i < 24; i++) {
         g_resourcePager.slots[i].a = 0;
@@ -87,52 +73,21 @@ void Vhandler_InitializePagerEuroExtended(void) {
     osCreateMesgQueue(&g_resourcePager.pending, g_resourcePager.list2Data, 8);
     g_resourcePager.regions.start = 0x400;
     g_resourcePager.regions.pages = 256;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_resourcePager.regions.map, g_resourcePager.lookup);
-#else
-#line 78
-    g_resourcePager.regions.map = g_resourcePager.lookup;
-#endif
+    ((g_resourcePager.regions.map) = (g_resourcePager.lookup));
 #line 79
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_resourcePager.regions.next, 0);
-#else
-#line 79
-    g_resourcePager.regions.next = 0;
-#endif
+    ((g_resourcePager.regions.next) = (void *)(0));
 #line 80
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(g_resourcePager.regions.source, ((u32)(__UINTPTR_TYPE__)g_pagerCartridgeData) | 0xB0000000u);
-#else
-#line 80
-    g_resourcePager.regions.source = (u8 (*)[4096])((u32) g_pagerCartridgeData | 0xB0000000);
-#endif
+    ((g_resourcePager.regions.source) = (void *)(0x16e000u | 0xB0000000u));
 #line 81
     g_resourcePager.fD72 = 0;
-    if (Defs_GetMemorySize() > 5242879) {
-#if __SIZEOF_POINTER__ > 4
-        Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)(__UINTPTR_TYPE__)g_pagerCartridgeData, (s32)(__UINTPTR_TYPE__)g_pagerExpansionDataSize, GUEST_PTR(extra, void *));
-#else
-#line 110
-        Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)g_pagerCartridgeData, (s32)g_pagerExpansionDataSize, (void *)extra);
-#endif
-    }
-    if (extra != 0) {
-        osMapTLB(0, 0x1FE000, 0x400000, extra + 0x80000000, -1, 7);
-        g_resourcePager.fD70 = 1;
-        g_resourcePager.fD72 = 1;
-    }
+    /* Overlay functions and data are linked into the native executable. */
+    g_resourcePager.fD70 = 0;
     for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-        osSendMesg(&g_resourcePager.jobs, GUEST_WORD(OSMesg, &g_resourcePager.channels[i]), 1);
-#else
-#line 91
-        osSendMesg(&g_resourcePager.jobs, &g_resourcePager.channels[i], 1);
-#endif
+        osSendMesg(&g_resourcePager.jobs, ((OSMesg)(&g_resourcePager.channels[i])), 1);
 #line 92
     }
     g_resourcePager.f20 = 0;
-    osSetEventMesg(12, &g_resourcePager.completion, GUEST_WORD(s32, &g_resourcePager.f20));
+    osSetEventMesg(12, &g_resourcePager.completion, (OSMesg)&g_resourcePager.f20);
     XPlus_FillMemory(g_resourcePager.pool, 99, 0x200);
     XPlus_FillMemory(g_resourcePager.pool2, 98, sizeof(g_resourcePager.pool2));
     Sys_TaskCreate(g_resourcePager.queue, 99, 147, &g_resourcePager.completion, Vhandler_PagerDispatcherStep, 0);
@@ -145,23 +100,11 @@ void Vhandler_InitializePagerEuroExtended(void) {
 /* Array views share measured storage: FF F2A - FF B5B = 0x3CF;
  * the two four-byte-stride index streams occupy adjacent bytes. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pagerLruHead;
-#else
-#line 134
-extern ResourcePageMapping *g_pagerLruHead;
-#endif
+extern void *g_pagerLruHead;
 
-#if __SIZEOF_POINTER__ > 4
-static __inline__ ResourcePageMapping *readLink(N64cGuestPtr *value) { return GUEST_GET(*value, ResourcePageMapping *); }
+static __inline__ ResourcePageMapping *readLink(void **value) { return ((ResourcePageMapping *)(*value)); }
 
-static __inline__ void writeLink(N64cGuestPtr *where, ResourcePageMapping *value) { GUEST_SET(*where, value); }
-#else
-#line 106
-static __inline__ ResourcePageMapping *readLink(ResourcePageMapping **value) { return *value; }
-
-static __inline__ void writeLink(ResourcePageMapping **where, ResourcePageMapping *value) { *where = value; }
-#endif
+static __inline__ void writeLink(void **where, ResourcePageMapping *value) { ((*where) = (value)); }
 #line 109
 
 /* Releases one page of a resource's TLB slot: clears the odd (flag 1) or even page of the slot's entry in
@@ -213,61 +156,21 @@ void Vhandler_MapResourcePage(s16 flags, ResourcePageMapping *item, s32 unused, 
                 entry = &g_resourcePager.slots[pair[0]].chain;
                 g_pagerTlbSlots[(s16)slot].team = entry->index;
                 entry->slot = slot;
-#if __SIZEOF_POINTER__ > 4
-                if (readLink(&entry->prev) != 0) GUEST_SET(readLink(&entry->prev)->next, readLink(&entry->next));
-#else
-#line 159
-                if (readLink(&entry->prev) != 0) readLink(&entry->prev)->next = readLink(&entry->next);
-#endif
+                if (readLink(&entry->prev) != 0) ((readLink(&entry->prev)->next) = (readLink(&entry->next)));
 #line 160
-#if __SIZEOF_POINTER__ > 4
-                else { ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruHead, (void *)(readLink(&entry->next)))); GUEST_SET_WORD(readLink(&entry->next)->prev, 0); }
-#else
-#line 160
-                else { g_pagerLruHead = readLink(&entry->next); readLink(&entry->next)->prev = 0; }
-#endif
+                else { ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruHead, (void *)(readLink(&entry->next)))); ((readLink(&entry->next)->prev) = (void *)(0)); }
 #line 161
-#if __SIZEOF_POINTER__ > 4
-                if (readLink(&entry->next) != 0) GUEST_SET(readLink(&entry->next)->prev, readLink(&entry->prev));
-#else
-#line 161
-                if (readLink(&entry->next) != 0) readLink(&entry->next)->prev = readLink(&entry->prev);
-#endif
+                if (readLink(&entry->next) != 0) ((readLink(&entry->next)->prev) = (readLink(&entry->prev)));
 #line 162
-#if __SIZEOF_POINTER__ > 4
-                else { ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruTail, (void *)(readLink(&entry->prev)))); GUEST_SET_WORD(readLink(&entry->prev)->next, 0); }
-#else
-#line 162
-                else { g_pagerLruTail = readLink(&entry->prev); readLink(&entry->prev)->next = 0; }
-#endif
+                else { ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruTail, (void *)(readLink(&entry->prev)))); ((readLink(&entry->prev)->next) = (void *)(0)); }
 #line 163
                 writeLink(&entry->next, 0);
-#if __SIZEOF_POINTER__ > 4
-                writeLink(&entry->prev, GUEST_GET(g_resourcePager.tail, ResourcePageMapping *));
-#else
-#line 164
-                writeLink(&entry->prev, g_resourcePager.tail);
-#endif
+                writeLink(&entry->prev, ((ResourcePageMapping *)(g_resourcePager.tail)));
 #line 165
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(g_resourcePager.tail)!= 0) GUEST_SET(GUEST_GET(g_resourcePager.tail, NodeGskyActivateMessagePool *)->next, entry);
-#else
-#line 165
-                if (g_resourcePager.tail != 0) g_resourcePager.tail->next = entry;
-#endif
+                if (((uintptr_t)(g_resourcePager.tail))!= 0) ((((NodeGskyActivateMessagePool *)(g_resourcePager.tail))->next) = (entry));
 #line 166
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_pagerLruTail, entry);
-#else
-#line 166
-                g_pagerLruTail = entry;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_pagerLruHead, ResourcePageMapping *) == 0) ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruHead, (void *)(entry)));
-#else
-#line 167
-                if (g_pagerLruHead == 0) g_pagerLruHead = entry;
-#endif
+                ((g_pagerLruTail) = (entry));
+                if (((ResourcePageMapping *)(g_pagerLruHead)) == 0) ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruHead, (void *)(entry)));
             }
         } else {
             g_pagerTlbSlots[(s16)slot].team = item->index;
@@ -275,61 +178,21 @@ void Vhandler_MapResourcePage(s16 flags, ResourcePageMapping *item, s32 unused, 
                 entry = &g_resourcePager.slots[pair[1]].chain;
                 g_pagerTlbSlots[(s16)slot].slot = entry->index;
                 entry->slot = slot;
-#if __SIZEOF_POINTER__ > 4
-                if (readLink(&entry->prev) != 0) GUEST_SET(readLink(&entry->prev)->next, readLink(&entry->next));
-#else
-#line 175
-                if (readLink(&entry->prev) != 0) readLink(&entry->prev)->next = readLink(&entry->next);
-#endif
+                if (readLink(&entry->prev) != 0) ((readLink(&entry->prev)->next) = (readLink(&entry->next)));
 #line 176
-#if __SIZEOF_POINTER__ > 4
-                else { ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruHead, (void *)(readLink(&entry->next)))); GUEST_SET_WORD(readLink(&entry->next)->prev, 0); }
-#else
-#line 176
-                else { g_pagerLruHead = readLink(&entry->next); readLink(&entry->next)->prev = 0; }
-#endif
+                else { ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruHead, (void *)(readLink(&entry->next)))); ((readLink(&entry->next)->prev) = (void *)(0)); }
 #line 177
-#if __SIZEOF_POINTER__ > 4
-                if (readLink(&entry->next) != 0) GUEST_SET(readLink(&entry->next)->prev, readLink(&entry->prev));
-#else
-#line 177
-                if (readLink(&entry->next) != 0) readLink(&entry->next)->prev = readLink(&entry->prev);
-#endif
+                if (readLink(&entry->next) != 0) ((readLink(&entry->next)->prev) = (readLink(&entry->prev)));
 #line 178
-#if __SIZEOF_POINTER__ > 4
-                else { ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruTail, (void *)(readLink(&entry->prev)))); GUEST_SET_WORD(readLink(&entry->prev)->next, 0); }
-#else
-#line 178
-                else { g_pagerLruTail = readLink(&entry->prev); readLink(&entry->prev)->next = 0; }
-#endif
+                else { ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruTail, (void *)(readLink(&entry->prev)))); ((readLink(&entry->prev)->next) = (void *)(0)); }
 #line 179
                 writeLink(&entry->next, 0);
-#if __SIZEOF_POINTER__ > 4
-                writeLink(&entry->prev, GUEST_GET(g_resourcePager.tail, ResourcePageMapping *));
-#else
-#line 180
-                writeLink(&entry->prev, g_resourcePager.tail);
-#endif
+                writeLink(&entry->prev, ((ResourcePageMapping *)(g_resourcePager.tail)));
 #line 181
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(g_resourcePager.tail)!= 0) GUEST_SET(GUEST_GET(g_resourcePager.tail, NodeGskyActivateMessagePool *)->next, entry);
-#else
-#line 181
-                if (g_resourcePager.tail != 0) g_resourcePager.tail->next = entry;
-#endif
+                if (((uintptr_t)(g_resourcePager.tail))!= 0) ((((NodeGskyActivateMessagePool *)(g_resourcePager.tail))->next) = (entry));
 #line 182
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_pagerLruTail, entry);
-#else
-#line 182
-                g_pagerLruTail = entry;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_pagerLruHead, ResourcePageMapping *) == 0) ((ResourcePageMapping *)n64c_guest_set_ret(&g_pagerLruHead, (void *)(entry)));
-#else
-#line 183
-                if (g_pagerLruHead == 0) g_pagerLruHead = entry;
-#endif
+                ((g_pagerLruTail) = (entry));
+                if (((ResourcePageMapping *)(g_pagerLruHead)) == 0) ((ResourcePageMapping *)ptr_set_ret(&g_pagerLruHead, (void *)(entry)));
             }
         }
         g_pagerTlbSlots[(s16)slot].id = flags & 0xFFFE;
@@ -340,18 +203,10 @@ void Vhandler_MapResourcePage(s16 flags, ResourcePageMapping *item, s32 unused, 
     mapped = (s16)slot;
     unused = g_pagerTlbSlots[mapped].id << 12;
     if (g_pagerTlbSlots[mapped].team != 0xFF)
-#if __SIZEOF_POINTER__ > 4
-        first = (GUEST_WORD(u32, &g_pagerPageStorage) & 0x3FFFFFF) + (g_pagerTlbSlots[mapped].team << 12);
+        first = (((u32)(&g_pagerPageStorage)) & 0x3FFFFFF) + (g_pagerTlbSlots[mapped].team << 12);
     else first = -1;
     osMapTLB(mapped, 0, unused, first,
-        g_pagerTlbSlots[(s16)slot].slot != 0xFF ? (GUEST_WORD(u32, &g_pagerPageStorage) & 0x3FFFFFF) + (g_pagerTlbSlots[(s16)slot].slot << 12) : -1, 7);
-#else
-#line 194
-        first = ((u32)&g_pagerPageStorage & 0x3FFFFFF) + (g_pagerTlbSlots[mapped].team << 12);
-    else first = -1;
-    osMapTLB(mapped, 0, unused, first,
-        g_pagerTlbSlots[(s16)slot].slot != 0xFF ? ((u32)&g_pagerPageStorage & 0x3FFFFFF) + (g_pagerTlbSlots[(s16)slot].slot << 12) : -1, 7);
-#endif
+        g_pagerTlbSlots[(s16)slot].slot != 0xFF ? (((u32)(&g_pagerPageStorage)) & 0x3FFFFFF) + (g_pagerTlbSlots[(s16)slot].slot << 12) : -1, 7);
 #line 198
 }
 
@@ -369,12 +224,7 @@ void Vhandler_UnmapResourcePage(ResourcePageMapping *mapping) {
             goto unmap;
         }
         osMapTLB(slot, 0, g_pagerTlbSlots[slot].id << 12,
-#if __SIZEOF_POINTER__ > 4
-                      (GUEST_WORD(s32, &g_pagerPageStorage) & 0x3FFFFFF) + (g_pagerTlbSlots[slot].team << 12), -1, 7);
-#else
-#line 214
-                      ((s32)&g_pagerPageStorage & 0x3FFFFFF) + (g_pagerTlbSlots[slot].team << 12), -1, 7);
-#endif
+                      (((s32)(&g_pagerPageStorage)) & 0x3FFFFFF) + (g_pagerTlbSlots[slot].team << 12), -1, 7);
 #line 215
     } else {
         g_pagerTlbSlots[mapping->slot].team = 0xFF;
@@ -385,12 +235,7 @@ void Vhandler_UnmapResourcePage(ResourcePageMapping *mapping) {
             g_pagerTlbSlots[mapping->slot].id = 0xFFFF;
         } else {
             osMapTLB(slot, 0, g_pagerTlbSlots[slot].id << 12, -1,
-#if __SIZEOF_POINTER__ > 4
-                          (GUEST_WORD(s32, &g_pagerPageStorage) & 0x3FFFFFF) + (g_pagerTlbSlots[slot].slot << 12), 7);
-#else
-#line 224
-                          ((s32)&g_pagerPageStorage & 0x3FFFFFF) + (g_pagerTlbSlots[slot].slot << 12), 7);
-#endif
+                          (((s32)(&g_pagerPageStorage)) & 0x3FFFFFF) + (g_pagerTlbSlots[slot].slot << 12), 7);
 #line 225
         }
     }
@@ -402,94 +247,39 @@ void *Virtual_FindRegionForPage(u32);
 void osSetIntMask(s32);
 
 static __inline__ void detachPage(ResourcePageMapping *mapping) {
-#if __SIZEOF_POINTER__ > 4
-    if (readLink(&mapping->prev)) GUEST_SET(readLink(&mapping->prev)->next, readLink(&mapping->next));
-#else
-#line 236
-    if (readLink(&mapping->prev)) readLink(&mapping->prev)->next = readLink(&mapping->next);
-#endif
+    if (readLink(&mapping->prev)) ((readLink(&mapping->prev)->next) = (readLink(&mapping->next)));
 #line 237
     else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruHead, readLink(&mapping->next));
-#else
-#line 238
-        g_pagerLruHead = readLink(&mapping->next);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(readLink(&mapping->next)->prev, 0);
-#else
-#line 239
-        readLink(&mapping->next)->prev = 0;
-#endif
+        ((g_pagerLruHead) = (readLink(&mapping->next)));
+        ((readLink(&mapping->next)->prev) = (void *)(0));
 #line 240
     }
-#if __SIZEOF_POINTER__ > 4
-    if (readLink(&mapping->next)) GUEST_SET(readLink(&mapping->next)->prev, readLink(&mapping->prev));
-#else
-#line 241
-    if (readLink(&mapping->next)) readLink(&mapping->next)->prev = readLink(&mapping->prev);
-#endif
+    if (readLink(&mapping->next)) ((readLink(&mapping->next)->prev) = (readLink(&mapping->prev)));
 #line 242
     else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruTail, readLink(&mapping->prev));
-#else
-#line 243
-        g_pagerLruTail = readLink(&mapping->prev);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(readLink(&mapping->prev)->next, 0);
-#else
-#line 244
-        readLink(&mapping->prev)->next = 0;
-#endif
+        ((g_pagerLruTail) = (readLink(&mapping->prev)));
+        ((readLink(&mapping->prev)->next) = (void *)(0));
 #line 245
     }
 }
 /* The pager uses the same two-pointer list operations as its worker. */
 /* The LRU list as the pager helpers see it: head g_pagerLruHead, tail g_pagerLruTail, reached through a list pointer. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct PageList { N64cGuestPtr head, tail; } PageList;
-#else
-#line 249
-typedef struct PageList { ResourcePageMapping *head, *tail; } PageList;
-#endif
+typedef struct PageList { void *head, *tail; } PageList;
 static __inline__ ResourcePageMapping *oldestPage(PageList *list) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(list->head, ResourcePageMapping *);
-#else
-#line 251
-    return list->head;
-#endif
+    return ((ResourcePageMapping *)(list->head));
 }
 static __inline__ void appendPage(Field_void_4 *list, void *node) {
     void *tail;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(*(N64cGuestPtr *)node, 0);
+    ((*(void **)node) = (void *)(0));
     ((Field_void_4 *)node)->value = list->value;
-    tail = GUEST_GET(list->value, void *);
-    if (tail) GUEST_SET(*(N64cGuestPtr *)tail, node);
-    GUEST_SET(list->value, node);
-    if (!GUEST_GET_WORD(*(N64cGuestPtr *)list)) GUEST_SET(*(N64cGuestPtr *)list, node);
-#else
-#line 255
-    *(void **)node = 0;
-    ((Field_void_4 *)node)->value = list->value;
-    tail = list->value;
-    if (tail) *(void **)tail = node;
-    list->value = node;
-    if (!*(void **)list) *(void **)list = node;
-#endif
+    tail = ((void *)(list->value));
+    if (tail) ((*(void **)tail) = (node));
+    ((list->value) = (node));
+    if (!((uintptr_t)(*(void **)list))) ((*(void **)list) = (node));
 }
 static __inline__ Region *findPageRegion(u32 page) {
     Region *region;
-#if __SIZEOF_POINTER__ > 4
-    for (region = &g_resourcePager.regions; region != 0; region = GUEST_GET(region->next, Region *)) {
-#else
-#line 264
-    for (region = &g_resourcePager.regions; region != 0; region = region->next) {
-#endif
+    for (region = &g_resourcePager.regions; region != 0; region = ((Region *)(region->next))) {
 #line 265
         if (page >= region->start && page < region->start + region->pages) break;
     }
@@ -506,12 +296,7 @@ void Vhandler_HandleResourcePageRequest(void) {
     f32 duration;
     f32 scale;
     f32 limit;
-#if __SIZEOF_POINTER__ > 4
-    thread = (ResourcePageThread *)__osGetCurrFaultedThread();
-#else
-#line 280
-    thread = GUEST_PTR(__osGetCurrFaultedThread(), void *);
-#endif
+    thread = (ResourcePageThread *)osGetCurrFaultedThread();
 #line 281
     kind = thread->message & 0x7C;
     if (kind == 4 || kind == 8) {
@@ -520,12 +305,7 @@ void Vhandler_HandleResourcePageRequest(void) {
         region = findPageRegion(page);
         if (region) {
             g_resourcePager.counters.lastAddress = thread->address;
-#if __SIZEOF_POINTER__ > 4
-            slot = &GUEST_GET(region->map, u8 *)[page - region->start];
-#else
-#line 288
-            slot = &region->map[page - region->start];
-#endif
+            slot = &((u8 *)(region->map))[page - region->start];
 #line 289
             if (*slot != 0xFF) {
                 mapping = &g_resourcePager.slots[*slot].chain;
@@ -538,20 +318,10 @@ void Vhandler_HandleResourcePageRequest(void) {
                 osStartThread(thread);
                 return;
             }
-#if __SIZEOF_POINTER__ > 4
-            { OSMesg jobMsg; osRecvMesg(&g_resourcePager.jobs, &jobMsg, 1); job = GUEST_PTR(jobMsg, ResourcePageJob *); }
-#else
-#line 300
-            osRecvMesg(&g_resourcePager.jobs, (void **)&job, 1);
-#endif
+            { OSMesg jobMsg; osRecvMesg(&g_resourcePager.jobs, &jobMsg, 1); job = ((ResourcePageJob *)(jobMsg)); }
 #line 301
             g_resourcePager.counters.misses++;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(job->source, GUEST_GET_WORD(region->source) + (u32)(page - region->start) * 4096u);
-#else
-#line 302
-            job->source = region->source[page - region->start];
-#endif
+            ((job->source) = (void *)(((uintptr_t)(region->source)) + (u32)(page - region->start) * 4096u));
 #line 303
             job->size = 4096;
             mapping = oldestPage((PageList *)&g_pagerLruHead);
@@ -559,44 +329,19 @@ void Vhandler_HandleResourcePageRequest(void) {
             Vhandler_UnmapResourcePage(mapping);
             if (mapping->id != 0xFFFF) {
                 Region *previousRegion = Virtual_FindRegionForPage(mapping->id);
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(previousRegion->map, u8 *)[mapping->id - previousRegion->start] = 0xFF;
-#else
-#line 309
-                previousRegion->map[mapping->id - previousRegion->start] = 0xFF;
-#endif
+                ((u8 *)(previousRegion->map))[mapping->id - previousRegion->start] = 0xFF;
 #line 310
                 mapping->id = 0xFFFF;
             }
             mapping->age = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(job->mapping, mapping);
-#else
-#line 313
-            job->mapping = mapping;
-#endif
+            ((job->mapping) = (mapping));
 #line 314
             job->page = page;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(job->slot, slot);
-#else
-#line 315
-            job->slot = slot;
-#endif
+            ((job->slot) = (slot));
 #line 316
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(job->thread, thread);
-#else
-#line 316
-            job->thread = thread;
-#endif
+            ((job->thread) = (thread));
 #line 317
-#if __SIZEOF_POINTER__ > 4
-            osSendMesg(&g_resourcePager.pending, GUEST_WORD(OSMesg, job), 1);
-#else
-#line 317
-            osSendMesg(&g_resourcePager.pending, job, 1);
-#endif
+            osSendMesg(&g_resourcePager.pending, ((OSMesg)(job)), 1);
 #line 318
             return;
         }
@@ -663,12 +408,7 @@ void Vhandler_UpdatePagerStatistics(void) {
     if (&g_pagerFirstRegion != 0) {
         do {
             pagesValue = region->pages;
-#if __SIZEOF_POINTER__ > 4
-            region = GUEST_GET(region->next, Region *);
-#else
-#line 384
-            region = region->next;
-#endif
+            region = ((Region *)(region->next));
 #line 385
             allocatedBytes += pagesValue << 12;
         } while (region != 0);
@@ -679,115 +419,11 @@ void Vhandler_UpdatePagerStatistics(void) {
     *ordered = allocatedBytes;
     ordered[-3] = maximumAge;
     ordered[-2] = minimumAge;
-#if __SIZEOF_POINTER__ > 4
-    __builtin_memcpy(&out[-1], &((CompactOptionsPageView *)GUEST_GET(g_pagerLruHead, ResourcePageMapping *))->flagWord, sizeof(s32));
-#else
-#line 394
-    __builtin_memcpy(&out[-1], &((CompactOptionsPageView *)g_pagerLruHead)->flagWord, sizeof(s32));
-#endif
+    __builtin_memcpy(&out[-1], &((CompactOptionsPageView *)((ResourcePageMapping *)(g_pagerLruHead)))->flagWord, sizeof(s32));
 }
 
 void Vhandler_MapBootstrapAddressRange(void) {
     osMapTLB(31, 0x1FE000, 0x200000, 0, 0x100000, 7);
-}
-
-void *Vhandler_AllocateVirtualRegion(s32 sourceAddress, s32 unusedArgument, s32 regionLabel)
-{
-  char completionQueueStorage[24];
-  int pageTableBytes;
-  Block10 blk;
-  s32 completionMessage;
-  u32 pageCount;
-  void *unusedPointer;
-  u32 rounded;
-  void **resourceResult;
-  Draw *regionAllocation;
-  int evenPageCount;
-  pageCount = ((u32) (sourceAddress + 0xFFF)) >> 12;
-  evenPageCount = (pageCount + 1) & (~1);
-#if __SIZEOF_POINTER__ > 4
-  {
-    u32 qpin = guest_pin(completionQueueStorage);
-    u32 bpin = guest_pin(&blk.f28);
-    osCreateMesgQueue(completionQueueStorage, (OSMesg *)&completionMessage, 1);
-    blk.f28 = 3;
-    blk.f2C = sourceAddress;
-    GUEST_SET(blk.f34, completionQueueStorage);
-    pageTableBytes = pageCount * 4;
-    rounded = evenPageCount + 24;
-    resourceResult = Cache_AllocateResource(0, pageTableBytes + rounded, 3, &s_virtualRegionText);
-    regionAllocation = GUEST_GET(*(N64cGuestPtr *)resourceResult, Draw *);
-    GUEST_SET(blk.f30, regionAllocation);
-    GUEST_SET(regionAllocation->model, resourceResult);
-    (GUEST_GET(blk.f30, Draw *))->allocationMode = regionLabel;
-    osSendMesg(&g_resourcePager.completion, GUEST_WORD(OSMesg, &blk.f28), 1);
-    {
-      OSMesg replyMsg;
-      osRecvMesg(completionQueueStorage, &replyMsg, 1);
-      unusedPointer = (void *)(__UINTPTR_TYPE__)replyMsg;
-    }
-    n64c_guest_unpin(bpin);
-    n64c_guest_release_queue(completionQueueStorage);
-    n64c_guest_unpin(qpin);
-    return unusedPointer;
-  }
-#else
-#line 416
-  if (1)
-  {
-    osCreateMesgQueue(completionQueueStorage, GUEST_PTR((&completionMessage), void *), 1);
-    blk.f28 = 3;
-    blk.f2C = sourceAddress;
-    blk.f34 = (void **) completionQueueStorage;
-    pageTableBytes = pageCount * 4;
-    rounded = evenPageCount + 24;
-    resourceResult = Cache_AllocateResource(0, pageTableBytes + rounded, 3, &s_virtualRegionText);
-    regionAllocation = *resourceResult;
-    blk.f30 = regionAllocation;
-    regionAllocation->model = resourceResult;
-  }
-  ((Draw *)blk.f30)->allocationMode = regionLabel;
-  osSendMesg(&g_resourcePager.completion, &blk.f28, 1);
-  osRecvMesg(completionQueueStorage, &unusedPointer, 1);
-  return unusedPointer;
-#endif
-#line 433
-}
-
-void Vhandler_FreeVirtualRegion(s32 regionHandle) {
-    char completionQueueStorage[24];
-    BlockVirtualFreeVirtualRegion block;
-    s32 completionMessage;
-    void *unusedPointer;
-
-#if __SIZEOF_POINTER__ > 4
-    {
-        u32 qpin = guest_pin(completionQueueStorage);
-        u32 bpin = guest_pin(&block);
-        OSMesg replyMsg;
-        osCreateMesgQueue(completionQueueStorage, (OSMesg *)&completionMessage, 1);
-        block.type = 2;
-        block.value = regionHandle;
-        GUEST_SET(block.data, completionQueueStorage);
-        osSendMesg(&g_resourcePager.completion, GUEST_WORD(OSMesg, &block), 1);
-        osRecvMesg(completionQueueStorage, &replyMsg, 1);
-        unusedPointer = GUEST_PTR(replyMsg, void *);
-        n64c_guest_unpin(bpin);
-        n64c_guest_release_queue(completionQueueStorage);
-        n64c_guest_unpin(qpin);
-        Cache_ReleaseResource(0, GUEST_GET(((Draw *)(unusedPointer))->model, void *));
-    }
-#else
-#line 440
-    osCreateMesgQueue(completionQueueStorage, &completionMessage, 1);
-    block.type = 2;
-    block.value = regionHandle;
-    block.data = completionQueueStorage;
-    osSendMesg(&g_resourcePager.completion, &block, 1);
-    osRecvMesg(completionQueueStorage, &unusedPointer, 1);
-    Cache_ReleaseResource(0, ((Draw *)(unusedPointer))->model);
-#endif
-#line 447
 }
 
 void Vhandler_GetPagerCounters(struct PagerCounters *outCounters) {
@@ -798,40 +434,21 @@ void Vhandler_GetPagerCounters(struct PagerCounters *outCounters) {
  * Vhandler_HandleResourcePageRequest, Virtual_FinishPageJob, Virtual_ReleaseVirtualRegion or Virtual_AssignVirtualRegion. */
 static void Vhandler_PagerDispatcherStep(void *message, unsigned guest_word, void *arg) {
     (void)arg;
-#if __SIZEOF_POINTER__ > 4
     (void)message;
-    switch (GUEST_PTR(guest_word, Request *)->type) {
+    switch (((Request *)(message))->type) {
     case 0:
         Vhandler_HandleResourcePageRequest();
         break;
     case 1:
-        Virtual_FinishPageJob(GUEST_PTR(guest_word, ResourcePageJob *));
+        Virtual_FinishPageJob(((ResourcePageJob *)(message)));
         break;
     case 3:
-        Virtual_AssignVirtualRegion(GUEST_PTR(guest_word, RegionDesc *));
+        Virtual_AssignVirtualRegion(((RegionDesc *)(message)));
         break;
     case 2:
-        Virtual_ReleaseVirtualRegion(GUEST_PTR(guest_word, VirtualRegionOwnerState *));
+        Virtual_ReleaseVirtualRegion(((VirtualRegionOwnerState *)(message)));
         break;
     }
-#else
-#line 467
-    (void)guest_word;
-    switch (((Request *)message)->type) {
-    case 0:
-        Vhandler_HandleResourcePageRequest();
-        break;
-    case 1:
-        Virtual_FinishPageJob(message);
-        break;
-    case 3:
-        Virtual_AssignVirtualRegion(message);
-        break;
-    case 2:
-        Virtual_ReleaseVirtualRegion(message);
-        break;
-    }
-#endif
 }
 
 
@@ -840,103 +457,44 @@ static void Vhandler_PagerDispatcherStep(void *message, unsigned guest_word, voi
  * never blocks, see Cartridge_ReadChunksAndWait), then returns the job to the manager. */
 static void Vhandler_PageLoadStep(void *message, unsigned guest_word, void *arg) {
     (void)arg;
-#if __SIZEOF_POINTER__ > 4
     (void)message;
     {
-        ResourcePageJob *job = GUEST_PTR(guest_word, ResourcePageJob *);
-        if (*GUEST_GET(job->slot, u8 *) == 0xFF) {
-            s32 pageOff = GUEST_GET(job->mapping, ResourcePageMapping *)->index << 12;
-            Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, GUEST_GET_WORD(job->source), (s32)((job->size + 1) & ~1),
+        ResourcePageJob *job = ((ResourcePageJob *)(message));
+        if (*((u8 *)(job->slot)) == 0xFF) {
+            s32 pageOff = ((ResourcePageMapping *)(job->mapping))->index << 12;
+            Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, ((uintptr_t)(job->source)), (s32)((job->size + 1) & ~1),
                              (u8 *)&g_pagerPageStorage + pageOff);
         }
         ((Request *)job)->type = 1;
     }
-    osSendMesg(&g_resourcePager.completion, (OSMesg)guest_word, 1);
-#else
-#line 498
-    (void)guest_word;
-    if (*((ResourcePageJob *)message)->slot == 0xFF) {
-        Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)((ResourcePageJob *)message)->source, ((((ResourcePageJob *)message)->size + 1) & ~1),
-                         (u8 *)&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12));
-    }
-    ((Request *)message)->type = 1;
-    osSendMesg(&g_resourcePager.completion, message, 1);
-#endif
+    osSendMesg(&g_resourcePager.completion, (OSMesg)message, 1);
 }
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct PageChain {
-    N64cGuestPtr head;
-    N64cGuestPtr tail;
+    void *head;
+    void *tail;
 } PageChain;
-#else
-#line 509
-typedef struct PageChain {
-    ResourcePageMapping *head;
-    ResourcePageMapping *tail;
-} PageChain;
-#endif
 
 /* Unlinks a mapping from a doubly linked chain. */
 void Vhandler_RemovePageChainNode(PageChain *list, ResourcePageMapping *node) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->prev)!= 0) {
-#else
-#line 516
-    if (node->prev != 0) {
-#endif
+    if (((uintptr_t)(node->prev))!= 0) {
 #line 517
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->prev, ResourcePageMapping *)->next = node->next;
-#else
-#line 517
-        node->prev->next = node->next;
-#endif
+        ((ResourcePageMapping *)(node->prev))->next = node->next;
 #line 518
     } else {
-#if __SIZEOF_POINTER__ > 4
         list->head = node->next;
-#else
-#line 519
-        list->head = node->next;
-#endif
 #line 520
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(node->next, ResourcePageMapping *)->prev, 0);
-#else
-#line 520
-        node->next->prev = 0;
-#endif
+        ((((ResourcePageMapping *)(node->next))->prev) = (void *)(0));
 #line 521
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(node->next)!= 0) {
-#else
-#line 522
-    if (node->next != 0) {
-#endif
+    if (((uintptr_t)(node->next))!= 0) {
 #line 523
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->next, ResourcePageMapping *)->prev = node->prev;
-#else
-#line 523
-        node->next->prev = node->prev;
-#endif
+        ((ResourcePageMapping *)(node->next))->prev = node->prev;
 #line 524
     } else {
-#if __SIZEOF_POINTER__ > 4
         list->tail = node->prev;
-#else
-#line 525
-        list->tail = node->prev;
-#endif
 #line 526
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(node->prev, ResourcePageMapping *)->next, 0);
-#else
-#line 526
-        node->prev->next = 0;
-#endif
+        ((((ResourcePageMapping *)(node->prev))->next) = (void *)(0));
 #line 527
     }
 }
@@ -947,59 +505,31 @@ void Vhandler_RemovePageChainNode(PageChain *list, ResourcePageMapping *node) {
 void Virtual_AppendPageChainNode(Field_void_4 *pageChain, void *pageNode) {
     void *previousTail;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(*(N64cGuestPtr *)pageNode, 0);
+    ((*(void **)pageNode) = (void *)(0));
     ((Field_void_4 *)(pageNode))->value = pageChain->value;
-    previousTail = GUEST_GET(pageChain->value, void *);
+    previousTail = ((void *)(pageChain->value));
     if (previousTail != 0) {
-        GUEST_SET(*(N64cGuestPtr *)previousTail, pageNode);
+        ((*(void **)previousTail) = (pageNode));
     }
-    GUEST_SET(pageChain->value, pageNode);
-    if (GUEST_GET_WORD(*(N64cGuestPtr *)pageChain) == 0) {
-        GUEST_SET(*(N64cGuestPtr *)pageChain, pageNode);
+    ((pageChain->value) = (pageNode));
+    if (((uintptr_t)(*(void **)pageChain)) == 0) {
+        ((*(void **)pageChain) = (pageNode));
     }
-#else
-#line 536
-    *(void **)pageNode = 0;
-    ((Field_void_4 *)(pageNode))->value = pageChain->value;
-    previousTail = pageChain->value;
-    if (previousTail != 0) {
-        *(void **)previousTail = pageNode;
-    }
-    pageChain->value = pageNode;
-    if (*(void **)pageChain == 0) {
-        *(void **)pageChain = pageNode;
-    }
-#endif
 }
 
 void Virtual_PrependPageChainNode(Field_void_4 *pageChain, Field_void_4 *pageNode) {
     void *previousHead;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(pageNode->value, 0);
-    *(N64cGuestPtr *)pageNode = *(N64cGuestPtr *)pageChain;
-    previousHead = GUEST_GET(*(N64cGuestPtr *)pageChain, void *);
-    if (previousHead != 0) {
-        GUEST_SET(((Field_void_4 *)(previousHead))->value, pageNode);
-    }
-    GUEST_SET(*(N64cGuestPtr *)pageChain, pageNode);
-    if (GUEST_GET_WORD(pageChain->value) == 0) {
-        GUEST_SET(pageChain->value, pageNode);
-    }
-#else
-#line 551
-    pageNode->value = 0;
+    ((pageNode->value) = (void *)(0));
     *(void **)pageNode = *(void **)pageChain;
-    previousHead = *(void **)pageChain;
+    previousHead = ((void *)(*(void **)pageChain));
     if (previousHead != 0) {
-        ((Field_void_4 *)(previousHead))->value = pageNode;
+        ((((Field_void_4 *)(previousHead))->value) = (pageNode));
     }
-    *(void **)pageChain = pageNode;
-    if (pageChain->value == 0) {
-        pageChain->value = pageNode;
+    ((*(void **)pageChain) = (pageNode));
+    if (((uintptr_t)(pageChain->value)) == 0) {
+        ((pageChain->value) = (pageNode));
     }
-#endif
 }
 
 void *Virtual_FindRegionForPage(u32 virtualPage) {
@@ -1011,12 +541,7 @@ void *Virtual_FindRegionForPage(u32 virtualPage) {
     loop_1:
         firstPage = region->f4;
         if ((virtualPage < firstPage) || (virtualPage >= (u32)(firstPage + region->f6))) {
-#if __SIZEOF_POINTER__ > 4
-            region = GUEST_GET(region->next, NodeVirtualFindRegionForPage *);
-#else
-#line 572
-            region = region->next;
-#endif
+            region = ((NodeVirtualFindRegionForPage *)(region->next));
 #line 573
             if (region != 0) {
                 goto loop_1;
@@ -1038,82 +563,32 @@ ResourcePageMapping *Virtual_AcquireRecycledPage(void) {
     ResourcePageMapping *entry;
     NodeVirtualAcquireRecycledPage *node;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(g_pagerLruHead, ResourcePageMapping *);
-#else
-#line 593
-    entry = g_pagerLruHead;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(entry->prev)!= 0) {
-#else
-#line 594
-    if (entry->prev != 0) {
-#endif
+    entry = ((ResourcePageMapping *)(g_pagerLruHead));
+    if (((uintptr_t)(entry->prev))!= 0) {
 #line 595
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(entry->prev, ResourcePageMapping *)->next = entry->next;
-#else
-#line 595
-        entry->prev->next = *(ResourcePageMapping * volatile *)&entry->next;
-#endif
+        ((ResourcePageMapping *)(entry->prev))->next = entry->next;
 #line 596
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruHead, GUEST_GET(entry->next, ResourcePageMapping *));
-#else
-#line 597
-        g_pagerLruHead = entry->next;
-#endif
+        ((g_pagerLruHead) = (((ResourcePageMapping *)(entry->next))));
 #line 598
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(entry->next, ResourcePageMapping *)->prev, 0);
-#else
-#line 598
-        (*(ResourcePageMapping * volatile *)&entry->next)->prev = 0;
-#endif
+        ((((ResourcePageMapping *)(entry->next))->prev) = (void *)(0));
 #line 599
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(entry->next)!= 0) {
-#else
-#line 600
-    if (entry->next != 0) {
-#endif
+    if (((uintptr_t)(entry->next))!= 0) {
 #line 601
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(entry->next, ResourcePageMapping *)->prev = entry->prev;
-#else
-#line 601
-        entry->next->prev = *(ResourcePageMapping * volatile *)&entry->prev;
-#endif
+        ((ResourcePageMapping *)(entry->next))->prev = entry->prev;
 #line 602
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruTail, GUEST_GET(entry->prev, ResourcePageMapping *));
-#else
-#line 603
-        g_pagerLruTail = entry->prev;
-#endif
+        ((g_pagerLruTail) = (((ResourcePageMapping *)(entry->prev))));
 #line 604
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(entry->prev, ResourcePageMapping *)->next, 0);
-#else
-#line 604
-        (*(ResourcePageMapping * volatile *)&entry->prev)->next = 0;
-#endif
+        ((((ResourcePageMapping *)(entry->prev))->next) = (void *)(0));
 #line 605
     }
 
     Vhandler_UnmapResourcePage(entry);
     if (entry->id != 0xFFFF) {
         node = Virtual_FindRegionForPage(entry->id);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->data, u8 *)[entry->id - node->start] = 0xFF;
-#else
-#line 610
-        node->data[entry->id - node->start] = 0xFF;
-#endif
+        ((u8 *)(node->data))[entry->id - node->start] = 0xFF;
 #line 611
         entry->id = 0xFFFF;
     }
@@ -1136,21 +611,11 @@ void Virtual_ReleaseVirtualRegion(VirtualRegionOwnerState *allocation) {
             break;
         }
         prev = node;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, Region *);
-#else
-#line 632
-        node = node->next;
-#endif
+        node = ((Region *)(node->next));
 #line 633
     }
     prev->next = node->next;
-#if __SIZEOF_POINTER__ > 4
-    slot = GUEST_GET(node->map, u8 *);
-#else
-#line 635
-    slot = node->map;
-#endif
+    slot = ((u8 *)(node->map));
 #line 636
     for (i = 0; i < node->pages; i++) {
         if (*slot != 0xFF) {
@@ -1159,12 +624,7 @@ void Virtual_ReleaseVirtualRegion(VirtualRegionOwnerState *allocation) {
         }
         slot++;
     }
-#if __SIZEOF_POINTER__ > 4
-    osSendMesg(GUEST_PTR(allocation->queue, struct OSMesgQueue *), GUEST_WORD(OSMesg, node), 1);
-#else
-#line 643
-    osSendMesg(GUEST_PTR(allocation->queue, void *), node, 1);
-#endif
+    osSendMesg(((struct OSMesgQueue *)(allocation->queue)), ((OSMesg)(node)), 1);
 #line 644
 }
 
@@ -1184,27 +644,12 @@ void Virtual_AssignVirtualRegion(RegionDesc *desc)
     pages = (desc->size + 4095) / 0x1000;
     p = &g_pagerFirstRegion;
     prev = 0;
-#if __SIZEOF_POINTER__ > 4
-    r = GUEST_GET(desc->region, Region *);
-#else
-#line 662
-    r = desc->region;
-#endif
+    r = ((Region *)(desc->region));
 #line 663
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(r->map, (u8 *)(r + 1));
-#else
-#line 663
-    r->map = (u8 *)(r + 1);
-#endif
+    ((r->map) = ((u8 *)(r + 1)));
 #line 664
     count = (pages + 1) & ~1;
-#if __SIZEOF_POINTER__ > 4
-    for (; p != 0; p = GUEST_GET(p->next, Region *)) {
-#else
-#line 665
-    for (; p != 0; p = p->next) {
-#endif
+    for (; p != 0; p = ((Region *)(p->next))) {
 #line 666
         prev = p;
         start = p->start + p->pages;
@@ -1218,37 +663,17 @@ void Virtual_AssignVirtualRegion(RegionDesc *desc)
     i = count;
     r->start = start;
     r->pages = pages;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(r->next, 0);
-#else
-#line 678
-    r->next = 0;
-#endif
+    ((r->next) = (void *)(0));
 #line 679
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(prev->next, r);
-#else
-#line 679
-    prev->next = r;
-#endif
+    ((prev->next) = (r));
 #line 680
-#if __SIZEOF_POINTER__ > 4
-    map = GUEST_GET(r->map, u8 *);
-#else
-#line 680
-    map = r->map;
-#endif
+    map = ((u8 *)(r->map));
 #line 681
     fill = 0xFF;
     while (i-- != 0) {
         *map++ = fill;
     }
-#if __SIZEOF_POINTER__ > 4
-    osSendMesg(GUEST_GET(desc->mapping, struct OSMesgQueue *), (OSMesg)(start << 12), 1);
-#else
-#line 685
-    osSendMesg(desc->mapping, GUEST_PTR(start << 12, void *), 1);
-#endif
+    osSendMesg(((struct OSMesgQueue *)(desc->mapping)), (OSMesg)(start << 12), 1);
 #line 686
 }
 
@@ -1257,145 +682,46 @@ extern char g_pagerPendingQueue[];
 void Virtual_FinishPageJob(ResourcePageJob *req) {
     ResourcePageMapping *link;
 
-#if __SIZEOF_POINTER__ > 4
-    if (*GUEST_GET(req->slot, u8 *) == 0xFF) {
-#else
-#line 693
-    if (*req->slot == 0xFF) {
-#endif
+    if (*((u8 *)(req->slot)) == 0xFF) {
 #line 694
-#if __SIZEOF_POINTER__ > 4
-        link = GUEST_GET(req->mapping, ResourcePageMapping *);
-#else
-#line 694
-        link = req->mapping;
-#endif
+        link = ((ResourcePageMapping *)(req->mapping));
 #line 695
         writeLink(&link->next, 0);
-#if __SIZEOF_POINTER__ > 4
-        writeLink(&link->prev, GUEST_GET(g_resourcePager.tail, ResourcePageMapping *));
-#else
-#line 696
-        writeLink(&link->prev, g_resourcePager.tail);
-#endif
+        writeLink(&link->prev, ((ResourcePageMapping *)(g_resourcePager.tail)));
 #line 697
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(g_resourcePager.tail)!= 0) {
-#else
-#line 697
-        if (g_resourcePager.tail != 0) {
-#endif
+        if (((uintptr_t)(g_resourcePager.tail))!= 0) {
 #line 698
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(g_resourcePager.tail, NodeGskyActivateMessagePool *)->next, link);
-#else
-#line 698
-            g_resourcePager.tail->next = link;
-#endif
+            ((((NodeGskyActivateMessagePool *)(g_resourcePager.tail))->next) = (link));
 #line 699
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruTail, link);
-#else
-#line 700
-        g_pagerLruTail = link;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pagerLruHead, ResourcePageMapping *) == 0) {
-#else
-#line 701
-        if (g_pagerLruHead == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_pagerLruHead, link);
-#else
-#line 702
-            g_pagerLruHead = link;
-#endif
+        ((g_pagerLruTail) = (link));
+        if (((ResourcePageMapping *)(g_pagerLruHead)) == 0) {
+            ((g_pagerLruHead) = (link));
         }
-#if __SIZEOF_POINTER__ > 4
-        Vhandler_MapResourcePage(req->page, GUEST_GET(req->mapping, ResourcePageMapping *), GUEST_GET(req->thread, ResourcePageThread *)->slot, GUEST_GET(req->slot, u8 *));
-#else
-#line 704
-        Vhandler_MapResourcePage(req->page, req->mapping, req->thread->slot, req->slot);
-#endif
+        Vhandler_MapResourcePage(req->page, ((ResourcePageMapping *)(req->mapping)), ((ResourcePageThread *)(req->thread))->slot, ((u8 *)(req->slot)));
 #line 705
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 705
-#endif
 #line 707
     } else {
-#if __SIZEOF_POINTER__ > 4
-        link = GUEST_GET(req->mapping, ResourcePageMapping *);
-#else
-#line 708
-        link = req->mapping;
-#endif
+        link = ((ResourcePageMapping *)(req->mapping));
 #line 709
         writeLink(&link->prev, 0);
-#if __SIZEOF_POINTER__ > 4
-        writeLink(&link->next, GUEST_GET(g_resourcePager.head, ResourcePageMapping *));
-#else
-#line 710
-        writeLink(&link->next, g_resourcePager.head);
-#endif
+        writeLink(&link->next, ((ResourcePageMapping *)(g_resourcePager.head)));
 #line 711
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(g_resourcePager.head)!= 0) {
-#else
-#line 711
-        if (g_resourcePager.head != 0) {
-#endif
+        if (((uintptr_t)(g_resourcePager.head))!= 0) {
 #line 712
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(g_resourcePager.head, ResourcePageMapping *)->prev, link);
-#else
-#line 712
-            g_resourcePager.head->prev = link;
-#endif
+            ((((ResourcePageMapping *)(g_resourcePager.head))->prev) = (link));
 #line 713
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_pagerLruHead, link);
-#else
-#line 714
-        g_pagerLruHead = link;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pagerLruTail, ResourcePageMapping *) == 0) {
-#else
-#line 715
-        if (g_pagerLruTail == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_pagerLruTail, link);
-#else
-#line 716
-            g_pagerLruTail = link;
-#endif
+        ((g_pagerLruHead) = (link));
+        if (((ResourcePageMapping *)(g_pagerLruTail)) == 0) {
+            ((g_pagerLruTail) = (link));
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(req->thread, ResourcePageThread *)->state = 2;
-#else
-#line 719
-    req->thread->state = 2;
-#endif
+    ((ResourcePageThread *)(req->thread))->state = 2;
 #line 720
-#if __SIZEOF_POINTER__ > 4
-    osStartThread(GUEST_GET(req->thread, void *));
-#else
-#line 720
-    osStartThread(req->thread);
-#endif
+    osStartThread(((void *)(req->thread)));
 #line 721
-#if __SIZEOF_POINTER__ > 4
-    osSendMesg(g_pagerPendingQueue, GUEST_WORD(OSMesg, req), 1);
-#else
-#line 721
-    osSendMesg(g_pagerPendingQueue, req, 1);
-#endif
+    osSendMesg(g_pagerPendingQueue, ((OSMesg)(req)), 1);
 #line 722
 }
 
@@ -1429,10 +755,6 @@ const unsigned char s_virtualRegionText[15] =
 const float k_vhandlerConstantWords[4] = {
     1.0e-06f, 2.0f, 1.0e-06f, 2.0f,
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_VIRTUAL_VHANDLER_VHANDLER_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_VIRTUAL_VHANDLER_VHANDLER_C.H"
-#endif
 #endif
 /* end of guest layout checks */

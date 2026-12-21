@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/PAK_MENU.H"
@@ -22,22 +23,22 @@ enum { FLAGGED_MENU_ITEM = 20, NOTE_COUNT = 16, SAVE_SCORE = 123, SNAPSHOT_NOTE_
 extern s32 g_pakUseScannedChannel;
 extern s32 g_pakPlayerMessagePending;
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 
 extern void Note_ProbeStatus(s32 ch);
 extern s32 Note_GetStatus(s32 ch);
 extern s32 Note_IsChannelReady(s32 ch);
 extern s32 Note_NeedsIdRepair(s32 ch);
-extern void Menu_OpenDialog(char *, char *, int, int, int);
+extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 
 void Snapshot_BeginProfileLoad(Shared_PakMenu *menu) {
-    PakNotesMenuItem *items = GUEST_GET(menu->items, PakNotesMenuItem *);
+    PakNotesMenuItem *items = ((PakNotesMenuItem *)(menu->items));
     s32 ch;
-    const int player = (int)GUEST_GET_WORD(menu->player);
-    const int slot = (int)GUEST_GET_WORD(menu->slot);
+    const intptr_t player = (intptr_t)((uintptr_t)(menu->player));
+    const intptr_t slot = (intptr_t)((uintptr_t)(menu->slot));
 
-    ch = (s32)GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
+    ch = (s32)((PakMenuSlot *)(menu->slot))->controllerPort;
     g_pakSaveMenuActiveDe = 0;
     g_pakNoteSelectProbesNote = 0;
     g_pakProfileLoadActive = 1;
@@ -49,8 +50,7 @@ void Snapshot_BeginProfileLoad(Shared_PakMenu *menu) {
     if (g_pakPlayerMessagePending != 0) {
         g_pakMenuPromptAccepted = 1;
         Menu_OpenDialog(
-            (char *)&((GameplayCamera *)GUEST_GET(((ActorOwnerView *)GUEST_GET(menu->player, ActorOwnerView *))->owner,
-                                                  GameplayCamera *))
+            (char *)&((GameplayCamera *)((GameplayCamera *)(((ActorOwnerView *)((ActorOwnerView *)(menu->player)))->owner)))
                          ->messageList,
             g_pakStatusPromptAlternate, player, slot, 0);
         return;
@@ -63,13 +63,13 @@ void Snapshot_BeginProfileLoad(Shared_PakMenu *menu) {
     g_pakMenuPromptAccepted = 1;
     if (Note_IsChannelReady(ch) != 0) {
         Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakChannelReadyMessage_SnapshotCheckstatusprompt, player, slot,
-                        GUEST_WORD(int, g_pakStatusPromptAlternate));
+                        ((intptr_t)(g_pakStatusPromptAlternate)));
     } else if (Note_NeedsIdRepair(ch) != 0) {
         Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, player,
-                        slot, GUEST_WORD(int, g_pakProfileActionDialogResource));
+                        slot, ((intptr_t)(g_pakProfileActionDialogResource)));
     } else {
         Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakChannelNotReadyDialog_SnapshotCheckstatusprompt, player, slot,
-                        GUEST_WORD(int, g_pakStatusPromptAlternate));
+                        ((intptr_t)(g_pakStatusPromptAlternate)));
     }
 }
 
@@ -106,8 +106,8 @@ s32 Snapshot_EvaluateSaveChannel(void *unused, s32 ch, s32 *bestCh, s32 *bestSco
     s32 noteCount;
     s32 result;
     s32 need;
-    const s32 foundProfile = pak_has_note_named(ch, GUEST_GET(g_pakProfileGameNameFixed, char *));
-    const s32 foundSnapshot = pak_has_note_named(ch, GUEST_GET(g_pakSnapshotGameNameFixed, char *));
+    const s32 foundProfile = pak_has_note_named(ch, ((char *)(g_pakProfileGameNameFixed)));
+    const s32 foundSnapshot = pak_has_note_named(ch, ((char *)(g_pakSnapshotGameNameFixed)));
 
     (void)unused;
     if (foundProfile || foundSnapshot) {

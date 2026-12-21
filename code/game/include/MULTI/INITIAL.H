@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MULTI_INITIAL_H
 #define MULTI_INITIAL_H
@@ -7,12 +7,7 @@
 
 struct HolderMultiIsPlayerItemAvailable {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 8
-    struct PlayerItemInventoryView *player;
-#endif
+    void *player;
 #line 9
     char pad20[0x30 - 0x20];
     f32 fade;
@@ -21,44 +16,24 @@ struct HolderMultiIsPlayerItemAvailable {
 struct MultiplayerAvailabilityItem {
     s16 availability;
     u8 pad2[10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widget;
-#else
-#line 16
-    struct Flagged *widget;
-#endif
+    void *widget;
 #line 17
 };
 struct MultiplayerItemAvailabilityView {
     char pad[0x14];
     s32 resource;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr def;
-#else
-#line 21
-    struct ItemDef *def;
-#endif
+    void *def;
 #line 22
 };
 struct ControllerPakDialogContext {
     u8 pad0[0x1C];
     s32 player;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 26
-    ControllerPortView *controller;
-#endif
+    void *controller;
 #line 27
 };
 struct TypedMenuVariableView {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr variable;
-#else
-#line 30
-    struct Variable *variable;
-#endif
+    void *variable;
 #line 31
 };
 extern s32 Initial_RequestTransitionWithPakDisabled(void *unused0, ControllerPortOwnerView *dialog);
@@ -70,11 +45,7 @@ extern void Initial_EnableMenuControllerPak(void *menu);
 extern s32 Initial_ReturnSuccess(void);
 extern void Initial_SelectInitialController(void *unused0, struct GamePlayerListView *menu);
 extern s32 Initial_RequestSessionTransition(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MULTI_INITIAL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MULTI_INITIAL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

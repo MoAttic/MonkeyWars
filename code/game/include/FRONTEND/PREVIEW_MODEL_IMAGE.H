@@ -8,19 +8,9 @@
 #endif
 static inline s32 previewModelImage(void) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-return (s32)GUEST_GET(g_matchResult5052TextEu[g_languageIndex], char *);
+return (s32)((char *)(g_matchResult5052TextEu[g_languageIndex]));
 #else
-#line 11
-return (s32)g_matchResult5052TextEu[g_languageIndex];
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-return (s32)GUEST_GET_WORD(g_matchResult5052TextDe);
-#else
-#line 13
-return (s32)g_matchResult5052TextDe;
-#endif
+return (s32)((uintptr_t)(g_matchResult5052TextDe));
 #line 14
 #endif
 }

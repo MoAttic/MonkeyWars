@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_TEXTURE_H
 #define COMMON_TEXTURE_H
@@ -31,14 +31,9 @@ struct Texture {
     s16 rows;
     s32 size;
     s32 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr palette;
-#else
-#line 33
     void *palette;
-#endif
 #line 34
-    u32 data;
+    void *data;
 };
 
 
@@ -72,11 +67,7 @@ extern f64 g_formatNegativeThreshold;
 extern f64 g_formatZeroPrecisionScale;
 extern f64 g_formatRoundingNumerator;
 extern f64 g_formatScientificFractionDecimalBase;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_TEXTURE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_TEXTURE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

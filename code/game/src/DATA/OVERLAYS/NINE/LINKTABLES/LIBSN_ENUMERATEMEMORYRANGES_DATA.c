@@ -2,7 +2,7 @@
 
 #if defined(VERSION_DE) || defined(VERSION_US)
 #ifdef VERSION_DE
-extern char addrLow_Character_CreateSelectionMenuGerman[];
+extern char Character_CreateSelectionMenuGerman[];
 extern char g_character_UpdateCharacterPreviewEntry[];
 extern char g_menu_RenderPlayerCharacterPreviewsEntry[];
 extern char g_selection_DestroyCharacterSelectionMenuEntry[];
@@ -71,7 +71,7 @@ unsigned int k_LibsnEnumeratememoryrangesEncodedWords[1055] = {
     0x000000C5, 0x000000B1, 0x000000B3, 0x000000B5, 0x000000B7, 0x000000B8, 0x000000B9, 0x0000008A,
     0x0000007B, 0x000000A8, 0x0000009A, 0x00000099, 0x00000098, 0x0000009C, 0x0000009D, 0x0000009B,
     0x00000E07, 0x00000007, (unsigned int)g_selection_ActivateCharacterSelectionModeEntry, 0x00000E08, 0x00000007, (unsigned int)g_character_UpdateCharacterPreviewEntry, 0x0000000A, 0x00000007,
-    (unsigned int)g_selection_HandleCharacterVariantCycleEntry, 0x00000E0A, 0x00000007, (unsigned int)g_menu_RenderPlayerCharacterPreviewsEntry, 0x00000E06, 0x00000007, (unsigned int)addrLow_Character_CreateSelectionMenuGerman, 0x00000E03,
+    (unsigned int)g_selection_HandleCharacterVariantCycleEntry, 0x00000E0A, 0x00000007, (unsigned int)g_menu_RenderPlayerCharacterPreviewsEntry, 0x00000E06, 0x00000007, (unsigned int)Character_CreateSelectionMenuGerman, 0x00000E03,
     0x00000007, (unsigned int)g_selection_DestroyCharacterSelectionMenuEntry, 0x00000002, 0x00000007, (unsigned int)g_selection_CancelCharacterConfirmationEntry, 0x00000001, 0x00000007, (unsigned int)g_selection_ReadSelectionSlotEntry,
     0x00000008, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroAEntry, 0x00000007, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroBEntry, 0x00000005, 0x00000007,
     (unsigned int)g_selection_ReturnCharacterEventZeroCEntry, 0x00000006, 0x00000007, (unsigned int)g_selection_ReturnCharacterEventZeroDEntry, 0x00000000, 0x00000000, 0x00000000, 0x00000000,

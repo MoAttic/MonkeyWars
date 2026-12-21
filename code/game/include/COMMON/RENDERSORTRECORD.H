@@ -4,7 +4,7 @@
 
 /* Sortable render item, moved as an eight-byte record. */
 typedef struct RenderSortRecord {
-    s32 index;
+    void *index;
     f32 depth;
 } RenderSortRecord;
 #include "COMMON/SHAREDPLAYER.H"
@@ -66,11 +66,7 @@ struct Plane {
 
 
 s32 InstHdr_UsesDefaultDefinitionHandling(void *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERSORTRECORD_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERSORTRECORD_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

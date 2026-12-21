@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MULTI_SETUP_SETUPNAMESPINNER_H
 #define MULTI_SETUP_SETUPNAMESPINNER_H
@@ -17,12 +17,7 @@ typedef struct NameSlotModel {
 struct NameSpinnerMenu {
     s16 state;
     char pad2[0xA];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 18
-    NameSlotModel *model;
-#endif
+    void *model;
 #line 19
     char pad10[0xC];
     s32 id;
@@ -31,12 +26,7 @@ struct NameSpinnerMenu {
 struct PlayerOptionsEntry {
     s16 state;
     char pad2[0xA];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 26
-    struct ActorPakEnterPlayerOptions *actor;
-#endif
+    void *actor;
 #line 27
 };
 struct StyleMultiDrawNameCursor {
@@ -54,12 +44,7 @@ struct NameSpinnerEntry {
 };
 struct NameEditMenuContext {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profileOwner;
-#else
-#line 43
-    PlayerNameProfileView *profileOwner;
-#endif
+    void *profileOwner;
 #line 44
 };
 struct Spinner {
@@ -75,11 +60,7 @@ struct PlayerNameTextEntry {
     char text[12];
 };
 extern void Setup_SetupNameSpinner(NameSpinnerMenu *menu);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MULTI_SETUP_SETUPNAMESPINNER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MULTI_SETUP_SETUPNAMESPINNER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

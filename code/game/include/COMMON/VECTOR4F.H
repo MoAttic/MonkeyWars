@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_VECTOR4F_H
 #define COMMON_VECTOR4F_H
@@ -43,12 +43,7 @@ struct CompactOptionsPageView {
 struct Hook;
 struct Hook {
     char pad[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr fn;
-#else
-#line 44
-    void (*fn)(void *, void *);
-#endif
+    void *fn;
 #line 45
 };
 
@@ -128,76 +123,36 @@ struct SharedPlayer {
         } view8_4;
         struct {
             char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr model;
-#else
-#line 123
-            struct Shared_Model * model;
-#endif
+            void *model;
 #line 124
         } view14_6;
         struct { char pad[8]; s32 positionWords[3]; } positionBits;
     } views0;
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr track;
-#else
-#line 129
-            char * track;
-#endif
+            void *track;
 #line 130
         } view18_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr track;
-#else
-#line 132
-            char * track;
-#endif
+            void *track;
 #line 133
         } view18_1;
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr navigationTrack;
-#else
-#line 134
-        struct NavigationTrack *navigationTrack;
-#endif
+        void *navigationTrack;
 #line 135
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr model;
-#else
-#line 136
-            struct Model * model;
-#endif
+            void *model;
 #line 137
         } view18_2;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr body;
-#else
-#line 139
-            struct Body * body;
-#endif
+            void *body;
 #line 140
         } view18_3;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr character;
-#else
-#line 142
-            struct Character * character;
-#endif
+            void *character;
 #line 143
         } view18_4;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr body;
-#else
-#line 145
-            struct Shared_Body * body;
-#endif
+            void *body;
 #line 146
         } view18_5;
     } views18;
@@ -318,42 +273,22 @@ struct SharedPlayer {
         } view1D4_21;
         struct {
             char pad[0x1BC];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr self;
-#else
-#line 265
-            struct SharedPlayer * self;
-#endif
+            void *self;
 #line 266
         } view1D8_22;
         struct {
             char pad[0x1BC];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr self;
-#else
-#line 269
-            struct SharedPlayer * self;
-#endif
+            void *self;
 #line 270
         } view1D8_23;
         struct {
             char pad[0x1BC];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr self;
-#else
-#line 273
-            struct SharedPlayer * self;
-#endif
+            void *self;
 #line 274
         } view1D8_24;
         struct {
             char pad[0x1BC];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr self;
-#else
-#line 277
-            void * self;
-#endif
+            void *self;
 #line 278
         } view1D8_32;
         struct {
@@ -402,12 +337,7 @@ struct SharedPlayer {
         } view460_33;
         struct {
             char pad[0x468];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr voice;
-#else
-#line 325
-            struct Shared_Voice * voice;
-#endif
+            void *voice;
 #line 326
         } view484_44;
         struct {
@@ -420,12 +350,7 @@ struct SharedPlayer {
         } view48C_35;
         struct {
             char pad[0x4A4];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr self;
-#else
-#line 337
-            void * self;
-#endif
+            void *self;
 #line 338
         } view4C0_47;
         struct {
@@ -483,164 +408,79 @@ struct SharedPlayer {
     } views1C;
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr record;
-#else
-#line 394
-            struct Record * record;
-#endif
+            void *record;
 #line 395
         } view5D8_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr record;
-#else
-#line 397
-            struct Record * record;
-#endif
+            void *record;
 #line 398
         } view5D8_1;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr controls;
-#else
-#line 400
-            struct Controls * controls;
-#endif
+            void *controls;
 #line 401
         } view5D8_2;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr teamInfo;
-#else
-#line 403
-            struct TeamInfo * teamInfo;
-#endif
+            void *teamInfo;
 #line 404
         } view5D8_3;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr ctrl;
-#else
-#line 406
-            struct Ctrl * ctrl;
-#endif
+            void *ctrl;
 #line 407
         } view5D8_4;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr info;
-#else
-#line 409
-            unsigned char * info;
-#endif
+            void *info;
 #line 410
         } view5D8_5;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr profile;
-#else
-#line 412
-            struct Profile * profile;
-#endif
+            void *profile;
 #line 413
         } view5D8_6;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr settings;
-#else
-#line 415
-            struct Settings * settings;
-#endif
+            void *settings;
 #line 416
         } view5D8_7;
         struct {
             s32 f5D8;
         } view5D8_8;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr profile;
-#else
-#line 421
-            struct Shared_Profile * profile;
-#endif
+            void *profile;
 #line 422
         } view5D8_9;
     } views5D8;
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr messageCamera;
-#else
-#line 426
-            void * messageCamera;
-#endif
+            void *messageCamera;
 #line 427
         } view5DC_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr view;
-#else
-#line 429
-            void * view;
-#endif
+            void *view;
 #line 430
         } view5DC_1;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr view;
-#else
-#line 432
-            struct View * view;
-#endif
+            void *view;
 #line 433
         } view5DC_2;
         struct {
             u8 pad4[8];
         } view5DC_3;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr entity;
-#else
-#line 438
-            void * entity;
-#endif
+            void *entity;
 #line 439
         } view5DC_4;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr rider;
-#else
-#line 441
-            struct TurretRiderTargetView * rider;
-#endif
+            void *rider;
 #line 442
         } view5DC_5;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr storage;
-#else
-#line 444
-            char * storage;
-#endif
+            void *storage;
 #line 445
         } view5DC_6;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr messages;
-#else
-#line 447
-            char * messages;
-#endif
+            void *messages;
 #line 448
         } view5DC_7;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr hud;
-#else
-#line 450
-            struct Shared_Hud * hud;
-#endif
+            void *hud;
 #line 451
         } view5DC_8;
         struct {
@@ -850,52 +690,27 @@ struct SharedPlayer {
         } view688_43;
         struct {
             char pad[0xB0];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr controller;
-#else
-#line 659
-            struct Controller * controller;
-#endif
+            void *controller;
 #line 660
         } view698_34;
         struct {
             char pad[0xB0];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr controller;
-#else
-#line 663
-            struct Controller * controller;
-#endif
+            void *controller;
 #line 664
         } view698_35;
         struct {
             char pad[0xB0];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr controller;
-#else
-#line 667
-            void * controller;
-#endif
+            void *controller;
 #line 668
         } view698_36;
         struct {
             char pad[0xB0];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr emitter;
-#else
-#line 671
-            char * emitter;
-#endif
+            void *emitter;
 #line 672
         } view698_37;
         struct {
             char pad[0xB0];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr title;
-#else
-#line 675
-            char * title;
-#endif
+            void *title;
 #line 676
         } view698_38;
         struct {
@@ -1243,22 +1058,12 @@ struct SharedPlayer {
         } view7F0_133;
         struct {
             char pad[0x224];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr mount;
-#else
-#line 1022
-            struct Mount * mount;
-#endif
+            void *mount;
 #line 1023
         } view80C_107;
         struct {
             char pad[0x224];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr mount;
-#else
-#line 1026
-            struct Mount * mount;
-#endif
+            void *mount;
 #line 1027
         } view80C_108;
         struct {
@@ -1627,51 +1432,26 @@ struct SharedPlayer {
     char pad1344[0x70];
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr states;
-#else
-#line 1394
-            struct StateInfo * states;
-#endif
+            void *states;
 #line 1395
         } view13B4_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr states;
-#else
-#line 1397
-            struct StateInfo * states;
-#endif
+            void *states;
 #line 1398
         } view13B4_1;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr actionDefinitions;
-#else
-#line 1400
-            struct Mode * actionDefinitions;
-#endif
+            void *actionDefinitions;
 #line 1401
         } view13B4_2;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr character;
-#else
-#line 1403
-            void * character;
-#endif
+            void *character;
 #line 1404
         } view13B4_3;
         struct {
             s32 f13B4;
         } view13B4_4;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr states;
-#else
-#line 1409
-            struct Shared_StateInfo * states;
-#endif
+            void *states;
 #line 1410
         } view13B4_5;
     } views13B4;
@@ -1691,21 +1471,11 @@ struct SharedPlayer {
     s32 toggleState;
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr held;
-#else
-#line 1428
-            struct Held * held;
-#endif
+            void *held;
 #line 1429
         } view13D8_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr held;
-#else
-#line 1431
-            struct Held * held;
-#endif
+            void *held;
 #line 1432
         } view13D8_1;
     } views13D8;
@@ -1734,7 +1504,7 @@ struct SharedPlayer {
     } views1450;
     union {
         struct {
-            s32 aiController;
+            void *aiController;
         } view1454_0;
         struct {
             s32 f1454;
@@ -1786,47 +1556,27 @@ struct SharedPlayer {
         } view16D4_1;
     } views16D4;
     u16 pendingBonus;
-    char pad16DA[0x6];
+    void *previousPlayer;
     union {
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr next;
-#else
-#line 1514
-            struct SharedPlayer * next;
-#endif
+            void *next;
 #line 1515
         } view16E0_0;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr next;
-#else
-#line 1517
-            struct SharedPlayer * next;
-#endif
+            void *next;
 #line 1518
         } view16E0_1;
         struct {
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr next;
-#else
-#line 1520
-            struct SharedPlayer * next;
-#endif
+            void *next;
 #line 1521
         } view16E0_2;
     } views16E0;
-    u32 pad16E4; /* Player-array stride is 0x16E8. */
+    u32 pad16E4;
 };
 
 struct TurretRiderTargetView {
     char pad0[0x80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 1528
-    SharedPlayer *target;
-#endif
+    void *target;
 #line 1529
     char pad84[0x18];
     f32 heading; /* 0x9C */
@@ -1843,12 +1593,7 @@ struct TurretRiderTargetView {
 struct WeaponFireState;
 struct WeaponFireState {
     char pad0[0x2C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animation;
-#else
-#line 1544
-    struct AiBehaviourTable *animation;
-#endif
+    void *animation;
 #line 1545
     char pad30[4];
     s8 variant;
@@ -1947,12 +1692,7 @@ struct Shared_Actor {
     u8 pad1;
     s8 subtype;
     u8 pad2[20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr variant;
-#else
-#line 1642
-    struct Shared_Variant * variant;
-#endif
+    void *variant;
 #line 1643
     u8 pad3[152];
     s32 action;
@@ -1961,12 +1701,7 @@ struct Shared_Actor {
     u8 pad104[0x140 - 0x104];
     Info effects[6];
     u8 pad5[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entity;
-#else
-#line 1650
-    struct Shared_Entity * entity;
-#endif
+    void *entity;
 #line 1651
 };
 
@@ -2025,12 +1760,7 @@ struct ActorEffectEventView {
     char pad0[0x4];
     s32 eventIndex;
     char pad4[0x8 - 0x4 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 1708
-    void * actor;
-#endif
+    void *actor;
 #line 1709
 };
 
@@ -2064,12 +1794,7 @@ typedef struct ActorEffectEventView ActorEffectEventView;
 struct ActorPlayerControllerView;
 struct ActorPlayerControllerView {
     char pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 1741
-    void * player;
-#endif
+    void *player;
 #line 1742
 };
 
@@ -2097,19 +1822,9 @@ struct Owner {
     CVector3 position;
     char pad14[4];
     union {
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr track;
-#else
-#line 1768
-        char *track;
-#endif
+        void *track;
 #line 1769
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr navigationTrack;
-#else
-#line 1769
-        struct NavigationTrack *navigationTrack;
-#endif
+        void *navigationTrack;
 #line 1770
     };
     char pad1C[0x34];
@@ -2128,11 +1843,7 @@ typedef struct EffectSpawnModeView EffectSpawnModeView;
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_VECTOR4F_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_VECTOR4F_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -17,7 +17,7 @@
  * bytes, and rescales the combined sticks by g_controllerInputScale. States 1 and 3 restart or query the
  * controllers, state 2 does nothing. */
 extern u8 g_controllerPakFrontendState;
-extern char g_controllerSiMessageQueue;
+extern OSMesgQueue g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
 extern void in_cont_get_query(void *);
 extern void IN_ContBusReset(void *, void *);
@@ -45,7 +45,7 @@ void Control_ReadControllerStates(void) {
 
     switch (g_controllerPakFrontendState) {
     case 0:
-        osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
+        osRecvMesg(&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
         in_cont_get_read_data(g_controllerPadData);
         Control_FollowPortPresence();
         g_combinedControllerProfile.port = -1;
@@ -94,7 +94,7 @@ void Control_ReadControllerStates(void) {
         g_combinedControllerProfile.previousStickY = (s32)(g_combinedControllerProfile.previousStickY * scale);
         break;
     case 1:
-        osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
+        osRecvMesg(&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
         in_cont_get_query(g_controllerQueryStatus);
         for (i = 0; i < 4; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
@@ -118,7 +118,7 @@ extern u8 g_controllerInputReady;
 extern char g_controllerRumblePool;
 
 
-extern void Control_UpdateControllerRumble(void *);
+extern void Control_UpdateControllerRumble(ControllerProfile *);
 extern void in_cont_start_query(void *);
 extern void in_cont_start_read_data(void *);
 
@@ -200,7 +200,7 @@ void Control_RefreshControllerConnection(void *profile) {
     s32 i;
 
     type = ((ControllerInputRenderView *)(o))->port;
-    bit = ((g_controllerReadStatusBytes[type * 4] >> 3) ^ 1) & 1;
+    bit = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
     if (bit != 0 && ((ControllerInputRenderView *)(o))->connected == 0) {
         i = 0;
         ((ControllerInputRenderView *)(o))->port = type;
@@ -228,7 +228,7 @@ void Control_RefreshControllerConnection(void *profile) {
             ((struct ControllerInputByteStateView *) (o + (i * 4)))->held = 0;
             i += 1;
         } while (i < 32);
-        bit2 = ((g_controllerReadStatusBytes[type * 4] >> 3) ^ 1) & 1;
+        bit2 = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
         ((ControllerInputRenderView *)(o))->pakAmount = 0;
         ((ControllerInputRenderView *)(o))->pakTimer = 0;
         ((ControllerInputRenderView *)(o))->connected = bit2;

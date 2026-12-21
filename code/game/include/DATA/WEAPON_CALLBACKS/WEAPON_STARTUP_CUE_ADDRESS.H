@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_CALLBACKS_WEAPON_STARTUP_CUE_ADDRESS_H
 #define DATA_WEAPON_CALLBACKS_WEAPON_STARTUP_CUE_ADDRESS_H
-extern char addrLow_Weapon_PlayStartupCue9E2[];
+extern char Weapon_PlayStartupCue9E2[];
 #endif

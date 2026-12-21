@@ -56,7 +56,7 @@ extern unsigned short SoundInfo_GetFlags(void *);
 
 
 
-extern s16 alSndpAllocate(char *, void *);
+extern s16 rw_audio_snd_alloc(char *, void *);
 
 
 
@@ -64,26 +64,11 @@ extern void Sound_UpdateSoundSlot(SoundContext *, s32, s32, char *);
 
 static inline void append(ListHead *head, EntryAudioWorldDispatchPendingSounds *entry) {
     entry->prev = head->prev;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(entry->next, (EntryAudioWorldDispatchPendingSounds *)head);
-#else
-#line 67
-    entry->next = (EntryAudioWorldDispatchPendingSounds *)head;
-#endif
+    ((entry->next) = ((EntryAudioWorldDispatchPendingSounds *)head));
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(head->prev, struct ListNode *)->next, entry);
-#else
-#line 68
-    head->prev->next = entry;
-#endif
+    ((((struct ListNode *)(head->prev))->next) = (entry));
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(head->prev, entry);
-#else
-#line 69
-    head->prev = entry;
-#endif
+    ((head->prev) = (entry));
 #line 70
 }
 
@@ -94,47 +79,17 @@ s32 AudioWorld_QueuePrioritizedSound(AudioPriorityQueueManagerView *manager, voi
     s32 *scene;
     s32 priority;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(manager->free.next, AudioQueuedSoundNode *)!= (AudioQueuedSoundNode *)&manager->free) {
-#else
-#line 79
-    if (manager->free.next != (AudioQueuedSoundNode *)&manager->free) {
-#endif
+    if (((AudioQueuedSoundNode *)(manager->free.next))!= (AudioQueuedSoundNode *)&manager->free) {
 #line 80
-#if __SIZEOF_POINTER__ > 4
-        Sound_AcquireContextLock(GUEST_GET(manager->scene, s32 *));
-#else
-#line 80
-        Sound_AcquireContextLock(manager->scene);
-#endif
+        Sound_AcquireContextLock(((s32 *)(manager->scene)));
 #line 81
-#if __SIZEOF_POINTER__ > 4
-        first = GUEST_GET(manager->free.next, AudioQueuedSoundNode *);
-#else
-#line 81
-        first = manager->free.next;
-#endif
+        first = ((AudioQueuedSoundNode *)(manager->free.next));
 #line 82
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(first->prev, struct ListNode *)->next = first->next;
-#else
-#line 82
-        first->prev->next = first->next;
-#endif
+        ((struct ListNode *)(first->prev))->next = first->next;
 #line 83
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(first->next, struct ListNode *)->prev = first->prev;
-#else
-#line 83
-        first->next->prev = first->prev;
-#endif
+        ((struct ListNode *)(first->next))->prev = first->prev;
 #line 84
-#if __SIZEOF_POINTER__ > 4
-        scene = GUEST_GET(manager->scene, s32 *);
-#else
-#line 84
-        scene = manager->scene;
-#endif
+        scene = ((s32 *)(manager->scene));
 #line 85
         node = first;
         node->handle = ((GameAudioContext *)scene)->soundCounter;
@@ -151,79 +106,34 @@ s32 AudioWorld_QueuePrioritizedSound(AudioPriorityQueueManagerView *manager, voi
         node->gainB = 32000;
         node->gainA = 32000;
         node->time = 0;
-#if __SIZEOF_POINTER__ > 4
-        node->frame = (GUEST_GET(manager->scene, GameAudioContext *))->frame;
-#else
-#line 100
-        node->frame = ((GameAudioContext *)manager->scene)->frame;
-#endif
+        node->frame = (((GameAudioContext *)(manager->scene)))->frame;
 #line 101
         node->position = *position;
         node->pad58 = 0;
         node->padB4 = 0;
-#if __SIZEOF_POINTER__ > 4
-        Audio_SetVoiceTrackId(node->channel, (GUEST_GET(manager->scene, struct GameAudioContext *))->selectedSound);
-#else
-#line 104
-        Audio_SetVoiceTrackId(node->channel, ((struct GameAudioContext *)manager->scene)->selectedSound);
-#endif
+        Audio_SetVoiceTrackId(node->channel, (((struct GameAudioContext *)(manager->scene)))->selectedSound);
 #line 105
-#if __SIZEOF_POINTER__ > 4
-        node->mix = (GUEST_GET(manager->scene, GameAudioContext *))->voiceMixValue;
-#else
-#line 105
-        node->mix = ((GameAudioContext *)manager->scene)->voiceMixValue;
-#endif
+        node->mix = (((GameAudioContext *)(manager->scene)))->voiceMixValue;
 #line 106
         Audio_InitializeVoiceParameters(node->channel, desc, extra);
-#if __SIZEOF_POINTER__ > 4
-        at = GUEST_GET(manager->active.next, AudioQueuedSoundNode *);
-#else
-#line 107
-        at = manager->active.next;
-#endif
+        at = ((AudioQueuedSoundNode *)(manager->active.next));
 #line 108
         priority = node->priority;
         while (at != (AudioQueuedSoundNode *)&manager->active) {
             if (at->priority < priority) {
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            at = GUEST_GET(at->next, AudioQueuedSoundNode *);
-#else
-#line 113
-            at = at->next;
-#endif
+            at = ((AudioQueuedSoundNode *)(at->next));
 #line 114
         }
         node->prev = at->prev;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->next, at);
-#else
-#line 116
-        node->next = at;
-#endif
+        ((node->next) = (at));
 #line 117
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(at->prev, struct ListNode *)->next, node);
-#else
-#line 117
-        at->prev->next = node;
-#endif
+        ((((struct ListNode *)(at->prev))->next) = (node));
 #line 118
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(at->prev, node);
-#else
-#line 118
-        at->prev = node;
-#endif
+        ((at->prev) = (node));
 #line 119
-#if __SIZEOF_POINTER__ > 4
-        Sound_ReleaseContextLock(GUEST_GET(manager->scene, s32 *));
-#else
-#line 119
-        Sound_ReleaseContextLock(manager->scene);
-#endif
+        Sound_ReleaseContextLock(((s32 *)(manager->scene)));
 #line 120
         return node->handle;
     }
@@ -241,258 +151,113 @@ void AudioWorld_DispatchPendingSounds(Cache *cache) {
     s32 free;
     AudioSoundCell *cell;
 
-#if __SIZEOF_POINTER__ > 4
-    Sound_AcquireContextLock(GUEST_GET(cache->context, s32 *));
-#else
-#line 136
-    Sound_AcquireContextLock(cache->context);
-#endif
+    Sound_AcquireContextLock(((s32 *)(cache->context)));
 #line 137
-#if __SIZEOF_POINTER__ > 4
-    slots = GUEST_GET(cache->context, struct SoundContext *)->slots;
-#else
-#line 137
-    slots = cache->context->slots;
-#endif
+    slots = ((struct SoundContext *)(cache->context))->slots;
 #line 138
-#if __SIZEOF_POINTER__ > 4
-    textures = GUEST_GET(cache->context, struct SoundContext *)->textures;
-#else
-#line 138
-    textures = cache->context->textures;
-#endif
+    textures = ((struct SoundContext *)(cache->context))->textures;
 #line 139
-#if __SIZEOF_POINTER__ > 4
     glyphs = 0;
     (void)glyphs;
-#else
-#line 139
-    glyphs = cache->context->font->glyphs;
-#endif
 #line 140
-#if __SIZEOF_POINTER__ > 4
-    for (entry = GUEST_GET(cache->pending.next, EntryAudioWorldDispatchPendingSounds *); entry != (EntryAudioWorldDispatchPendingSounds *)&cache->pending; entry = next) {
-#else
-#line 140
-    for (entry = cache->pending.next; entry != (EntryAudioWorldDispatchPendingSounds *)&cache->pending; entry = next) {
-#endif
+    for (entry = ((EntryAudioWorldDispatchPendingSounds *)(cache->pending.next)); entry != (EntryAudioWorldDispatchPendingSounds *)&cache->pending; entry = next) {
 #line 141
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(entry->next, EntryAudioWorldDispatchPendingSounds *);
-#else
-#line 141
-        next = entry->next;
-#endif
+        next = ((EntryAudioWorldDispatchPendingSounds *)(entry->next));
 #line 142
         if (entry->delay != 0) {
             if (--entry->delay == 0) {
-#if __SIZEOF_POINTER__ > 4
-                entry->frame = GUEST_GET(cache->context, struct SoundContext *)->frame;
-#else
-#line 144
-                entry->frame = cache->context->frame;
-#endif
+                entry->frame = ((struct SoundContext *)(cache->context))->frame;
 #line 145
-#if __SIZEOF_POINTER__ > 4
-                entry->sequence = GUEST_GET(cache->context, struct SoundContext *)->sequence++;
-#else
-#line 145
-                entry->sequence = cache->context->sequence++;
-#endif
+                entry->sequence = ((struct SoundContext *)(cache->context))->sequence++;
 #line 146
                 entry->reservedWordA8 = 0;
             }
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(cache->context, struct SoundContext *)->frame - entry->frame >= 16) {
-#else
-#line 150
-        if (cache->context->frame - entry->frame >= 16) {
-#endif
+        if (((struct SoundContext *)(cache->context))->frame - entry->frame >= 16) {
 #line 151
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(entry->prev, struct ListNode *)->next, next);
-#else
-#line 151
-            entry->prev->next = next;
-#endif
+            ((((struct ListNode *)(entry->prev))->next) = (next));
 #line 152
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(entry->next, struct ListNode *)->prev = entry->prev;
-#else
-#line 152
-            entry->next->prev = entry->prev;
-#endif
+            ((struct ListNode *)(entry->next))->prev = entry->prev;
 #line 153
             append(&cache->done, entry);
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        slot = Channel_SelectVoiceSlot((struct RecordD90 *)GUEST_GET(cache->context, struct SoundContext *)->cells, entry->style, entry->font, entry->glyph, 0);
-#else
-#line 156
-        slot = Channel_SelectVoiceSlot((struct RecordD90 *)cache->context->cells, entry->style, entry->font, entry->glyph, 0);
-#endif
+        slot = Channel_SelectVoiceSlot((struct RecordD90 *)((struct SoundContext *)(cache->context))->cells, entry->style, entry->font, entry->glyph, 0);
 #line 157
         if (slot == -1 || slot == 16) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        cursor = GUEST_PTR(((slot << 1) + GUEST_WORD(u32, slots)), s16 *);
-#else
-#line 160
-        cursor = (s16 *)((slot << 1) + (u32)slots);
-#endif
+        cursor = ((s16 *)(((slot << 1) + ((u32)(slots)))));
 #line 161
         free = *cursor;
         if (free != -1) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
         {
-            extern u32 rw_audio_control_sound(u32, s32);
-            *cursor = alSndpAllocate(textures, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_sound(GUEST_GET_WORD(GUEST_GET(cache->context, struct SoundContext *)->font), entry->font));
+            extern uintptr_t rw_audio_control_sound(uintptr_t, s32);
+            *cursor = rw_audio_snd_alloc(textures, (void *)rw_audio_control_sound(((uintptr_t)(((struct SoundContext *)(cache->context))->font)), entry->font));
         }
-#else
-#line 165
-        *cursor = alSndpAllocate(textures, GUEST_PTR(glyphs->bitmaps[entry->font], void *));
-#endif
         if (*cursor == free) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        cell = (AudioSoundCell *)(GUEST_GET(cache->context, struct SoundContext *)->cells + 4 + slot * sizeof(AudioSoundCell));
-#else
-#line 169
-        cell = (AudioSoundCell *)(cache->context->cells + 4 + slot * sizeof(AudioSoundCell));
-#endif
+        cell = (AudioSoundCell *)(((struct SoundContext *)(cache->context))->cells + 4 + slot * sizeof(AudioSoundCell));
 #line 170
-        Libc_CopyBytes(cell, entry->body, 204);
+        native_copy_bytes(cell, entry->body, 204);
         cell->sequence = entry->sequence;
         cell->texture = *cursor;
-#if __SIZEOF_POINTER__ > 4
-        cell->frame = GUEST_GET(cache->context, struct SoundContext *)->frame;
-#else
-#line 173
-        cell->frame = cache->context->frame;
-#endif
+        cell->frame = ((struct SoundContext *)(cache->context))->frame;
 #line 174
         cell->index = slot;
-#if __SIZEOF_POINTER__ > 4
-        Sound_UpdateSoundSlot(GUEST_GET(cache->context, SoundContext *), cell->sequence, 0, cell->data);
-#else
-#line 175
-        Sound_UpdateSoundSlot(cache->context, cell->sequence, 0, cell->data);
-#endif
+        Sound_UpdateSoundSlot(((SoundContext *)(cache->context)), cell->sequence, 0, cell->data);
 #line 176
         entry->sequence = free;
         entry->glyph = free;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(entry->prev, struct ListNode *)->next = entry->next;
-#else
-#line 178
-        entry->prev->next = entry->next;
-#endif
+        ((struct ListNode *)(entry->prev))->next = entry->next;
 #line 179
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(entry->next, struct ListNode *)->prev = entry->prev;
-#else
-#line 179
-        entry->next->prev = entry->prev;
-#endif
+        ((struct ListNode *)(entry->next))->prev = entry->prev;
 #line 180
         append(&cache->done, entry);
     }
-#if __SIZEOF_POINTER__ > 4
-    Sound_ReleaseContextLock(GUEST_GET(cache->context, s32 *));
-#else
-#line 182
-    Sound_ReleaseContextLock(cache->context);
-#endif
+    Sound_ReleaseContextLock(((s32 *)(cache->context)));
 #line 183
 }
 
-void AudioWorld_InitializeVoiceListSentinel(void *sentinel, s32 owner) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct AudioVoiceListLinks *) ((s8 *) sentinel))->next), sentinel);
-#else
-#line 186
-    (((struct AudioVoiceListLinks *) ((s8 *) sentinel))->next) = sentinel;
-#endif
+void AudioWorld_InitializeVoiceListSentinel(void *sentinel, void *owner) {
+    (((((struct AudioVoiceListLinks *) ((s8 *) sentinel))->next)) = (sentinel));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET((((struct AudioVoiceListLinks *) ((s8 *) sentinel))->prev), sentinel);
-#else
-#line 187
-    (((struct AudioVoiceListLinks *) ((s8 *) sentinel))->prev) = sentinel;
-#endif
+    (((((struct AudioVoiceListLinks *) ((s8 *) sentinel))->prev)) = (sentinel));
 #line 188
-    Audio_InitializeVoiceRecord(sentinel + 8, owner, -1);
+    Audio_InitializeVoiceRecord((ListLink *)sentinel + 1, owner, -1);
 }
 
 void *AudioWorld_UnlinkChannelNode(LinkPair *channelNode) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(channelNode->first, N64cGuestPtr *)[1], GUEST_GET(channelNode->second, void *));
-#else
-#line 192
-    channelNode->first[1] = (void *) channelNode->second;
-#endif
+    ((((void **)(channelNode->first))[1]) = (((void *)(channelNode->second))));
 #line 193
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(channelNode->second, N64cGuestPtr *)[0], GUEST_GET(channelNode->first, void *));
-#else
-#line 193
-    channelNode->second[0] = (void *) channelNode->first;
-#endif
+    ((((void **)(channelNode->second))[0]) = (((void *)(channelNode->first))));
 #line 194
     return channelNode;
 }
 
 
 static inline void AudioWorld_InitializeListLink(ListLink *link) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(link->prev, link);
-#else
-#line 199
-    link->prev = link;
-#endif
+    ((link->prev) = (link));
 #line 200
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(link->next, link);
-#else
-#line 200
-    link->next = link;
-#endif
+    ((link->next) = (link));
 #line 201
 }
 
 static inline void AudioWorld_InsertLinkAfter(ListLink *at, ListLink *link) {
     link->next = at->next;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(link->prev, at);
-#else
-#line 205
-    link->prev = at;
-#endif
+    ((link->prev) = (at));
 #line 206
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(at->next, ListLink *)->prev, link);
-#else
-#line 206
-    at->next->prev = link;
-#endif
+    ((((ListLink *)(at->next))->prev) = (link));
 #line 207
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(at->next, link);
-#else
-#line 207
-    at->next = link;
-#endif
+    ((at->next) = (link));
 #line 208
 }
 
-static inline void AudioWorld_InitializePoolVoice(AudioChannelVoiceNode *voice, s32 owner) {
+static inline void AudioWorld_InitializePoolVoice(AudioChannelVoiceNode *voice, void *owner) {
     AudioWorld_InitializeListLink(&voice->link);
     Audio_InitializeVoiceRecord(&voice->header, owner, -1);
 }
@@ -516,7 +281,7 @@ static inline void AudioWorld_InitializePoolVoice(AudioChannelVoiceNode *voice, 
 
 
 /* Initialises a channel set: records the owner, sets up its free and active lists with headers, and appends 32 initialised voices to the active list. */
-void AudioWorld_InitializePendingSoundPool(ChannelSet *set, s32 owner) {
+void AudioWorld_InitializePendingSoundPool(ChannelSet *set, void *owner) {
     s32 i;
 
     set->owner = owner;
@@ -526,12 +291,7 @@ void AudioWorld_InitializePendingSoundPool(ChannelSet *set, s32 owner) {
     Audio_InitializeVoiceRecord(&set->activeHeader, owner, -1);
     for (i = 0; i < 32; i++) {
         AudioWorld_InitializePoolVoice(&set->voices[i], owner);
-#if __SIZEOF_POINTER__ > 4
-        AudioWorld_InsertLinkAfter(GUEST_GET(set->active.prev, ListLink *), &set->voices[i].link);
-#else
-#line 244
-        AudioWorld_InsertLinkAfter(set->active.prev, &set->voices[i].link);
-#endif
+        AudioWorld_InsertLinkAfter(((ListLink *)(set->active.prev)), &set->voices[i].link);
 #line 245
     }
 }
@@ -543,115 +303,50 @@ void AudioWorld_StartSpatialVoice(AudioSpatialVoiceManagerView *manager, s32 ind
     AudioPrioritizedSoundNode *first;
     s32 priority;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = &GUEST_GET(manager->scene, struct AudioScene *)->entries[index];
-#else
-#line 255
-    entry = &manager->scene->entries[index];
-#endif
+    entry = &((struct AudioScene *)(manager->scene))->entries[index];
 #line 256
     if (entry->busy != 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(manager->free.next, AudioPrioritizedSoundNode *);
-#else
-#line 259
-    first = manager->free.next;
-#endif
+    first = ((AudioPrioritizedSoundNode *)(manager->free.next));
 #line 260
     if (first != (AudioPrioritizedSoundNode *)&manager->free) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(first->prev, struct ListNode *)->next = first->next;
-#else
-#line 261
-        first->prev->next = first->next;
-#endif
+        ((struct ListNode *)(first->prev))->next = first->next;
 #line 262
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(first->next, struct ListNode *)->prev = first->prev;
-#else
-#line 262
-        first->next->prev = first->prev;
-#endif
+        ((struct ListNode *)(first->next))->prev = first->prev;
 #line 263
         node = first;
-        Libc_CopyBytes(node->pad8, entry, 204);
+        native_copy_bytes(node->pad8, entry, 204);
         node->owner = owner;
         node->position.x = position->x;
         node->position.y = position->y;
         node->position.z = position->z;
         node->timer = 0;
-#if __SIZEOF_POINTER__ > 4
-        at = GUEST_GET(manager->active.next, AudioPrioritizedSoundNode *);
-#else
-#line 270
-        at = manager->active.next;
-#endif
+        at = ((AudioPrioritizedSoundNode *)(manager->active.next));
 #line 271
         priority = node->priority;
         while (at != (AudioPrioritizedSoundNode *)&manager->active) {
             if (at->priority < priority) {
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            at = GUEST_GET(at->next, AudioPrioritizedSoundNode *);
-#else
-#line 276
-            at = at->next;
-#endif
+            at = ((AudioPrioritizedSoundNode *)(at->next));
 #line 277
         }
         node->prev = at->prev;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->next, at);
-#else
-#line 279
-        node->next = at;
-#endif
+        ((node->next) = (at));
 #line 280
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(at->prev, struct ListNode *)->next, node);
-#else
-#line 280
-        at->prev->next = node;
-#endif
+        ((((struct ListNode *)(at->prev))->next) = (node));
 #line 281
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(at->prev, node);
-#else
-#line 281
-        at->prev = node;
-#endif
+        ((at->prev) = (node));
 #line 282
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(manager->scene, struct AudioScene *)->activeSelection = 0;
-#else
-#line 283
-    manager->scene->activeSelection = 0;
-#endif
+    ((struct AudioScene *)(manager->scene))->activeSelection = 0;
 #line 284
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(manager->scene, struct AudioScene *)->pendingSelection = -1;
-#else
-#line 284
-    manager->scene->pendingSelection = -1;
-#endif
+    ((struct AudioScene *)(manager->scene))->pendingSelection = -1;
 #line 285
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(manager->scene, struct AudioScene *)->previousSelection = -1;
-#else
-#line 285
-    manager->scene->previousSelection = -1;
-#endif
+    ((struct AudioScene *)(manager->scene))->previousSelection = -1;
 #line 286
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(manager->scene, struct AudioScene *)->selection = -1;
-#else
-#line 286
-    manager->scene->selection = -1;
-#endif
+    ((struct AudioScene *)(manager->scene))->selection = -1;
 #line 287
 }
 
@@ -662,67 +357,27 @@ void AudioWorld_RecyclePendingSoundsByIdentifier(ChannelSet *channelSet, s32 sou
     NodeAudioWorldRecyclePendingSoundsByIdentifier *initial_end;
     NodeAudioWorldRecyclePendingSoundsByIdentifier *tail_end;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(channelSet->free.prev, NodeAudioWorldRecyclePendingSoundsByIdentifier *);
-#else
-#line 296
-    node = (NodeAudioWorldRecyclePendingSoundsByIdentifier *)channelSet->free.prev;
-#endif
+    node = ((NodeAudioWorldRecyclePendingSoundsByIdentifier *)(channelSet->free.prev));
 #line 297
     tail_end = (NodeAudioWorldRecyclePendingSoundsByIdentifier *)&channelSet->active;
     initial_end = (NodeAudioWorldRecyclePendingSoundsByIdentifier *)&channelSet->free;
     if (node != initial_end) {
         end = initial_end;
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(node->next, NodeAudioWorldRecyclePendingSoundsByIdentifier *);
-#else
-#line 302
-            next = node->next;
-#endif
+            next = ((NodeAudioWorldRecyclePendingSoundsByIdentifier *)(node->next));
 #line 303
             if (node->value == soundId) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(node->prev, struct ListNode *)->next, next);
-#else
-#line 304
-                node->prev->next = next;
-#endif
+                ((((struct ListNode *)(node->prev))->next) = (next));
 #line 305
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(node->next, struct ListNode *)->prev = node->prev;
-#else
-#line 305
-                node->next->prev = node->prev;
-#endif
+                ((struct ListNode *)(node->next))->prev = node->prev;
 #line 306
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->prev, GUEST_GET(channelSet->active.next, NodeAudioWorldRecyclePendingSoundsByIdentifier *));
-#else
-#line 306
-                node->prev = (NodeAudioWorldRecyclePendingSoundsByIdentifier *)channelSet->active.next;
-#endif
+                ((node->prev) = (((NodeAudioWorldRecyclePendingSoundsByIdentifier *)(channelSet->active.next))));
 #line 307
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->next, tail_end);
-#else
-#line 307
-                node->next = tail_end;
-#endif
+                ((node->next) = (tail_end));
 #line 308
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET((GUEST_GET(channelSet->active.next, NodeAudioWorldRecyclePendingSoundsByIdentifier *))->next, node);
-#else
-#line 308
-                ((NodeAudioWorldRecyclePendingSoundsByIdentifier *)channelSet->active.next)->next = node;
-#endif
+                (((((NodeAudioWorldRecyclePendingSoundsByIdentifier *)(channelSet->active.next)))->next) = (node));
 #line 309
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(channelSet->active.next, (ListLink *)node);
-#else
-#line 309
-                channelSet->active.next = (ListLink *)node;
-#endif
+                ((channelSet->active.next) = ((ListLink *)node));
 #line 310
             }
             node = next;
@@ -736,42 +391,17 @@ void AudioWorld_RecyclePendingSoundsByIdentifier(ChannelSet *channelSet, s32 sou
 void AudioWorld_RecyclePendingSoundsExceptKey(AudioPendingSoundListOwner *channelOwner, s32 retainedKey) {
     NodeAudioWorldRecyclePendingSoundsExceptKey *node;
     NodeAudioWorldRecyclePendingSoundsExceptKey *next;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(channelOwner->activeNext, NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 322
-    node = channelOwner->activeNext;
-#endif
+    node = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)(channelOwner->activeNext));
 #line 323
     while (node != (NodeAudioWorldRecyclePendingSoundsExceptKey *) &channelOwner->activePrev) {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(node->next, NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 324
-        next = node->next;
-#endif
+        next = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)(node->next));
 #line 325
         if (retainedKey == -1 || node->key != retainedKey) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(GUEST_GET(node->prev, struct ListNode *)->next, next);
-#else
-#line 326
-            node->prev->next = next;
-#endif
+            ((((struct ListNode *)(node->prev))->next) = (next));
 #line 327
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(node->next, struct ListNode *)->prev = node->prev;
-#else
-#line 327
-            node->next->prev = node->prev;
-#endif
+            ((struct ListNode *)(node->next))->prev = node->prev;
 #line 328
-#if __SIZEOF_POINTER__ > 4
-            do { NodeAudioWorldRecyclePendingSoundsExceptKey *tail_ = GUEST_GET((channelOwner)->otherPrev, NodeAudioWorldRecyclePendingSoundsExceptKey *); GUEST_SET((node)->next, (NodeAudioWorldRecyclePendingSoundsExceptKey *) &(channelOwner)->otherPrev); GUEST_SET((node)->prev, tail_); GUEST_SET(GUEST_GET((channelOwner)->otherPrev, struct NodeAudioWorldRecyclePendingSoundsExceptKey *)->next, (node)); GUEST_SET((channelOwner)->otherPrev, (node)); } while (0);
-#else
-#line 328
-            do { NodeAudioWorldRecyclePendingSoundsExceptKey *tail_ = (channelOwner)->otherPrev; (node)->next = (NodeAudioWorldRecyclePendingSoundsExceptKey *) &(channelOwner)->otherPrev; (node)->prev = tail_; (channelOwner)->otherPrev->next = (node); (channelOwner)->otherPrev = (node); } while (0);
-#endif
+            do { NodeAudioWorldRecyclePendingSoundsExceptKey *tail_ = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)((channelOwner)->otherPrev)); (((node)->next) = ((NodeAudioWorldRecyclePendingSoundsExceptKey *) &(channelOwner)->otherPrev)); (((node)->prev) = (tail_)); ((((struct NodeAudioWorldRecyclePendingSoundsExceptKey *)((channelOwner)->otherPrev))->next) = ((node))); (((channelOwner)->otherPrev) = ((node))); } while (0);
 #line 329
         }
         node = next;
@@ -782,12 +412,7 @@ void AudioWorld_RecyclePendingSoundsExceptKey(AudioPendingSoundListOwner *channe
 void AudioWorld_RecyclePendingSoundsByKey(void *channelOwner, s32 matchingKey)
 {
     AudioPendingSoundListOwner *owner = channelOwner;
-#if __SIZEOF_POINTER__ > 4
-    NodeAudioWorldRecyclePendingSoundsExceptKey *node = GUEST_GET(owner->activeNext, NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 338
-    NodeAudioWorldRecyclePendingSoundsExceptKey *node = owner->activeNext;
-#endif
+    NodeAudioWorldRecyclePendingSoundsExceptKey *node = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)(owner->activeNext));
 #line 339
     NodeAudioWorldRecyclePendingSoundsExceptKey *head = (NodeAudioWorldRecyclePendingSoundsExceptKey *)&owner->activePrev;
     NodeAudioWorldRecyclePendingSoundsExceptKey *other = (NodeAudioWorldRecyclePendingSoundsExceptKey *)&owner->otherPrev;
@@ -795,63 +420,23 @@ void AudioWorld_RecyclePendingSoundsByKey(void *channelOwner, s32 matchingKey)
     if (node != head) {
         NodeAudioWorldRecyclePendingSoundsExceptKey *sentinel = head;
         do {
-#if __SIZEOF_POINTER__ > 4
-            NodeAudioWorldRecyclePendingSoundsExceptKey *next = GUEST_GET(node->next, NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 345
-            NodeAudioWorldRecyclePendingSoundsExceptKey *next = node->next;
-#endif
+            NodeAudioWorldRecyclePendingSoundsExceptKey *next = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)(node->next));
 #line 346
             if (node->key == matchingKey) {
                 NodeAudioWorldRecyclePendingSoundsExceptKey *tail;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(node->prev, struct ListNode *)->next, next);
-#else
-#line 348
-                node->prev->next = next;
-#endif
+                ((((struct ListNode *)(node->prev))->next) = (next));
 #line 349
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(node->next, struct ListNode *)->prev = node->prev;
-#else
-#line 349
-                node->next->prev = node->prev;
-#endif
+                ((struct ListNode *)(node->next))->prev = node->prev;
 #line 350
-#if __SIZEOF_POINTER__ > 4
-                tail = GUEST_GET(owner->otherPrev, NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 350
-                tail = owner->otherPrev;
-#endif
+                tail = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)(owner->otherPrev));
 #line 351
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->next, other);
-#else
-#line 351
-                node->next = other;
-#endif
+                ((node->next) = (other));
 #line 352
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->prev, tail);
-#else
-#line 352
-                node->prev = tail;
-#endif
+                ((node->prev) = (tail));
 #line 353
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(owner->otherPrev, struct NodeAudioWorldRecyclePendingSoundsExceptKey *)->next, node);
-#else
-#line 353
-                owner->otherPrev->next = node;
-#endif
+                ((((struct NodeAudioWorldRecyclePendingSoundsExceptKey *)(owner->otherPrev))->next) = (node));
 #line 354
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(owner->otherPrev, node);
-#else
-#line 354
-                owner->otherPrev = node;
-#endif
+                ((owner->otherPrev) = (node));
 #line 355
             }
             node = next;
@@ -867,74 +452,29 @@ void AudioWorld_RecyclePendingSoundsByTrack(AudioPendingSoundListOwner *listNode
     ListNode *append_sentinel;
     ListNode *tail;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(listNode->activeNext, ListNode *);
-#else
-#line 369
-    node = (ListNode *)listNode->activeNext;
-#endif
+    node = ((ListNode *)(listNode->activeNext));
 #line 370
     sentinel = (ListNode *)&listNode->activePrev;
     append_sentinel = (ListNode *)&listNode->otherPrev;
     if (node != sentinel) {
         loop_sentinel = sentinel;
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(node->next, ListNode *);
-#else
-#line 375
-            next = node->next;
-#endif
+            next = ((ListNode *)(node->next));
 #line 376
             if (node->valueBC == matchingValue) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(node->prev, struct ListNode *)->next, next);
-#else
-#line 377
-                node->prev->next = next;
-#endif
+                ((((struct ListNode *)(node->prev))->next) = (next));
 #line 378
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(node->next, struct ListNode *)->prev = node->prev;
-#else
-#line 378
-                node->next->prev = node->prev;
-#endif
+                ((struct ListNode *)(node->next))->prev = node->prev;
 #line 379
-#if __SIZEOF_POINTER__ > 4
-                tail = GUEST_GET(listNode->otherPrev, ListNode *);
-#else
-#line 379
-                tail = (ListNode *)listNode->otherPrev;
-#endif
+                tail = ((ListNode *)(listNode->otherPrev));
 #line 380
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->next, append_sentinel);
-#else
-#line 380
-                node->next = append_sentinel;
-#endif
+                ((node->next) = (append_sentinel));
 #line 381
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->prev, tail);
-#else
-#line 381
-                node->prev = tail;
-#endif
+                ((node->prev) = (tail));
 #line 382
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET((GUEST_GET(listNode->otherPrev, ListNode *))->next, node);
-#else
-#line 382
-                ((ListNode *)listNode->otherPrev)->next = node;
-#endif
+                (((((ListNode *)(listNode->otherPrev)))->next) = (node));
 #line 383
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(listNode->otherPrev, (NodeAudioWorldRecyclePendingSoundsExceptKey *)node);
-#else
-#line 383
-                listNode->otherPrev = (NodeAudioWorldRecyclePendingSoundsExceptKey *)node;
-#endif
+                ((listNode->otherPrev) = ((NodeAudioWorldRecyclePendingSoundsExceptKey *)node));
 #line 384
             }
             node = next;
@@ -949,76 +489,31 @@ void AudioWorld_RecyclePendingSoundsByFlags(Lists *lists, s32 matchingFlags) {
     AudioPendingFlagsNode *iterationSentinel;
     AudioPendingFlagsNode *destinationSentinel;
 
-#if __SIZEOF_POINTER__ > 4
-    channelCursor = GUEST_GET(lists->first.next, AudioPendingFlagsNode *);
-#else
-#line 397
-    channelCursor = lists->first.next;
-#endif
+    channelCursor = ((AudioPendingFlagsNode *)(lists->first.next));
 #line 398
     sourceSentinel = &lists->first;
     if (channelCursor != sourceSentinel) {
         destinationSentinel = &lists->second;
         iterationSentinel = sourceSentinel;
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(channelCursor->next, AudioPendingFlagsNode *);
-#else
-#line 403
-            next = channelCursor->next;
-#endif
+            next = ((AudioPendingFlagsNode *)(channelCursor->next));
 #line 404
             if ((channelCursor->flags & matchingFlags) != 0) {
                 AudioPendingFlagsNode *prev;
 
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(channelCursor->prev, struct ListNode *)->next, next);
-#else
-#line 407
-                channelCursor->prev->next = next;
-#endif
+                ((((struct ListNode *)(channelCursor->prev))->next) = (next));
 #line 408
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(channelCursor->next, struct ListNode *)->prev = channelCursor->prev;
-#else
-#line 408
-                channelCursor->next->prev = channelCursor->prev;
-#endif
+                ((struct ListNode *)(channelCursor->next))->prev = channelCursor->prev;
 #line 409
-#if __SIZEOF_POINTER__ > 4
-                prev = GUEST_GET(lists->second.prev, AudioPendingFlagsNode *);
-#else
-#line 409
-                prev = lists->second.prev;
-#endif
+                prev = ((AudioPendingFlagsNode *)(lists->second.prev));
 #line 410
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(channelCursor->next, destinationSentinel);
-#else
-#line 410
-                channelCursor->next = destinationSentinel;
-#endif
+                ((channelCursor->next) = (destinationSentinel));
 #line 411
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(channelCursor->prev, prev);
-#else
-#line 411
-                channelCursor->prev = prev;
-#endif
+                ((channelCursor->prev) = (prev));
 #line 412
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(GUEST_GET(lists->second.prev, struct ListNode *)->next, channelCursor);
-#else
-#line 412
-                lists->second.prev->next = channelCursor;
-#endif
+                ((((struct ListNode *)(lists->second.prev))->next) = (channelCursor));
 #line 413
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(lists->second.prev, channelCursor);
-#else
-#line 413
-                lists->second.prev = channelCursor;
-#endif
+                ((lists->second.prev) = (channelCursor));
 #line 414
             }
             channelCursor = next;
@@ -1028,23 +523,13 @@ void AudioWorld_RecyclePendingSoundsByFlags(Lists *lists, s32 matchingFlags) {
 
 int AudioWorld_HasPendingSoundWithKey(void *channelOwner, int wantedKey) {
     struct AudioPendingSoundListOwner *owner = channelOwner;
-#if __SIZEOF_POINTER__ > 4
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *node = GUEST_GET(owner->activeNext, struct NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 422
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *node = owner->activeNext;
-#endif
+    struct NodeAudioWorldRecyclePendingSoundsExceptKey *node = ((struct NodeAudioWorldRecyclePendingSoundsExceptKey *)(owner->activeNext));
 #line 423
     void *sentinel = &owner->activePrev;
     if (node != sentinel) {
         do {
             int value = node->key;
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, struct NodeAudioWorldRecyclePendingSoundsExceptKey *);
-#else
-#line 427
-            node = node->next;
-#endif
+            node = ((struct NodeAudioWorldRecyclePendingSoundsExceptKey *)(node->next));
 #line 428
             if (value == wantedKey) {
                 return 1;

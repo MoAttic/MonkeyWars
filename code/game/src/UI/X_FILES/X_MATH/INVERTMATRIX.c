@@ -107,7 +107,7 @@ void XMath_ExtractYxzAngles(RotationMatrixElementsView *inputMatrix, CVector3 *o
     if (delta <= 0.0f) {
         root = 0.0f;
     } else {
-        root = Gu_Sqrtf(delta);
+        root = R_Sqrtf(delta);
     }
     angle_temp = k_yxzExtractionHalfPi[0] - (root * polynomial);
     if (negative != 0) {
@@ -166,7 +166,7 @@ void XMath_ExtractZyxAngles(RotationMatrixElementsView *inputMatrix, CVector3 *o
     if (delta <= 0.0f) {
         root = 0.0f;
     } else {
-        root = Gu_Sqrtf(delta);
+        root = R_Sqrtf(delta);
     }
     angle_temp = k_zyxExtractionHalfPi - (root * polynomial);
     if (negative != 0) {
@@ -188,16 +188,9 @@ void XMath_ExtractZyxAngles(RotationMatrixElementsView *inputMatrix, CVector3 *o
 
 void XMath_MultiplyMatrices(s32 matrix, s32 leftMatrix, s32 rightMatrix) {
     Matrix temporary;
-#if __SIZEOF_POINTER__ > 4
-    Matrix *out = GUEST_PTR(matrix, Matrix *);
-    Matrix *a = GUEST_PTR(leftMatrix, Matrix *);
-    Matrix *b = GUEST_PTR(rightMatrix, Matrix *);
-#else
-#line 191
-    Matrix *out = (Matrix *)matrix;
-    Matrix *a = (Matrix *)leftMatrix;
-    Matrix *b = (Matrix *)rightMatrix;
-#endif
+    Matrix *out = ((Matrix *)(matrix));
+    Matrix *a = ((Matrix *)(leftMatrix));
+    Matrix *b = ((Matrix *)(rightMatrix));
 #line 194
     s32 row;
 
@@ -251,7 +244,7 @@ static inline f32 safe_sqrt(f32 x) {
     if (x <= 0.0f) {
         return 0.0f;
     }
-    return Gu_Sqrtf(x);
+    return R_Sqrtf(x);
 }
 
 static inline void normalize_x(CVector3 *v) {

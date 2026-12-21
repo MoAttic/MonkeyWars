@@ -20,19 +20,9 @@ extern void Player_InitializeProfile(struct PlayerRecord *);
 extern void PAKInterface_RelabelSlotRows(s32);
 
 void Frontend_ResetLinkedLocalProfile(s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].state == 1) {
-#else
-#line 21
-    if (g_pakProfileScreenState->links[index].state == 1) {
-#endif
+    if (((struct PakMenuController *)(g_pakProfileScreenState))->links[index].state == 1) {
         Player_InitializeProfile(&g_localPlayerProfiles[index]);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].state = 2;
-#else
-#line 23
-        g_pakProfileScreenState->links[index].state = 2;
-#endif
+        ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].state = 2;
         PAKInterface_RelabelSlotRows(-1);
     }
 }

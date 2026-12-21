@@ -21,14 +21,8 @@
 
 /* These canonical scalar owners are immutable ROM rodata. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 22
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, EffectTarget *)
-#endif
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void *g_collisionCurrentActor;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, EffectTarget)
 
 extern CVector3 g_particleZeroVector;
@@ -48,11 +42,6 @@ extern void Graphu64_ConvertMatrixToFloat(MatrixF *, PackedMatrixWords *);
 extern void ScaleMatrixLocal(MatrixF *, f32, f32, f32);
 extern void TranslateMatrix(void *, f32, f32, f32);
 extern void Particle_Release(EffectSystem *, ParticleEffect *);
-#if __SIZEOF_POINTER__ > 4
-extern void List_InsertBeforeIntrusive(IntrusiveList *, s32, s32);
-#else
-extern void List_InsertBeforeIntrusive(IntrusiveList *, int, int);
-#endif
 extern void Textload_LocateTextureResource(u32 *, s32);
 extern void GameObject_ResetActorMotion(ParticleEffect *);
 extern f32 Rumble_SamplePackedFloatRange(s32);
@@ -67,7 +56,7 @@ extern void Playerai_StartTransitionState(void *, int);
 extern void Fx_AttachActorRibbon(void *, ParticleEffect *, s32);
 extern void *Gdynlight_AllocateWorldLight(void *, s32);
 extern void Particle_PlayAttachedSound(ParticleEffect *, s32);
-extern int SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern int SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 extern void Gregion_ShiftColorHue(s8, u8, u8, u8, u8 *, u8 *, u8 *);
 
 extern void Gregion_DarkenColor(u8, u8, u8, u8, u8 *, u8 *, u8 *);
@@ -79,45 +68,20 @@ static inline s32 effect_spawn_random_count(s32 range) {
 static inline ParticleEffect *effect_spawn_find_owned(IntrusiveList *list, void *ownerId, EffectEntry *entry) {
     ParticleEffect *effect;
 
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(list->head, ParticleEffect *);
-#else
-#line 66
-    effect = list->head;
-#endif
+    effect = ((ParticleEffect *)(list->head));
 #line 67
     if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-        for (; effect != 0; effect = GUEST_GET(effect->next, ParticleEffect *)) {
-#else
-#line 68
-        for (; effect != 0; effect = effect->next) {
-#endif
+        for (; effect != 0; effect = ((ParticleEffect *)(effect->next))) {
 #line 69
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(effect->ownerId, void *)== ownerId && GUEST_GET(effect->entry, EffectEntry *)== entry) {
-#else
-#line 69
-            if (effect->ownerId == ownerId && effect->entry == entry) {
-#endif
+            if (((void *)(effect->ownerId))== ownerId && ((EffectEntry *)(effect->entry))== entry) {
 #line 70
                 return effect;
             }
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        for (; effect != 0; effect = GUEST_GET(effect->next, ParticleEffect *)) {
-#else
-#line 74
-        for (; effect != 0; effect = effect->next) {
-#endif
+        for (; effect != 0; effect = ((ParticleEffect *)(effect->next))) {
 #line 75
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(effect->ownerId, void *)== ownerId) {
-#else
-#line 75
-            if (effect->ownerId == ownerId) {
-#endif
+            if (((void *)(effect->ownerId))== ownerId) {
 #line 76
                 return effect;
             }
@@ -131,38 +95,18 @@ static inline ParticleEffect *effect_spawn_allocate(EffectSystem *sys, u8 index)
     IntrusiveList *list;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(sys->free.head)== 0) {
-#else
-#line 88
-    if (sys->free.head == 0) {
-#endif
+    if (((uintptr_t)(sys->free.head))== 0) {
 #line 89
         for (i = 0; i <= index; i++) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD((&sys->lists[i])->tail)!= 0) {
-#else
-#line 90
-            if ((&sys->lists[i])->tail != 0) {
-#endif
+            if (((uintptr_t)((&sys->lists[i])->tail))!= 0) {
 #line 91
-#if __SIZEOF_POINTER__ > 4
-                Particle_Release(sys, GUEST_GET((&sys->lists[i])->tail, ParticleEffect *));
-#else
-#line 91
-                Particle_Release(sys, (&sys->lists[i])->tail);
-#endif
+                Particle_Release(sys, ((ParticleEffect *)((&sys->lists[i])->tail)));
 #line 92
                 break;
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(sys->free.head, ParticleEffect *);
-#else
-#line 96
-    effect = sys->free.head;
-#endif
+    effect = ((ParticleEffect *)(sys->free.head));
 #line 97
     if (effect == 0) {
         return 0;
@@ -170,19 +114,9 @@ static inline ParticleEffect *effect_spawn_allocate(EffectSystem *sys, u8 index)
     List_RemoveIntrusive(&sys->free, effect);
     list = &sys->lists[index];
     List_PrependIntrusive(list, effect);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(effect->list, list);
-#else
-#line 103
-    effect->list = list;
-#endif
+    ((effect->list) = (list));
 #line 104
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(effect->groupNext, 0);
-#else
-#line 104
-    effect->groupNext = 0;
-#endif
+    ((effect->groupNext) = (void *)(0));
 #line 105
     effect->reserved1F0 = 0;
     effect->flags = 0x100;
@@ -198,32 +132,17 @@ static inline void effect_spawn_aim(ParticleEffect *effect, EffectTarget *aimTar
 
     if (aimTarget->matrixIndex != -1) {
         effect->mode = -4;
-#if __SIZEOF_POINTER__ > 4
-        targetActor = GUEST_GET(g_currentActorInstance.actor, EffectActor *);
-#else
-#line 119
-        targetActor = g_currentActorInstance.actor;
-#endif
+        targetActor = ((EffectActor *)(g_currentActorInstance.actor));
 #line 120
         targetTeam = aimTarget->victimTeam;
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_ConvertMatrixToFloat(&targetMtx, &GUEST_GET(targetActor->u60.link.matrixArray, PackedMatrixWords *)[g_currentActorInstance.matrixIndex]);
-#else
-#line 121
-        Graphu64_ConvertMatrixToFloat(&targetMtx, &targetActor->u60.link.matrixArray[g_currentActorInstance.matrixIndex]);
-#endif
+        Graphu64_ConvertMatrixToFloat(&targetMtx, &((PackedMatrixWords *)(targetActor->u60.link.matrixArray))[g_currentActorInstance.matrixIndex]);
 #line 122
         Graphu64_InvertAffineMatrix(targetInv.m[0], targetMtx.m[0]);
         Graphu64_TransformPoint(&targetInv, &aimTarget->pos, &effect->startPosition);
         up = g_particleZeroVector;
         Graphu64_NormalizeVec3(&up.x);
         Graphu64_TransformDirection(&targetInv, &up, vel);
-#if __SIZEOF_POINTER__ > 4
-        effect->followedActor = GUEST_WORD(s32, targetActor);
-#else
-#line 127
-        effect->followedActor = (s32) targetActor;
-#endif
+        effect->followedActor = ((s32)(targetActor));
 #line 128
         effect->flags |= 0x10000;
         effect->boundMatrixIndex = g_currentActorInstance.matrixIndex;
@@ -282,56 +201,26 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
     f32 depth;
     s32 sourceType;
     s32 sound;
-#if __SIZEOF_POINTER__ > 4
     u32 target_pin;
-#endif
 
     if (g_transientPlayerList.frozen != 0) {
         return 0;
     }
     count = 0;
     resource = sys->resource;
-#if __SIZEOF_POINTER__ > 4
-    target_pin = guest_pin(&target);
-    GUEST_SET_WORD(g_collisionCurrentActor, target_pin);
-#else
-#line 191
-    g_collisionCurrentActor = &target;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(sys->last, 0);
-#else
-#line 192
-    sys->last = 0;
-#endif
+    target_pin = ((uintptr_t)(&target));
+    ((g_collisionCurrentActor) = (void *)(target_pin));
+    ((sys->last) = (void *)(0));
 #line 193
-#if __SIZEOF_POINTER__ > 4
-    block = GetPackSection(GUEST_PTR(resource, void *), 1);
+    block = GetPackSection(((void *)(resource)), 1);
     numEntries = block->count;
     if (Defs_FindSortedGroupRange(block->entries, numEntries, kind, &first, &last) != 0) {
-        entries = ((EffectBlock *)GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
-#else
-#line 193
-    block = GetPackSection(GUEST_PTR(resource, void *), 1);
-    numEntries = block->count;
-    if (Defs_FindSortedGroupRange(block->entries, numEntries, kind, &first, &last) != 0) {
-        entries = ((EffectBlock *)GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
-#endif
+        entries = ((EffectBlock *)GetPackSection(((void *)(resource)), 2))->entries;
 #line 197
         anchor = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(g_transientPlayerList.actorList)!= 0) {
-#else
-#line 198
-        if (g_transientPlayerList.actorList != 0) {
-#endif
+        if (((uintptr_t)(g_transientPlayerList.actorList))!= 0) {
 #line 199
-#if __SIZEOF_POINTER__ > 4
-            anchor = GUEST_GET(g_transientPlayerList.actorList, EffectActor *);
-#else
-#line 199
-            anchor = g_transientPlayerList.actorList;
-#endif
+            anchor = ((EffectActor *)(g_transientPlayerList.actorList));
 #line 200
         }
         ownerId = 0;
@@ -342,12 +231,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     ownerId = owner;
                     break;
                 case 0:
-#if __SIZEOF_POINTER__ > 4
-                    ownerId = GUEST_GET(owner->u60.link.owner, void *);
-#else
-#line 209
-                    ownerId = owner->u60.link.owner;
-#endif
+                    ownerId = ((void *)(owner->u60.link.owner));
 #line 210
                     owner = 0;
                     break;
@@ -361,12 +245,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
             entry = &entries[i];
             ok = (entry->playerMask & mask) != 0;
             if ((entry->flags & 0x80) && ownerId != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (effect_spawn_find_owned(&sys->lists[GUEST_GET(entry->params, struct EffectParams *)->listIndex], ownerId, entry) != 0) {
-#else
-#line 222
-                if (effect_spawn_find_owned(&sys->lists[entry->params->listIndex], ownerId, entry) != 0) {
-#endif
+                if (effect_spawn_find_owned(&sys->lists[((struct EffectParams *)(entry->params))->listIndex], ownerId, entry) != 0) {
 #line 223
                     ok = 0;
                 }
@@ -386,12 +265,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     ok = 0;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            switch (GUEST_GET(entry->params, struct EffectParams *)->attachmentMode) {
-#else
-#line 241
-            switch (entry->params->attachmentMode) {
-#endif
+            switch (((struct EffectParams *)(entry->params))->attachmentMode) {
 #line 242
                 case 6:
                     mode = -7;
@@ -443,19 +317,9 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     ok = 0;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(entry->params, struct EffectParams *)->chance != 100) {
-#else
-#line 292
-            if (entry->params->chance != 100) {
-#endif
+            if (((struct EffectParams *)(entry->params))->chance != 100) {
 #line 293
-#if __SIZEOF_POINTER__ > 4
-                if (Graphu64_NextRandom() % 1000 + 1 > GUEST_GET(entry->params, struct EffectParams *)->chance * 10) {
-#else
-#line 293
-                if (Graphu64_NextRandom() % 1000 + 1 > entry->params->chance * 10) {
-#endif
+                if (Graphu64_NextRandom() % 1000 + 1 > ((struct EffectParams *)(entry->params))->chance * 10) {
 #line 294
                     ok = 0;
                 }
@@ -469,12 +333,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     case 2:
                         if (!(source->flags & 0x100000)) {
                             if (g_playerWeaponClassMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-                                camera = GUEST_GET(g_gameplayCameraList.camera, GameplayCamera *);
-#else
-#line 306
-                                camera = g_gameplayCameraList.camera;
-#endif
+                                camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
 #line 307
                                 Graphu64_TransformPoint(camera->worldToView, &source->pos, &aimDelta);
                                 depth = aimDelta.z;
@@ -489,22 +348,12 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         }
                         Graphu64_ConvertMatrixToFloat(&mtx, &source->u60.matrices[g_lightingBufferIndex]);
                         scale = 0.09765625f;
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET(source->model, struct EffectActorModel *)->scaleModeFlag != 0) {
-#else
-#line 320
-                        if (source->model->scaleModeFlag != 0) {
-#endif
+                        if (((struct EffectActorModel *)(source->model))->scaleModeFlag != 0) {
 #line 321
                             scale = 2.857143f;
                         }
                         ScaleMatrixLocal(&mtx, scale, scale, scale);
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET(source->model, struct EffectActorModel *)->flags & 8) {
-#else
-#line 324
-                        if (source->model->flags & 8) {
-#endif
+                        if (((struct EffectActorModel *)(source->model))->flags & 8) {
 #line 325
                             TranslateMatrix(&mtx, 0.0f, -source->offsetBase * source->offsetScale, 0.0f);
                         }
@@ -527,30 +376,15 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 MatrixFromQuaternion(&quat.x, &mtx.m[0][0]);
             }
-#if __SIZEOF_POINTER__ > 4
-            n = GUEST_GET(entry->params, struct EffectParams *)->countBase + effect_spawn_random_count(GUEST_GET(entry->params, struct EffectParams *)->countRange);
-#else
-#line 346
-            n = entry->params->countBase + effect_spawn_random_count(entry->params->countRange);
-#endif
+            n = ((struct EffectParams *)(entry->params))->countBase + effect_spawn_random_count(((struct EffectParams *)(entry->params))->countRange);
 #line 347
             for (j = 0; j < n; j++) {
-#if __SIZEOF_POINTER__ > 4
-                life = GUEST_GET(entry->params, struct EffectParams *)->lifeBase + effect_spawn_random_count(GUEST_GET(entry->params, struct EffectParams *)->lifeRange);
-#else
-#line 348
-                life = entry->params->lifeBase + effect_spawn_random_count(entry->params->lifeRange);
-#endif
+                life = ((struct EffectParams *)(entry->params))->lifeBase + effect_spawn_random_count(((struct EffectParams *)(entry->params))->lifeRange);
 #line 349
                 if (life == 0) {
                     continue;
                 }
-#if __SIZEOF_POINTER__ > 4
-                effect = effect_spawn_allocate(sys, GUEST_GET(entry->params, struct EffectParams *)->listIndex);
-#else
-#line 352
-                effect = effect_spawn_allocate(sys, entry->params->listIndex);
-#endif
+                effect = effect_spawn_allocate(sys, ((struct EffectParams *)(entry->params))->listIndex);
 #line 353
                 if (effect == 0) {
                     break;
@@ -561,51 +395,21 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 effect->reserved110 = 0;
                 effect->reserved114 = 0;
                 effect->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(effect->entry, entry);
-#else
-#line 362
-                effect->entry = entry;
-#endif
+                ((effect->entry) = (entry));
 #line 363
                 effect->mode = mode;
                 if (source->type == 2) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(effect->source, source);
-#else
-#line 365
-                    effect->source = source;
-#endif
+                    ((effect->source) = (source));
 #line 366
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(effect->source, 0);
-#else
-#line 367
-                    effect->source = 0;
-#endif
+                    ((effect->source) = (void *)(0));
 #line 368
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(effect->ownerId, ownerId);
-#else
-#line 369
-                effect->ownerId = ownerId;
-#endif
+                ((effect->ownerId) = (ownerId));
 #line 370
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(effect->owner, owner);
-#else
-#line 370
-                effect->owner = owner;
-#endif
+                ((effect->owner) = (owner));
 #line 371
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(effect->refCount, refCount);
-#else
-#line 371
-                effect->refCount = refCount;
-#endif
+                ((effect->refCount) = (refCount));
 #line 372
                 if (refCount != 0) {
                     (*refCount)++;
@@ -615,12 +419,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 effect->flags = (effect->flags & ~0xE600) | (spawnFlags | extra);
                 bits = &effect->textureAndLayer;
                 layer = 0;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(effect->entry, EffectEntry *)->flags & 0x2000000) {
-#else
-#line 380
-                if (effect->entry->flags & 0x2000000) {
-#endif
+                if (((EffectEntry *)(effect->entry))->flags & 0x2000000) {
 #line 381
                     if (effect->flags & 2) {
                         layer = 2;
@@ -630,96 +429,41 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 *bits |= (u32)layer << 30;
                 effect->releaseRequested = 0;
-#if __SIZEOF_POINTER__ > 4
-                spread = GUEST_GET(entry->params, struct EffectParams *)->emitSpread;
-#else
-#line 389
-                spread = entry->params->emitSpread;
-#endif
+                spread = ((struct EffectParams *)(entry->params))->emitSpread;
 #line 390
                 if (spread < 0) {
                     effect->spreadAngle = spread;
                 } else {
                     effect->spreadAngle = -(f32) effect_spawn_random_count(spread);
                 }
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[0] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[2]) * g_particleAngularVelocityScale;
-#else
-#line 395
-                effect->sampledAngularRates[0] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[2]) * g_particleAngularVelocityScale;
-#endif
+                effect->sampledAngularRates[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[2]) * g_particleAngularVelocityScale;
 #line 396
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[2] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[1]) * 0.41887906f;
-#else
-#line 396
-                effect->sampledAngularRates[2] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[1]) * 0.41887906f;
-#endif
+                effect->sampledAngularRates[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[1]) * 0.41887906f;
 #line 397
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[4] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[0]);
-#else
-#line 397
-                effect->sampledAngularRates[4] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[0]);
-#endif
+                effect->sampledAngularRates[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[0]);
 #line 398
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[1] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[5]) * g_particleAngularVelocityScale;
-#else
-#line 398
-                effect->sampledAngularRates[1] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[5]) * g_particleAngularVelocityScale;
-#endif
+                effect->sampledAngularRates[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[5]) * g_particleAngularVelocityScale;
 #line 399
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[3] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[4]) * 0.41887906f;
-#else
-#line 399
-                effect->sampledAngularRates[3] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[4]) * 0.41887906f;
-#endif
+                effect->sampledAngularRates[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[4]) * 0.41887906f;
 #line 400
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledAngularRates[5] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedAngularRanges, CharacterScreenCell *)[3]);
-#else
-#line 400
-                effect->sampledAngularRates[5] = Rumble_SamplePackedFloatRange(entry->packedAngularRanges[3]);
-#endif
+                effect->sampledAngularRates[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[3]);
 #line 401
                 if (entry->flags & 2) {
                     effect->initialLifeOffset = effect_spawn_random_count(life);
                 } else {
                     effect->initialLifeOffset = 0.0f;
                 }
-#if __SIZEOF_POINTER__ > 4
-                effect->animationParameter = GUEST_GET(entry->params, struct EffectParams *)->animationParameter;
-#else
-#line 406
-                effect->animationParameter = entry->params->animationParameter;
-#endif
+                effect->animationParameter = ((struct EffectParams *)(entry->params))->animationParameter;
 #line 407
                 effect->life = life;
                 effect->reserved14E = 0;
                 effect->reserved14F = -1;
                 if (aim == 0) {
-#if __SIZEOF_POINTER__ > 4
-                    dir.x = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[0]);
-#else
-#line 411
-                    dir.x = Rumble_SamplePackedFloatRange(entry->direction[0]);
-#endif
+                    dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[0]);
 #line 412
-#if __SIZEOF_POINTER__ > 4
-                    dir.y = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[1]);
-#else
-#line 412
-                    dir.y = Rumble_SamplePackedFloatRange(entry->direction[1]);
-#endif
+                    dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[1]);
 #line 413
-#if __SIZEOF_POINTER__ > 4
-                    dir.z = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[2]);
-#else
-#line 413
-                    dir.z = Rumble_SamplePackedFloatRange(entry->direction[2]);
-#endif
+                    dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[2]);
 #line 414
                     Graphu64_NormalizeVec3(&dir.x);
                     if (dir.x != 0.0f || dir.y != 0.0f || dir.z != 0.0f) {
@@ -734,133 +478,43 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         effect->direction = dirOut;
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[0] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[0]);
-#else
-#line 427
-                effect->sampledRangesA[0] = Rumble_SamplePackedFloatRange(entry->packedRangesA[0]);
-#endif
+                effect->sampledRangesA[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[0]);
 #line 428
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[1] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[2]);
-#else
-#line 428
-                effect->sampledRangesA[1] = Rumble_SamplePackedFloatRange(entry->packedRangesA[2]);
-#endif
+                effect->sampledRangesA[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[2]);
 #line 429
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[2] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[4]);
-#else
-#line 429
-                effect->sampledRangesA[2] = Rumble_SamplePackedFloatRange(entry->packedRangesA[4]);
-#endif
+                effect->sampledRangesA[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[4]);
 #line 430
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[3] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[1]);
-#else
-#line 430
-                effect->sampledRangesA[3] = Rumble_SamplePackedFloatRange(entry->packedRangesA[1]);
-#endif
+                effect->sampledRangesA[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[1]);
 #line 431
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[4] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[3]);
-#else
-#line 431
-                effect->sampledRangesA[4] = Rumble_SamplePackedFloatRange(entry->packedRangesA[3]);
-#endif
+                effect->sampledRangesA[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[3]);
 #line 432
-#if __SIZEOF_POINTER__ > 4
-                effect->sampledRangesA[5] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesA, CharacterScreenCell *)[5]);
-#else
-#line 432
-                effect->sampledRangesA[5] = Rumble_SamplePackedFloatRange(entry->packedRangesA[5]);
-#endif
+                effect->sampledRangesA[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[5]);
 #line 433
                 if (entry->rangeModeFlag != 0) {
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[0]);
-#else
-#line 434
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(entry->packedRangesB[0]);
-#endif
+                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[0]);
 #line 435
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[2]);
-#else
-#line 435
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(entry->packedRangesB[2]);
-#endif
+                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[2]);
 #line 436
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[4]);
-#else
-#line 436
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(entry->packedRangesB[4]);
-#endif
+                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[4]);
 #line 437
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[1]);
-#else
-#line 437
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(entry->packedRangesB[1]);
-#endif
+                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[1]);
 #line 438
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[3]);
-#else
-#line 438
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(entry->packedRangesB[3]);
-#endif
+                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[3]);
 #line 439
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[5]);
-#else
-#line 439
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(entry->packedRangesB[5]);
-#endif
+                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[5]);
 #line 440
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[0]);
-#else
-#line 441
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(entry->packedRangesB[0]);
-#endif
+                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[0]);
 #line 442
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[2]);
-#else
-#line 442
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(entry->packedRangesB[2]);
-#endif
+                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[2]);
 #line 443
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[4]);
-#else
-#line 443
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(entry->packedRangesB[4]);
-#endif
+                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[4]);
 #line 444
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[1]);
-#else
-#line 444
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(entry->packedRangesB[1]);
-#endif
+                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[1]);
 #line 445
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[3]);
-#else
-#line 445
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(entry->packedRangesB[3]);
-#endif
+                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[3]);
 #line 446
-#if __SIZEOF_POINTER__ > 4
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(GUEST_GET(entry->packedRangesB, CharacterScreenCell *)[5]);
-#else
-#line 446
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(entry->packedRangesB[5]);
-#endif
+                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[5]);
 #line 447
                 }
                 if ((entry->flags & 0x80000) && entry->alphaMode == 1) {
@@ -872,26 +526,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 effect->reserved14 = 0;
                 effect->pos = pos;
-#if __SIZEOF_POINTER__ > 4
-                offset.x = Rumble_SamplePackedFloatRange(GUEST_GET(entry->offset, CharacterScreenCell *)[0]);
-#else
-#line 457
-                offset.x = Rumble_SamplePackedFloatRange(entry->offset[0]);
-#endif
+                offset.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[0]);
 #line 458
-#if __SIZEOF_POINTER__ > 4
-                offset.y = Rumble_SamplePackedFloatRange(GUEST_GET(entry->offset, CharacterScreenCell *)[1]);
-#else
-#line 458
-                offset.y = Rumble_SamplePackedFloatRange(entry->offset[1]);
-#endif
+                offset.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[1]);
 #line 459
-#if __SIZEOF_POINTER__ > 4
-                offset.z = Rumble_SamplePackedFloatRange(GUEST_GET(entry->offset, CharacterScreenCell *)[2]);
-#else
-#line 459
-                offset.z = Rumble_SamplePackedFloatRange(entry->offset[2]);
-#endif
+                offset.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[2]);
 #line 460
                 if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
                     Graphu64_TransformPoint(&mtx, &offset, &offsetOut);
@@ -908,26 +547,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         effect->direction = g_particleSharedInitialDirection;
                         Graphu64_NormalizeVec3(&effect->direction.x);
                     } else {
-#if __SIZEOF_POINTER__ > 4
-                        dir.x = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[0]);
-#else
-#line 475
-                        dir.x = Rumble_SamplePackedFloatRange(entry->direction[0]);
-#endif
+                        dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[0]);
 #line 476
-#if __SIZEOF_POINTER__ > 4
-                        dir.y = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[1]);
-#else
-#line 476
-                        dir.y = Rumble_SamplePackedFloatRange(entry->direction[1]);
-#endif
+                        dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[1]);
 #line 477
-#if __SIZEOF_POINTER__ > 4
-                        dir.z = Rumble_SamplePackedFloatRange(GUEST_GET(entry->direction, CharacterScreenCell *)[2]);
-#else
-#line 477
-                        dir.z = Rumble_SamplePackedFloatRange(entry->direction[2]);
-#endif
+                        dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[2]);
 #line 478
                         Graphu64_NormalizeVec3(&dir.x);
                         if (dir.x != 0.0f || dir.y != 0.0f || dir.z != 0.0f) {
@@ -940,90 +564,35 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 effect->previousPosition = effect->pos;
                 effect->startPosition = effect->pos;
-#if __SIZEOF_POINTER__ > 4
-                Graphu64_ScaleVector(&effect->velocity, &dirOut, Rumble_SamplePackedFloatRange(GUEST_GET(entry->motion, struct EffectMotion *)->speed));
-#else
-#line 489
-                Graphu64_ScaleVector(&effect->velocity, &dirOut, Rumble_SamplePackedFloatRange(entry->motion->speed));
-#endif
+                Graphu64_ScaleVector(&effect->velocity, &dirOut, Rumble_SamplePackedFloatRange(((struct EffectMotion *)(entry->motion))->speed));
 #line 490
                 if (entry->flags & 0x20) {
                     Graphu64_AddVec3(&effect->velocity, &effect->velocity, &inheritedVelocity);
                 }
                 hue = 0;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeHue != 0) {
-#else
-#line 494
-                if (entry->color->m_RandomizeHue != 0) {
-#endif
+                if (((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue != 0) {
 #line 495
-#if __SIZEOF_POINTER__ > 4
-                    hue = Graphu64_NextRandom() % (GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeHue * 2) - (u8) GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeHue;
-#else
-#line 495
-                    hue = Graphu64_NextRandom() % (entry->color->m_RandomizeHue * 2) - (u8) entry->color->m_RandomizeHue;
-#endif
+                    hue = Graphu64_NextRandom() % (((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue * 2) - (u8) ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue;
 #line 496
                 }
-#if __SIZEOF_POINTER__ > 4
-                sat = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeSaturation != 0 ? Graphu64_NextRandom() % GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeSaturation : 0;
-#else
-#line 497
-                sat = entry->color->m_RandomizeSaturation != 0 ? Graphu64_NextRandom() % entry->color->m_RandomizeSaturation : 0;
-#endif
+                sat = ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeSaturation != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeSaturation : 0;
 #line 498
-#if __SIZEOF_POINTER__ > 4
-                val = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeValue != 0 ? Graphu64_NextRandom() % GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_RandomizeValue : 0;
-#else
-#line 498
-                val = entry->color->m_RandomizeValue != 0 ? Graphu64_NextRandom() % entry->color->m_RandomizeValue : 0;
-#endif
+                val = ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeValue != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeValue : 0;
 #line 499
-#if __SIZEOF_POINTER__ > 4
-                r = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_WhiteColor[0];
-#else
-#line 499
-                r = entry->color->m_WhiteColor[0];
-#endif
+                r = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[0];
 #line 500
-#if __SIZEOF_POINTER__ > 4
-                g = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_WhiteColor[1];
-#else
-#line 500
-                g = entry->color->m_WhiteColor[1];
-#endif
+                g = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[1];
 #line 501
-#if __SIZEOF_POINTER__ > 4
-                b = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_WhiteColor[2];
-#else
-#line 501
-                b = entry->color->m_WhiteColor[2];
-#endif
+                b = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[2];
 #line 502
                 Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
                 Gregion_DarkenColor(val, r, g, b, &r0, &g0, &b0);
-#if __SIZEOF_POINTER__ > 4
-                r = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_BlackColor[0];
-#else
-#line 505
-                r = entry->color->m_BlackColor[0];
-#endif
+                r = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[0];
 #line 506
-#if __SIZEOF_POINTER__ > 4
-                g = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_BlackColor[1];
-#else
-#line 506
-                g = entry->color->m_BlackColor[1];
-#endif
+                g = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[1];
 #line 507
-#if __SIZEOF_POINTER__ > 4
-                b = GUEST_GET(entry->color, struct CROMParticleColor_t *)->m_BlackColor[2];
-#else
-#line 507
-                b = entry->color->m_BlackColor[2];
-#endif
+                b = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[2];
 #line 508
                 Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
@@ -1039,12 +608,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 render->WallBehavior = entry->wallBehavior;
                 render->InstanceBehavior = entry->instanceBehavior;
                 render->GroundBehavior = entry->groundBehavior;
-#if __SIZEOF_POINTER__ > 4
-                render->GravityAcceleration = Rumble_SamplePackedFloatRange(GUEST_GET(entry->motion, struct EffectMotion *)->gravity);
-#else
-#line 522
-                render->GravityAcceleration = Rumble_SamplePackedFloatRange(entry->motion->gravity);
-#endif
+                render->GravityAcceleration = Rumble_SamplePackedFloatRange(((struct EffectMotion *)(entry->motion))->gravity);
 #line 523
 #if defined(VERSION_EU)
                 render->BounceReturnEnergy = Menu_ExpandFloatHighWord(entry->motion->bounceEnergy);
@@ -1052,49 +616,19 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 render->AirFriction = Menu_ExpandFloatHighWord(entry->motion->airFriction);
                 render->WaterFriction = Menu_ExpandFloatHighWord(entry->motion->waterFriction);
 #else
-#if __SIZEOF_POINTER__ > 4
-                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(GUEST_GET(entry->motion, struct EffectMotion *)->bounceEnergy);
-#else
-#line 529
-                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(entry->motion->bounceEnergy);
-#endif
+                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->bounceEnergy);
 #line 530
-#if __SIZEOF_POINTER__ > 4
-                render->GroundFriction = Menu_ExpandFloatHighWord(GUEST_GET(entry->motion, struct EffectMotion *)->groundFriction);
-#else
-#line 530
-                render->GroundFriction = Menu_ExpandFloatHighWord(entry->motion->groundFriction);
-#endif
+                render->GroundFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->groundFriction);
 #line 531
-#if __SIZEOF_POINTER__ > 4
-                render->AirFriction = Menu_ExpandFloatHighWord(GUEST_GET(entry->motion, struct EffectMotion *)->airFriction);
-#else
-#line 531
-                render->AirFriction = Menu_ExpandFloatHighWord(entry->motion->airFriction);
-#endif
+                render->AirFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->airFriction);
 #line 532
-#if __SIZEOF_POINTER__ > 4
-                render->WaterFriction = Menu_ExpandFloatHighWord(GUEST_GET(entry->motion, struct EffectMotion *)->waterFriction);
-#else
-#line 532
-                render->WaterFriction = Menu_ExpandFloatHighWord(entry->motion->waterFriction);
-#endif
+                render->WaterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->waterFriction);
 #line 533
 #endif
                 if (render->WallBehavior == 8 || render->GroundBehavior == 8 || render->InstanceBehavior == 8) {
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET_WORD(effect->owner)!= 0 && GUEST_GET(effect->owner, struct BarrelAnchorActorView *)->type == 1 && (GUEST_GET(effect->owner, struct EffectActor *)->actorFlags & 0x300000)) {
-#else
-#line 535
-                    if (effect->owner != 0 && effect->owner->type == 1 && (effect->owner->actorFlags & 0x300000)) {
-#endif
+                    if (((uintptr_t)(effect->owner))!= 0 && ((struct BarrelAnchorActorView *)(effect->owner))->type == 1 && (((struct EffectActor *)(effect->owner))->actorFlags & 0x300000)) {
 #line 536
-#if __SIZEOF_POINTER__ > 4
-                        Playerai_StartTransitionState(GUEST_PTR((s32)GUEST_GET_WORD(GUEST_GET(effect->owner, struct Shared_ParticleOwner *)->player), void *), GUEST_WORD(int, effect));
-#else
-#line 536
-                        Playerai_StartTransitionState(GUEST_PTR(effect->owner->player, void *), GUEST_WORD(int, effect));
-#endif
+                        Playerai_StartTransitionState(((void *)((s32)((uintptr_t)(((struct Shared_ParticleOwner *)(effect->owner))->player)))), ((int)(effect)));
 #line 537
                     }
                 }
@@ -1110,44 +644,20 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 if (entry->flags & 0x40000000) {
                     render->dwFlags |= 0x4000;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(entry->params, struct EffectParams *)->groupMode != 3) {
-#else
-#line 551
-                if (entry->params->groupMode != 3) {
-#endif
+                if (((struct EffectParams *)(entry->params))->groupMode != 3) {
 #line 552
                     ParticleEffect *other;
 
-#if __SIZEOF_POINTER__ > 4
-                    for (other = GUEST_GET(sys->groups.head, ParticleEffect *); other != 0; other = GUEST_GET(other->groupNext, ParticleEffect *)) {
-#else
-#line 554
-                    for (other = sys->groups.head; other != 0; other = other->groupNext) {
-#endif
+                    for (other = ((ParticleEffect *)(sys->groups.head)); other != 0; other = ((ParticleEffect *)(other->groupNext))) {
 #line 555
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET_WORD(other->entry)== GUEST_GET_WORD(effect->entry)) {
-#else
-#line 555
-                        if (other->entry == effect->entry) {
-#endif
+                        if (((uintptr_t)(other->entry))== ((uintptr_t)(effect->entry))) {
 #line 556
                             break;
                         }
                     }
                     if (other != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        List_InsertBeforeIntrusive(&sys->groups, GUEST_WORD(s32, other), GUEST_WORD(s32, effect));
-#else
-                        List_InsertBeforeIntrusive(&sys->groups, GUEST_WORD(int, other), GUEST_WORD(int, effect));
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    } else if (GUEST_GET(effect->entry, EffectEntry *)->flags & 0x2000) {
-#else
-#line 561
-                    } else if (effect->entry->flags & 0x2000) {
-#endif
+                        List_InsertBeforeIntrusive(&sys->groups, other, effect);
+                    } else if (((EffectEntry *)(effect->entry))->flags & 0x2000) {
 #line 562
                         List_PrependIntrusive(&sys->groups, effect);
                     } else {
@@ -1155,12 +665,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     }
                     effect->flags |= 0x1000000;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if ((g_effectCallbackFlags[GUEST_GET(entry->model, struct EffectModel *)->callbackKind].flags & 1) || kind == 104) {
-#else
-#line 568
-                if ((g_effectCallbackFlags[entry->model->callbackKind].flags & 1) || kind == 104) {
-#endif
+                if ((g_effectCallbackFlags[((struct EffectModel *)(entry->model))->callbackKind].flags & 1) || kind == 104) {
 #line 569
                     render->dwFlags |= 0x20000;
                 }
@@ -1168,12 +673,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 Graphu64_ScaleVector(vel, vel, g_particleInitialVelocityScale);
                 if ((kind == 45 || kind == 79) && (sourceType = source->type) == 2) {
                     aimTarget = &g_currentActorInstance;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET_WORD(aimTarget->actor)!= 0) {
-#else
-#line 575
-                    if (aimTarget->actor != 0) {
-#endif
+                    if (((uintptr_t)(aimTarget->actor))!= 0) {
 #line 576
                         effect_spawn_aim(effect, aimTarget, vel, sourceType);
                     }
@@ -1184,7 +684,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     Fx_AttachActorRibbon(&g_actorParticleScene, effect, entry->ribbonId);
                 }
                 if (entry->lightId != -1) {
-                    effect->lightHandle = GUEST_WORD(s32, Gdynlight_AllocateWorldLight(&g_dynamicLightPool, entry->lightId));
+                    effect->lightHandle = ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, entry->lightId)));
                 } else {
                     effect->lightHandle = 0;
                 }
@@ -1200,22 +700,12 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                             break;
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(sys->last, effect);
-#else
-#line 601
-                sys->last = effect;
-#endif
+                ((sys->last) = (effect));
 #line 602
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_collisionCurrentActor, &g_currentActorInstance);
-    n64c_guest_unpin(target_pin);
-#else
-#line 605
-    g_collisionCurrentActor = &g_currentActorInstance;
-#endif
+    ((g_collisionCurrentActor) = (&g_currentActorInstance));
+    ((void)(target_pin));
     return count;
 }

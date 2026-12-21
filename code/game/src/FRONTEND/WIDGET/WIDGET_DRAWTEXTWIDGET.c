@@ -24,12 +24,7 @@
 #include "ui/textmeasure.h"
 #include "ui/ui_pointer.h"
 #include "COMMON/DISPLAY.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 26
-extern const void *g_displayListCursor;
-#endif
+extern void * g_displayListCursor;
 extern int UI_MenuPauseRoot(void);
 extern int UI_TitleRockBackdrop(void);
 extern int UI_MenuSolidBackdrop(void);
@@ -57,9 +52,7 @@ enum { NODE_FLAG_SLIDER_TEXT = 0x2000 };
  * image draw fill that window from the inset, so the rock is one whole picture; (0) ends it. The window's top left is
  * the inset's place on the menu surface, in the rock's own texels (the rock starts at menu row 18). */
 enum { WIDGET_ROCK_WINDOW_X = 18, WIDGET_ROCK_WINDOW_Y = 128 - 18 };
-#if __SIZEOF_POINTER__ > 4
 extern void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY);
-#endif
 /* Under the Rev 4 Container architecture, rails sit cleanly against the Deep Obsidian Vignette backdrop with full
  * gunmetal detail, rivets and medallion visible (no 50% black edge fade eating the rail). */
 static unsigned widgetFrameFadeEdges(int image) {
@@ -83,27 +76,16 @@ static unsigned widgetImageMenuRole(int image) {
     }
     return 0u;
 }
-#if __SIZEOF_POINTER__ > 4
 extern void Combine_SetNativeImageEdgeFade(unsigned edges);
 extern void Combine_SetNativeImageRole(unsigned role);
 extern void Combine_RegisterMedallionBarTexture(void *texPtr);
-#endif
 static void widgetFadeFrameEdges(int image) {
-#if __SIZEOF_POINTER__ > 4
     Combine_SetNativeImageEdgeFade(widgetFrameFadeEdges(image));
     Combine_SetNativeImageRole(widgetImageMenuRole(image));
-#else
-    (void)widgetFrameFadeEdges(image);
-    (void)widgetImageMenuRole(image);
-#endif
 }
 static void widgetBakeRockInset(int on) {
-#if __SIZEOF_POINTER__ > 4
-    s32 inset = on ? Node_GetImageTexture(R_MENU_ART_INSET_IMAGE, 1) : 0;
-    Combine_SetNativeImageUnderlay(inset ? GUEST_PTR(inset, void *) : 0, WIDGET_ROCK_WINDOW_X, WIDGET_ROCK_WINDOW_Y);
-#else
-    (void)on;
-#endif
+    void *inset = on ? Node_GetImageTexture(R_MENU_ART_INSET_IMAGE, 1) : 0;
+    Combine_SetNativeImageUnderlay(inset ? ((void *)(inset)) : 0, WIDGET_ROCK_WINDOW_X, WIDGET_ROCK_WINDOW_Y);
 }
 
 extern BatchRec g_textBatches[];
@@ -166,7 +148,7 @@ static inline s32 Widget_OverlapsTextBatchForClear(struct CacheResourceBlockView
    usage than one that did not (the lockstep gate, poll 5061 of pp-1p-match). The quarter shows its prompt again when a
    device returns. */
 static s32 pakIdlePanelOfUnpluggedSeat(const void *widget) {
-    const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
+    const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
     SteelCap cap;
     s32 seat;
 
@@ -174,7 +156,7 @@ static s32 pakIdlePanelOfUnpluggedSeat(const void *widget) {
         return 0;
     }
     for (seat = 0; seat < 4; seat++) {
-        if (page->players[seat].state == 0 && GUEST_GET(page->players[seat].menuWidget, const void *) == widget &&
+        if (page->players[seat].state == 0 && ((const void *)(page->players[seat].menuWidget)) == widget &&
             !input_player_prompt_cap(seat, PROMPT_CONFIRM, &cap, NULL)) {
             return 1;
         }
@@ -182,37 +164,27 @@ static s32 pakIdlePanelOfUnpluggedSeat(const void *widget) {
     return 0;
 }
 /* A widget's links in the tree, the first three words of every widget. */
-#if __SIZEOF_POINTER__ > 4
 typedef struct WidgetTreeLinks {
-    N64cGuestPtr parent;
-    N64cGuestPtr next;
-    N64cGuestPtr child;
+    void *parent;
+    void *next;
+    void *child;
     s16 id;
     u16 type;
 } WidgetTreeLinks;
-#else
-typedef struct WidgetTreeLinks {
-    const struct WidgetTreeLinks *parent;
-    const struct WidgetTreeLinks *next;
-    const struct WidgetTreeLinks *child;
-    s16 id;
-    u16 type;
-} WidgetTreeLinks;
-#endif
 
 /* The player whose Controller Pak quarter holds the widget, or -1 for a widget outside the page. The page keeps each
    quarter's root widget in its players[].sprite. */
 static s32 pakSeatOfWidget(const void *widget) {
-    const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
+    const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
     const WidgetTreeLinks *node;
     s32 seat;
 
     if (page == 0) {
         return -1;
     }
-    for (node = widget; node != 0; node = GUEST_GET(node->parent, const WidgetTreeLinks *)) {
+    for (node = widget; node != 0; node = ((const WidgetTreeLinks *)(node->parent))) {
         for (seat = 0; seat < 4; seat++) {
-            if (GUEST_GET(page->players[seat].sprite, const void *) == (const void *)node) {
+            if (((const void *)(page->players[seat].sprite)) == (const void *)node) {
                 return seat;
             }
         }
@@ -225,13 +197,13 @@ static s32 pakSeatOfWidget(const void *widget) {
 
 /* The slot of a node among its parent's children, and how many children its parent has. */
 static u32 widgetSlot(const WidgetTreeLinks *node, u32 *siblings) {
-    const WidgetTreeLinks *parent = GUEST_GET(node->parent, const WidgetTreeLinks *);
+    const WidgetTreeLinks *parent = ((const WidgetTreeLinks *)(node->parent));
     const WidgetTreeLinks *child;
     u32 slot = 0;
     u32 count = 0;
 
-    for (child = GUEST_GET(parent->child, const WidgetTreeLinks *); child != 0;
-         child = GUEST_GET(child->next, const WidgetTreeLinks *)) {
+    for (child = ((const WidgetTreeLinks *)(parent->child)); child != 0;
+         child = ((const WidgetTreeLinks *)(child->next))) {
         if (child == node) {
             slot = count;
         }
@@ -247,7 +219,7 @@ extern long long dbg_boot_missing(const char *symbol);
    widgets are the seat's. The frame's widgets have no resource id, so each is named by its slot among the page's
    children, and a strip of the wood by its slot in the strip group. A page with another shape is another screen. */
 static MwuiPakPart pakPartOfWidget(const void *widget) {
-    const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
+    const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
     const WidgetTreeLinks *node;
     const WidgetTreeLinks *window;
     const WidgetTreeLinks *below = 0;
@@ -267,8 +239,8 @@ static MwuiPakPart pakPartOfWidget(const void *widget) {
     if (seat >= 0) {
         return pak_seat_part(seat);
     }
-    window = GUEST_GET(page->window, const WidgetTreeLinks *);
-    for (node = widget; node != 0 && node != window; node = GUEST_GET(node->parent, const WidgetTreeLinks *)) {
+    window = ((const WidgetTreeLinks *)(page->window));
+    for (node = widget; node != 0 && node != window; node = ((const WidgetTreeLinks *)(node->parent))) {
         group = below;
         below = node;
     }
@@ -292,11 +264,7 @@ static MwuiPakPart pakPartOfWidget(const void *widget) {
 }
 
 static f32 pakWideSlideExtend(void) {
-#if __SIZEOF_POINTER__ > 4
-    const void *page = GUEST_GET(g_pakProfileScreenState, const void *);
-#else
-    const void *page = g_pakProfileScreenState;
-#endif
+    const void *page = ((const void *)(g_pakProfileScreenState));
     if (!mwui_enhanced_menus() || page == 0) {
         return 0.0f;
     }
@@ -321,15 +289,9 @@ static void pakSlideXBounds(const void *widget, s32 *minXOut, s32 *maxXOut) {
     *minXOut = 0;
     *maxXOut = g_frontendViewportWidth;
     if (extend > 0.0f && widget != 0) {
-#if __SIZEOF_POINTER__ > 4
-        const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
-        const void *topCol = page ? GUEST_GET(page->top, const void *) : 0;
-        const void *bottomCol = page ? GUEST_GET(page->bottom, const void *) : 0;
-#else
-        const struct PakMenuController *page = g_pakProfileScreenState;
-        const void *topCol = page ? (const void *)page->top : 0;
-        const void *bottomCol = page ? (const void *)page->bottom : 0;
-#endif
+        const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
+        const void *topCol = page ? ((const void *)(page->top)) : 0;
+        const void *bottomCol = page ? ((const void *)(page->bottom)) : 0;
         const MwuiPakPart part = pakPartOfWidget(widget);
         const s32 margin = pakSlideMarginPx(extend);
         if (pak_part_is_left_quarter(part) || widget == topCol) {
@@ -387,7 +349,6 @@ static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResou
     return 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
 #include <string.h>
 extern int UI_BindCapGet(const void *widget, SteelCap *cap);
 extern int UI_BindFocusGet(const void *widget, int *extend);
@@ -412,7 +373,7 @@ enum {
 };
 
 static s32 pakNameEntryChildSeat(const void *widget) {
-    const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
+    const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
     const WidgetTreeLinks *node = (const WidgetTreeLinks *)widget;
     const void *parent;
     s32 seat;
@@ -420,19 +381,18 @@ static s32 pakNameEntryChildSeat(const void *widget) {
     if (page == 0 || node == 0) {
         return -1;
     }
-    parent = GUEST_GET(node->parent, const void *);
+    parent = ((const void *)(node->parent));
     if (parent == 0) {
         return -1;
     }
     for (seat = 0; seat < 4; seat++) {
         if (page->players[seat].state == 12 &&
-            GUEST_GET(page->players[seat].menuWidget, const void *) == parent) {
+            ((const void *)(page->players[seat].menuWidget)) == parent) {
             return seat;
         }
     }
     return -1;
 }
-#endif
 extern void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 c0, s32 c1, s32 c2, s32 c3);
 
 static inline s32 Widget_OverlapsTextBatchForDraw(struct CacheResourceBlockView *area) {
@@ -461,12 +421,7 @@ static inline void textBegin(u8 font, u8 style) {
                    &g_frontendClipBounds.second, &g_frontendClipBounds.fourth);
     g_textBatchFontId = (s8)font;
     g_textBatchStyle = (s8)style;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_textGlyphBuffer, Node_GetGlyphBuffer((s8)font));
-#else
-#line 108
-    g_textGlyphBuffer = Node_GetGlyphBuffer((s8)font);
-#endif
+    ((g_textGlyphBuffer) = (Node_GetGlyphBuffer((s8)font)));
     g_textGlyphSpacing = Node_GetFontLetterSpacing((s8)font);
     g_textLineHeight = Node_GetFontMetricAtC((s8)font);
     g_textVerticalOffset = Node_GetFontMetricAtA((s8)font);
@@ -486,9 +441,9 @@ static inline s32 textOverlaps(BatchRec *next) {
 
 static inline s32 textClipChanged(struct CacheResourceBlockView *current) {
     if (current->first != g_frontendClipBounds.first) return 1;
-    if (current->third != g_textClipTop) return 1;
-    if (current->second != g_textClipRight) return 1;
-    return current->fourth != g_textClipBottom;
+    if (current->third != g_frontendClipBounds.third) return 1;
+    if (current->second != g_frontendClipBounds.second) return 1;
+    return current->fourth != g_frontendClipBounds.fourth;
 }
 
 void Widget_FlushTextBatches(void) {
@@ -514,14 +469,9 @@ void Widget_FlushTextBatches(void) {
         g_frontendRenderStateInitialized = 1;
     }
     ENG_GetClipBounds(&clip.first, &clip.third, &clip.second, &clip.fourth);
-    ENG_SetClipBounds(g_frontendClipBounds.first, g_textClipTop, g_textClipRight, g_textClipBottom);
+    ENG_SetClipBounds(g_frontendClipBounds.first, g_frontendClipBounds.third, g_frontendClipBounds.second, g_frontendClipBounds.fourth);
     for (current = 0; current < g_textBatchCount; current++) {
-#if __SIZEOF_POINTER__ > 4
-        sprite = GUEST_GET(g_textBatches[current].cursor, TextSprite *);
-#else
-#line 158
-        sprite = g_textBatches[current].cursor;
-#endif
+        sprite = ((TextSprite *)(g_textBatches[current].cursor));
 #line 159
         page = sprite->glyph;
         if (first < page) {
@@ -534,28 +484,14 @@ void Widget_FlushTextBatches(void) {
         }
         last = page;
     }
-#if __SIZEOF_POINTER__ > 4
-    const void *fontBatchStart = GUEST_GET(g_displayListCursor, const void *);
-#else
-    const void *fontBatchStart = g_displayListCursor;
-#endif
+    const void *fontBatchStart = ((const void *)(g_displayListCursor));
     for (current = first; current <= last; current++) {
         loaded = 0;
         for (i = 0; i < g_textBatchCount; i++) {
             batch = &g_textBatches[i];
-#if __SIZEOF_POINTER__ > 4
-            while (current == GUEST_GET(batch->cursor, struct TextSprite *)->glyph && batch->count > 0) {
-#else
-#line 174
-            while (current == batch->cursor->glyph && batch->count > 0) {
-#endif
+            while (batch->count > 0 && current == ((struct TextSprite *)batch->cursor)->glyph) {
 #line 175
-#if __SIZEOF_POINTER__ > 4
-                sprite = GUEST_GET(batch->cursor, TextSprite *);
-#else
-#line 175
-                sprite = batch->cursor;
-#endif
+                sprite = ((TextSprite *)(batch->cursor));
 #line 176
                 if (!loaded) {
                     texture = Node_GetBankTileTexture(current & 0xFF, g_textBatchFontId, g_textBatchStyle);
@@ -571,12 +507,7 @@ void Widget_FlushTextBatches(void) {
                     f32 slideBias;
                     unsigned slideTag;
                     s32 slideActive;
-#if __SIZEOF_POINTER__ > 4
-                    const void *firstCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-#line 186
-                    const void *firstCommand = g_displayListCursor;
-#endif
+                    const void *firstCommand = ((const void *)(g_displayListCursor));
                     slideActive = pakSlideBeginDraw((MwuiPakPart)textPart[i], sprite->x, sprite->x + sprite->width,
                                                     &slideClip, &slideBias, &slideTag);
                     Rect_DrawRect(sprite->x + slideBias, sprite->y, 10.0f, sprite->width, sprite->height,
@@ -584,41 +515,23 @@ void Widget_FlushTextBatches(void) {
                     if (slideActive) {
                         Widget_RestoreClipBounds(&slideClip);
                     }
-#if __SIZEOF_POINTER__ > 4
-                    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), textOwner[i],
+                    R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), textOwner[i],
                                        2u + sprite->glyph, slideTag);
-#else
-#line 190
-                    R_MarkMenuItem(firstCommand, g_displayListCursor, textOwner[i], 2u + sprite->glyph, slideTag);
-#endif
                 }
-#if __SIZEOF_POINTER__ > 4
-                (void)n64c_guest_postinc(&(batch->cursor), (long)sizeof(TextSprite));
-#else
-#line 192
-                batch->cursor++;
-#endif
+                (void)ptr_postinc(&(batch->cursor), (long)sizeof(TextSprite));
 #line 193
                 batch->count--;
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_currentTaskFrame)) {
-        R_MarkMenuFontRange(GUEST_GET(g_currentTaskFrame, Frame *),
-                                 fontBatchStart, GUEST_GET(g_displayListCursor, const void *));
+    if (((uintptr_t)(g_currentTaskFrame))) {
+        R_MarkMenuFontRange(((Frame *)(g_currentTaskFrame)),
+                                 fontBatchStart, ((const void *)(g_displayListCursor)));
     }
-#else
-    if (g_currentTaskFrame) {
-        R_MarkMenuFontRange(g_currentTaskFrame,
-                                 fontBatchStart, g_displayListCursor);
-    }
-#endif
     Widget_RestoreClipBounds(&clip);
     g_textBatchCount = 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
 /* The prompt pixels use the low bit of RGBA5551 for coverage. */
 s32 Widget_PromptCapFormat(void) {
     static s32 format = -2;
@@ -668,7 +581,7 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const SteelCap *cap,
     tex->stride = (s16)capStride;
     tex->rows = (s16)capH;
     tex->size = texels * 2;
-    tex->data = GUEST_WORD(u32, pixels);
+    tex->data = pixels;
     x += (w - fitW) * 0.5f;
     if (g_widgetTextBatchMode != 0x53333 || g_frontendRenderStateInitialized == 0) {
         g_widgetTextBatchMode = 0x53333;
@@ -681,13 +594,13 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const SteelCap *cap,
         f32 slideBias;
         unsigned slideTag;
         s32 slideActive;
-        firstCommand = GUEST_GET(g_displayListCursor, const void *);
+        firstCommand = ((const void *)(g_displayListCursor));
         slideActive = pakSlideBeginDraw(pakPartOfWidget(owner), x, x + fitW, &slideClip, &slideBias, &slideTag);
         Rect_DrawRect(x + slideBias, y, 0.0f, fitW, h, ((u32)alpha << 24) | 0xFFFFFF);
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : owner, 1,
+        R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), drawingSelection ? 0 : owner, 1,
                            slideTag);
     }
 }
@@ -710,7 +623,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
     const f32 width = (f32)(area->second - area->first + 1) + 2.0f * sx + (extend > 0.0f ? extend : 0.0f);
     const f32 height = (f32)(area->fourth - area->third + 1) + 2.0f * sy;
     f32 armW = (height / sy * 0.25f + 2.0f) * sx, armH = (height / sy * 0.25f + 2.0f) * sy;
-    const s32 pulse = UI_BindBracketAlpha(ENG_GetTimeSeconds());
+    const s32 pulse = UI_BindBracketAlpha(Frontend_GetTimeSeconds());
     const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
     const s32 color = (s32)(((u32)alpha << 24) | BIND_BRACKET_GOLD);
     const void *firstCommand;
@@ -725,7 +638,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
         g_frontendRenderStateInitialized = 1;
     }
     Combine_BindImageTexture(0);
-    firstCommand = GUEST_GET(g_displayListCursor, const void *);
+    firstCommand = ((const void *)(g_displayListCursor));
     for (corner = 0; corner < 4; corner++) {
         const f32 x = (corner & 1) ? left + width - armW : left;
         const f32 y = (corner & 2) ? top + height - sy : top;
@@ -734,7 +647,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
         Rect_DrawGradientRectangle(x, y, 0, armW, sy, color, color, color, color);
         Rect_DrawGradientRectangle(stemX, stemY, 0, sx, armH, color, color, color, color);
     }
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : owner, 1,
+    R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), drawingSelection ? 0 : owner, 1,
                        pakPartOfWidget(owner));
 }
 
@@ -764,7 +677,7 @@ static s32 Widget_NamePromptKey(const u8 *text, s32 length, const PromptMark *ma
  * (such as "PRESS THE 'A' "), or -1 when none does. Bounded depth guards against malformed trees. */
 static s32 pakIdlePanelSplitGlyph(const WidgetTreeLinks *node, s32 depth) {
     PromptMark prevMark;
-    for (; node != 0; node = GUEST_GET(node->next, const WidgetTreeLinks *)) {
+    for (; node != 0; node = ((const WidgetTreeLinks *)(node->next))) {
         if (node->type == 4) {
             const TextWidget *tw = (const TextWidget *)node;
             if (tw->stringId != -1 && frontend_mark(tw->stringId, &prevMark) && prevMark.glyph >= 0 &&
@@ -772,8 +685,8 @@ static s32 pakIdlePanelSplitGlyph(const WidgetTreeLinks *node, s32 depth) {
                 return prevMark.glyph;
             }
         }
-        if (depth > 0 && GUEST_GET(node->child, const WidgetTreeLinks *) != 0) {
-            const s32 glyph = pakIdlePanelSplitGlyph(GUEST_GET(node->child, const WidgetTreeLinks *), depth - 1);
+        if (depth > 0 && ((const WidgetTreeLinks *)(node->child)) != 0) {
+            const s32 glyph = pakIdlePanelSplitGlyph(((const WidgetTreeLinks *)(node->child)), depth - 1);
             if (glyph >= 0) {
                 return glyph;
             }
@@ -799,7 +712,7 @@ static int pakPromptCap(s32 seat, int glyph, SteelCap *cap, PromptNoun *noun) {
  * key ("KEY TO"). */
 static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 length, const PromptMark *mark,
                                u8 *line) {
-    const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
+    const struct PakMenuController *page = ((const struct PakMenuController *)(g_pakProfileScreenState));
     const WidgetTreeLinks *node;
     const WidgetTreeLinks *panel;
     SteelCap cap;
@@ -815,11 +728,11 @@ static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 len
     if (seat < 0 || page->players[seat].state != 0) {
         return 0;
     }
-    panel = GUEST_GET(page->players[seat].menuWidget, const WidgetTreeLinks *);
+    panel = ((const WidgetTreeLinks *)(page->players[seat].menuWidget));
     if (panel == 0) {
         return 0;
     }
-    for (node = (const WidgetTreeLinks *)widget; node != 0; node = GUEST_GET(node->parent, const WidgetTreeLinks *)) {
+    for (node = (const WidgetTreeLinks *)widget; node != 0; node = ((const WidgetTreeLinks *)(node->parent))) {
         if (node == panel) {
             inIdle = 1;
             break;
@@ -828,7 +741,7 @@ static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 len
     if (!inIdle) {
         return 0;
     }
-    glyph = pakIdlePanelSplitGlyph(GUEST_GET(panel->child, const WidgetTreeLinks *), 8);
+    glyph = pakIdlePanelSplitGlyph(((const WidgetTreeLinks *)(panel->child)), 8);
     if (glyph < 0 || !pakPromptCap(seat, glyph, &cap, &noun) || noun != PROMPT_NOUN_KEY) {
         return 0;
     }
@@ -857,7 +770,6 @@ static f32 Widget_MeasureLineWithCap(s32 font, u8 *text, s32 length, s32 capFrom
     if (capTo < length) width += Node_MeasureTextPrefix(font, text + capTo, length - capTo) * xScale + spacing + trailGap;
     return width;
 }
-#endif
 
 void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args) {
     struct CacheResourceBlockView box;
@@ -865,7 +777,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     struct CacheResourceBlockView saved;
     struct CacheResourceBlockView clip;
     s32 clipped;
-    s32 texture;
+    void *texture;
     s32 color;
 
     clipped = 0;
@@ -886,10 +798,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         Widget_FlushTextBatches();
     }
     /* Keep the authentic ROM yellow triangles (100 and 101) inside SKINS and OPTIONS medallions. */
-#if __SIZEOF_POINTER__ > 4
     if (widget->image == MENU_FRAME_IMAGE_LEFT) {
-        s32 barTex = Node_GetImageTexture(MENU_IMAGE_MEDALLION_BAR, 1);
-        if (barTex) Combine_RegisterMedallionBarTexture(GUEST_PTR(barTex, void *));
+        void *barTex = Node_GetImageTexture(MENU_IMAGE_MEDALLION_BAR, 1);
+        if (barTex) Combine_RegisterMedallionBarTexture(((void *)(barTex)));
     }
     /* The N64 A glyph on the Controller Pak profile name entry DONE row (state 12): a keyboard seat always confirms
        with Enter (drawn left-aligned at its cap width), while a controller seat draws its confirm button cap. */
@@ -914,7 +825,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         return;
     }
-#endif
     /* The rock's inset is baked into the rock (widgetBakeRockInset), so the page's own inset widget draws nothing: the
        wallpaper is one image, with no second rectangle to place, clip or seam. */
     if (!drawingSelection && widget->image == R_MENU_ART_INSET_IMAGE) {
@@ -922,7 +832,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         return;
     }
     texture = Node_GetImageTexture(widget->image, 1);
-#if __SIZEOF_POINTER__ > 4
     {
         s32 drawAlpha = args.alpha;
         /* Keep colored weapon loadout icons (152..179) vivid under Enhanced Menus instead of fading to silhouettes. */
@@ -931,9 +840,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         }
         color = (s32)((u32)drawAlpha << 24 | 0xFFFFFFu);
     }
-#else
-    color = (s32)((u32)args.alpha << 24 | 0xFFFFFFu);
-#endif
     if (g_widgetTextBatchMode != 0x53333 || g_frontendRenderStateInitialized == 0) {
         g_widgetTextBatchMode = 0x53333;
         Combine_ConfigurePrimitiveRenderFlags(0x53333);
@@ -942,29 +848,20 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     if (!drawingSelection && widget->image != R_MENU_ART_ROCK_IMAGE &&
         (area.second - area.first + 1) >= 280 && (area.fourth - area.third + 1) >= 180 &&
         UI_TitleRockBackdrop()) {
-        s32 rockTexture = Node_GetImageTexture(R_MENU_ART_ROCK_IMAGE, 1);
+        void *rockTexture = Node_GetImageTexture(R_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
             const void *rockCommand;
             /* The rock with its inset baked in is one backdrop: the span tells the native list to place it through one
                aspect cover of the menu rows 18 to 201. It is written before the rock's first command is taken, so the
                art record that replaces the rock's commands does not cover it. */
             R_SPAN(R_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
-#if __SIZEOF_POINTER__ > 4
-            rockCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-            rockCommand = g_displayListCursor;
-#endif
-            Combine_BindImageTexture(GUEST_PTR(rockTexture, void *));
+            rockCommand = ((const void *)(g_displayListCursor));
+            Combine_BindImageTexture(((void *)(uintptr_t)(rockTexture)));
             widgetBakeRockInset(1);
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
             widgetBakeRockInset(0);
-#if __SIZEOF_POINTER__ > 4
-            R_MarkMenuArt(rockCommand, GUEST_GET(g_displayListCursor, const void *), R_MENU_ART_ROCK_IMAGE, 18, 201, 0,
+            R_MarkMenuArt(rockCommand, ((const void *)(g_displayListCursor)), R_MENU_ART_ROCK_IMAGE, 18, 201, 0,
                               284, (int)(u8)args.alpha);
-#else
-            R_MarkMenuArt(rockCommand, g_displayListCursor, R_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
-                              (int)(u8)args.alpha);
-#endif
             R_SPAN(R_MARK_BACKDROP_END, 0);
             texture = Node_GetImageTexture(widget->image, 1);
         }
@@ -974,42 +871,28 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         f32 slideBias;
         unsigned slideTag;
         s32 slideActive;
-#if __SIZEOF_POINTER__ > 4
-        const void *artFirstCommand = GUEST_GET(g_displayListCursor, const void *);
+        const void *artFirstCommand = ((const void *)(g_displayListCursor));
         const void *firstCommand;
-#else
-        const void *artFirstCommand = g_displayListCursor;
-        const void *firstCommand;
-#endif
-        Combine_BindImageTexture(GUEST_PTR(texture, void *));
-#if __SIZEOF_POINTER__ > 4
-        firstCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-#line 235
-        firstCommand = g_displayListCursor;
-#endif
+        Combine_BindImageTexture(((void *)(uintptr_t)(texture)));
+        firstCommand = ((const void *)(g_displayListCursor));
         slideActive = pakSlideBeginDraw(pakPartOfWidget(widget), (f32)area.first, (f32)(area.second + 1), &slideClip,
                                         &slideBias, &slideTag);
+        const int backdrop = !drawingSelection && widget->image == R_MENU_ART_ROCK_IMAGE && UI_MenuRockBackdrop();
+        if (backdrop) R_SPAN(R_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
         widgetBakeRockInset(!drawingSelection && widget->image == R_MENU_ART_ROCK_IMAGE);
         widgetFadeFrameEdges(drawingSelection ? 0 : widget->image);
         Rect_DrawRect((f32)area.first + slideBias, area.third, 0.0f, area.second - area.first + 1,
                       area.fourth - area.third + 1, color);
         widgetBakeRockInset(0);
+        if (backdrop) R_SPAN(R_MARK_BACKDROP_END, 0);
         widgetFadeFrameEdges(0);
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
-#if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : widget, 0,
+        R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), drawingSelection ? 0 : widget, 0,
                            slideTag);
-        R_MarkMenuArt(artFirstCommand, GUEST_GET(g_displayListCursor, const void *), widget->image, area.third,
+        R_MarkMenuArt(artFirstCommand, ((const void *)(g_displayListCursor)), widget->image, area.third,
                           area.fourth + 1, area.first, area.second + 1, (int)(u8)args.alpha);
-#else
-#line 239
-        R_MarkMenuItem(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 0, slideTag);
-        R_MarkMenuArt(artFirstCommand, g_displayListCursor, widget->image, area.third, area.fourth + 1, area.first,
-                          area.second + 1, (int)(u8)args.alpha);
-#endif
     }
     if (widget->image == MENU_FRAME_IMAGE_LEFT)
         R_MarkMenuFrameEdge(0, area.first > 0 ? area.first : 0, (int)(u8)args.alpha);
@@ -1091,12 +974,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         f32 slideBias;
         unsigned slideTag;
         s32 slideActive;
-#if __SIZEOF_POINTER__ > 4
-        const void *firstCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-#line 280
-        const void *firstCommand = g_displayListCursor;
-#endif
+        const void *firstCommand = ((const void *)(g_displayListCursor));
         slideActive = pakSlideBeginDraw(pakPartOfWidget(widget), (f32)area.first, (f32)(area.second + 1), &slideClip,
                                         &slideBias, &slideTag);
         Rect_DrawGradientRectangle((f32)area.first + slideBias, area.third, 0.0f, area.second - area.first + 1,
@@ -1109,25 +987,13 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
             Widget_RestoreClipBounds(&slideClip);
         }
         if (pauseBackdrop) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
-                                         firstCommand, GUEST_GET(g_displayListCursor, const void *));
+            if (((uintptr_t)(g_currentTaskFrame))) {
+                R_MarkFullWideRange(((Frame *)(g_currentTaskFrame)),
+                                         firstCommand, ((const void *)(g_displayListCursor)));
             }
-#else
-            if (g_currentTaskFrame) {
-                R_MarkFullWideRange(g_currentTaskFrame,
-                                         firstCommand, g_displayListCursor);
-            }
-#endif
         }
-#if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : widget, 1,
+        R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), drawingSelection ? 0 : widget, 1,
                            slideTag);
-#else
-#line 288
-        R_MarkMenuItem(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 1, slideTag);
-#endif
     }
     if (pauseBackdrop && panelArea.second > panelArea.first && panelArea.fourth > panelArea.third &&
         (panelArea.first > 0 || panelArea.third > 0 || panelArea.second < g_frontendViewportWidth ||
@@ -1136,21 +1002,13 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         enum { PAUSE_PANEL_BACKING_TOP_ALPHA = 0x72, PAUSE_PANEL_BACKING_BOTTOM_ALPHA = 0x94 };
         const u32 backingTop = ((u32)(args.alpha * PAUSE_PANEL_BACKING_TOP_ALPHA / 255) << 24);
         const u32 backingBottom = ((u32)(args.alpha * PAUSE_PANEL_BACKING_BOTTOM_ALPHA / 255) << 24);
-#if __SIZEOF_POINTER__ > 4
-        const void *backingCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-        const void *backingCommand = g_displayListCursor;
-#endif
+        const void *backingCommand = ((const void *)(g_displayListCursor));
         Rect_DrawGradientRectangle(panelArea.first, panelArea.third, 0.0f,
                                    panelArea.second - panelArea.first + 1,
                                    panelArea.fourth - panelArea.third + 1,
                                    backingTop, backingTop, backingBottom, backingBottom);
-#if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(backingCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1,
+        R_MarkMenuItem(backingCommand, ((const void *)(g_displayListCursor)), widget, 1,
                            pakPartOfWidget(widget));
-#else
-        R_MarkMenuItem(backingCommand, g_displayListCursor, widget, 1, 0);
-#endif
     }
     if (clipped) {
         ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
@@ -1170,20 +1028,13 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     PromptMark mark;
     s32 slideMinX;
     s32 slideMaxX;
-#if __SIZEOF_POINTER__ > 4
     s32 capFrom = 0, capTo = 0, capSeat = -1;
     PromptGlyph capGlyph = PROMPT_CONFIRM;
     PromptNoun capNoun = PROMPT_NOUN_BUTTON;
     f32 capX = 0.0f, capW = 0.0f, capTrailGap = 0.0f;
     SteelCap promptCap;
     u8 promptLine[PROMPT_LINE_CAPACITY];
-#endif
-#if __SIZEOF_POINTER__ > 4
-    resolved = GUEST_GET(widget->text, u8 *);
-#else
-#line 305
-    resolved = widget->text;
-#endif
+    resolved = ((u8 *)(widget->text));
 #line 306
     clipped = 0;
     if (!resolved) {
@@ -1199,14 +1050,12 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         args.XScale *= WIDGET_SLIDER_TEXT_SCALE;
         args.YScale *= WIDGET_SLIDER_TEXT_SCALE;
     }
-#if __SIZEOF_POINTER__ > 4
     /* The focused Game Bindings cell wears the Player Stats brackets, outside any clip of its own. */
     {
         int extend = 0;
         if (UI_BindFocusGet(widget, &extend))
             Widget_DrawBindFocusBrackets(&area, &args, (f32)extend * args.XScale, widget);
     }
-#endif
     if (widget->flags & 0x200) {
         ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
@@ -1215,7 +1064,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         clipped = 1;
         ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
-#if __SIZEOF_POINTER__ > 4
     /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
     {
         SteelCap bound;
@@ -1235,7 +1083,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             return;
         }
     }
-#endif
     length = XPlus_StringLength(text);
     /* The port marks the text where it comes from (prompt_marks.h), by the widget's string id. A connector is a
        "=" that joined the words to a glyph the menu draws as a cap, and is left out. A prompt is the words that name an
@@ -1251,7 +1098,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
                 length = mark.from;
             }
         }
-#if __SIZEOF_POINTER__ > 4
         else if (mark.glyph == MARK_PROMPT_WORD) {
             /* The button word of a prompt another line names: a key's word on the Controller Pak idle panel. */
             const s32 named = pakIdleSplitKeyWord(widget, text, length, &mark, promptLine);
@@ -1281,7 +1127,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
                 }
             }
         }
-#endif
     }
     if (args.flags & 0x100) { font=widget->fontSelected; style=widget->styleSelected; }
     else if (args.flags & 0x40) { font=widget->fontAlt; style=widget->styleAlt; }
@@ -1302,14 +1147,12 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     {
         const f32 originalWidth = Node_MeasureTextPrefix((s8)font, text, length) * args.XScale;
         f32 textWidth = originalWidth;
-#if __SIZEOF_POINTER__ > 4
         if (capTo > capFrom) {
             capW = Widget_SteelCapFitWidth(&promptCap, g_textLineHeight * args.YScale);
             capTrailGap = capTo < length ? Widget_InlineCapTrailGap(&promptCap, args.XScale) : 0.0f;
             textWidth = Widget_MeasureLineWithCap((s8)font, text, length, capFrom, capTo, capW, capTrailGap,
                                                   args.XScale);
         }
-#endif
         width = (s32)textWidth;
         {
             PixelBox measured;
@@ -1318,13 +1161,11 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             measured.third = (int)area.third;
             measured.fourth = (int)area.fourth;
             x = (f32)text_left(&measured, width, (MwuiAlign)(widget->align & 3));
-#if __SIZEOF_POINTER__ > 4
             /* The archive also lays out prompts by placing the first glyph of each line.
              * Keep the original run's midpoint when a cap changes that line's length. */
             if (capTo > capFrom && (widget->align & 3) == ALIGN_LEFT) {
                 x += (originalWidth - textWidth) * 0.5f;
             }
-#endif
         }
         y = 0.0f;
         switch (widget->align & 12) {
@@ -1352,12 +1193,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     sprites=sprite;
     textOwner[g_textBatchCount] = drawingSelection ? 0 : widget;
     textPart[g_textBatchCount] = pakPartOfWidget(widget);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_textBatches[g_textBatchCount].cursor, sprites);
-#else
-#line 370
-    g_textBatches[g_textBatchCount].cursor=sprites;
-#endif
+    ((g_textBatches[g_textBatchCount].cursor) = (sprites));
     {
         u32 alpha = args.alpha;
         u32 rgb = 0xFFFFFFu;
@@ -1381,19 +1217,13 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     for (i=0; i<length; i++) {
         glyphId=*text-32;
         sprite->glyph=glyphId;
-#if __SIZEOF_POINTER__ > 4
-        glyph=&GUEST_GET(g_textGlyphBuffer, struct GlyphBuffer *)->glyphs[glyphId];
-#else
-#line 377
-        glyph=&g_textGlyphBuffer->glyphs[glyphId];
-#endif
+        glyph=&((struct GlyphBuffer *)(g_textGlyphBuffer))->glyphs[glyphId];
         sprite->color=color;
         sprite->x=x;
         sprite->y=y+glyph->BaselineOffset*args.YScale;
         sprite->width=glyph->width*args.XScale;
         sprite->height=glyph->height*args.YScale;
         text++;
-#if __SIZEOF_POINTER__ > 4
         if (i == capFrom && capTo > capFrom) {
             capX = x;
             x += capW + g_textGlyphSpacing*args.XScale + capTrailGap;
@@ -1404,24 +1234,16 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             }
             continue; /* the cap took the room of these words */
         }
-#endif
         if (sprite->x < (f32)slideMaxX && sprite->x + sprite->width > (f32)slideMinX) { sprite++; count++; }
         x+=glyph->width*args.XScale; x+=g_textGlyphSpacing*args.XScale;
     }
-#if __SIZEOF_POINTER__ > 4
     if (capTo > capFrom) {
         Widget_DrawSteelCap(capX, (f32)tempY, capW, g_textLineHeight*args.YScale, &promptCap, (u8)args.alpha, widget);
     }
-#endif
     if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     if (count>0) {
         g_textBatches[g_textBatchCount].count=count;
-#if __SIZEOF_POINTER__ > 4
-        XPlus_SortArray(GUEST_GET(g_textBatches[g_textBatchCount].cursor, char *), count, sizeof(TextSprite), Node_CompareRecordShortValuesRomEntry);
-#else
-#line 390
-        XPlus_SortArray((char *)g_textBatches[g_textBatchCount].cursor, count, sizeof(TextSprite), Node_CompareRecordShortValuesRomEntry);
-#endif
+        XPlus_SortArray(((char *)(g_textBatches[g_textBatchCount].cursor)), count, sizeof(TextSprite), Node_CompareRecordShortValues);
 #line 391
         g_textBatchCount++;
         if (g_textBatchCount>=16) Widget_FlushTextBatches();
@@ -1432,11 +1254,10 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
 #include "COMMON/WIDGETRECAT1A.H"
 #include "TYPES.H"
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct DraftWidget {
-    N64cGuestPtr parent;
-    N64cGuestPtr next;
-    N64cGuestPtr child;
+    void *parent;
+    void *next;
+    void *child;
     s16 id;
     u16 type;
     u16 reservedHalfword;
@@ -1446,30 +1267,10 @@ typedef struct DraftWidget {
     s16 width;
     s16 height;
     char pad1C[0x10];
-    N64cGuestPtr normal;
-    N64cGuestPtr selected;
-    N64cGuestPtr disabled;
+    void *normal;
+    void *selected;
+    void *disabled;
 } DraftWidget;
-#else
-#line 400
-typedef struct DraftWidget {
-    struct DraftWidget *parent;
-    struct DraftWidget *next;
-    struct DraftWidget *child;
-    s16 id;
-    u16 type;
-    u16 reservedHalfword;
-    u16 flags;
-    s16 x;
-    s16 y;
-    s16 width;
-    s16 height;
-    char pad1C[0x10];
-    struct DraftWidget *normal;
-    struct DraftWidget *selected;
-    struct DraftWidget *disabled;
-} DraftWidget;
-#endif
 
 #include "COMMON/WIDGETRECAT1A.H"
 extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidgetClipped);
@@ -1481,24 +1282,9 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
         struct CacheResourceBlockView box;
         DraftWidget *child;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
-#if __SIZEOF_POINTER__ > 4
-            if (args.flags & 0x100) child = GUEST_GET(widget->disabled, struct DraftWidget *);
-#else
-#line 427
-            if (args.flags & 0x100) child = widget->disabled;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            else if (args.flags & 0x40) child = GUEST_GET(widget->selected, struct DraftWidget *);
-#else
-#line 428
-            else if (args.flags & 0x40) child = widget->selected;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            else child = GUEST_GET(widget->normal, struct DraftWidget *);
-#else
-#line 429
-            else child = widget->normal;
-#endif
+            if (args.flags & 0x100) child = ((struct DraftWidget *)(widget->disabled));
+            else if (args.flags & 0x40) child = ((struct DraftWidget *)(widget->selected));
+            else child = ((struct DraftWidget *)(widget->normal));
             if (child) {
                 args.x -= (s32)(child->x * args.XScale);
                 args.y -= (s32)(child->y * args.YScale);
@@ -1507,11 +1293,7 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
                 if (choicePakPart == PAK_NONE) {
                     choicePakPart = pakPartOfWidget(widget);
                 }
-#if __SIZEOF_POINTER__ > 4
-                drawingSelection |= child == GUEST_GET(widget->selected, DraftWidget *) && (args.flags & 0x40) && !(args.flags & 0x100);
-#else
-                drawingSelection |= child == widget->selected && (args.flags & 0x40) && !(args.flags & 0x100);
-#endif
+                drawingSelection |= child == ((DraftWidget *)(widget->selected)) && (args.flags & 0x40) && !(args.flags & 0x100);
                 /* The choice that has the selection says where it is: its top left in menu pixels (trace evidence). */
                 if (drawingSelection && !wasSelection)
                     R_MarkMenuCursor(area.first, area.third);
@@ -1539,12 +1321,7 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
                 clipped = 1;
                 ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
             }
-#if __SIZEOF_POINTER__ > 4
-            Widget_DrawVisibleSiblings(GUEST_GET(widget->child, struct DraftWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 461
-            Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+            Widget_DrawVisibleSiblings(((struct DraftWidget *)(widget->child)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
             if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         }
 }
@@ -1594,22 +1371,14 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
         g_frontendRenderStateInitialized = 1;
     }
     Combine_BindImageTexture(0);
-#if __SIZEOF_POINTER__ > 4
-    firstCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-    firstCommand = g_displayListCursor;
-#endif
+    firstCommand = ((const void *)(g_displayListCursor));
     for (i = 0; i < count; i++) {
         cell = &cells[i];
         Rect_DrawGradientRectangle(cell->x, cell->y, 0.0f, cell->w, cell->h, (s32)((u32)cell->alpha[0] << 24),
                                    (s32)((u32)cell->alpha[1] << 24), (s32)((u32)cell->alpha[2] << 24),
                                    (s32)((u32)cell->alpha[3] << 24));
     }
-#if __SIZEOF_POINTER__ > 4
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1, pakPartOfWidget(widget));
-#else
-    R_MarkMenuItem(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
-#endif
+    R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), widget, 1, pakPartOfWidget(widget));
 }
 
 /* The lit frame of an Enhanced Menus floating box, laid over its stripes and gradient after its children are drawn: the
@@ -1642,20 +1411,12 @@ static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockV
         g_frontendRenderStateInitialized = 1;
     }
     Combine_BindImageTexture(0);
-#if __SIZEOF_POINTER__ > 4
-    firstCommand = GUEST_GET(g_displayListCursor, const void *);
-#else
-    firstCommand = g_displayListCursor;
-#endif
+    firstCommand = ((const void *)(g_displayListCursor));
     for (i = 0; i < count; i++) {
         Rect_DrawGradientRectangle(cells[i].x, cells[i].y, 0.0f, cells[i].w, cells[i].h, (s32)cells[i].argb[0],
                                    (s32)cells[i].argb[1], (s32)cells[i].argb[2], (s32)cells[i].argb[3]);
     }
-#if __SIZEOF_POINTER__ > 4
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1, pakPartOfWidget(widget));
-#else
-    R_MarkMenuItem(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
-#endif
+    R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), widget, 1, pakPartOfWidget(widget));
 }
 
 static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
@@ -1677,12 +1438,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
                 clipped = 1;
                 ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
             }
-#if __SIZEOF_POINTER__ > 4
-            Widget_DrawVisibleSiblings(GUEST_GET(widget->child, struct DraftWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 481
-            Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+            Widget_DrawVisibleSiblings(((struct DraftWidget *)(widget->child)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
             if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && mwui_enhanced_menus()) {
                 drawPanelFrame(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
@@ -1755,7 +1511,6 @@ void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
     if (pakIdlePanelOfUnpluggedSeat(widget)) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
     {
         const s32 nameSeat = pakNameEntryChildSeat(widget);
         if (nameSeat >= 0 && input_player_family(nameSeat) == INPUT_FAMILY_KBM) {
@@ -1776,7 +1531,6 @@ void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
             }
         }
     }
-#endif
     switch (widget->type) {
     case 3:
         Widget_DrawImageWidget((void *)widget, args);
@@ -1928,13 +1682,12 @@ s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *draw, struct Cache
     }
     ctx->x = draw->first;
     ctx->y = draw->third;
-    ctx->Rgn = *draw;
+    ctx->Rgn.first = draw->first;
+    ctx->Rgn.second = draw->second;
+    ctx->Rgn.third = draw->third;
+    ctx->Rgn.fourth = draw->fourth;
     return 1;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_WIDGET_WIDGET_DRAWTEXTWIDGET_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_WIDGET_WIDGET_DRAWTEXTWIDGET_C.H"
-#endif
 #endif
 /* end of guest layout checks */

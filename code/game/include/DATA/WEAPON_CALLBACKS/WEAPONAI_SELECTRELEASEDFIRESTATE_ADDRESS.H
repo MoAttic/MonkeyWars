@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_CALLBACKS_WEAPONAI_SELECTRELEASEDFIRESTATE_ADDRESS_H
 #define DATA_WEAPON_CALLBACKS_WEAPONAI_SELECTRELEASEDFIRESTATE_ADDRESS_H
-extern char addrLow_Weaponai_SelectReleasedFireState[];
+extern char Weaponai_SelectReleasedFireState[];
 #endif

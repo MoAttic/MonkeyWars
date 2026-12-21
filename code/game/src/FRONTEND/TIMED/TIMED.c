@@ -14,12 +14,7 @@
    resets through Tsmos_DeactivateControllerState, sets the timer at 0x1C of screen g_pauseTimedMenu by setting
    g_gameControllerMode through k_timedControllerModeLockedJumpTable (10, 15 or 10, and 20 for any other setting) and shows the
    screen through Frontend_StartMenuImageTransition. Returns zero. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pauseTimedMenu;
-#else
-#line 14
-extern MenuRules *g_pauseTimedMenu;
-#endif
+extern void *g_pauseTimedMenu;
 extern void SmXlate_SwitchScreen(s32);
 
 extern void Tsmos_DeactivateControllerState(void);
@@ -46,46 +41,21 @@ s32 Timed_UpdateTimedScreen(void) {
         Tsmos_DeactivateControllerState();
         switch (g_gameSettings.controllerMode) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pauseTimedMenu, MenuRules *)->locked = 10;
-#else
-#line 41
-            g_pauseTimedMenu->locked = 10;
-#endif
+            ((MenuRules *)(g_pauseTimedMenu))->locked = 10;
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pauseTimedMenu, MenuRules *)->locked = 15;
-#else
-#line 44
-            g_pauseTimedMenu->locked = 15;
-#endif
+            ((MenuRules *)(g_pauseTimedMenu))->locked = 15;
             break;
         case 3:
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pauseTimedMenu, MenuRules *)->locked = 10;
-#else
-#line 48
-            g_pauseTimedMenu->locked = 10;
-#endif
+            ((MenuRules *)(g_pauseTimedMenu))->locked = 10;
             break;
         case 0:
         default:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pauseTimedMenu, MenuRules *)->locked = TIMED_MULTIPLAYER_EXIT_SCREEN();
-#else
-#line 52
-            g_pauseTimedMenu->locked = TIMED_MULTIPLAYER_EXIT_SCREEN();
-#endif
+            ((MenuRules *)(g_pauseTimedMenu))->locked = TIMED_MULTIPLAYER_EXIT_SCREEN();
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        Frontend_StartMenuImageTransition(GUEST_GET(g_pauseTimedMenu, MenuRules *));
-#else
-#line 55
-        Frontend_StartMenuImageTransition(g_pauseTimedMenu);
-#endif
+        Frontend_StartMenuImageTransition(((MenuRules *)(g_pauseTimedMenu)));
         return 0;
     }
     return 0;

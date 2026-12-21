@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ENTRYRECAT6C_H
 #define COMMON_ENTRYRECAT6C_H
@@ -51,12 +51,7 @@ struct EntryPAKInterfacePulseIdlePanelLabels {
     char pad0[0x2C];
     s32 phases[1];
     char pad30[0x68 - 0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 52
     void *window;
-#endif
 #line 53
     char pad6C[2920 - 0x6C];
 };
@@ -147,11 +142,7 @@ typedef struct PakSavePacketView PakSavePacketView;
 
 
 extern void PAKInterface_LoadAllLinkedProfiles(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT6C_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT6C_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

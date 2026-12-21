@@ -33,7 +33,7 @@ void XMath_SetMatrixElements(MatrixRecord *matrix, float element00, float elemen
 }
 
 void XMath_ClearMatrix(s32 destination) {
-    XPlus_FillBytes(GUEST_PTR(destination, void *), 0, 64);
+    XPlus_FillBytes(((void *)(destination)), 0, 64);
 #line 37
 }
 
@@ -133,12 +133,7 @@ void XMath_ResetMatrixRotation(Matrix3x4View *matrix) {
 void XMath_PremultiplyEulerRotation(s32 matrix, f32 *angles) {
     f32 buf[16];
     MatrixFromAngles(buf, angles);
-#if __SIZEOF_POINTER__ > 4
-    XMath_MultiplyMatrices(matrix, GUEST_WORD(s32, buf), matrix);
-#else
-#line 135
-    XMath_MultiplyMatrices(matrix, GUEST_WORD(int, buf), matrix);
-#endif
+    XMath_MultiplyMatrices(matrix, ((s32)(buf)), matrix);
 #line 136
 }
 
@@ -164,12 +159,7 @@ void XMath_PremultiplyPitchRotation(s32 destinationMatrix, f32 angle) {
             matrix.m[6] = sineValue;
             matrix.m[10] = cosineValue;
         }
-#if __SIZEOF_POINTER__ > 4
-        XMath_MultiplyMatrices(destinationMatrix, GUEST_WORD(s32, p), destinationMatrix);
-#else
-#line 160
-        XMath_MultiplyMatrices(destinationMatrix, (s32) p, destinationMatrix);
-#endif
+        XMath_MultiplyMatrices(destinationMatrix, ((s32)(p)), destinationMatrix);
 #line 161
     }
 }
@@ -198,12 +188,7 @@ void XMath_PremultiplyYawRotation(s32 matrixAddress, f32 radians) {
             matrix.m[2] = negativeSine;
             matrix.m[10] = cosineValue;
         }
-#if __SIZEOF_POINTER__ > 4
-        XMath_MultiplyMatrices(matrixAddress, GUEST_WORD(s32, p), matrixAddress);
-#else
-#line 188
-        XMath_MultiplyMatrices(matrixAddress, (s32) p, matrixAddress);
-#endif
+        XMath_MultiplyMatrices(matrixAddress, ((s32)(p)), matrixAddress);
 #line 189
     }
 }
@@ -232,12 +217,7 @@ void XMath_PremultiplyRollRotation(s32 matrixAddress, f32 radians) {
             matrix.m[1] = sineValue;
             matrix.m[5] = cosineValue;
         }
-#if __SIZEOF_POINTER__ > 4
-        XMath_MultiplyMatrices(matrixAddress, GUEST_WORD(s32, p), matrixAddress);
-#else
-#line 216
-        XMath_MultiplyMatrices(matrixAddress, (s32) p, matrixAddress);
-#endif
+        XMath_MultiplyMatrices(matrixAddress, ((s32)(p)), matrixAddress);
 #line 217
     }
 }

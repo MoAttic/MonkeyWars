@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AUDIO_VOICE_AND_SPATIAL_SOURCE_VIEWS_H
 #define AUDIO_VOICE_AND_SPATIAL_SOURCE_VIEWS_H
@@ -19,12 +19,7 @@ struct VoiceRecordHolder {
     AudioVoiceRecordView record;
 };
 struct VoiceKeyTable {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 20
-    AudioSelectedHandleView *header;
-#endif
+    void *header;
 #line 21
     AudioVoiceKeySlotView slots[17];
 };
@@ -40,12 +35,7 @@ struct IntegerStateB4 {
     s32 context;
 };
 struct VoiceKeyPairTable {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 35
-    AudioSelectedHandleView *owner;
-#endif
+    void *owner;
 #line 36
     char pad4[8];
     AudioVoiceKeyedSlotView slots[16];
@@ -74,12 +64,7 @@ struct ViewChannelUpdateVoicePlayback {
     s16 reserved3A;
     char pad3C[0x44 - 0x3C];
     Triple position;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tracked;
-#else
-#line 63
-    Triple *tracked;
-#endif
+    void *tracked;
 #line 64
     s8 distanceMode; /* 0x54 */
     u8 reserved55[0x74 - 0x55];
@@ -99,12 +84,7 @@ struct ViewChannelUpdateVoicePlayback {
     s32 flags;
     s32 trackId;
     s32 done;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr context;
-#else
-#line 82
-    struct AudioVoiceContextView *context;
-#endif
+    void *context;
 #line 83
     s32 reservedB4;
     char padB8[4];
@@ -114,22 +94,12 @@ struct ViewChannelUpdateVoicePlayback {
     f32 volumeScale; /* 0xC8 */
 };
 struct VoiceStopKeyTable {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 91
-    struct AudioSelectedHandleView *header;
-#endif
+    void *header;
 #line 92
     AudioVoiceStopKeySlotView slots[17];
 };
 struct VoiceSecondaryKeyTable {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 95
-    AudioSelectedHandleView *header;
-#endif
+    void *header;
 #line 96
     AudioVoiceSecondarySlotView slots[17];
 };
@@ -146,12 +116,7 @@ struct Emitter {
     char pad60[0x48];
     s32 id;
     char padAC[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr scene;
-#else
-#line 111
     void *scene;
-#endif
 #line 112
     char padB4[0xC];
     s32 reset;
@@ -167,19 +132,14 @@ struct ViewChannelUpdateVoicePitch {
     s32 slot;
     char pad4[0xC];
     VoicePitchMotion motion;
-    char pad38[0x60 - 0x38];
+    char pad38[0x60 - 0x38 + sizeof(void *) - 4];
     VoicePitchAngles angles;
     f32 pitch;
     f32 pitchStep;
     char pad74[0xA4 - 0x74];
     s32 flags;
     char padA8[0xB0 - 0xA8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr context;
-#else
-#line 133
-    struct VoicePitchChannelContext *context;
-#endif
+    void *context;
 #line 134
     char padB4[4];
     f32 scale;
@@ -188,7 +148,7 @@ struct VoiceChannelUpdateVoicePan {
     s32 index;
     char pad4[0xC];
     VoiceVolumeParameters params;
-    char position[68];
+    char position[68 + sizeof(void *) - 4];
     s32 sweeping;
     char pad8C[4];
     u16 target;
@@ -200,21 +160,12 @@ struct VoiceChannelUpdateVoicePan {
     char padA0[4];
     s32 flags;
     char padA8[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 153
-    struct AudioOwnerView *owner;
-#endif
+    void *owner;
 #line 154
     char padB4[0xC];
     s32 fixed;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_AUDIO_VOICE_AND_SPATIAL_SOURCE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_AUDIO_VOICE_AND_SPATIAL_SOURCE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

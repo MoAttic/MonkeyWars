@@ -45,12 +45,7 @@ void Particle_RecycleReleasedEffects(void *recycleSystem) {
         if (next != 0) {
             do {
                 effect = next;
-#if __SIZEOF_POINTER__ > 4
-                next = GUEST_GET(next->next, ParticleEffect *);
-#else
-#line 48
-                next = next->next;
-#endif
+                next = ((ParticleEffect *)(next->next));
 #line 49
                 flags = effect->flags;
                 if (flags & 0x100) {
@@ -62,39 +57,19 @@ void Particle_RecycleReleasedEffects(void *recycleSystem) {
                     }
                     lightHandle = effect->lightHandle;
                     if (lightHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(lightHandle, struct RangeNode *));
-#else
-#line 59
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(lightHandle, void *));
-#endif
+                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(lightHandle)));
 #line 60
                         effect->lightHandle = 0;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    referenceCount = GUEST_GET(effect->refCount, s32 *);
-#else
-#line 62
-                    referenceCount = effect->refCount;
-#endif
+                    referenceCount = ((s32 *)(effect->refCount));
 #line 63
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
                     }
                     effect->flags = effect->flags & clear_mask;
-#if __SIZEOF_POINTER__ > 4
-                    List_RemoveIntrusive(GUEST_GET(effect->list, void *), effect);
-#else
-#line 67
-                    List_RemoveIntrusive(effect->list, effect);
-#endif
+                    List_RemoveIntrusive(((void *)(effect->list)), effect);
 #line 68
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(effect->list, 0);
-#else
-#line 68
-                    effect->list = 0;
-#endif
+                    ((effect->list) = (void *)(0));
 #line 69
                     List_PrependIntrusive((char *)recycleSystem + remove_offset, effect);
                     if (effect->flags & active_mask) {

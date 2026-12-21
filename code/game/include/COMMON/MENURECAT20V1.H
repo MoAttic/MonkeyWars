@@ -73,11 +73,7 @@ typedef u8 SavedPlayerName[24];
 extern u8 g_multiplayerSavedPlayerNames[];
 
 extern void Control_SaveControllerSetup(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENURECAT20V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENURECAT20V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

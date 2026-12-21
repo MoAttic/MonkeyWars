@@ -1,3 +1,4 @@
+extern char g_sceneCollisionStorage[];
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/OBJRECAT18V6.H"
@@ -53,19 +54,9 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, ToggleMenuPlayerInputView *inpu
     } else if (!(input->held & 0x20) && menu->state != 3) {
         menu->state = 3;
         if (menu->items[menu->selected].active != 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(menu->items[menu->selected].select)!= 0) {
-#else
-#line 56
-            if (menu->items[menu->selected].select != 0) {
-#endif
+            if (((uintptr_t)(menu->items[menu->selected].select))!= 0) {
 #line 57
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_CB(menu->items[menu->selected].select, s32 (*)(void *input, struct MenuItem *item))(input, &menu->items[menu->selected]) == 1) {
-#else
-#line 57
-                if (menu->items[menu->selected].select(input, &menu->items[menu->selected]) == 1) {
-#endif
+                if (((s32 (*)(void *input, struct MenuItem *item))(menu->items[menu->selected].select))(input, &menu->items[menu->selected]) == 1) {
 #line 58
                     toggle(menu, &menu->items[menu->selected]);
                 }
@@ -83,19 +74,9 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, ToggleMenuPlayerInputView *inpu
                 menu->items[i].bounce++;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        if (menu->items[i].active != 0 && menu->items[i].on != 0 && GUEST_GET_WORD(menu->items[i].update)!= 0 &&
-#else
-#line 74
-        if (menu->items[i].active != 0 && menu->items[i].on != 0 && menu->items[i].update != 0 &&
-#endif
+        if (menu->items[i].active != 0 && menu->items[i].on != 0 && ((uintptr_t)(menu->items[i].update))!= 0 &&
 #line 75
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET_CB(menu->items[i].update, s32 (*)(void *input, struct MenuItem *item))(input, &menu->items[i]) == 0) {
-#else
-#line 75
-            menu->items[i].update(input, &menu->items[i]) == 0) {
-#endif
+            ((s32 (*)(void *input, struct MenuItem *item))(menu->items[i].update))(input, &menu->items[i]) == 0) {
 #line 76
             toggle(menu, &menu->items[menu->selected]);
         }
@@ -132,72 +113,6 @@ static inline void clear_entry(CItem *e) {
     e->generation = 0;
     e->transitionStep = 0;
     e->transitionFrame = 0;
-}
-
-/* Soft-resets the game: checks the "systembootdone" marker (copied from s_systembootdoneText and zero-padded with the memset XPlus_FillMemory) through CompareByteStrings (recording the result in g_systemBootMarkerComparison and re-arming it through CopyString_Itemmenu), and on a cold boot copies the resident code and data back from the cartridge word by word after each PI idle wait, then clears the BSS from g_graphicsTaskYieldBuffer to g_runtimeHeapStart, in both passes skipping the marker, its flag and, when not cold booting, the preserved save, settings and pad regions; finally reinitialises through osInitialize and StartSessionThreads. */
-
-extern char g_sceneCollisionStorage;
-
-extern u32 g_graphicsTaskYieldBuffer[]; /* the first word of the BSS the soft reset clears */
-
-extern unsigned char g_runtimeHeapStart[];
-#define g_runtimeHeapStart STORAGE_VIEW(g_runtimeHeapStart, s32)
-
-extern void CopyString(char *marker, char *name);
-
-static inline s32 is_restorable(u32 address) {
-#if __SIZEOF_POINTER__ > 4
-    if (address >= GUEST_WORD(u32, &g_systemBootMarker) && address < GUEST_WORD(u32, &g_systemBootMarker) + 16) {
-        return 0;
-    }
-    if (address == GUEST_WORD(u32, &g_systemBootMarkerComparison)) {
-#else
-#line 124
-    if (address >= (u32)&g_systemBootMarker && address < (u32)&g_systemBootMarker + 16) {
-        return 0;
-    }
-    if (address == (u32)&g_systemBootMarkerComparison) {
-#endif
-#line 128
-        return 0;
-    }
-    if (g_systemBootMarkerComparison != 0) {
-        return 1;
-    }
-#if __SIZEOF_POINTER__ > 4
-    if (address >= GUEST_WORD(u32, &g_controllerActorSnapshot) && address < GUEST_WORD(u32, &g_controllerActorSnapshot) + 1072) {
-        return 0;
-    }
-    if (address >= GUEST_WORD(u32, &g_gameSettings) && address < GUEST_WORD(u32, &g_gameSettings) + 1412) {
-        return 0;
-    }
-    if (address >= GUEST_WORD(u32, &g_worldSnapshotNoteData) && address < GUEST_WORD(u32, &g_worldSnapshotNoteData) + 22528) {
-        return 0;
-    }
-    if (address >= GUEST_WORD(u32, &g_sceneCollisionStorage) && address < GUEST_WORD(u32, &g_sceneCollisionStorage) + 0x5000) {
-        return 0;
-    }
-    if (address >= GUEST_WORD(u32, &g_gameSettings) + 1496 && address <= GUEST_WORD(u32, &g_gameSettings) + 1672) {
-#else
-#line 133
-    if (address >= (u32)&g_controllerActorSnapshot && address < (u32)&g_controllerActorSnapshot + 1072) {
-        return 0;
-    }
-    if (address >= (u32)&g_gameSettings && address < (u32)&g_gameSettings + 1412) {
-        return 0;
-    }
-    if (address >= (u32)&g_worldSnapshotNoteData && address < (u32)&g_worldSnapshotNoteData + 22528) {
-        return 0;
-    }
-    if (address >= (u32)&g_sceneCollisionStorage && address < (u32)&g_sceneCollisionStorage + 0x5000) {
-        return 0;
-    }
-    if (address >= (u32)&g_gameSettings + 1496 && address <= (u32)&g_gameSettings + 1672) {
-#endif
-#line 146
-        return 0;
-    }
-    return 1;
 }
 
 /* Draw active toggle-menu items in activation order, then draw the open menu
@@ -253,12 +168,7 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, ToggleMenuPlayerInputView *player) 
     origin = 0.75f;
     unit = 0.5f;
 
-#if __SIZEOF_POINTER__ > 4
-    view = GUEST_GET(player->view, struct View *)->viewport;
-#else
-#line 204
-    view = player->view->viewport;
-#endif
+    view = ((struct View *)(player->view))->viewport;
 #line 205
     sx = view[0] * 0.0015625f;
     sy = view[1] * 0.0020833334f;
@@ -450,56 +360,11 @@ void ItemMenu_ToggleEntry(void *entry, void *menu) {
     (((struct ItemMenuToggleStateView *) ((s8 *) entry))->transitionStep) = -5;
 }
 
+/* Resident storage is initialized by the C runtime before this entry. */
 s32 ItemMenu_RestoreBootMemory(void) {
-    u32 *src;
-    u32 *dst;
-    s32 count;
-    u32 status;
-    u32 *piStatus;
-    char name[16];
-    *(MarkerItemMenuRestoreBootMemory *)name = s_systembootdoneText;
-    XPlus_FillMemory(&name[15], 0, 1);
-    if (((s32 (*)(char *, char *))CompareByteStrings)(&g_systemBootMarker, name) == 0) {
-        g_systemBootMarkerComparison = 0;
-    } else {
-        g_systemBootMarkerComparison = 1;
-        CopyString(&g_systemBootMarker, name);
-    }
-    if (g_systemBootMarkerComparison == 0) {
-        src = (u32 *)0xB0001000;
-        dst = (u32 *)0x80000400;
-        piStatus = (u32 *)0xA4600010;
-        count = 262143;
-        do {
-            status = *piStatus & 3;
-            while (status != 0) {
-            }
-#if __SIZEOF_POINTER__ > 4
-            if (is_restorable(GUEST_WORD(u32, dst) | 0x80000000)) {
-#else
-#line 417
-            if (is_restorable((u32)dst | 0x80000000)) {
-#endif
-#line 418
-                *dst = *src;
-            }
-            dst++;
-            src++;
-        } while (count-- != 0);
-    }
-#if __SIZEOF_POINTER__ > 4
-    for (dst = g_graphicsTaskYieldBuffer; GUEST_WORD(u32, dst) < GUEST_WORD(u32, &g_runtimeHeapStart); dst++) {
-        if (is_restorable(GUEST_WORD(u32, dst) | 0x80000000)) {
-#else
-#line 424
-    for (dst = g_graphicsTaskYieldBuffer; (u32)dst < (u32)&g_runtimeHeapStart; dst++) {
-        if (is_restorable((u32)dst | 0x80000000)) {
-#endif
-#line 426
-            *dst = 0;
-        }
-    }
-    osInitialize();
+    g_systemBootMarkerComparison = !g_systemBootMarker;
+    g_systemBootMarker = 1;
+    Boot_SystemInitialize();
     StartSessionThreads();
     return 0;
 }
@@ -509,48 +374,26 @@ void ItemMenu_RestoreBootMemoryNoOp(void) {
 
 s32 ItemMenu_IsRestorableAddress(u32 address) {
     address |= 0x80000000;
-#if __SIZEOF_POINTER__ > 4
-    if (((address) >= GUEST_WORD(u32, &(g_systemBootMarker)) && (address) < GUEST_WORD(u32, &(g_systemBootMarker)) + (16)) || address == GUEST_WORD(u32, &g_systemBootMarkerComparison)) {
-#else
-#line 439
-    if (((address) >= (u32)&(g_systemBootMarker) && (address) < (u32)&(g_systemBootMarker) + (16)) || address == (u32)&g_systemBootMarkerComparison) {
-#endif
+    if (((address) >= ((uintptr_t)(&(g_systemBootMarker))) && (address) < ((uintptr_t)(&(g_systemBootMarker))) + (16)) || address == ((uintptr_t)(&g_systemBootMarkerComparison))) {
 #line 440
         return 0;
     }
     if (g_systemBootMarkerComparison != 0) {
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (((address) >= GUEST_WORD(u32, &(g_controllerActorSnapshot)) && (address) < GUEST_WORD(u32, &(g_controllerActorSnapshot)) + (1072))) {
+    if (((address) >= ((uintptr_t)(&(g_controllerActorSnapshot))) && (address) < ((uintptr_t)(&(g_controllerActorSnapshot))) + (1072))) {
         return 0;
     }
-    if (((address) >= GUEST_WORD(u32, &(g_gameSettings)) && (address) < GUEST_WORD(u32, &(g_gameSettings)) + (1412))) {
+    if (((address) >= ((uintptr_t)(&(g_gameSettings))) && (address) < ((uintptr_t)(&(g_gameSettings))) + (1412))) {
         return 0;
     }
-    if (((address) >= GUEST_WORD(u32, &(g_worldSnapshotNoteData)) && (address) < GUEST_WORD(u32, &(g_worldSnapshotNoteData)) + (22528))) {
+    if (((address) >= ((uintptr_t)(&(g_worldSnapshotNoteData))) && (address) < ((uintptr_t)(&(g_worldSnapshotNoteData))) + (22528))) {
         return 0;
     }
-    if (((address) >= GUEST_WORD(u32, &(g_sceneCollisionStorage)) && (address) < GUEST_WORD(u32, &(g_sceneCollisionStorage)) + (0x5000))) {
+    if (((address) >= ((uintptr_t)(&(g_sceneCollisionStorage))) && (address) < ((uintptr_t)(&(g_sceneCollisionStorage))) + (0x5000))) {
         return 0;
     }
-    if (address >= GUEST_WORD(u32, &g_gameSettings.counters) && address <= GUEST_WORD(u32, &g_gameSettings.counters) + 176) {
-#else
-#line 445
-    if (((address) >= (u32)&(g_controllerActorSnapshot) && (address) < (u32)&(g_controllerActorSnapshot) + (1072))) {
-        return 0;
-    }
-    if (((address) >= (u32)&(g_gameSettings) && (address) < (u32)&(g_gameSettings) + (1412))) {
-        return 0;
-    }
-    if (((address) >= (u32)&(g_worldSnapshotNoteData) && (address) < (u32)&(g_worldSnapshotNoteData) + (22528))) {
-        return 0;
-    }
-    if (((address) >= (u32)&(g_sceneCollisionStorage) && (address) < (u32)&(g_sceneCollisionStorage) + (0x5000))) {
-        return 0;
-    }
-    if (address >= (u32)&g_gameSettings.counters && address <= (u32)&g_gameSettings.counters + 176) {
-#endif
+    if (address >= ((uintptr_t)(&g_gameSettings.counters)) && address <= ((uintptr_t)(&g_gameSettings.counters)) + 176) {
 #line 458
         return 0;
     }

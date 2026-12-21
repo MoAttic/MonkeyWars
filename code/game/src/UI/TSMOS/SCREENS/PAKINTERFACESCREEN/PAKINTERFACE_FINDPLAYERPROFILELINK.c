@@ -14,12 +14,7 @@ int PAKInterface_FindPlayerProfileLink(int id, int value) {
 
     result = -1;
     for (i = 0; i < 4 && result == -1; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].player == id && GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].entry == value) {
-#else
-#line 17
-        if (g_pakProfileScreenState->links[i].player == id && g_pakProfileScreenState->links[i].entry == value) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->links[i].player == id && ((struct PakMenuController *)(g_pakProfileScreenState))->links[i].entry == value) {
             result = i;
         }
     }

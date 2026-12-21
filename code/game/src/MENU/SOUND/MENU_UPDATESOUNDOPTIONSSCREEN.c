@@ -3,13 +3,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SCREEN.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_soundOptionsScreen;
-#else
-#line 5
-extern GUEST_PTR_FIELD(void *) g_soundOptionsScreen;
-#define g_soundOptionsScreen STORAGE_VIEW(g_soundOptionsScreen, struct SoundOptionsScreen *)
-#endif
+extern void *g_soundOptionsScreen;
 #include "COMMON/INTEGERSTATE530.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
@@ -49,18 +43,8 @@ extern void SmXlate_SwitchScreen(s32);
 
 
 s32 Menu_FreeSoundOptionsScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *));
-#else
-#line 42
-    Cache_FreeMemory(g_soundOptionsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_soundOptionsScreen, 0);
-#else
-#line 43
-    g_soundOptionsScreen = 0;
-#endif
+    Cache_FreeMemory(((struct SoundOptionsScreen *)(g_soundOptionsScreen)));
+    ((g_soundOptionsScreen) = (0));
     return 0;
 }
 
@@ -75,29 +59,14 @@ s32 Menu_UpdateSoundOptionsScreen(void) {
     s32 value;
     s32 track;
 
-#if __SIZEOF_POINTER__ > 4
-    switch (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *)->menu, void *))) {
-#else
-#line 58
-    switch (SmpSlider_GetTransitionMode(g_soundOptionsScreen->menu)) {
-#endif
+    switch (SmpSlider_GetTransitionMode(((void *)(((struct SoundOptionsScreen *)(g_soundOptionsScreen))->menu)))) {
 #line 59
     case 3:
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *)->target != -1) {
-#else
-#line 63
-        if (g_soundOptionsScreen->target != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmXlate_SwitchScreen(GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *)->target);
-#else
-#line 64
-            SmXlate_SwitchScreen(g_soundOptionsScreen->target);
-#endif
+        if (((struct SoundOptionsScreen *)(g_soundOptionsScreen))->target != -1) {
+            SmXlate_SwitchScreen(((struct SoundOptionsScreen *)(g_soundOptionsScreen))->target);
             return 0;
         }
         if (Menu_GetPreviousScreenOwner(0) == GAME_PAGE_TAB_OPTIONS ||
@@ -107,24 +76,14 @@ s32 Menu_UpdateSoundOptionsScreen(void) {
         Menu_ReturnToPreviousScreen();
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    value = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *)->effects, void *));
-#else
-#line 70
-    value = SmpSlider_GetSliderItem(g_soundOptionsScreen->effects);
-#endif
+    value = SmpSlider_GetSliderItem(((void *)(((struct SoundOptionsScreen *)(g_soundOptionsScreen))->effects)));
 #line 71
     options = &g_gameSettings.volume[1];
     if (value != options[0]) {
         options[0] = value;
         SoundElement_PlayFlatSound(1120);
     }
-#if __SIZEOF_POINTER__ > 4
-    value = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *)->music, void *));
-#else
-#line 76
-    value = SmpSlider_GetSliderItem(g_soundOptionsScreen->music);
-#endif
+    value = SmpSlider_GetSliderItem(((void *)(((struct SoundOptionsScreen *)(g_soundOptionsScreen))->music)));
 #line 77
     if (value != options[-1]) {
         options[-1] = value;
@@ -150,19 +109,9 @@ s32 Menu_ConfirmSoundOptionsScreen(void) {
 #elif defined(VERSION_EU_X)
     if (Menu_GetFocusedElementId() == 119) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *);
-#else
-#line 101
-        state = g_soundOptionsScreen;
-#endif
+        state = ((struct SoundOptionsScreen *)(g_soundOptionsScreen));
         state->target = -1;
-#if __SIZEOF_POINTER__ > 4
-        SmpSlider_SetTransitionMode(GUEST_PTR(((s32)GUEST_GET_WORD(state->menu)), struct SliderTransitionView *), 2);
-#else
-#line 103
-        SmpSlider_SetTransitionMode(GUEST_PTR(state->menu, void *), 2);
-#endif
+        SmpSlider_SetTransitionMode(((struct SliderTransitionView *)(((uintptr_t)((uintptr_t)(state->menu))))), 2);
 #line 104
     }
     return 0;

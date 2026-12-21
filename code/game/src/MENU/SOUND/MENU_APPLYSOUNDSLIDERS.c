@@ -6,19 +6,8 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/OWNERRECAT8V1.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_soundOptionsScreen;
-#else
-#line 8
-extern GUEST_PTR_FIELD(void *) g_soundOptionsScreen;
-#define g_soundOptionsScreen STORAGE_VIEW(g_soundOptionsScreen, struct SoundOptionsScreen *)
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_soundOptionSliders;
-#else
-#line 9
-extern void **g_soundOptionSliders;
-#endif
+extern void *g_soundOptionsScreen;
+extern void *g_soundOptionSliders;
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/MENU_DISPATCHSOUNDOPTIONSEVENT.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
@@ -73,19 +62,9 @@ s32 Menu_CancelSoundOptionsScreen(void) {
     struct SoundOptionsScreen *state;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(g_soundOptionsScreen, struct SoundOptionsScreen *);
-#else
-#line 63
-    state = g_soundOptionsScreen;
-#endif
+    state = ((struct SoundOptionsScreen *)(g_soundOptionsScreen));
     state->target = -1;
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(state->menu, void *), 2);
-#else
-#line 65
-    SmpSlider_SetTransitionMode(state->menu, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(state->menu)), 2);
 #line 66
     return 0;
 }
@@ -95,34 +74,19 @@ s32 Menu_DispatchSoundOptionsEvent(void *eventTarget, s32 event, s32 itemId, s32
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_soundOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 74
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 75
         do {
             if (row->event == event) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, event, itemId, value, context);
-#else
-#line 80
-                    return row->handler(eventTarget, event, itemId, value, context);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, event, itemId, value, context);
 #line 81
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 84
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 85
     }
     return 0;
@@ -131,12 +95,7 @@ s32 Menu_DispatchSoundOptionsEvent(void *eventTarget, s32 event, s32 itemId, s32
 s32 Menu_CreateSoundSliders(void) {
     u8 *options;
     void *slider;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_soundOptionSliders, Cache_AllocateMemory(8));
-#else
-#line 93
-    g_soundOptionSliders = Cache_AllocateMemory(8);
-#endif
+    ((g_soundOptionSliders) = (Cache_AllocateMemory(8)));
 #if defined(VERSION_DE)
     slider = SmpSlider_CreateSliderWidget(465, 465 + 1, 0xFF);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
@@ -145,12 +104,7 @@ s32 Menu_CreateSoundSliders(void) {
     slider = SmpSlider_CreateSliderWidget(472, 472 + 1, 0xFF);
 #endif
     options = g_gameSettings.volume;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_soundOptionSliders, N64cGuestPtr *)[0], slider);
-#else
-#line 102
-    g_soundOptionSliders[0] = slider;
-#endif
+    ((((void **)(g_soundOptionSliders))[0]) = (slider));
     SmpSlider_SetSliderItem(slider, options[0]);
 #if defined(VERSION_DE)
     slider = SmpSlider_CreateSliderWidget(465 + 2, 465 + 3, 0xFF);
@@ -159,12 +113,7 @@ s32 Menu_CreateSoundSliders(void) {
 #elif defined(VERSION_EU_X)
     slider = SmpSlider_CreateSliderWidget(472 + 2, 472 + 3, 0xFF);
 #endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_soundOptionSliders, N64cGuestPtr *)[1], slider);
-#else
-#line 111
-    g_soundOptionSliders[1] = slider;
-#endif
+    ((((void **)(g_soundOptionSliders))[1]) = (slider));
     SmpSlider_SetSliderItem(slider, options[1]);
 #if defined(VERSION_DE)
     SmpButton_WrapButtonWidget(463);
@@ -183,14 +132,8 @@ s32 Menu_CreateSoundSliders(void) {
 
 s32 Menu_FreeSoundSliders(void) {
     UI_Options_DetachSoundPercentLabels();
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_soundOptionSliders, void *));
-    GUEST_SET_WORD(g_soundOptionSliders, 0u);
-#else
-#line 124
-    Cache_FreeMemory(g_soundOptionSliders);
-    g_soundOptionSliders = 0;
-#endif
+    Cache_FreeMemory(((void *)(g_soundOptionSliders)));
+    ((g_soundOptionSliders) = (void *)(0u));
     return 0;
 }
 
@@ -200,25 +143,18 @@ s32 Menu_SoundSliderReturnZero(void) {
     return 0;
 }
 
-extern unsigned char g_soundEffectsVolumeOption[]; /* MIXED Menu_ApplySoundSliders */
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_soundEffectsVolumeOption ((unsigned char *)(SettingsStorage() + 0x19))
+ /* MIXED Menu_ApplySoundSliders */
 int Menu_ApplySoundSliders(void) {
  int value;
  unsigned char *options;
  int sound;
-#if __SIZEOF_POINTER__ > 4
- value=SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_soundOptionSliders, N64cGuestPtr *)[1], void *));
-#else
-#line 140
- value=SmpSlider_GetSliderItem(g_soundOptionSliders[1]);
-#endif
+ value=SmpSlider_GetSliderItem(((void *)(((void **)(g_soundOptionSliders))[1])));
  options=g_soundEffectsVolumeOption;
  if(value!=options[0]){options[0]=value;SoundElement_PlayFlatSound(1120);}
-#if __SIZEOF_POINTER__ > 4
- value=SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_soundOptionSliders, N64cGuestPtr *)[0], void *));
-#else
-#line 143
- value=SmpSlider_GetSliderItem(g_soundOptionSliders[0]);
-#endif
+ value=SmpSlider_GetSliderItem(((void *)(((void **)(g_soundOptionSliders))[0])));
  {
   const int vals[2] = {options[-1], options[0]};
   UI_Options_UpdateSoundPercentLabels(vals, 2);

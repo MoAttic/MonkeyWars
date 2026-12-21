@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ANIMATION_H
 #define COMMON_ANIMATION_H
@@ -8,20 +8,13 @@
 #include "COMMON/ITEMRECAT20V1.H"
 struct FlickerUpdateState;
 struct FlickerUpdateState {
-    char pad0[0x4];
-    u8 reservedByte;
-    char pad4[0x3F];
+    char header[__builtin_offsetof(struct Element, defaultFocus)];
     s32 flickering;
     s32 entryCount;
     s32 entryValues[5];
     s32 entryHoldCounts[5];
     s32 entryIndex;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 17
-    struct ResourceSmpFlickerCreateFlickerWidget *target;
-#endif
+    void *target;
 #line 18
     s32 timer;
     s32 restoreValue;
@@ -30,7 +23,7 @@ struct FlickerUpdateState {
 
 struct MenuFadeWidget;
 struct MenuFadeWidget {
-    char pad0[0xC];
+    void *parent, *sibling, *child;
     s16 kindA;
     s16 kindB;
     char pad10[0x12 - 0x10];
@@ -40,20 +33,10 @@ struct MenuFadeWidget {
     f32 progressY;
     char pad28[0x2C - 0x28];
     u32 colours[4];
-    char pad3C[0x44 - 0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr frame;
-#else
-#line 36
-    struct MenuFadeWidget *frame;
-#endif
+    char pad3C[__builtin_offsetof(struct Element, defaultFocus) - __builtin_offsetof(struct Element, links) - 16];
+    void *frame;
 #line 37
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 37
-    struct MenuFadeWidget *item;
-#endif
+    void *item;
 #line 38
     f32 scaleX;
     f32 scaleY;
@@ -72,17 +55,12 @@ typedef struct Animation Animation;
 struct FlickerStartView;
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct FlickerStartView {
-    char pad0[0x44];
+    char pad0[__builtin_offsetof(struct FlickerUpdateState, flickering)];
     s32 busy;
     char pad48[0x4C - 0x48];
     s32 entries[(0x74 - 0x4C) / 4];
     s32 index;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 60
-    struct ResourceSmpFlickerCreateFlickerWidget *target;
-#endif
+    void *target;
 #line 61
 };
 
@@ -96,19 +74,14 @@ extern float g_fadeWidgetInitialProgress;
 
 struct Animation;
 struct Animation {
-    char pad0[0xC];
+    void *parent, *sibling, *child;
     s16 kindA;
     s16 kindB;
     char pad10[2];
     s16 flags;
-    char pad14[0x30];
-    s32 widget;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr frames;
-#else
-#line 80
-    s32 *frames;
-#endif
+    char pad14[__builtin_offsetof(struct Element, defaultFocus) - __builtin_offsetof(struct Element, rect)];
+    void *widget;
+    void *frames;
 #line 81
     char pad4C[4];
     s32 count;
@@ -120,9 +93,9 @@ struct Animation {
 
 struct FlickerActivityView;
 struct FlickerActivityView {
-    char pad0[0x44];
+    char pad0[__builtin_offsetof(struct FlickerUpdateState, flickering)];
     s32 busy;
-    char pad48[0x84 - 0x48];
+    char pad48[__builtin_offsetof(struct FlickerUpdateState, armed) - __builtin_offsetof(struct FlickerUpdateState, entryCount)];
     s32 pending;
 };
 
@@ -144,13 +117,8 @@ struct FrameSequence;
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct FlickerRestoreView;
 struct FlickerRestoreView {
-    char pad[0x78];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 116
-    struct ResourceSmpFlickerCreateFlickerWidget *target;
-#endif
+    char pad[__builtin_offsetof(struct FlickerUpdateState, target)];
+    void *target;
 #line 117
     char pad7C[0x80 - 0x7C];
     s32 restoreValue; /* 0x80: the owner word; its low byte is restored */
@@ -174,18 +142,13 @@ struct FrameSequence;
 struct MenuResourceWidget;
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct MenuResourceWidget {
-    char pad0[0xC];
+    void *parent, *sibling, *child;
     short a;
     short b;
     short pad1;
     short c;
-    char pad2[0x64];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 145
-    struct ResourceSmpFlickerCreateFlickerWidget *resource;
-#endif
+    char pad2[__builtin_offsetof(struct FlickerUpdateState, target) - __builtin_offsetof(struct Element, rect)];
+    void *resource;
 #line 146
     int pad3;
     struct
@@ -199,11 +162,7 @@ struct MenuResourceWidget {
 extern f32 g_fadeProgressRetreatStep;
 extern f32 g_fadeProgressHorizontalMaximum;
 extern f32 g_fadeProgressHorizontalAdvanceStep;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ANIMATION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ANIMATION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

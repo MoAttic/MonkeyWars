@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 extern int Geometry_SetModePreset(int);
 #include "COMMON/SCREEN_SUBSTITUTION.H"
@@ -67,7 +69,7 @@ extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned 
 
 /* 80233920.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 
 
@@ -78,7 +80,7 @@ void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVec
     AxisWave *wave;
 
     Graphu64_SubtractVectors(&position, &position, &shake->m_vPos);
-    distance = Gu_Sqrtf((position.x * position.x) +
+    distance = R_Sqrtf((position.x * position.x) +
                              (position.y * position.y) +
                              (position.z * position.z));
     if (distance < shake->m_Radius) {
@@ -87,7 +89,7 @@ void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVec
         wave = &shake->x;
         if (wave->mode == 0) goto x_sine;
         if (wave->mode != 1) goto x_zero;
-        value = Gu_Sinf(wave->m_Angle * g_cameraShakeXAngleScale) * wave->m_Amp;
+        value = R_Sinf(wave->m_Angle * g_cameraShakeXAngleScale) * wave->m_Amp;
         goto x_done;
 x_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -100,7 +102,7 @@ x_done:
         wave = &shake->y;
         if (wave->mode == 0) goto y_sine;
         if (wave->mode != 1) goto y_zero;
-        value = Gu_Sinf(wave->m_Angle * g_cameraShakeYAngleScale) * wave->m_Amp;
+        value = R_Sinf(wave->m_Angle * g_cameraShakeYAngleScale) * wave->m_Amp;
         goto y_done;
 y_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -113,7 +115,7 @@ y_done:
         wave = &shake->z;
         if (wave->mode == 0) goto z_sine;
         if (wave->mode != 1) goto z_zero;
-        value = Gu_Sinf(wave->m_Angle * g_cameraShakeZAngleScale) * wave->m_Amp;
+        value = R_Sinf(wave->m_Angle * g_cameraShakeZAngleScale) * wave->m_Amp;
         goto z_done;
 z_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -188,19 +190,9 @@ extern void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view);
 static inline SharedPlayer *find_owner(View *entity) {
     SharedPlayer *player;
 
-#if __SIZEOF_POINTER__ > 4
-    for (player = GUEST_GET(g_transientPlayerList.actorList, SharedPlayer *); player != 0; player = GUEST_GET(player->views16E0.view16E0_1.next, SharedPlayer *)) {
-#else
-#line 181
-    for (player = g_transientPlayerList.actorList; player != 0; player = player->views16E0.view16E0_1.next) {
-#endif
+    for (player = ((SharedPlayer *)g_gameSession.menu->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 182
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(player->views5DC.view5DC_4.entity, View *)== entity) {
-#else
-#line 182
-        if (player->views5DC.view5DC_4.entity == entity) {
-#endif
+        if (((View *)(((Shared_ActorView *)player)->message))== entity) {
 #line 183
             return player;
         }
@@ -212,11 +204,7 @@ static int camera_owner_port(const void *owner) {
     const struct ControllerProfile *controller;
     int port;
     if (!owner) return 0;
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(((const SharedPlayer *)owner)->views5E8.view698_36.controller, const struct ControllerProfile *);
-#else
-    controller = ((const SharedPlayer *)owner)->views5E8.view698_36.controller;
-#endif
+    controller = ((const struct ControllerProfile *)(((const Shared_ActorView *)owner)->controller));
     port = Port_LocalControllerPort(controller);
     return port >= 0 && port < 4 ? port : 0;
 }
@@ -230,11 +218,11 @@ void Camera_DrawViewportOverlays(View *entity) {
     if (owner == 0) {
         return;
     }
-    if (owner->views1C.view38_3.flags & 0x1000) {
-        color[0] = entity->color[0];
-        color[1] = entity->color[1];
-        color[2] = entity->color[2];
-        color[3] = entity->color[3];
+    if (((LevelActor *)owner)->motionState & 0x1000) {
+        color[0] = ((GameplayCamera *)entity)->color[0];
+        color[1] = ((GameplayCamera *)entity)->color[1];
+        color[2] = ((GameplayCamera *)entity)->color[2];
+        color[3] = ((GameplayCamera *)entity)->color[3];
         if (g_playerSequenceCompletionPending != 0) {
             for (i = 0; i < 4; i++) {
                 color[i] = g_playerSequenceSavedViewBytes[i];
@@ -245,11 +233,11 @@ void Camera_DrawViewportOverlays(View *entity) {
             color[1] >>= 3;
             color[2] >>= 3;
         }
-        DrawColorRectangle(&g_gameSession, color, entity->viewport[2], entity->viewport[3], entity->viewport[2] + entity->viewport[0],
-                      entity->viewport[3] + entity->viewport[1]);
+        DrawColorRectangle(&g_gameSession, color, ((GameplayCamera *)entity)->viewLeft, ((GameplayCamera *)entity)->viewTop, ((GameplayCamera *)entity)->viewLeft + ((GameplayCamera *)entity)->viewWidth,
+                      ((GameplayCamera *)entity)->viewTop + ((GameplayCamera *)entity)->viewHeight);
     }
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
-        Playerai_UpdateViewPlayerProjection(&g_playerViewRenderContext, entity);
+        Playerai_UpdateViewPlayerProjection((void *)g_gameSession.menu, entity);
     }
     Cinema_DrawSequenceOverlay((struct ScreenRectangle *)entity);
 }
@@ -305,19 +293,19 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
     channel = 0;
     ambientScale = phaseScale;
     do {
-        ambient = (ambientScale * (Gu_Sinf(
+        ambient = (ambientScale * (R_Sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 16.0f)) + 16.0f + 48.0f;
         g_playerModelLighting[0].ambientCopy[channel] = g_playerModelLighting[0].ambient[channel] = (u32)ambient;
-        diffuse = (((Gu_Sinf(
+        diffuse = (((R_Sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 64.0f) + 255.0f) - 64.0f) - 1.0f;
         g_playerModelLighting[0].diffuseCopy[channel] = g_playerModelLighting[0].diffuse[channel] = (u32)diffuse;
         channel += 1;
     } while (channel < 3);
-    direction.x = Gu_Sinf((f32) (g_gameLoopFrameCount * 6) * 0.01745329424738884f);
-    direction.y = Gu_Sinf((f32) (g_gameLoopFrameCount * 8) * 0.01745329424738884f);
-    direction.z = Math_Cosf((f32) (g_gameLoopFrameCount * 10) * 0.01745329424738884f);
+    direction.x = R_Sinf((f32) (g_gameLoopFrameCount * 6) * 0.01745329424738884f);
+    direction.y = R_Sinf((f32) (g_gameLoopFrameCount * 8) * 0.01745329424738884f);
+    direction.z = R_Cosf((f32) (g_gameLoopFrameCount * 10) * 0.01745329424738884f);
     Graphu64_NormalizeVec3(&direction);
     direction.x *= 120.0f;
     direction.y *= 120.0f;
@@ -328,15 +316,15 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
         g_playerModelLighting[0].direction[1] = R_F32ToU32(direction.y);
         g_playerModelLighting[0].direction[2] = R_F32ToU32(direction.z);
     }
-    red = (Gu_Sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
+    red = (R_Sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
     redByte = (u32)red & 0xF8;
     actor->color[0] = redByte;
     actor->secondaryColor[0] = redByte;
-    green = (Gu_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
+    green = (R_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
     greenByte = (u32)green & 0xF8;
     actor->color[1] = greenByte;
     actor->secondaryColor[1] = greenByte;
-    blue = (Gu_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
+    blue = (R_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
     blueByte = (u32)blue & 0xF8;
     actor->color[2] = blueByte;
     actor->secondaryColor[2] = blueByte;
@@ -345,7 +333,7 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
 /* 80233920_3.CPP */
 extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
-void Camera_BlendEnvironmentColors(View *self) {
+void Camera_BlendEnvironmentColors(GameplayCamera *self) {
     u8 target[4];
     ColorBlendRecord *rec;
     SharedPlayer *node;
@@ -360,24 +348,14 @@ void Camera_BlendEnvironmentColors(View *self) {
     f32 t;
     f32 k;
     s32 i;
-#if __SIZEOF_POINTER__ > 4
-    u16 *key = GUEST_GET(self->key, u16 *);
-#else
-#line 325
-    u16 *key = self->key;
-#endif
+    u16 *key = ((u16 *)(self->floorPoly));
 #line 326
 
     if (key == 0) {
-        if (&g_world == 0 || g_world.mode == 0) {
+        if (g_world.mode == 0) {
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        rec = (void *)(GetPackSection(GUEST_GET(g_world.modelSections, void *), 0) + 8);
-#else
-#line 331
-        rec = (void *)(GetPackSection(g_world.modelSections, 0) + 8);
-#endif
+        rec = (void *)(GetPackSection(((void *)(g_world.modelSections)), 0) + 8);
 #line 332
     } else {
         rec = Scene_GetModelRecordByIndexPointer(&g_world, key);
@@ -390,19 +368,9 @@ void Camera_BlendEnvironmentColors(View *self) {
     fadeA = hold;
     fadeB = hold;
     freeze = hold;
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(g_transientPlayerList.actorList, SharedPlayer *); node != 0; node = GUEST_GET(node->views16E0.view16E0_1.next, SharedPlayer *)) {
-#else
-#line 343
-    for (node = g_transientPlayerList.actorList; node != 0; node = node->views16E0.view16E0_1.next) {
-#endif
+    for (node = ((SharedPlayer *)(g_gameSession.menu->m_ActiveList.head)); node != 0; node = ((SharedPlayer *)(((Shared_ActorView *)node)->next))) {
 #line 344
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->views5DC.view5DC_0.messageCamera, View *)== self) {
-#else
-#line 344
-        if (node->views5DC.view5DC_0.messageCamera == self) {
-#endif
+        if (node->views5DC.view5DC_0.messageCamera== self) {
 #line 345
             ownerNode = node;
             goto found;
@@ -438,9 +406,9 @@ found:
         for (i = 0; i < 4; i++) {
             self->secondaryColor[i] = self->color[i];
         }
-        self->previousA = self->blendA;
-        self->previousN = self->blendN;
-        self->previousB = self->blendB;
+        self->previousFarPlane = self->farPlane;
+        self->previousFogNear = self->fogNear;
+        self->previousFieldOfView = self->verticalFieldOfView;
     }
 
     if (hold != 0 || freeze != 0 || fadeA != 0 || fadeB != 0) {
@@ -489,20 +457,20 @@ found:
                        : ((f32)self->secondaryColor[i] +
                           k * ((f32)target[i] - (f32)self->secondaryColor[i]))));
     }
-    self->blendN = (u32)(
-        (995.0f < ((f32)self->previousN + k * ((f32)endN - (f32)self->previousN))
+    self->fogNear = (u32)(
+        (995.0f < ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))
              ? 995.0f
-             : ((f32)self->previousN + k * ((f32)endN - (f32)self->previousN))) < 0.0f
+             : ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))) < 0.0f
             ? 0.0f
-            : (995.0f < ((f32)self->previousN + k * ((f32)endN - (f32)self->previousN))
+            : (995.0f < ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))
                    ? 995.0f
-                   : ((f32)self->previousN + k * ((f32)endN - (f32)self->previousN))));
+                   : ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))));
 
-    if (self->blendOffset > 0.0f) {
-        endA += self->blendOffset * 1024.0f;
+    if (self->zoomBlend > 0.0f) {
+        endA += self->zoomBlend * 1024.0f;
     }
-    self->blendA = self->previousA + k * (endA - self->previousA);
-    self->blendB = self->previousB + k * (endB - self->previousB);
+    self->farPlane = self->previousFarPlane + k * (endA - self->previousFarPlane);
+    self->verticalFieldOfView = self->previousFieldOfView + k * (endB - self->previousFieldOfView);
 }
 
 /* 800C81A4.CPP */
@@ -535,20 +503,11 @@ typedef struct TransformActor {
     Rotation rotation,combined;
     f32 matrix[16];
 } TransformActor;
-#if __SIZEOF_POINTER__ > 4
 typedef struct TransformWorld {
     s32 identifier;
     char pad4[0x11AC-4];
-    N64cGuestPtr effects;
+    void *effects;
 } TransformWorld;
-#else
-#line 474
-typedef struct TransformWorld {
-    s32 identifier;
-    char pad4[0x11AC-4];
-    CShake *effects;
-} TransformWorld;
-#endif
 
 void Camera_BuildShakenViewTransform(void *cameraTransform) {
     TransformActor *actor=cameraTransform;
@@ -582,28 +541,28 @@ void Camera_BuildShakenViewTransform(void *cameraTransform) {
             gameplayAngleScale = g_cameraGameplayAngleScale;
             rollHalfAngle = adjustedRoll * gameplayAngleScale;
             adjustedPitch += viewMotionOffsets.x;
-            rollHalfSine = Gu_Sinf(rollHalfAngle);
+            rollHalfSine = R_Sinf(rollHalfAngle);
             pitchHalfAngle = adjustedPitch * gameplayAngleScale;
             g_turretAimSine = rollHalfSine;
             q38.word[0] = 0;
             q38.word[1] = 0;
             q38.f[2] = rollHalfSine;
-            q38.f[3] = Math_Cosf(rollHalfAngle);
-            pitchHalfSine = Gu_Sinf(pitchHalfAngle);
+            q38.f[3] = R_Cosf(rollHalfAngle);
+            pitchHalfSine = R_Sinf(pitchHalfAngle);
             g_turretAimSine = pitchHalfSine;
             q18.f[0] = pitchHalfSine;
             q18.word[1] = 0;
             q18.word[2] = 0;
-            q18.f[3] = Math_Cosf(pitchHalfAngle);
+            q18.f[3] = R_Cosf(pitchHalfAngle);
             combinedQuaternion = actor->combined.f;
-            yawHalfSine = Gu_Sinf((actor->yaw + actor->extraYaw) * gameplayAngleScale);
+            yawHalfSine = R_Sinf((actor->yaw + actor->extraYaw) * gameplayAngleScale);
             q28.word[0] = 0;
             q28.f[1] = yawHalfSine;
             q28.word[2] = 0;
             cosineInput = ((actor->yaw + actor->extraYaw) * gameplayAngleScale);
             g_turretAimSine = yawHalfSine;
             baseQuaternion = actor->base.f;
-            q28.f[3] = Math_Cosf(cosineInput);
+            q28.f[3] = R_Cosf(cosineInput);
             MultiplyQuaternions(q48.f, q18.f, q28.f);
             MultiplyQuaternions(combinedQuaternion, q48.f, baseQuaternion);
             MultiplyQuaternions(actor->rotation.f, q38.f, combinedQuaternion);
@@ -620,22 +579,12 @@ void Camera_BuildShakenViewTransform(void *cameraTransform) {
             Weapon_UpdateShakeAxis(&actor->effect.y);
             Weapon_UpdateShakeAxis(&actor->effect.z);
             if (cameraTransform != &g_fallbackScreenMessageEmitter) {
-#if __SIZEOF_POINTER__ > 4
-                effect = GUEST_PTR(g_cameraShakeEffectList, CShake *); /* the fallback transform's effect list field */
-#else
-#line 550
-                effect = (CShake *)g_cameraShakeEffectList; /* the fallback transform's effect list field */
-#endif
+                effect = ((CShake *)g_gameSession.players->spareList.head); /* the fallback transform's effect list field */
 #line 551
                 if (effect != 0) {
                     do {
                         Camera_AccumulateDistanceScaledShake(effect, actor->position.value, &result);
-#if __SIZEOF_POINTER__ > 4
-                        effect = GUEST_GET(effect->next, CShake *);
-#else
-#line 554
-                        effect = effect->next;
-#endif
+                        effect = ((CShake *)(effect->next));
 #line 555
                     } while (effect != 0);
                 }
@@ -653,27 +602,27 @@ void Camera_BuildShakenViewTransform(void *cameraTransform) {
         } else {
             cosineInput = actor->roll;
             sequenceAngleScale = g_cameraSequenceAngleScale;
-            sequenceRollHalfSine = Gu_Sinf(cosineInput * sequenceAngleScale);
+            sequenceRollHalfSine = R_Sinf(cosineInput * sequenceAngleScale);
             q38.word[0] = 0;
             q38.word[1] = 0;
             q38.f[2] = sequenceRollHalfSine;
             cosineInput = (actor->roll * sequenceAngleScale);
             g_turretAimSine = sequenceRollHalfSine;
-            q38.f[3] = Math_Cosf(cosineInput);
-            sequencePitchHalfSine = Gu_Sinf(actor->pitch * sequenceAngleScale);
+            q38.f[3] = R_Cosf(cosineInput);
+            sequencePitchHalfSine = R_Sinf(actor->pitch * sequenceAngleScale);
             q18.f[0] = sequencePitchHalfSine;
             q18.word[1] = 0;
             q18.word[2] = 0;
             cosineInput = (actor->pitch * sequenceAngleScale);
             g_turretAimSine = sequencePitchHalfSine;
-            q18.f[3] = Math_Cosf(cosineInput);
-            sequenceYawHalfSine = Gu_Sinf((actor->yaw + actor->extraYaw) * sequenceAngleScale);
+            q18.f[3] = R_Cosf(cosineInput);
+            sequenceYawHalfSine = R_Sinf((actor->yaw + actor->extraYaw) * sequenceAngleScale);
             q28.word[0] = 0;
             q28.f[1] = sequenceYawHalfSine;
             q28.word[2] = 0;
             cosineInput = ((actor->yaw + actor->extraYaw) * sequenceAngleScale);
             g_turretAimSine = sequenceYawHalfSine;
-            q28.f[3] = Math_Cosf(cosineInput);
+            q28.f[3] = R_Cosf(cosineInput);
             MultiplyQuaternions(q48.f, q18.f, q28.f);
             actor->combined=q48;
             MultiplyQuaternions(actor->rotation.f, q38.f, actor->combined.f);
@@ -714,7 +663,7 @@ const float k_CameraEncodedWordsBlock7[2] = {
 
 
 
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 extern void Graphu64_TransformPoints(void *, CVector3 *, CVector3 *, s32);
 extern void Visdata_BuildFrustumPlanes(void *, CVector3 *, CVector3 *, CVector3 *, CVector3 *, CVector3 *);
 extern void Region_ComputePointBounds(void *, s32, CVector3 *);
@@ -736,11 +685,11 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
     }
     if (g_gameSettings.local == 0 && !custom_fov) {
         radius = camera->farPlane /
-                 Math_Cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+                 R_Cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
         pts[0].x = 0.0f;
         pts[0].y = 0.0f;
         pts[0].z = 0.0f;
-        pts[1].x = radius * Gu_Sinf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+        pts[1].x = radius * R_Sinf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
         pts[1].y = pts[1].x / camera->aspect;
         pts[1].z = -camera->farPlane;
         pts[2].x = -pts[1].x;
@@ -769,7 +718,7 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
         pts[4].x = -pts[1].x;
         pts[4].y = -pts[1].y;
         pts[4].z = pts[1].z;
-        radius = Gu_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
+        radius = R_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
     }
     {
         /* A window wider than 4:3 shows more world at its sides (Hor+); a narrower window shows more above and below
@@ -782,7 +731,7 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
             pts[2].x = pts[4].x = -x;
             pts[1].y = pts[2].y = y;
             pts[3].y = pts[4].y = -y;
-            radius = Gu_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
+            radius = R_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
         }
     }
     out = &camera->corners[0];
@@ -847,7 +796,7 @@ extern int R_Lens_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);
 extern int R_Lens_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy);
 extern f32 R_Lens_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope);
 extern s32 g_lightingBufferIndex;
-extern s32 Map_ReserveEntries(void *, s32);
+extern void *Map_ReserveEntries(s32);
 
 typedef struct CameraWeaponProjection {
     const GameplayCamera *camera;
@@ -872,7 +821,7 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
 
-f32 Gu_Sqrtf(f32);
+f32 R_Sqrtf(f32);
 void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
                /* extern */
@@ -898,9 +847,6 @@ typedef struct CameraFloorSurfaceView CameraFloorPolygonView;
 
 typedef struct Shared_CameraModeCallback CameraModeCallbackEntry;
 extern CameraModeCallbackEntry g_cameraModeCallbacks[];
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, CameraGlobalRenderView)
 
 
 /* unable to generate initializer: unknown type; const */
@@ -908,6 +854,9 @@ extern unsigned char g_playerWeaponClassMode[];
 /* Warning: Gap in callee-saved word stack region.
  * Saved: [0x268, 0x26c, 0x270, 0x274, 0x278, 0x27c, 0x280, 0x284, 0x288, 0x298, 0x29c, 0x2a8, 0x2ac, 0x2b0, 0x2b4], gap at: 0x28c. */
 /* Updates the actor view and projection matrices and applies camera effects. */
+#undef g_playerWeaponClassMode
+extern unsigned char g_playerWeaponClassMode[];
+#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
 void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 ground_x;
     CameraFloorPolygonView *floorPolygon;
@@ -960,44 +909,24 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     CameraFrameLights *frameLights;
     CameraOwnerView *cameraOwner;
     CameraOwnerView *actorCursor;
-    CameraRuntimeModeView *state;
 
-#if __SIZEOF_POINTER__ > 4
-    actorCursor = GUEST_GET(g_transientPlayerList.actorList, CameraOwnerView *);
-#else
-#line 825
-    actorCursor = g_transientPlayerList.actorList;
-#endif
+    actorCursor = ((CameraOwnerView *)(g_transientPlayerList.actorList));
 #line 826
     while (actorCursor != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_PTR(actorCursor->camera, GameplayCamera *) == camera) {
-#else
-        if (actorCursor->camera == camera) {
-#endif
+        if (((GameplayCamera *)(actorCursor->camera)) == camera) {
             cameraOwner = actorCursor;
             goto actor_found;
         }
-#if __SIZEOF_POINTER__ > 4
-        actorCursor = GUEST_GET(actorCursor->nextActor, CameraOwnerView *);
-#else
-#line 831
-        actorCursor = actorCursor->nextActor;
-#endif
+        actorCursor = ((CameraOwnerView *)(actorCursor->nextActor));
 #line 832
     }
     cameraOwner = 0;
 actor_found:
     camera->elapsed = (f32) (camera->elapsed + g_frameElapsedTime);
-    Camera_BlendEnvironmentColors((View *) camera);
+    Camera_BlendEnvironmentColors(camera);
     camera->dirty = 1;
     if (Cinema_IsSequenceInWindow() == 0) {
-#if __SIZEOF_POINTER__ > 4
-        modeCallback = GUEST_GET_CB(g_cameraModeCallbacks[camera->mode].fn, s32 (*)(s8 *));
-#else
-#line 839
-        modeCallback = g_cameraModeCallbacks[camera->mode].fn;
-#endif
+        modeCallback = ((s32 (*)(s8 *))(g_cameraModeCallbacks[camera->mode].fn));
 #line 840
         if (modeCallback != 0) {
             modeCallback(camera);
@@ -1026,9 +955,9 @@ actor_found:
     CopyMatrix(camera->worldToView, worldToViewMatrix);
     if ((cameraOwner != 0) && (cameraOwner->movementFlags & 0x40) && (camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
         f32 inverseBobRateBlend;
-        horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (Gu_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (Gu_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
+        horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (R_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (R_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
         camera->stretchX = horizontalStretch;
-        verticalStretch = (((camera->bobAmplitudeY * 0.5f * (Gu_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeY * 0.5f * (Gu_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f);
+        verticalStretch = (((camera->bobAmplitudeY * 0.5f * (R_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeY * 0.5f * (R_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f);
         camera->stretchY = verticalStretch;
         camera->bobPhaseX = (f32) (camera->bobPhaseX + (g_frameElapsedTime * camera->bobRateX));
         camera->bobPhaseY = (f32) (camera->bobPhaseY + (g_frameElapsedTime * camera->bobRateY));
@@ -1077,24 +1006,24 @@ actor_found:
     }
     if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_fallbackScreenMessageEmitter)) {
         aspect = camera->viewWidth / camera->viewHeight;
-    } else if (g_playerWeaponClassMode.renderMode == 2) {
+    } else if (g_gameSession.players->active.count == 2) {
         aspect = 0.6666667f;
-        if (g_playerWeaponClassMode.sequenceViewReady == 0) {
+        if (g_gameSettings.twoPlayerScreenPreference == 0) {
             aspect = 2.666666f;
         }
     } else {
         aspect = 1.333333f;
     }
     fovy = fovy * 0.017453294f;
-    fovSine = Gu_Sinf(fovy);
-    verticalSlope = fovSine / Math_Cosf(fovy);
+    fovSine = R_Sinf(fovy);
+    verticalSlope = fovSine / R_Cosf(fovy);
     baseHorizontalSlope = verticalSlope * 1.2792794f;
     verticalSlope = baseHorizontalSlope / aspect;
     neutralVerticalSlope = verticalSlope;
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
-    fovy = Graphu64_ArcCos(Gu_Sqrtf(projectionOrFloorScale / ((verticalSlope * verticalSlope) + 1.0f)));
+    fovy = Graphu64_ArcCos(R_Sqrtf(projectionOrFloorScale / ((verticalSlope * verticalSlope) + 1.0f)));
     fovy = fovy * 57.295776f;
     farPlaneDistance = camera->farPlane;
     aspect = horizontalSlope / verticalSlope;
@@ -1148,8 +1077,7 @@ actor_found:
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
     CopyMatrix(matrix, worldToViewMatrix);
-    state = &g_playerWeaponClassMode.state;
-    if (state->mode == 4) {
+    if (g_gameSession.mode == 4) {
         PitchMatrix(matrix, camera->elapsed * 0.010908309f);
         YawMatrix(matrix, camera->elapsed * 0.008726647f);
     }
@@ -1218,22 +1146,12 @@ actor_found:
     Sky_UpdateSceneEffects(&camera->sceneEffects, camera);
     Menu_UpdateDialogList(&camera->messageList);
     if (Cinema_IsSequenceInWindow() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(camera->floorPoly, GUEST_PTR(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX), void *));
-#else
-#line 1021
-        camera->floorPoly = GUEST_PTR(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX), void *);
-#endif
+        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
 #line 1022
     }
     captured_state = g_defaultCameraSurfaceType;
     camera->floorSurface = captured_state;
-#if __SIZEOF_POINTER__ > 4
-    floorPolygon = GUEST_GET(camera->floorPoly, CameraFloorPolygonView *);
-#else
-#line 1025
-    floorPolygon = camera->floorPoly;
-#endif
+    floorPolygon = ((CameraFloorPolygonView *)(camera->floorPoly));
 #line 1026
     ground_x = camera->floorSampleX;
     floorSampleY = camera->floorSampleY;
@@ -1255,7 +1173,7 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-extern GUEST_PTR_FIELD(void *) g_displayListCursor;
+extern void * g_displayListCursor;
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
@@ -1325,7 +1243,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     R_CaptureViewport(&view->viewports[frame]);
     R_CaptureScissor(ulx * 4, uly * 4, lrx * 4, lry * 4);
     Geometry_SetViewEffect(view->effect);
-    if (view != &g_playerWeaponClassMode.view) {
+    if (view != (RacerViewport *)&g_gameSession.players->rendering) {
         Textload_SetTextureEffect(view->effect);
     }
     Geometry_SelectEffectModes();
@@ -1334,7 +1252,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     if (Tsmos_IsFrontendActive() != 0) {
         flag = GetMenuScreenOwner() != 2;
     }
-    if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.renderMode == 0 || flag != 0) {
+    if (view != (RacerViewport *)&g_gameSession.players->rendering || g_gameSession.players->active.count == 0 || flag != 0) {
         Geometry_SetModePreset(20);
         ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
         if (g_gameSettings.flags & 0x4000) {
@@ -1402,10 +1320,10 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     OnWorldViewDraw();
     Scene_DrawVisibleInstances(world, view);
     if (Cinema_IsSequenceInWindow() == 0) {
-        Playerai_UpdateViewModelBounds(&g_playerViewRenderContext, view);
+        Playerai_UpdateViewModelBounds((void *)g_gameSession.menu, view);
     }
     if (IsModeThirteen() != 0) {
-        Playerai_DrawPlayersForView(&g_playerViewRenderContext, view);
+        Playerai_DrawPlayersForView((void *)g_gameSession.menu, view);
     }
     Scene_DrawOpaqueActors(world, view);
     Fx_DrawBoundedParticleQuads(&g_actorParticleScene);
@@ -1413,7 +1331,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
     }
     Scene_DrawTransparentObjects(world, view);
-    Playerai_DrawPlayerModelsForView(&g_playerViewRenderContext, view);
+    Playerai_DrawPlayerModelsForView((void *)g_gameSession.menu, view);
     Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)view)->sceneEffects, view);
     const GameplayCamera *particleCamera = (const GameplayCamera *)view;
     CameraWeaponProjection *particleWeaponProj =
@@ -1431,21 +1349,21 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
-        s32 weaponMatrix = 0;
+        void *weaponMatrix = 0;
         if (weaponProjection != 0 && weaponProjection->camera == camera) {
             /* Display list operands live in the game's RDRAM frame pool. */
-            weaponMatrix = Map_ReserveEntries(&g_actorMatrixPool, 1);
+            weaponMatrix = Map_ReserveEntries(1);
             if (weaponMatrix != 0) {
-                GraphU64_PackFixedMatrix(weaponProjection->matrix, GUEST_PTR(weaponMatrix, void *));
+                GraphU64_PackFixedMatrix(weaponProjection->matrix, ((void *)(weaponMatrix)));
                 R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
                                      (uint64_t)(uint32_t)camera->mode |
                                          ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
-                                     (uintptr_t)GUEST_PTR(weaponMatrix, void *), weaponProjection->matrix,
+                                     (uintptr_t)((void *)(weaponMatrix)), weaponProjection->matrix,
                                      R_INTERP_FLAG_NONE);
-                R_CaptureViewProjection(GUEST_PTR(weaponMatrix, void *));
+                R_CaptureViewProjection(((void *)(uintptr_t)(weaponMatrix)));
             }
         }
-        Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
+        Playerai_DrawViewPlayer(g_gameSession.menu, view);
         if (weaponMatrix != 0) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
@@ -1532,7 +1450,7 @@ void Camera_EaseViewportRectangle(GameplayCamera *camera, f32 a, f32 b, f32 c, f
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *);
 extern void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera);
 /* Update split-screen rectangles, advance transient effects, and merge visible bounds. */
-void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
+void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     f32 halfWidth;
     f32 halfHeight;
     f32 width;
@@ -1574,7 +1492,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
     top = 0.0f;
     bottom = (f32) g_hudReferenceViewportHeight;
     left = 0.0f;
-    if ((u32) state->header.views.count >= 2U) {
+    if ((u32) state->active.count >= 2U) {
         top = g_cameraViewportTopInset;
         bottom -= g_cameraViewportBottomInset;
         left = g_cameraViewportLeftInset;
@@ -1584,22 +1502,12 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
     halfWidth = width * g_cameraViewportHalfScale;
     height = bottom - top;
     halfHeight = height * g_cameraViewportHalfScale;
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_PTR(g_cameraShakeEffectList, CShake *);
-#else
-#line 1517
-    effect = GUEST_PTR(g_cameraShakeEffectList, void *);
-#endif
+    effect = ((CShake *)g_gameSession.players->spareList.head);
 #line 1518
-    view = &state->self;
+    view = &state->rendering;
     if (effect != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            nextEffect = GUEST_GET(effect->next, CShake *);
-#else
-#line 1383
-            nextEffect = effect->next;
-#endif
+            nextEffect = ((CShake *)(effect->next));
 #line 1384
             xDone = Weapon_UpdateShakeAxis(&effect->x);
             yDone = Weapon_UpdateShakeAxis(&effect->y);
@@ -1609,11 +1517,11 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                 finished = zDone > 0U;
             }
             if (finished != 0) {
-                List_RemoveIntrusive(&state->activeEffects, effect);
-                List_PrependIntrusive(&state->freeEffects, effect);
+                List_RemoveIntrusive(&state->spareList, effect);
+                List_PrependIntrusive(&state->entryList, effect);
             }
             effect = nextEffect;
-            view = &state->self;
+            view = &state->rendering;
         } while (effect != 0);
     }
     view->viewWidth = (f32) g_hudReferenceViewportWidth;
@@ -1621,13 +1529,8 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
     view->viewLeft = 0;
     view->viewTop = 0;
     if ((Cinema_IsSequenceInWindow() == 0) && (Cinema_IsSequenceActive() == 0)) {
-        mode = (u32) state->header.views.count;
-#if __SIZEOF_POINTER__ > 4
-        view = GUEST_GET(state->header.views.head, GameplayCamera *);
-#else
-#line 1405
-        view = state->header.views.head;
-#endif
+        mode = (u32) state->active.count;
+        view = ((GameplayCamera *)(state->active.head));
 #line 1406
         switch (mode) {
         case 1:
@@ -1642,12 +1545,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                 view->viewHeight = halfHeight;
                 view->viewLeft = left;
                 view->viewTop = top;
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1419
-                view = view->next;
-#endif
+                view = ((GameplayCamera *)(view->next));
 #line 1420
                 view->viewWidth = width;
                 view->viewHeight = halfHeight;
@@ -1659,12 +1557,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                 view->viewHeight = height;
                 view->viewLeft = left;
                 view->viewTop = top;
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1430
-                view = view->next;
-#endif
+                view = ((GameplayCamera *)(view->next));
 #line 1431
                 view->viewWidth = halfWidth;
                 view->viewHeight = height;
@@ -1699,11 +1592,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                     }
                     view->viewTop = (quadrant & 2) ? (f32) (top + halfHeight) : top;
                     rank++;
-#if __SIZEOF_POINTER__ > 4
-                    view = GUEST_GET(view->next, GameplayCamera *);
-#else
-                    view = view->next;
-#endif
+                    view = ((GameplayCamera *)(view->next));
                 }
             }
             break;
@@ -1712,36 +1601,21 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
             view->viewHeight = halfHeight;
             view->viewLeft = left;
                 view->viewTop = top;
-#if __SIZEOF_POINTER__ > 4
-            view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1496
-            view = view->next;
-#endif
+            view = ((GameplayCamera *)(view->next));
 #line 1497
             splitX = left + halfWidth;
             view->viewWidth = halfWidth;
             view->viewHeight = halfHeight;
                 view->viewTop = top;
             view->viewLeft = splitX;
-#if __SIZEOF_POINTER__ > 4
-            view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1502
-            view = view->next;
-#endif
+            view = ((GameplayCamera *)(view->next));
 #line 1503
             splitY = top + halfHeight;
             view->viewWidth = halfWidth;
             view->viewHeight = halfHeight;
             view->viewLeft = left;
             view->viewTop = splitY;
-#if __SIZEOF_POINTER__ > 4
-            view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1508
-            view = view->next;
-#endif
+            view = ((GameplayCamera *)(view->next));
 #line 1509
             view->viewWidth = halfWidth;
             view->viewHeight = halfHeight;
@@ -1751,16 +1625,11 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
 
         }
     }
-    memcpy(&g_cameraClipBounds, state->self.clipBounds, sizeof(g_cameraClipBounds));
-    memcpy(&g_cameraVolumeBounds, state->self.volumeBounds, sizeof(g_cameraVolumeBounds));
+    memcpy(&g_cameraClipBounds, state->rendering.clipBounds, sizeof(g_cameraClipBounds));
+    memcpy(&g_cameraVolumeBounds, state->rendering.volumeBounds, sizeof(g_cameraVolumeBounds));
     g_cameraRenderFlagState.flags = g_defaultCameraSurfaceType;
-    Camera_UpdateViewProjectionAndEffects(&state->self);
-#if __SIZEOF_POINTER__ > 4
-    view = GUEST_GET(state->header.views.head, GameplayCamera *);
-#else
-#line 1521
-    view = state->header.views.head;
-#endif
+    Camera_UpdateViewProjectionAndEffects(&state->rendering);
+    view = ((GameplayCamera *)(state->active.head));
 #line 1522
     if (view != 0) {
         if ((g_frontendScreenStatus.status[7] != 0) || (Cinema_GetPlaybackPauseState() != 0)) {
@@ -1773,12 +1642,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
         memcpy(&g_cameraVolumeBounds, view->volumeBounds, sizeof(g_cameraVolumeBounds));
         initialFlags.flags = view->floorSurface;
         g_cameraRenderFlagState = initialFlags;
-#if __SIZEOF_POINTER__ > 4
-        view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1533
-        view = view->next;
-#endif
+        view = ((GameplayCamera *)(view->next));
 #line 1534
         if (view != 0) {
             clip = &g_cameraClipBounds;
@@ -1849,25 +1713,20 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                 }
                 bounds->max.z = volumeMaxZ;
                 flags->flags |= view->floorSurface;
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1603
-                view = view->next;
-#endif
+                view = ((GameplayCamera *)(view->next));
 #line 1604
             } while (view != 0);
         }
     }
 
-    if (state->header.lastMode != state->header.views.count) {
-        state->header.layoutTimer = 2;
-        state->header.lastMode = state->header.views.count;
+    if (state->word34 != state->active.count) {
+        state->word38 = 2;
+        state->word34 = state->active.count;
         return;
     }
-    timer = state->header.layoutTimer;
+    timer = state->word38;
     if (timer != 0) {
-        state->header.layoutTimer = (s32) (timer - 1);
+        state->word38 = (s32) (timer - 1);
     }
 }
 
@@ -1895,16 +1754,18 @@ extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Playerai_DrawViewMatchCountdown(WorldCameraDrawActiveViews *, RacerViewport *);
 /* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_simpleObjectPauseState is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
-void Camera_DrawActiveViews(Race *race, s32 world)
+void Camera_DrawActiveViews(void *owner, void *world)
 {
+    struct ScreenMessageOwner *cameras = owner;
+    RacerViewport *self = (RacerViewport *)&cameras->rendering;
     RacerViewport *racer;
-    race->self.hit = 0;
-    race->self.boost = 0;
-    race->self.spin = 0;
-    if (race->header.music != 0) {
-        Cache_MarkResourceInUse(0, GUEST_PTR(race->header.music, void *));
+    self->hit = 0;
+    self->boost = 0;
+    self->spin = 0;
+    if (cameras->allocation != 0) {
+        Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
-    if (g_gameSession.clockPaused != 0 || race->header.views.count == 3) {
+    if (g_gameSession.clockPaused != 0 || cameras->active.count == 3) {
         g_cameraFramingTransitionTimer = 30.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {
@@ -1914,12 +1775,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
         g_cameraFramingTransitionTimer = 0.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-        racer = GUEST_GET(race->header.views.head, RacerViewport *);
-#else
-#line 1665
-        racer = race->header.views.head;
-#endif
+        racer = ((RacerViewport *)(cameras->active.head));
 #line 1666
         if (racer != 0) {
             racer->viewports[g_lightingBufferIndex].vscale[0] = SCREEN_WD;
@@ -1933,25 +1789,15 @@ void Camera_DrawActiveViews(Race *race, s32 world)
             Geometry_InvalidateMaterialKeys();
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    for (racer = GUEST_GET(race->header.views.head, RacerViewport *); racer != 0;) {
-#else
-#line 1685
-    for (racer = race->header.views.head; racer != 0;) {
-#endif
+    for (racer = ((RacerViewport *)(cameras->active.head)); racer != 0;) {
 #line 1686
         const void *world_begin = R_LIST_CURSOR();
         const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && Tsmos_IsFrontendActive() != 0;
         if (is_menu_preview) {
             R_CapturePreview(1);
         }
-        HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
-#if __SIZEOF_POINTER__ > 4
-        Camera_DrawWorldViewLayers((char *) racer, GUEST_PTR(world, char *));
-#else
-#line 1828
-        Camera_DrawWorldViewLayers((char *) racer, (char *) world);
-#endif
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
+        Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
         if (is_menu_preview) {
             R_CapturePreview(0);
         }
@@ -1960,66 +1806,50 @@ void Camera_DrawActiveViews(Race *race, s32 world)
          * can reuse both. Single views keep the world target and glide, while
          * split views seal in place over each view's own viewport and scissor. */
         if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
-#if __SIZEOF_POINTER__ > 4
-            R_MarkWorldRange(GUEST_GET(g_currentTaskFrame, Frame *), world_begin, R_LIST_CURSOR(),
+            R_MarkWorldRange(((Frame *)(g_currentTaskFrame)), world_begin, R_LIST_CURSOR(),
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
-#else
-#line 1696
-            R_MarkWorldRange(g_currentTaskFrame, world_begin, g_displayListCursor,
-                                 racer, racer->projectionMatrices[g_lightingBufferIndex]);
-#endif
         if (racer->effect != 0) {
             Gsky_DrawViewportEffectNoOp();
         }
         Camera_DrawViewportOverlays((View *) racer);
-        Camera_DrawAndAdvanceMessages(race, racer);
-        HUD_PANEL_END(race->header.views.count); Menu_DispatchMenuListCallback(racer->sound); /* menus outside the panel */
-        HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(race->header.views.count);
+        Camera_DrawAndAdvanceMessages(owner, racer);
+        HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(racer->sound); /* menus outside the panel */
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             racer = 0;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            racer = GUEST_GET(racer->next, RacerViewport *);
-#else
-#line 1708
-            racer = racer->next;
-#endif
+            racer = ((RacerViewport *)(racer->next));
 #line 1709
         }
     }
-    Camera_SetupViewportAndFog(&race->self);
-    if (race->header.views.count == 0) {
-        Camera_DrawViewportOverlays((View *) &race->self);
+    Camera_SetupViewportAndFog(self);
+    if (cameras->active.count == 0) {
+        Camera_DrawViewportOverlays((View *) self);
     }
-    Camera_DrawAndAdvanceMessages(race, &race->self);
-    if (g_playerViewRenderContext.game.local != 0) {
-#if __SIZEOF_POINTER__ > 4
-        racer = GUEST_GET(race->header.views.head, RacerViewport *);
-#else
-#line 1717
-        racer = race->header.views.head;
-#endif
+    Camera_DrawAndAdvanceMessages(owner, self);
+    if (g_gameSettings.local != 0) {
+        racer = ((RacerViewport *)(cameras->active.head));
 #line 1718
         if (racer != 0) {
-            Playerai_DrawViewMatchCountdown(&g_playerViewRenderContext, racer);
+            Playerai_DrawViewMatchCountdown((void *)g_gameSession.menu, racer);
         }
     }
-    HUD_DRAW_FRAME_RATE(race->header.views.count != 0 && g_gameSettings.state != 11 && g_gameSettings.state != 8 && g_gameSettings.counters.state == 0); Menu_DispatchMenuListCallback(race->self.sound);
+    HUD_DRAW_FRAME_RATE(cameras->active.count != 0 && g_gameSettings.state != 11 && g_gameSettings.state != 8 && g_gameSettings.counters.state == 0); Menu_DispatchMenuListCallback(self->sound);
 }
 
 
 void Camera_DrawViewportBorder(RacerViewport *racer) {
-    View *entity = (View *)racer;
+    GameplayCamera *entity = (GameplayCamera *)racer;
     f32 x;
     f32 y;
     f32 width;
     f32 height;
 
     Geometry_InvalidateMaterialKeys();
-    x = entity->viewport[2];
-    y = entity->viewport[3];
-    width = entity->viewport[0];
-    height = entity->viewport[1];
+    x = ((GameplayCamera *)entity)->viewLeft;
+    y = ((GameplayCamera *)entity)->viewTop;
+    width = ((GameplayCamera *)entity)->viewWidth;
+    height = ((GameplayCamera *)entity)->viewHeight;
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
     R_FILL_RECT(0, 0, 0, 255, x, y, x + width, y + 1);
     HUD_BORDER_END();
@@ -2043,15 +1873,10 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
 
 
 
-extern GUEST_PTR_FIELD(void *) g_screenMessageSubstitutionReplacement;
+extern void * g_screenMessageSubstitutionReplacement;
 #define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenMessageSubstitutionSource;
-#else
-#line 2207
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-#endif
+extern void *g_screenMessageSubstitutionSource;
 
 
 
@@ -2068,12 +1893,7 @@ extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
 static inline CCameraText *recycle(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool) {
     CCameraText *oldest;
 
-#if __SIZEOF_POINTER__ > 4
-    oldest = GUEST_GET(owner->activeMessages.head, CCameraText *);
-#else
-#line 1792
-    oldest = owner->activeMessages.head;
-#endif
+    oldest = ((CCameraText *)(owner->activeMessages.head));
 #line 1793
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
@@ -2094,12 +1914,7 @@ static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, struct S
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(g_screenMessageSubstitutionReplacement.text, u8 *);
-#else
-#line 1812
-        text = g_screenMessageSubstitutionReplacement.text;
-#endif
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
 #line 1813
     }
     p = text;
@@ -2111,12 +1926,7 @@ static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, struct S
                 message = recycle(owner, pool);
                 if (message != 0) {
                     message->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(message->text, line);
-#else
-#line 1823
-                    message->text = line;
-#endif
+                    ((message->text) = (line));
 #line 1824
                     message->m_nAlpha = 0;
                     message->alpha = 1.0f;
@@ -2147,23 +1957,13 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct S
         return 0;
     }
     if (Cinema_IsSequenceActive() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        pending = GUEST_GET(pool->freeMessages.head, CCameraText *);
-#else
-#line 1853
-        pending = pool->freeMessages.head;
-#endif
+        pending = ((CCameraText *)(pool->freeMessages.head));
 #line 1854
         if (pending != 0) {
             kind = 1;
             do {
                 pending->kind = 4;
-#if __SIZEOF_POINTER__ > 4
-                pending = GUEST_GET(pending->next, CCameraText *);
-#else
-#line 1858
-                pending = pending->next;
-#endif
+                pending = ((CCameraText *)(pending->next));
 #line 1859
             } while (pending != 0);
         }
@@ -2185,48 +1985,28 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
     if (pool != 0) {
         OnScreen_SetupTextRendering();
         OnScreen_LoadTextTileModeTwo();
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(pool->freeMessages.head, CCameraText *);
-#else
-#line 2103
-        node = pool->freeMessages.head;
-#endif
+        node = ((CCameraText *)(pool->freeMessages.head));
 #line 2104
         if (node != 0) {
             node->y = (f32)g_hudReferenceViewportHeight * 0.81f;
-#if __SIZEOF_POINTER__ > 4
-            for (msg = GUEST_GET(node->next, CCameraText *); msg != 0; msg = GUEST_GET(msg->next, CCameraText *)) {
-#else
-#line 2106
-            for (msg = node->next; msg != 0; msg = msg->next) {
-#endif
+            for (msg = ((CCameraText *)(node->next)); msg != 0; msg = ((CCameraText *)(msg->next))) {
 #line 2107
                 msg->y = node->y + spacing;
                 node = msg;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        for (msg = GUEST_GET(pool->freeMessages.tail, CCameraText *); msg != 0; msg = GUEST_GET(msg->prev, CCameraText *)) {
-#else
-#line 2111
-        for (msg = pool->freeMessages.tail; msg != 0; msg = msg->prev) {
-#endif
+        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
 #line 2112
-            Onscrn_DrawTextF(GUEST_GET(msg->text, void *), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
+            Onscrn_DrawTextF(((void *)(msg->text)), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
 #line 2113
         }
-#if __SIZEOF_POINTER__ > 4
-        for (msg = GUEST_GET(pool->freeMessages.tail, CCameraText *); msg != 0; msg = GUEST_GET(msg->prev, CCameraText *)) {
-#else
-#line 2114
-        for (msg = pool->freeMessages.tail; msg != 0; msg = msg->prev) {
-#endif
+        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
 #line 2115
             fade = g_frameElapsedTime * 0.06666667f;
             node = msg;
             switch (msg->kind) {
             case 2:
-                msg->m_nAlpha = (s32)(Gu_Sinf(msg->m_ModeTime * 1.5707964f) * 255.0f);
+                msg->m_nAlpha = (s32)(R_Sinf(msg->m_ModeTime * 1.5707964f) * 255.0f);
                 msg->m_ModeTime += fade;
                 if (msg->m_ModeTime > 1.0f) {
                     msg->kind = 3;
@@ -2240,15 +2020,10 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 msg->m_nAlpha = 255;
                 break;
             case 4:
-                msg->m_nAlpha = (s32)(Math_Cosf(msg->m_ModeTime * 1.5707964f) * 255.0f);
+                msg->m_nAlpha = (s32)(R_Cosf(msg->m_ModeTime * 1.5707964f) * 255.0f);
                 msg->m_ModeTime += fade;
                 if (msg->m_ModeTime > 1.0f) {
-#if __SIZEOF_POINTER__ > 4
-                    for (waiting = GUEST_GET(pool->freeMessages.head, CCameraText *); waiting != 0; waiting = GUEST_GET(waiting->next, CCameraText *)) {
-#else
-#line 2136
-                    for (waiting = pool->freeMessages.head; waiting != 0; waiting = waiting->next) {
-#endif
+                    for (waiting = ((CCameraText *)(pool->freeMessages.head)); waiting != 0; waiting = ((CCameraText *)(waiting->next))) {
 #line 2137
                         if (waiting->kind == 1) {
                             waiting->kind = 2;
@@ -2265,19 +2040,9 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 break;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        for (msg = GUEST_GET(pool->freeMessages.tail, CCameraText *); msg != 0; msg = node) {
-#else
-#line 2152
-        for (msg = pool->freeMessages.tail; msg != 0; msg = node) {
-#endif
+        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = node) {
 #line 2153
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(msg->prev, CCameraText *);
-#else
-#line 2153
-            node = msg->prev;
-#endif
+            node = ((CCameraText *)(msg->prev));
 #line 2154
             if (msg->kind == 0) {
                 List_RemoveIntrusive(&pool->freeMessages, msg);
@@ -2305,7 +2070,8 @@ extern s32 g_frontendCurrentVideoModeIndex;
 extern void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32);
 
 /* Draws and advances the screen messages of one view, retiring finished ones. */
-void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
+void Camera_DrawAndAdvanceMessages(void *owner, RacerViewport *racer) {
+    struct ScreenMessageOwner *race = owner;
     f32 scale;
     f32 width, height, x, y;
     f32 scaleY;
@@ -2339,20 +2105,10 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
     drop = scaleY * g_cameraMessageDropScale;
     left = height * g_cameraMessageVerticalOffsetScale + y;
     offsetY = left - drop;
-#if __SIZEOF_POINTER__ > 4
-    message = GUEST_GET(racer->activeMessages.tail, CCameraText *);
-#else
-#line 2213
-    message = racer->activeMessages.tail;
-#endif
+    message = ((CCameraText *)(((GameplayCamera *)racer)->objects.tail));
 #line 2214
     for (; message != 0; message = prev) {
-#if __SIZEOF_POINTER__ > 4
-        prev = GUEST_GET(message->prev, CCameraText *);
-#else
-#line 2215
-        prev = message->prev;
-#endif
+        prev = ((CCameraText *)(message->prev));
 #line 2216
         if (message->kind != 0) {
             OnScreen_SetupTextRendering();
@@ -2366,7 +2122,7 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
                 scale = g_cameraMessageDefaultScale;
                 centered = 1;
             }
-            Onscrn_DrawTextF(GUEST_GET(message->text, void *), offsetXf, offsetY, message->m_nAlpha, centered, centered,
+            Onscrn_DrawTextF(((void *)(message->text)), offsetXf, offsetY, message->m_nAlpha, centered, centered,
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);
 #line 2231
             switch (message->kind) {
@@ -2377,7 +2133,7 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
                     message->kind = 3;
                     message->m_Time = message->m_DisplayTime;
                 }
-                message->alpha = Gu_Sinf((f32)message->m_nAlpha * g_cameraMessageFadeInAngleScale);
+                message->alpha = R_Sinf((f32)message->m_nAlpha * g_cameraMessageFadeInAngleScale);
                 break;
             case 3:
                 message->m_Time -= g_frameElapsedTime;
@@ -2390,7 +2146,7 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
                 }
                 break;
             case 4:
-                message->alpha -= Gu_Sinf(g_cameraMessageFadeOutPhase - (f32)message->m_nAlpha * g_cameraMessageFadeOutAngleScale) * g_cameraMessageFadeOutAmplitude;
+                message->alpha -= R_Sinf(g_cameraMessageFadeOutPhase - (f32)message->m_nAlpha * g_cameraMessageFadeOutAngleScale) * g_cameraMessageFadeOutAmplitude;
                 if (message->alpha < 0.0f) {
                     message->alpha = 0.0f;
                 }
@@ -2403,8 +2159,8 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
             }
         }
         if (message->kind == 0) {
-            List_RemoveIntrusive(&racer->activeMessages, message);
-            List_PrependIntrusive(&race->freeMessages, message);
+            List_RemoveIntrusive(&((GameplayCamera *)racer)->objects, message);
+            List_PrependIntrusive(&race->activeMessages, message);
         }
         offsetY -= scaleY * g_cameraMessageLineOffsetScale / scale;
     }
@@ -2428,10 +2184,6 @@ const float k_CameraEncodedWordsBlock6[14] = {
     0.33333334f, 9.0f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_CAMERA_CAMERA_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_CAMERA_CAMERA_C.H"
-#endif
 #endif
 /* end of guest layout checks */

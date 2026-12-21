@@ -25,106 +25,41 @@ extern void Node_InsertWidgetBefore(MenuFadeWidget *, MenuFadeWidget *);
 
 MenuFadeWidget *SmpFade_CreateFadeWidget(s32 frameId, s32 itemId) {
     MenuFadeWidget *frame;
-    s32 context;
+    void *context;
     MenuFadeWidget *result;
 
     frame = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), frameId & 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_WORD(s32, Node_GetScreenData(GetMenuScreenOwner()));
-#else
-#line 32
-    context = GUEST_WORD(int, Node_GetScreenData(GetMenuScreenOwner()));
-#endif
+    context = ((void *)(Node_GetScreenData(GetMenuScreenOwner())));
 #line 33
-    result = Cache_AllocateMemory(124);
-    XPlus_FillBytes(result, 0, 124);
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
     result->kindB = 2912;
     result->flags = 8;
     result->kindA = 2912;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(result->frame, frame);
-#else
-#line 38
-    result->frame = frame;
-#endif
+    ((result->frame) = (frame));
 #line 39
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(result->item, Node_FindWidgetByResourceId(GUEST_PTR(context, void*), itemId & 0xFFFF));
-#else
-#line 39
-    result->item = Node_FindWidgetByResourceId((void*)context, itemId & 0xFFFF);
-#endif
-#line 40
-#if __SIZEOF_POINTER__ > 4
-    result->scaleX = g_fadeWidgetInitialScale;
-#else
+    ((result->item) = (Node_FindWidgetByResourceId(((void*)(context)), itemId & 0xFFFF)));
 #line 40
     result->scaleX = g_fadeWidgetInitialScale;
-#endif
 #line 41
     result->scaleY = g_fadeWidgetInitialScale;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(result->frame, struct MenuFadeWidget *)->progressXWord = 0;
-#else
-#line 42
-    result->frame->progressXWord = 0;
-#endif
+    ((struct MenuFadeWidget *)(result->frame))->progressXWord = 0;
 #line 43
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(result->frame, struct MenuFadeWidget *)->progressY = g_fadeWidgetInitialProgress;
-#else
-#line 43
-    result->frame->progressY = g_fadeWidgetInitialProgress;
-#endif
+    ((struct MenuFadeWidget *)(result->frame))->progressY = g_fadeWidgetInitialProgress;
 #line 44
-#if __SIZEOF_POINTER__ > 4
-    result->copies[0] = GUEST_GET(result->item, struct MenuFadeWidget *)->colours[0];
-#else
-#line 44
-    result->copies[0] = result->item->colours[0];
-#endif
+    result->copies[0] = ((struct MenuFadeWidget *)(result->item))->colours[0];
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    result->copies[1] = GUEST_GET(result->item, struct MenuFadeWidget *)->colours[1];
-#else
-#line 45
-    result->copies[1] = result->item->colours[1];
-#endif
+    result->copies[1] = ((struct MenuFadeWidget *)(result->item))->colours[1];
 #line 46
-#if __SIZEOF_POINTER__ > 4
-    result->copies[2] = GUEST_GET(result->item, struct MenuFadeWidget *)->colours[2];
-#else
-#line 46
-    result->copies[2] = result->item->colours[2];
-#endif
+    result->copies[2] = ((struct MenuFadeWidget *)(result->item))->colours[2];
 #line 47
-#if __SIZEOF_POINTER__ > 4
-    result->copies[3] = GUEST_GET(result->item, struct MenuFadeWidget *)->colours[3];
-#else
-#line 47
-    result->copies[3] = result->item->colours[3];
-#endif
+    result->copies[3] = ((struct MenuFadeWidget *)(result->item))->colours[3];
 #line 48
-#if __SIZEOF_POINTER__ > 4
-    result->greenStep = (((GUEST_GET(result->item, struct MenuFadeWidget *)->colours[1] & 0xFF0000) >> 16) -
-#else
-#line 48
-    result->greenStep = (((result->item->colours[1] & 0xFF0000) >> 16) -
-#endif
+    result->greenStep = (((((struct MenuFadeWidget *)(result->item))->colours[1] & 0xFF0000) >> 16) -
 #line 49
-#if __SIZEOF_POINTER__ > 4
-                         ((GUEST_GET(result->item, struct MenuFadeWidget *)->colours[0] & 0xFF0000) >> 16)) / 75;
-#else
-#line 49
-                         ((result->item->colours[0] & 0xFF0000) >> 16)) / 75;
-#endif
+                         ((((struct MenuFadeWidget *)(result->item))->colours[0] & 0xFF0000) >> 16)) / 75;
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    result->redStep = (((u8 *)GUEST_GET(result->item, struct MenuFadeWidget *)->colours)[0] - ((u8 *)GUEST_GET(result->item, struct MenuFadeWidget *)->colours)[4]) / 75U;
-#else
-#line 50
-    result->redStep = (((u8 *)result->item->colours)[0] - ((u8 *)result->item->colours)[4]) / 75U;
-#endif
+    result->redStep = (((u8 *)((struct MenuFadeWidget *)(result->item))->colours)[0] - ((u8 *)((struct MenuFadeWidget *)(result->item))->colours)[4]) / 75U;
 #line 51
     result->active = 1;
     SmpSlider_EnableTransition(result);
@@ -134,7 +69,7 @@ MenuFadeWidget *SmpFade_CreateFadeWidget(s32 frameId, s32 itemId) {
 }
 
 void SmpFade_RegisterFadeClass(void) {
-    SmSmngr_RegisterElementHandlers(2912, g_SmpSlider_DispatchTransitionEventAddress, g_SmpSlider_IgnoreFormattedMessageAddress, 3);
+    SmSmngr_RegisterElementHandlers(2912, SmpSlider_DispatchTransitionEvent, SmpSlider_IgnoreFormattedMessage, 3);
 }
 
 /* 800E1470.CPP */

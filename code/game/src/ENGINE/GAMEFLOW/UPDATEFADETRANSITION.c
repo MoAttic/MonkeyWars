@@ -18,7 +18,7 @@ extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
 
 
 
-extern void __osSetFpcCsr(s32 csr);
+extern unsigned int native_fpu_set_control(unsigned int csr);
 
 
 
@@ -89,9 +89,9 @@ int IsModeThirteen(void) {
     return g_gameSession.mode == 13;
 }
 
-void RunGameThread(void) {
-    Libc_FormatString(g_buildVersionTextBuffer, g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
-    __osSetFpcCsr(__osGetFpcCsr() | 0x400);
+void Session_RunGameThread(void) {
+    native_sprintf(g_buildVersionTextBuffer, "%s %s", g_buildDateTimeTextRev1, g_buildDateTimeTextRev1 + 12);
+    native_fpu_set_control(native_fpu_get_control() | 0x400);
     RunGameLoop(&g_gameSession);
 }
 

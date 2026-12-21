@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MENU_MATCH_GLOBALS_H
 #define COMMON_MENU_MATCH_GLOBALS_H
@@ -18,12 +18,7 @@ typedef struct MatchModes {
 } MatchModes;
 typedef struct MenuMatchGlobals {
     u8 unobserved0[32];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cameras;
-#else
-#line 19
-    GameplayCamera *cameras; /* 0x20 */
-#endif
+    void *cameras;
 #line 20
     u8 unobserved24[0x40 - 0x24];
     GameplayCamera fallbackCamera; /* 0x40 */
@@ -39,11 +34,7 @@ typedef struct MenuMatchGlobals {
     MatchModes modes; /* 0x1818 */
 } MenuMatchGlobals;
 extern MenuMatchGlobals g_frontendScreenStatus;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_MATCH_GLOBALS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_MATCH_GLOBALS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 #if !(defined(VERSION_US_REV1))
@@ -45,21 +46,12 @@ extern char ENG_HandleNumericDecrement_Address[];
 extern char ENG_CancelSelectionRepeat_Address[];
 extern char TickSelectionRepeat_Address[];
 extern char ENG_FreeNumericWidget_Address[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_numericWidgetEventIds_StorageWords, 4, 108)
-".long 0x00000E07,0x00007530,ENG_SetLinkedCommand100_Address,0x0000000F,0x00007530,ENG_SetLinkedCommand200_Address,0x00000010,0x00007530\n"
-".long ENG_SetLinkedCommand100WithSound_Address,0x00000008,0x00007530,ENG_HandleNumericIncrement_Address,0x00000007,0x00007530,ENG_HandleNumericDecrement_Address,0x00000E03\n"
-".long 0x00007530,ENG_FreeNumericWidget_Address,0x0000000B,0x00007530,ENG_CancelSelectionRepeat_Address,0x00000E08,0x00007530,TickSelectionRepeat_Address\n"
-".long 0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 48
-unsigned int g_numericWidgetEventIds_StorageWords[27] = {
-    0x00000E07, 0x00007530, (unsigned int)ENG_SetLinkedCommand100_Address, 0x0000000F, 0x00007530, (unsigned int)ENG_SetLinkedCommand200_Address, 0x00000010, 0x00007530,
-    (unsigned int)ENG_SetLinkedCommand100WithSound_Address, 0x00000008, 0x00007530, (unsigned int)ENG_HandleNumericIncrement_Address, 0x00000007, 0x00007530, (unsigned int)ENG_HandleNumericDecrement_Address, 0x00000E03,
-    0x00007530, (unsigned int)ENG_FreeNumericWidget_Address, 0x0000000B, 0x00007530, (unsigned int)ENG_CancelSelectionRepeat_Address, 0x00000E08, 0x00007530, (unsigned int)TickSelectionRepeat_Address,
+uintptr_t g_numericWidgetEventIds_StorageWords[27] = {
+    0x00000E07, 0x00007530, (uintptr_t)ENG_SetLinkedCommand100_Address, 0x0000000F, 0x00007530, (uintptr_t)ENG_SetLinkedCommand200_Address, 0x00000010, 0x00007530,
+    (uintptr_t)ENG_SetLinkedCommand100WithSound_Address, 0x00000008, 0x00007530, (uintptr_t)ENG_HandleNumericIncrement_Address, 0x00000007, 0x00007530, (uintptr_t)ENG_HandleNumericDecrement_Address, 0x00000E03,
+    0x00007530, (uintptr_t)ENG_FreeNumericWidget_Address, 0x0000000B, 0x00007530, (uintptr_t)ENG_CancelSelectionRepeat_Address, 0x00000E08, 0x00007530, (uintptr_t)TickSelectionRepeat_Address,
     0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 54
 #endif

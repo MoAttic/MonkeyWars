@@ -36,8 +36,8 @@ void Audio_InitTransformTables(void) {
     zeros = g_audioTransformZeros;
     for (; i < 128; i++) {
         angle = (i * step + offset) * scale;
-        sines[i] = Math_Cosf(angle);
-        cosines[i] = Gu_Sinf(angle);
+        sines[i] = R_Cosf(angle);
+        cosines[i] = R_Sinf(angle);
         zeros[i] = 0.0f;
     }
     i = 0;
@@ -46,8 +46,8 @@ void Audio_InitTransformTables(void) {
     differences = g_audioTransformDifferences;
     for (; i < 128; i++) {
         angle = i * scale;
-        s = Math_Cosf(angle);
-        c = Gu_Sinf(angle);
+        s = R_Cosf(angle);
+        c = R_Sinf(angle);
         sums[i] = s + c;
         differences[i] = c - s;
     }
@@ -78,29 +78,14 @@ FftTables *Audio_InitFftTables(s32 n) {
         count = n;
         do {
             angle = i * scale / count;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(tables->sines, f32 *)[i] = Math_Cosf(angle);
-#else
-#line 81
-            tables->sines[i] = Math_Cosf(angle);
-#endif
+            ((f32 *)(tables->sines))[i] = R_Cosf(angle);
 #line 82
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(tables->cosines, f32 *)[i] = -Gu_Sinf(angle);
-#else
-#line 82
-            tables->cosines[i] = -Gu_Sinf(angle);
-#endif
+            ((f32 *)(tables->cosines))[i] = -R_Sinf(angle);
 #line 83
             i++;
         } while (i < half);
     }
-#if __SIZEOF_POINTER__ > 4
-    order = GUEST_GET(tables->order, s32 *);
-#else
-#line 86
-    order = tables->order;
-#endif
+    order = ((s32 *)(tables->order));
 #line 87
     limit = n * 2;
     for (k = 0; k < n; k++) {
@@ -216,12 +201,7 @@ static inline void rotatePairs(f32 *data, f32 *a, f32 *b) {
     } while (i < 128);
 }
 static inline void transformFft(f32 *data, FftTables *tables, s32 sign) {
-#if __SIZEOF_POINTER__ > 4
-    Audio_ComplexFft(data, tables->size, sign, GUEST_GET(tables->sines, f32 *), GUEST_GET(tables->cosines, f32 *), GUEST_GET(tables->order, s32 *));
-#else
-#line 201
-    Audio_ComplexFft(data, tables->size, sign, tables->sines, tables->cosines, tables->order);
-#endif
+    Audio_ComplexFft(data, tables->size, sign, ((f32 *)(tables->sines)), ((f32 *)(tables->cosines)), ((s32 *)(tables->order)));
 #line 202
 }
 static inline s16 roundToSample(f32 value) {
@@ -249,24 +229,14 @@ void Audio_DecodeTransformBlock(s16 *out, s16 *input) {
     s16 *initialized = &g_audioTransformTablesInitialized;
     if (*initialized == 0) {
         Audio_InitTransformTables();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(g_audioTransformFftTable, Audio_InitFftTables(128));
-#else
-#line 228
-        g_audioTransformFftTable = Audio_InitFftTables(128);
-#endif
+        ((g_audioTransformFftTable) = (Audio_InitFftTables(128)));
         *initialized = 1;
     }
     scale = 23170.474609375f; /* 32768 / sqrt(2) */
     Audio_DequantizeTransformCoefficients(unpacked, input + 12);
     interleaveMirrored(data, unpacked);
     rotatePairs(data, g_audioTransformSines, g_audioTransformCosines);
-#if __SIZEOF_POINTER__ > 4
-    transformFft(data, GUEST_GET(g_audioTransformFftTable, struct FftTables *), -1);
-#else
-#line 235
-    transformFft(data, g_audioTransformFftTable, -1);
-#endif
+    transformFft(data, ((struct FftTables *)(g_audioTransformFftTable)), -1);
     rotatePairs(data, g_audioTransformSums, g_audioTransformDifferences);
     i = 0;
     do {

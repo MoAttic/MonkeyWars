@@ -1,3 +1,4 @@
+#include "COMMON/SHAREDPLAYER.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
@@ -54,7 +55,7 @@ extern u8 *XPlus_CopyString(u8 *, u8 *);
 
 
 
-extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, Args *);
 
 extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
@@ -96,7 +97,7 @@ extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidget
 
 
 
-/* Calls SoundElement_PlayFlatSound with 0xE74 and sets the byte at 0x10 of every child in the list at 0x8 of list whose halfword at 0xE is not 8 to 100, returning zero. Adapted from ENG_SetLinkedCommand100WithSound with both stores to 0x5C and 0x48 removed. */
+/* Calls SoundElement_PlayFlatSound with 0xE74 and sets the byte at 0x10 of every child in the list at 0x8 of list whose halfword at 0xE is not 8 to 100, returning zero. Adapted from Widget_SetLinkedCommand100WithSound with both stores to 0x5C and 0x48 removed. */
 
 
 
@@ -111,18 +112,12 @@ MenuListWidget *SmpButton_CreateListWidget(s32 listWidgetId, s32 itemWidgetId) {
 
     source = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), listWidgetId & 0xFFFF);
     context = Node_GetScreenData(GetMenuScreenOwner());
-    result = Cache_AllocateMemory(280);
-    XPlus_FillBytes(result, 0, 280);
-    *(Header44 *)result = *(Header44 *)source;
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
+    __builtin_memcpy(result, source, __builtin_offsetof(__typeof__(*result), handler));
     result->widgetKind = 2916;
-    *(InstanceHdr *)&result->fields_2C = *(InstanceHdr *)&source->fields_2C;
     child = Node_FindWidgetByResourceId(context, itemWidgetId & 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(result->owner, child);
-#else
-#line 118
-    result->owner = child;
-#endif
+    ((result->owner) = (child));
 #line 119
     result->index = 0;
     result->count = 0;
@@ -147,12 +142,7 @@ s32 SmpButton_GetListSelection(s32 *record) {
 
 void SmpButton_SelectListEntry(struct MenuListWidget *menu, s32 index) {
     menu->index = index;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(menu->owner, struct SmpButtonOwnerView *)->selected, &menu->entries[index]);
-#else
-#line 142
-    menu->owner->selected = &menu->entries[index];
-#endif
+    ((((struct SmpButtonOwnerView *)(menu->owner))->selected) = (&menu->entries[index]));
 #line 143
 }
 
@@ -224,64 +214,44 @@ s32 SmpButton_DispatchListEvent(void *widget, s32 eventId, s32 eventData0, s32 e
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 154
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 155
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 159
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 160
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 163
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 164
     }
     return 0;
 }
 
 void SmpButton_DrawListWidget(Shared_Item *widget, Args args) {
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((widget->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(GUEST_GET(widget->label, void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 185
-        Widget_DrawVisibleSiblings(widget->label, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+        Widget_DrawVisibleSiblings(((void *)(widget->label)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 186
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }
@@ -295,12 +265,7 @@ void SmpButton_DrawListWidget(Shared_Item *widget, Args args) {
 s32 SmpButton_DimListItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 201
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 202
         if (item->kind != 8) {
             item->alpha = 100;
@@ -318,12 +283,7 @@ s32 SmpButton_DimListItems(struct SmpControlItemListView *menu) {
 s32 SmpButton_HighlightListItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 218
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 219
         if (item->kind != 8) {
             item->alpha = 200;
@@ -337,24 +297,14 @@ s32 SmpButton_DimListItemsWithSound(struct SmpControlItemListView *list) {
     struct SmpControlItemView *p;
 
     if (UI_MenuFocusTickAudible()) SoundElement_PlayFlatSound(3700);
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(list->items, struct SmpControlItemView *);
-#else
-#line 230
-    p = list->items;
-#endif
+    p = ((struct SmpControlItemView *)(list->items));
 #line 231
     if (p != 0) {
         do {
             if (p->kind != 8) {
                 p->alpha = 100;
             }
-#if __SIZEOF_POINTER__ > 4
-            p = GUEST_GET(p->next, struct SmpControlItemView *);
-#else
-#line 236
-            p = p->next;
-#endif
+            p = ((struct SmpControlItemView *)(p->next));
 #line 237
         } while (p != 0);
     }
@@ -365,22 +315,12 @@ s32 SmpButton_SelectNextListEntry(struct MenuKeyListView *menu, void *second, vo
     struct SmpButtonOwnerView *owner;
 
     if (active == 1) {
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(menu->owner, struct SmpButtonOwnerView *);
-#else
-#line 246
-        owner = menu->owner;
-#endif
+        owner = ((struct SmpButtonOwnerView *)(menu->owner));
 #line 247
         if (++menu->index >= menu->count) {
             menu->index = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(owner->selected, &menu->entries[menu->index]);
-#else
-#line 250
-        owner->selected = &menu->entries[menu->index];
-#endif
+        ((owner->selected) = (&menu->entries[menu->index]));
 #line 251
         SoundElement_PlayFlatSound(3713);
         SmpButton_NoteListMoved(menu);
@@ -393,22 +333,12 @@ s32 SmpButton_SelectPreviousListEntry(struct MenuKeyListView *menu, void *second
     struct SmpButtonOwnerView *owner;
 
     if (active == 1) {
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(menu->owner, struct SmpButtonOwnerView *);
-#else
-#line 261
-        owner = menu->owner;
-#endif
+        owner = ((struct SmpButtonOwnerView *)(menu->owner));
 #line 262
         if (--menu->index < 0) {
             menu->index = menu->count - 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(owner->selected, &menu->entries[menu->index]);
-#else
-#line 265
-        owner->selected = &menu->entries[menu->index];
-#endif
+        ((owner->selected) = (&menu->entries[menu->index]));
 #line 266
         SoundElement_PlayFlatSound(3713);
         SmpButton_NoteListMoved(menu);
@@ -424,7 +354,7 @@ s32 SmpButton_DestroyListController(void *allocation) {
 }
 
 void SmpButton_RegisterButtonClass(void) {
-    SmSmngr_RegisterElementHandlers(2913, g_SmpButton_DispatchButtonEventAddress, g_SmpButton_DrawButtonWidgetAddress, 3);
+    SmSmngr_RegisterElementHandlers(2913, SmpButton_DispatchButtonEvent, SmpButton_DrawButtonWidget, 3);
 }
 
 void SmpButton_WrapButtonWidget(s32 widgetResourceId) {
@@ -434,11 +364,10 @@ void SmpButton_WrapButtonWidget(s32 widgetResourceId) {
 
     source = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), widgetResourceId & 0xFFFF);
     context = Node_GetScreenData(GetMenuScreenOwner());
-    result = Cache_AllocateMemory(68);
-    XPlus_FillBytes(result, 0, 68);
-    *(Header44 *)result = *(Header44 *)source;
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
+    __builtin_memcpy(result, source, __builtin_offsetof(__typeof__(*result), handler));
     result->kind = 2913;
-    *(InstanceHdr *)&result->fields_2C = *(InstanceHdr *)&source->fields_2C;
     Node_WrapNodeInParent(source, result);
     source->resource = -1;
     Node_ReplaceNodeRefs(context, source, result);
@@ -452,11 +381,10 @@ void SmpButton_EnsureButtonWrapper(RecordSmpButtonEnsureButtonWrapper *source) {
         return;
     }
     context = Node_GetScreenData(GetMenuScreenOwner());
-    result = Cache_AllocateMemory(68);
-    XPlus_FillBytes(result, 0, 68);
-    *(Header44 *)result = *(Header44 *)source;
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
+    __builtin_memcpy(result, source, __builtin_offsetof(__typeof__(*result), handler));
     result->kind = 2913;
-    *(InstanceHdr *)&result->fields_2C = *(InstanceHdr *)&source->fields_2C;
     Node_WrapNodeInParent(source, result);
     source->resource = -1;
     Node_ReplaceNodeRefs(context, source, result);
@@ -466,64 +394,44 @@ s32 SmpButton_DispatchButtonEvent(void *widget, s32 eventId, s32 eventData0, s32
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_buttonWidgetEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 320
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 321
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 325
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 326
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 329
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 330
     }
     return 0;
 }
 
 void SmpButton_DrawButtonWidget(Shared_Item *widget, Args args) {
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((widget->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(GUEST_GET(widget->label, void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 351
-        Widget_DrawVisibleSiblings(widget->label, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+        Widget_DrawVisibleSiblings(((void *)(widget->label)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 352
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }
@@ -537,12 +445,7 @@ void SmpButton_DrawButtonWidget(Shared_Item *widget, Args args) {
 s32 SmpButton_DimButtonItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 367
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 368
         if (item->kind != 8) {
             item->alpha = 100;
@@ -560,12 +463,7 @@ s32 SmpButton_DimButtonItems(struct SmpControlItemListView *menu) {
 s32 SmpButton_HighlightButtonItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 384
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 385
         if (item->kind != 8) {
             item->alpha = 200;
@@ -578,24 +476,14 @@ s32 SmpButton_DimButtonItemsWithSound(MenuOverlayOwnerView *button) {
     void *p;
 
     if (UI_MenuFocusTickAudible()) SoundElement_PlayFlatSound(3700);
-#if __SIZEOF_POINTER__ > 4
-    p = GUEST_GET(button->root, void *);
-#else
-#line 396
-    p = button->root;
-#endif
+    p = ((void *)(button->root));
 #line 397
     if (p != 0) {
         do {
             if ((u16)((NodeMenuCreateOverlayNode *)p)->kind != 8) {
                 ((NodeMenuCreateOverlayNode *)p)->alpha = 100;
             }
-#if __SIZEOF_POINTER__ > 4
-            p = GUEST_PTR(((NodeMenuCreateOverlayNode *)p)->words_00[1], NodeMenuCreateOverlayNode *);
-#else
-#line 402
-            p = (NodeMenuCreateOverlayNode *)((NodeMenuCreateOverlayNode *)p)->words_00[1];
-#endif
+            p = ((NodeMenuCreateOverlayNode *)(((NodeMenuCreateOverlayNode *)p)->words_00[1]));
 #line 403
         } while (p != 0);
     }

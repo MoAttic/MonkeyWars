@@ -76,11 +76,7 @@ typedef union Rotation { f32 f[4]; u32 word[4]; } Rotation;
 typedef union TransformVector { CVector3 value; u32 word[3]; } TransformVector;
 extern void Camera_AdvanceOverlayFade(Overlay *overlay);
 extern void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVector3 *out);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_CAMERA_FADE_AND_COLOR_BLEND_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_CAMERA_FADE_AND_COLOR_BLEND_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

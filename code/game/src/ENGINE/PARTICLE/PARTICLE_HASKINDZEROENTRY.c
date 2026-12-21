@@ -19,12 +19,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 20
-extern ParticleKindEntrySets *g_weaponInfoByType[];
-#endif
+extern void *g_weaponInfoByType[];
 
 s32 Particle_HasKindOneEntry(ParticleKindListView *obj) {
     s32 i;
@@ -33,22 +28,12 @@ s32 Particle_HasKindOneEntry(ParticleKindListView *obj) {
 
     for (i = 0; i < 22; i++) {
         for (j = 0; j < 3; j++) {
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->first[j], ParticleKindIdEntry *);
-#else
-#line 29
-            entry = g_weaponInfoByType[i]->first[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 30
             if (entry != 0 && entry->id == obj->kind && entry->kind == 1) {
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->second[j], ParticleKindIdEntry *);
-#else
-#line 33
-            entry = g_weaponInfoByType[i]->second[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 34
             if (entry != 0 && entry->id == obj->kind && entry->kind == 1) {
                 return 1;
@@ -75,22 +60,12 @@ s32 Particle_HasKindZeroEntry(ParticleKindListView *obj) {
     if (obj->kind == 1063) return 1;
     for (i = 0; i < 22; i++) {
         for (j = 0; j < 3; j++) {
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->first[j], ParticleKindIdEntry *);
-#else
-#line 59
-            entry = g_weaponInfoByType[i]->first[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 60
             if (entry != 0 && entry->id == obj->kind && entry->kind == 0) {
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->second[j], ParticleKindIdEntry *);
-#else
-#line 63
-            entry = g_weaponInfoByType[i]->second[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 64
             if (entry != 0 && entry->id == obj->kind && entry->kind == 0) {
                 return 1;
@@ -116,22 +91,12 @@ s32 Particle_HasKindTwoEntry(ParticleKindListView *obj) {
 
     for (i = 0; i < 22; i++) {
         for (j = 0; j < 3; j++) {
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->first[j], ParticleKindIdEntry *);
-#else
-#line 88
-            entry = g_weaponInfoByType[i]->first[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 89
             if (entry != 0 && entry->id == obj->kind && entry->kind == 2) {
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            entry = GUEST_GET(GUEST_GET(g_weaponInfoByType[i], ParticleKindEntrySets *)->second[j], ParticleKindIdEntry *);
-#else
-#line 92
-            entry = g_weaponInfoByType[i]->second[j];
-#endif
+            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 93
             if (entry != 0 && entry->id == obj->kind && entry->kind == 2) {
                 return 1;
@@ -147,7 +112,7 @@ extern unsigned char g_actorParticleEffectSystem[];
 
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 extern void Playerai_StartDamageTimer(void *, f32, f32, int, s32);
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 #line 109
@@ -187,40 +152,20 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     XPlus_FillMemory(&scratch, 0, 12);
     if (((Shared_Particle *)particle)->inst.type == 1039) {
         SoundElement_PlaySoundAtPosition(3290, ((Shared_ActorView *)player)->position.vector,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_WORD(s32, &((Shared_ActorView *)player)->position.vector), -1);
-#else
-#line 144
-                      (s32)&((Shared_ActorView *)player)->position.vector, -1);
-#endif
+                      ((&((Shared_ActorView *)player)->position.vector)), -1);
 #line 145
         Playerai_StartDamageTimer(player, 30.0f, 3.0f,
-#if __SIZEOF_POINTER__ > 4
-                     GUEST_GET_WORD(((Shared_Particle *)particle)->owner), 0);
-#else
-#line 146
-                     GUEST_WORD(int, ((Shared_Particle *)particle)->owner), 0);
-#endif
+                     ((uintptr_t)(((Shared_Particle *)particle)->owner)), 0);
 #line 147
         CScene_StartEventClips(&g_world,
-#if __SIZEOF_POINTER__ > 4
-                      &(GUEST_GET(((Shared_ActorView *)player)->controller, ControllerProfile *))->effectPool,
-#else
-#line 148
-                      &((ControllerProfile *)((Shared_ActorView *)player)->controller)->effectPool,
-#endif
+                      &(((ControllerProfile *)(((Shared_ActorView *)player)->controller)))->effectPool,
 #line 149
                       20, *(CVector3 *)&scratch, g_particleOwnerImpactRadiusAndStrength[1], g_particleOwnerImpactDuration[0]);
 #line 150
         ((Shared_ActorView *)player)->impactTimer = g_particleOwnerImpactDuration[1];
     }
 
-#if __SIZEOF_POINTER__ > 4
-    particleDescription = GUEST_GET(((Shared_Particle *)particle)->desc, struct Shared_ParticleDesc *);
-#else
-#line 153
-    particleDescription = ((Shared_Particle *)particle)->desc;
-#endif
+    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
 #line 154
     if (Particle_HasSurfaceFlag(particle) != 0) {
         contactEventIndex = 12;
@@ -228,24 +173,14 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         contactEventIndex = 10;
     }
     eventHalfwordOffset = contactEventIndex * 2;
-#if __SIZEOF_POINTER__ > 4
-    events = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *);
-#else
-#line 160
-    events = particleDescription->events;
-#endif
+    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
 #line 161
     eventHalfwordAddress = (char *)events + eventHalfwordOffset;
     model = events->particles[contactEventIndex];
     contactEffectId = events->effects[contactEventIndex];
     eventParameterAddress = (char *)events + (contactEventIndex * 8);
     pair = events->parameters[contactEventIndex];
-#if __SIZEOF_POINTER__ > 4
-    contactSoundId = GUEST_GET(particleDescription->events, struct Shared_ParticleEvents *)->sounds[contactEventIndex];
-#else
-#line 166
-    contactSoundId = particleDescription->events->sounds[contactEventIndex];
-#endif
+    contactSoundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[contactEventIndex];
 #line 167
     if (contactEffectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, contactEffectId, -1,
@@ -269,12 +204,7 @@ void Particle_EncodeRenderLayer(void *actor, s32 *renderFlags) {
     s32 result;
 
     result = 0;
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(((Shared_Particle *)actor)->desc, struct Shared_ParticleDesc *)->flags) & 0x02000000) {
-#else
-#line 189
-    if ((((Shared_Particle *)actor)->desc->flags) & 0x02000000) {
-#endif
+    if ((((struct Shared_ParticleDesc *)(((Shared_Particle *)actor)->desc))->flags) & 0x02000000) {
 #line 190
         if (((Shared_Particle *)actor)->flags & 2) {
             result = 2;

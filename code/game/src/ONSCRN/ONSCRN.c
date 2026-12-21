@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -52,12 +53,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
         return;
     }
     wide = Frontend_GetScreenMode() == 0 ? 0.75f : 1.0f;
-#if __SIZEOF_POINTER__ > 4
-    scale = GUEST_GET(g_gameplayCameraList.camera, struct GameplayCamera *)->viewHeight / (f32) g_hudReferenceViewportHeight;
-#else
-#line 57
-    scale = g_gameplayCameraList.camera->viewHeight / (f32) g_hudReferenceViewportHeight;
-#endif
+    scale = ((struct GameplayCamera *)(g_gameSession.players->active.head))->viewHeight / (f32) g_hudReferenceViewportHeight;
 #line 58
     scale = scale * wide;
     switch (which) {
@@ -115,23 +111,13 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
         OnScreen_SetupTextRendering();
         OnScreen_SetTextScale(0.4f, scale * 0.4f);
         OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-#if __SIZEOF_POINTER__ > 4
-        Onscrn_DrawText(GUEST_GET(hud->bars[0].label, void *), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#else
-#line 115
-        Onscrn_DrawText(hud->bars[0].label, left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#endif
+        Onscrn_DrawText(((void *)(hud->bars[0].label)), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
 #line 116
     } else {
         OnScreen_SetupTextRendering();
         OnScreen_SetTextScale(0.4f, scale * 0.4f);
         OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-#if __SIZEOF_POINTER__ > 4
-        Onscrn_DrawText(GUEST_GET(hud->bars[1].label, void *), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#else
-#line 120
-        Onscrn_DrawText(hud->bars[1].label, left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#endif
+        Onscrn_DrawText(((void *)(hud->bars[1].label)), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
 #line 121
     }
 }
@@ -141,10 +127,10 @@ static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
     if (a && x1 > x0 && y1 > y0)
-        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, a, x0, y0, x1, y1);
+        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, a, x0, y0, x1, y1);
 }
 
-extern s32 Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
+extern void *Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
 
 extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
 
@@ -168,114 +154,54 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
         case 1:
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(m->script)!= 0) {
-#else
-#line 157
-            if (m->script != 0) {
-#endif
+            if (((uintptr_t)(m->script))!= 0) {
 #line 158
-#if __SIZEOF_POINTER__ > 4
-                switch (*((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)))) {
-#else
-#line 158
-                switch (*m->script++) {
-#endif
+                switch (*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)))) {
 #line 159
                 case 6:
                     m->state = 0;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(m->script, 0);
-#else
-#line 161
-                    m->script = 0;
-#endif
+                    ((m->script) = (void *)(0));
 #line 162
                     break;
                 case 1:
                     next = 1;
-#if __SIZEOF_POINTER__ > 4
-                    m->x = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 165
-                    m->x = *m->script++;
-#endif
+                    m->x = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 166
-#if __SIZEOF_POINTER__ > 4
-                    m->y = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 166
-                    m->y = *m->script++;
-#endif
+                    m->y = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 167
                     break;
                 case 2:
                     m->state = 3;
-#if __SIZEOF_POINTER__ > 4
-                    m->wait = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 170
-                    m->wait = *m->script++;
-#endif
+                    m->wait = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 171
                     break;
                 case 3:
                     m->active = 1;
                     m->state = 4;
-#if __SIZEOF_POINTER__ > 4
-                    m->targetX = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 175
-                    m->targetX = *m->script++;
-#endif
+                    m->targetX = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 176
-#if __SIZEOF_POINTER__ > 4
-                    m->targetY = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 176
-                    m->targetY = *m->script++;
-#endif
+                    m->targetY = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 177
-#if __SIZEOF_POINTER__ > 4
-                    m->rate = 1.0f / *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32)));
-#else
-#line 177
-                    m->rate = 1.0f / *m->script++;
-#endif
+                    m->rate = 1.0f / *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 178
                     break;
                 case 4:
                     m->active = 1;
                     m->state = 5;
                     m->velY = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-                    m->accelY = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
-#else
-#line 183
-                    m->accelY = *m->script++ * (1.0f / 65536.0f);
-#endif
+                    m->accelY = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
 #line 184
                     break;
                 case 5:
                     m->active = 1;
                     m->state = 6;
                     m->velX = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-                    m->accelX = *((s32 *)n64c_guest_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
-#else
-#line 189
-                    m->accelX = *m->script++ * (1.0f / 65536.0f);
-#endif
+                    m->accelX = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
 #line 190
                     break;
                 default:
                     m->state = 1;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(m->script, 0);
-#else
-#line 193
-                    m->script = 0;
-#endif
+                    ((m->script) = (void *)(0));
 #line 194
                     break;
                 }
@@ -345,7 +271,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
         size = scaleY = 1.0f;
     if (size <= 0 || scaleY <= 0)
         return;
-    const s32 sprites = Scene_StartWorldEffect(&g_world, 4, 16, 1);
+    void *sprites = Scene_StartWorldEffect(&g_world, 4, 16, 1);
     if (!sprites)
         return;
 
@@ -359,7 +285,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
     if (value < 0)
         digits[count++] = 10;
 
-    struct CacheResourceNode *font = GUEST_PTR(sprites, struct CacheResourceNode *);
+    struct CacheResourceNode *font = sprites;
     s32 i;
     for (i = 0; i < count; ++i) {
         const s32 digit = digits[rightAlign ? i : count - 1 - i];

@@ -35,7 +35,7 @@ struct CCollisionInfo2_t;
 extern s32 Unicol_SweepActorMotion(void *actor, CVector3 startPosition, CVector3 endPosition, struct CCollisionInfo2_t *collisionInfo,
                          f32 reach, f32 radius, f32 height, f32 baseOffset);
 
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
+extern void * g_collisionCurrentActor;
 #define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, char [])
 
 /* Updates a player's charge effect: cancels the charge and moves its effect to state 3 when the
@@ -187,20 +187,11 @@ void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
     f32 actorReach;
     f32 heightAdjustment;
 
-#if __SIZEOF_POINTER__ > 4
-    heightAdjustment = ((((GUEST_GET(player->definition, ModelBlend *)->height -
+    heightAdjustment = ((((((ModelBlend *)(player->definition))->height -
                     player->cameraOffset) -
                    player->crouchDepth) -
                   player->eyeOffset) -
                  player->heightDelta);
-#else
-#line 187
-    heightAdjustment = (((((ModelBlend *)(player->definition))->height -
-                    player->cameraOffset) -
-                   player->crouchDepth) -
-                  player->eyeOffset) -
-                 player->heightDelta;
-#endif
 #line 192
     if (heightAdjustment > 0.0f) {
         actorReach = InstHdr_GetActorReach(actor);
@@ -213,12 +204,7 @@ void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
         if (Unicol_SweepActorMotion(actor, actor->position0, next,
                            &g_playerCollisionProbe, actorReach, actorRadius, actorHeight,
                            actorBaseOffset) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            collisionHeight = GUEST_GET(*(N64cGuestPtr *)g_collisionCurrentActor, Shared_Floor *)->y -
-#else
-#line 203
             collisionHeight = ((Shared_Floor *)(*(void **)g_collisionCurrentActor))->y -
-#endif
                       actor->position0.y;
             player->previousPosition.y -= heightAdjustment - collisionHeight;
             heightAdjustment = collisionHeight;
@@ -234,20 +220,9 @@ void Playerai_UpdateWeaponEffectBlend(void *player) {
 
     target = 0.0f;
     effect = &((PlayerWeaponChargeEffectView *)(player))->effect;
-#if __SIZEOF_POINTER__ > 4
-    if (((struct WeaponChargeAmmunitionView *)(GUEST_GET(g_weaponInfoByType[((PlayerWeaponChargeEffectView *)(player))->weaponType], void *)))->ammunition <= 0
+    if (((struct WeaponChargeAmmunitionView *)(((void *)(g_weaponInfoByType[((PlayerWeaponChargeEffectView *)(player))->weaponType]))))->ammunition <= 0
         || ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled == 0
-#else
-#line 219
-    if (((struct WeaponChargeAmmunitionView *)(g_weaponInfoByType[((PlayerWeaponChargeEffectView *)(player))->weaponType]))->ammunition <= 0
-        || ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled == 0
-#endif
-#if __SIZEOF_POINTER__ > 4
-        || (g_gameSettings.counters.m_bFragTagOn != 0 && (GUEST_GET(((PlayerWeaponChargeEffectView *) player)->profile, struct FragTagProfileFlagView *))->fragTagEnabled != 0)) {
-#else
-#line 221
-        || (g_gameSettings.counters.m_bFragTagOn != 0 && ((struct FragTagProfileFlagView *) ((PlayerWeaponChargeEffectView *) player)->profile)->fragTagEnabled != 0)) {
-#endif
+        || (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((PlayerWeaponChargeEffectView *) player)->profile)))->fragTagEnabled != 0)) {
 #line 222
         do {
             ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled = 0;
@@ -278,12 +253,7 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     PlayerRangedPitchEventView *event = poseEvent;
     ActorPlayerControllerView *object;
 
-#if __SIZEOF_POINTER__ > 4
-    range = GUEST_GET(event->pitchLimits, PlayerRangedPitchLimits *);
-#else
-#line 251
-    range = event->pitchLimits;
-#endif
+    range = ((PlayerRangedPitchLimits *)(event->pitchLimits));
 #line 252
     value = event->eventIndex;
     if (value < range->firstEventIndex) {
@@ -293,19 +263,9 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
         return;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(event->actor, ActorPlayerControllerView *);
-#else
-#line 260
-    object = event->actor;
-#endif
+    object = ((ActorPlayerControllerView *)(event->actor));
 #line 261
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(object->player, PlayerRangedPitchStateView *);
-#else
-#line 261
-    actor = object->player;
-#endif
+    actor = ((PlayerRangedPitchStateView *)(object->player));
 #line 262
     amount = -actor->rangedPitch;
     if (actor->action == 15) {
@@ -318,7 +278,7 @@ s32 Playerai_HasLinkedWorldFlagSix(struct LinkedWorldFlagsView *object) {
     struct EntryPlayerHasLinkedWorldFlagSix *entry;
 
     if (object->flags != 0) {
-        entry = Scene_GetModelRecordByIndexPointer(&g_world, GUEST_PTR(object->flags, void *));
+        entry = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->flags)));
 #line 274
         if (entry != 0 && (entry->flags & 0x40)) {
             return 1;
@@ -341,19 +301,9 @@ void Playerai_UpdateTeamScore(TargetSelectionObj *a, TargetSelectionObj *b, s32 
     s32 *losses;
 
     if (c->teams != 0) {
-#if __SIZEOF_POINTER__ > 4
-        teamA = GUEST_GET(a->slot, Record *)->team;
-#else
-#line 295
-        teamA = a->slot->team;
-#endif
+        teamA = ((Record *)(a->slot))->team;
 #line 296
-#if __SIZEOF_POINTER__ > 4
-        teamB = GUEST_GET(b->slot, Record *)->team;
-#else
-#line 296
-        teamB = b->slot->team;
-#endif
+        teamB = ((Record *)(b->slot))->team;
 #line 297
         if (teamA >= 0) {
           if (teamA < 5) {

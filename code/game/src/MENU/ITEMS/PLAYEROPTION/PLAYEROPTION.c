@@ -37,19 +37,9 @@ extern struct Shared_Game g_gameSettings;
 
 
 #if defined(VERSION_EU)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption79StepText_eu;
-#else
-#line 38
-extern char *g_playerOption79StepText_eu;
-#endif
+extern void *g_playerOption79StepText_eu;
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption79StepText_eu_x;
-#else
-#line 40
-extern char *g_playerOption79StepText_eu_x;
-#endif
+extern void *g_playerOption79StepText_eu_x;
 #else
 #endif
 
@@ -73,19 +63,9 @@ extern s32 Menu_CountLineChars(struct Field *);
 
 
 #if defined(VERSION_EU)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7AStepText_eu;
-#else
-#line 64
-extern char *g_playerOption7AStepText_eu;
-#endif
+extern void *g_playerOption7AStepText_eu;
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerOption7AStepText_eu_x;
-#else
-#line 66
-extern char *g_playerOption7AStepText_eu_x;
-#endif
+extern void *g_playerOption7AStepText_eu_x;
 #else
 #endif
 
@@ -143,19 +123,9 @@ s32 Items_AdjustPackedGameOption(void *first, void *second) {
 s32 Items_AdjustPlayerOption79(void *first, struct PlayerSettingsTextHolder *holder) {
     struct PlayerOptions *settings = &g_playerPartnerNameFallback;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0 && GUEST_GET_WORD(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings)!= 0) {
-#else
-#line 123
-    if (holder->owner != 0 && holder->owner->settings != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 124
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 124
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 125
     }
     settings->option79 = Menu_AdjustValue(holder, settings->option79, 8, 8, 248, 0);
@@ -167,29 +137,14 @@ s32 Items_FormatPlayerOption79Step(struct Field *field, struct PlayerSettingsTex
     s32 step;
     char *text;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0 && GUEST_GET_WORD(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings)!= 0) {
-#else
-#line 135
-    if (holder->owner != 0 && holder->owner->settings != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 136
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 136
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 137
     }
     step = (settings->option79 - 128) / 8;
     if (step == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption79ZeroText);
-#else
-#line 140
-        field->text = &g_playerOption79ZeroText;
-#endif
+        ((field->text) = (&g_playerOption79ZeroText));
 #line 141
     } else if (step > 0) {
 #if defined(VERSION_EU)
@@ -197,24 +152,14 @@ s32 Items_FormatPlayerOption79Step(struct Field *field, struct PlayerSettingsTex
 #elif defined(VERSION_EU_X)
         field->text = &g_playerOption79StepText_eu_x;
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption79StepText);
-#else
-#line 147
-        field->text = &g_playerOption79StepText;
-#endif
+        ((field->text) = (&g_playerOption79StepText));
 #line 148
 #endif
         text =
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 field->text[g_gameSettings.language]
 #else
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
-#else
-#line 153
-*field->text
-#endif
+((char *)(*((void **)(field->text))))
 #line 154
 #endif
 ;
@@ -225,24 +170,14 @@ GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
 #elif defined(VERSION_EU_X)
         field->text = &g_playerOption79StepText_eu_x;
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption79StepText);
-#else
-#line 163
-        field->text = &g_playerOption79StepText;
-#endif
+        ((field->text) = (&g_playerOption79StepText));
 #line 164
 #endif
         text =
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 field->text[g_gameSettings.language]
 #else
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
-#else
-#line 169
-*field->text
-#endif
+((char *)(*((void **)(field->text))))
 #line 170
 #endif
 ;
@@ -258,19 +193,9 @@ GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
 s32 Items_AdjustPlayerOption7A(void *first, struct PlayerSettingsTextHolder *holder) {
     struct PlayerOptions *settings = &g_playerPartnerNameFallback;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0 && GUEST_GET_WORD(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings)!= 0) {
-#else
-#line 184
-    if (holder->owner != 0 && holder->owner->settings != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 185
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 185
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 186
     }
     settings->option7A = Menu_AdjustValue(holder, settings->option7A, 8, 8, 248, 0);
@@ -282,29 +207,14 @@ s32 Items_FormatPlayerOption7AStep(struct Field *field, struct PlayerSettingsTex
     s32 step;
     char *text;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0 && GUEST_GET_WORD(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings)!= 0) {
-#else
-#line 196
-    if (holder->owner != 0 && holder->owner->settings != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 197
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 197
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 198
     }
     step = (settings->option7A - 128) / 8;
     if (step == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption7AZeroText);
-#else
-#line 201
-        field->text = &g_playerOption7AZeroText;
-#endif
+        ((field->text) = (&g_playerOption7AZeroText));
 #line 202
     } else if (step > 0) {
 #if defined(VERSION_EU)
@@ -312,24 +222,14 @@ s32 Items_FormatPlayerOption7AStep(struct Field *field, struct PlayerSettingsTex
 #elif defined(VERSION_EU_X)
         field->text = &g_playerOption7AStepText_eu_x;
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption7AStepText);
-#else
-#line 208
-        field->text = &g_playerOption7AStepText;
-#endif
+        ((field->text) = (&g_playerOption7AStepText));
 #line 209
 #endif
         text =
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 field->text[g_gameSettings.language]
 #else
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
-#else
-#line 214
-*field->text
-#endif
+((char *)(*((void **)(field->text))))
 #line 215
 #endif
 ;
@@ -340,24 +240,14 @@ GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
 #elif defined(VERSION_EU_X)
         field->text = &g_playerOption7AStepText_eu_x;
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_playerOption7AStepText);
-#else
-#line 224
-        field->text = &g_playerOption7AStepText;
-#endif
+        ((field->text) = (&g_playerOption7AStepText));
 #line 225
 #endif
         text =
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 field->text[g_gameSettings.language]
 #else
-#if __SIZEOF_POINTER__ > 4
-GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *)
-#else
-#line 230
-*field->text
-#endif
+((char *)(*((void **)(field->text))))
 #line 231
 #endif
 ;
@@ -374,36 +264,16 @@ s32 Items_SelectPlayerFlag82Text(struct PakActionLabelView *field, struct Player
     s32 result = 0;
     struct PlayerOptions *settings = &g_playerPartnerNameFallback;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0) {
-#else
-#line 246
-    if (holder->owner != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0) {
 #line 247
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 247
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 248
     }
     if (settings->flag82 == 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_playerFlag82OnText);
-#else
-#line 250
-        field->text = g_playerFlag82OnText;
-#endif
+        ((field->text) = (g_playerFlag82OnText));
 #line 251
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_playerFlag82OffText);
-#else
-#line 252
-        field->text = g_playerFlag82OffText;
-#endif
+        ((field->text) = (g_playerFlag82OffText));
 #line 253
     }
     return result;
@@ -412,19 +282,9 @@ s32 Items_SelectPlayerFlag82Text(struct PakActionLabelView *field, struct Player
 s32 Items_TogglePlayerFlag82(void *unused, struct PlayerSettingsTextHolder *holder) {
     struct PlayerOptions *settings = &g_playerPartnerNameFallback;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(holder->owner)!= 0) {
-#else
-#line 260
-    if (holder->owner != 0) {
-#endif
+    if (((uintptr_t)(holder->owner))!= 0) {
 #line 261
-#if __SIZEOF_POINTER__ > 4
-        settings = GUEST_GET(GUEST_GET(holder->owner, struct PlayerSettingsOwnerView *)->settings, struct PlayerOptions *);
-#else
-#line 261
-        settings = holder->owner->settings;
-#endif
+        settings = ((struct PlayerOptions *)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings));
 #line 262
     }
     if (settings->flag82 == 1) {
@@ -445,12 +305,7 @@ s32 Items_UpdateScreenModeMenuItem(struct MenuTextResultView *record) {
     } else {
         record->flags &= ~0x1000000;
     }
-#if __SIZEOF_POINTER__ > 4
-    record->value = GUEST_WORD(s32, Frontend_GetScreenModePalette());
-#else
-#line 281
-    record->value = (s32)Frontend_GetScreenModePalette();
-#endif
+    record->value = ((s32)(Frontend_GetScreenModePalette()));
 #line 282
     return 0;
 }

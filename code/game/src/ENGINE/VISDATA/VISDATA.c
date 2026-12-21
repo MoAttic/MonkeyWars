@@ -15,7 +15,7 @@
 
 s32 CBitReader_ReadBits(BitReader *, s32);
 
-extern void AnimPool_InitializeBitReader(s32 *value, s32 word);
+extern void AnimPool_InitializeBitReader(BitReader *reader, void *data);
 /* Decode a 17-by-17 region grid, then replace variable cells with stream offsets. */
 void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
                    DraftStreamData *source, CVector3 *position) {
@@ -28,12 +28,7 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     streamCount = *streamTable;
     streamIndex = 1;
     while (streamIndex < streamCount) {
-#if __SIZEOF_POINTER__ > 4
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, GetPackSection(streamTable, streamIndex)));
-#else
-#line 31
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, GetPackSection(streamTable, streamIndex)));
-#endif
+        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, streamIndex));
 #line 32
         *(s32 *)&minimum.x = CBitReader_ReadBits(&grid->reader, 32);
         *(s32 *)&minimum.y = CBitReader_ReadBits(&grid->reader, 32);
@@ -47,12 +42,7 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
         streamIndex++;
     }
     if (streamIndex == streamCount) {
-#if __SIZEOF_POINTER__ > 4
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, GetPackSection(streamTable, 0)));
-#else
-#line 44
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, GetPackSection(streamTable, 0)));
-#endif
+        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, 0));
 #line 45
     }
     for (index = row = 0; row < 17; row++) {

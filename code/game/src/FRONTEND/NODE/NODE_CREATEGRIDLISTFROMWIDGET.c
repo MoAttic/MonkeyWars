@@ -71,18 +71,13 @@ void Node_DrawGridListCells(GridList *gridList, sm_dldc style) {
 
 s32 Node_CreateGridListFromWidget(s32 widgetResourceId, u8 cellWidth, u8 cellHeight, u8 columnCount, u8 rowCount, u8 initialColumn, u8 initialRow) {
     MenuWidget *source;
-    s32 context;
+    void *context;
     MenuWidget *result;
     s32 size;
     void *cells;
 
     source = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), widgetResourceId & 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_WORD(s32, Node_GetScreenData(GetMenuScreenOwner()));
-#else
-#line 80
-    context = GUEST_WORD(int, Node_GetScreenData(GetMenuScreenOwner()));
-#endif
+    context = ((void *)(Node_GetScreenData(GetMenuScreenOwner())));
 #line 81
     result = Cache_AllocateMemory(96);
     XPlus_FillBytes(result, 0, 96);
@@ -100,20 +95,10 @@ s32 Node_CreateGridListFromWidget(s32 widgetResourceId, u8 cellWidth, u8 cellHei
     result->selectedColumn = initialColumn;
     size = columnCount * rowCount * 8;
     cells = Cache_AllocateMemory(size);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(result->cells, cells);
-#else
-#line 97
-    result->cells = cells;
-#endif
+    ((result->cells) = (cells));
 #line 98
     XPlus_FillBytes(cells, 0, size);
-#if __SIZEOF_POINTER__ > 4
-    Node_ReplaceWidgetLinks(GUEST_PTR(context, NodeFrontendReplaceWidgetLinks *), 0, source, result);
-#else
-#line 99
-    Node_ReplaceWidgetLinks(GUEST_PTR(context, void *), 0, source, result);
-#endif
+    Node_ReplaceWidgetLinks(((NodeFrontendReplaceWidgetLinks *)(context)), 0, source, result);
 #line 100
     return 1;
 }
@@ -121,38 +106,18 @@ s32 Node_CreateGridListFromWidget(s32 widgetResourceId, u8 cellWidth, u8 cellHei
 void Node_SetGridCellValues(s32 identifier, s32 row, s32 column, s32 first, s32 second) {
     EntryFrontendSetGridCellValues *entry = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), (u16)identifier);
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(entry->cells, struct IntPair *)[row * entry->width + column].first = first;
-#else
-#line 106
-    entry->cells[row * entry->width + column].first = first;
-#endif
+    ((struct IntPair *)(entry->cells))[row * entry->width + column].first = first;
 #line 107
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(entry->cells, struct IntPair *)[row * entry->width + column].second = second;
-#else
-#line 107
-    entry->cells[row * entry->width + column].second = second;
-#endif
+    ((struct IntPair *)(entry->cells))[row * entry->width + column].second = second;
 #line 108
 }
 
 void Node_GetGridCellValues(s32 identifier, s32 row, s32 column, s32 *first, s32 *second) {
     EntryFrontendSetGridCellValues *entry = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), (u16)identifier);
 
-#if __SIZEOF_POINTER__ > 4
-    *first = GUEST_GET(entry->cells, struct IntPair *)[row * entry->width + column].first;
-#else
-#line 113
-    *first = entry->cells[row * entry->width + column].first;
-#endif
+    *first = ((struct IntPair *)(entry->cells))[row * entry->width + column].first;
 #line 114
-#if __SIZEOF_POINTER__ > 4
-    *second = GUEST_GET(entry->cells, struct IntPair *)[row * entry->width + column].second;
-#else
-#line 114
-    *second = entry->cells[row * entry->width + column].second;
-#endif
+    *second = ((struct IntPair *)(entry->cells))[row * entry->width + column].second;
 #line 115
 }
 
@@ -233,19 +198,9 @@ s32 Node_SelectNextGridColumn(u8 *entry, void *second, void *third, s32 active) 
 s32 Node_DestroyGridList(struct ObjectFrontendDestroyGridList *object) {
     struct ObjectFrontendDestroyGridList *self = object;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(object->child)!= 0) {
-#else
-#line 194
-    if (object->child != 0) {
-#endif
+    if (((uintptr_t)(object->child))!= 0) {
 #line 195
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_GET(object->child, void *));
-#else
-#line 195
-        Cache_FreeMemory(object->child);
-#endif
+        Cache_FreeMemory(((void *)(object->child)));
 #line 196
     }
     Cache_FreeMemory(self);

@@ -42,12 +42,7 @@ void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) {
 
     input = *point;
     input_ptr = &input;
-#if __SIZEOF_POINTER__ > 4
-    matrix_ptr = GUEST_GET(object->transformOwner, MatrixF *);
-#else
-#line 43
-    matrix_ptr = object->transformOwner;
-#endif
+    matrix_ptr = ((MatrixF *)(object->transformOwner));
 #line 44
 
     if (matrix_ptr != 0) {
@@ -95,12 +90,7 @@ void Player_ReleasePlayerParticleEmitters(s32 actor) {
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_forceMarkerRemovedText, g_forceMarkerAttractText, g_forceMarkerRepulseText;
-#else
-#line 90
-extern u8 *g_forceMarkerRemovedText, *g_forceMarkerAttractText, *g_forceMarkerRepulseText;
-#endif
+extern void *g_forceMarkerRemovedText, *g_forceMarkerAttractText, *g_forceMarkerRepulseText;
 extern void BuildDirectionMatrix(Matrix *, CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale);
 extern void Graphu64_AddVec3(CVector3 *result, CVector3 *left, CVector3 *right);
@@ -125,56 +115,26 @@ static inline void buildForceMarkerTransform(Shared_ActorView *player, s32 attra
 void Playerai_ToggleForceMarker(Shared_ActorView *player, s32 attract) {
     void *screen;
     u8 *text;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->aimTarget)!= 0) {
-#else
-#line 115
-    if (player->aimTarget != 0) {
-#endif
+    if (((uintptr_t)(player->aimTarget))!= 0) {
 #line 116
         if (player->marker.time > 0.0f) {
             player->marker.time = 0;
             SoundElement_PlayFlatSound(1400);
-#if __SIZEOF_POINTER__ > 4
-            screen = GUEST_GET(player->message, void *);
-#else
-#line 119
-            screen = player->message;
-#endif
+            screen = ((void *)(player->message));
 #line 120
             if (screen == 0) return;
-#if __SIZEOF_POINTER__ > 4
-            text = GUEST_GET(g_forceMarkerRemovedText, u8 *);
-#else
-#line 121
-            text = g_forceMarkerRemovedText;
-#endif
+            text = ((u8 *)(g_forceMarkerRemovedText));
         } else {
             player->targetPosition = player->aimPoint;
             player->attract = attract;
             player->marker.time = 150.0f;
             buildForceMarkerTransform(player, attract, &player->aimNormal);
             SoundElement_PlayFlatSound(1400);
-#if __SIZEOF_POINTER__ > 4
-            screen = GUEST_GET(player->message, void *);
-#else
-#line 128
-            screen = player->message;
-#endif
+            screen = ((void *)(player->message));
 #line 129
             if (screen == 0) return;
-#if __SIZEOF_POINTER__ > 4
-            if (attract != 0) text = GUEST_GET(g_forceMarkerAttractText, u8 *);
-#else
-#line 130
-            if (attract != 0) text = g_forceMarkerAttractText;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            else text = GUEST_GET(g_forceMarkerRepulseText, u8 *);
-#else
-#line 131
-            else text = g_forceMarkerRepulseText;
-#endif
+            if (attract != 0) text = ((u8 *)(g_forceMarkerAttractText));
+            else text = ((u8 *)(g_forceMarkerRepulseText));
         }
         Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, text);
     }

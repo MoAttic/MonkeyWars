@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* g_SchedHandlerspcompletionEncodedWordsBlock1.CPP */
@@ -86,17 +87,10 @@ extern char g_DrawIntroBackdropEntry[];
 extern char g_InitializeMode2Entry[];
 extern char g_AdvanceToModeFiveEntry[];
 extern char g_DrawCenteredIntroTextEntry[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_SchedHandlerspcompletionEncodedWords, 4, 36)
-".long g_InitializeFrontendScreenStateEntry,g_ExitSessionAndDisablePaksEntry,g_DrawRoundTimeoutSessionEntry,g_ResetSceneForIntroEntry,g_AdvanceIntroForMemorySizeEntry,g_DrawIntroBackdropEntry,g_InitializeMode2Entry,g_AdvanceToModeFiveEntry\n"
-".long g_DrawCenteredIntroTextEntry\n"
-N64C_ASM_DATA_END);
-#else
 #line 89
-unsigned int g_SchedHandlerspcompletionEncodedWords[9] = {
-    (unsigned int)g_InitializeFrontendScreenStateEntry, (unsigned int)g_ExitSessionAndDisablePaksEntry, (unsigned int)g_DrawRoundTimeoutSessionEntry, (unsigned int)g_ResetSceneForIntroEntry, (unsigned int)g_AdvanceIntroForMemorySizeEntry, (unsigned int)g_DrawIntroBackdropEntry, (unsigned int)g_InitializeMode2Entry, (unsigned int)g_AdvanceToModeFiveEntry,
-    (unsigned int)g_DrawCenteredIntroTextEntry,
+uintptr_t g_SchedHandlerspcompletionEncodedWords[9] = {
+    (uintptr_t)g_InitializeFrontendScreenStateEntry, (uintptr_t)g_ExitSessionAndDisablePaksEntry, (uintptr_t)g_DrawRoundTimeoutSessionEntry, (uintptr_t)g_ResetSceneForIntroEntry, (uintptr_t)g_AdvanceIntroForMemorySizeEntry, (uintptr_t)g_DrawIntroBackdropEntry, (uintptr_t)g_InitializeMode2Entry, (uintptr_t)g_AdvanceToModeFiveEntry,
+    (uintptr_t)g_DrawCenteredIntroTextEntry,
 };
-#endif
 #line 93
 #endif

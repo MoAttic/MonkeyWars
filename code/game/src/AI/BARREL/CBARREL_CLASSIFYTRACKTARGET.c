@@ -19,21 +19,11 @@ s32 Cbarrel_ClassifyTrackTarget(LevelActor *actor, RouteChaseBot *routeChaseBot,
         }
         return 3;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (target == GUEST_GET(routeChaseBot->target, LevelActor *)) {
-#else
-#line 22
-    if (target == routeChaseBot->target) {
-#endif
+    if (target == ((LevelActor *)(routeChaseBot->target))) {
 #line 23
         return 2;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(target->definition, struct ActorDefinitionFlagsView *)->kind == 5) {
-#else
-#line 25
-    if (target->definition->kind == 5) {
-#endif
+    if (((struct ActorDefinitionFlagsView *)(target->definition))->kind == 5) {
 #line 26
         return 5;
     }
@@ -42,19 +32,9 @@ s32 Cbarrel_ClassifyTrackTarget(LevelActor *actor, RouteChaseBot *routeChaseBot,
     }
     if (g_world.visibilityEnabled == 0) {
         if (target->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-            controller = GUEST_GET(target->controller, void *);
-#else
-#line 33
-            controller = target->controller;
-#endif
+            controller = ((void *)(target->controller));
 #line 34
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_GET(((Shared_ActorView *)controller)->controllerOwner, LevelActor *)== actor) &&
-#else
-#line 34
-            if ((((Shared_ActorView *)controller)->controllerOwner == actor) &&
-#endif
+            if ((((LevelActor *)(((Shared_ActorView *)controller)->controllerOwner))== actor) &&
 #line 35
                 (((Shared_ActorView *)controller)->controllerMode == 2)) {
                 return 1;

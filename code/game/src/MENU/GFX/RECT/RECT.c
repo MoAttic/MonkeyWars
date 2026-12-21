@@ -9,7 +9,7 @@
 extern int g_combineRenderStateEnabled, g_combineCachedCombineMode, g_combineCachedPrimitiveMode, g_combineCachedRenderMode;
 
 extern int g_combineCachedStateWord;
-extern GUEST_FIELD(void *) g_combineLoadedPalette;
+extern void * g_combineLoadedPalette;
 
 /* Clip the continuous image extent and its texture interval together, including mirrored draws. */
 int Rect_ClipAxis(f32 *start, f32 *end, f32 *u, f32 *v, f32 low, f32 high) {

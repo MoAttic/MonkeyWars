@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ENTRYRECAT18V3_H
 #define COMMON_ENTRYRECAT18V3_H
@@ -11,20 +11,15 @@ struct CacheEvictionEntry {
     s32 flags;
     s32 stamp;
     s32 pad14;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 12
-    struct CacheEvictionEntry *next;
-#endif
+    void *next;
 #line 13
 };
 
 struct EntryList;
 struct CacheEvictionEntry;
 
-struct HeapArena_Heap;
-typedef struct HeapArena_Heap HeapArena_Heap;
+struct Heap;
+typedef struct Heap HeapArena_Heap;
 
 struct EntryList;
 typedef struct EntryList EntryList;
@@ -35,33 +30,13 @@ typedef struct CacheHashEntry CacheHashEntry;
 
 struct HeapArenaBlock;
 struct HeapArenaBlock {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 30
-    struct HeapArenaBlock *prev;
-#endif
+    void *prev;
 #line 31
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 31
-    struct HeapArenaBlock *next;
-#endif
+    void *next;
 #line 32
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev_phys;
-#else
-#line 32
-    struct HeapArenaBlock *prev_phys;
-#endif
+    void *prev_phys;
 #line 33
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next_phys;
-#else
-#line 33
-    struct HeapArenaBlock *next_phys;
-#endif
+    void *next_phys;
 #line 34
     s32 offset;
     s32 size;
@@ -71,82 +46,33 @@ struct HeapArenaBlock {
 struct HeapArenaBlock;
 typedef struct HeapArenaBlock HeapArenaBlock;
 
-struct HeapArena_Entryrecat18v3;
-struct HeapArena_Entryrecat18v3 {
-    s32 reservedWord0;
-    s32 reservedWord4;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 46
-    HeapArenaBlock *head;
-#endif
-#line 47
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
-#line 47
-    HeapArenaBlock *tail;
-#endif
-#line 48
-};
+typedef struct Heap HeapArena_Entryrecat18v3;
 
 struct CacheHashEntry;
 struct CacheHashEntry {
     u32 key;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value;
-#else
-#line 53
-    struct ResourceLoadRequest *value;
-#endif
+    void *value;
 #line 54
     s32 index;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 55
-    struct CacheHashEntry *next;
-#endif
+    void *next;
 #line 56
 };
 
 
 
 
-struct HeapFreeBlockList;
-typedef struct HeapFreeBlockList HeapFreeBlockList;
+typedef struct Heap HeapFreeBlockList;
 
 
 struct HeapAllocationBlock;
 struct HeapAllocationBlock {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prevFree;
-#else
-#line 67
-    struct HeapAllocationBlock *prevFree;
-#endif
+    void *prevFree;
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nextFree;
-#else
-#line 68
-    struct HeapAllocationBlock *nextFree;
-#endif
+    void *nextFree;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 69
-    struct HeapAllocationBlock *prev;
-#endif
+    void *prev;
 #line 70
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 70
-    struct HeapAllocationBlock *next;
-#endif
+    void *next;
 #line 71
     u32 size;
     u32 free;
@@ -159,7 +85,6 @@ typedef struct CacheEvictionEntry CacheEvictionEntry;
 
 
 struct HeapArenaBlock;
-struct HeapArena_Heap;
 
 
 
@@ -169,11 +94,8 @@ struct Heap;
 
 
 struct HeapAllocationBlock;
-struct HeapFreeBlockList;
 
 
-struct HeapArena_Entryrecat18v3;
-typedef struct HeapArena_Entryrecat18v3 HeapArena_Entryrecat18v3;
 
 
 
@@ -192,18 +114,9 @@ extern s32 g_resourceLoadPriorityBoost;
 extern s32 g_resourceLoadIdlePriority;
 
 extern s32 g_resourceHashIndexMask;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resourceHashBuckets;
-#else
-#line 195
-extern CacheHashEntry *g_resourceHashBuckets;
-#endif
+extern void *g_resourceHashBuckets;
 extern s32 g_resourceHashInitialized;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT18V3_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT18V3_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

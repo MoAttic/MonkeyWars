@@ -19,7 +19,7 @@ s32 Menu_CountLiveNodes(void *);
 
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, SequencePromptStateView)
 
 s32 Simppool_CheckSequencePromptRequest(SequencePromptRequestView *request) {

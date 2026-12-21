@@ -190,14 +190,8 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
     Graphu64_TransformPoint(first, (char *)&((LevelActor *)object)->transform[13], output);
     {
         s32 offset = (g_lightingBufferIndex << 6) + 16;
-#if __SIZEOF_POINTER__ > 4
         Geometry_QueueDirectModel(((AnimationSprite *)(object))->model, (object + offset),
                        &g_playerModelLighting, 0, -1);
-#else
-#line 191
-        Geometry_QueueDirectModel(((AnimationSprite *)(object))->model, GUEST_PTR((object + offset), void *),
-                       &g_playerModelLighting, 0, -1);
-#endif
 #line 193
     }
     Geometry_FlushModelBatch();
@@ -205,27 +199,11 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
 }
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_tagKillerMessage[], g_tagVictimMessage[], g_captureFlagKillerMessage[], g_captureFlagKillerFollowupMessage[];
-static inline char *reactionText(void *text, MenuSettings *settings) { return GUEST_GET(((N64cGuestPtr *)text)[settings->language], char *); }
+extern void *g_tagKillerMessage[], *g_tagVictimMessage[], *g_captureFlagKillerMessage[], *g_captureFlagKillerFollowupMessage[];
+static inline char *reactionText(void *text, MenuSettings *settings) { return ((char *)(((void **)text)[settings->language])); }
 #else
-#line 200
-extern char *g_tagKillerMessage[], *g_tagVictimMessage[], *g_captureFlagKillerMessage[], *g_captureFlagKillerFollowupMessage[];
-static inline char *reactionText(void *text, MenuSettings *settings) { return ((char **)text)[settings->language]; }
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_tagKillerMessage, g_tagVictimMessage, g_captureFlagKillerMessage, g_captureFlagKillerFollowupMessage;
-#else
-#line 203
-extern char *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage, *g_captureFlagKillerFollowupMessage;
-#endif
-#if __SIZEOF_POINTER__ > 4
-static inline char *reactionText(void *text, MenuSettings *settings) { return GUEST_GET(*(N64cGuestPtr *)text, char *); }
-#else
-#line 205
-static inline char *reactionText(void *text, MenuSettings *settings) { return *(char **)text; }
-#endif
+extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage, *g_captureFlagKillerFollowupMessage;
+static inline char *reactionText(void *text, MenuSettings *settings) { return ((char *)(*(void **)text)); }
 #endif
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
@@ -240,88 +218,37 @@ void Player_PostKillMessages(Shared_ReactionPlayer *a,Shared_ReactionPlayer *b,S
     MatchModes *modes;
     if (!settings->local) return;
     if (a!=b) {
-#if __SIZEOF_POINTER__ > 4
-        if (!GUEST_GET(a->statistics, Shared_ReactionStatistics *)->isHuman) return;
-#else
-#line 218
-        if (!a->statistics->isHuman) return;
-#endif
+        if (!((Shared_ReactionStatistics *)(a->statistics))->isHuman) return;
 #line 219
         modes = &g_frontendScreenStatus.modes;
         if (modes->tag) {
-            #if __SIZEOF_POINTER__ > 4
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_tagKillerMessage, settings), GUEST_GET(b->statistics, Shared_ReactionStatistics *)->name);
-#else
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_tagKillerMessage, settings), b->statistics->name);
-#endif
+            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_tagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->statistics))->name);
 #line 223
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(a->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(a->owner, void *),a->messages[a->messageNext],1.5f);
-#else
-#line 223
-            if (a->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,a->owner,a->messages[a->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
 #line 224
             nextMessage(&a->messageNext);
-            #if __SIZEOF_POINTER__ > 4
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), GUEST_GET(a->statistics, Shared_ReactionStatistics *)->name);
-#else
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), a->statistics->name);
-#endif
+            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->statistics))->name);
 #line 227
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(b->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(b->owner, void *),b->messages[b->messageNext],1.5f);
-#else
-#line 227
-            if (b->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,b->owner,b->messages[b->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
 #line 228
         } else {
             if (!modes->captureFlag) return;
-            #if __SIZEOF_POINTER__ > 4
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_captureFlagKillerMessage, settings), GUEST_GET(b->statistics, Shared_ReactionStatistics *)->name);
-#else
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_captureFlagKillerMessage, settings), b->statistics->name);
-#endif
+            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_captureFlagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->statistics))->name);
 #line 232
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(a->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(a->owner, void *),a->messages[a->messageNext],1.5f);
-#else
-#line 232
-            if (a->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,a->owner,a->messages[a->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
 #line 233
             nextMessage(&a->messageNext);
             CopyString(a->messages[a->messageNext], reactionText(&g_captureFlagKillerFollowupMessage, settings));
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(a->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(a->owner, void *),a->messages[a->messageNext],1.5f);
-#else
-#line 235
-            if (a->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,a->owner,a->messages[a->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
 #line 236
             nextMessage(&a->messageNext);
-            #if __SIZEOF_POINTER__ > 4
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), GUEST_GET(a->statistics, Shared_ReactionStatistics *)->name);
-#else
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), a->statistics->name);
-#endif
+            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->statistics))->name);
 #line 239
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(b->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(b->owner, void *),b->messages[b->messageNext],1.5f);
-#else
-#line 239
-            if (b->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,b->owner,b->messages[b->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
 #line 240
             nextMessage(&b->messageNext);
             CopyString(b->messages[b->messageNext], reactionText(&g_captureFlagVictimFollowupMessage, settings));
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(b->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(b->owner, void *),b->messages[b->messageNext],1.5f);
-#else
-#line 242
-            if (b->owner) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,b->owner,b->messages[b->messageNext],1.5f);
-#endif
+            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
 #line 243
         }
     }
@@ -402,19 +329,9 @@ void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *dam
     creditedPlayer = 0;
     kind = -1;
     if ((Cinema_IsSequenceInWindow() == 0) && (Cinema_IsSequenceActive() == 0) && !(g_gameSettings.flags & 1)) {
-#if __SIZEOF_POINTER__ > 4
-        damagedPlayer = GUEST_GET(attacker->player, struct Shared_ReactionPlayer *);
-#else
-#line 320
-        damagedPlayer = attacker->player;
-#endif
+        damagedPlayer = ((struct Shared_ReactionPlayer *)(attacker->player));
 #line 321
-#if __SIZEOF_POINTER__ > 4
-        sourceHandle = GUEST_GET(damagedPlayer->sourceModelHandles, u16 *);
-#else
-#line 321
-        sourceHandle = damagedPlayer->sourceModelHandles;
-#endif
+        sourceHandle = ((u16 *)(damagedPlayer->sourceModelHandles));
 #line 322
         wasAlive = damagedPlayer->health > 0;
         if (sourceHandle == 0) {
@@ -444,12 +361,7 @@ flag_done:
             kind = 32;
         }
         if (packet != 0) {
-#if __SIZEOF_POINTER__ > 4
-            interactionObject = GUEST_GET(packet->sourceObject, struct Shared_ReactionObjectKind *);
-#else
-#line 350
-            interactionObject = packet->sourceObject;
-#endif
+            interactionObject = ((struct Shared_ReactionObjectKind *)(packet->sourceObject));
 #line 351
             if ((interactionObject != 0) && (interactionObject->category == 2)) {
                 interactionType = interactionObject->type;
@@ -531,23 +443,13 @@ block_47:
             Playerai_CreditDamageSource(damagedPlayer, packet);
             Player_ApplyPlayerDamage(damagedPlayer, attacker, packet->damage, packet->damageFlags, kind);
 
-#if __SIZEOF_POINTER__ > 4
-            damageSource = GUEST_GET(packet->sourceObject, struct Shared_ReactionSource *);
-#else
-#line 431
-            damageSource = packet->sourceObject;
-#endif
+            damageSource = ((struct Shared_ReactionSource *)(packet->sourceObject));
 #line 432
             if (damageSource != 0) {
                 sourceKind = damageSource->kind;
                 if (sourceKind != 1) {
                     if (sourceKind == 2) {
-#if __SIZEOF_POINTER__ > 4
-                        projectileOwner = GUEST_GET(damageSource->projectileOwner, struct Shared_ReactionPlayer *);
-#else
-#line 436
-                        projectileOwner = damageSource->projectileOwner;
-#endif
+                        projectileOwner = ((struct Shared_ReactionPlayer *)(damageSource->projectileOwner));
 #line 437
                         reaction_source = damageSource;
                         if (projectileOwner != 0) {
@@ -555,28 +457,18 @@ block_47:
                                 if (projectileOwner->flags & 0x300000) {
                                     creditedPlayer = projectileOwner;
                                 } else if (projectileOwner->type == 1036) {
-#if __SIZEOF_POINTER__ > 4
-                                    creditedPlayer = GUEST_GET(projectileOwner->player, struct Shared_ReactionPlayer *);
-#else
-#line 443
-                                    creditedPlayer = projectileOwner->player;
-#endif
+                                    creditedPlayer = ((struct Shared_ReactionPlayer *)(projectileOwner->player));
 #line 444
                                 }
                             }
                             projectileType = reaction_source->type;
                             if (((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
-#if __SIZEOF_POINTER__ > 4
-                                specialHitStatistics = GUEST_GET(creditedPlayer->statistics, void *);
-#else
-#line 448
-                                specialHitStatistics = (void *)creditedPlayer->statistics;
-#endif
+                                specialHitStatistics = ((void *)(creditedPlayer->statistics));
 #line 449
                                 specialHitStatistics->special_hits = (u16) (specialHitStatistics->special_hits + 1);
                             }
-                            facingSine = Gu_Sinf(attacker->heading);
-                            sourceForwardProjection = ((damagedPlayer->positionX - reaction_source->positionX) * -facingSine) + ((damagedPlayer->positionZ - reaction_source->positionZ) * -Math_Cosf(attacker->heading));
+                            facingSine = R_Sinf(attacker->heading);
+                            sourceForwardProjection = ((damagedPlayer->positionX - reaction_source->positionX) * -facingSine) + ((damagedPlayer->positionZ - reaction_source->positionZ) * -R_Cosf(attacker->heading));
                             if (sourceForwardProjection < g_playerDamageRearProjectionThreshold) {
 
                                 damagedPlayer->hitDirection = 1;
@@ -590,12 +482,7 @@ block_47:
                     }
                 } else {
                     if (damageSource->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-                        creditedPlayer = GUEST_GET(damageSource->player, struct Shared_ReactionPlayer *);
-#else
-#line 466
-                        creditedPlayer = damageSource->player;
-#endif
+                        creditedPlayer = ((struct Shared_ReactionPlayer *)(damageSource->player));
 #line 467
                     }
 block_69:
@@ -606,12 +493,7 @@ block_69:
             }
             if (creditedPlayer != 0) {
                 if (packet != 0) {
-#if __SIZEOF_POINTER__ > 4
-                    attributionSource = GUEST_GET(packet->sourceObject, struct Shared_ReactionAttribution *);
-#else
-#line 476
-                    attributionSource = packet->sourceObject;
-#endif
+                    attributionSource = ((struct Shared_ReactionAttribution *)(packet->sourceObject));
 #line 477
                     projectile_present = attributionSource != 0;
                     do {
@@ -635,12 +517,7 @@ block_69:
                     }
                     } while (0);
                     if ((attributionSource != 0) && (attributionSource->kind == 1) && (attributionSource->flags & 0x300000)) {
-#if __SIZEOF_POINTER__ > 4
-                        attributed_actor = GUEST_GET(attributionSource->creditedPlayer, struct Shared_ReactionPlayerIndex *);
-#else
-#line 499
-                        attributed_actor = attributionSource->creditedPlayer;
-#endif
+                        attributed_actor = ((struct Shared_ReactionPlayerIndex *)(attributionSource->creditedPlayer));
 #line 500
                         if (!(packet->damageFlags & 0x100000)) {
                             hitCounterIndex = attributed_actor->profileIndex;
@@ -655,72 +532,32 @@ block_87:
                 if (creditedPlayer != 0) {
 block_88:
                     if ((creditedPlayer != damagedPlayer) && (damagedPlayer->isBot != 0)) {
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET(GUEST_GET(damagedPlayer->botRecord, Shared_ReactionPlayerRecord *)->lastAttacker, creditedPlayer);
-#else
-#line 513
-                        damagedPlayer->botRecord->lastAttacker = creditedPlayer;
-#endif
+                        ((((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->lastAttacker) = (creditedPlayer));
 #line 514
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(damagedPlayer->botRecord, Shared_ReactionPlayerRecord *)->attackerMemoryTicks = 500;
-#else
-#line 514
-                        damagedPlayer->botRecord->attackerMemoryTicks = 500;
-#endif
+                        ((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->attackerMemoryTicks = 500;
 #line 515
                     }
                     if ((creditedPlayer != 0) && (damagedPlayer->health == 0)) {
-#if __SIZEOF_POINTER__ > 4
-                        countedDeathStatistics = GUEST_GET(damagedPlayer->statistics, void *);
-#else
-#line 517
-                        countedDeathStatistics = (void *)damagedPlayer->statistics;
-#endif
+                        countedDeathStatistics = ((void *)(damagedPlayer->statistics));
 #line 518
                         if (countedDeathStatistics->counted == 0) {
                             countedDeathStatistics->counted = 1U;
                             killerPlayerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, creditedPlayer);
-#if __SIZEOF_POINTER__ > 4
-                            victimKillStatistics = GUEST_GET(damagedPlayer->statistics, void *);
-#else
-#line 521
-                            victimKillStatistics = (void *)damagedPlayer->statistics;
-#endif
+                            victimKillStatistics = ((void *)(damagedPlayer->statistics));
 #line 522
                             if ((victimKillStatistics->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
                                 victimKillStatistics->kills_special[killerPlayerIndex]++;
                             } else {
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->kills_normal[killerPlayerIndex]++;
-#else
-#line 525
-                                damagedPlayer->statistics->kills_normal[killerPlayerIndex]++;
-#endif
+                                ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->kills_normal[killerPlayerIndex]++;
 #line 526
                             }
                             victimPlayerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, damagedPlayer);
-#if __SIZEOF_POINTER__ > 4
-                            if ((GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
-#else
-#line 528
-                            if ((damagedPlayer->statistics->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
-#endif
+                            if ((((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
 #line 529
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(creditedPlayer->statistics, Shared_ReactionStatistics *)->deaths_special[victimPlayerIndex]++;
-#else
-#line 529
-                                creditedPlayer->statistics->deaths_special[victimPlayerIndex]++;
-#endif
+                                ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->deaths_special[victimPlayerIndex]++;
 #line 530
                             } else {
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(creditedPlayer->statistics, Shared_ReactionStatistics *)->deaths_normal[victimPlayerIndex]++;
-#else
-#line 531
-                                creditedPlayer->statistics->deaths_normal[victimPlayerIndex]++;
-#endif
+                                ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->deaths_normal[victimPlayerIndex]++;
 #line 532
                             }
                             Player_PostKillMessages(damagedPlayer, creditedPlayer, packet);
@@ -733,51 +570,26 @@ block_88:
                                 }
                                 statisticsValue = nextKillHistoryCursor - ((signedKillHistoryCursor >> 3) * 8);
                                 creditedPlayer->killHistoryIndex = statisticsValue;
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_SET(creditedPlayer->killHistory[statisticsValue], damagedPlayer);
-#else
-#line 543
-                                creditedPlayer->killHistory[statisticsValue] = damagedPlayer;
-#endif
+                                ((creditedPlayer->killHistory[statisticsValue]) = (damagedPlayer));
 #line 544
                                 creditedPlayer->killHistoryTimers[creditedPlayer->killHistoryIndex] = 0xFF;
                             }
                             if (damagedPlayer != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_SET(damagedPlayer->lastKiller, creditedPlayer);
-#else
-#line 547
-                                damagedPlayer->lastKiller = creditedPlayer;
-#endif
+                                ((damagedPlayer->lastKiller) = (creditedPlayer));
 #line 548
                                 damagedPlayer->deathReactionVariant = (s32) (XPlus_NextRandomInteger() % 7);
                             }
                             if (killerPlayerIndex == victimPlayerIndex) {
-#if __SIZEOF_POINTER__ > 4
-                                suicideStatistics = GUEST_GET(damagedPlayer->statistics, void *);
-#else
-#line 551
-                                suicideStatistics = (void *)damagedPlayer->statistics;
-#endif
+                                suicideStatistics = ((void *)(damagedPlayer->statistics));
 #line 552
                                 suicideStatistics->deaths_self = (u16) (suicideStatistics->deaths_self + 1);
-#if __SIZEOF_POINTER__ > 4
-                                suicideScoreStatistics = GUEST_GET(damagedPlayer->statistics, void *);
-#else
-#line 553
-                                suicideScoreStatistics = (void *)damagedPlayer->statistics;
-#endif
+                                suicideScoreStatistics = ((void *)(damagedPlayer->statistics));
 #line 554
                                 statisticsValue = suicideScoreStatistics->score - 1;
                                 suicideScoreStatistics->score = (u16) statisticsValue;
                                 statisticsValue = g_teamScoringEnabled;
                                 if (statisticsValue != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                    suicideTeam = GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->team;
-#else
-#line 558
-                                    suicideTeam = damagedPlayer->statistics->team;
-#endif
+                                    suicideTeam = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
 #line 559
 
                                     if (suicideTeam >= 0) {
@@ -795,77 +607,32 @@ block_88:
                                     }
                                 }
                             } else {
-#if __SIZEOF_POINTER__ > 4
-                                victimDeathStatistics = GUEST_GET(damagedPlayer->statistics, void *);
-#else
-#line 575
-                                victimDeathStatistics = (void *)damagedPlayer->statistics;
-#endif
+                                victimDeathStatistics = ((void *)(damagedPlayer->statistics));
 #line 576
                                 victimDeathStatistics->deaths_other = (u16) (victimDeathStatistics->deaths_other + 1);
-#if __SIZEOF_POINTER__ > 4
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, GUEST_GET(damagedPlayer->botRecord, Shared_ReactionPlayerRecord *)->searchNodeKey);
-#else
-#line 577
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, damagedPlayer->botRecord->searchNodeKey);
-#endif
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->searchNodeKey);
 #line 578
                                 actorStatisticsNode->primaryReactionCount = (s32) (actorStatisticsNode->primaryReactionCount + 1);
-#if __SIZEOF_POINTER__ > 4
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, GUEST_GET(creditedPlayer->botRecord, Shared_ReactionPlayerRecord *)->searchNodeKey);
-#else
-#line 579
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, creditedPlayer->botRecord->searchNodeKey);
-#endif
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(creditedPlayer->botRecord))->searchNodeKey);
 #line 580
                                 actorStatisticsNode->secondaryReactionCount = (s32) (actorStatisticsNode->secondaryReactionCount + 1);
-#if __SIZEOF_POINTER__ > 4
-                                if (GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->isHuman == 1) {
-#else
-#line 581
-                                if (damagedPlayer->statistics->isHuman == 1) {
-#endif
+                                if (((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) {
 #line 582
                                     if (g_matchRoundCounters->countRule != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                        specialKillStatistics = GUEST_GET(creditedPlayer->statistics, void *);
-#else
-#line 583
-                                        specialKillStatistics = (void *)creditedPlayer->statistics;
-#endif
+                                        specialKillStatistics = ((void *)(creditedPlayer->statistics));
 #line 584
-#if __SIZEOF_POINTER__ > 4
-                                        GUEST_SET(creditedPlayer->lastCountRuleVictim, damagedPlayer);
-#else
-#line 584
-                                        creditedPlayer->lastCountRuleVictim = damagedPlayer;
-#endif
+                                        ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
 #line 585
                                         specialKillStatistics->special_kills = (u16) (specialKillStatistics->special_kills + 1);
-#if __SIZEOF_POINTER__ > 4
-                                        specialScoreStatistics = GUEST_GET(creditedPlayer->statistics, void *);
-#else
-#line 586
-                                        specialScoreStatistics = (void *)creditedPlayer->statistics;
-#endif
+                                        specialScoreStatistics = ((void *)(creditedPlayer->statistics));
 #line 587
                                         statisticsValue = specialScoreStatistics->score + 1;
                                         specialScoreStatistics->score = (u16) statisticsValue;
                                         statisticsValue = g_teamScoringEnabled;
                                         if (statisticsValue != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                            specialKillerTeam = GUEST_GET(creditedPlayer->statistics, Shared_ReactionStatistics *)->team;
-#else
-#line 591
-                                            specialKillerTeam = creditedPlayer->statistics->team;
-#endif
+                                            specialKillerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->team;
 #line 592
-#if __SIZEOF_POINTER__ > 4
-                                            score_owner_6 = GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->team;
-#else
-#line 592
-                                            score_owner_6 = damagedPlayer->statistics->team;
-#endif
+                                            score_owner_6 = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
 #line 593
 
                                             if (specialKillerTeam >= 0) {
@@ -883,12 +650,7 @@ block_88:
                                             }
                                         }
                                     } else if (g_matchRoundCounters->squads != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                        GUEST_SET(creditedPlayer->lastSquadVictim, damagedPlayer);
-#else
-#line 609
-                                        creditedPlayer->lastSquadVictim = damagedPlayer;
-#endif
+                                        ((creditedPlayer->lastSquadVictim) = (damagedPlayer));
 #line 610
                                     } else {
                                         goto block_124;
@@ -896,48 +658,23 @@ block_88:
                                 } else {
 block_124:
                                     if (g_teamScoringEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                        killerTeamStatistics = GUEST_GET(creditedPlayer->statistics, void *);
-#else
-#line 616
-                                        killerTeamStatistics = (void *)creditedPlayer->statistics;
-#endif
+                                        killerTeamStatistics = ((void *)(creditedPlayer->statistics));
 #line 617
-#if __SIZEOF_POINTER__ > 4
-                                        if (killerTeamStatistics->team == GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->team) {
-#else
-#line 617
-                                        if (killerTeamStatistics->team == damagedPlayer->statistics->team) {
-#endif
+                                        if (killerTeamStatistics->team == ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team) {
 #line 618
                                             killerTeamStatistics->score = (u16) (killerTeamStatistics->score - 1);
                                         } else {
                                             killerTeamStatistics->score = (u16) (killerTeamStatistics->score + 1);
                                         }
                                     } else {
-#if __SIZEOF_POINTER__ > 4
-                                        killerScoreStatistics = GUEST_GET(creditedPlayer->statistics, void *);
-#else
-#line 623
-                                        killerScoreStatistics = (void *)creditedPlayer->statistics;
-#endif
+                                        killerScoreStatistics = ((void *)(creditedPlayer->statistics));
 #line 624
                                         killerScoreStatistics->score = (u16) (killerScoreStatistics->score + 1);
                                     }
                                     if (g_teamScoringEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-                                        killerTeam = GUEST_GET(creditedPlayer->statistics, Shared_ReactionStatistics *)->team;
-#else
-#line 627
-                                        killerTeam = creditedPlayer->statistics->team;
-#endif
+                                        killerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->team;
 #line 628
-#if __SIZEOF_POINTER__ > 4
-                                        score_owner_8 = GUEST_GET(damagedPlayer->statistics, Shared_ReactionStatistics *)->team;
-#else
-#line 628
-                                        score_owner_8 = damagedPlayer->statistics->team;
-#endif
+                                        score_owner_8 = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
 #line 629
 
                                         if (killerTeam >= 0) {
@@ -957,14 +694,8 @@ block_134:
                                 }
                             }
 reaction_statistics_done:
-#if __SIZEOF_POINTER__ > 4
                             Particle_RetireOwnedActors(&g_actorParticleEffectSystem, damagedPlayer);
-                            Particle_ReleaseOwnerListOneEffects(&g_actorParticleEffectSystem, GUEST_WORD(s32, damagedPlayer));
-#else
-#line 647
-                            Particle_RetireOwnedActors(&g_actorParticleEffectSystem, GUEST_PTR(damagedPlayer, void *));
-                            Particle_ReleaseOwnerListOneEffects(&g_actorParticleEffectSystem, (s32) damagedPlayer);
-#endif
+                            Particle_ReleaseOwnerListOneEffects(&g_actorParticleEffectSystem, ((s32)(damagedPlayer)));
 #line 649
                         }
                     }
@@ -982,12 +713,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
     void **resource;
     s32 temporaryFlag, model;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->controller, PlayerControllerView *);
-#else
-#line 665
-    player = actor->controller;
-#endif
+    player = ((PlayerControllerView *)(actor->controller));
 #line 666
     if (0.0f < player->ghost) {
         temporaryFlag = 1;
@@ -1003,102 +729,47 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
             g_menuModelFillColor[2] = 150.0f;
         }
         if (player->fixedAlpha) g_menuModelFillColor[3] = 70.0f;
-#if __SIZEOF_POINTER__ > 4
-        else g_menuModelFillColor[3] = (u8)GUEST_GET(player->camera, struct GameplayCamera *)->fadeState;
-#else
-#line 680
-        else g_menuModelFillColor[3] = (u8)player->camera->fadeState;
-#endif
+        else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->camera))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-#if __SIZEOF_POINTER__ > 4
-        if (g_matchRoundCounters->countRule && GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
-#else
-#line 682
-        if (g_matchRoundCounters->countRule && player->controls->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
-#endif
+        if (g_matchRoundCounters->countRule && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
 #line 683
-#if __SIZEOF_POINTER__ > 4
-        else actor->team = (u8)GUEST_GET(actor->definition, struct ActorDefinitionHeader *)->first;
-#else
-#line 683
-        else actor->team = (u8)actor->definition->first;
-#endif
+        else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
-#if __SIZEOF_POINTER__ > 4
-        Geometry_DrawActorModelParts(GUEST_GET(context->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 684
-        Geometry_DrawActorModelParts(context->model, player, actor->animationMatrices, 1,
-#endif
+        Geometry_DrawActorModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
         g_menuModelFillEnabled = 0;
         if (temporaryFlag) player->flags &= ~0x8000;
         if ((u32)(player->state - 17) < 2) return;
     if (player->state == 15) return;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
-#else
-#line 690
-    if (player->controls->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
-#endif
+    if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
 #line 691
     if (player->health == 0) return;
     if (player->kind == g_fragTagModelId) return;
     if (player->flags & 0x20) return;
-#if __SIZEOF_POINTER__ > 4
-    { s32 weaponModel = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[player->selectedWeapon], void *))->model;
-#else
-#line 694
-    { s32 weaponModel = ((WeaponInfo *)g_weaponInfoByType[player->selectedWeapon])->model;
-#endif
+    { s32 weaponModel = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
     model = weaponModel - 1203;
     if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
         goto weapon;
     } else {
         if (g_frontendScreenStatus.settings.local) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
-#else
-#line 700
-            if (player->controls->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
-#endif
+            if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
 #line 701
             if (g_frontendScreenStatus.settings.local && (player->hidden || player->kind == g_playerDeathEffectModelIds) &&
                 player->health == 0) return;
         }
         if (player->flags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-#if __SIZEOF_POINTER__ > 4
-            if (g_matchRoundCounters->countRule && GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
-#else
-#line 706
-            if (g_matchRoundCounters->countRule && player->controls->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
-#endif
+            if (g_matchRoundCounters->countRule && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
 #line 707
-#if __SIZEOF_POINTER__ > 4
-            else actor->team = (u8)GUEST_GET(actor->definition, struct ActorDefinitionHeader *)->first;
-#else
-#line 707
-            else actor->team = (u8)actor->definition->first;
-#endif
+            else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawActorModelParts(GUEST_GET(context->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 708
-            Geometry_DrawActorModelParts(context->model, player, actor->animationMatrices, 1,
-#endif
+            Geometry_DrawActorModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709
                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
             if (0.0f < player->opacity) {
-#if __SIZEOF_POINTER__ > 4
-                Geometry_DrawTintedModelParts(GUEST_GET(context->model, void **), player, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 711
-                Geometry_DrawTintedModelParts(context->model, player, actor->animationMatrices, 1,
-#endif
+                Geometry_DrawTintedModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712
                     &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->red,
                     player->green, player->blue, (s32)player->opacity & 255);
@@ -1107,34 +778,19 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
     }
     if ((u32)(player->state - 17) < 2) return;
     if (player->state == 15) return;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
-#else
-#line 719
-    if (player->controls->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
-#endif
+    if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
 #line 720
     if (player->health == 0) return;
     if (player->kind == g_fragTagModelId) return;
     if (player->flags & 0x20) return;
-#if __SIZEOF_POINTER__ > 4
-    model = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[player->selectedWeapon], void *))->model;
-#else
-#line 723
-    model = ((WeaponInfo *)g_weaponInfoByType[player->selectedWeapon])->model;
-#endif
+    model = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
     model -= 1203;
     if (player->selectedWeapon >= 16) model -= 2;
 weapon:
     if (model >= 0) {
         resource = Gobjinst_RequestAnimatedModelVariant(actor, model);
         if (resource) {
-#if __SIZEOF_POINTER__ > 4
-            Geometry_DrawModelResource(resource, GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 730
-            Geometry_DrawModelResource(resource, actor->animationMatrices, 1,
-#endif
+            Geometry_DrawModelResource(resource, ((void *)(actor->animationMatrices)), 1,
 #line 731
                             &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
             Cache_UnlockResource(0, resource);
@@ -1148,35 +804,20 @@ extern unsigned char g_controllerProfiles[];
 void Playerai_InitializeMovementAndAim(void *playerObject) {
     char *object = playerObject;
     void *attributes;
-    void *state = (char *)&((SharedPlayer *)object)->views5E8.view688_33.body;
+    void *state = ((Shared_ActorView *)object)->profile;
     f32 zero;
     f32 default_value;
     f32 tail_value;
     CVector3 *tail_vector;
     s32 type;
-    if (((PlayerControllerReleaseView *)(object))->computerControlled != 0) {
+    if (((Shared_ActorView *)object)->remote != 0) {
         attributes = g_botControllerProfile;
     } else {
-        s32 index = ((PlayerControllerReleaseView *)(object))->playerIndex;
-#if __SIZEOF_POINTER__ > 4
-        attributes = g_controllerProfiles + index * 548;
-#else
-#line 752
-        attributes = (void *)(index << 4);
-        attributes = (char *)attributes + index;
-        attributes = (void *)((s32)attributes << 3);
-        attributes = (char *)attributes + index;
-        attributes = (void *)((s32)attributes << 2);
-        attributes = g_controllerProfiles + (s32)attributes;
-#endif
+        s32 index = ((Shared_ActorView *)object)->mode;
+        attributes = g_controllerProfiles + index * sizeof(ControllerProfile);
 #line 758
     }
-#if __SIZEOF_POINTER__ > 4
-    ContPad_InitControllerInput(state, GUEST_WORD(s32, attributes));
-#else
-#line 759
-    ContPad_InitControllerInput(state, GUEST_WORD(int, attributes));
-#endif
+    ContPad_InitControllerInput(state, attributes);
 #line 760
     ((PlayerControllerReleaseView *)(object))->forwardSpeed = 0;
     ((PlayerControllerReleaseView *)(object))->lateralSpeed = 0;
@@ -1214,19 +855,9 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     ((PlayerControllerReleaseView *)(object))->stride = 0;
     ((PlayerControllerReleaseView *)(object))->reservedWord668 = 0;
     ((PlayerControllerReleaseView *)(object))->reservedWord66C = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((PlayerControllerReleaseView *)(object))->model.v0)!= 0) {
-#else
-#line 796
-    if (((PlayerControllerReleaseView *)(object))->model.v0 != 0) {
-#endif
+    if (((uintptr_t)(((PlayerControllerReleaseView *)(object))->model.v0))!= 0) {
 #line 797
-#if __SIZEOF_POINTER__ > 4
-        ((PlayerControllerReleaseView *)(object))->heightDelta.v0 = (GUEST_GET(((PlayerControllerReleaseView *) object)->model.v1, struct ModelBlend *))->height;
-#else
-#line 797
-        ((PlayerControllerReleaseView *)(object))->heightDelta.v0 = ((struct ModelBlend *) ((PlayerControllerReleaseView *) object)->model.v1)->height;
-#endif
+        ((PlayerControllerReleaseView *)(object))->heightDelta.v0 = (((struct ModelBlend *)(((PlayerControllerReleaseView *) object)->model.v1)))->height;
 #line 798
     } else {
         ((PlayerControllerReleaseView *)(object))->heightDelta.v1 = 0;
@@ -1268,12 +899,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     ((PlayerControllerReleaseView *)(object))->reservedFloat83C = zero;
     ((PlayerControllerReleaseView *)(object))->recoveryTime = zero;
     ((PlayerControllerReleaseView *)(object))->collisionState = 0;
-#if __SIZEOF_POINTER__ > 4
-    (GUEST_GET(((PlayerControllerReleaseView *) object)->profile, struct PlayerControllerResetStateView *))->state = 0;
-#else
-#line 838
-    ((struct PlayerControllerResetStateView *) ((PlayerControllerReleaseView *) object)->profile)->state = 0;
-#endif
+    (((struct PlayerControllerResetStateView *)(((Shared_ActorView *)object)->controls)))->state = 0;
 #line 839
     ((PlayerControllerReleaseView *)(object))->reservedFloat704 = zero;
     ((PlayerControllerReleaseView *)(object))->score = 0;
@@ -1289,28 +915,15 @@ int Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
 s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
-#if __SIZEOF_POINTER__ > 4
-static __inline__ s32 containsFire(N64cGuestPtr *entries, s32 effect) {
- s32 i=0; N64cGuestPtr *p=entries;
+static __inline__ s32 containsFire(void **entries, s32 effect) {
+ s32 i=0; void **p=entries;
  search:
-  if (GUEST_GET_WORD(*p)==0) return 0;
-  if (GUEST_GET(*p, s16 *)[2]==effect) return 1;
+  if (((uintptr_t)(*p))==0) return 0;
+  if (((s16 *)(*p))[2]==effect) return 1;
   i++; p++;
  if(i<3) goto search;
  return 0;
 }
-#else
-#line 855
-static __inline__ s32 containsFire(s16 **entries,s32 effect) {
- s32 i=0; s16 **p=entries;
- search:
-  if (*p==0) return 0;
-  if ((*p)[2]==effect) return 1;
-  i++; p++;
- if(i<3) goto search;
- return 0;
-}
-#endif
 #line 864
 void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
 
@@ -1323,38 +936,21 @@ void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
     s32 value; void *extra; f32 timer;
     f32 amount;
     s16 *ammo;
-#if __SIZEOF_POINTER__ > 4
-    weapon = GUEST_GET(aimPlayer->view, AimView *);
-#else
-#line 869
-    weapon = aimPlayer->view;
-#endif
+    weapon = ((AimView *)(aimPlayer->view));
 #line 870
     if (aimPlayer->state < 2 || (s16)aimPlayer->state == 16 || (s16)aimPlayer->state == 17) return;
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weaponActionMode = 2;
-    mode = GUEST_PTR(Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon), void *);
+    mode = ((void *)(Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon)));
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weaponActionMode = 1;
     if (mode) {
-#if __SIZEOF_POINTER__ > 4
-        WeaponInfo *table = GUEST_GET(g_weaponInfoByType[aimPlayer->selectedWeapon], void *);
-#else
-#line 878
-        WeaponInfo *table = g_weaponInfoByType[aimPlayer->selectedWeapon];
-#endif
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr *gentries;
+        WeaponInfo *table = ((void *)(g_weaponInfoByType[aimPlayer->selectedWeapon]));
+        void **gentries;
         if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode)) gentries=&table->weaponClass;
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
-#else
-#line 879
-        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode)) entries=&table->weaponClass;
-        else entries=table->computerClasses;
-        if (containsFire(entries,effect)) goto fire;
-#endif
 #line 882
     }
     if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) goto spawn;
@@ -1419,19 +1015,9 @@ spawn:
     else Player_GetPlayerViewTranslation(aimPlayer, &direction.x);
     position = aimPlayer->position;
     extra = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (aimPlayer->lockState == 2) extra = GUEST_GET(aimPlayer->lockedTarget, void *);
-#else
-#line 945
-    if (aimPlayer->lockState == 2) extra = aimPlayer->lockedTarget;
-#endif
+    if (aimPlayer->lockState == 2) extra = ((void *)(aimPlayer->lockedTarget));
 #line 946
-#if __SIZEOF_POINTER__ > 4
-    Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, aimPlayer, aimPlayer, 0, GUEST_WORD(s32, extra), effect, position, aim,
-#else
-#line 946
-    Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, aimPlayer, aimPlayer, 0, GUEST_WORD(int, extra), effect, position, aim,
-#endif
+    Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, aimPlayer, aimPlayer, 0, ((s32)(extra)), effect, position, aim,
 #line 947
                      direction, &aimPlayer->aim, -1, (aimPlayer->movementFlags&0x1000)?5:1);
     if (effect == 1044 || effect == 1069) {
@@ -1449,10 +1035,11 @@ spawn:
    18, none for a bonus profile, the low half of the second loadout word of the definition when the player is a computer, else the first
    action marked 1) before loading the weapon's animation table and count. */
 extern int Weapon_HoldPinned(void *player);
-extern s32 Achieve_ApplyPlayerOptionOverrides(struct Player *);
-extern s32 Achieve_EnableLevelWeapons(struct Player *);
+extern void Achieve_ApplyPlayerOptionOverrides(Shared_ActorView *);
+extern void Achieve_EnableLevelWeapons(Shared_ActorView *);
 
 void Player_ResetPlayerWeapons(struct Player *player) {
+    Shared_ActorView *actor = (Shared_ActorView *)player;
     Shared_Game *game;
     s32 i;
     s32 j;
@@ -1460,29 +1047,19 @@ void Player_ResetPlayerWeapons(struct Player *player) {
     struct WeaponInfo *weaponInfo;
     AiCharacterDefinition *definition;
     for (i = 6; i >= 0; i--) {
-        player->ammo[i] = 0;
+        actor->ammo[i] = 0;
     }
     for (i = 21; i >= 0; i--) {
-        player->actions[i][0] = 0;
+        actor->actions[i].kind = 0;
     }
     game = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    if (game->local == 1 && GUEST_GET_WORD(player->definition)!= 0) {
-#else
-#line 979
-    if (game->local == 1 && player->definition != 0) {
-#endif
+    if (game->local == 1 && ((uintptr_t)(actor->model))!= 0) {
 #line 980
-#if __SIZEOF_POINTER__ > 4
-        if (game->fragTagEnabled == 0 || GUEST_GET(player->profile, AiProfile *)->bonus == 0) {
-#else
-#line 980
-        if (game->fragTagEnabled == 0 || player->profile->bonus == 0) {
-#endif
+        if (game->fragTagEnabled == 0 || ((AiProfile *)(actor->controls))->bonus == 0) {
 #line 981
             for (j = 1; j < 22; j++) {
-                player->actions[j][0] = 0;
-                player->actions[j][1] = -1;
+                actor->actions[j].kind = 0;
+                actor->actions[j].category = -1;
             }
         }
         switch (g_gameSettings.controllerMode) {
@@ -1490,105 +1067,80 @@ void Player_ResetPlayerWeapons(struct Player *player) {
             Achieve_ApplyProfileWeaponUnlocks(player);
             break;
         case 4:
-            Achieve_EnableLevelWeapons(player);
+            Achieve_EnableLevelWeapons(actor);
             break;
         default:
-            Achieve_ApplyPlayerOptionOverrides(player);
+            Achieve_ApplyPlayerOptionOverrides(actor);
             break;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->definition)== 0) {
-#else
-#line 998
-    if (player->definition == 0) {
-#endif
+    if (((uintptr_t)(actor->model))== 0) {
 #line 999
-        player->ammo[0] = 100;
-        player->ammo[1] = 100;
-        player->ammo[2] = 50;
+        actor->ammo[0] = 100;
+        actor->ammo[1] = 100;
+        actor->ammo[2] = 50;
     } else {
-        player->ammo[0] = 50;
-        player->ammo[1] = 0;
-        player->ammo[2] = 0;
-        player->ammo[3] = 0;
+        actor->ammo[0] = 50;
+        actor->ammo[1] = 0;
+        actor->ammo[2] = 0;
+        actor->ammo[3] = 0;
     }
-    if (player->state == 17) {
-        player->weapon = 16;
-        player->selectedAction = 16;
-        player->queuedAction = 16;
-        player->lastAction = 16;
-    } else if (player->state == 18) {
-        player->weapon = 17;
-        player->selectedAction = 17;
-        player->queuedAction = 17;
-        player->lastAction = 17;
-#if __SIZEOF_POINTER__ > 4
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && GUEST_GET(player->profile, AiProfile *)->bonus != 0) {
-#else
-#line 1018
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && player->profile->bonus != 0) {
-#endif
+    if (actor->state == 17) {
+        actor->nextWeapon = 16;
+        actor->selectedAction = 16;
+        actor->queuedAction = 16;
+        actor->lastAction = 16;
+    } else if (actor->state == 18) {
+        actor->nextWeapon = 17;
+        actor->selectedAction = 17;
+        actor->queuedAction = 17;
+        actor->lastAction = 17;
+    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((AiProfile *)(actor->controls))->bonus != 0) {
 #line 1019
-        player->selectedAction = 0;
-        player->weapon = 0;
-        player->queuedAction = 0;
-        player->lastAction = player->selectedAction;
+        actor->selectedAction = 0;
+        actor->nextWeapon = 0;
+        actor->queuedAction = 0;
+        actor->lastAction = actor->selectedAction;
     } else {
-        if (player->computer != 0) {
-#if __SIZEOF_POINTER__ > 4
-            definition = GUEST_GET(player->definition, AiCharacterDefinition *);
-#else
-#line 1025
-            definition = player->definition;
-#endif
+        if (actor->remote != 0) {
+            definition = ((AiCharacterDefinition *)(actor->model));
 #line 1026
             if (definition != 0 && definition->loadout != 0) {
-                player->weapon = (u16)definition->loadout[1] - 1219;
-                player->selectedAction = player->weapon;
+                actor->nextWeapon = (u16)definition->loadout[1] - 1219;
+                actor->selectedAction = actor->nextWeapon;
             } else {
-                player->weapon = 0;
-                player->selectedAction = 0;
+                actor->nextWeapon = 0;
+                actor->selectedAction = 0;
             }
         } else {
             for (k = 0; k < 22; k++) {
-                if (player->actions[k][1] == 1) {
+                if (actor->actions[k].category == 1) {
                     break;
                 }
             }
             if (k < 22) {
-                player->weapon = k;
-                player->selectedAction = k;
+                actor->nextWeapon = k;
+                actor->selectedAction = k;
             } else {
-                player->weapon = 0;
-                player->selectedAction = 0;
+                actor->nextWeapon = 0;
+                actor->selectedAction = 0;
             }
         }
-        player->queuedAction = player->selectedAction;
-        player->lastAction = player->selectedAction;
+        actor->queuedAction = actor->selectedAction;
+        actor->lastAction = actor->selectedAction;
     }
     if (Weapon_HoldPinned(player)) {
         /* A runner match pinned this seat: it starts the round with that weapon in hand. */
-        player->weapon = ((Shared_ActorView *)player)->nextWeapon;
-        player->selectedAction = player->weapon;
-        player->queuedAction = player->weapon;
-        player->lastAction = player->weapon;
+        actor->nextWeapon = ((Shared_ActorView *)player)->nextWeapon;
+        actor->selectedAction = actor->nextWeapon;
+        actor->queuedAction = actor->nextWeapon;
+        actor->lastAction = actor->nextWeapon;
     }
-    if (g_frontendScreenStatus.settings.local != 0) {
-#if __SIZEOF_POINTER__ > 4
-        weaponInfo = GUEST_GET(g_weaponInfoByType[player->weapon], void *);
-#else
-#line 1051
-        weaponInfo = g_weaponInfoByType[player->weapon];
-#endif
-        player->weaponAnimationTable = weaponInfo->animation;
-#if __SIZEOF_POINTER__ > 4
-        weaponInfo = GUEST_GET(g_weaponInfoByType[player->selectedAction], void *);
-#else
-#line 1053
-        weaponInfo = g_weaponInfoByType[player->selectedAction];
-#endif
-        player->weaponAnimationCount = weaponInfo->animationCount;
+    if (game->local != 0) {
+        weaponInfo = ((void *)(g_weaponInfoByType[actor->nextWeapon]));
+        actor->weapon.behavior.table = weaponInfo->animation;
+        weaponInfo = ((void *)(g_weaponInfoByType[actor->selectedAction]));
+        actor->weapon.behavior.definitionHealth = weaponInfo->animationCount;
     }
 }
 
@@ -1616,15 +1168,10 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
     f32 bestDistance;
     f32 distance;
     Shared_ActorView *other;
-    s32 floor;
+    void *floor;
     s32 cell;
     Player_ReleaseObjectHandles(player);
-#if __SIZEOF_POINTER__ > 4
-    Control_SetProfileMode(GUEST_GET(((Shared_ActorView *)player)->controller, void *), 0);
-#else
-#line 1083
-    Control_SetProfileMode(((Shared_ActorView *)player)->controller, 0);
-#endif
+    Control_SetProfileMode(((void *)(((Shared_ActorView *)player)->controller)), 0);
 #line 1084
     world = &g_world;
     if (reset) {
@@ -1637,12 +1184,7 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
         bestDistance = 0.0f;
         for (i = 0; i < count; i++) {
             distance = k_spawnNearestPlayerInitialDistance;
-#if __SIZEOF_POINTER__ > 4
-            for (other = GUEST_GET(g_transientPlayerList.actorList, Shared_ActorView *); other; other = GUEST_GET(other->next, Shared_ActorView *)) {
-#else
-#line 1095
-            for (other = g_transientPlayerList.actorList; other; other = other->next) {
-#endif
+            for (other = ((Shared_ActorView *)(g_transientPlayerList.actorList)); other; other = ((Shared_ActorView *)(other->next))) {
 #line 1096
                 f32 d = Graphu64_GetPointDistance(&points[i].pos, &other->position.vector);
                 if (d < distance) distance = d;
@@ -1683,21 +1225,12 @@ done:
     {
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         extern void R_MarkCameraCut(const void *camera);
-#if __SIZEOF_POINTER__ > 4
-        R_MarkCameraCut(GUEST_GET(((Shared_ActorView *)player)->message, struct GameplayCamera *));
-#else
-        R_MarkCameraCut(((Shared_ActorView *)player)->message);
-#endif
+        R_MarkCameraCut(((struct GameplayCamera *)(((Shared_ActorView *)player)->message)));
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);
     }
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((Shared_ActorView *)player)->position.vector);
-#if __SIZEOF_POINTER__ > 4
-    (GUEST_GET(((Shared_ActorView *)player)->owner, AiController *))->current = cell;
-#else
-#line 1133
-    ((AiController *)((Shared_ActorView *)player)->owner)->current = cell;
-#endif
+    (((AiController *)(((Shared_ActorView *)player)->owner)))->current = cell;
 #line 1134
 }
 

@@ -20,12 +20,7 @@ unsigned char g_GfxGetnormalizedcounterTrailingBytes[4] = { 0x24, 0x65, 0x00, 0x
 /* 8043962C_11.CPP */
 #if defined(VERSION_US_REV1)
 extern void Player_InitializeProfile(void *);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileResetScreen;
-#else
-#line 22
-extern Pulse *g_profileResetScreen;
-#endif
+extern void *g_profileResetScreen;
 
 /* Initialize the pulse screen, its shared menu state, and player profiles. */
 s32 Frontend_CreateProfileResetScreen(MenuWidget *tree) {
@@ -34,12 +29,7 @@ s32 Frontend_CreateProfileResetScreen(MenuWidget *tree) {
     Shared_PlayerSettingsRecord *record;
     Shared_MenuObject *object;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_profileResetScreen, Cache_AllocateMemory(sizeof(*GUEST_GET(g_profileResetScreen, Pulse *))));
-#else
-#line 31
-    g_profileResetScreen = Cache_AllocateMemory(sizeof(*g_profileResetScreen));
-#endif
+    ((g_profileResetScreen) = (Cache_AllocateMemory(sizeof(*((Pulse *)(g_profileResetScreen))))));
     object = &g_playerViewRenderContext.object;
     Pools_ResetActorPools(object, 0);
     Player_InitializePlayerPool(&g_playerViewRenderContext, 0, 0);
@@ -56,20 +46,10 @@ s32 Frontend_CreateProfileResetScreen(MenuWidget *tree) {
         i--;
         record--;
     } while (i >= 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_profileResetScreen, Pulse *)->widget, Node_FindWidgetByResourceId(tree, 919));
-#else
-#line 48
-    g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 919);
-#endif
+    ((((Pulse *)(g_profileResetScreen))->widget) = (Node_FindWidgetByResourceId(tree, 919)));
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 919));
 #line 49
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;
-#else
-#line 49
-    g_profileResetScreen->phase = 0;
-#endif
+    ((Pulse *)(g_profileResetScreen))->phase = 0;
     settings = &g_gameSettings;
     settings->laps = 10;
     settings->players = 10;
@@ -99,16 +79,9 @@ extern char s_bigCheatActivatedText[20];
 /* janesCheatActivatedTextData.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E5CAC_unclaimed_E68DC */
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_GfxGetnormalizedcounterEncodedWords[1] = {
+void *g_GfxGetnormalizedcounterEncodedWords[1] = {
     { 0x800E5CC8u },
 };
-#else
-#line 85
-void * g_GfxGetnormalizedcounterEncodedWords[1] = {
-    (void *)&s_bigCheatActivatedText,
-};
-#endif
 
 #if defined(RAGE_BOOT_IMAGE_SOURCE)
 char s_janesCheatActivatedText[24] = "janes cheat activated";
@@ -118,44 +91,27 @@ char s_janesCheatActivatedText[24] = "janes cheat activated";
 /* gfxGetnormalizedcounterEncodedWordsTableData.CPP */
 #if defined(VERSION_US_REV1)
 extern char g_cMenuProfile_ResetRoundEndDelayEntry[];
-extern char addrLow_CMenuProfile_HasRoundProgress[];
-extern char addrLow_CMenuProfile_SetFirstResultLabel[];
-extern char addrLow_CMenuProfile_SetSecondResultLabel[];
-extern char addrLow_CMenuProfile_ControllerSelectionReturnZero[];
+extern char CMenuProfile_HasRoundProgress[];
+extern char CMenuProfile_SetFirstResultLabel[];
+extern char CMenuProfile_SetSecondResultLabel[];
+extern char CMenuProfile_ControllerSelectionReturnZero[];
 extern char g_menuPaged_Menu_DrawMenuOptionSprite[];
 extern char g_menuPaged_Menu_DrawMenuEntries[];
 extern char g_menuPaged_Menu_DrawMenuItemLabel[];
-#if __SIZEOF_POINTER__ > 4
 #if defined(RAGE_BOOT_IMAGE_SOURCE) || !defined(__PIC__)
 __asm__(N64C_ASM_DATA_BEGIN(k_GfxGetnormalizedcounterEncodedWords, 4, 336)
 ".long 0x800E5CE0,0x00000000,0x8014641C,0x801464B2,0x80146548,0x801465DE,0x800E5D00,0x800E5D04\n"
 ".long 0x800E5D08,0x800E5D0C,0x00010000,0x10000000,0x00000000,0x0000FF01,0x00000385,g_menuPaged_Menu_DrawMenuOptionSprite\n"
 ".long 0x00000000,0x00000000,0x00000000,0x00000000,0x08000021,0x00000008,0x0000FF01,0x800D76C4\n"
 ".long g_menuPaged_Menu_DrawMenuItemLabel,0x00000000,0x00000000,0x00000000,0x00000000,0x00010041,0x00000028,0x0000FF01\n"
-".long 0x800D7E14,g_menuPaged_Menu_DrawMenuItemLabel,addrLow_CMenuProfile_SetFirstResultLabel,0x00000000,0x00000000,0x00000000,0x00010041,0x0000000F\n"
-".long 0x0000FF01,0x800D7E14,g_menuPaged_Menu_DrawMenuItemLabel,addrLow_CMenuProfile_SetSecondResultLabel,0x00000000,0x00000000,0x00000000,0x00010041\n"
-".long 0x00000023,0x0000FF01,0x800D76D0,g_menuPaged_Menu_DrawMenuItemLabel,0x00000000,addrLow_CMenuProfile_ControllerSelectionReturnZero,0x00000000,0x800E5D20\n"
-".long 0x00050000,g_cMenuProfile_ResetRoundEndDelayEntry,0x00000000,g_menuPaged_Menu_DrawMenuEntries,addrLow_CMenuProfile_HasRoundProgress,0x00040000,0x00000000,0x00000000\n"
+".long 0x800D7E14,g_menuPaged_Menu_DrawMenuItemLabel,CMenuProfile_SetFirstResultLabel,0x00000000,0x00000000,0x00000000,0x00010041,0x0000000F\n"
+".long 0x0000FF01,0x800D7E14,g_menuPaged_Menu_DrawMenuItemLabel,CMenuProfile_SetSecondResultLabel,0x00000000,0x00000000,0x00000000,0x00010041\n"
+".long 0x00000023,0x0000FF01,0x800D76D0,g_menuPaged_Menu_DrawMenuItemLabel,0x00000000,CMenuProfile_ControllerSelectionReturnZero,0x00000000,0x800E5D20\n"
+".long 0x00050000,g_cMenuProfile_ResetRoundEndDelayEntry,0x00000000,g_menuPaged_Menu_DrawMenuEntries,CMenuProfile_HasRoundProgress,0x00040000,0x00000000,0x00000000\n"
 ".long 0x00000001,0x00000001,0x00000001,0x00000001,0x00000001,0x00000001,0x00000001,0xFFFFFFFF\n"
 ".long 0x00000001,0x00000001,0x00000001,0xFFFFFFFF,0x00000000,0x00000000,0x00000000,0x00000000\n"
 ".long 0x00000000,0x00000000,0x00000000,0x00000000\n"
 N64C_ASM_DATA_END);
-#endif
-#else
-#line 98
-unsigned int k_GfxGetnormalizedcounterEncodedWords[84] = {
-    0x800E5CE0, 0x00000000, 0x8014641C, 0x801464B2, 0x80146548, 0x801465DE, 0x800E5D00, 0x800E5D04,
-    0x800E5D08, 0x800E5D0C, 0x00010000, 0x10000000, 0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_menuPaged_Menu_DrawMenuOptionSprite,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x08000021, 0x00000008, 0x0000FF01, 0x800D76C4,
-    (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000028, 0x0000FF01,
-    0x800D7E14, (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel, (unsigned int)addrLow_CMenuProfile_SetFirstResultLabel, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x0000000F,
-    0x0000FF01, 0x800D7E14, (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel, (unsigned int)addrLow_CMenuProfile_SetSecondResultLabel, 0x00000000, 0x00000000, 0x00000000, 0x00010041,
-    0x00000023, 0x0000FF01, 0x800D76D0, (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel, 0x00000000, (unsigned int)addrLow_CMenuProfile_ControllerSelectionReturnZero, 0x00000000, 0x800E5D20,
-    0x00050000, (unsigned int)g_cMenuProfile_ResetRoundEndDelayEntry, 0x00000000, (unsigned int)g_menuPaged_Menu_DrawMenuEntries, (unsigned int)addrLow_CMenuProfile_HasRoundProgress, 0x00040000, 0x00000000, 0x00000000,
-    0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0x00000001, 0xFFFFFFFF,
-    0x00000001, 0x00000001, 0x00000001, 0xFFFFFFFF, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000,
-};
 #endif
 #line 111
 #endif

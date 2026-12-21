@@ -59,12 +59,7 @@ void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView *
     s32 count, i, size, sa, sb, sc, np, nr, byteP, byteR;
     void *dp, *dr;
     if (!Ppdecom_UnpackResource((void **)handle, 1)) return;
-#if __SIZEOF_POINTER__ > 4
-    source = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)handle, struct CacheResourceBlockView *)->pack, void *);
-#else
-#line 62
-    source = (*handle)->pack;
-#endif
+    source = ((void *)(((struct CacheResourceBlockView *)(*(void **)handle))->pack));
 #line 63
     parts = GetPackSection(source, 0);
     a = GetPackSection(source, 1);
@@ -86,12 +81,7 @@ void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView *
     sb = GetRecordBlockSize(b);
     output = Cache_AllocResourceBlock(0, handle, size + sa + sb + sc + 24);
     if (output == 0) return;
-#if __SIZEOF_POINTER__ > 4
-    pack = GUEST_GET(output->pack, Pack *);
-#else
-#line 83
-    pack = output->pack;
-#endif
+    pack = ((Pack *)(output->pack));
 #line 84
     Polytrak2_InitializeOutputPack(pack, 4);
     table = (void *)packAppend(pack, 0, size);
@@ -143,59 +133,24 @@ s32 Track_LoadTrackSequence(s32 index) {
     Shared_TrackClip *clip;
     Shared_MenuContext *context,*scanContext;
     f32 total;
-#if __SIZEOF_POINTER__ > 4
-    captured=GUEST_GET(g_transientPlayerList.actorList, SharedTrackObject *);
-#else
-#line 134
-    captured=g_transientPlayerList.actorList;
-#endif
+    captured=((SharedTrackObject *)(g_transientPlayerList.actorList));
 #line 135
-#if __SIZEOF_POINTER__ > 4
-    pending=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pendingTrackId;
-#else
-#line 135
-    pending=g_cinemaSequenceState->pendingTrackId;
-#endif
+    pending=((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId;
     resources=&g_world;
-#if __SIZEOF_POINTER__ > 4
-    if(resources->trackLookup==0 || GUEST_GET_WORD(resources->trackBundle)==0) {
-#else
-#line 137
-    if(resources->trackLookup==0 || resources->trackBundle==0) {
-#endif
+    if(resources->trackLookup==0 || ((uintptr_t)(resources->trackBundle))==0) {
 #line 138
         failed:
         return 0;
     }
     else {
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active!=0)Cinema_ReleaseSequenceContext();
-#else
-#line 142
-        if(g_cinemaSequenceState->active!=0)Cinema_ReleaseSequenceContext();
-#endif
-#if __SIZEOF_POINTER__ > 4
-        loaded=LocatePackSection(GUEST_GET(resources->trackBundle, void *),resources->trackLookup,index+1,&size);
-#else
-#line 143
-        loaded=LocatePackSection(resources->trackBundle,resources->trackLookup,index+1,&size);
-#endif
+        if(((Shared_MenuContext *)(g_cinemaSequenceState))->active!=0)Cinema_ReleaseSequenceContext();
+        loaded=LocatePackSection(((void *)(resources->trackBundle)),resources->trackLookup,index+1,&size);
 #line 144
-        owner=Cache_RequestResource(0,loaded,loaded,size,51,0,g_Track_BuildTrackResourceSplinesAddress,s_cinemaText,1);
+        owner=Cache_RequestResource(0,loaded,loaded,size,51,0,Track_BuildTrackResourceSplines,s_cinemaText,1);
         if(owner==0)goto failed;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->owner, owner);
-#else
-#line 146
-        g_cinemaSequenceState->owner=owner;
-#endif
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (owner));
 #line 147
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, GUEST_GET_WORD(*(N64cGuestPtr *)owner));
-#else
-#line 147
-        g_cinemaSequenceState->resource=*owner;
-#endif
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->resource) = (void *)(((uintptr_t)(*(void **)owner))));
 #line 148
         cues=Menu_GetTrackCues();
         cue=cues->cues;
@@ -211,38 +166,13 @@ s32 Track_LoadTrackSequence(s32 index) {
                 }
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->start=0.0f;
-#else
-#line 162
-        g_cinemaSequenceState->start=0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->end=total;
-#else
-#line 163
-        g_cinemaSequenceState->end=total;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->clipStart=0.0f;
-#else
-#line 164
-        g_cinemaSequenceState->clipStart=0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->clipEnd=total;
-#else
-#line 165
-        g_cinemaSequenceState->clipEnd=total;
-#endif
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->start=0.0f;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->end=total;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->clipStart=0.0f;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd=total;
         i=0;
         if(count>0) {
-#if __SIZEOF_POINTER__ > 4
-            scanContext=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 168
-            scanContext=g_cinemaSequenceState;
-#endif
+            scanContext=((Shared_MenuContext *)(g_cinemaSequenceState));
             do {
                 PositionKey *c=&cue[i];
                 minTime(&scanContext->clipStart,&c->time);
@@ -251,242 +181,72 @@ s32 Track_LoadTrackSequence(s32 index) {
             }
             while(i<count);
         }
-#if __SIZEOF_POINTER__ > 4
-        setTimes(&GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time,&GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time20,&GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time24,&GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->clipStart);
-#else
-#line 177
-        setTimes(&g_cinemaSequenceState->time,&g_cinemaSequenceState->time20,&g_cinemaSequenceState->time24,&g_cinemaSequenceState->clipStart);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        previous=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.id8;
-#else
-#line 178
-        previous=g_cinemaSequenceState->spec.id8;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        loaded=LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *),g_trackResourceDirectoryKey,0,&size2);
-#else
-#line 179
-        loaded=LocatePackSection(g_trackResourceDirectory,g_trackResourceDirectoryKey,0,&size2);
-#endif
+        setTimes(&((Shared_MenuContext *)(g_cinemaSequenceState))->time,&((Shared_MenuContext *)(g_cinemaSequenceState))->time20,&((Shared_MenuContext *)(g_cinemaSequenceState))->time24,&((Shared_MenuContext *)(g_cinemaSequenceState))->clipStart);
+        previous=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
+        loaded=LocatePackSection(((s32 *)(g_world.trackBundle)),g_world.trackLookup,0,&size2);
         if(loaded==0)table=0;
         else table=Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);
          {
-#if __SIZEOF_POINTER__ > 4
-            Shared_TrackTable *entries=GUEST_GET(*(N64cGuestPtr *)table, Shared_TrackTable *);
-#else
-#line 183
-            Shared_TrackTable *entries=*table;
-#endif
+            Shared_TrackTable *entries=((Shared_TrackTable *)(*(void **)table));
 #line 184
             TrackResourceEntry *base=entries->entries;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pending=pending;
-#else
-#line 185
-            g_cinemaSequenceState->pending=pending;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active=1;
-#else
-#line 186
-            g_cinemaSequenceState->active=1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec=base[index];
-#else
-#line 187
-            g_cinemaSequenceState->spec=base[index];
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->pending=pending;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->active=1;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->spec=base[index];
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->sequenceAdvanceRequested=0;
-#else
-#line 189
-        g_cinemaSequenceState->sequenceAdvanceRequested=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->sequenceStarted=0;
-#else
-#line 190
-        g_cinemaSequenceState->sequenceStarted=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->initialized44=0;
-#else
-#line 191
-        g_cinemaSequenceState->initialized44=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->closed=0;
-#else
-#line 192
-        g_cinemaSequenceState->closed=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.id8;
-#else
-#line 193
-        g_cinemaSequenceState->requestE0=g_cinemaSequenceState->spec.id8;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if((GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags&1) && GUEST_GET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target)!=0) {
-#else
-#line 194
-        if((g_cinemaSequenceState->spec.flags&1) && g_cinemaSequenceState->target!=0) {
-#endif
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceAdvanceRequested=0;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceStarted=0;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->initialized44=0;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->closed=0;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
+        if((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
 #line 195
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position=GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target, struct SharedTrackObject *)->prefix.position;
-#else
-#line 195
-            g_cinemaSequenceState->position=g_cinemaSequenceState->target->prefix.position;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->prefix.position;
 #line 196
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw=GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target, struct SharedTrackObject *)->yaw+g_trackInitialYawOffset;
-#else
-#line 196
-            g_cinemaSequenceState->yaw=g_cinemaSequenceState->target->yaw+g_trackInitialYawOffset;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
 #line 197
         }
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags&2) {
-#else
-#line 198
-        if(g_cinemaSequenceState->spec.flags&2) {
-#endif
+        if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2) {
             if(captured!=0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position=captured->prefix.position;
-#else
-#line 200
-                g_cinemaSequenceState->position=captured->prefix.position;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw=captured->yaw;
-#else
-#line 201
-                g_cinemaSequenceState->yaw=captured->yaw;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->prefix.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=captured->yaw;
             }
             else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.x=0.0f;
-#else
-#line 204
-                g_cinemaSequenceState->position.x=0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.y=0.0f;
-#else
-#line 205
-                g_cinemaSequenceState->position.y=0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.z=0.0f;
-#else
-#line 206
-                g_cinemaSequenceState->position.z=0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw=0.0f;
-#else
-#line 207
-                g_cinemaSequenceState->yaw=0.0f;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x=0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.y=0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.z=0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=0.0f;
             }
         }
         Cache_UnlockResource(0,(void *)table);
         if(pending) {
             void (*first)();
             Shared_MenuVoidCallback second;
-#if __SIZEOF_POINTER__ > 4
-            context=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 214
-            context=g_cinemaSequenceState;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            first=GUEST_GET_CB(context->callbackE4, void (*)());
-#else
-#line 215
-            first=context->callbackE4;
-#endif
+            context=((Shared_MenuContext *)(g_cinemaSequenceState));
+            first=((void (*)())(context->callbackE4));
 #line 216
-#if __SIZEOF_POINTER__ > 4
-            second=GUEST_GET_CB(context->callbackE8, Shared_MenuVoidCallback);
-#else
-#line 216
-            second=context->callbackE8;
-#endif
+            second=((Shared_MenuVoidCallback)(context->callbackE8));
 #line 217
             context->pending=1;
             context->pendingStartFlag=0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(context->callbackE4, 0);
-#else
-#line 219
-            context->callbackE4=0;
-#endif
+            ((context->callbackE4) = (void *)(0));
 #line 220
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(context->callbackE8, 0);
-#else
-#line 220
-            context->callbackE8=0;
-#endif
+            ((context->callbackE8) = (void *)(0));
 #line 221
             context->mode=context->spec.flags&8;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_CB(context->onClose, first);
-#else
-#line 222
-            context->onClose=first;
-#endif
+            ((context->onClose) = (first));
 #line 223
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_CB(context->callback10, second);
-#else
-#line 223
-            context->callback10=second;
-#endif
+            ((context->callback10) = (second));
 #line 224
             if(context->requestE0-10U<71U)context->mode=0;
-#if __SIZEOF_POINTER__ > 4
-            if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0-400U<4U)GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->mode=0;
-#else
-#line 225
-            if(g_cinemaSequenceState->requestE0-400U<4U)g_cinemaSequenceState->mode=0;
-#endif
+            if(((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0-400U<4U)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
         }
         else {
-#if __SIZEOF_POINTER__ > 4
-            if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.id8<3)GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0=previous;
-#else
-#line 228
-            if(g_cinemaSequenceState->spec.id8<3)g_cinemaSequenceState->requestE0=previous;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->pending=0;
-#else
-#line 229
-            g_cinemaSequenceState->pending=0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time=GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->start;
-#else
-#line 230
-            g_cinemaSequenceState->time=g_cinemaSequenceState->start;
-#endif
+            if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8<3)((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=previous;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->pending=0;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->time=((Shared_MenuContext *)(g_cinemaSequenceState))->start;
         }
-#if __SIZEOF_POINTER__ > 4
-        if(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.id8==159)GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->mode=0;
-#else
-#line 232
-        if(g_cinemaSequenceState->spec.id8==159)g_cinemaSequenceState->mode=0;
-#endif
+        if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8==159)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
         return 1;
     }
 }

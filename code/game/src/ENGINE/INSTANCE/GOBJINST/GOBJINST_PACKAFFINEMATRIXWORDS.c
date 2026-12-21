@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/LONE/ACTOR_DEFINITION_TABLE.H"
@@ -25,12 +26,7 @@ extern f32 Gobjinst_GetActorRadius(FadedActorRenderView *actor);
 extern void Ghot_DispatchAttachmentEffects(void *effectAttachments, s32 attachmentsRemaining, void *attachmentMatrices, void *actor, void *attachmentNodes);
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_actorTypeOperations[];
-#else
-#line 26
 extern void *g_actorTypeOperations[];
-#endif
 
 
 /* Applies a blast from a source to a body when an owner is given: the strength comes from the falloff table
@@ -66,12 +62,7 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, Resource
     s32 *node;
 
     if (Geometry_GetViewEffect() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        node = GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
-#else
-#line 61
-        node = GetPackSection(*lookup->value, 2);
-#endif
+        node = GetPackSection(((void *)(*((void **)(lookup->value)))), 2);
 #line 62
         if ((*node != 0) &&
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -103,7 +94,7 @@ void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attach
     if (attachmentCount != 0)
     {
       attachmentEntries = &attachmentTable->entries;
-      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, GUEST_PTR(boneMatrices, void *), actor, GetPackSection(modelPack, 5));
+      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, ((void *)(boneMatrices)), actor, GetPackSection(modelPack, 5));
     }
   }
 }
@@ -119,12 +110,7 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
 
     ActorKindDefinitionPointerView *actor = (void *)actorStorage;
 
-#if __SIZEOF_POINTER__ > 4
-    type = *GUEST_GET(actor->definition, s32 *);
-#else
-#line 108
-    type = *actor->definition;
-#endif
+    type = *((s32 *)(actor->definition));
 #line 109
     if ((unsigned int)type >= 15) {
         return 0;
@@ -135,12 +121,7 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
         i = 0;
         if (count > 0) {
             limit = count;
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(list->objects, char *);
-#else
-#line 118
-            object = list->objects;
-#endif
+            object = ((char *)(list->objects));
 #line 119
             do {
                 if (object == actorStorage) {
@@ -150,16 +131,11 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
                     return g_actorDefinitionTable;
                 }
                 i++;
-                object += sizeof(SharedPlayer);
+                object += sizeof(Shared_ActorView);
             } while (i < limit);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_actorTypeOperations[type], void *);
-#else
-#line 131
-    return g_actorTypeOperations[type];
-#endif
+    return ((void *)(g_actorTypeOperations[type]));
 }
 
 void Gobjinst_ApplyBoneTwistImpulse(s32 unused, BoneTwistSourceView *source, BodyGobjinstApplyBoneTwistImpulse *body, s32 owner, s32 kind) {
@@ -220,7 +196,6 @@ void Gobjinst_InterpolatePoseRotation(void *cQuatern, f32 t, void *a, void *b) {
     out->w = left->w + (t * (right->w - left->w));
 }
 
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
 /* These three sample the pose track Gastate_PrepareAnimationFrames prepared: on a 64 bit host AnimInfo holds a token for the
@@ -229,7 +204,7 @@ void Gobjinst_InterpolatePoseRotation(void *cQuatern, f32 t, void *a, void *b) {
 void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTranslation) {
     AnimInfo *o = poseTrack;
     CVector3 *out = outTranslation;
-    unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
     short translation;
     short rotation;
     const float *a;
@@ -264,7 +239,7 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
 
 void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRotation) {
     AnimInfo *o = poseTrack;
-    unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
     short translation;
     short rotation;
     const float *a;
@@ -304,7 +279,7 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
 
 void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s32 boneIndex, CQuatern *rotationOut) {
     BoneRotationTrackView *o = animation;
-    unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
     short translation;
     short rotation;
     const float *a;
@@ -342,109 +317,6 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
         Graphu64_InterpolateQuaternionArc(rotationOut, o->frameBlend, first, second);
     }
 }
-#else
-#line 220
-void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTranslation) {
-    AnimInfo *o = poseTrack;
-    CVector3 *out = outTranslation;
-#line 195
-    BoneRotationIndexPair *indices = (void *)o->boneIndexPairs;
-#line 196
-    s16 idx;
-    CROMInitialOrientation_t *recs;
-    f32 *base;
-    f32 *a;
-    f32 scale;
-
-    idx = indices[boneIndex].translation;
-    if (idx == -1) {
-#line 204
-        recs = (void *)o->initialOrientations;
-#line 205
-        *out = recs[boneIndex].position;
-        return;
-    }
-#line 208
-    base = GetPackSection(o->translationFrames, (s32) idx);
-#line 209
-    a = base + o->translationFirst;
-    base = base + o->translationNext;
-
-    scale = o->frameBlend;
-
-    out->x = a[0] + scale * (base[0] - a[0]);
-    out->y = a[1] + scale * (base[1] - a[1]);
-    out->z = a[2] + scale * (base[2] - a[2]);
-}
-
-void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRotation) {
-    char *o = (char *)poseTrack;
-    s16 idx;
-    char *rec;
-    void *base;
-    char *a;
-
-#line 226
-    idx = ((struct BoneRotationIndexPair *) (((AnimInfo *) o)->boneIndexPairs + (boneIndex * 4)))->rotationIndex;
-#line 227
-    if (idx == -1) {
-        f32 scale;
-#line 229
-        rec = ((AnimInfo *)(o))->initialOrientations + boneIndex * sizeof(CROMInitialOrientation_t);
-#line 230
-        scale = (3.0518509447574615e-05f);
-        outRotation->x = (f32)(((CROMInitialOrientation_t *)(rec))->m_RotX) * scale;
-        outRotation->y = (f32)(((CROMInitialOrientation_t *)(rec))->m_RotY) * scale;
-        outRotation->z = (f32)(((CROMInitialOrientation_t *)(rec))->m_RotZ) * scale;
-        outRotation->w = (f32)(((CROMInitialOrientation_t *)(rec))->m_RotW) * scale;
-        return;
-    }
-#line 237
-    base = GetPackSection(((AnimInfo *)(o))->rotationFrames, (s32)idx);
-#line 238
-    a = (char *)base + (((AnimInfo *)(o))->rotationFirst) * 4;
-    base = (char *)base + (((AnimInfo *)(o))->rotationNext) * 4;
-    {
-        f32 scale;
-        scale = ((AnimInfo *)(o))->frameBlend;
-        outRotation->x = ((CQuatern *)(a))->x + scale * (((CQuatern *)(base))->x - ((CQuatern *)(a))->x);
-        outRotation->y = ((CQuatern *)(a))->y + scale * (((CQuatern *)(base))->y - ((CQuatern *)(a))->y);
-        outRotation->z = ((CQuatern *)(a))->z + scale * (((CQuatern *)(base))->z - ((CQuatern *)(a))->z);
-        outRotation->w = ((CQuatern *)(a))->w + scale * (((CQuatern *)(base))->w - ((CQuatern *)(a))->w);
-    }
-}
-
-void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s32 boneIndex, CQuatern *rotationOut) {
-    BoneRotationTrackView *o = animation;
-    BoneRotationIndexPair *indices;
-    s16 idx;
-    CROMInitialOrientation_t *rec;
-    void *base;
-    f32 scale;
-
-#line 258
-    indices = (void *)o->boneIndexPairs;
-#line 259
-    idx = indices[boneIndex].rotationIndex;
-    if (idx == -1) {
-#line 261
-        rec = (void *)(o->initialOrientations + boneIndex * sizeof(CROMInitialOrientation_t));
-#line 262
-        scale = g_maskedModelViewEffectScale;
-        rotationOut->x = (f32)rec->m_RotX * scale;
-        rotationOut->y = (f32)rec->m_RotY * scale;
-        rotationOut->z = (f32)rec->m_RotZ * scale;
-        rotationOut->w = (f32)rec->m_RotW * scale;
-        return;
-    }
-#line 269
-    base = GetPackSection(o->rotationFrames, (s32)idx);
-#line 270
-    Graphu64_InterpolateQuaternionArc(rotationOut, o->frameBlend,
-                    (char *)base + o->rotationFirst * 4,
-                    (char *)base + o->rotationNext * 4);
-}
-#endif
 
 /* Converts the twelve used entries of a 4x4 float matrix to unsigned integers, splitting each pair into the high and low halfword arrays of a packed matrix and setting the final high word's low bit. Adapted from Graphu64_ConvertMatrixToFixed with the per-entry scale multiplies removed, the converted value scoped to each conversion block, and the g_affinePackUnsignedThresholdsRowZero thresholds changed. */
 void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst) {

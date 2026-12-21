@@ -22,12 +22,7 @@ s32 Pak_UpdateScreenModeAvailability(struct MenuTextResultView *record) {
     } else {
         record->flags &= ~0x800000;
     }
-#if __SIZEOF_POINTER__ > 4
-    record->value = GUEST_WORD(s32, Frontend_GetScreenModePalette());
-#else
-#line 25
-    record->value = (s32)Frontend_GetScreenModePalette();
-#endif
+    record->value = ((s32)(Frontend_GetScreenModePalette()));
 #line 26
     return 0;
 }
@@ -53,20 +48,10 @@ s32 Pak_ToggleTextureVariationBypass(void) {
 
 s32 Pak_UpdateTextureVariationBypassText(struct PakActionLabelView *field) {
     if (g_textureVariationBypassEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_textureVariationBypassEnabledLabels);
-#else
-#line 50
-        field->text = g_textureVariationBypassEnabledLabels;
-#endif
+        ((field->text) = (g_textureVariationBypassEnabledLabels));
 #line 51
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_textureVariationBypassDisabledLabels);
-#else
-#line 52
-        field->text = g_textureVariationBypassDisabledLabels;
-#endif
+        ((field->text) = (g_textureVariationBypassDisabledLabels));
 #line 53
     }
     return 0;

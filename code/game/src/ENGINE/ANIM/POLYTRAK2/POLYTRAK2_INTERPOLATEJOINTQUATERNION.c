@@ -17,23 +17,17 @@ extern void Graphu64_InterpolateQuaternionArc(void *out, f32 amount, void *first
 /** Return the first word of the object referenced at offset 0x10. */
 void *Polytrak2_GetResidentResource(void *object) {
     AnimRef *animation = object;
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(*GUEST_GET(animation->data, N64cGuestPtr *), void *);
-#else
-#line 19
-    return *animation->data;
-#endif
+    return ((void *)(*((void **)(animation->data))));
 #line 20
 }
 
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
 /* The two joint samplers read the native clip through the token Gastate_PrepareAnimationFrames left in the track (see
  * code/assets/anim_clip.h); a joint the clip does not hold samples as the identity. */
 void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex, void *translationOut) {
     BoneRotationTrackView *o = animationLinks;
-    unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
     short translation;
     short rotation;
     Triple *out = translationOut;
@@ -66,7 +60,7 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
 void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, void *cQuatern) {
     BoneRotationTrackView *o = animationLinks;
     CQuatern *out = cQuatern;
-    unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
     short translation;
     short rotation;
     const float *a;
@@ -103,65 +97,6 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
     __builtin_memcpy(second, b, sizeof second);
     Graphu64_InterpolateQuaternionArc(cQuatern, o->frameBlend, first, second);
 }
-#else
-#line 28
-void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex, void *translationOut) {
-    BoneRotationTrackView *o = animationLinks;
-#line 24
-    BoneRotationIndexPair *indices = (void *)o->boneIndexPairs;
-#line 25
-    s16 idx;
-    RecGobjinstSampleBoneTranslation *recs;
-    void *base;
-    Triple *out = translationOut;
-
-    idx = indices[jointIndex].translation;
-    if (idx == -1) {
-#line 32
-        recs = (void *)o->initialOrientations;
-#line 33
-        __builtin_memcpy(out, &recs[jointIndex], sizeof(*out));
-        return;
-    }
-#line 36
-    base = GetPackSection(o->translationFrames, (s32) idx);
-#line 37
-    Graphu64_InterpolateVector(translationOut, o->frameBlend,
-                  (char *)base + (o->translationFirst) * 4,
-                  (char *)base + (o->translationNext) * 4);
-}
-
-void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, void *cQuatern) {
-    BoneRotationTrackView *o = animationLinks;
-    CQuatern *out = cQuatern;
-#line 45
-    BoneRotationIndexPair *indices = (void *)o->boneIndexPairs;
-#line 46
-    s16 idx;
-    CROMInitialOrientation_t *rec;
-    void *base;
-    f32 scale;
-
-    idx = indices[jointIndex].rotationIndex;
-    if (idx == -1) {
-#line 53
-        rec = (void *)(o->initialOrientations + jointIndex * sizeof(CROMInitialOrientation_t));
-#line 54
-        scale = g_jointInterpolationAngleScale;
-        out->x = (f32)(rec->m_RotX) * scale;
-        out->y = (f32)(rec->m_RotY) * scale;
-        out->z = (f32)(rec->m_RotZ) * scale;
-        out->w = (f32)(rec->m_RotW) * scale;
-        return;
-    }
-#line 61
-    base = GetPackSection(o->rotationFrames, (s32) idx);
-#line 62
-    Graphu64_InterpolateQuaternionArc(cQuatern, o->frameBlend,
-                  (char *)base + (o->rotationFirst) * 4,
-                  (char *)base + (o->rotationNext) * 4);
-}
-#endif
 
 /** Scale a value by the maximum integer represented by a bit count. */
 float Polytrak2_UnpackUnitValue(float value, int bits) {
@@ -194,14 +129,8 @@ int Polytrak2_ReadBitsAtAddress(int bitAddress, unsigned int width) {
     unsigned int value;
     unsigned int next;
 
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3)), int *);
-#else
-#line 98
-    word = (int *) ((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((int *)(((bitAddress & 0xF0000000) |
+                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
 #line 100
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -245,14 +174,8 @@ void Polytrak2_WriteBitsAtAddress(u32 bitAddress, u32 bitCount, u32 fieldValue) 
         overflowValue = maskedValue >> remainingWordBits;
     }
     wordAddress = (bitAddress & 0xF0000000) | ((u32)(bitAddress & 0x0FFFFFE0) >> 3);
-#if __SIZEOF_POINTER__ > 4
-    *GUEST_PTR(wordAddress, s32 *) = (*GUEST_PTR(wordAddress, s32 *) & ~firstWordMask) | firstWordValue;
-    (GUEST_PTR(wordAddress, struct ResourceKeyView *))->key = ((GUEST_PTR(wordAddress, struct ResourceKeyView *))->key & ~overflowMask) | overflowValue;
-#else
-#line 142
-    *(s32 *)wordAddress = (*(s32 *)wordAddress & ~firstWordMask) | firstWordValue;
-    ((struct ResourceKeyView *) wordAddress)->key = (((struct ResourceKeyView *) wordAddress)->key & ~overflowMask) | overflowValue;
-#endif
+    *((s32 *)(wordAddress)) = (*((s32 *)(wordAddress)) & ~firstWordMask) | firstWordValue;
+    (((struct ResourceKeyView *)(wordAddress)))->key = ((((struct ResourceKeyView *)(wordAddress)))->key & ~overflowMask) | overflowValue;
 #line 144
 }
 
@@ -264,14 +187,8 @@ u32 Polytrak2_ReadBitsAndAdvance(u32 *stream, u32 width) {
     u32 next;
 
     bitAddress = *stream;
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3)), u32 *);
-#else
-#line 154
-    word = (u32 *) ((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((u32 *)(((bitAddress & 0xF0000000) |
+                    ((bitAddress & 0x0FFFFFE0) >> 3))));
 #line 156
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -318,14 +235,8 @@ void Polytrak2_WriteBitsAndAdvance(u32 *bitCursor, u32 bitCount, u32 fieldValue)
         overflowValue = maskedValue >> remainingWordBits;
     }
     wordAddress = (value & 0xF0000000) | ((u32)(value & 0x0FFFFFE0) >> 3);
-#if __SIZEOF_POINTER__ > 4
-    *GUEST_PTR(wordAddress, s32 *) = (*GUEST_PTR(wordAddress, s32 *) & ~firstWordMask) | firstWordValue;
-    (GUEST_PTR(wordAddress, struct ResourceKeyView *))->key = ((GUEST_PTR(wordAddress, struct ResourceKeyView *))->key & ~overflowMask) | overflowValue;
-#else
-#line 201
-    *(s32 *)wordAddress = (*(s32 *)wordAddress & ~firstWordMask) | firstWordValue;
-    ((struct ResourceKeyView *) wordAddress)->key = (((struct ResourceKeyView *) wordAddress)->key & ~overflowMask) | overflowValue;
-#endif
+    *((s32 *)(wordAddress)) = (*((s32 *)(wordAddress)) & ~firstWordMask) | firstWordValue;
+    (((struct ResourceKeyView *)(wordAddress)))->key = ((((struct ResourceKeyView *)(wordAddress)))->key & ~overflowMask) | overflowValue;
 #line 203
     *bitCursor += bitCount;
 }

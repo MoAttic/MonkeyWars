@@ -47,38 +47,17 @@ extern s32 Menu_GetPreviousScreenOwner(s32);
 extern void Menu_ReturnToPreviousScreen(void);
 
 void Menu_ShowExtraOptionsPanel(void) {
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->pad, void *), 0);
-#else
-#line 47
-    Widget_SetWidgetFlag08(g_extraOptionsScreen->pad, 0);
-#endif
-#line 48
-#if __SIZEOF_POINTER__ > 4
-#if defined(VERSION_DE)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 933), 1);
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 939), 1);
-#elif defined(VERSION_EU_X)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 943), 1);
-#endif
-#else
+    Widget_SetWidgetFlag08(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->pad)), 0);
 #line 48
 #if defined(VERSION_DE)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 933), 1);
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 933), 1);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 939), 1);
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 939), 1);
 #elif defined(VERSION_EU_X)
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 943), 1);
-#endif
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 943), 1);
 #endif
 #line 55
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->open = 1;
-#else
-#line 55
-    g_extraOptionsScreen->open = 1;
-#endif
+    ((struct NumberPadScreen *)(g_extraOptionsScreen))->open = 1;
 }
 
 void Menu_ScrollOptionsKeypad(void) {
@@ -86,108 +65,47 @@ void Menu_ScrollOptionsKeypad(void) {
     MenuWidget *scrollingPad;
     MenuWidget *wrappedPad;
     MenuWidget *textRow;
-#if __SIZEOF_POINTER__ > 4
-    currentMode = GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->mode - 1;
-#else
-#line 63
-    currentMode = g_extraOptionsScreen->mode - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->mode = currentMode;
-#else
-#line 64
-    g_extraOptionsScreen->mode = currentMode;
-#endif
+    currentMode = ((struct NumberPadScreen *)(g_extraOptionsScreen))->mode - 1;
+    ((struct NumberPadScreen *)(g_extraOptionsScreen))->mode = currentMode;
     if (currentMode <= 0) {
-#if __SIZEOF_POINTER__ > 4
 #if defined(VERSION_DE)
-        textRow = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 946);
+        textRow = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 946);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        textRow = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 952);
+        textRow = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 952);
 #elif defined(VERSION_EU_X)
-        textRow = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), 956);
-#endif
-#else
-#line 66
-#if defined(VERSION_DE)
-        textRow = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 946);
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        textRow = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 952);
-#elif defined(VERSION_EU_X)
-        textRow = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, 956);
-#endif
+        textRow = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), 956);
 #endif
 #line 73
-#if __SIZEOF_POINTER__ > 4
-        scrollingPad = GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->pad, MenuWidget *);
-#else
-#line 73
-        scrollingPad = g_extraOptionsScreen->pad;
-#endif
+        scrollingPad = ((MenuWidget *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->pad));
 #line 74
         scrollingPad->y = (u16) (scrollingPad->y - 1);
-#if __SIZEOF_POINTER__ > 4
-        wrappedPad = GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->pad, MenuWidget *);
-#else
-#line 75
-        wrappedPad = g_extraOptionsScreen->pad;
-#endif
+        wrappedPad = ((MenuWidget *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->pad));
 #line 76
         if (((s16) wrappedPad->y + textRow->height) < 0) {
             wrappedPad->y = 2U;
             Menu_AdvanceTextRows();
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->mode = 1;
-#else
-#line 80
-        g_extraOptionsScreen->mode = 1;
-#endif
+        ((struct NumberPadScreen *)(g_extraOptionsScreen))->mode = 1;
     }
 }
 
 s32 Menu_DestroyExtraOptionsMenu(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *));
-#else
-#line 85
-    Cache_FreeMemory(g_extraOptionsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_extraOptionsScreen, 0);
-#else
-#line 86
-    g_extraOptionsScreen = 0;
-#endif
+    Cache_FreeMemory(((struct NumberPadScreen *)(g_extraOptionsScreen)));
+    ((g_extraOptionsScreen) = (0));
     return 0;
 }
 
 s32 Menu_UpdateExtraOptionsMenu(void) {
-#if __SIZEOF_POINTER__ > 4
-    switch (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *))) {
-#else
-#line 91
-    switch (SmpSlider_GetTransitionMode(GUEST_PTR(g_extraOptionsScreen->dialog, void *))) {
-#endif
+    switch (SmpSlider_GetTransitionMode(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->title)))) {
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->open == 0) {
-#else
-#line 93
-        if (g_extraOptionsScreen->open == 0) {
-#endif
+        if (((struct NumberPadScreen *)(g_extraOptionsScreen))->open == 0) {
             Menu_ScrollOptionsKeypad();
             return 0;
         }
         if (g_combinedControllerProfile.buttons != 0x433) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->confirmed = 1;
-#else
-#line 100
-        g_extraOptionsScreen->confirmed = 1;
-#endif
+        ((struct NumberPadScreen *)(g_extraOptionsScreen))->confirmed = 1;
         Menu_RefreshExtraOptionLocks();
         return 0;
     case 4:

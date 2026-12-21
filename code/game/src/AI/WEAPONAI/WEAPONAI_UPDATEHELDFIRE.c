@@ -13,7 +13,7 @@
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 extern void Playerai_BeginHeldAlternateFire(void *);
-extern int SoundElement_PlaySoundAtPosition(short, CVector3, int, int);
+extern int SoundElement_PlaySoundAtPosition(short, CVector3, void *trackedPosition, int);
 /* Runs a player's aiming action: refreshes the idle state when the action is not allowed; while the aim
  * flag 0x4000 is held and the weapon may fire (as in Weaponai_TryEnterAlternateStateEight) the attack enters aiming and, for scoped
  * weapons, zooms in through Playerai_ToggleForceMarker_WeaponaiUpdateheldfire; when aiming stops it zooms back out unless the zoom was already
@@ -22,18 +22,8 @@ extern int SoundElement_PlaySoundAtPosition(short, CVector3, int, int);
  */
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponLockedNoticeTextEu[];
-#else
-#line 22
-extern u8 *g_weaponLockedNoticeTextEu[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponLockedNoticeTextEuX[];
-#else
-#line 23
-extern u8 *g_weaponLockedNoticeTextEuX[];
-#endif
+extern void *g_weaponLockedNoticeTextEu[];
+extern void *g_weaponLockedNoticeTextEuX[];
 
 #else
 #endif
@@ -42,13 +32,7 @@ extern unsigned char g_weaponActionRecords[];
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, MatchRewardsRecord [])
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponLockedNoticeText[];
-#else
-#line 30
-extern int g_weaponLockedNoticeText;
-#define g_weaponLockedNoticeText STORAGE_VIEW(g_weaponLockedNoticeText, u8 *[])
-#endif
+extern void *g_weaponLockedNoticeText[];
 
 
 extern s32 Weaponai_FindNextUsableWeapon(void *);
@@ -77,24 +61,14 @@ static inline s32 can_fire(char *player, f32 *scale) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 59
-        if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 60
 #if defined(VERSION_EU)
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #elif defined(VERSION_EU_X)
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #else
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_GET(g_weaponLockedNoticeText[0], u8 *), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
-#else
-#line 65
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, g_weaponLockedNoticeText[0], Player_GetPlayerIndex(&g_playerViewRenderContext, player),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((u8 *)(g_weaponLockedNoticeText[0])), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #line 66
 #endif
                           *scale);
@@ -107,12 +81,7 @@ void Weaponai_UpdateForceMarkerTrigger(Shared_Actor *actor, WeaponFireState *att
     char *player;
     s32 action;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, char *);
-#else
-#line 77
-    player = (char *)actor->entity;
-#endif
+    player = ((char *)(actor->entity));
 #line 78
     action = g_weaponActionRecords[((SharedPlayer *)(player))->views5E8.view650_15.actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon) == 0) {
@@ -170,12 +139,7 @@ typedef struct HeldPlayerState {
 void Weaponai_UpdateHeldFire(Shared_Actor *actor, WeaponFireState *attack) {
     HeldPlayerState *state;
     s32 finished;
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(actor->entity, HeldPlayerState *);
-#else
-#line 134
-    state = actor->entity;
-#endif
+    state = ((HeldPlayerState *)(actor->entity));
 #line 135
     if (attack->triggerMode != 0) {
         if (state->mode == 4 || state->mode == 14 || state->mode == 15) {
@@ -204,7 +168,7 @@ void Weaponai_UpdateHeldFire(Shared_Actor *actor, WeaponFireState *attack) {
         } else {
             if (state->mode == 5) {
                 Playerai_StopSecondaryAttachedSound(state);
-                SoundElement_PlaySoundAtPosition(1120, state->position, GUEST_WORD(int, &state->position), -1);
+                SoundElement_PlaySoundAtPosition(1120, state->position, ((&state->position)), -1);
             }
             if (state->mode == 3 && can_fire((char *)state, &k_heldFireLockedNoticeScale) != 0 && state->mode594 == 2) {
                 Actor_RequestActorState(actor, attack, 11);
@@ -217,10 +181,6 @@ void Weaponai_UpdateHeldFire(Shared_Actor *actor, WeaponFireState *attack) {
         state->handled78C = 0;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPONAI_UPDATEHELDFIRE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPONAI_UPDATEHELDFIRE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,3 +1,5 @@
+#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "include_asm.h"
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
@@ -19,19 +21,19 @@ extern CNavData g_navigationGraph;
 
 extern void *Portal_GetGraphPoint(void *, s32);
 
-s32 Nav_UpdateRouteIntermediateGoal(NavigationRouteControllerView *owner) {
+s32 Nav_UpdateRouteIntermediateGoal(AiController *owner) {
     s32 *base;
 
     base = &g_navigationGraph;
     if (base != 0) {
-        if (owner->destinationNode == -1) {
+        if (owner->fallback == -1) {
             return 1;
         }
-        if (owner->currentNode == owner->destinationNode) {
+        if (owner->current == owner->fallback) {
             return 1;
         }
-        if (Route_GetRouteRelation(base, owner->currentNode, owner->destinationNode) == 0) {
-            owner->requestedGoalNode = Portal_SearchRelatedGoalPath(base, owner->currentNode, owner->destinationNode, owner);
+        if (Route_GetRouteRelation(base, owner->current, owner->fallback) == 0) {
+            owner->mode = Portal_SearchRelatedGoalPath(base, owner->current, owner->fallback, owner);
         }
     }
     return 1;
@@ -45,20 +47,12 @@ void Nav_SetLinkedActorNodeCosts(char *actor) {
     if (table != 0) {
         value = g_linkedActorNodeDefaultCost;
         for (i = 0; i < 10; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Actor1DC *a = GUEST_GET(((struct NavigationActorListEntryView *) (actor + (i * 4)))->actor, Actor1DC *);
-#else
-#line 48
-            Actor1DC *a = ((struct NavigationActorListEntryView *) (actor + (i * 4)))->actor;
-#endif
-#line 49
-            if (a != 0) {
-#if __SIZEOF_POINTER__ > 4
-                ((struct NavigationNodeCostView *) Portal_FindSearchNode(table, (GUEST_GET((GUEST_GET(a->info, NavigationActorSearchStateView *))->resourceKeyRecord, struct ResourceKeyView *))->key))->cost = value;
-#else
-#line 50
-                ((struct NavigationNodeCostView *) Portal_FindSearchNode(table, ((struct ResourceKeyView *) ((NavigationActorSearchStateView *) a->info)->resourceKeyRecord)->key))->cost = value;
-#endif
+            LevelActor *a = ((AiController *)actor)->candidates[i];
+            if (a) {
+                Shared_ActorView *player = a->controller;
+                AiController *other = player->owner;
+                NavigationSearchNode *node = Portal_FindSearchNode(table, other->current);
+                node->extra = value;
 #line 51
             }
         }
@@ -69,24 +63,14 @@ void Nav_AccumulateNodeTickCosts(void) {
     NavigationSearchNode *node;
     f32 k;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(g_pickupNavigationGoalList, void *);
-#else
-#line 60
-    node = g_pickupNavigationGoalList;
-#endif
+    node = ((void *)(g_navigationGraph.nodes));
     if (node != 0) {
         k = g_navigationNodeTickCostScale;
         do {
             node->extra =
                 node->extra +
                 (f32) (node->ticks * 30) * k;
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 67
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 68
         } while (node != 0);
     }
@@ -104,12 +88,7 @@ void Nav_AddPickupCategoryCosts(void) {
     u16 objectId;
 
     base = &g_navigationGraph;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(base->nodes, NavigationSearchNode *);
-#else
-#line 84
-    node = base->nodes;
-#endif
+    node = ((NavigationSearchNode *)(base->nodes));
 #line 85
     if (node != 0) {
         addVal = g_pickupCategoryNodeCost;
@@ -121,12 +100,7 @@ void Nav_AddPickupCategoryCosts(void) {
                     node->extra = node->extra + addVal;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, NavigationSearchNode *);
-#else
-#line 95
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 96
         } while (node != 0);
     }

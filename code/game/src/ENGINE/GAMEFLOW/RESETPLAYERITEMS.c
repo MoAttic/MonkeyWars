@@ -14,13 +14,8 @@ extern void Scene_LoadPreviewBufferB(void *state);
 
 
 
-void ResetPlayerItems(s32 sessionAddress, s32 selectionKey) {
-#if __SIZEOF_POINTER__ > 4
-    SessionPlayerItemResetView *object = GUEST_PTR(sessionAddress, void *);
-#else
-#line 18
-    SessionPlayerItemResetView *object = (void *)sessionAddress;
-#endif
+void ResetPlayerItems(void *sessionAddress, s32 selectionKey) {
+    SessionPlayerItemResetView *object = ((void *)(sessionAddress));
 #line 19
     Pools_ResetActorPools(&object->actorPools, 1);
     Player_InitializePlayerPool(&object->playerPool, 1, 0);

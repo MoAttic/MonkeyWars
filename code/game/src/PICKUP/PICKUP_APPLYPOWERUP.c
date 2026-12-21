@@ -154,12 +154,7 @@ void Pickup_TryCollectActor(void *actor, void *pickup) {
         }
     } else if (!(pickupFlags & 1)) {
 block_4:
-#if __SIZEOF_POINTER__ > 4
-        if (Pickup_DispatchHandler(actor, GUEST_WORD(s32, pickup), InstHdr_GetActorType(pickup)) != 0) {
-#else
-#line 156
-        if (Pickup_DispatchHandler(actor, GUEST_WORD(int, pickup), InstHdr_GetActorType(pickup)) != 0) {
-#endif
+        if (Pickup_DispatchHandler(actor, ((s32)(pickup)), InstHdr_GetActorType(pickup)) != 0) {
 #line 157
             collectedFlags = ((struct Shared_ProjectileView *)(pickup))->flags | 1;
             ((struct Shared_ProjectileView *)(pickup))->flags = collectedFlags;
@@ -168,7 +163,7 @@ block_4:
                 return;
             }
             Scene_SetLevelRecordStateBit(&g_world, pickup, 1);
-            Link_DispatchObjectLinks(GUEST_PTR(((struct Shared_ProjectileView *)(pickup))->source, void *), 0x400, actor);
+            Link_DispatchObjectLinks(((void *)(((struct Shared_ProjectileView *)(pickup))->source)), 0x400, actor);
         }
     }
 }
@@ -177,7 +172,7 @@ block_4:
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #endif
 extern int Player_AddAmmo(void *, int, int);
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, s32 position, s32 ownerId);
+extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPosition, s32 ownerId);
 
 
 /** Apply an effect descriptor's optional setup, resource, sound, and callback. */
@@ -190,48 +185,23 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
                       ((struct PowerupIdEntry *)(pickupEntry))->argument);
     }
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(((PowerupIdEntry *)pickupEntry)->resource, void *);
-#else
-#line 186
-    resource = ((PowerupIdEntry *)pickupEntry)->resource;
-#endif
+    resource = ((void *)(((PowerupIdEntry *)pickupEntry)->resource));
 #line 187
     sound = ((struct PowerupIdEntry *)(pickupEntry))->sound;
     callback = ((struct PowerupIdEntry *)(pickupEntry))->callback;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((struct ActorPickupCanCollect *)(player))->owner)!= 0) {
-#else
-#line 189
-    if (((struct ActorPickupCanCollect *)(player))->owner != 0) {
-#endif
+    if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
 #line 190
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartFade(GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, void *),
-#else
-#line 190
-        Gsky_StartFade(((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+        Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 191
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, struct ScreenMessagePool *),
-#else
-#line 194
-                          ((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+                          ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 195
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
 #else
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*(N64cGuestPtr *)resource, void *));
-#else
-#line 198
-                          *(void **)resource);
-#endif
+                          ((void *)(*(void **)resource)));
 #endif
         }
     }
@@ -273,48 +243,23 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
     }
 
     if (result != 0) {
-#if __SIZEOF_POINTER__ > 4
-        resource = GUEST_GET(((PowerupIdEntry *)pickup)->resource, void *);
-#else
-#line 240
-        resource = ((PowerupIdEntry *)pickup)->resource;
-#endif
+        resource = ((void *)(((PowerupIdEntry *)pickup)->resource));
 #line 241
         sound = ((struct TimedItemEffect *)(pickup))->sound;
         callback = ((struct TimedItemEffect *)(pickup))->callback;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((struct ActorPickupCanCollect *)(player))->owner)!= 0) {
-#else
-#line 243
-        if (((struct ActorPickupCanCollect *)(player))->owner != 0) {
-#endif
+        if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
 #line 244
-#if __SIZEOF_POINTER__ > 4
-            Gsky_StartFade(GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, void *),
-#else
-#line 244
-            Gsky_StartFade(((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+            Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 245
                           128, 50, 50, 75, 0, 0, 2);
             if (resource != 0) {
                 Camera_PostScreenMessage(&g_frontendScreenStatus,
-#if __SIZEOF_POINTER__ > 4
-                              GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, struct ScreenMessagePool *),
-#else
-#line 248
-                              ((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+                              ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 249
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
 #else
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*(N64cGuestPtr *)resource, void *));
-#else
-#line 252
-                          *(void **)resource);
-#endif
+                          ((void *)(*(void **)resource)));
 #endif
             }
         }
@@ -353,48 +298,23 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
         }
     }
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(((PowerupIdEntry *)pickup)->resource, void *);
-#else
-#line 291
-    resource = ((PowerupIdEntry *)pickup)->resource;
-#endif
+    resource = ((void *)(((PowerupIdEntry *)pickup)->resource));
 #line 292
     sound = ((struct PowerupIdEntry *)(pickup))->sound;
     callback = ((struct PowerupIdEntry *)(pickup))->callback;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((struct ActorPickupCanCollect *)(player))->owner)!= 0) {
-#else
-#line 294
-    if (((struct ActorPickupCanCollect *)(player))->owner != 0) {
-#endif
+    if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
 #line 295
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartFade(GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, void *),
-#else
-#line 295
-        Gsky_StartFade(((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+        Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 296
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(((struct ActorPickupCanCollect *)(player))->owner, struct ScreenMessagePool *),
-#else
-#line 299
-                          ((struct ActorPickupCanCollect *)(player))->owner,
-#endif
+                          ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 300
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
 #else
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*(N64cGuestPtr *)resource, void *));
-#else
-#line 303
-                          *(void **)resource);
-#endif
+                          ((void *)(*(void **)resource)));
 #endif
         }
     }
@@ -411,49 +331,28 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #include "TYPES.H"
 
-extern void addrLow_Pickup_ToggleEffectAndFlash(void);
-extern void addrLow_Pickup_HandleItemUpdate(void);
+extern void Pickup_ToggleEffectAndFlash(void);
+extern void Pickup_HandleItemUpdate(void);
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 
 typedef struct PickupPowerupDefinitionView PickupPowerupDefinitionView;
 typedef struct PickupPowerupPayloadView PickupPowerupPayloadView;
 typedef struct ActivationSlot ActivationSlot;
 typedef struct ActivationActor ActivationActor;
-#if __SIZEOF_POINTER__ > 4
 struct PickupPowerupDefinitionView {
     char pad0[0x18];
-    N64cGuestPtr payloadRecord;
+    void *payloadRecord;
 };
-#else
-#line 328
-struct PickupPowerupDefinitionView {
-    char pad0[0x18];
-    PickupPowerupPayloadView *payloadRecord;
-};
-#endif
 typedef struct EffectAmount { char pad[0xC]; f32 amount; } EffectAmount;
 struct PickupPowerupPayloadView { char pad[0x14]; EffectAmount payload; };
-#if __SIZEOF_POINTER__ > 4
 struct ActivationSlot {
-    N64cGuestPtr resource;
+    void *resource;
     u16 pickupId;
     char pad4[0x6 - 0x4 - sizeof(u16)];
     s16 soundId;
     char pad6[0x8 - 0x6 - sizeof(s16)];
     s16 dialogGroupId;
 };
-#else
-#line 334
-struct ActivationSlot {
-    void **resource;
-    u16 pickupId;
-    char pad4[0x6 - 0x4 - sizeof(u16)];
-    s16 soundId;
-    char pad6[0x8 - 0x6 - sizeof(s16)];
-    s16 dialogGroupId;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct ActivationActor {
     char pad0[0x8];
     s32 positionX;
@@ -462,7 +361,7 @@ struct ActivationActor {
     char padC[0x10 - 0xC - sizeof(s32)];
     s32 positionZ;
     char pad10[0x5DC - 0x10 - sizeof(s32)];
-    N64cGuestPtr messageCamera;
+    void *messageCamera;
     char pad5DC[0x670 - 0x5DC - 4];
     f32 powerupTimerOne;
     char pad670[0x674 - 0x670 - sizeof(f32)];
@@ -472,27 +371,6 @@ struct ActivationActor {
     char pad678[0xD40 - 0x678 - sizeof(f32)];
     char itemMenu;
 };
-#else
-#line 342
-struct ActivationActor {
-    char pad0[0x8];
-    s32 positionX;
-    char pad8[0xC - 0x8 - sizeof(s32)];
-    s32 positionY;
-    char padC[0x10 - 0xC - sizeof(s32)];
-    s32 positionZ;
-    char pad10[0x5DC - 0x10 - sizeof(s32)];
-    void* messageCamera;
-    char pad5DC[0x670 - 0x5DC - sizeof(void*)];
-    f32 powerupTimerOne;
-    char pad670[0x674 - 0x670 - sizeof(f32)];
-    f32 powerupTimerTwo;
-    char pad674[0x678 - 0x674 - sizeof(f32)];
-    f32 powerupAmount;
-    char pad678[0xD40 - 0x678 - sizeof(f32)];
-    char itemMenu;
-};
-#endif
 
 /** Apply a scripted effect command and its optional sound callbacks. */
 s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupPowerupDefinitionView *effectDefinition) {
@@ -502,12 +380,7 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
     s32 callback;
     s16 command;
 
-#if __SIZEOF_POINTER__ > 4
-    state_value = &GUEST_GET(effectDefinition->payloadRecord, PickupPowerupPayloadView *)->payload;
-#else
-#line 369
-    state_value = &effectDefinition->payloadRecord->payload;
-#endif
+    state_value = &((PickupPowerupPayloadView *)(effectDefinition->payloadRecord))->payload;
     command = pickup->pickupId - 1800;
     switch (command) {
     case 0:
@@ -522,47 +395,22 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
         break;
     case 7:
         ItemMenu_SetEntry(&player->itemMenu, 1, 0, 2045,
-                       0, 0, 0, GUEST_WORD(int, addrLow_Pickup_ToggleEffectAndFlash), GUEST_WORD(int, addrLow_Pickup_HandleItemUpdate));
+                       0, 0, 0, ((int)(Pickup_ToggleEffectAndFlash)), ((int)(Pickup_HandleItemUpdate)));
         break;
 
     default: break;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(pickup->resource, void **);
-#else
-#line 390
-    resource = pickup->resource;
-#endif
+    resource = ((void **)(pickup->resource));
     sound = pickup->soundId;
     callback = pickup->dialogGroupId;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->messageCamera, void *) != 0) {
-#else
-#line 393
-    if (player->messageCamera != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartFade(GUEST_GET(player->messageCamera, void *),
-#else
-#line 394
-        Gsky_StartFade(player->messageCamera,
-#endif
+    if (((void *)(player->messageCamera)) != 0) {
+        Gsky_StartFade(((void *)(player->messageCamera)),
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(player->messageCamera, void *),
-#else
-#line 398
-                          player->messageCamera,
-#endif
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*(N64cGuestPtr *)resource, void *));
-#else
-#line 399
-                          *resource);
-#endif
+                          ((void *)(player->messageCamera)),
+                          ((void *)(*(void **)resource)));
         }
     }
     if (sound != 0) {
@@ -575,10 +423,6 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
     return 1;
 }
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_APPLYPOWERUP_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_APPLYPOWERUP_C.H"
-#endif
 #endif
 /* end of guest layout checks */

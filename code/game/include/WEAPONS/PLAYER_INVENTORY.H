@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef WEAPONS_PLAYER_INVENTORY_H
 #define WEAPONS_PLAYER_INVENTORY_H
@@ -13,12 +13,7 @@ typedef struct WeaponStatus {
 } WeaponStatus;
 typedef struct WeaponPlayer {
     u8 pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr status;
-#else
-#line 14
-    WeaponStatus *status;
-#endif
+    void *status;
 #line 15
     u8 pad5DC[0x5F6 - 0x5DC];
     s16 ammo;
@@ -34,11 +29,7 @@ typedef struct WeaponPlayer {
     u8 pad11B8[0x11D8 - 0x11B8];
     f32 recoil;
 } WeaponPlayer;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_PLAYER_INVENTORY_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_PLAYER_INVENTORY_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

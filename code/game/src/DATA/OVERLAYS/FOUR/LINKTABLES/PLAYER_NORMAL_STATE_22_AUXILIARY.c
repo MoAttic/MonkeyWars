@@ -2,14 +2,7 @@
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800CE75C_unclaimed_CF474_unclaimed_CF4A4_unclaimed_CF4D0_unclaimed_CF4DC_unclaimed_CF4E8_unclaimed_CF4F4_unclaimed_CF500_unclaimed_CF50C_unclaimed_CF518_unclaimed_CF524_unclaimed_CF530_unclaimed_CF53C_unclaimed_CF548_unclaimed_CF554_unclaimed_CF560_unclaimed_CF56C_unclaimed_CF578_unclaimed_CF584_unclaimed_CF590_unclaimed_CF59C_unclaimed_CF5A8_unclaimed_CF5B4_unclaimed_CF5C0_unclaimed_CF5CC_unclaimed_CF5D8_unclaimed_CF5E4_unclaimed_CF5F0_unclaimed_CF5FC_unclaimed_CF608_unclaimed_CF614_unclaimed_CF620_unclaimed_CF62C_unclaimed_CF638_unclaimed_CF644_unclaimed_CF650_unclaimed_CF65C_unclaimed_CF668_unclaimed_CF674_unclaimed_CF680_unclaimed_CF68C_unclaimed_CF698_unclaimed_CF6A4_unclaimed_CF6B0_unclaimed_CF6BC_unclaimed_CF6C8_unclaimed_CF6D4_unclaimed_CF6E0 */
 extern char g_particleOwnerEffectFlags[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_playerNormalState22AuxiliaryWordUsRev1[1] = {
+void *g_playerNormalState22AuxiliaryWordUsRev1[1] = {
     { 0x801042F8u },
 };
-#else
-#line 5
-void *g_playerNormalState22AuxiliaryWordUsRev1[1] = {
-    (void *)(g_particleOwnerEffectFlags + 8),
-};
-#endif
 #endif

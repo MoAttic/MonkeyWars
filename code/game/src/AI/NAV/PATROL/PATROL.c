@@ -42,12 +42,7 @@ extern void Nav_UpdatePlayerSteering(PatrolBot *bot);
 
 void Nav_UpdatePatrolRoute(PatrolActor *actor)
 {
-#if __SIZEOF_POINTER__ > 4
-    PatrolBot *bot = GUEST_GET(GUEST_GET(actor->player, PatrolPlayer *)->bot, PatrolBot *);
-#else
-#line 43
-    PatrolBot *bot = actor->player->bot;
-#endif
+    PatrolBot *bot = ((PatrolBot *)(((PatrolPlayer *)(actor->player))->bot));
 #line 44
     RoutePatrolNodes *nodes = &g_navigationGraph;
     void *pos;
@@ -56,12 +51,7 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
     if (bot->route == -1) {
         Shared_World *routes = &g_world;
 
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(routes->routeCount, s32 *) > 0) {
-#else
-#line 51
-        if (*routes->routeCount > 0) {
-#endif
+        if (*((s32 *)(routes->routeCount)) > 0) {
 #line 52
             bot->route = 0;
             bot->routePos = 0;
@@ -102,12 +92,7 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
 /* Reset the two bot state words reached through the actor and player records. */
 void Nav_ResetPatrolRouteSelection(void *object) {
     RouteChaseActor *actor = object;
-#if __SIZEOF_POINTER__ > 4
-    RouteChaseBot *bot = GUEST_GET(GUEST_GET(actor->player, PatrolPlayer *)->bot, RouteChaseBot *);
-#else
-#line 91
-    RouteChaseBot *bot = actor->player->bot;
-#endif
+    RouteChaseBot *bot = ((RouteChaseBot *)(((PatrolPlayer *)(actor->player))->bot));
 #line 92
     bot->resetWord220 = 0;
     bot->resetWord224 = -1;

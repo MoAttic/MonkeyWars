@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ALBANK_S_H
 #define COMMON_ALBANK_S_H
@@ -10,12 +10,7 @@ typedef struct ALBank_s ALBank_s;
 typedef struct ALBankFile {
     s16 revision;
     s16 bankCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bankArray[1];
-#else
-#line 11
-    ALBank_s *bankArray[1];
-#endif
+    void *bankArray[1];
 #line 12
 } ALBankFile;
 
@@ -62,26 +57,11 @@ typedef struct ALEnvelope ALEnvelope;
 
 struct ALSound_s;
 struct ALSound_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr envelope;
-#else
-#line 57
-    ALEnvelope *envelope;
-#endif
+    void *envelope;
 #line 58
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr keyMap;
-#else
-#line 58
-    ALKeyMap *keyMap;
-#endif
-#line 59
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr wavetable;
-#else
+    void *keyMap;
 #line 59
     void *wavetable;
-#endif
 #line 60
     u8 samplePan;
     u8 sampleVolume;
@@ -104,23 +84,13 @@ struct ALInstrument {
     u8 vibDelay;
     s16 bendRange;
     s16 soundCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr soundArray[1];
-#else
-#line 81
-    ALSound_s *soundArray[1];
-#endif
+    void *soundArray[1];
 #line 82
 };
 
 struct ALChanState;
 struct ALChanState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instrument;
-#else
-#line 86
-    ALInstrument *instrument;
-#endif
+    void *instrument;
 #line 87
     s16 bendRange;
     u8 fxId;
@@ -155,19 +125,9 @@ struct ALBank_s {
     u8 flags;
     u8 pad;
     s32 sampleRate;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr percussion;
-#else
-#line 120
-    ALInstrument *percussion;
-#endif
+    void *percussion;
 #line 121
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr instArray[1];
-#else
-#line 121
-    ALInstrument *instArray[1];
-#endif
+    void *instArray[1];
 #line 122
 };
 
@@ -179,7 +139,7 @@ struct ALSeqPlayer;
 struct SeqplayerVoicePool;
 typedef struct SeqplayerVoicePool SeqplayerVoicePool;
 
-extern void alHeapInit(void *heap, u8 *base, s32 byteCount);
+extern void rw_audio_heap_init(void *heap, u8 *base, s32 byteCount);
 
 typedef signed int ( *Lane_ALOscUpdate)(void *, float *);
 
@@ -187,26 +147,11 @@ typedef signed int ( *Lane_ALOscUpdate)(void *, float *);
 struct SeqplayerVoicePool;
 struct SeqplayerVoicePool {
     char pad[0x64];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 140
-    NodeGskyActivateMessagePool *head;
-#endif
+    void *head;
 #line 141
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
-#line 141
-    NodeGskyActivateMessagePool *tail;
-#endif
+    void *tail;
 #line 142
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr free;
-#else
-#line 142
-    NodeGskyActivateMessagePool *free;
-#endif
+    void *free;
 #line 143
 };
 
@@ -221,20 +166,10 @@ struct ALVoice_s;
 
 struct ALVoiceState;
 struct ALVoiceState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 156
-    struct ALVoiceState *next;
-#endif
+    void *next;
 #line 157
     ALVoice_s voice;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sound;
-#else
-#line 158
-    ALSound_s *sound;
-#endif
+    void *sound;
 #line 159
     s32 envEndTime;
     f32 pitch;
@@ -258,12 +193,7 @@ struct SeqplayerVoiceEvent;
 struct SeqplayerVoiceEvent {
     s16 type;
     s16 pad;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 181
     void *object;
-#endif
 #line 182
     s32 unused;
 };
@@ -295,26 +225,11 @@ struct ALVoiceState;
 
 struct ALSound;
 struct ALSound {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr envelope;
-#else
-#line 212
     void *envelope;
-#endif
-#line 213
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr keyMap;
-#else
 #line 213
     void *keyMap;
-#endif
-#line 214
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr wavetable;
-#else
 #line 214
     void *wavetable;
-#endif
 #line 215
     u8 samplePan;
     u8 sampleVolume;
@@ -327,14 +242,8 @@ struct ALVoiceState;
 struct SequencePlayerEventView;
 struct SequencePlayerEventView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
     u32 sequence;
     char pad18[8];
-#else
-#line 226
-    void * sequence;
-    char pad18[0x24 - 0x18 - sizeof(void*)];
-#endif
 #line 228
     s32 microsecondsPerTick;
     char pad24[0x2C - 0x24 - sizeof(s32)];
@@ -342,18 +251,10 @@ struct SequencePlayerEventView {
     char pad2C[0x48 - 0x2C - sizeof(s32)];
     char eventQueue;
     char pad48[0x7C - 0x48 - sizeof(char)];
-#if __SIZEOF_POINTER__ > 4
     u32 loopStart;
     char pad7C[0];
     u32 loopEnd;
     char pad80[0];
-#else
-#line 234
-    void * loopStart;
-    char pad7C[0x80 - 0x7C - sizeof(void*)];
-    char * loopEnd;
-    char pad80[0x84 - 0x80 - sizeof(char*)];
-#endif
 #line 238
     s32 loopCount;
 };
@@ -379,27 +280,12 @@ struct ALEvent;
 struct ALSeqPlayer;
 struct ALSeqPlayer {
     ALPlayer_s node;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr drvr;
-#else
-#line 262
     void *drvr;
-#endif
 #line 263
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 263
-    struct ALCSeq_s *target;
-#endif
+    void *target;
 #line 264
     ALMicroTime curTime;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bank;
-#else
-#line 265
-    ALBank_s *bank;
-#endif
+    void *bank;
 #line 266
     s32 uspt;
     s32 nextDelta;
@@ -411,54 +297,19 @@ struct ALSeqPlayer {
     ALEvent nextEvent;
     ALEventQueue evtq;
     ALMicroTime frameTime;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr chanState;
-#else
-#line 276
-    ALChanState *chanState;
-#endif
+    void *chanState;
 #line 277
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vAllocHead;
-#else
-#line 277
-    ALVoiceState *vAllocHead;
-#endif
+    void *vAllocHead;
 #line 278
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vAllocTail;
-#else
-#line 278
-    ALVoiceState *vAllocTail;
-#endif
+    void *vAllocTail;
 #line 279
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vFreeList;
-#else
-#line 279
-    ALVoiceState *vFreeList;
-#endif
+    void *vFreeList;
 #line 280
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr initOsc;
-#else
-#line 280
-    Lane_ALOscInit initOsc;
-#endif
+    void *initOsc;
 #line 281
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr updateOsc;
-#else
-#line 281
-    Lane_ALOscUpdate updateOsc;
-#endif
+    void *updateOsc;
 #line 282
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr stopOsc;
-#else
-#line 282
-    Lane_ALOscStop stopOsc;
-#endif
+    void *stopOsc;
 #line 283
 };
 
@@ -480,11 +331,7 @@ struct ALSeqPlayer {
 extern float g_sequenceChannelInitialOscillatorValue;
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALBANK_S_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALBANK_S_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

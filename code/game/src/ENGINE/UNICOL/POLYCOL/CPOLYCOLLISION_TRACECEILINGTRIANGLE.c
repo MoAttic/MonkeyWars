@@ -47,33 +47,14 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     s32 partCount;
     s32 index;
 
-#if __SIZEOF_POINTER__ > 4
-    collisionElement = GUEST_GET(((ContextB0 *)contextAddress)->element, void *);
-#else
-#line 50
-    collisionElement = ((ContextB0 *)contextAddress)->element;
-#endif
+    collisionElement = ((void *)(((ContextB0 *)contextAddress)->element));
 #line 51
-#if __SIZEOF_POINTER__ > 4
-    meshResource = GUEST_GET(((ElementE8 *)collisionElement)->resource, void **);
-#else
-#line 51
-    meshResource = ((ElementE8 *)collisionElement)->resource;
-#endif
+    meshResource = ((void **)(((ElementE8 *)collisionElement)->resource));
 #line 52
     if (meshResource != 0) {
         Graphu64_MultiplyAffineMatrices(&((ContextB0 *)contextAddress)->transform, &((ElementE8 *)collisionElement)->transform, &((ContextB0 *)contextAddress)->matrix);
-#if __SIZEOF_POINTER__ > 4
-        meshData = GUEST_GET(*(N64cGuestPtr *)meshResource, void *);
-#else
-        meshData = *meshResource;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((ContextB0 *)contextAddress)->vertices, GetPackSection(meshData, 0));
-#else
-#line 55
-        ((ContextB0 *)contextAddress)->vertices = GetPackSection(meshData, 0);
-#endif
+        meshData = ((void *)(*(void **)meshResource));
+        ((((ContextB0 *)contextAddress)->vertices) = (GetPackSection(meshData, 0)));
 #line 56
         parts = GetPackSection(meshData, 2);
         partCount = *parts;
@@ -98,19 +79,9 @@ void CPolyCollision_TraceCeilingTriangle(ActorB0 *actor) {
 
     __builtin_memset(&query, 0, sizeof(query));
 
-#if __SIZEOF_POINTER__ > 4
-    data = GUEST_GET(actor->data, u8 *);
-#else
-#line 77
-    data = actor->data;
-#endif
+    data = ((u8 *)(actor->data));
 #line 78
-#if __SIZEOF_POINTER__ > 4
-    flags = GUEST_GET(actor->flags, s32 *);
-#else
-#line 78
-    flags = actor->flags;
-#endif
+    flags = ((s32 *)(actor->flags));
 #line 79
     if (data != 0) {
         resource = Scene_GetModelRecordByIndexPointer(&g_world, (u16 *)data);
@@ -119,19 +90,11 @@ void CPolyCollision_TraceCeilingTriangle(ActorB0 *actor) {
            if ((*flags & 0x100000) == 0) {
             query.word14 = 3;
             for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-                CollisionBuildVertex *vtx = GUEST_GET(((CollisionBuildTriangle *)data)->fields.v[i], CollisionBuildVertex *);
+                CollisionBuildVertex *vtx = ((CollisionBuildVertex *)(((CollisionBuildTriangle *)data)->fields.v[i]));
                 query.vectors[2 - i].x = vtx->x;
                 query.vectors[2 - i].y = vtx->ceiling +
                                          actor->height;
                 query.vectors[2 - i].z = vtx->z;
-#else
-#line 86
-                query.vectors[2 - i].x = ((CollisionBuildTriangle *)data)->fields.v[i]->x;
-                query.vectors[2 - i].y = ((CollisionBuildTriangle *)data)->fields.v[i]->ceiling +
-                                         actor->height;
-                query.vectors[2 - i].z = ((CollisionBuildTriangle *)data)->fields.v[i]->z;
-#endif
 #line 90
             }
             CPlane_BuildTriangleNormal(&query);
@@ -140,12 +103,7 @@ void CPolyCollision_TraceCeilingTriangle(ActorB0 *actor) {
                 query.word0 = 5;
                 query.word4 = ((CCollisionInfo2_t *)flags)->WaterFriction;
                 query.word8 = ((CCollisionInfo2_t *)flags)->GroundBehavior;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(query.input, 0);
-#else
-#line 97
-                query.input = 0;
-#endif
+                ((query.input) = (void *)(0));
 #line 98
                 query.index = -1;
                 query.word10 = 0;

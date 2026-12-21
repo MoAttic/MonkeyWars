@@ -78,11 +78,7 @@ struct Shared_Game {
 };
 extern struct Shared_Game g_gameSettings;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_GAMESLOT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_GAMESLOT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

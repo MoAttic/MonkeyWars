@@ -11,14 +11,8 @@
 void Fx_SetAnimatorScript(void *animator, int scriptAddress) {
     Animator *animation = animator;
     animation->mode = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(animation->loop, GUEST_PTR(scriptAddress, f32 *));
-    GUEST_SET(animation->script, GUEST_PTR(scriptAddress, f32 *));
-#else
-#line 14
-    animation->loop = (f32 *)scriptAddress;
-    animation->script = (f32 *)scriptAddress;
-#endif
+    ((animation->loop) = (((f32 *)(scriptAddress))));
+    ((animation->script) = (((f32 *)(scriptAddress))));
 #line 16
 }
 

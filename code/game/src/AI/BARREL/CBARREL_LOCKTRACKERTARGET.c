@@ -3,12 +3,7 @@
 
 void Cbarrel_LockTrackerTarget(void *unused0, void *trackerState, struct BarrelAnchorActorView *target, float lockDuration) {
     Tracker *tracker = trackerState;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(tracker->lockedTarget, target);
-#else
-#line 6
-    tracker->lockedTarget = target;
-#endif
+    ((tracker->lockedTarget) = (target));
 #line 7
     tracker->targetTimer = lockDuration;
 }

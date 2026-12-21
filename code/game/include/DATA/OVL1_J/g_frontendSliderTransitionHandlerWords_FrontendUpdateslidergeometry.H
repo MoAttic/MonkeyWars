@@ -1,9 +1,9 @@
 #ifndef DATA_OVL1_J_G_FRONTENDSLIDERTRANSITIONHANDLERWORDS_FRONTENDUPDATESLIDERGEOMETRY_H
 #define DATA_OVL1_J_G_FRONTENDSLIDERTRANSITIONHANDLERWORDS_FRONTENDUPDATESLIDERGEOMETRY_H
-extern char addrLow_Menu_CreateSoundSliders[];
-extern char addrLow_Menu_FreeSoundSliders[];
-extern char addrLow_Menu_SoundSliderReturnZero[];
-extern char addrLow_Menu_ApplySoundSliders[];
-extern char addrLow_Menu_ConfirmSoundSliderPopup[];
-extern char addrLow_Menu_CancelSoundSliderPopup[];
+extern char Menu_CreateSoundSliders[];
+extern char Menu_FreeSoundSliders[];
+extern char Menu_SoundSliderReturnZero[];
+extern char Menu_ApplySoundSliders[];
+extern char Menu_ConfirmSoundSliderPopup[];
+extern char Menu_CancelSoundSliderPopup[];
 #endif

@@ -90,29 +90,14 @@ static __inline__ s32 spawnBlocked(void) {
 static __inline__ s32 available(s32 id) {
     SpawnDispatchActor *actor;
     if (id == 2127) {
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(g_spawnedActorList.head, SpawnDispatchActor *);
-#else
-#line 90
-        actor = g_spawnedActorList.head;
-#endif
+        actor = ((SpawnDispatchActor *)(g_spawnedActorList.head));
 #line 91
         while (actor) {
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(actor->definition, s32 *) == 4) {
-#else
-#line 92
-            if (*actor->definition == 4) {
-#endif
+            if (*((s32 *)(actor->definition)) == 4) {
 #line 93
                 return 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            actor = GUEST_GET(actor->next, SpawnDispatchActor *);
-#else
-#line 95
-            actor = actor->next;
-#endif
+            actor = ((SpawnDispatchActor *)(actor->next));
 #line 96
         }
         return Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
@@ -126,29 +111,14 @@ static __inline__ s32 availableChoice(s32 id) {
         id = 1;
         goto done;
     }
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(g_spawnedActorList.head, SpawnDispatchActor *);
-#else
-#line 108
-    actor = g_spawnedActorList.head;
-#endif
+    actor = ((SpawnDispatchActor *)(g_spawnedActorList.head));
 #line 109
     while (actor) {
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(actor->definition, s32 *) == 4) {
-#else
-#line 110
-        if (*actor->definition == 4) {
-#endif
+        if (*((s32 *)(actor->definition)) == 4) {
 #line 111
             return id = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(actor->next, SpawnDispatchActor *);
-#else
-#line 113
-        actor = actor->next;
-#endif
+        actor = ((SpawnDispatchActor *)(actor->next));
 #line 114
     }
     return id = Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
@@ -171,23 +141,13 @@ static __inline__ void spawn(SpawnDispatchObject *object, s32 id,
         return;
     }
     if (id == 5000 && g_gameSettings.controllerMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-        id = *GUEST_GET(g_currentStagePreset, u8 *) + 5000;
-#else
-#line 135
-        id = *g_currentStagePreset + 5000;
-#endif
+        id = *((u8 *)(g_currentStagePreset)) + 5000;
         if (id == 5000) {
             return;
         }
     }
     actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
-#if __SIZEOF_POINTER__ > 4
-        object->rotation, position, GUEST_WORD(s32, world), 0);
-#else
-#line 141
-        object->rotation, position, (s32)world, 0);
-#endif
+        object->rotation, position, ((s32)(world)), 0);
 #line 142
     if (actor) {
         actor->state = 0;
@@ -203,23 +163,13 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
         return;
     }
     if (id == 5000 && g_gameSettings.controllerMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-        id = *GUEST_GET(g_currentStagePreset, u8 *) + 5000;
-#else
-#line 156
-        id = *g_currentStagePreset + 5000;
-#endif
+        id = *((u8 *)(g_currentStagePreset)) + 5000;
         if (id == 5000) {
             return;
         }
     }
     actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
-#if __SIZEOF_POINTER__ > 4
-        object->rotation, position, GUEST_WORD(s32, world), 0);
-#else
-#line 162
-        object->rotation, position, (s32)world, 0);
-#endif
+        object->rotation, position, ((s32)(world)), 0);
 #line 163
     if (actor) {
         actor->state = 0;
@@ -230,12 +180,7 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
 
 static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
         CVector3 position, CVector3 velocity, s32 type, s32 *entry, void *world) {
-#if __SIZEOF_POINTER__ > 4
-    if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, type, 0, GUEST_WORD(s32, entry), GUEST_WORD(s32, world), position,
-#else
-#line 172
-    if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, type, 0, (s32)entry, (s32)world, position,
-#endif
+    if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, type, 0, ((s32)(entry)), ((s32)(world)), position,
 #line 173
             object->scale, object->rotation, velocity, &owner->spawn)) {
         owner->remaining--;
@@ -273,20 +218,10 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
     void *context;
     f32 height;
 
-#if __SIZEOF_POINTER__ > 4
-    definition = &GUEST_GET(object->definition, SpawnDispatchDefinition *)->spawn;
-#else
-#line 209
-    definition = &object->definition->spawn;
-#endif
+    definition = &((SpawnDispatchDefinition *)(object->definition))->spawn;
 #line 210
     position = object->position;
-#if __SIZEOF_POINTER__ > 4
-    world = GUEST_GET(object->world, void *);
-#else
-#line 211
-    world = object->world;
-#endif
+    world = ((void *)(object->world));
 #line 212
     if (world) {
         height = Region_GetPolygonHeight(world, object->position.x, object->position.z);
@@ -396,27 +331,12 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
 void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
     LevelActor *actor = levelActor;
     ActorMotionState *state = actorMotionState;
-#if __SIZEOF_POINTER__ > 4
-    BreakableDefinition *inner = GUEST_GET(actor->definition, BreakableDefinition *);
-#else
-#line 320
-    BreakableDefinition *inner = (BreakableDefinition *)actor->definition;
-#endif
+    BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
 #line 321
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(state->table, &g_spawnActorDispatchTable);
-#else
-#line 322
-    state->table = &g_spawnActorDispatchTable;
-#endif
+    ((state->table) = (&g_spawnActorDispatchTable));
 #line 323
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(state->update, &g_spawnCallbackRomEntry);
-#else
-#line 323
-    state->update = &g_spawnCallbackRomEntry;
-#endif
+    ((state->update) = (&SpawnAI_InvokeActiveActorCallback));
 #line 324
     if ((actor->type == 1604) ||
         (inner->flags & 8)) {
@@ -425,22 +345,21 @@ void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
 }
 
 /* Starts an eligible actor action with a random delay and descriptor duration, applies its flags and callback, then clears the pending flag when required. */
-void SpawnAI_InitializeActionDelay(ActorTriggerDescriptorView *actor, Action *action) {
-#if __SIZEOF_POINTER__ > 4
-    ActionInfo *info = &GUEST_GET(actor->desc, struct ActorActionDescriptor *)->info;
-#else
-#line 332
-    ActionInfo *info = &actor->desc->info;
-#endif
+_Static_assert(offsetof(LevelActor, animationState) == offsetof(LevelActor, behavior.old_state), "animation reset");
+_Static_assert(offsetof(LevelActor, lean) == offsetof(LevelActor, behavior.state_result), "animation result");
+_Static_assert(offsetof(ActorMotionState, table) == offsetof(struct Dest, table), "motion dispatch");
+
+void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
+    ActionInfo *info = &((struct ActorActionDescriptor *)(actor->definition))->info;
 #line 333
     if ((info->flags & 0x10) && (g_gameSettings.local == 0 || g_gameSettings.mode1E != 1)) {
         actor->flags &= ~0x100;
         return;
     }
-    action->delay = Graphu64_RandomBetween(k_spawnActionMinimumDelay, k_spawnActionMaximumDelay);
-    action->timer = 0;
-    action->duration = info->duration;
-    if (actor->model == 1604 || (info->flags & 8)) actor->flags &= ~0x2000;
+    action->cueTimer = Graphu64_RandomBetween(k_spawnActionMinimumDelay, k_spawnActionMaximumDelay);
+    action->actionTimer = 0;
+    action->actionDuration = info->duration;
+    if (actor->type == 1604 || (info->flags & 8)) actor->flags &= ~0x2000;
     Actor_RequestActorState(actor, action, 0);
     if (!(info->flags & 0x10) || g_gameSettings.mode1E == 1) return;
     actor->flags &= ~0x100;
@@ -452,26 +371,11 @@ void SpawnAI_InvokeActiveActorCallback(void *actor, ActorLinkCallbackEvent *call
 
     different = Rumble_TestActorStateBit(&g_world, actor) != 1;
     if (different == 0) {
-#if __SIZEOF_POINTER__ > 4
-        holder = GUEST_GET(callbackRecord->holder, CallbackHolder *);
-#else
-#line 352
-        holder = callbackRecord->holder;
-#endif
+        holder = ((CallbackHolder *)(callbackRecord->holder));
 #line 353
-#if __SIZEOF_POINTER__ > 4
-        if ((holder != 0) && (GUEST_GET_WORD(holder->callback)!= 0)) {
-#else
-#line 353
-        if ((holder != 0) && (holder->callback != 0)) {
-#endif
+        if ((holder != 0) && (((uintptr_t)(holder->callback))!= 0)) {
 #line 354
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET_CB(holder->callback, void (*)(void *actor, ActorLinkCallbackEvent *linkEvent))(actor, callbackRecord);
-#else
-#line 354
-            holder->callback(actor, callbackRecord);
-#endif
+            ((void (*)(void *actor, ActorLinkCallbackEvent *linkEvent))(holder->callback))(actor, callbackRecord);
 #line 355
         }
     }

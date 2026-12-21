@@ -11,21 +11,22 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 
+#include "COMMON/WORLD.H"
+
 void Map_ResetFramePool(void *batch) {
-    s32 *p = (s32 *)batch;
-    p[2] = p[1];
-    p[3] = p[0] + ((p[1] * g_lightingBufferIndex) << 6);
+    EntryBlock *pool = batch;
+    pool->remaining = pool->half;
+    pool->next = (u8 *)pool->entries + pool->half * g_lightingBufferIndex * 64;
 }
 
-s32 Map_ReserveEntries(void *map, s32 entryCount) {
-    s32 firstReservedEntry;
-    firstReservedEntry = 0;
-    if ((((struct MapBlockAllocatorView *) ((s8 *) map))->remainingBlocks) >= entryCount) {
-        firstReservedEntry = (((struct MapBlockAllocatorView *) ((s8 *) map))->nextBlockAddress);
-        (((struct MapBlockAllocatorView *) ((s8 *) map))->nextBlockAddress) = (s32) (firstReservedEntry + (entryCount << 6));
-        (((struct MapBlockAllocatorView *) ((s8 *) map))->remainingBlocks) = (s32) ((((struct MapBlockAllocatorView *) ((s8 *) map))->remainingBlocks) - entryCount);
-    }
-    return firstReservedEntry;
+void *Map_ReserveEntries(s32 count) {
+    EntryBlock *pool = &g_world.matrixPool;
+    void *start;
+    if (count <= 0 || count > pool->remaining) return 0;
+    start = pool->next;
+    pool->next += count * 64;
+    pool->remaining -= count;
+    return start;
 }
 
 #if defined(VERSION_US)

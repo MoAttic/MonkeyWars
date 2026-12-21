@@ -33,41 +33,19 @@ s32 Tengine_QueryArtsendOverride(s32 overrideSelector) {
     }
     do {
     sw_outer_0x101:
-#if __SIZEOF_POINTER__ > 4
-        return ((s32)GUEST_GET_WORD(g_artsendTextureViewer.textureOverride));
+        return ((s32)((uintptr_t)(g_artsendTextureViewer.textureOverride)));
     sw_outer_0x102:
-        return ((s32)GUEST_GET_WORD(g_artsendTextureViewer.paletteOverride));
-#else
-#line 36
-        return (s32)g_artsendTextureViewer.textureOverride;
-    sw_outer_0x102:
-        return (s32)g_artsendTextureViewer.paletteOverride;
-#endif
+        return ((s32)((uintptr_t)(g_artsendTextureViewer.paletteOverride)));
 #line 39
     sw_outer_0x103:
-#if __SIZEOF_POINTER__ > 4
-        return 1 << GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->primaryButton;
-#else
-#line 40
-        return 1 << g_artsendTextureViewer.selector->primaryButton;
-#endif
+        return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;
 #line 41
     sw_outer_0x104:
-#if __SIZEOF_POINTER__ > 4
-        return 1 << GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->secondaryButton;
-#else
-#line 42
-        return 1 << g_artsendTextureViewer.selector->secondaryButton;
-#endif
+        return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->secondaryButton;
 #line 43
     sw_outer_0x105:
         {
-#if __SIZEOF_POINTER__ > 4
-        s32 sw_inner_value = GUEST_GET(g_artsendTextureViewer.selector, FrontendInputSelector *)->mode;
-#else
-#line 45
-        s32 sw_inner_value = g_artsendTextureViewer.selector->mode;
-#endif
+        s32 sw_inner_value = ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->mode;
 #line 46
         if ((unsigned int)sw_inner_value > 5) {
             goto zero;

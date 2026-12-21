@@ -3,12 +3,7 @@
 #include "MENU/PAK_PREVIEW_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakSnapshotPayload;
-#else
-#line 6
-extern PakPreview *g_controllerPakSnapshotPayload;
-#endif
+extern void *g_controllerPakSnapshotPayload;
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MENURECAT24.H"
 #include "MENU/PAK/TIMER_UPDATEOPERATIONCHOICELABEL.H"
@@ -24,12 +19,7 @@ extern s32 g_pakUseScannedChannel;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_unlockedLevelResultLabel[];
-#else
-#line 22
-extern char *g_unlockedLevelResultLabel[];
-#endif
+extern void *g_unlockedLevelResultLabel[];
 
 
 /* Sets g_pakAlternateOptionEnabled to one; Timer_DisableAlternatePrompt clears it. */
@@ -72,69 +62,34 @@ s32 Timer_UpdateOperationChoiceLabel(struct Field *field, s16 *option_ptr) {
     rel = option - 3;
     if (g_pakProfileLoadActive != 0) {
         if (g_pakProfileLoadMode_de != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_pakProfileLoadProfileChoiceLabels);
-#else
-#line 65
-            field->text = g_pakProfileLoadProfileChoiceLabels;
-#endif
+            ((field->text) = (g_pakProfileLoadProfileChoiceLabels));
 #line 66
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_pakProfileLoadSnapshotChoiceLabels);
-#else
-#line 67
-            field->text = g_pakProfileLoadSnapshotChoiceLabels;
-#endif
+            ((field->text) = (g_pakProfileLoadSnapshotChoiceLabels));
 #line 68
         }
         goto done;
     }
     if (g_pakSaveMenuActiveDe != 0) {
         if (rel < 16) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_pakSaveMenuNoteSlotChoiceLabels);
-#else
-#line 73
-            field->text = g_pakSaveMenuNoteSlotChoiceLabels;
-#endif
+            ((field->text) = (g_pakSaveMenuNoteSlotChoiceLabels));
 #line 74
             return 0;
         }
         if (option == 21) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_unlockedLevelResultLabel);
-#else
-#line 77
-            field->text = g_unlockedLevelResultLabel;
-#endif
+            ((field->text) = (g_unlockedLevelResultLabel));
 #line 78
         } else if (g_pakProfileLoadMode_de != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_pakSaveMenuProfileChoiceLabels);
-#else
-#line 79
-            field->text = g_pakSaveMenuProfileChoiceLabels;
-#endif
+            ((field->text) = (g_pakSaveMenuProfileChoiceLabels));
 #line 80
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_pakSaveMenuSnapshotChoiceLabels);
-#else
-#line 81
-            field->text = g_pakSaveMenuSnapshotChoiceLabels;
-#endif
+            ((field->text) = (g_pakSaveMenuSnapshotChoiceLabels));
 #line 82
         }
         goto done;
     }
     if (g_pakUseScannedChannel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakScannedChannelChoiceLabels);
-#else
-#line 86
-        field->text = g_pakScannedChannelChoiceLabels;
-#endif
+        ((field->text) = (g_pakScannedChannelChoiceLabels));
 #line 87
     }
 done:
@@ -143,12 +98,7 @@ done:
 
 s32 Timer_SetManagerHeading(struct MenuLabelPointerView *record) {
     if (g_pakUseScannedChannel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(record->label, g_pakScannedChannelManagerHeading);
-#else
-#line 94
-        record->label = g_pakScannedChannelManagerHeading;
-#endif
+        ((record->label) = (g_pakScannedChannelManagerHeading));
 #line 95
     }
     return 0;
@@ -164,58 +114,28 @@ void Timer_DisableAlternatePrompt(void) {
 
 s32 Timer_UpdateAlternatePromptLabel(struct PakActionLabelView *field) {
     if (g_pakAlternateOptionEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakNoteLabelSlots);
-#else
-#line 109
-        field->text = g_pakNoteLabelSlots;
-#endif
+        ((field->text) = (g_pakNoteLabelSlots));
 #line 110
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternatePromptDefaultLabel);
-#else
-#line 111
-        field->text = g_pakAlternatePromptDefaultLabel;
-#endif
+        ((field->text) = (g_pakAlternatePromptDefaultLabel));
 #line 112
     }
     return 0;
 }
 
 int Timer_UpdatePreviewDepthLabel(MenuLabelPointerView *out) {
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->depth) {
-#else
-#line 117
-    switch (g_controllerPakSnapshotPayload->depth) {
-#endif
+    switch (((PakPreview *)(g_controllerPakSnapshotPayload))->depth) {
     case 8:
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(out->label, &g_pakPreviewDepthEightLabel);
-#else
-#line 120
-        out->label = &g_pakPreviewDepthEightLabel;
-#endif
+        ((out->label) = (&g_pakPreviewDepthEightLabel));
 #line 121
         break;
     case 16:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(out->label, &g_pakPreviewDepthSixteenLabel);
-#else
-#line 123
-        out->label = &g_pakPreviewDepthSixteenLabel;
-#endif
+        ((out->label) = (&g_pakPreviewDepthSixteenLabel));
 #line 124
         break;
     case 32:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(out->label, &g_pakPreviewDepthThirtyTwoLabel);
-#else
-#line 126
-        out->label = &g_pakPreviewDepthThirtyTwoLabel;
-#endif
+        ((out->label) = (&g_pakPreviewDepthThirtyTwoLabel));
 #line 127
         break;
     }
@@ -223,22 +143,12 @@ int Timer_UpdatePreviewDepthLabel(MenuLabelPointerView *out) {
 }
 
 s32 Timer_FormatPreviewPageCount(struct Field *field) {
-#if __SIZEOF_POINTER__ > 4
-    s32 value = GUEST_GET(g_controllerPakSnapshotPayload, PakPreview *)->value >> 8;
-#else
-#line 133
-    s32 value = g_controllerPakSnapshotPayload->value >> 8;
-#endif
+    s32 value = ((PakPreview *)(g_controllerPakSnapshotPayload))->value >> 8;
     char *text =
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         field->text[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 138
-        *field->text;
-#endif
+        ((char *)(*((void **)(field->text))));
 #line 139
 #endif
 

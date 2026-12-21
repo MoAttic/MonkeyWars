@@ -17,7 +17,7 @@ unsigned int g_selectionStateAndFirstKind[] = {
 
 /* 800E0288.CPP */
 #if defined(VERSION_DE)
-extern char addrLow_Character_CreateSelectionMenuGerman[];
+extern char Character_CreateSelectionMenuGerman[];
 extern char g_character_UpdateCharacterPreviewEntry[];
 extern char g_menu_RenderPlayerCharacterPreviewsEntry[];
 extern char g_selection_DestroyCharacterSelectionMenuEntry[];
@@ -49,7 +49,7 @@ struct {
         0x00000E08, 0x00000007, (unsigned int)g_character_UpdateCharacterPreviewEntry,
         0x0000000A, 0x00000007, (unsigned int)g_selection_HandleCharacterVariantCycleEntry,
         0x00000E0A, 0x00000007, (unsigned int)g_menu_RenderPlayerCharacterPreviewsEntry,
-        0x00000E06, 0x00000007, (unsigned int)addrLow_Character_CreateSelectionMenuGerman,
+        0x00000E06, 0x00000007, (unsigned int)Character_CreateSelectionMenuGerman,
         0x00000E03, 0x00000007, (unsigned int)g_selection_DestroyCharacterSelectionMenuEntry,
         0x00000002, 0x00000007, (unsigned int)g_selection_CancelCharacterConfirmationEntry,
         0x00000001, 0x00000007, (unsigned int)g_selection_ReadSelectionSlotEntry,

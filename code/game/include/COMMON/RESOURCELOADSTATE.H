@@ -71,10 +71,5 @@ struct PlayerProfileStorage;
 extern float g_playerSurfaceAudioHeightThreshold;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 74
 extern void *g_weaponInfoByType[];
-#endif
 #endif

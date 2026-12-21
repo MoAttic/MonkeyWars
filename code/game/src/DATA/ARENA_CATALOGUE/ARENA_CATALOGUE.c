@@ -1,3 +1,4 @@
+#include <stdint.h>
 
 
 /* 800E4F60.CPP */
@@ -95,36 +96,26 @@ unsigned int g_cupCategoryTwoArenaControls[17] = {
 
 /* 800E5284.CPP */
 #if defined(VERSION_US_REV1)
-extern char addrLow_CScenarioSetup_OpenScenarioSetupScreen[];
+extern char CScenarioSetup_OpenScenarioSetupScreen[];
 extern char g_frontend_DrawSetupResultPanelsEntry[];
-extern char addrLow_ScenarioSetup_UpdateSetupTransition[];
-extern char addrLow_ScenarioSetup_CloseSetupScreen[];
-extern char addrLow_ScenarioSetup_ReturnSetupEventZeroAlt[];
-extern char addrLow_ScenarioSetup_BeginSetupConfirmation[];
-extern char addrLow_ScenarioSetup_SelectPreviousCatalogueItem[];
-extern char addrLow_ScenarioSetup_SelectNextSetupItem[];
-extern char addrLow_ScenarioSetup_SelectPreviousCatalogueCategory[];
-extern char addrLow_ScenarioSetup_SelectNextCatalogueCategory[];
-extern char addrLow_ScenarioSetup_EndSetupInput[];
-extern char addrLow_ScenarioSetup_RefreshSetupScreen[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_scenarioSetupMenuEventHandlerWords, 4, 156)
-".long 0x00000E08,0x00000014,addrLow_ScenarioSetup_UpdateSetupTransition,0x00000E07,0x00000014,addrLow_ScenarioSetup_ReturnSetupEventZeroAlt,0x0000000A,0x00000014\n"
-".long addrLow_ScenarioSetup_BeginSetupConfirmation,0x00000E06,0x00000014,addrLow_CScenarioSetup_OpenScenarioSetupScreen,0x00000E03,0x00000014,addrLow_ScenarioSetup_CloseSetupScreen,0x00000E0A\n"
-".long 0x00000014,g_frontend_DrawSetupResultPanelsEntry,0x00000002,0x00000014,addrLow_ScenarioSetup_EndSetupInput,0x00000001,0x00000014,addrLow_ScenarioSetup_RefreshSetupScreen\n"
-".long 0x00000005,0x00000014,addrLow_ScenarioSetup_SelectPreviousCatalogueItem,0x00000006,0x00000014,addrLow_ScenarioSetup_SelectNextSetupItem,0x00000008,0x00000014\n"
-".long addrLow_ScenarioSetup_SelectNextCatalogueCategory,0x00000007,0x00000014,addrLow_ScenarioSetup_SelectPreviousCatalogueCategory,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
+extern char ScenarioSetup_UpdateSetupTransition[];
+extern char ScenarioSetup_CloseSetupScreen[];
+extern char ScenarioSetup_ReturnSetupEventZeroAlt[];
+extern char ScenarioSetup_BeginSetupConfirmation[];
+extern char ScenarioSetup_SelectPreviousCatalogueItem[];
+extern char ScenarioSetup_SelectNextSetupItem[];
+extern char ScenarioSetup_SelectPreviousCatalogueCategory[];
+extern char ScenarioSetup_SelectNextCatalogueCategory[];
+extern char ScenarioSetup_EndSetupInput[];
+extern char ScenarioSetup_RefreshSetupScreen[];
 #line 110
-unsigned int g_scenarioSetupMenuEventHandlerWords[39] = {
-    0x00000E08, 0x00000014, (unsigned int)addrLow_ScenarioSetup_UpdateSetupTransition, 0x00000E07, 0x00000014, (unsigned int)addrLow_ScenarioSetup_ReturnSetupEventZeroAlt, 0x0000000A, 0x00000014,
-    (unsigned int)addrLow_ScenarioSetup_BeginSetupConfirmation, 0x00000E06, 0x00000014, (unsigned int)addrLow_CScenarioSetup_OpenScenarioSetupScreen, 0x00000E03, 0x00000014, (unsigned int)addrLow_ScenarioSetup_CloseSetupScreen, 0x00000E0A,
-    0x00000014, (unsigned int)g_frontend_DrawSetupResultPanelsEntry, 0x00000002, 0x00000014, (unsigned int)addrLow_ScenarioSetup_EndSetupInput, 0x00000001, 0x00000014, (unsigned int)addrLow_ScenarioSetup_RefreshSetupScreen,
-    0x00000005, 0x00000014, (unsigned int)addrLow_ScenarioSetup_SelectPreviousCatalogueItem, 0x00000006, 0x00000014, (unsigned int)addrLow_ScenarioSetup_SelectNextSetupItem, 0x00000008, 0x00000014,
-    (unsigned int)addrLow_ScenarioSetup_SelectNextCatalogueCategory, 0x00000007, 0x00000014, (unsigned int)addrLow_ScenarioSetup_SelectPreviousCatalogueCategory, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_scenarioSetupMenuEventHandlerWords[39] = {
+    0x00000E08, 0x00000014, (uintptr_t)ScenarioSetup_UpdateSetupTransition, 0x00000E07, 0x00000014, (uintptr_t)ScenarioSetup_ReturnSetupEventZeroAlt, 0x0000000A, 0x00000014,
+    (uintptr_t)ScenarioSetup_BeginSetupConfirmation, 0x00000E06, 0x00000014, (uintptr_t)CScenarioSetup_OpenScenarioSetupScreen, 0x00000E03, 0x00000014, (uintptr_t)ScenarioSetup_CloseSetupScreen, 0x00000E0A,
+    0x00000014, (uintptr_t)g_frontend_DrawSetupResultPanelsEntry, 0x00000002, 0x00000014, (uintptr_t)ScenarioSetup_EndSetupInput, 0x00000001, 0x00000014, (uintptr_t)ScenarioSetup_RefreshSetupScreen,
+    0x00000005, 0x00000014, (uintptr_t)ScenarioSetup_SelectPreviousCatalogueItem, 0x00000006, 0x00000014, (uintptr_t)ScenarioSetup_SelectNextSetupItem, 0x00000008, 0x00000014,
+    (uintptr_t)ScenarioSetup_SelectNextCatalogueCategory, 0x00000007, 0x00000014, (uintptr_t)ScenarioSetup_SelectPreviousCatalogueCategory, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 117
 #endif
 

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_OPTION_AND_TEXT_LAYER_VIEWS_H
 #define MENU_OPTION_AND_TEXT_LAYER_VIEWS_H
@@ -57,34 +57,19 @@ struct CMenuFontInfo_t {
 };
 struct Outer {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr inner;
-#else
-#line 58
-    struct MenuRules *inner;
-#endif
+    void *inner;
 #line 59
 };
 struct MenuPreviewSelectionView {
     char reserved00[8];
     u32 flags; /* +0x08: 80440838 tests/sets 0x02000000. */
     char reserved0C[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 64
-    struct MenuCharacterPreviewState *state;
-#endif
+    void *state;
 #line 65
 };
 struct MenuCallbackListOwner {
     char pad[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 68
-    struct PakMenuVirtualNode *head;
-#endif
+    void *head;
 #line 69
 };
 struct ObjectPakDrawMenuCharacter {
@@ -93,12 +78,7 @@ struct ObjectPakDrawMenuCharacter {
 };
 struct MenuCreationParameters {
     char pad[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
-#line 76
-    struct Dialog *list;
-#endif
+    void *list;
 #line 77
     s32 b;
     s32 c;
@@ -129,11 +109,7 @@ struct TextBoundsRecord23 {
     s32 width;
     s32 height;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_OPTION_AND_TEXT_LAYER_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_OPTION_AND_TEXT_LAYER_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

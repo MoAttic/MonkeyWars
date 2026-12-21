@@ -6,12 +6,7 @@ extern char g_pakDefaultPreviewNameLabel[];
 extern char g_pakPreviewNameLabelBuffer[];
 extern u8 g_pakDisplayNameLastByte[];
 extern u8 g_pakDisplayNameBytes[];
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad0[0x14]; N64cGuestPtr text; } RightAlignedNameLabelView;
-#else
-#line 9
-typedef struct { char pad0[0x14]; char **text; } RightAlignedNameLabelView;
-#endif
+typedef struct { char pad0[0x14]; void *text; } RightAlignedNameLabelView;
 /* Shows the eight-character name g_pakDisplayNameBytes in the field 0xC bytes into the text (right aligned, blank padded after trimming trailing blanks), or points the text at g_pakDefaultPreviewNameLabel when g_pakUseDefaultPreviewLabels is set; returns zero. */
 s32 Menu_FormatRightAlignedName(RightAlignedNameLabelView *labelWidget) {
     u8 *last;
@@ -57,19 +52,9 @@ s32 Menu_FormatRightAlignedName(RightAlignedNameLabelView *labelWidget) {
 #if defined(VERSION_DE)
 extern char g_pakDefaultPreviewTypeLabel[];
 extern char g_pakPreviewTypeLabelBuffer[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakNoteTypeDefaultLabel, g_pakNoteTypeFiveLabel, g_pakNoteTypeThreeLabel, g_pakNoteTypeTwoLabel, g_pakNoteTypeFourteenLabel;
-#else
-#line 55
-extern char *g_pakNoteTypeDefaultLabel, *g_pakNoteTypeFiveLabel, *g_pakNoteTypeThreeLabel, *g_pakNoteTypeTwoLabel, *g_pakNoteTypeFourteenLabel;
-#endif
+extern void *g_pakNoteTypeDefaultLabel, *g_pakNoteTypeFiveLabel, *g_pakNoteTypeThreeLabel, *g_pakNoteTypeTwoLabel, *g_pakNoteTypeFourteenLabel;
 extern s8 g_pakPreviewNoteType[];
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad0[0x14]; N64cGuestPtr text; } NoteTypeLabelView;
-#else
-#line 57
-typedef struct { char pad0[0x14]; char **text; } NoteTypeLabelView;
-#endif
+typedef struct { char pad0[0x14]; void *text; } NoteTypeLabelView;
 /* Copies the 14-byte label chosen by g_pakPreviewNoteType (default g_pakNoteTypeDefaultLabel) into the text 6 bytes in, or points the text at g_pakDefaultPreviewTypeLabel when g_pakUseDefaultPreviewLabels is set; returns zero. */
 s32 Menu_FormatNoteTypeLabel(NoteTypeLabelView *labelWidget) {
     char *src;
@@ -92,44 +77,19 @@ s32 Menu_FormatNoteTypeLabel(NoteTypeLabelView *labelWidget) {
         case 12:
         case 13:
         default:
-#if __SIZEOF_POINTER__ > 4
-            src = GUEST_GET(g_pakNoteTypeDefaultLabel, char *);
-#else
-#line 80
-            src = g_pakNoteTypeDefaultLabel;
-#endif
+            src = ((char *)(g_pakNoteTypeDefaultLabel));
             break;
         case 5:
-#if __SIZEOF_POINTER__ > 4
-            src = GUEST_GET(g_pakNoteTypeFiveLabel, char *);
-#else
-#line 83
-            src = g_pakNoteTypeFiveLabel;
-#endif
+            src = ((char *)(g_pakNoteTypeFiveLabel));
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            src = GUEST_GET(g_pakNoteTypeThreeLabel, char *);
-#else
-#line 86
-            src = g_pakNoteTypeThreeLabel;
-#endif
+            src = ((char *)(g_pakNoteTypeThreeLabel));
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            src = GUEST_GET(g_pakNoteTypeTwoLabel, char *);
-#else
-#line 89
-            src = g_pakNoteTypeTwoLabel;
-#endif
+            src = ((char *)(g_pakNoteTypeTwoLabel));
             break;
         case 14:
-#if __SIZEOF_POINTER__ > 4
-            src = GUEST_GET(g_pakNoteTypeFourteenLabel, char *);
-#else
-#line 92
-            src = g_pakNoteTypeFourteenLabel;
-#endif
+            src = ((char *)(g_pakNoteTypeFourteenLabel));
             break;
         }
         dst = (char *)*labelWidget->text;

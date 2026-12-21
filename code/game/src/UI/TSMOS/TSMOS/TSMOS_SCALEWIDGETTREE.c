@@ -15,57 +15,30 @@
 
 void Tsmos_ShutdownFrontend(void) {
     extern int g_frontendShutdownState;
-#define g_frontendShutdownState STORAGE_VIEW(g_frontendShutdownState, struct Triple)
-    s32 *selected;
+extern int g_frontendActiveState;
     Menu_DestroyScreenManager();
     Node_CloseResourceArchive();
     ESmem_FreeFrameHeaps();
     Gfx_ShutdownFrontendServices();
-    selected = &g_frontendShutdownState.z;
-    *selected = 0;
+    g_frontendActiveState = 0;
     Tsmos_DeactivateControllerState();
-    g_frontendShutdownState.x = 0;
+    g_frontendShutdownState = 0;
 }
 
 extern f32 g_frontendWidgetHorizontalScale, g_frontendWidgetVerticalScale;
 
 void Tsmos_ScaleWidgetTree(Widget *widget, Widget *parent) {
     if (widget != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(widget->next)!= 0) Tsmos_ScaleWidgetTree(GUEST_GET(widget->next, struct Widget *), parent);
-#else
-#line 32
-        if (widget->next != 0) Tsmos_ScaleWidgetTree(widget->next, parent);
-#endif
+        if (((uintptr_t)(widget->next))!= 0) Tsmos_ScaleWidgetTree(((struct Widget *)(widget->next)), parent);
 #line 33
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(widget->child)!= 0) Tsmos_ScaleWidgetTree(GUEST_GET(widget->child, struct Widget *), widget);
-#else
-#line 33
-        if (widget->child != 0) Tsmos_ScaleWidgetTree(widget->child, widget);
-#endif
+        if (((uintptr_t)(widget->child))!= 0) Tsmos_ScaleWidgetTree(((struct Widget *)(widget->child)), widget);
 #line 34
         if (widget->kind == 8) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->links[0])!= 0) Tsmos_ScaleWidgetTree(GUEST_GET(widget->links[0], struct Widget *), widget);
-#else
-#line 35
-            if (widget->links[0] != 0) Tsmos_ScaleWidgetTree(widget->links[0], widget);
-#endif
+            if (((uintptr_t)(widget->links[0]))!= 0) Tsmos_ScaleWidgetTree(((struct Widget *)(widget->links[0])), widget);
 #line 36
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->links[2])!= 0) Tsmos_ScaleWidgetTree(GUEST_GET(widget->links[2], struct Widget *), widget);
-#else
-#line 36
-            if (widget->links[2] != 0) Tsmos_ScaleWidgetTree(widget->links[2], widget);
-#endif
+            if (((uintptr_t)(widget->links[2]))!= 0) Tsmos_ScaleWidgetTree(((struct Widget *)(widget->links[2])), widget);
 #line 37
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(widget->links[1])!= 0) Tsmos_ScaleWidgetTree(GUEST_GET(widget->links[1], struct Widget *), widget);
-#else
-#line 37
-            if (widget->links[1] != 0) Tsmos_ScaleWidgetTree(widget->links[1], widget);
-#endif
+            if (((uintptr_t)(widget->links[1]))!= 0) Tsmos_ScaleWidgetTree(((struct Widget *)(widget->links[1])), widget);
 #line 38
         }
         if (widget->scaled == 0) {

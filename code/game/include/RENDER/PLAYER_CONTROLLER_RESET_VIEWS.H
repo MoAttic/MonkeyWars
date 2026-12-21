@@ -1,10 +1,11 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_PLAYER_CONTROLLER_RESET_VIEWS_H
 #define RENDER_PLAYER_CONTROLLER_RESET_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
 struct PlayerControllerResetStateView;
@@ -27,24 +28,14 @@ struct PlayerControllerReleaseView;
 struct PlayerControllerReleaseView {
     char pad0[0x8];
     CVector3 position;
-    char pad8[0x18 - 0x8 - sizeof(CVector3)];
+    char pad8[__builtin_offsetof(Shared_ActorView, model) - 8 - sizeof(CVector3)];
     ObjectLinks4_3 model;
-    char pad18[0x5D4 - 0x18 - sizeof(ObjectLinks4_3)];
+    char pad18[__builtin_offsetof(Shared_ActorView, mode) - __builtin_offsetof(Shared_ActorView, model) - sizeof(ObjectLinks4_3)];
     s32 playerIndex;
     char pad5D4[0x5D8 - 0x5D4 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 33
-    char * profile;
-#endif
+    void *profile;
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x658 - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 34
-    char pad5D8[0x658 - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[__builtin_offsetof(Shared_ActorView, actionTimer) - __builtin_offsetof(Shared_ActorView, controls) - sizeof(void *)];
 #line 35
     s32 stride;
     char pad658[0x668 - 0x658 - sizeof(s32)];
@@ -128,7 +119,7 @@ struct PlayerControllerReleaseView {
     char pad78C[0x790 - 0x78C - sizeof(s32)];
     s32 reservedWord790;
     char pad790[0x794 - 0x790 - sizeof(s32)];
-    s32 controllerOwner;
+    void *controllerOwner;
     char pad794[0x798 - 0x794 - sizeof(s32)];
     s32 reservedWord798;
     char pad798[0x79C - 0x798 - sizeof(s32)];
@@ -254,20 +245,11 @@ extern s32 g_teamScores[];
 struct Shared_ActorView;
 s32 Playerai_SelectCharacterSound(struct Shared_ActorView *, s32);
 void Playerai_ResetDamageTimers(s32);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_fragTagObjectiveActor;
-#else
-#line 257
 extern void *g_fragTagObjectiveActor;
-#endif
 
 extern void Geometry_SetPrimitiveAlphaOverride(s32 enabled, s32 alpha);
 extern void YawMatrix(void *matrix, f32 yawAngle);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_PLAYER_CONTROLLER_RESET_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_PLAYER_CONTROLLER_RESET_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -11,7 +11,7 @@
 
 void Cache_ReplaceResourceBlock(s32, void **, void *);
 void * Cache_AllocResourceBlock(s32, void *, s32);
-void * Cache_AllocatePinnedResourceBlock(s32, s32, s32);
+void * Cache_AllocatePinnedResourceBlock(s32, s32);
 
  /* extern */
 /* extern */
@@ -23,27 +23,12 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
     ResourcePayloadSizeView *sourceBlock;
     RncCompressedResourceHeaderView *packedHeader;
     ResourcePayloadSizeView *copySourceBlock;
-#if __SIZEOF_POINTER__ > 4
-    sourceBlock = GUEST_GET(*(N64cGuestPtr *)handle, ResourcePayloadSizeView *);
-#else
-#line 26
-    sourceBlock = *handle;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    packedHeader = GUEST_GET(sourceBlock->payload, RncCompressedResourceHeaderView *);
-#else
-#line 27
-    packedHeader = sourceBlock->payload;
-#endif
+    sourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
+    packedHeader = ((RncCompressedResourceHeaderView *)(sourceBlock->payload));
 #line 28
     if ((packedHeader->magicAndMethod & ~0xFF) == 0x524E4300) {
         if (retainUncompressed != 0) {
-#if __SIZEOF_POINTER__ > 4
-            block = Cache_AllocatePinnedResourceBlock(0, GUEST_WORD(s32, handle), packedHeader->decodedByteCount);
-#else
-#line 30
-            block = Cache_AllocatePinnedResourceBlock(0, (s32) handle, packedHeader->decodedByteCount);
-#endif
+            block = Cache_AllocatePinnedResourceBlock(0, packedHeader->decodedByteCount);
 #line 31
         } else {
             block = Cache_AllocResourceBlock(0, handle, packedHeader->decodedByteCount);
@@ -52,20 +37,10 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
             compressionMethod = packedHeader->magicAndMethod; /* the method: low byte of the RNC magic word */
             switch (compressionMethod) {
             case 1:
-#if __SIZEOF_POINTER__ > 4
-                Rnc_UnpackMethod1(&packedHeader->payloadStart, GUEST_GET(*(N64cGuestPtr *)block, void *), packedHeader->packedByteCount, packedHeader->decodedByteCount);
-#else
-#line 43
-                Rnc_UnpackMethod1(&packedHeader->payloadStart, *block, packedHeader->packedByteCount, packedHeader->decodedByteCount);
-#endif
+                Pack_GuestRnc1Unpack(&packedHeader->payloadStart, ((void *)(*(void **)block)), packedHeader->packedByteCount, packedHeader->decodedByteCount);
                 break;
             case 2:
-#if __SIZEOF_POINTER__ > 4
-                Rnc_UnpackMethod2(packedHeader, GUEST_GET(*(N64cGuestPtr *)block, void *), packedHeader->packedByteCount, packedHeader->decodedByteCount);
-#else
-#line 46
-                Rnc_UnpackMethod2(packedHeader, *block, packedHeader->packedByteCount, packedHeader->decodedByteCount);
-#endif
+                Pack_GuestRnc2Unpack(packedHeader, ((void *)(*(void **)block)), packedHeader->packedByteCount, packedHeader->decodedByteCount);
                 break;
             default:
                 break;
@@ -77,16 +52,9 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
     } else if (retainUncompressed == 0) {
         block = Cache_AllocResourceBlock(0, handle, sourceBlock->byteCount);
         if (block != NULL) {
-#if __SIZEOF_POINTER__ > 4
-            copySourceBlock = GUEST_GET(*(N64cGuestPtr *)handle, ResourcePayloadSizeView *);
+            copySourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
             succeeded = 1;
-            Libc_CopyBytes(GUEST_GET(*(N64cGuestPtr *)block, void *), GUEST_GET(copySourceBlock->payload, const void *), copySourceBlock->byteCount);
-#else
-#line 53
-            copySourceBlock = *handle;
-            succeeded = 1;
-            Libc_CopyBytes(*block, copySourceBlock->payload, copySourceBlock->byteCount);
-#endif
+            native_copy_bytes(((void *)(*(void **)block)), ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
 #line 56
         } else {
             succeeded = 0;

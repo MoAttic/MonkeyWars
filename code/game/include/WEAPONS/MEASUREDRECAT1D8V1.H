@@ -11,11 +11,7 @@ struct WeaponAlternateFireFlagsView { unsigned char padding[1708]; s32 value; };
 
 /* Measured 4-byte access at 0x40; storage view, complete object unknown. */
 struct WeaponReleasedFireLevelView { unsigned char padding[64]; f32 value; };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_MEASUREDRECAT1D8V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_WEAPONS_MEASUREDRECAT1D8V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
 #ifndef DATA_ACTION_CALLBACKS_ADDRLOW_ACTIONAI_UPDATETRIGGERFLAG_H
 #define DATA_ACTION_CALLBACKS_ADDRLOW_ACTIONAI_UPDATETRIGGERFLAG_H
-extern char addrLow_Actionai_UpdateTriggerFlag[];
+extern char Actionai_UpdateTriggerFlag[];
 #endif

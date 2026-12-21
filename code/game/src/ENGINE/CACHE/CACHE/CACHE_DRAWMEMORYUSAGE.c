@@ -1,3 +1,5 @@
+extern void *g_resourceAllocationCandidate;
+#include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
@@ -28,58 +30,30 @@ extern struct ResMgr g_resourceCacheManager;
 
 
 extern s32 g_resourceRecencyList;
-#if __SIZEOF_POINTER__ > 4
-extern struct { N64cGuestPtr value; } g_resourceFreeNodeStack;
-#else
-#line 29
-#undef g_resourceFreeNodeStack
-extern GUEST_PTR_FIELD(void *) g_resourceFreeNodeStack;
-#define g_resourceFreeNodeStack STORAGE_VIEW(g_resourceFreeNodeStack, struct { CachedResource **value; })
-#endif
+extern struct { void *value; } g_resourceFreeNodeStack;
 #line 30
 extern unsigned char g_resourceHashEvenIndexMask[];
 #define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, u32)
 
 
-extern void Heap_FreeAllocation(void *, void *);
 extern void HashTable_SetResourceByKey(s32, ResourceLoadRequest *);
 
 static inline void find(s32 key, ResourceLoadRequest **out) {
-#if __SIZEOF_POINTER__ > 4
-    CacheHashEntry *node = GUEST_GET(g_resourceHashBuckets, CacheHashEntry *) + (((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
-#else
-#line 37
-    CacheHashEntry *node = g_resourceHashBuckets + (((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
-#endif
+    CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + (((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
 
     if (node->key == key) {
-#if __SIZEOF_POINTER__ > 4
-        *out = GUEST_GET(node->value, ResourceLoadRequest *);
-#else
-#line 40
-        *out = node->value;
-#endif
+        *out = ((ResourceLoadRequest *)(node->value));
 #line 41
         return;
     }
     *out = 0;
     while (node != 0) {
         if (node->key == key) {
-#if __SIZEOF_POINTER__ > 4
-            *out = GUEST_GET(node->value, ResourceLoadRequest *);
-#else
-#line 46
-            *out = node->value;
-#endif
+            *out = ((ResourceLoadRequest *)(node->value));
 #line 47
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, CacheHashEntry *);
-#else
-#line 49
-        node = node->next;
-#endif
+        node = ((CacheHashEntry *)(node->next));
 #line 50
     }
 }
@@ -87,32 +61,19 @@ static inline void find(s32 key, ResourceLoadRequest **out) {
 
 
 
-static inline void release(s32 node) {
-#if __SIZEOF_POINTER__ > 4
-    List_RemoveIntrusive(&g_resourceRecencyList, GUEST_PTR(node, void *));
-    if ((GUEST_PTR(node, CachedResource *))->flags & 0x1000) {
-        List_RemoveIntrusive(&((IntrusiveList *)&g_resourceRecencyList)[1], GUEST_PTR(node, void *));
-#else
-#line 57
-    List_RemoveIntrusive(&g_resourceRecencyList, (void *)node);
-    if (((CachedResource *)node)->flags & 0x1000) {
-        List_RemoveIntrusive(&((IntrusiveList *)&g_resourceRecencyList)[1], (void *)node);
-#endif
+static inline void release(void *node) {
+    List_RemoveIntrusive(&g_resourceRecencyList, ((void *)(node)));
+    if ((((CachedResource *)(node)))->flags & 0x1000) {
+        List_RemoveIntrusive(&g_resourcesByAddress, ((void *)(node)));
 #line 60
     }
-    if (*(&g_resourceRecencyList - 2) == node) {
-        *(&g_resourceRecencyList - 2) = 0;
+    if (g_resourceAllocationCandidate == node) {
+        g_resourceAllocationCandidate = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    (GUEST_PTR(node, CachedResource *))->flags = 0;
-    GUEST_SET_WORD(GUEST_GET(g_resourceFreeNodeStack.value, N64cGuestPtr *)[((struct Pool *)&g_resourceFreeNodeCount)->count], (u32)node);
-#else
-#line 64
-    ((CachedResource *)node)->flags = 0;
-    g_resourceFreeNodeStack.value[((struct Pool *)&g_resourceFreeNodeCount)->count] = (CachedResource *)node;
-#endif
+    (((CachedResource *)(node)))->flags = 0;
+    ((((void **)(g_resourceFreeNodeStack.value))[g_resourceFreeNodeCount]) = (void *)node);
 #line 66
-    g_resourceCacheManager.count += 1;
+    g_resourceFreeNodeCount += 1;
 }
 
 ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest *request, s32 dropReference) {
@@ -121,81 +82,36 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
 
     List_RemoveIntrusive(&g_resourceCompletionRequests, request);
     List_PrependIntrusive((char *)&g_resourceCompletionRequests - (((ptrdiff_t)offsetof(struct ResMgr, listBC0)) - ((ptrdiff_t)offsetof(struct ResMgr, listBAC))), request);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(request->node)!= 0) {
-#else
-#line 75
-    if (request->node != 0) {
-#endif
+    if (((uintptr_t)(request->node))!= 0) {
 #line 76
         find(request->key, &existing);
         if (existing != 0) {
             if (existing->priority < request->priority) {
                 HashTable_RemoveResourceByKey(existing->key);
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(GUEST_GET(existing->node, struct CachedResource *)->owner, 0);
-#else
-#line 80
-                existing->node->owner = 0;
-#endif
+                ((((struct CachedResource *)(existing->node))->owner) = (void *)(0));
 #line 81
-#if __SIZEOF_POINTER__ > 4
-                if (!(GUEST_GET(existing->node, struct CachedResource *)->flags & 0x702)) {
-#else
-#line 81
-                if (!(existing->node->flags & 0x702)) {
-#endif
+                if (!(((struct CachedResource *)(existing->node))->flags & 0x702)) {
 #line 82
-#if __SIZEOF_POINTER__ > 4
-                    Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(GUEST_GET(existing->node, struct CachedResource *)->data, void *));
-#else
-#line 82
-                    Heap_FreeAllocation(&g_runtimeHeap, existing->node->data);
-#endif
+                    Heap_FreeAllocation(&g_runtimeHeap, ((struct CachedResource *)(existing->node))->data);
 #line 83
-#if __SIZEOF_POINTER__ > 4
-                    release(((s32)GUEST_GET_WORD(existing->node)));
-#else
-#line 83
-                    release((s32)existing->node);
-#endif
+                    release(existing->node);
 #line 84
                 }
                 Cache_RecycleLoadRequest(0, existing);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(GUEST_GET(request->node, struct CachedResource *)->data, void *));
-#else
-#line 87
-                Heap_FreeAllocation(&g_runtimeHeap, request->node->data);
-#endif
+                Heap_FreeAllocation(&g_runtimeHeap, ((struct CachedResource *)(request->node))->data);
 #line 88
-#if __SIZEOF_POINTER__ > 4
-                release(((s32)GUEST_GET_WORD(request->node)));
-#else
-#line 88
-                release((s32)request->node);
-#endif
+                release(request->node);
 #line 89
                 Cache_RecycleLoadRequest(0, request);
                 return existing;
             }
         }
         HashTable_SetResourceByKey(request->key, request);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(request->node, struct CachedResource *)->owner, request);
-#else
-#line 94
-        request->node->owner = request;
-#endif
+        ((((struct CachedResource *)(request->node))->owner) = (request));
 #line 95
         if (dropReference != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(request->node, CachedResource *);
-#else
-#line 96
-            node = request->node;
-#endif
+            node = ((CachedResource *)(request->node));
 #line 97
             if (--node->count == 0) {
                 node->flags &= ~0x100;
@@ -212,7 +128,7 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 
 
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 extern unsigned char g_resourceCacheFrameStamp[];
 #define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern Manager g_resourceRequestManager;
@@ -220,12 +136,13 @@ static void Cache_DrawBar(s32 left, s32 top, s32 right, s32 bottom, u8 r, u8 g, 
     if (top < 0) top = 0;
     if (left < 0) left = 0;
     if (right > left && bottom > top)
-        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, 255, left, top, right, bottom);
+        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, 255, left, top, right, bottom);
 }
 
 /* The main heap (its other users declare g_runtimeHeap as a plain byte); its block list is read through this view. */
+extern OSMesgQueue g_resourceHeapLockQueue;
 static inline struct Heap *mainHeap(void) {
-    return (struct Heap *)&g_runtimeHeap;
+    return &g_runtimeHeap;
 }
 
 /* Band edge shades: half (darker) and one and a half (brighter) of a colour channel, clamped to 255. */
@@ -237,7 +154,7 @@ static inline void lock(void) {
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        osRecvMesg(g_resourceRequestManager.lock, 0, 1);
+        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
@@ -247,7 +164,7 @@ static inline void unlock(void) {
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        osSendMesg(g_resourceRequestManager.lock, 0, 1);
+        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
@@ -268,52 +185,27 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     s32 r;
     s32 g;
     s32 b;
-    u32 base;
+    u8 *base;
 
     Cache_DrawBar(left, top, right, bottom, 160, 160, 160);
     lock();
 
-    base = 0x80000000;
-#if __SIZEOF_POINTER__ > 4
-    span = GUEST_GET(mainHeap()->first, struct HeapAllocationBlock *);
-#else
-#line 184
-    span = mainHeap()->first;
-#endif
+    base = (u8 *)mainHeap()->start;
+    span = ((struct HeapAllocationBlock *)(mainHeap()->first));
 #line 185
-#if __SIZEOF_POINTER__ > 4
-    total = GUEST_WORD(u32, span) - base;
-#else
-#line 185
-    total = (u32)span - base;
-#endif
+    total = (u32)((u8 *)span - base);
 #line 186
-#if __SIZEOF_POINTER__ > 4
-    for (; span != 0; span = GUEST_GET(span->next, struct HeapAllocationBlock *)) {
-#else
-#line 186
-    for (; span != 0; span = span->next) {
-#endif
+    for (; span != 0; span = ((struct HeapAllocationBlock *)(span->next))) {
 #line 187
         total += span->size + span->free;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    hi = bottom - ((u32)((((u32)GUEST_GET_WORD(mainHeap()->first)) - base) * (bottom - top)) / total) - 1;
-#else
-#line 191
-    hi = bottom - ((u32)(((u32)mainHeap()->first - base) * (bottom - top)) / total) - 1;
-#endif
+    hi = bottom - ((u32)((((u8 *)mainHeap()->first) - base) * (bottom - top)) / total) - 1;
 #line 192
     Cache_DrawBar(left, hi, right, bottom + 1, 100, 100, 0);
 
     for (pass = 0; pass < 2; pass++) {
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(g_resourcesByAddress.head, CacheEvictionNode *); node != 0; node = GUEST_GET(node->next, CacheEvictionNode *)) {
-#else
-#line 195
-        for (node = g_resourcesByAddress.head; node != 0; node = node->next) {
-#endif
+        for (node = ((CacheEvictionNode *)(g_resourcesByAddress.head)); node != 0; node = ((CacheEvictionNode *)(node->next))) {
 #line 196
             if (pass != 0) {
                 select = (node->flags & 0x101) == 0x100;

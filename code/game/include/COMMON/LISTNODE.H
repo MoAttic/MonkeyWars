@@ -1,26 +1,17 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LISTNODE_H
 #define COMMON_LISTNODE_H
 #include "TYPES.H"
+#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
 struct ListNode;
 struct ListNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 9
-    struct ListNode *prev;
-#endif
+    void *prev;
 #line 10
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 10
-    struct ListNode *next;
-#endif
+    void *next;
 #line 11
     unsigned char pad08[0xB4];
     s32 valueBC;
@@ -36,19 +27,9 @@ typedef struct AudioPendingFlagsNode AudioPendingFlagsNode;
 
 struct AudioPendingFlagsNode;
 struct AudioPendingFlagsNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 25
-    struct AudioPendingFlagsNode *prev;
-#endif
+    void *prev;
 #line 26
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 26
-    struct AudioPendingFlagsNode *next;
-#endif
+    void *next;
 #line 27
     char pad8[0xA4];
     s32 flags;
@@ -77,19 +58,9 @@ typedef struct AudioPendingSoundLinks AudioPendingSoundLinks;
 
 struct AudioPrioritizedSoundNode;
 struct AudioPrioritizedSoundNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 54
-    struct AudioPrioritizedSoundNode *prev;
-#endif
+    void *prev;
 #line 55
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 55
-    struct AudioPrioritizedSoundNode *next;
-#endif
+    void *next;
 #line 56
     char pad8[0x14];
     s32 timer;
@@ -103,19 +74,9 @@ struct AudioPrioritizedSoundNode {
 struct AudioPendingSoundLinks;
 struct AudioPrioritizedSoundNode;
 struct AudioPendingSoundLinks {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 68
-    struct AudioPrioritizedSoundNode *prev;
-#endif
+    void *prev;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 69
-    struct AudioPrioritizedSoundNode *next;
-#endif
+    void *next;
 #line 70
 };
 
@@ -151,19 +112,9 @@ extern float g_listenerPanCenterAndRange;
 
 struct NodeAudioWorldRecyclePendingSoundsExceptKey;
 struct NodeAudioWorldRecyclePendingSoundsExceptKey {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 104
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *prev;
-#endif
+    void *prev;
 #line 105
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 105
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *next;
-#endif
+    void *next;
 #line 106
     char pad08[0xB0 - 0x8];
     s32 key;
@@ -173,27 +124,12 @@ struct NodeAudioWorldRecyclePendingSoundsExceptKey;
 struct AudioPendingSoundListOwner;
 struct AudioPendingSoundListOwner {
     s32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr activePrev;
-#else
-#line 114
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *activePrev;
-#endif
+    void *activePrev;
 #line 115
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr activeNext;
-#else
-#line 115
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *activeNext;
-#endif
+    void *activeNext;
 #line 116
     char pad0C[0xD8 - 0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr otherPrev;
-#else
-#line 117
-    struct NodeAudioWorldRecyclePendingSoundsExceptKey *otherPrev;
-#endif
+    void *otherPrev;
 #line 118
 };
 
@@ -207,24 +143,14 @@ struct Font;
 struct Glyphs;
 struct Font {
     char pad0[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr glyphs;
-#else
-#line 130
-    struct Glyphs *glyphs;
-#endif
+    void *glyphs;
 #line 131
 };
 struct SoundContext;
 struct Font;
 struct SoundContext {
     char pad0[0x7C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr font;
-#else
-#line 136
-    struct Font *font;
-#endif
+    void *font;
 #line 137
     char pad80[4];
     char textures[0xDC - 0x84];
@@ -249,19 +175,9 @@ extern float g_listenerPanCenterRadiusConstants[2];
 
 struct NodeAudioWorldRecyclePendingSoundsByIdentifier;
 struct NodeAudioWorldRecyclePendingSoundsByIdentifier {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 160
-    struct NodeAudioWorldRecyclePendingSoundsByIdentifier *prev;
-#endif
+    void *prev;
 #line 161
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 161
-    struct NodeAudioWorldRecyclePendingSoundsByIdentifier *next;
-#endif
+    void *next;
 #line 162
     s32 unused;
     s32 value;
@@ -293,19 +209,9 @@ struct NodeAudioWorldRecyclePendingSoundsByIdentifier;
 
 struct EntryAudioWorldDispatchPendingSounds;
 struct EntryAudioWorldDispatchPendingSounds {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 192
-    struct EntryAudioWorldDispatchPendingSounds *prev;
-#endif
+    void *prev;
 #line 193
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 193
-    struct EntryAudioWorldDispatchPendingSounds *next;
-#endif
+    void *next;
 #line 194
     char body[16];
     s32 frame;
@@ -322,19 +228,9 @@ struct EntryAudioWorldDispatchPendingSounds {
 
 struct AudioQueuedSoundNode;
 struct AudioQueuedSoundNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 209
-    struct AudioQueuedSoundNode *prev;
-#endif
+    void *prev;
 #line 210
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 210
-    struct AudioQueuedSoundNode *next;
-#endif
+    void *next;
 #line 211
     char channel[4];
     s32 volume;
@@ -367,19 +263,9 @@ struct AudioQueuedSoundNode {
 struct LinkAudioWorldQueuePrioritizedSound;
 struct AudioQueuedSoundNode;
 struct LinkAudioWorldQueuePrioritizedSound {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 242
-    struct AudioQueuedSoundNode *prev;
-#endif
+    void *prev;
 #line 243
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 243
-    struct AudioQueuedSoundNode *next;
-#endif
+    void *next;
 #line 244
 };
 
@@ -407,16 +293,16 @@ typedef struct AudioPriorityQueueManagerView AudioPriorityQueueManagerView;
 struct AudioChannelVoiceNode;
 struct AudioChannelVoiceNode {
     ListLink link;
-    Header header;
+    Voice header;
 };
 
 struct ChannelSet;
 struct ChannelSet {
-    s32 owner;
+    void *owner;
     ListLink free;
-    Header freeHeader;
+    Voice freeHeader;
     ListLink active;
-    Header activeHeader;
+    Voice activeHeader;
     AudioChannelVoiceNode voices[32];
 };
 
@@ -428,19 +314,9 @@ typedef struct AudioQueuedSoundNode AudioQueuedSoundNode;
 struct EntryAudioWorldDispatchPendingSounds;
 struct ListHead;
 struct ListHead {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 291
-    struct EntryAudioWorldDispatchPendingSounds *prev;
-#endif
+    void *prev;
 #line 292
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 292
-    struct EntryAudioWorldDispatchPendingSounds *next;
-#endif
+    void *next;
 #line 293
 };
 
@@ -450,12 +326,7 @@ typedef struct ListHead ListHead;
 struct Cache;
 struct SoundContext;
 struct Cache {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr context;
-#else
-#line 301
-    struct SoundContext *context;
-#endif
+    void *context;
 #line 302
     ListHead pending;
     char padC[0xD8 - 0xC];
@@ -498,11 +369,7 @@ extern s16 SoundInfo_GetSample(void *);
 extern s8 SoundInfo_GetPitch(void *);
 struct RecordD90;
 extern s16 Channel_SelectVoiceSlot(struct RecordD90 *, s32, s32, s16, s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LISTNODE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LISTNODE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

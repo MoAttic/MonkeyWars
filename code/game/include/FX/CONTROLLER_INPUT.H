@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef FX_CONTROLLER_INPUT_H
 #define FX_CONTROLLER_INPUT_H
@@ -20,12 +20,7 @@ struct ControllerInput {
     f32 pitch; /* 0x04 */
     f32 strafe; /* 0x08 */
     f32 forward; /* 0x0C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 21
-    struct ControllerProfile *controller; /* 0x10 */
-#endif
+    void *controller;
 #line 22
     f32 shapedTurn; /* 0x14: turn * |turn * turn| */
     f32 shapedPitch; /* 0x18 */
@@ -40,11 +35,7 @@ typedef struct ControllerInput ControllerInput;
 
 extern ButtonRemap g_controllerButtonRemap[];
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FX_CONTROLLER_INPUT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FX_CONTROLLER_INPUT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

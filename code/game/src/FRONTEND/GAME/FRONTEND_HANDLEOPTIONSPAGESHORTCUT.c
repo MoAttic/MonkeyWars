@@ -11,13 +11,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsPage;
-#else
-#line 13
-extern GUEST_PTR_FIELD(void *) g_optionsPage;
-#define g_optionsPage STORAGE_VIEW(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)
-#endif
+extern void *g_optionsPage;
 
 extern s32 SmpSlider_GetTransitionMode(void *);
 
@@ -41,29 +35,14 @@ extern void MarkMenuEventHandled(void),Menu_CommitOptionsPage(void),SmpSlider_Se
 extern short Menu_GetFocusedElementId(void);
 
 s32 Frontend_UpdateOptionsPageExit(void) {
-#if __SIZEOF_POINTER__ > 4
-    switch (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->menu, void *))) {
-#else
-#line 37
-    switch (SmpSlider_GetTransitionMode(g_optionsPage->menu)) {
-#endif
+    switch (SmpSlider_GetTransitionMode(((void *)(((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->menu)))) {
 #line 38
     case 3:
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->value != -1) {
-#else
-#line 42
-        if (g_optionsPage->value != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmXlate_SwitchScreen(GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->value);
-#else
-#line 43
-            SmXlate_SwitchScreen(g_optionsPage->value);
-#endif
+        if (((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->value != -1) {
+            SmXlate_SwitchScreen(((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->value);
         } else {
             Menu_ReturnToPreviousScreen();
         }
@@ -79,34 +58,14 @@ s32 Frontend_HandleOptionsPageShortcut(void) {
     shortcutHandled = 1;
     focusedElementIdResult = Menu_GetFocusedElementId();
     switch(focusedElementIdResult) {
-#if __SIZEOF_POINTER__ > 4
-    case SHORTCUT_RESET:GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->value=-1;break;
-#else
-#line 59
-    case SHORTCUT_RESET:g_optionsPage->value=-1;break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    case SHORTCUT_SIX:GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->value=6;break;
-#else
-#line 60
-    case SHORTCUT_SIX:g_optionsPage->value=6;break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    case SHORTCUT_FIVE:GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->value=5;break;
-#else
-#line 61
-    case SHORTCUT_FIVE:g_optionsPage->value=5;break;
-#endif
+    case SHORTCUT_RESET:((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->value=-1;break;
+    case SHORTCUT_SIX:((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->value=6;break;
+    case SHORTCUT_FIVE:((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->value=5;break;
     default:shortcutHandled=0;break;
     }
     if (shortcutHandled == 1) {
         Menu_CommitOptionsPage();
-#if __SIZEOF_POINTER__ > 4
-        SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_optionsPage, struct StateFrontendUpdateOptionsPageExit *)->menu, void *), 2);
-#else
-#line 66
-        SmpSlider_SetTransitionMode(g_optionsPage->menu, 2);
-#endif
+        SmpSlider_SetTransitionMode(((void *)(((struct StateFrontendUpdateOptionsPageExit *)(g_optionsPage))->menu)), 2);
 #line 67
     }
     return 0;

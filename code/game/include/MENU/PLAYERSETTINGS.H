@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_PLAYERSETTINGS_H
 #define MENU_PLAYERSETTINGS_H
@@ -46,12 +46,7 @@ struct PlayerCharacterKindView;
 struct MenuCMenuProfileUpdatePlayerAnimationChoice;
 struct MenuCMenuProfileUpdatePlayerAnimationChoice {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 47
-    SharedPlayer *player;
-#endif
+    void *player;
 #line 48
     s32 input;
 };
@@ -66,19 +61,9 @@ struct PlayerProfileMenuContext;
 struct PlayerStateDirtyOwnerView;
 struct PlayerProfileMenuContext {
     char pad0[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 61
-    struct PlayerStateDirtyOwnerView *owner;
-#endif
+    void *owner;
 #line 62
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr widget;
-#else
-#line 62
-    PakMenuSlot *widget;
-#endif
+    void *widget;
 #line 63
 };
 
@@ -93,12 +78,7 @@ struct Obj1C;
 struct Obj1C {
     char pad0[0x5D4];
     s32 dialogParameter;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr characterKindView;
-#else
-#line 76
-    PlayerCharacterKindView *characterKindView;
-#endif
+    void *characterKindView;
 #line 77
     s32 dialogParentBase;
     char pad5E0[0x698 - 0x5E0];
@@ -111,12 +91,7 @@ struct PlayerDialogMenuContext;
 struct Obj1C;
 struct PlayerDialogMenuContext {
     char pad0[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr selectionPlayer;
-#else
-#line 88
-    struct Obj1C *selectionPlayer;
-#endif
+    void *selectionPlayer;
 #line 89
 };
 
@@ -150,24 +125,14 @@ struct ProfileModeSelectionPlayer;
 struct ProfileOptions;
 struct ProfileModeSelectionPlayer {
     u8 pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr characterKindView;
-#else
-#line 121
-    struct ProfileOptions *characterKindView;
-#endif
+    void *characterKindView;
 #line 122
 };
 struct ProfileModeSelectionPlayer;
 struct ProfileModeMenuContext;
 struct ProfileModeMenuContext {
     u8 pad0[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr selectionPlayer;
-#else
-#line 127
-    struct ProfileModeSelectionPlayer *selectionPlayer;
-#endif
+    void *selectionPlayer;
 #line 128
 };
 
@@ -204,11 +169,7 @@ typedef struct MenuCMenuProfileUpdatePlayerAnimationChoice MenuCMenuProfileUpdat
 struct ProfileOptions;
 typedef struct ProfileOptions ProfileOptions;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_PLAYERSETTINGS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_PLAYERSETTINGS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

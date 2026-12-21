@@ -13,20 +13,10 @@ extern void *Menu_AllocateMenu(void *, void *, void *);
 
 s32 Pak_UpdateOwnerNotificationOptionText(struct PakActionLabelView *field) {
     if (g_playerViewRenderingEnabled != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_ownerNotificationEnabledLabels);
-#else
-#line 15
-        field->text = g_ownerNotificationEnabledLabels;
-#endif
+        ((field->text) = (g_ownerNotificationEnabledLabels));
 #line 16
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_ownerNotificationDisabledLabels);
-#else
-#line 17
-        field->text = g_ownerNotificationDisabledLabels;
-#endif
+        ((field->text) = (g_ownerNotificationDisabledLabels));
 #line 18
     }
     return 0;
@@ -48,20 +38,10 @@ s32 Pak_AdjustMenuChoice(void *first, void *second) {
 
 s32 Pak_UpdateMenuChoiceText(struct PakActionLabelView *field) {
     if (g_menuBinaryChoice != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_menuChoiceEnabledLabels);
-#else
-#line 38
-        field->text = g_menuChoiceEnabledLabels;
-#endif
+        ((field->text) = (g_menuChoiceEnabledLabels));
 #line 39
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_menuChoiceDisabledLabels);
-#else
-#line 40
-        field->text = g_menuChoiceDisabledLabels;
-#endif
+        ((field->text) = (g_menuChoiceDisabledLabels));
 #line 41
     }
     return 0;

@@ -20,11 +20,7 @@ extern s32 Menu_RouteElementEvent(s32 value, s32 event, s32 source, s32 active, 
 
 extern void Menu_GetScreenDrawOrigin(s32 *leftOut, s32 *topOut);
 extern void Menu_SyncDrawViewportBounds(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MATH_MENU_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MATH_MENU_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,5 +1,6 @@
+#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_ADDRESS.H"
 #line 1
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
@@ -78,14 +79,14 @@ extern struct Shared_Game g_gameSettings;
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Gobjinst_ApplyImpactBoneTwist(void *, void *, void *, CVector3, CVector3, s32);
 extern void Gobjinst_ApplyTimedMatrixWobble(int, s32, PoseMatrix);
-extern f32 Gobjinst_GetActorHeight(Shared_PoseActor *);
+extern f32 Gobjinst_GetActorHeight(LevelActor *);
 struct Anim;
-extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, s32 table, s32 key, s32 blend, s32 *switched, struct Anim *previous);
+extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, uintptr_t table, s32 key, s32 blend, s32 *switched, struct Anim *previous);
 struct PolytrakScalarSampleMetadata;
 extern void Gastate_PrepareAnimationFrames(struct PolytrakScalarSampleMetadata *state, AnimInfo *frames);
 extern void Gastate_ReleaseAnimationResource(Shared_AnimState *);
 extern s32 Gastate_IsAnimationResourceRetained(Shared_AnimState *);
-extern void Ghot_DispatchAttachmentEffects(u8 *, s32, PoseMatrix *, Shared_PoseActor *, void *);
+extern void Ghot_DispatchAttachmentEffects(u8 *, s32, PoseMatrix *, LevelActor *, void *);
 extern void Graphu64_MultiplyAffineMatrices(PoseMatrix, PoseMatrix, PoseMatrix);
 extern void Graphu64_ConvertMatrixToFloat(PoseMatrix, u8 *);
 extern void Graphu64_InterpolateQuaternionArc(CQuatern *, f32, CQuatern *, CQuatern *);
@@ -95,9 +96,9 @@ extern void CopyMatrix(void *, void *);
 extern void TranslateMatrix(void *, f32, f32, f32);
 extern void ScaleMatrixLocal(PoseMatrix, f32, f32, f32);
 extern f32 Graphu64_GetTrianglePlaneHeight(StateFlags *, f32, f32);
-extern s32 Map_ReserveEntries(void *, s32);
+extern void *Map_ReserveEntries(s32);
 extern void Scene_SampleWorldLighting(void *, CVector3 *, u8 *);
-extern void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, s32 actor, char *boneMatrices);
+extern void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneMatrices);
 #include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 
 static inline CVector3 randVec(void) {
@@ -137,13 +138,12 @@ static inline void twistPart(Shared_PosePart *part, PoseMatrix cur, s32 n, s32 i
     }
 }
 
-#if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
 /* The pose reads the native clip through the token Gastate_PrepareAnimationFrames left in AnimInfo. A joint the clip does
  * not hold, or a token with no clip, poses as the identity. */
 static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
-    unsigned int token = GUEST_GET_WORD(t->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(t->boneIndexPairs));
     short translation;
     short rotation;
     out->x = 0.0f;
@@ -174,7 +174,7 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
 }
 
 static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
-    unsigned int token = GUEST_GET_WORD(t->boneIndexPairs);
+    unsigned int token = ((uintptr_t)(t->boneIndexPairs));
     short translation;
     short rotation;
     out->x = 0.0f;
@@ -213,78 +213,6 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
         }
     }
 }
-#else
-#line 134
-static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
-#line 133
-    const Shared_PoseJointRef *joints = (const Shared_PoseJointRef *)t->boneIndexPairs;
-#line 134
-    if (joints[i].pos == -1) {
-#line 135
-        *out = ((Shared_PoseDefaultFrame *)t->initialOrientations)[i].pos;
-#line 136
-    } else {
-#line 137
-        f32 *data = GetPackSection(t->translationFrames, joints[i].pos);
-#line 138
-        f32 *a = &data[t->translationFirst];
-        f32 *b = &data[t->translationNext];
-
-        out->x = a[0] + t->frameBlend * (b[0] - a[0]);
-        out->y = a[1] + t->frameBlend * (b[1] - a[1]);
-        out->z = a[2] + t->frameBlend * (b[2] - a[2]);
-    }
-}
-
-static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
-#line 148
-    const Shared_PoseJointRef *joints = (const Shared_PoseJointRef *)t->boneIndexPairs;
-#line 149
-    Shared_PoseDefaultFrame *frame;
-    f32 z;
-    if (slerp) {
-        if (joints[i].rot == -1) {
-#line 153
-            frame = (Shared_PoseDefaultFrame *)t->initialOrientations;
-#line 154
-            frame += i;
-            out->x = frame->rot[0] * (1.0f / 32767.0f);
-            out->y = frame->rot[1] * (1.0f / 32767.0f);
-            z = frame->rot[2] * (1.0f / 32767.0f);
-            goto default_frame;
-        } else {
-#line 160
-            f32 *data = GetPackSection(t->rotationFrames, joints[i].rot);
-#line 161
-
-            Graphu64_InterpolateQuaternionArc(out, t->frameBlend, (CQuatern *)&data[t->rotationFirst], (CQuatern *)&data[t->rotationNext]);
-        }
-    } else if (joints[i].rot == -1) {
-#line 165
-        frame = (Shared_PoseDefaultFrame *)t->initialOrientations;
-#line 166
-            frame += i;
-
-        out->x = frame->rot[0] * (1.0f / 32767.0f);
-        out->y = frame->rot[1] * (1.0f / 32767.0f);
-        z = frame->rot[2] * (1.0f / 32767.0f);
-    default_frame:
-        out->z = z;
-        out->w = frame->rot[3] * (1.0f / 32767.0f);
-    } else {
-#line 175
-        f32 *data = GetPackSection(t->rotationFrames, joints[i].rot);
-#line 176
-        f32 *a = &data[t->rotationFirst];
-        f32 *b = &data[t->rotationNext];
-
-        out->x = a[0] + t->frameBlend * (b[0] - a[0]);
-        out->y = a[1] + t->frameBlend * (b[1] - a[1]);
-        out->z = a[2] + t->frameBlend * (b[2] - a[2]);
-        out->w = a[3] + t->frameBlend * (b[3] - a[3]);
-    }
-}
-#endif
 
 static inline void quatToMtx(PoseMatrix m, CQuatern *q, CVector3 *t) {
     f32 xx = q->x * q->x;
@@ -358,7 +286,7 @@ static inline void packMtx(u32 *out, PoseMatrix m) {
 
 }
 
-s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model) {
+s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     PoseMatrix mtx[129];
     CVector3 pos;
     Shared_PoseContext ctx;
@@ -373,7 +301,7 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
     CQuatern rotB;
     CVector3 scale;
     Shared_PoseWorld *world;
-    s32 *mem;
+    void **mem;
     Shared_AnimState *animA;
     Shared_AnimState *animB;
     s32 id0;
@@ -393,105 +321,56 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
     s32 i;
     PoseMatrix *cur;
     s32 flags;
-#if __SIZEOF_POINTER__ > 4
     u32 mtx_pin = 0;
-#endif
 
     world = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx.parts, GetPackSection(modelPack, 5));
-#else
-#line 295
-    ctx.parts = GetPackSection(modelPack, 5);
-#endif
+    ((ctx.parts) = (GetPackSection(modelPack, 5)));
 #line 296
-#if __SIZEOF_POINTER__ > 4
-    count = GUEST_GET(ctx.parts, Shared_PosePartTable *)->count;
-#else
-#line 296
-    count = ctx.parts->count;
-#endif
+    count = ((Shared_PosePartTable *)(ctx.parts))->count;
 #line 297
-#if __SIZEOF_POINTER__ > 4
     if (count < 0 || count > 128) {
-        actor->handle = 0;
+        actor->animationMatrices = 0;
         return 0;
     }
-#endif
 #line 297
-    actor->handle = Map_ReserveEntries(&g_actorMatrixPool, count);
-    if (actor->handle == 0) {
+    actor->animationMatrices = Map_ReserveEntries(count);
+    if (actor->animationMatrices == 0) {
         return 0;
     }
     ret = 0;
     isRoot = actor->flags & 1;
-#if __SIZEOF_POINTER__ > 4
-    isKind9 = GUEST_GET(actor->model, Shared_PoseModel *)->kind == 9;
-#else
-#line 303
-    isKind9 = actor->model->kind == 9;
-#endif
+    isKind9 = ((Shared_PoseModel *)(actor->definition))->kind == 9;
 #line 304
-    mem = Cache_RequestResource(0, actor->animationResourceId, actor->animationResourceId, ((actor->animationResourceUnits * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    mem = Cache_RequestResource(0, actor->resourceKey, actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     skip = ret;
     if (mem != 0) {
-        animA = &actor->animA;
-        animB = &actor->animB;
-        Gastate_SwitchRequestedAnimation((struct Anim *)animA, *mem, actor->animationResourceId, 0, 0, 0);
+        animA = (Shared_AnimState *)&actor->currentTrack;
+        animB = (Shared_AnimState *)&actor->previousTrack;
+        Gastate_SwitchRequestedAnimation((struct Anim *)animA, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
         if (Gastate_IsAnimationResourceRetained(animA)) {
             if (actor->flags & 0x400) {
-                Gastate_SwitchRequestedAnimation((struct Anim *)animB, *mem, actor->animationResourceId, 0, 0, 0);
+                Gastate_SwitchRequestedAnimation((struct Anim *)animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
                 f.blend = Gastate_IsAnimationResourceRetained(animB);
             } else {
                 f.blend = 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(ctx.actor, actor);
-#else
-#line 317
-            ctx.actor = actor;
-#endif
+            ((ctx.actor) = (actor));
 #line 318
-            ctx.handle = actor->handle;
-#if __SIZEOF_POINTER__ > 4
-            mtx_pin = guest_pin(&mtx[1]);
-            GUEST_SET_WORD(ctx.mtx, mtx_pin);
-#else
-#line 319
-            ctx.mtx = &mtx[1];
-#endif
+            ctx.handle = actor->animationMatrices;
+            mtx_pin = ((uintptr_t)(&mtx[1]));
+            ((ctx.mtx) = (void *)(mtx_pin));
 #line 320
             ctx.model = model;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(ctx.modelPack, modelPack);
-#else
-#line 321
-            ctx.modelPack = modelPack;
-#endif
+            ((ctx.modelPack) = (modelPack));
 #line 322
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(ctx.animA, animA);
-#else
-#line 322
-            ctx.animA = animA;
-#endif
+            ((ctx.animA) = (animA));
 #line 323
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(ctx.animB, animB);
-#else
-#line 323
-            ctx.animB = animB;
-#endif
+            ((ctx.animB) = (animB));
 #line 324
             f.frame = (!isRoot || isKind9) && !skip;
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->animA, &tracks[0]);
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->animB, &tracks[1]);
-#if __SIZEOF_POINTER__ > 4
-            kind = GUEST_GET(actor->model, Shared_PoseModel *)->kind;
-#else
-#line 327
-            kind = actor->model->kind;
-#endif
+            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)(Shared_AnimState *)&actor->currentTrack, &tracks[0]);
+            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)(Shared_AnimState *)&actor->previousTrack, &tracks[1]);
+            kind = ((Shared_PoseModel *)(actor->definition))->kind;
 #line 328
             scaled = 0;
             scale.x = 1.0f;
@@ -500,12 +379,7 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
             flags = actor->flags;
             if (flags & 0x300000) {
                 if (flags & 0x100000) {
-#if __SIZEOF_POINTER__ > 4
-                    world = GUEST_GET(actor->world, Shared_PoseWorld *);
-#else
-#line 335
-                    world = actor->world;
-#endif
+                    world = ((Shared_PoseWorld *)(actor->controller));
 #line 336
                     if (world->scale != 1.0f) {
                         scaled = 1;
@@ -558,32 +432,27 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                 id3 = -1;
                 id4 = -1;
             }
-            mtx[0][0][0] = actor->mtx.right.x * 65536.0f;
-            mtx[0][1][0] = actor->mtx.up.x * 65536.0f;
-            mtx[0][2][0] = actor->mtx.forward.x * 65536.0f;
-            mtx[0][3][0] = actor->mtx.m30 * 65536.0f;
-            mtx[0][0][1] = actor->mtx.right.y * 65536.0f;
-            mtx[0][1][1] = actor->mtx.up.y * 65536.0f;
-            mtx[0][2][1] = actor->mtx.forward.y * 65536.0f;
-            mtx[0][3][1] = actor->mtx.m31 * 65536.0f;
-            mtx[0][0][2] = actor->mtx.right.z * 65536.0f;
-            mtx[0][1][2] = actor->mtx.up.z * 65536.0f;
-            mtx[0][2][2] = actor->mtx.forward.z * 65536.0f;
-            mtx[0][3][2] = actor->mtx.m32 * 65536.0f;
+            mtx[0][0][0] = (*(Mtx *)actor->transform).right.x * 65536.0f;
+            mtx[0][1][0] = (*(Mtx *)actor->transform).up.x * 65536.0f;
+            mtx[0][2][0] = (*(Mtx *)actor->transform).forward.x * 65536.0f;
+            mtx[0][3][0] = (*(Mtx *)actor->transform).m30 * 65536.0f;
+            mtx[0][0][1] = (*(Mtx *)actor->transform).right.y * 65536.0f;
+            mtx[0][1][1] = (*(Mtx *)actor->transform).up.y * 65536.0f;
+            mtx[0][2][1] = (*(Mtx *)actor->transform).forward.y * 65536.0f;
+            mtx[0][3][1] = (*(Mtx *)actor->transform).m31 * 65536.0f;
+            mtx[0][0][2] = (*(Mtx *)actor->transform).right.z * 65536.0f;
+            mtx[0][1][2] = (*(Mtx *)actor->transform).up.z * 65536.0f;
+            mtx[0][2][2] = (*(Mtx *)actor->transform).forward.z * 65536.0f;
+            mtx[0][3][2] = (*(Mtx *)actor->transform).m32 * 65536.0f;
             mtx[0][0][3] = mtx[0][1][3] = mtx[0][2][3] = 0.0f;
             mtx[0][3][3] = 65536.0f;
-#if __SIZEOF_POINTER__ > 4
-            out = n64c_guest_to_host(actor->handle, (u32)count * 64);
+            out = ((void *)(uintptr_t)(actor->animationMatrices));
             if (!out) {
-                n64c_guest_unpin(mtx_pin);
+                ((void)(mtx_pin));
                 Cache_UnlockResource(0, mem);
-                actor->handle = 0;
+                actor->animationMatrices = 0;
                 return 0;
             }
-#else
-#line 401
-            out = (u32 *)actor->handle;
-#endif
 #line 402
             i = 0;
             cur = &mtx[1];
@@ -592,19 +461,9 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                 s32 partFlags;
 
                 ctx.index = i;
-#if __SIZEOF_POINTER__ > 4
-                entry = (Shared_PosePartEntry *)&GUEST_GET(ctx.parts, Shared_PosePartTable *)->data[i * GUEST_GET(ctx.parts, Shared_PosePartTable *)->stride];
-#else
-#line 410
-                entry = (Shared_PosePartEntry *)&ctx.parts->data[i * ctx.parts->stride];
-#endif
+                entry = (Shared_PosePartEntry *)&((Shared_PosePartTable *)(ctx.parts))->data[i * ((Shared_PosePartTable *)(ctx.parts))->stride];
 #line 411
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(ctx.part, entry);
-#else
-#line 411
-                ctx.part = entry;
-#endif
+                ((ctx.part) = (entry));
 #line 412
                 parent = &mtx[entry->u.b.parent + 1];
                 partFlags = entry->u.b.flags;
@@ -614,13 +473,13 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                     trackPos(&tracks[1], i, &posB);
                     trackRot(&tracks[1], i, &rotB, f.mode);
                     {
-                        f32 t = actor->blendFactor;
+                        f32 t = actor->blend;
 
                         trans.x = posB.x + t * (posA.x - posB.x);
                         trans.y = posB.y + t * (posA.y - posB.y);
                         trans.z = posB.z + t * (posA.z - posB.z);
                     }
-                    Graphu64_InterpolateQuaternionArc(&rot, actor->blendFactor, &rotB, &rotA);
+                    Graphu64_InterpolateQuaternionArc(&rot, actor->blend, &rotB, &rotA);
                 } else {
                     trans = posA;
                     rot = rotA;
@@ -630,82 +489,47 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                     trans.x = trans.y = 0.0f;
                 }
                 quatToMtx(m, &rot, &trans);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_WORD(actor->callback)!= 0) {
-#else
-#line 436
-                if (actor->callback != 0) {
-#endif
+                if (((uintptr_t)(actor->updateAngle))!= 0) {
 #line 437
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET_CB(actor->callback, PoseCallback)(m, &ctx);
-#else
-#line 437
-                    ((PoseCallback)actor->callback)(m, &ctx);
-#endif
+                    ((PoseCallback)(actor->updateAngle))(m, &ctx);
 #line 438
                 }
                 Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
-                if (actor->part.twistStep) {
+                if ((*(Shared_PosePart *)&actor->behavior).twistStep) {
                     s32 n = 0;
-                    if (actor->part.twistJoints[0] == i) {
+                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[0] == i) {
                         n = 4;
                     }
-                    if (actor->part.twistJoints[1] == i) {
+                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[1] == i) {
                         n = 3;
                     }
-                    if (actor->part.twistJoints[2] == i) {
+                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[2] == i) {
                         n = 2;
                     }
-                    if (actor->part.twistJoints[3] == i) {
+                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[3] == i) {
                         n = 1;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (n != 0 && GUEST_GET_WORD(actor->callback)!= 0) {
-#else
-#line 454
-                    if (n != 0 && actor->callback != 0) {
-#endif
+                    if (n != 0 && ((uintptr_t)(actor->updateAngle))!= 0) {
 #line 455
-                        twistPart(&actor->part, *cur, n, i);
+                        twistPart(&(*(Shared_PosePart *)&actor->behavior), *cur, n, i);
                     }
-#if __SIZEOF_POINTER__ > 4
-                } else if (i != 0 && world != 0 && world->impactTwistPending != 0 && GUEST_GET_WORD(ctx.part)!= 0 &&
-#else
-#line 457
-                } else if (i != 0 && world != 0 && world->impactTwistPending != 0 && ctx.part != 0 &&
-#endif
+                } else if (i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
 #line 458
-#if __SIZEOF_POINTER__ > 4
-                           ModelBoneFlags_AllowImpactTwist(GUEST_GET(ctx.part, Shared_PosePartEntry *)->u.b.flags)) {
-#else
-#line 458
-                           ModelBoneFlags_AllowImpactTwist(ctx.part->u.b.flags)) {
-#endif
+                           ModelBoneFlags_AllowImpactTwist(((Shared_PosePartEntry *)(ctx.part))->u.b.flags)) {
 #line 459
-#if __SIZEOF_POINTER__ > 4
-                    if ((actor->flags & 0x1000000) && GUEST_GET_WORD(actor->boneMatrixData)!= 0) {
-#else
-#line 459
-                    if ((actor->flags & 0x1000000) && actor->boneMatrixData != 0) {
-#endif
+                    if ((actor->flags & 0x1000000) && ((uintptr_t)(actor->alternateAnimationMatrices))!= 0) {
 #line 460
                         PoseMatrix bone;
                         CVector3 r = randVec();
 
-#if __SIZEOF_POINTER__ > 4
-                        Graphu64_ConvertMatrixToFloat(bone, GUEST_GET(actor->boneMatrixData, u8 *)+ i * 64);
-#else
-#line 463
-                        Graphu64_ConvertMatrixToFloat(bone, actor->boneMatrixData + i * 64);
-#endif
+                        Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices))+ i * 64);
 #line 464
-                        Gobjinst_ApplyImpactBoneTwist(actor, &actor->part, bone, actor->pos, r, i);
+                        Gobjinst_ApplyImpactBoneTwist(actor, &(*(Shared_PosePart *)&actor->behavior), bone, actor->position0, r, i);
                     }
                     world->impactTwistPending = 0;
                 }
                 if (actor->flags & 0x800000) {
-                    Gobjinst_ApplyTimedMatrixWobble(GUEST_WORD(int, actor), partFlags, *cur);
+                    Gobjinst_ApplyTimedMatrixWobble(((int)(actor)), partFlags, *cur);
                 }
                 if (partFlags == id0) {
                     id0 = -1;
@@ -742,7 +566,7 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                         bone_f32[r * 4 + 3] = (r == 3) ? 1.0f : 0.0f;
                     }
                     R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ACTOR_BONE, (uint32_t)i,
-                                         ((uint64_t)(uint32_t)actor->animationResourceId << 16) | (uint32_t)count,
+                                         ((uint64_t)(uint32_t)actor->resourceKey << 16) | (uint32_t)count,
                                          (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
                 }
             }
@@ -752,55 +576,40 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
             Gastate_ReleaseAnimationResource(animA);
             switch (kind) {
                 case 4:
-#if __SIZEOF_POINTER__ > 4
-                    actor->verticalOffset = GUEST_GET(actor->model, Shared_PoseModel *)->verticalOffset;
-#else
-#line 515
-                    actor->verticalOffset = actor->model->verticalOffset;
-#endif
+                    actor->eyeHeight = ((Shared_PoseModel *)(actor->definition))->verticalOffset;
 #line 516
                     break;
                 case 1:
                 case 11: {
                     f32 h = Gobjinst_GetActorHeight(actor);
 
-                    actor->verticalOffset = mtx[1][3][1] * (1.0f / 65536.0f) - actor->pos.y - h * 0.5f;
-                    if (actor->verticalOffset < 0.0f) {
-                        actor->verticalOffset = 0.0f;
+                    actor->eyeHeight = mtx[1][3][1] * (1.0f / 65536.0f) - actor->position0.y - h * 0.5f;
+                    if (actor->eyeHeight < 0.0f) {
+                        actor->eyeHeight = 0.0f;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if ((actor->flags & 0x20000000) && GUEST_GET_WORD(actor->surface)!= 0 && (GUEST_GET(actor->surface, StateFlags *)->flags & 0x40)) {
-#else
-#line 525
-                    if ((actor->flags & 0x20000000) && actor->surface != 0 && (actor->surface->flags & 0x40)) {
-#endif
+                    if ((actor->flags & 0x20000000) && ((uintptr_t)(actor->model))!= 0 && (((StateFlags *)(actor->model))->flags & 0x40)) {
 #line 526
-#if __SIZEOF_POINTER__ > 4
-                        f32 ground = Graphu64_GetTrianglePlaneHeight(GUEST_GET(actor->surface, StateFlags *), actor->pos.x, actor->pos.z);
-#else
-#line 526
-                        f32 ground = Graphu64_GetTrianglePlaneHeight(actor->surface, actor->pos.x, actor->pos.z);
-#endif
+                        f32 ground = Graphu64_GetTrianglePlaneHeight(((StateFlags *)(actor->model)), actor->position0.x, actor->position0.z);
 #line 527
-                        f32 d = actor->pos.y + actor->verticalOffset + h;
+                        f32 d = actor->position0.y + actor->eyeHeight + h;
 
                         d -= ground;
 
                         if (d > 0.0f) {
                             mtx[1][3][1] -= d * 65536.0f;
-                            actor->verticalOffset -= d;
+                            actor->eyeHeight -= d;
                         }
                     }
                     break;
                 }
                 default:
-                    actor->verticalOffset = 0.0f;
+                    actor->eyeHeight = 0.0f;
                     break;
             }
-            if (actor->attachmentEffectsFlag != 0) {
-                s32 bit = 1 << actor->partBitIndex;
+            if (actor->renderFlags != 0) {
+                s32 bit = 1 << actor->team;
 
-                if (actor->part.effectPartMask & bit) {
+                if ((*(Shared_PosePart *)&actor->behavior).effectPartMask & bit) {
                     Shared_PosePartTable *table = GetPackSection(modelPack, 3);
                     s32 n = table->count;
 
@@ -811,31 +620,24 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                     }
                 }
             }
-            if (actor->effectReferenceCount) {
-#if __SIZEOF_POINTER__ > 4
-                Fx_AddActorRibbonSamples(&g_actorParticleScene, GUEST_WORD(s32, actor), &mtx[1]);
-#else
-#line 557
-                Fx_AddActorRibbonSamples(&g_actorParticleScene, GUEST_WORD(int, actor), &mtx[1]);
-#endif
+            if (actor->state13B) {
+                Fx_AddActorRibbonSamples(&g_actorParticleScene, actor, &mtx[1]);
 #line 558
             }
             if (!(actor->flags & 8)) {
-                pos = actor->pos;
-                pos.y += actor->verticalOffset;
+                pos = actor->position0;
+                pos.y += actor->eyeHeight;
                 pos.y += Gobjinst_GetActorHeight(actor) * 0.5f;
-                Scene_SampleWorldLighting(&g_world, &pos, actor->sampledLighting[g_lightingBufferIndex]);
+                Scene_SampleWorldLighting(&g_world, &pos, (void *)&actor->lighting[g_lightingBufferIndex]);
             }
             ret = 1;
             actor->flags |= 0x200;
-#if __SIZEOF_POINTER__ > 4
-            n64c_guest_unpin(mtx_pin);
-#endif
+            ((void)(mtx_pin));
         }
         Cache_UnlockResource(0, mem);
     }
     if (!ret) {
-        actor->handle = 0;
+        actor->animationMatrices = 0;
     }
     return ret;
 }
@@ -846,83 +648,11 @@ typedef struct SceneModelRef {
     u8 pad0[0x1C];
     u32 viewMask; /* 0x1C */
 } SceneModelRef;
-typedef struct SceneObject SceneObject;
-#if __SIZEOF_POINTER__ > 4
-typedef struct DrawContext {
-    s32 visible;
-    s32 hasSecond;
-    N64cGuestPtr camera;
-    N64cGuestPtr first;
-    N64cGuestPtr second;
-    N64cGuestPtr offset;
-    s32 pad;
-} DrawContext;
-#else
-#line 791
-typedef struct DrawContext {
-    s32 visible;
-    s32 hasSecond;
-    struct RacerViewport *camera;
-    void *first;
-    void *second;
-    f32 *offset;
-    s32 pad;
-} DrawContext;
-#endif
-#if __SIZEOF_POINTER__ > 4
-struct SceneObject {
-    u8 pad0;
-    s8 firstKey; /* 1 */
-    s8 secondKey; /* 2 */
-    u8 pad3[0x11];
-    N64cGuestPtr model; /* 0x14 */
-    u8 pad18[0x5C];
-    f32 transform[16]; /* 0x74 */
-    u8 padB4[0xC];
-    N64cGuestPtr cached; /* 0xC0 */
-    s32 resource; /* 0xC4 */
-    u8 padC8[8];
-    s32 resourceFlags; /* 0xD0 */
-    u8 padD4[0x14];
-    Box bounds; /* 0xE8 */
-    u32 flags; /* 0x100 */
-    u8 pad104[0x6C];
-    s32 behaviorFlags; /* 0x170 */
-    u8 pad174[0x108];
-    N64cGuestPtr draw; /* 0x27C */
-    u8 pad280[0xC];
-    N64cGuestPtr update; /* 0x28C */
-};
-#else
-#line 800
-struct SceneObject {
-    u8 pad0;
-    s8 firstKey; /* 1 */
-    s8 secondKey; /* 2 */
-    u8 pad3[0x11];
-    SceneModelRef *model; /* 0x14 */
-    u8 pad18[0x5C];
-    f32 transform[16]; /* 0x74 */
-    u8 padB4[0xC];
-    u32 cached;
-    s32 resource; /* 0xC4 */
-    u8 padC8[8];
-    s32 resourceFlags; /* 0xD0 */
-    u8 padD4[0x14];
-    Box bounds; /* 0xE8 */
-    u32 flags; /* 0x100 */
-    u8 pad104[0x6C];
-    s32 behaviorFlags; /* 0x170 */
-    u8 pad174[0x108];
-    void (*draw)(SceneObject *, void *, DrawContext *); /* 0x27C */
-    u8 pad280[0xC];
-    void (*update)(SceneObject *, void *); /* 0x28C */
-};
-#endif
-extern void *Gobjinst_RequestAnimatedModelVariant(SceneObject *, s32);
+
+extern void *Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern s32 Visdata_TestBoxAgainstFrustum(void *, void *);
 extern void TextLoad_ResetTextureCache(void);
-void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *camera) {
+void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera) {
     void **mem;
     void *model;
     void *first;
@@ -931,17 +661,10 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     s32 second_needed;
     f32 offset[3];
     s32 spare[6];
-    DrawContext context;
-#if __SIZEOF_POINTER__ > 4
-    u32 offset_pin;
-#endif
+    ActorRenderSettings context;
 
-#if __SIZEOF_POINTER__ > 4
-    if (!(object->flags & 0x40000) || GUEST_GET_CB(object->draw, void (*)(SceneObject *, void *, DrawContext *)) == 0) {
-#else
-#line 841
-    if (!(object->flags & 0x40000) || object->draw == 0) {
-#endif
+
+    if (!(object->flags & 0x40000) || ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw)) == 0) {
         return;
     }
     if (!(object->flags & 0x2000)) {
@@ -952,48 +675,23 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     if (mem == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    model = GetPackSection(GUEST_GET(*(N64cGuestPtr *)mem, void *), 0);
-#else
-#line 646
-    model = GetPackSection(*mem, 0);
-#endif
+    model = GetPackSection(((void *)(*(void **)mem)), 0);
 #line 647
     if (g_gameSession.clockPaused != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(object->update, void (*)(SceneObject *, void *))(object, &object->behaviorFlags);
-#else
-#line 648
-        object->update(object, &object->behaviorFlags);
-#endif
-#if __SIZEOF_POINTER__ > 4
+        ((void (*)(LevelActor *, void *))(object->controllerUpdate))(object, &object->behaviorFlags);
         Graphu64_TransformBoundingBox((f32 (*)[4])object->transform, model, (ModelBoundingBox *)&object->bounds);
-#else
-#line 649
-        Graphu64_TransformBoundingBox(object->transform, GUEST_PTR(model, void *), &object->bounds);
-#endif
 #line 650
     }
     visible = 1;
     if (!(object->flags & 0x200000)) {
         second_needed = visible = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(object->model, SceneModelRef *) == 0 || (camera->visibilityFlags & GUEST_GET(object->model, SceneModelRef *)->viewMask)) {
-#else
-#line 654
-        if (object->model == 0 || (camera->visibilityFlags & object->model->viewMask)) {
-#endif
+        if (((SceneModelRef *)(object->model)) == 0 || (camera->floorSurface & ((SceneModelRef *)(object->model))->viewMask)) {
             if (camera->clipBounds[1].x > object->bounds.min.x && camera->clipBounds[0].x < object->bounds.max.x &&
                 camera->clipBounds[1].z > object->bounds.min.z && camera->clipBounds[0].z < object->bounds.max.z &&
                 camera->clipBounds[1].y > object->bounds.min.y && camera->clipBounds[0].y < object->bounds.max.y &&
                 Visdata_TestBoxAgainstFrustum((char *)&((GameplayCamera *)camera)->clipPlanes, &object->bounds) != 0) {
                 visible = 1;
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(object->model, SceneModelRef *) != 0) {
-#else
-#line 660
-                if (object->model != 0) {
-#endif
+                if (((SceneModelRef *)(object->model)) != 0) {
                     goto sync;
                 }
             }
@@ -1008,18 +706,13 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     }
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
-    first = Gobjinst_RequestAnimatedModelVariant(object, object->firstKey);
+    first = Gobjinst_RequestAnimatedModelVariant(object, object->team);
     if (first == 0) {
         Cache_UnlockResource(0, mem);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
     if (!(object->flags & 0x200) &&
-        !Gobjinst_BuildActorPose((Shared_PoseActor *)object, GUEST_GET(*(N64cGuestPtr *)first, void *), n64c_guest_word(model))) {
-#else
-#line 685
-    if ((object->flags & 0x200) == 0 && Gobjinst_BuildActorPose(object, *(void **)first, (s32)model) == 0) {
-#endif
+        !Gobjinst_BuildActorPose((LevelActor *)object, ((void *)(*(void **)first)), model)) {
 #line 686
         Cache_UnlockResource(0, first);
         Cache_UnlockResource(0, mem);
@@ -1027,46 +720,20 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     }
     offset[0] = offset[1] = offset[2] = 0.0f;
     if (second_needed != 0) {
-        second = Gobjinst_RequestAnimatedModelVariant(object, object->secondKey);
+        second = Gobjinst_RequestAnimatedModelVariant(object, (s8)object->pad2);
         second_needed = second != 0;
     } else {
         second = 0;
     }
-    context.hasSecond = second_needed;
-    context.visible = visible;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(context.camera, camera);
-#else
-#line 699
-    context.camera = camera;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(context.first, first);
-#else
-#line 700
-    context.first = first;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(context.second, second);
-#else
-#line 701
-    context.second = second;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    offset_pin = guest_pin(offset);
-    GUEST_SET_WORD(context.offset, offset_pin);
-#else
-#line 702
-    context.offset = offset;
-#endif
+    context.drawShadow = second_needed;
+    context.drawModel = visible;
+    ((context.camera) = (camera));
+    ((context.view) = (first));
+    ((context.second) = (second));
+
+    context.shadowOffset = offset;
     context.pad = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(object->draw, void (*)(SceneObject *, void *, DrawContext *))(object, &object->behaviorFlags, &context);
-    n64c_guest_unpin(offset_pin);
-#else
-#line 706
-    object->draw(object, &object->behaviorFlags, &context);
-#endif
+    ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw))(object, &object->behaviorFlags, &context);
 #line 710
     Cache_UnlockResource(0, first);
     if (second != 0) {
@@ -1074,10 +741,6 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     }
     Cache_UnlockResource(0, mem);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_GOBJINST_GOBJINST_BUILDACTORPOSE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_GOBJINST_GOBJINST_BUILDACTORPOSE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

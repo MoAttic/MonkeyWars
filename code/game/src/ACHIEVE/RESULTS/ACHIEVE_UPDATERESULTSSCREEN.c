@@ -50,13 +50,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resultsModelPreviewScreen;
-#else
-#line 51
-extern GUEST_PTR_FIELD(void *) g_resultsModelPreviewScreen;
-#define g_resultsModelPreviewScreen STORAGE_VIEW(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)
-#endif
+extern void *g_resultsModelPreviewScreen;
 
 extern void Frontend_DrawMenuImage(struct MenuRules *);
 
@@ -86,12 +80,7 @@ extern s32 Widget_ListHasFlag100(void *);
 
 
 void CPlayerPreview_ResetSelectionMessageState(void) {
-#if __SIZEOF_POINTER__ > 4
-    struct SelectionMessageScreen *state = GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *);
-#else
-#line 81
-    struct SelectionMessageScreen *state = g_resultsModelPreviewScreen;
-#endif
+    struct SelectionMessageScreen *state = ((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen));
 
     state->first = -1;
     state->second = -1;
@@ -99,18 +88,8 @@ void CPlayerPreview_ResetSelectionMessageState(void) {
 }
 
 s32 CPlayerPreview_CloseSelectionMessageScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *));
-#else
-#line 89
-    Cache_FreeMemory(g_resultsModelPreviewScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_resultsModelPreviewScreen, 0);
-#else
-#line 90
-    g_resultsModelPreviewScreen = 0;
-#endif
+    Cache_FreeMemory(((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen)));
+    ((g_resultsModelPreviewScreen) = (0));
     return 0;
 }
 
@@ -128,45 +107,15 @@ s32 Achieve_UpdateResultsScreen(void *window, void *unused1, s32 event) {
     if (event != 1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    state = Frontend_GetMenuImageState((Shared_OptionsScreen *)&GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules);
-#else
-#line 108
-    state = Frontend_GetMenuImageState((Shared_OptionsScreen *)&g_resultsModelPreviewScreen->rules);
-#endif
+    state = Frontend_GetMenuImageState((Shared_OptionsScreen *)&((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules);
     if (state == event) {
-#if __SIZEOF_POINTER__ > 4
-        Frontend_DrawMenuImage(&GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules);
-#else
-#line 110
-        Frontend_DrawMenuImage(&g_resultsModelPreviewScreen->rules);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_AdvanceMenuImageTransition(&GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules);
-#else
-#line 111
-        Frontend_AdvanceMenuImageTransition(&g_resultsModelPreviewScreen->rules);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules) != 2) {
-#else
-#line 112
-        if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&g_resultsModelPreviewScreen->rules) != 2) {
-#endif
+        Frontend_DrawMenuImage(&((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules);
+        Frontend_AdvanceMenuImageTransition(&((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules);
+        if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules) != 2) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules.locked != 0) {
-#else
-#line 115
-        if (g_resultsModelPreviewScreen->rules.locked != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules.locked != state) {
-#else
-#line 116
-            if (g_resultsModelPreviewScreen->rules.locked != state) {
-#endif
+        if (((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules.locked != 0) {
+            if (((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules.locked != state) {
                 return 0;
             }
             Frontend_RequestScreenMode(0);
@@ -213,18 +162,8 @@ s32 Achieve_UpdateResultSelectionMessage(void *window) {
     if (g_selectionMessageStage > 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->started == 0) {
-#else
-#line 163
-    if (g_resultsModelPreviewScreen->started == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->started = 1;
-#else
-#line 164
-        g_resultsModelPreviewScreen->started = 1;
-#endif
+    if (((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->started == 0) {
+        ((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->started = 1;
 #if defined(VERSION_DE)
         Menu_SetFocusedElement(Widget_ListHasFlag100(Node_FindWidgetByResourceId(window, 623)) == 0 ? 623 : 622);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
@@ -248,36 +187,16 @@ s32 Achieve_UpdateResultSelectionMessage(void *window) {
     if (marked == 1) {
         pair[0] = 0;
         if (pair[-1] != -1) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->item, void *), 0);
-#else
-#line 188
-            Widget_SetWidgetFlag08(g_resultsModelPreviewScreen->item, 0);
-#endif
+            Widget_SetWidgetFlag08(((void *)(((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->item)), 0);
 #line 189
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->busy = 0;
-#else
-#line 189
-            g_resultsModelPreviewScreen->busy = 0;
-#endif
+            ((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->busy = 0;
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(pair[-1]);
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->item, void *), 1);
-#else
-#line 194
-        Widget_SetWidgetFlag08(g_resultsModelPreviewScreen->item, 1);
-#endif
+        Widget_SetWidgetFlag08(((void *)(((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->item)), 1);
 #line 195
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->busy = marked;
-#else
-#line 195
-        g_resultsModelPreviewScreen->busy = marked;
-#endif
+        ((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->busy = marked;
     }
     return 0;
 }
@@ -294,27 +213,12 @@ extern void Frontend_StartMenuImageTransition(void *);
 
 s32 Achieve_HandleResultsMenuChoice(void) {
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules) != 1) {
-#else
-#line 212
-    if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&g_resultsModelPreviewScreen->rules) != 1) {
-#endif
+    if (Frontend_GetMenuImageState((Shared_OptionsScreen *)&((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules) != 1) {
         g_frontendScreenStatus.status[7] = 0;
         switch (Menu_GetFocusedElementId()) {
         case MSG_HIDE:
-#if __SIZEOF_POINTER__ > 4
-            Frontend_StartMenuImageTransition(GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *));
-#else
-#line 216
-            Frontend_StartMenuImageTransition(g_resultsModelPreviewScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_resultsModelPreviewScreen, struct SelectionMessageScreen *)->rules.locked = 0;
-#else
-#line 217
-            g_resultsModelPreviewScreen->rules.locked = 0;
-#endif
+            Frontend_StartMenuImageTransition(((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen)));
+            ((struct SelectionMessageScreen *)(g_resultsModelPreviewScreen))->rules.locked = 0;
             break;
         case MSG_BACK:
             PAKInterface_SetScreenPhase(5);

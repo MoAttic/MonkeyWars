@@ -20,27 +20,12 @@ extern void Menu_SelectPreviewModel(void *, s32, s32);
 extern void Menu_AllocateMenu(void *, MenuCMenuProfileUpdatePlayerAnimationChoice *, char *);
 
 s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuCMenuProfileUpdatePlayerAnimationChoice *menu, void *menuContext) {
-#if __SIZEOF_POINTER__ > 4
-    SharedPlayer *player = GUEST_GET(menu->player, SharedPlayer *);
-#else
-#line 23
-    SharedPlayer *player = menu->player;
-#endif
+    SharedPlayer *player = ((SharedPlayer *)(menu->player));
 #line 24
-#if __SIZEOF_POINTER__ > 4
-    PlayerCharacterKindView *settings = GUEST_GET(player->views5D8.view5D8_7.settings, PlayerCharacterKindView *);
-#else
-#line 24
-    PlayerCharacterKindView *settings = player->views5D8.view5D8_7.settings;
-#endif
+    PlayerCharacterKindView *settings = ((PlayerCharacterKindView *)(player->views5D8.view5D8_7.settings));
 #line 25
 
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsAButtonPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0) {
-#else
-#line 26
-    if (Control_IsAButtonPressed(GUEST_PTR(menu->input, void *)) != 0) {
-#endif
+    if (Control_IsAButtonPressed(((struct ControllerProfile *)(menu->input))) != 0) {
 #line 27
         Player_StartPlayerAnimation(player, settings->characterKind);
         SoundElement_PlayFlatSound(g_profilePlayerAnimationChoices[player->views5DC.view5E0_10.slot].mode);

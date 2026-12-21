@@ -28,7 +28,7 @@ extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 extern s32 Scene_GetModelIdAtIndex(void *, s32);
 
 
-extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, s32, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 
 extern void Gobjinst_DispatchActorTypeUpdate(SceneEffect *);
 
@@ -38,22 +38,12 @@ static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
     if (g_world.visibilityEnabled == 0 && (unsigned int)scene->UsedList.count >= 3) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    effect = GUEST_GET(scene->FreeList.head, SceneEffect *);
-#else
-#line 41
-    effect = scene->FreeList.head;
-#endif
+    effect = ((SceneEffect *)(scene->FreeList.head));
 #line 42
     if (effect != 0) {
         List_RemoveIntrusive(&scene->FreeList, effect);
         List_PrependIntrusive(&scene->UsedList, effect);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(effect->ref, ref);
-#else
-#line 45
-        effect->ref = ref;
-#endif
+        ((effect->ref) = (ref));
 #line 46
         if (ref != 0) {
             *ref += 1;
@@ -85,7 +75,7 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, GUEST_PTR(count, void *), -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, ((void *)(count)), -1, owner, scale, position, 0x80000, color, direction);
     Gobjinst_DispatchActorTypeUpdate(effect);
     return effect;
 }
@@ -98,12 +88,7 @@ SceneEffect *Animpool_SpawnDescribedSceneEffect(struct CAnimPool *scene, EffectD
 s32 Animpool_ReleaseSceneEffect(struct SceneEffect *node) {
     s32 *counter;
 
-#if __SIZEOF_POINTER__ > 4
-    counter = GUEST_GET(node->ref, s32 *);
-#else
-#line 89
-    counter = node->ref;
-#endif
+    counter = ((s32 *)(node->ref));
 #line 90
     node->angle = 0;
     if (counter != 0) {

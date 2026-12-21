@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef ANIM_ANIMATION_FRAME_H
 #define ANIM_ANIMATION_FRAME_H
@@ -16,19 +16,11 @@ struct Shared_AnimFrame {
 typedef struct Shared_AnimInfo {
     s32 count;
     s32 variationCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr frame;
-#else
-#line 17
-    struct Shared_AnimFrame *frame;
-#endif
+    void *frame;
 #line 18
 } Shared_AnimInfo;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+void Textload_ReadTextureAnimationInfo(void *resource, Shared_AnimInfo *info);
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_ANIM_ANIMATION_FRAME_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_ANIM_ANIMATION_FRAME_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

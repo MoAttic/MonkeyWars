@@ -18,13 +18,13 @@ static u32 pulse_to_alpha(float pulse) {
 }
 
 void PAKInterface_PulseIdlePanelLabels(s32 index) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const float phase = (float)menu->selected[index] * g_pakPanelPulsePhaseScale[0];
-    const float pulse = Math_Cosf((float)index + phase) * g_pakPanelPulsePhaseScale[1] + g_pakPanelPulseUnsignedThreshold[0];
+    const float pulse = R_Cosf((float)index + phase) * g_pakPanelPulsePhaseScale[1] + g_pakPanelPulseUnsignedThreshold[0];
     const u32 alpha = pulse_to_alpha(pulse);
     const struct EntryPAKInterfacePulseIdlePanelLabels *entry =
         (const struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)menu + index * sizeof(PakProfilePanelState));
-    void *window = GUEST_GET(entry->window, void *);
+    void *window = ((void *)(entry->window));
     Node_FindWidgetByResourceId(window, PULSE_LABEL_WIDGET_FIRST)->value = alpha;
     Node_FindWidgetByResourceId(window, PULSE_LABEL_WIDGET_SECOND)->value = alpha;
 }

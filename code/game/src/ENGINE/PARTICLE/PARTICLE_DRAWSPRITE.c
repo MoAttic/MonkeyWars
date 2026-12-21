@@ -17,12 +17,7 @@ struct Shared_AnimInfo;
  * frame for a shared camera, per view otherwise), selects the texture and render mode, works out its alpha from life,
  * fade-in, fade-out and distance from the view, and emits the colour and draw commands. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 22
-extern void *g_displayListCursor;
-#endif
+extern void * g_displayListCursor;
 extern float g_frameElapsedTime;
 extern s32 g_lightingBufferIndex;
 extern struct CollisionInfo g_defaultProbeMotionSettings;
@@ -30,7 +25,7 @@ extern struct CollisionInfo g_defaultProbeMotionSettings;
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-extern GUEST_PTR_FIELD(void *) g_gameplayCameraList;
+extern void * g_gameplayCameraList;
 #define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 
 extern struct Shared_Game g_gameSettings;
@@ -40,11 +35,10 @@ extern unsigned char g_particleSpriteVertices[];
 #define g_particleSpriteVertices STORAGE_VIEW(g_particleSpriteVertices, char)
 
 void *Textload_RequestTextureVariation(s32 *, s32);
-void Textload_ReadTextureAnimationInfo(void *, struct Shared_AnimInfo *);
 extern int g_geometryAntialiasingEnabled;
 Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
 s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
-int Map_ReserveEntries(void *, s32);
+void *Map_ReserveEntries(s32);
 void Cache_UnlockResource(void *, void *);
 s32 Graphu64_NextRandom(void);
 
@@ -71,12 +65,7 @@ static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayC
 static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
     s32 mode = 0;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->flags & 0x2000000) {
-#else
-#line 72
-    if (particle->desc->flags & 0x2000000) {
-#endif
+    if (((struct Shared_ParticleDesc *)(particle->desc))->flags & 0x2000000) {
 #line 73
         if (particle->flags & 2) {
             mode = 2;
@@ -128,12 +117,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (model == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    desc = GUEST_GET(particle->desc, struct Shared_ParticleDesc *);
-#else
-#line 126
-    desc = particle->desc;
-#endif
+    desc = ((struct Shared_ParticleDesc *)(particle->desc));
 #line 127
     if ((desc->flags & 0x80000) && desc->playback == 1) {
         if (particle->inst.type != 96) {
@@ -159,19 +143,9 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     ratio = particle->time / particle->life > 1.0f ? 1.0f : particle->time / particle->life;
     primFrom = particle->prim;
     envFrom = particle->env;
-#if __SIZEOF_POINTER__ > 4
-    primTo = GUEST_GET(desc->colors, struct Shared_ParticleColors *)->prim;
-#else
-#line 151
-    primTo = desc->colors->prim;
-#endif
+    primTo = ((struct Shared_ParticleColors *)(desc->colors))->prim;
 #line 152
-#if __SIZEOF_POINTER__ > 4
-    envTo = GUEST_GET(desc->colors, struct Shared_ParticleColors *)->env;
-#else
-#line 152
-    envTo = desc->colors->env;
-#endif
+    envTo = ((struct Shared_ParticleColors *)(desc->colors))->env;
 #line 153
     env[0] = (u32)((((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])) < 0.0f ? 0.0f : (((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])));
     env[1] = (u32)((((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])) < 0.0f ? 0.0f : (((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])));
@@ -236,12 +210,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 
     if (!(particle->flags & 0x100000)) {
         if (g_playerWeaponClassMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-            GameplayCamera *camera = GUEST_GET(g_gameplayCameraList.camera, GameplayCamera *);
-#else
-#line 216
-            GameplayCamera *camera = g_gameplayCameraList.camera;
-#endif
+            GameplayCamera *camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
 #line 217
             CVector3 local;
             f32 depth;
@@ -265,7 +234,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (g_playerWeaponClassMode == 1) {
         R_CaptureViewModelview(&particle->mtx[g_lightingBufferIndex]);
     } else {
-        mtx = GUEST_PTR(Map_ReserveEntries(&g_actorMatrixPool, 1), void *);
+        mtx = ((void *)(Map_ReserveEntries(1)));
         if (mtx == 0) {
             Cache_UnlockResource(0, model);
             return;
@@ -276,27 +245,12 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     }
 
     textured = particle->flags & 0x800000;
-#if __SIZEOF_POINTER__ > 4
-    shiftS = 1 << (((desc->flags & 0x100) ? 7 : 6) + GUEST_GET(info.frame, struct Shared_AnimFrame *)->shiftS);
-#else
-#line 249
-    shiftS = 1 << (((desc->flags & 0x100) ? 7 : 6) + info.frame->shiftS);
-#endif
+    shiftS = 1 << (((desc->flags & 0x100) ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftS);
 #line 250
-#if __SIZEOF_POINTER__ > 4
-    shiftT = 1 << (((desc->flags & 0x200) ? 7 : 6) + GUEST_GET(info.frame, struct Shared_AnimFrame *)->shiftT);
-#else
-#line 250
-    shiftT = 1 << (((desc->flags & 0x200) ? 7 : 6) + info.frame->shiftT);
-#endif
+    shiftT = 1 << (((desc->flags & 0x200) ? 7 : 6) + ((struct Shared_AnimFrame *)(info.frame))->shiftT);
 #line 251
     Textload_BindEffectFrame(model, frame, shiftS, shiftT, 1);
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->kind) {
-#else
-#line 256
-    switch (info.frame->kind) {
-#endif
+    switch (((struct Shared_AnimFrame *)(info.frame))->kind) {
 #line 257
         case 0:
         case 1:
@@ -308,7 +262,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         default:
             abort();
     }
-    if (textured || ((desc->flags & 0x400) && GUEST_GET(desc->fade, struct Shared_ParticleFade *)->modeSelector != 4)) {
+    if (textured || ((desc->flags & 0x400) && ((struct Shared_ParticleFade *)(desc->fade))->modeSelector != 4)) {
         R_CaptureMaterialRender(0x00504E50, 0);
     } else if (desc->flags & 0x4000) {
         R_CaptureMaterialRender((g_gameSettings & 0x200) ? 0x00553078 : 0x00504B50, 0);
@@ -321,22 +275,12 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if ((desc->flags & 1) && particle->life > 0) {
         alpha = (particle->life - time) * 255.0f / particle->life;
     }
-#if __SIZEOF_POINTER__ > 4
-    duration = GUEST_GET(desc->fade, struct Shared_ParticleFade *)->fadeIn;
-#else
-#line 282
-    duration = desc->fade->fadeIn;
-#endif
+    duration = ((struct Shared_ParticleFade *)(desc->fade))->fadeIn;
 #line 283
     if (duration != -1 && time < duration) {
         alpha = alpha * (time + 1.0f) / (duration + 1.0f);
     }
-#if __SIZEOF_POINTER__ > 4
-    duration = GUEST_GET(desc->fade, struct Shared_ParticleFade *)->fadeOut;
-#else
-#line 286
-    duration = desc->fade->fadeOut;
-#endif
+    duration = ((struct Shared_ParticleFade *)(desc->fade))->fadeOut;
 #line 287
     if (duration != -1) {
         f32 left = particle->life - time;
@@ -348,12 +292,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         f32 range = view->farPlane;
         f32 half;
         f32 delta;
-#if __SIZEOF_POINTER__ > 4
-        switch (GUEST_GET(desc->fade, struct Shared_ParticleFade *)->rangeMode) {
-#else
-#line 297
-        switch (desc->fade->rangeMode) {
-#endif
+        switch (((struct Shared_ParticleFade *)(desc->fade))->rangeMode) {
 #line 298
             case 2:
                 alpha = alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range));
@@ -369,12 +308,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         }
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(info.frame, struct Shared_AnimFrame *)->kind == 3) {
-#else
-#line 312
-    if (info.frame->kind == 3) {
-#endif
+    if (((struct Shared_AnimFrame *)(info.frame))->kind == 3) {
 #line 313
         switch (mode) {
             case 0:
@@ -403,6 +337,6 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             R_CaptureMaterialPrim(prim[1], prim[0], prim[2], (u32)particle->alpha);
             break;
     }
-    SubmitParticleQuad(GUEST_GET(g_displayListCursor, const void *), &g_particleSpriteVertices);
+    SubmitParticleQuad(((const void *)(g_displayListCursor)), &g_particleSpriteVertices);
     Cache_UnlockResource(0, model);
 }

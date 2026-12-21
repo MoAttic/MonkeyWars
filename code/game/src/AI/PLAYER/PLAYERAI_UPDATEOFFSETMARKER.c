@@ -32,12 +32,7 @@ extern f32 Gobjinst_GetActorHeight(void *);
    Playerai_EmptyImpactSoundHook that follows. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 35
-extern LinkedWorldFlagsView *g_weaponInfoByType[];
-#endif
+extern void *g_weaponInfoByType[];
 
 u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
     u8 *ptr;
@@ -56,23 +51,15 @@ void Playerai_UpdateOffsetMarker(Player *actor, Marker **slot, s32 kind, f32 dis
     CVector3 offset;
     CVector3 pos;
 
-#if __SIZEOF_POINTER__ > 4
-    marker = GUEST_GET(*(N64cGuestPtr *)slot, Marker *);
-#else
-    marker = *slot;
-#endif
+    marker = ((Marker *)(*(void **)slot));
     if (marker == 0) {
-        marker = Gdynlight_AllocateLightNode(&g_dynamicLightPool, GUEST_PTR(kind, void *));
+        marker = Gdynlight_AllocateLightNode(&g_dynamicLightPool, ((void *)(kind)));
 #line 57
         if (marker == 0) {
             return;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(*(N64cGuestPtr *)slot, marker);
-#else
-    *slot = marker;
-#endif
+    ((*(void **)slot) = (marker));
     offset.x = 0.0f;
     offset.y = 0.0f;
     offset.z = distance;
@@ -90,12 +77,7 @@ void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot) {
 
     lightHandle = *markerSlot;
     if (lightHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(lightHandle, struct RangeNode *));
-#else
-#line 79
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(lightHandle, void *));
-#endif
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(lightHandle)));
 #line 80
         *markerSlot = 0;
     }
@@ -104,22 +86,12 @@ void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot) {
 int Playerai_HasWeaponModeFlag(short id, int mode) {
     switch (mode) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        if (!(GUEST_GET(g_weaponInfoByType[id], LinkedWorldFlagsView *)->flags & 1)) {
-#else
-#line 87
-        if (!(g_weaponInfoByType[id]->flags & 1)) {
-#endif
+        if (!(((LinkedWorldFlagsView *)(g_weaponInfoByType[id]))->flags & 1)) {
             break;
         }
         return 1;
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_weaponInfoByType[id], LinkedWorldFlagsView *)->flags & 2) {
-#else
-#line 92
-        if (g_weaponInfoByType[id]->flags & 2) {
-#endif
+        if (((LinkedWorldFlagsView *)(g_weaponInfoByType[id]))->flags & 2) {
             return 1;
         }
         break;

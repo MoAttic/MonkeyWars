@@ -6,13 +6,9 @@
 
 extern s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed);
 /* A resource request's dispatch callback: unpacks the loaded request, its second argument. */
-void CResource_UnpackRequest(s32 argument, s32 request)
+void CResource_UnpackRequest(uintptr_t argument, void **request)
 {
-#if __SIZEOF_POINTER__ > 4
-  Ppdecom_UnpackResource(GUEST_PTR(request, void **), 0);
-#else
-#line 11
-  Ppdecom_UnpackResource(GUEST_PTR(request, void *), 0);
-#endif
+  (void)argument;
+  Ppdecom_UnpackResource(request, 0);
 #line 12
 }

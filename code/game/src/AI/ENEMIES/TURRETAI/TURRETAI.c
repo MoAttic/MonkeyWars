@@ -50,20 +50,20 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
         q.w = k_turretIdentityQuaternionW;
     } else if (dir->y < k_turretVerticalAimLowerLimit) {
         angle = k_turretInvertedAimAngle;
-        q.x = g_turretAimSine = Gu_Sinf(angle);
+        q.x = g_turretAimSine = R_Sinf(angle);
         q.y = 0.0f;
         q.z = 0.0f;
-        q.w = Math_Cosf(angle);
+        q.w = R_Cosf(angle);
     } else {
         turn = Graphu64_ArcCos(dir->x * up.x + dir->y * up.y + dir->z * up.z);
         Graphu64_CrossVectors(&axis, &up, dir);
         Graphu64_NormalizeVec3(&axis);
         angle = turn * k_turretTurnAngleScale;
-        g_turretAimSine = Gu_Sinf(angle);
+        g_turretAimSine = R_Sinf(angle);
         q.x = axis.x * g_turretAimSine;
         q.y = axis.y * g_turretAimSine;
         q.z = axis.z * g_turretAimSine;
-        q.w = Math_Cosf(angle);
+        q.w = R_Cosf(angle);
     }
     return q;
 }
@@ -78,30 +78,25 @@ void Turret_CalcOrientMtx(struct Owner *owner, TurretRiderTargetView *rider) {
     f32 angle;
     f32 sine;
 
-#if __SIZEOF_POINTER__ > 4
-    segment = &GUEST_GET(owner->navigationTrack, struct NavigationTrack *)->segment;
-#else
-#line 81
-    segment = &owner->navigationTrack->segment;
-#endif
+    segment = &((struct NavigationTrack *)(owner->navigationTrack))->segment;
 #line 82
     alignment_from_rider(alignment, rider);
     if (segment->m_RotNode == -1) {
         angle = owner->heading;
         angleScale = k_turretQuaternionAngleScale;
-        sine = Gu_Sinf(angle * angleScale);
+        sine = R_Sinf(angle * angleScale);
         rotation.x = 0.0f;
         rotation.y = sine;
         g_turretAimSine = sine;
         rotation.z = 0.0f;
-        rotation.w = Math_Cosf(owner->heading * angleScale);
+        rotation.w = R_Cosf(owner->heading * angleScale);
     } else {
-        g_turretAimSine = Gu_Sinf(rider->heading * k_turretHeadingSineScale);
+        g_turretAimSine = R_Sinf(rider->heading * k_turretHeadingSineScale);
     }
     rotation.x = 0.0f;
     rotation.z = 0.0f;
     rotation.y = g_turretAimSine;
-    rotation.w = Math_Cosf(rider->heading * k_turretHeadingCosineScale);
+    rotation.w = R_Cosf(rider->heading * k_turretHeadingCosineScale);
     MultiplyQuaternions(&combined, &rotation, &owner->orientation);
     MatrixFromQuaternion(&combined, model);
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);

@@ -33,33 +33,18 @@ s32 Achieve_DispatchResultsActorEvent(ActorDefinitionHeader *actor, s32 event, s
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_resultsActorEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 36
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 37
         do {
             if (row->event == event) {
                 actor_kind = actor->character;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(actor, event, itemId, value, context);
-#else
-#line 41
-                    return row->handler(actor, event, itemId, value, context);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(actor, event, itemId, value, context);
 #line 42
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 45
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 46
     }
     return 0;

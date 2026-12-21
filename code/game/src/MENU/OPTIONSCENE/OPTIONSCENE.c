@@ -29,21 +29,11 @@ void Menu_ReleaseOptionsScene(void) {
 
 void Menu_SetOptionsSceneSelection(int key) {
  GlobalsMenuSetOptionsSceneSelection *g = &g_gameplayCameraList;
-#if __SIZEOF_POINTER__ > 4
- GameplayCamera *o = GUEST_GET(g->camera, GameplayCamera *);
-#else
-#line 30
- GameplayCamera *o = g->camera;
-#endif
+ GameplayCamera *o = ((GameplayCamera *)(g->camera));
 #line 31
  float width = 45.0f;
  float height = g_cameraAspectRatios[1];
-#if __SIZEOF_POINTER__ > 4
- StateMenuSetOptionsSceneSelection *state = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 33
- StateMenuSetOptionsSceneSelection *state = g_cinemaSequenceState;
-#endif
+ StateMenuSetOptionsSceneSelection *state = ((Shared_MenuContext *)(g_cinemaSequenceState));
  int selection;
  o->fovY = width; o->aspect = height;
  o->viewWidth = state->a; o->viewHeight = state->b; o->viewLeft = state->c; o->viewTop = state->d;

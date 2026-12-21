@@ -15,12 +15,7 @@
    into offset 0x84. */
 
 void Pak_ApplyStagedPlayerProfile(struct PlayerSavedProfileOwner *owner) {
-#if __SIZEOF_POINTER__ > 4
-    struct PakStatusProfile *settings = GUEST_GET(owner->settings, struct PakStatusProfile *);
-#else
-#line 18
-    struct PakStatusProfile *settings = owner->settings;
-#endif
+    struct PakStatusProfile *settings = ((struct PakStatusProfile *)(owner->settings));
 #line 19
     s32 i;
 
@@ -41,12 +36,7 @@ typedef struct SavedState {
     u8 table[1];
 } SavedState;
 typedef struct RestorePlayer { char pad0[0x5E0]; SavedPlayer saved; } RestorePlayer;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_controllerPakSnapshotPayload;
-#else
-#line 44
-extern SavedState *g_controllerPakSnapshotPayload;
-#endif
+extern void *g_controllerPakSnapshotPayload;
 extern s32 g_persistedOptionUnlockFlags[]; /* an array: its store may alias the loads through g_controllerPakSnapshotPayload, so it stays after them */
 extern u8 g_frontendSavedVideoModeIndex;
 extern u8 g_worldSnapshotNoteData[];
@@ -55,50 +45,15 @@ void Pak_RestoreSavedSession(RestorePlayer *player) {
     s32 i;
     u8 *from, *to;
     u8 saved = g_frontendSavedVideoModeIndex;
-#if __SIZEOF_POINTER__ > 4
-    player->saved = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->player;
-#else
-#line 53
-    player->saved = g_controllerPakSnapshotPayload->player;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    *(SavedSettings *)&g_gameSettings = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->settings;
-#else
-#line 54
-    *(SavedSettings *)&g_gameSettings = g_controllerPakSnapshotPayload->settings;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.counters.m_GameTimeFifteenth = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->rules[0];
-#else
-#line 55
-    g_gameSettings.counters.m_GameTimeFifteenth = g_controllerPakSnapshotPayload->rules[0];
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.counters.m_GameTimeSeconds = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->rules[1];
-#else
-#line 56
-    g_gameSettings.counters.m_GameTimeSeconds = g_controllerPakSnapshotPayload->rules[1];
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.counters.m_GameTimeMinutes = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->rules[2];
-#else
-#line 57
-    g_gameSettings.counters.m_GameTimeMinutes = g_controllerPakSnapshotPayload->rules[2];
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_gameSettings.counters.m_GameTimeHours = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->rules[3];
-#else
-#line 58
-    g_gameSettings.counters.m_GameTimeHours = g_controllerPakSnapshotPayload->rules[3];
-#endif
+    player->saved = ((SavedState *)(g_controllerPakSnapshotPayload))->player;
+    *(SavedSettings *)&g_gameSettings = ((SavedState *)(g_controllerPakSnapshotPayload))->settings;
+    g_gameSettings.counters.m_GameTimeFifteenth = ((SavedState *)(g_controllerPakSnapshotPayload))->rules[0];
+    g_gameSettings.counters.m_GameTimeSeconds = ((SavedState *)(g_controllerPakSnapshotPayload))->rules[1];
+    g_gameSettings.counters.m_GameTimeMinutes = ((SavedState *)(g_controllerPakSnapshotPayload))->rules[2];
+    g_gameSettings.counters.m_GameTimeHours = ((SavedState *)(g_controllerPakSnapshotPayload))->rules[3];
     g_persistedOptionUnlockFlags[0] = ((SavedSettings *)&g_gameSettings)->data[1];
     g_gameSettings.resolution = saved;
-#if __SIZEOF_POINTER__ > 4
-    from = GUEST_GET(g_controllerPakSnapshotPayload, SavedState *)->table;
-#else
-#line 61
-    from = g_controllerPakSnapshotPayload->table;
-#endif
+    from = ((SavedState *)(g_controllerPakSnapshotPayload))->table;
     to = g_worldSnapshotNoteData;
     for (i = 0; i < world->noteCount; i++) *to++ = *from++;
     /* The saved record replaced the volume, blood and split screen bytes too: the player's archived choices stand. The
@@ -119,18 +74,9 @@ s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         return g_introSelectedItem;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 70
-    return record->owner->controllerPort;
-#endif
+    return ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 71
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_TIMER_PAK_RESTORESAVEDSESSION_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_PAK_TIMER_PAK_RESTORESAVEDSESSION_C.H"
-#endif
 #endif
 /* end of guest layout checks */

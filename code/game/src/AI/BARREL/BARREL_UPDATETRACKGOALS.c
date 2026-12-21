@@ -24,23 +24,13 @@ void Barrel_UpdateTrackGoals(BarrelTrackActorView *actor, void *trackerState, Ba
         lockTimeLeft = targetTimer - g_frameElapsedTime;
         tracker->targetTimer = lockTimeLeft;
         if (lockTimeLeft <= 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(tracker->lockedTarget, 0);
-#else
-#line 27
-            tracker->lockedTarget = 0;
-#endif
+            ((tracker->lockedTarget) = (void *)(0));
 #line 28
             tracker->targetTimer = 0.0f;
         }
     }
     if (updateTrackedTarget != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Cbarrel_ResolveTrackGoal(actor, tracker, ((s32)GUEST_GET_WORD(tracker->target)), &targetInfos[1]);
-#else
-#line 32
-        Cbarrel_ResolveTrackGoal(actor, tracker, (s32)tracker->target, &targetInfos[1]);
-#endif
+        Cbarrel_ResolveTrackGoal(actor, tracker, ((s32)((uintptr_t)(tracker->target))), &targetInfos[1]);
 #line 33
     } else {
         BarrelTargetInfo *out = &targetInfos[1];
@@ -61,12 +51,7 @@ void Barrel_UpdateTrackGoals(BarrelTrackActorView *actor, void *trackerState, Ba
         out->reservedWordD = 0;
     }
     if (updateAnchorTarget != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Barrel_FillAnchorTargetInfo(actor, tracker, ((s32)GUEST_GET_WORD(tracker->anchor)), targetInfos);
-#else
-#line 52
-        Barrel_FillAnchorTargetInfo(actor, tracker, (s32)tracker->anchor, targetInfos);
-#endif
+        Barrel_FillAnchorTargetInfo(actor, tracker, ((s32)((uintptr_t)(tracker->anchor))), targetInfos);
 #line 53
         return;
     }

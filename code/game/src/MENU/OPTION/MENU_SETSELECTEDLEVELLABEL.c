@@ -29,7 +29,7 @@ extern s32 g_selectedLevel9Label;
 
 extern s32 g_selectedLevel10Label;
 
-extern GUEST_FIELD(unsigned char *) g_unlockedLevelResultLabel;
+extern unsigned char * g_unlockedLevelResultLabel;
 
 /* Toggles the bits optionMask names in the settings flag word g_gameSettings and returns 0. */
 s32 Menu_ToggleGameOptionBits(s32 unused0, s32 optionMask) {
@@ -42,111 +42,51 @@ s32 Menu_ToggleGameOptionBits(s32 unused0, s32 optionMask) {
 s32 Menu_SetSelectedLevelLabel(SelectedLevelLabelItem *label) {
     switch (g_encodedSelectedLevelIndex) {
     default:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_unlockedLevelResultLabel);
-#else
-#line 43
-        label->value = &g_unlockedLevelResultLabel;
-#endif
+        ((label->value) = (&g_unlockedLevelResultLabel));
 #line 44
         break;
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel0Label);
-#else
-#line 46
-        label->value = &g_selectedLevel0Label;
-#endif
+        ((label->value) = (&g_selectedLevel0Label));
 #line 47
         break;
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel1Label);
-#else
-#line 49
-        label->value = &g_selectedLevel1Label;
-#endif
+        ((label->value) = (&g_selectedLevel1Label));
 #line 50
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel2Label);
-#else
-#line 52
-        label->value = &g_selectedLevel2Label;
-#endif
+        ((label->value) = (&g_selectedLevel2Label));
 #line 53
         break;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel3Label);
-#else
-#line 55
-        label->value = &g_selectedLevel3Label;
-#endif
+        ((label->value) = (&g_selectedLevel3Label));
 #line 56
         break;
     case 4:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel4Label);
-#else
-#line 58
-        label->value = &g_selectedLevel4Label;
-#endif
+        ((label->value) = (&g_selectedLevel4Label));
 #line 59
         break;
     case 5:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel5Label);
-#else
-#line 61
-        label->value = &g_selectedLevel5Label;
-#endif
+        ((label->value) = (&g_selectedLevel5Label));
 #line 62
         break;
     case 6:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel6Label);
-#else
-#line 64
-        label->value = &g_selectedLevel6Label;
-#endif
+        ((label->value) = (&g_selectedLevel6Label));
 #line 65
         break;
     case 7:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel7Label);
-#else
-#line 67
-        label->value = &g_selectedLevel7Label;
-#endif
+        ((label->value) = (&g_selectedLevel7Label));
 #line 68
         break;
     case 8:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel8Label);
-#else
-#line 70
-        label->value = &g_selectedLevel8Label;
-#endif
+        ((label->value) = (&g_selectedLevel8Label));
 #line 71
         break;
     case 9:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel9Label);
-#else
-#line 73
-        label->value = &g_selectedLevel9Label;
-#endif
+        ((label->value) = (&g_selectedLevel9Label));
 #line 74
         break;
     case 10:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(label->value, &g_selectedLevel10Label);
-#else
-#line 76
-        label->value = &g_selectedLevel10Label;
-#endif
+        ((label->value) = (&g_selectedLevel10Label));
 #line 77
         break;
     }

@@ -41,12 +41,7 @@ inline static void write_bits(u32 value, u32 bitAddress, u32 bitWidth)
     highWordValue = maskedValue >> highWordShift;
   }
   wordAddress = (bitAddress & 0xF0000000) | (((u32) (bitAddress & 0x0FFFFFE0)) >> 3);
-#if __SIZEOF_POINTER__ > 4
-  words = GUEST_PTR(wordAddress, PackedBitWords *);
-#else
-#line 44
-  words = (PackedBitWords *) wordAddress;
-#endif
+  words = ((PackedBitWords *)(wordAddress));
 #line 45
   words->low = (words->low & (~lowWordMask)) | lowWordValue;
   words->high = (words->high & (~fieldMask)) | highWordValue;
@@ -64,14 +59,8 @@ static inline f32 decode(s32 bitAddress, Polytrak2QuantizationRange range) {
     u32 width;
 
     width = range.value;
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3)), u32 *);
-#else
-#line 61
-    word = (u32 *) ((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((u32 *)(((bitAddress & 0xF0000000) |
+                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3))));
 #line 63
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -103,14 +92,8 @@ f32 Polytrak2_ReadQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationR
     f64 converted;
     f32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3)), u32 *);
-#else
-#line 93
-    word = (u32 *) ((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((u32 *)(((bitAddress & 0xF0000000) |
+                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3))));
 #line 95
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -182,14 +165,8 @@ f32 Polytrak2_ReadQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRan
     bitAddress = *streamPtr;
     local.range = range;
     width = local.range.value;
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3)), u32 *);
-#else
-#line 165
-    word = (u32 *) ((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((u32 *)(((bitAddress & 0xF0000000) |
+                    ((bitAddress & 0x0FFFFFE0) >> 3))));
 #line 167
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -244,14 +221,8 @@ int Polytrak2_GetUnsignedArrayElement(BitFieldSource *packedArray, int elementIn
 
     width = packedArray->width;
     bitAddress = packedArray->base + (width * elementIndex);
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3)), int *);
-#else
-#line 220
-    word = (int *) ((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((int *)(((bitAddress & 0xF0000000) |
+                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
 #line 222
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -285,14 +256,8 @@ int Polytrak2_GetPackedHighBitsSetElement(BitFieldSource *packedArray, int eleme
 
     width = packedArray->width;
     bitAddress = packedArray->base + (width * elementIndex);
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3)), int *);
-#else
-#line 254
-    word = (int *) ((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((int *)(((bitAddress & 0xF0000000) |
+                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
 #line 256
     shift = bitAddress & 0x1F;
     value = word[0];

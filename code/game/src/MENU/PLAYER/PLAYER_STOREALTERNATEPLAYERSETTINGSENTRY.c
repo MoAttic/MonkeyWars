@@ -5,14 +5,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SCREEN.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSettingsScreen;
-#else
-#line 7
-#undef g_playerSettingsScreen
-extern GUEST_PTR_FIELD(void *) g_playerSettingsScreen;
-#define g_playerSettingsScreen STORAGE_VIEW(g_playerSettingsScreen, struct MenuStepState *)
-#endif
+extern void *g_playerSettingsScreen;
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "COMMON/INTEGERSTATE530.H"
@@ -24,13 +17,7 @@ extern GUEST_PTR_FIELD(void *) g_playerSettingsScreen;
 /* Stores entryIndex into its own g_playerSettingsSlotByteBase entry and pushes the five settings of slot entryIndex of the g_profileSlotSettingsByte7B table into the objects g_alternatePlayerSettingsScreen holds through SmpButton_SelectListEntry_PlayerInitplayersettingsscreen and SmpSlider_SetSliderItem. Adapted from Player_SelectPlayerSettingsEntry_PlayerStorealternateplayersettingsentry with g_playerSettingsScreen changed to g_alternatePlayerSettingsScreen and the object fields moved down by eight bytes. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_alternatePlayerSettingsScreen;
-#else
-#line 18
-extern GUEST_PTR_FIELD(void *) g_alternatePlayerSettingsScreen;
-#define g_alternatePlayerSettingsScreen STORAGE_VIEW(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)
-#endif
+extern void *g_alternatePlayerSettingsScreen;
 
 
 
@@ -75,40 +62,15 @@ void Player_SelectAlternatePlayerSettingsEntry(s32 entryIndex) {
 
     Port_ShowProfileScheme(&g_profileSlotSettingsByte7B[entryIndex * 400], &g_profileSlotSettingsByte7D[entryIndex * 400], entryIndex);
     *slot = entryIndex;
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->a, void *), g_profileSlotSettingsByte7B[entryIndex * 400]);
-#else
-#line 62
-    SmpButton_SelectListEntry(g_alternatePlayerSettingsScreen->a, g_profileSlotSettingsByte7B[entryIndex * 400]);
-#endif
+    SmpButton_SelectListEntry(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->a)), g_profileSlotSettingsByte7B[entryIndex * 400]);
 #line 63
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->b, void *), g_profileSlotSettingsByte7D[entryIndex * 400]);
-#else
-#line 63
-    SmpButton_SelectListEntry(g_alternatePlayerSettingsScreen->b, g_profileSlotSettingsByte7D[entryIndex * 400]);
-#endif
+    SmpButton_SelectListEntry(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->b)), g_profileSlotSettingsByte7D[entryIndex * 400]);
 #line 64
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetSliderItem(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->c, void *), g_profileSlotSettingsByte79[entryIndex * 400]);
-#else
-#line 64
-    SmpSlider_SetSliderItem(g_alternatePlayerSettingsScreen->c, g_profileSlotSettingsByte79[entryIndex * 400]);
-#endif
+    SmpSlider_SetSliderItem(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->c)), g_profileSlotSettingsByte79[entryIndex * 400]);
 #line 65
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetSliderItem(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->d, void *), g_profileSlotSettingsByte7A[entryIndex * 400]);
-#else
-#line 65
-    SmpSlider_SetSliderItem(g_alternatePlayerSettingsScreen->d, g_profileSlotSettingsByte7A[entryIndex * 400]);
-#endif
+    SmpSlider_SetSliderItem(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->d)), g_profileSlotSettingsByte7A[entryIndex * 400]);
 #line 66
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->e, void *), g_profileSlotSettingsByte82[entryIndex * 400]);
-#else
-#line 66
-    SmpButton_SelectListEntry(g_alternatePlayerSettingsScreen->e, g_profileSlotSettingsByte82[entryIndex * 400]);
-#endif
+    SmpButton_SelectListEntry(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->e)), g_profileSlotSettingsByte82[entryIndex * 400]);
 #line 67
 }
 
@@ -116,41 +78,16 @@ void Player_StoreAlternatePlayerSettingsEntry(s32 entryIndex) {
     u8 *config;
 
     config = g_playerSettings + entryIndex * sizeof(Shared_PlayerSettingsRecord);
-#if __SIZEOF_POINTER__ > 4
-    g_profileSlotSettingsByte7B[entryIndex * 400] = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->a, void *));
-#else
-#line 73
-    g_profileSlotSettingsByte7B[entryIndex * 400] = SmpButton_GetListSelection(g_alternatePlayerSettingsScreen->a);
-#endif
+    g_profileSlotSettingsByte7B[entryIndex * 400] = SmpButton_GetListSelection(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->a)));
 #line 74
     do {
-#if __SIZEOF_POINTER__ > 4
-        g_profileSlotSettingsByte7D[entryIndex * 400] = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->b, void *));
-#else
-#line 75
-        g_profileSlotSettingsByte7D[entryIndex * 400] = SmpButton_GetListSelection(g_alternatePlayerSettingsScreen->b);
-#endif
+        g_profileSlotSettingsByte7D[entryIndex * 400] = SmpButton_GetListSelection(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->b)));
 #line 76
-#if __SIZEOF_POINTER__ > 4
-        g_profileSlotSettingsByte79[entryIndex * 400] = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->c, void *));
-#else
-#line 76
-        g_profileSlotSettingsByte79[entryIndex * 400] = SmpSlider_GetSliderItem(g_alternatePlayerSettingsScreen->c);
-#endif
+        g_profileSlotSettingsByte79[entryIndex * 400] = SmpSlider_GetSliderItem(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->c)));
 #line 77
-#if __SIZEOF_POINTER__ > 4
-        g_profileSlotSettingsByte7A[entryIndex * 400] = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->d, void *));
-#else
-#line 77
-        g_profileSlotSettingsByte7A[entryIndex * 400] = SmpSlider_GetSliderItem(g_alternatePlayerSettingsScreen->d);
-#endif
+        g_profileSlotSettingsByte7A[entryIndex * 400] = SmpSlider_GetSliderItem(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->d)));
 #line 78
-#if __SIZEOF_POINTER__ > 4
-        g_profileSlotSettingsByte82[entryIndex * 400] = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->e, void *));
-#else
-#line 78
-        g_profileSlotSettingsByte82[entryIndex * 400] = SmpButton_GetListSelection(g_alternatePlayerSettingsScreen->e);
-#endif
+        g_profileSlotSettingsByte82[entryIndex * 400] = SmpButton_GetListSelection(((void *)(((struct StateMenuSelectAlternatePlayerSettingsEntry *)(g_alternatePlayerSettingsScreen))->e)));
 #line 79
     } while (0);
     if (mwui_control_scheme() >= 0) {
@@ -167,18 +104,8 @@ void Player_StoreAlternatePlayerSettingsEntry(s32 entryIndex) {
 }
 
 s32 Player_FreePlayerSettingsScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_playerSettingsScreen, struct MenuStepState *));
-#else
-#line 88
-    Cache_FreeMemory(g_playerSettingsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_playerSettingsScreen, 0);
-#else
-#line 89
-    g_playerSettingsScreen = 0;
-#endif
+    Cache_FreeMemory(((struct MenuStepState *)(g_playerSettingsScreen)));
+    ((g_playerSettingsScreen) = (0));
     return 0;
 }
 
@@ -189,29 +116,14 @@ s32 Player_EmptySettingsEntryHook(void) {
 }
 
 s32 Player_UpdatePlayerSettingsExit(void) {
-#if __SIZEOF_POINTER__ > 4
-    switch (SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct MenuStepState *)->menu, void *))) {
-#else
-#line 100
-    switch (SmpSlider_GetTransitionMode(g_playerSettingsScreen->menu)) {
-#endif
+    switch (SmpSlider_GetTransitionMode(((void *)(((struct MenuStepState *)(g_playerSettingsScreen))->menu)))) {
 #line 101
     case 3:
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_playerSettingsScreen, struct MenuStepState *)->value != -1) {
-#else
-#line 105
-        if (g_playerSettingsScreen->value != -1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmXlate_SwitchScreen(GUEST_GET(g_playerSettingsScreen, struct MenuStepState *)->value);
-#else
-#line 106
-            SmXlate_SwitchScreen(g_playerSettingsScreen->value);
-#endif
+        if (((struct MenuStepState *)(g_playerSettingsScreen))->value != -1) {
+            SmXlate_SwitchScreen(((struct MenuStepState *)(g_playerSettingsScreen))->value);
         } else {
             Menu_ReturnToPreviousScreen();
         }
@@ -236,25 +148,10 @@ s32 Player_ConfirmPlayerSettingsEntry(void) {
 #elif defined(VERSION_EU_X)
     if (Menu_GetFocusedElementId() == 100) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        Player_StorePlayerSettingsEntry(GUEST_GET(g_playerSettingsScreen, struct MenuStepState *)->item);
-#else
-#line 131
-        Player_StorePlayerSettingsEntry(g_playerSettingsScreen->item);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        state = GUEST_GET(g_playerSettingsScreen, struct MenuStepState *);
-#else
-#line 132
-        state = g_playerSettingsScreen;
-#endif
+        Player_StorePlayerSettingsEntry(((struct MenuStepState *)(g_playerSettingsScreen))->item);
+        state = ((struct MenuStepState *)(g_playerSettingsScreen));
         state->value = -1;
-#if __SIZEOF_POINTER__ > 4
-        SmpSlider_SetTransitionMode(GUEST_GET(state->menu, struct SliderTransitionView *), 2);
-#else
-#line 134
-        SmpSlider_SetTransitionMode(state->menu, 2);
-#endif
+        SmpSlider_SetTransitionMode(((struct SliderTransitionView *)(state->menu)), 2);
 #line 135
     }
     return 0;

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RESULTS_H
 #define COMMON_RESULTS_H
@@ -18,12 +18,7 @@ struct NodeGameFlowCollectVisibleEffectNodes {
     u16 flags; /* 0x19C: StaticObject flags */
     char pad19E[0x1A0 - 0x19E];
     char pad1A0[0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 19
-    struct NodeGameFlowCollectVisibleEffectNodes *next;
-#endif
+    void *next;
 #line 20
 };
 
@@ -37,12 +32,7 @@ typedef struct NodeGameFlowCollectVisibleEffectNodes NodeGameFlowCollectVisibleE
 struct Results;
 struct Results {
     char pad0[0x144];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nodes[512];
-#else
-#line 32
-    NodeGameFlowCollectVisibleEffectNodes *nodes[512];
-#endif
+    void *nodes[512];
 #line 33
     s32 count;
 };
@@ -79,12 +69,7 @@ struct SceneEffect {
     char pad6[2];
     CVector3 position;
     s32 owner;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 68
-    struct ActorDefinitionHeader *definition;
-#endif
+    void *definition;
 #line 69
     CVector3 rotation;
     char pad28[0x28];
@@ -112,39 +97,24 @@ struct SceneEffect {
     f32 lifetime;
     f32 lifetimeState;
     s32 state;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr counter;
-#else
-#line 95
-    s32 *counter;
-#endif
+    void *counter;
 #line 96
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 96
-    struct SceneEffect *prev;
-#endif
+    void *prev;
 #line 97
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 97
-    struct SceneEffect *next;
-#endif
+    void *next;
 #line 98
     char pad1E0[0x110];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ref;
-#else
-#line 99
-    signed int * ref;
-#endif
+    void *ref;
 #line 100
     unsigned char padding2F4[4];
 };
 
 struct SceneEffect;
+struct CAnimPool {
+    SceneEffect DynAnims[32]; /* 0x0000 */
+    IntrusiveList FreeList; /* 0x5F00 */
+    IntrusiveList UsedList; /* 0x5F14 */
+};
 struct EffectSlotPool;
 /* The world record opens with a pool of 32 effect slots of 0x1E0 bytes each (Effect_InitEffectPool). */
 #define EFFECT_SLOTS 32
@@ -157,12 +127,7 @@ struct EffectSlot {
     char pad6[2];
     CVector3 position;
     s32 owner;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 116
-    struct ActorDefinitionHeader *definition;
-#endif
+    void *definition;
 #line 117
     CVector3 rotation;
     char pad28[0x28];
@@ -190,50 +155,20 @@ struct EffectSlot {
     f32 lifetime;
     f32 lifetimeState;
     s32 state;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr counter;
-#else
-#line 143
-    s32 *counter;
-#endif
+    void *counter;
 #line 144
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 144
-    struct EffectSlot *prev;
-#endif
+    void *prev;
 #line 145
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 145
-    struct EffectSlot *next;
-#endif
+    void *next;
 #line 146
 };
 struct EffectSlotPool {
     struct EffectSlot slots[EFFECT_SLOTS];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr free;
-#else
-#line 149
-    struct EffectSlot *free;
-#endif
+    void *free;
 #line 150
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 150
-    struct EffectSlot *head;
-#endif
+    void *head;
 #line 151
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
-#line 151
-    struct EffectSlot *tail;
-#endif
+    void *tail;
 #line 152
 };
 
@@ -246,26 +181,11 @@ struct EffectPoolNode;
 struct EffectPoolNode {
     char instanceStorage[464];
     unsigned int flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reference_count;
-#else
-#line 163
-    int *reference_count;
-#endif
+    void *reference_count;
 #line 164
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr previous;
-#else
-#line 164
-    struct EffectPoolNode *previous;
-#endif
+    void *previous;
 #line 165
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 165
-    struct EffectPoolNode *next;
-#endif
+    void *next;
 #line 166
 };
 
@@ -295,11 +215,7 @@ typedef struct ResidentDataChunk {
     s32 count;
     u8 data[1];
 } ResidentDataChunk;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESULTS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESULTS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

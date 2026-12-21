@@ -134,57 +134,22 @@ void Frontend_UpdateSliderGeometry(Slider *slider) {
 
     if (slider->flags & 1) {
         pos = (slider->bottom - slider->top) * (slider->value - slider->min) / (slider->max - slider->min);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(slider->fill, struct WidgetFrontendUpdateSliderGeometry *)->y = pos;
-#else
-#line 137
-        slider->fill->y = pos;
-#endif
+        ((struct WidgetFrontendUpdateSliderGeometry *)(slider->fill))->y = pos;
 #line 138
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(slider->fill, struct WidgetFrontendUpdateSliderGeometry *)->height = slider->bottom - pos;
-#else
-#line 138
-        slider->fill->height = slider->bottom - pos;
-#endif
+        ((struct WidgetFrontendUpdateSliderGeometry *)(slider->fill))->height = slider->bottom - pos;
 #line 139
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(slider->thumb)!= 0) {
-#else
-#line 139
-        if (slider->thumb != 0) {
-#endif
+        if (((uintptr_t)(slider->thumb))!= 0) {
 #line 140
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(slider->thumb, struct WidgetFrontendUpdateSliderGeometry *)->y = pos - GUEST_GET(slider->thumb, struct WidgetFrontendUpdateSliderGeometry *)->height / 2;
-#else
-#line 140
-            slider->thumb->y = pos - slider->thumb->height / 2;
-#endif
+            ((struct WidgetFrontendUpdateSliderGeometry *)(slider->thumb))->y = pos - ((struct WidgetFrontendUpdateSliderGeometry *)(slider->thumb))->height / 2;
 #line 141
         }
     } else {
         pos = (slider->right - slider->left) * (slider->value - slider->min) / (slider->max - slider->min);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(slider->fill, struct WidgetFrontendUpdateSliderGeometry *)->width = pos;
-#else
-#line 144
-        slider->fill->width = pos;
-#endif
+        ((struct WidgetFrontendUpdateSliderGeometry *)(slider->fill))->width = pos;
 #line 145
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(slider->thumb)!= 0) {
-#else
-#line 145
-        if (slider->thumb != 0) {
-#endif
+        if (((uintptr_t)(slider->thumb))!= 0) {
 #line 146
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(slider->thumb, struct WidgetFrontendUpdateSliderGeometry *)->x = GUEST_GET(slider->fill, struct WidgetFrontendUpdateSliderGeometry *)->x - (pos - GUEST_GET(slider->thumb, struct WidgetFrontendUpdateSliderGeometry *)->width / 2);
-#else
-#line 146
-            slider->thumb->x = slider->fill->x - (pos - slider->thumb->width / 2);
-#endif
+            ((struct WidgetFrontendUpdateSliderGeometry *)(slider->thumb))->x = ((struct WidgetFrontendUpdateSliderGeometry *)(slider->fill))->x - (pos - ((struct WidgetFrontendUpdateSliderGeometry *)(slider->thumb))->width / 2);
 #line 147
         }
     }

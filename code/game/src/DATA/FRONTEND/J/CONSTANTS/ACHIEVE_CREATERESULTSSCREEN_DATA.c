@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "DATA/OVL1_J/ACHIEVE_CREATERESULTSSCREEN_DATA.H"
 
@@ -11,13 +12,13 @@ unsigned int g_AchieveCreateresultsscreenWords1[1] = {
 #if !(defined(VERSION_US) || defined(VERSION_US_REV1))
 #if defined(VERSION_DE)
 extern char g_Menu_DispatchTitleButtonEventAddress[];
-unsigned int D_src_e3e7c440[27] = {
-    0xe08, 18, (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 4812), 0xe07,
-    18, (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 4380), 0xe06, 18,
-    (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 152), 0xe03, 18, (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 4332),
-    2, 18, (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 5284), 1,
-    18, (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 5084), 0xe0a, 18,
-    (unsigned int)(g_Menu_DispatchTitleButtonEventAddress + 4388), 0, 0, 0,
+uintptr_t D_src_e3e7c440[27] = {
+    0xe08, 18, (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 4812), 0xe07,
+    18, (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 4380), 0xe06, 18,
+    (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 152), 0xe03, 18, (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 4332),
+    2, 18, (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 5284), 1,
+    18, (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 5084), 0xe0a, 18,
+    (uintptr_t)(g_Menu_DispatchTitleButtonEventAddress + 4388), 0, 0, 0,
     0, 0xe07, 6,
 };
 #endif
@@ -41,16 +42,10 @@ unsigned int D_src_e3e7c440[27] = {
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded exact candidate, normalized from prior lane proof. */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_AchieveCreateresultsscreenPointerWords1, 4, 24)
-".long 0x00000E08,0x00000012,g_Achieve_UpdateResultSelectionMessagePackedAddress24_AchieveCreateresultsscreenData,0x00000E07,0x00000012,g_Achieve_ResultScreenReturnZeroPackedAddress24_AchieveCreateresultsscreenData\n"
-N64C_ASM_DATA_END);
-#else
 #line 44
-unsigned int g_AchieveCreateresultsscreenPointerWords1[6] = {
-    0x00000E08, 0x00000012, (unsigned int)g_Achieve_UpdateResultSelectionMessagePackedAddress24_AchieveCreateresultsscreenData, 0x00000E07, 0x00000012, (unsigned int)g_Achieve_ResultScreenReturnZeroPackedAddress24_AchieveCreateresultsscreenData,
+uintptr_t g_AchieveCreateresultsscreenPointerWords1[6] = {
+    0x00000E08, 0x00000012, (uintptr_t)g_Achieve_UpdateResultSelectionMessagePackedAddress24_AchieveCreateresultsscreenData, 0x00000E07, 0x00000012, (uintptr_t)g_Achieve_ResultScreenReturnZeroPackedAddress24_AchieveCreateresultsscreenData,
 };
-#endif
 #line 47
 #endif
 

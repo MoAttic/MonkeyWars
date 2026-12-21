@@ -49,7 +49,7 @@ void Encoded_DrawTextEntryCursor(void *menu, MenuLocalizedTextItemView *item, vo
             OnScreen_DrawBevelBox(x, item->y, (f32)x + width, item->y + 2, 0, 0, 0xFF, 0xFF, 0xFF, (u8)bits);
         }
     }
-    Menu_DrawLocalizedMenuItemText(menu, GUEST_WORD(int, item), GUEST_WORD(int, third), GUEST_WORD(int, style));
+    Menu_DrawLocalizedMenuItemText(menu, ((int)(item)), ((int)(third)), ((int)(style)));
 }
 
 s32 Encoded_UpdateTextEntryCursor(void *unused, CheatMenuInputView *menu) {
@@ -61,10 +61,10 @@ s32 Encoded_UpdateTextEntryCursor(void *unused, CheatMenuInputView *menu) {
         g_encodedTextEntryState.timer = t - g_encodedTextCursorTiming[1];
     }
     if (menu->state == 2) {
-        if (Control_IsLeftPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0 && g_encodedTextEntryState.value > 0) {
+        if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->input))) != 0 && g_encodedTextEntryState.value > 0) {
             g_encodedTextEntryState.value--;
             g_encodedTextEntryState.timer = 0.0f;
-        } else if (Control_IsRightPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0) {
+        } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
             if (g_encodedTextEntryState.value < g_encodedTextEntryState.count) {
                 g_encodedTextEntryState.value++;
                 g_encodedTextEntryState.timer = 0.0f;
@@ -100,12 +100,7 @@ s32 Encoded_InsertTextEntryCharacter(TextEntryBufferView *textEntry) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         *textEntry->textBuffer[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        *GUEST_GET(*GUEST_GET(textEntry->textBuffer, N64cGuestPtr *), u8 *);
-#else
-#line 100
-        **textEntry->textBuffer;
-#endif
+        *((u8 *)(*((void **)(textEntry->textBuffer))));
 #line 101
 #endif
     count = g_encodedTextEntryState.count + 1;
@@ -143,10 +138,10 @@ s32 Encoded_DeletePreviousTextEntryCharacter(void) {
 s32 Encoded_CheckEncodedText(u8 *input) {
     s32 index = 0;
 
-    if ((s32)Libc_StringLength((const char *)input) != (s32)Libc_StringLength((const char *)g_encodedCheatCode)) {
+    if ((s32)native_string_length((const char *)input) != (s32)native_string_length((const char *)g_encodedCheatCode)) {
         return 0;
     }
-    for (; index < (s32)Libc_StringLength((const char *)input); index++) {
+    for (; index < (s32)native_string_length((const char *)input); index++) {
         if ((input[index] ^ index) != g_encodedCheatCode[index]) {
             return 0;
         }

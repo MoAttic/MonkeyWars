@@ -28,36 +28,16 @@ void Cinema_EndSequence(void) {
 
         Cinema_InitializeSequenceOnce(1);
         Cinema_CloseSequenceOnce();
-#if __SIZEOF_POINTER__ > 4
-        owner = ((s32)GUEST_GET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->owner));
-#else
-#line 31
-        owner = (s32)g_cinemaSequenceState->owner;
-#endif
+        owner = ((s32)((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
 #line 32
         if (owner != 0) {
-            Cache_ReleaseResource(0, GUEST_PTR(owner, void *));
+            Cache_ReleaseResource(0, ((void *)(owner)));
 #line 34
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 35
-        record = g_cinemaSequenceState;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(record->owner, 0);
-#else
-#line 36
-        record->owner = 0;
-#endif
+        record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+        ((record->owner) = (void *)(0));
 #line 37
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(record->resource, 0);
-#else
-#line 37
-        record->resource = 0;
-#endif
+        ((record->resource) = (void *)(0));
 #line 38
         record->active = 0;
         record->state3C = 0;
@@ -66,25 +46,10 @@ void Cinema_EndSequence(void) {
 }
 
 void Cinema_RequestSequenceFade(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (Cinema_IsSequenceActive() != 0 && Cinema_IsFadeAllowed() != 0 && GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->fadeRequested == 0) {
-#else
-#line 45
-    if (Cinema_IsSequenceActive() != 0 && Cinema_IsFadeAllowed() != 0 && g_cinemaSequenceState->fadeRequested == 0) {
-#endif
+    if (Cinema_IsSequenceActive() != 0 && Cinema_IsFadeAllowed() != 0 && ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested == 0) {
         f32 requestedFade = k_cinemaFadeRequestValue_de;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->fadeRequested = 1;
-#else
-#line 47
-        g_cinemaSequenceState->fadeRequested = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->fade = requestedFade;
-#else
-#line 48
-        g_cinemaSequenceState->fade = requestedFade;
-#endif
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 1;
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = requestedFade;
     }
 }
 
@@ -94,31 +59,16 @@ int Cinema_IsFadeAllowed(void) {
 }
 
 int Cinema_HasSequenceResource(void) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resourceDC != -1;
-#else
-#line 58
-    return g_cinemaSequenceState->resourceDC != -1;
-#endif
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC != -1;
 }
 
 int Cinema_IsSequenceActive(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 62
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     return record->active;
 }
 
 int Cinema_IsSequenceInWindow(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 67
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     float time;
     int inSequenceWindow = 0;
 
@@ -132,18 +82,8 @@ int Cinema_IsSequenceInWindow(void) {
 }
 
 s32 Cinema_HasSequenceEnded(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active != 0) {
-#else
-#line 81
-    if (g_cinemaSequenceState->active != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time > GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->end) {
-#else
-#line 82
-        if (g_cinemaSequenceState->time > g_cinemaSequenceState->end) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active != 0) {
+        if (((Shared_MenuContext *)(g_cinemaSequenceState))->time > ((Shared_MenuContext *)(g_cinemaSequenceState))->end) {
             return 1;
         }
         return 0;
@@ -188,21 +128,11 @@ s32 Cinema_IsSequenceIdle(void) {
 
 /** Return the word at offset 0x3C of the current global object. */
 unsigned int Cinema_GetPlaybackPauseState(void) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C;
-#else
-#line 127
-    return g_cinemaSequenceState->state3C;
-#endif
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C;
 }
 
 void Cinema_UpdateSequenceTrack(void *camera) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 131
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (record->active != 0) {
         Track_UpdateTrackCamera(camera);
     }
@@ -211,12 +141,7 @@ void Cinema_UpdateSequenceTrack(void *camera) {
 /* The view arrives in the first argument and is passed on to the overlay: the cartridge code leaves the argument
    register untouched between the two calls. */
 void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 140
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (record->active != 0) {
         Track_DrawTrackOverlay(view);
     }
@@ -237,12 +162,7 @@ unsigned int Cinema_GetPlaybackFlag(void) {
 }
 
 void Cinema_ClearPlaybackPauseState(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C = 0;
-#else
-#line 161
-    g_cinemaSequenceState->state3C = 0;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 0;
 }
 
 int Cinema_IsSequenceFlagTwoSet(void) {
@@ -250,12 +170,7 @@ int Cinema_IsSequenceFlagTwoSet(void) {
     if (Cinema_IsSequenceInWindow() == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 169
-    record = g_cinemaSequenceState;
-#endif
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if ((record->spec.flags & 2) != 0) {
         return 1;
     }
@@ -263,12 +178,7 @@ int Cinema_IsSequenceFlagTwoSet(void) {
 }
 
 int Cinema_GetActiveSettingOne(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 177
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int cond = record->active != 0;
     if (cond) {
         if (record) {
@@ -281,12 +191,7 @@ int Cinema_GetActiveSettingOne(void) {
 }
 
 int Cinema_GetActiveSettingZero(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 190
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int cond = record->active != 0;
     if (cond) {
         if (record) {
@@ -299,21 +204,11 @@ int Cinema_GetActiveSettingZero(void) {
 }
 
 void Cinema_SetLetterboxState(void *letterboxEnabled) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_cinemaLetterboxEnabled, letterboxEnabled);
-#else
-#line 203
-    g_cinemaLetterboxEnabled = letterboxEnabled;
-#endif
+    ((g_cinemaLetterboxEnabled) = (letterboxEnabled));
 }
 
 f32 Cinema_GetSequenceResponse(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 207
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     f32 response;
 
     if (record->active == 0) {
@@ -327,40 +222,20 @@ f32 Cinema_GetSequenceResponse(void) {
 }
 
 void Cinema_SetResponse(float responseValue) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->response = responseValue;
-#else
-#line 221
-    g_cinemaSequenceState->response = responseValue;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->response = responseValue;
 }
 
 void Cinema_ClearResponse(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->response = 0.0f;
-#else
-#line 225
-    g_cinemaSequenceState->response = 0.0f;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->response = 0.0f;
 }
 
 void Cinema_SetLoopMode(int loopMode) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->loopBounds[0] = loopMode;
-#else
-#line 229
-    g_cinemaSequenceState->loopBounds[0] = loopMode;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] = loopMode;
 }
 
 /** Copy a two-word record into the global record and clear two trailing fields. */
 void Cinema_ResetViewport(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 234
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int hi = g_hudReferenceViewportHeight;
     int lo = g_hudReferenceViewportWidth;
     record->loopBounds[2] = hi;
@@ -369,7 +244,6 @@ void Cinema_ResetViewport(void) {
     record->loopBounds[4] = 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GLOBALS.H" /* g_gameplayCameraList, whose first field is the camera */
 /* The viewport a full screen page hides: how many pages hold it hidden, and the viewport the record asked for while
@@ -380,13 +254,13 @@ static int s_viewportAskedValid;
 
 /* Writes the viewport into the record's tail and into the running camera, which copied it when the sequence began. */
 static void Cinema_ApplyViewport(int width, int height, int left, int top) {
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     GameplayCamera *camera;
     record->loopBounds[2] = height;
     record->loopBounds[1] = width;
     record->loopBounds[3] = left;
     record->loopBounds[4] = top;
-    camera = GUEST_GET(*(N64cGuestPtr *)(void *)&g_gameplayCameraList, GameplayCamera *);
+    camera = ((GameplayCamera *)(*(void **)(void *)&g_gameplayCameraList));
     if (camera != 0 && record->sequenceStarted != 0) {
         camera->viewWidth = (f32)width;
         camera->viewHeight = (f32)height;
@@ -398,7 +272,7 @@ static void Cinema_ApplyViewport(int width, int height, int left, int top) {
 /* A full screen page now covers the sequence's viewport: park it as one pixel off the reference frame, so no preview
    draws and the aspect stays finite. Holds nest; the record keeps what it was last asked for. */
 void Cinema_SuspendViewport(void) {
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (s_viewportHolds++ != 0) {
         return;
     }
@@ -422,12 +296,10 @@ void Cinema_ResumeViewport(void) {
         Cinema_ApplyViewport(s_viewportAsked[0], s_viewportAsked[1], s_viewportAsked[2], s_viewportAsked[3]);
     }
 }
-#endif
 
 /** Store four incoming words into the global record's tail fields. */
 void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (s_viewportHolds != 0) {
         s_viewportAsked[0] = viewportWidth;
         s_viewportAsked[1] = viewportHeight;
@@ -436,10 +308,6 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
         s_viewportAskedValid = 1;
         return;
     }
-#else
-#line 245
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
     record->loopBounds[2] = viewportHeight;
     record->loopBounds[1] = viewportWidth;
     record->loopBounds[3] = viewportLeft;
@@ -447,59 +315,29 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
 }
 
 void Cinema_AddMessage(const char *goal) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 253
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int idx = record->messageCount;
     XPlus_CopyString(record->messages[idx], goal);
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 256
-    record = g_cinemaSequenceState;
-#endif
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     record->messageCount = record->messageCount + 1;
 }
 
 void Cinema_ClearMessageCount(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->messageCount = 0;
-#else
-#line 261
-    g_cinemaSequenceState->messageCount = 0;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount = 0;
 }
 
 float Cinema_GetScaledSequenceValue(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 265
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     return (record->spec.scaleA0) * (g_cinemaTrackScalarScale);
 }
 
 /** Return the word at offset 0xB0 of the current global object. */
 unsigned int Cinema_GetSequenceProperty(void) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.unknown48;
-#else
-#line 271
-    return g_cinemaSequenceState->spec.unknown48;
-#endif
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->spec.unknown48;
 }
 
 s32 Cinema_GetSequenceRequest(void) {
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0;
-#else
-#line 275
-    return g_cinemaSequenceState->requestE0;
-#endif
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0;
 }
 
 /* Returns the word at offset 0xE0 of the object g_cinemaSequenceState points to. The interval also holds an
@@ -509,44 +347,22 @@ static void Cinema_NoOperation(void) {
 }
 
 void Cinema_ReleaseSequenceContext(void) {
-#if __SIZEOF_POINTER__ > 4
-    int owner = ((s32)GUEST_GET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->owner));
-#else
-#line 285
-    int owner = (s32)g_cinemaSequenceState->owner;
-#endif
+    int owner = ((s32)((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
 #line 286
     Shared_MenuContext *record;
     if (owner != 0) {
-        Cache_ReleaseResource(0, GUEST_PTR(owner, void *));
+        Cache_ReleaseResource(0, ((void *)(owner)));
 #line 289
     }
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 290
-    record = g_cinemaSequenceState;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->owner, 0);
-#else
-#line 291
-    record->owner = 0;
-#endif
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    ((record->owner) = (void *)(0));
 #line 292
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(record->resource, 0);
-#else
-#line 292
-    record->resource = 0;
-#endif
+    ((record->resource) = (void *)(0));
 #line 293
     record->active = 0;
     record->state3C = 0;
     record->fadeRequested = 0;
-#if __SIZEOF_POINTER__ > 4
     s_viewportAskedValid = 0;
-#endif
 }
 
 /* 80243A80_10.CPP */
@@ -554,108 +370,48 @@ void Cinema_InitializeSequenceOnce(s32 unused) {
     Shared_MenuContext *record;
     Shared_MenuVoidCallback fn;
 
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 303
-    record = g_cinemaSequenceState;
-#endif
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (record->initialized44 == 0) {
-#if __SIZEOF_POINTER__ > 4
-        fn = GUEST_GET_CB(record->callback10, Shared_MenuVoidCallback);
-#else
-#line 305
-        fn = record->callback10;
-#endif
+        fn = ((Shared_MenuVoidCallback)(record->callback10));
 #line 306
         if (fn != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(record->callback10, 0);
-#else
-#line 307
-            record->callback10 = 0;
-#endif
+            ((record->callback10) = (void *)(0));
 #line 308
             fn();
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 310
-        record = g_cinemaSequenceState;
-#endif
+        record = ((Shared_MenuContext *)(g_cinemaSequenceState));
         record->initialized44 = 1;
     }
 }
 
 void Cinema_CloseSequenceOnce(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->closed == 0) {
-#else
-#line 316
-    if (g_cinemaSequenceState->closed == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->closed == 0) {
         {
-#if __SIZEOF_POINTER__ > 4
-            void *owner = GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->owner, void *);
-#else
-#line 318
-            void *owner = g_cinemaSequenceState->owner;
-#endif
+            void *owner = ((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner));
 #line 319
             if (owner != 0) {
                 Cache_ReleaseResource(0, owner);
             }
         }
         {
-#if __SIZEOF_POINTER__ > 4
-            void *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 324
-            void *record = g_cinemaSequenceState;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            FuncPtr fn = GUEST_GET_CB(((Shared_MenuContext *)(record))->onClose, FuncPtr);
-#else
-#line 325
-            FuncPtr fn = ((Shared_MenuContext *)(record))->onClose;
-#endif
+            void *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+            FuncPtr fn = ((FuncPtr)(((Shared_MenuContext *)(record))->onClose));
 #line 326
 
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(((Shared_MenuContext *)(record))->owner, 0);
-#else
-#line 327
-            ((Shared_MenuContext *)(record))->owner = 0;
-#endif
+            ((((Shared_MenuContext *)(record))->owner) = (void *)(0));
 #line 328
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(((Shared_MenuContext *)(record))->resource, 0);
-#else
-#line 328
-            ((Shared_MenuContext *)(record))->resource = 0;
-#endif
+            ((((Shared_MenuContext *)(record))->resource) = (void *)(0));
 #line 329
             ((Shared_MenuContext *)(record))->active = 0;
             ((Shared_MenuContext *)(record))->state3C = 0;
             ((Shared_MenuContext *)(record))->fadeRequested = 0;
             if (fn != 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(((Shared_MenuContext *)(record))->onClose, 0);
-#else
-#line 333
-                ((Shared_MenuContext *)(record))->onClose = 0;
-#endif
+                ((((Shared_MenuContext *)(record))->onClose) = (void *)(0));
 #line 334
                 fn();
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->closed = 1;
-#else
-#line 337
-        g_cinemaSequenceState->closed = 1;
-#endif
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->closed = 1;
     }
 }
 
@@ -671,88 +427,33 @@ void Cinema_AdvanceSequenceTime(void) {
 
     if (Cinema_IsSequenceActive() != 0) {
         if (Cinema_GetPlaybackPauseState() != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time20 = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time;
-#else
-#line 353
-            g_cinemaSequenceState->time20 = g_cinemaSequenceState->time;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->time20 = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 356
-        record = g_cinemaSequenceState;
-#endif
+        record = ((Shared_MenuContext *)(g_cinemaSequenceState));
         record->time20 = *(volatile f32 *)&record->time;
         record->time += g_frameElapsedTime * g_cinemaTimeScale;
         if (record->start <= record->time) {
             CCinema_EnterSequenceScene();
         }
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time;
-#else
-#line 362
-        value = g_cinemaSequenceState->time;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        limit = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->clipEnd;
-#else
-#line 363
-        limit = g_cinemaSequenceState->clipEnd;
-#endif
+        value = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
+        limit = ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd;
         if (limit <= value) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->loopBounds[0] == 1) {
-#else
-#line 365
-            if (g_cinemaSequenceState->loopBounds[0] == 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time = value - limit;
-#else
-#line 366
-                g_cinemaSequenceState->time = value - limit;
-#endif
+            if (((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 1) {
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->time = value - limit;
                 return;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time = limit;
-#else
-#line 369
-            g_cinemaSequenceState->time = limit;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->sequenceEndRequested != 0) {
-#else
-#line 370
-            if (g_cinemaSequenceState->sequenceEndRequested != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C = 1;
-#else
-#line 371
-                g_cinemaSequenceState->state3C = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->sequenceEndRequested = 0;
-#else
-#line 372
-                g_cinemaSequenceState->sequenceEndRequested = 0;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->time = limit;
+            if (((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested != 0) {
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 1;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested = 0;
             }
         }
     }
 }
 
 int Cinema_GetSequenceActiveState(void) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 379
-    Shared_MenuContext *record = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     return record->active;
 }
 

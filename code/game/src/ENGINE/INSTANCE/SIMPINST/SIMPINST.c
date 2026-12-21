@@ -30,12 +30,7 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
     if (index != obj->loadedType) {
         resource = Cache_RequestResource(0, obj->model, obj->model, 24, 0, 0, 0, g_simpObjectIndexText, 1);
         if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), obj->model, 1);
-#else
-#line 33
-            key = GetDirectoryEntry(*resource, obj->model, 1);
-#endif
+            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), obj->model, 1);
 #line 34
             Cache_ReleaseResource(0, resource);
             found = Cache_RequestWordCountedResource(0, &header, key, g_simpModelsIndexText, 1);
@@ -48,18 +43,13 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
         }
     }
     if (obj->resourceName != 0) {
-        resource = Cache_RequestResource(0, obj->resourceName, obj->resourceName, obj->resourceSize, 0, 0, &g_simpleModelResourceCallbackAddress, g_simpModelText, 0);
+        resource = Cache_RequestResource(0, obj->resourceName, obj->resourceName, obj->resourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     } else {
         resource = 0;
     }
     if (resource != 0) {
         Geometry_UnlockMaterialResources(resource);
-#if __SIZEOF_POINTER__ > 4
-        block = Cache_RequestPairedResource(0, g_litGeometryResourceKeyFlags, (void *)resource, GUEST_GET(obj->blockNode, CachedResource *), 8, obj, &g_Simpinst_BuildLitGeometryResourceAddress, &s_litVerticesText, 0);
-#else
-#line 51
-        block = Cache_RequestPairedResource(0, g_litGeometryResourceKeyFlags, (void *)resource, obj->blockNode, 8, obj, &g_Simpinst_BuildLitGeometryResourceAddress, &s_litVerticesText, 0);
-#endif
+        block = Cache_RequestPairedResource(0, g_litGeometryResourceKeyFlags, (void *)resource, ((CachedResource *)(obj->blockNode)), 8, obj, &Simpinst_BuildLitGeometryResource, &s_litVerticesText, 0);
 #line 52
         if (block != 0) {
             Cache_UnlockResource(0, (void *)block);

@@ -7,7 +7,6 @@
 /* The impact sound repair of the particle effects pack (code/assets/particle_sounds.c), called once with the resident pack and
  * its total byte size, before its offsets are relocated. A failure is the named boot stop "particle-sounds". */
 extern void pack_particle_sounds_repair_resident(void *pack, unsigned int total);
-#if __SIZEOF_POINTER__ > 4
 extern _Bool pack_pack_ram_offset(const void *table, int index, unsigned int *offset);
 extern _Bool pack_pack_ram_span_words(const void *table, int index, unsigned int *offset, unsigned int *size);
 extern void *pack_pack_ram_section(const void *table, int index);
@@ -17,5 +16,4 @@ extern _Bool pack_pack_ram_total(const void *table, unsigned int *total);
  * of a model pack are. False with *count 0, and no stop, for a section that is unreadable, lies outside its region, is shorter than
  * its header or whose count and stride do not fit its size. */
 extern _Bool pack_pack_ram_records(const void *table, int index, unsigned int *count, unsigned int *stride, void **records);
-#endif
 #endif

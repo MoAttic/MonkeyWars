@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/WORLD.H"
@@ -26,12 +27,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
     void *owner;
     void *state;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(((Shared_ActorView *)actor)->self, void *);
-#else
-#line 27
-    state = ((Shared_ActorView *)actor)->self;
-#endif
+    state = ((void *)(((LevelActor *)actor)->controller));
 #line 28
     Weapon_HoldPinned(state);
     index = ((Shared_ActorView *)state)->nextWeapon;
@@ -45,33 +41,13 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
             ((Shared_ActorView *)state)->specialChanged = 1;
         }
         ((Shared_ActorView *)state)->selectedAction = unsigned_index;
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponFireState *)weaponFireState)->animation = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[(s16)unsigned_index], void *))->animation;
-#else
-#line 39
-        ((WeaponFireState *)weaponFireState)->animation = ((WeaponInfo *)g_weaponInfoByType[(s16)unsigned_index])->animation;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponFireState *)weaponFireState)->animationCount = ((WeaponInfo *)(GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction], void *)))->animationCount;
-#else
-#line 40
-        ((WeaponFireState *)weaponFireState)->animationCount = ((WeaponInfo *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))->animationCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(((Shared_ActorView *)state)->message, void *);
-#else
-#line 41
-        owner = ((Shared_ActorView *)state)->message;
-#endif
+        ((WeaponFireState *)weaponFireState)->animation = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
+        ((WeaponFireState *)weaponFireState)->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
+        owner = ((void *)(((Shared_ActorView *)state)->message));
 #line 42
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus, owner,
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction], N64cGuestPtr *), N64cGuestPtr *), void *));
-#else
-#line 44
-                *(void **)*(void **)g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]);
-#endif
+            Camera_PostScreenMessage(g_gameSession.players, owner,
+                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])))))));
         }
         ((WeaponFireState *)weaponFireState)->spinStep = 0;
         ((WeaponFireState *)weaponFireState)->spin = 0;
@@ -87,12 +63,7 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
     void *messageOwner;
     char *player;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(((Shared_ActorView *)actor)->self, char *);
-#else
-#line 60
-    player = ((Shared_ActorView *)actor)->self;
-#endif
+    player = ((char *)(((LevelActor *)actor)->controller));
 #line 61
     Weapon_HoldPinned(player);
     nextWeapon = ((Shared_ActorView *)player)->nextWeapon;
@@ -106,33 +77,13 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
             ((Shared_ActorView *)player)->specialChanged = 1;
         }
         ((Shared_ActorView *)player)->selectedAction = nextWeaponUnsigned;
-#if __SIZEOF_POINTER__ > 4
-        fireState->animation = ((WeaponInfo *)(GUEST_GET(g_weaponInfoByType[(s16)nextWeaponUnsigned], void *)))->animation;
-#else
-#line 72
-        fireState->animation = ((WeaponInfo *)(g_weaponInfoByType[(s16)nextWeaponUnsigned]))->animation;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        fireState->animationCount = ((WeaponInfo *)(GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction], void *)))->animationCount;
-#else
-#line 73
-        fireState->animationCount = ((WeaponInfo *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]))->animationCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        messageOwner = GUEST_GET(((Shared_ActorView *)player)->message, void *);
-#else
-#line 74
-        messageOwner = ((Shared_ActorView *)player)->message;
-#endif
+        fireState->animation = ((WeaponInfo *)(((void *)(g_weaponInfoByType[(s16)nextWeaponUnsigned]))))->animation;
+        fireState->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]))))->animationCount;
+        messageOwner = ((void *)(((Shared_ActorView *)player)->message));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus, messageOwner,
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction], N64cGuestPtr *), N64cGuestPtr *), void *));
-#else
-#line 77
-                          **(void ***)g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]);
-#endif
+            Camera_PostScreenMessage(g_gameSession.players, messageOwner,
+                          ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction])))))));
         }
         fireState->spinStep = 0;
         fireState->spin = 0;
@@ -147,12 +98,7 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
 #include "TYPES.H"
 #include "WEAPONS/PLAYER_INVENTORY.H"
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct WeaponOwner { u8 pad0[0x1D8]; N64cGuestPtr player; } WeaponOwner;
-#else
-#line 92
-typedef struct WeaponOwner { u8 pad0[0x1D8]; WeaponPlayer *player; } WeaponOwner;
-#endif
+typedef struct WeaponOwner { u8 pad0[0x1D8]; void *player; } WeaponOwner;
 typedef struct WeaponSlot {
     u8 pad0[0x130];
     f32 delay;
@@ -168,19 +114,9 @@ extern unsigned char g_actorParticleEffectSystem[];
 s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     WeaponOwner *weaponOwner = (WeaponOwner *)owner;
     WeaponSlot *weaponSlot = (WeaponSlot *)slot;
-#if __SIZEOF_POINTER__ > 4
-    WeaponPlayer *player = GUEST_GET(weaponOwner->player, WeaponPlayer *);
-#else
-#line 107
-    WeaponPlayer *player = weaponOwner->player;
-#endif
+    WeaponPlayer *player = ((WeaponPlayer *)(weaponOwner->player));
     if (weaponSlot->delay > 0.0f || !Player_HasAmmoForMode(player, player->mode)) return 0;
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(player->status, WeaponStatus *)->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->recoil > 0.0f || player->busy != 0) return 0;
-#else
-#line 109
-    if ((player->status->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->recoil > 0.0f || player->busy != 0) return 0;
-#endif
+    if ((((WeaponStatus *)(player->status))->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->recoil > 0.0f || player->busy != 0) return 0;
 #line 110
     switch ((s16)(player->mode - 1)) {
     case 10:
@@ -205,10 +141,6 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     }
     return 1;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_WEAPONAI_WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

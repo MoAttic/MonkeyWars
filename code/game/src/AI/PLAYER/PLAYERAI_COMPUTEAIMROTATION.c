@@ -18,12 +18,7 @@
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
 /* Whether the target's view reports an active shield. */
 static inline s32 Weapons_TargetShielded(TargetLockTargetView *target) {
-#if __SIZEOF_POINTER__ > 4
-    View *view = GUEST_GET(target->view, View *);
-#else
-#line 21
-    View *view = target->view;
-#endif
+    View *view = ((View *)(target->view));
 #line 22
     if (view == NULL) {
         return 0;
@@ -39,12 +34,7 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
     weapon = attacker->weaponId;
     if (weapon == 18) {
         if (target->renderFlags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-            if (!(GUEST_GET(target->definition, struct ActorDefinitionFlagsView *)->flags & 0x20)) {
-#else
-#line 36
-            if (!(target->definition->flags & 0x20)) {
-#endif
+            if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20)) {
 #line 37
                 return 0;
             }
@@ -57,19 +47,9 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
             }
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(target->definition, struct ActorDefinitionFlagsView *)->kind == 1) {
-#else
-#line 48
-        if (target->definition->kind == 1) {
-#endif
+        if (((struct ActorDefinitionFlagsView *)(target->definition))->kind == 1) {
 #line 49
-#if __SIZEOF_POINTER__ > 4
-            if (!(GUEST_GET(target->definition, struct ActorDefinitionFlagsView *)->flags & 0x2400)) {
-#else
-#line 49
-            if (!(target->definition->flags & 0x2400)) {
-#endif
+            if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x2400)) {
 #line 50
                 return 0;
             }
@@ -83,12 +63,7 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
             return 0;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(target->definition, struct ActorDefinitionFlagsView *)->kind) {
-#else
-#line 62
-    switch (target->definition->kind) {
-#endif
+    switch (((struct ActorDefinitionFlagsView *)(target->definition))->kind) {
 #line 63
     case 4:
         if (target->health != 0) {
@@ -142,14 +117,9 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
     result.x = result.y = result.z = bestPosition.x;
     result.w = g_playerAimDefaultRotationW;
     best = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (player->weapon != -1) angle = ((DraftAimWeapon *)GUEST_GET(g_weaponInfoByType[player->weapon], void *))->angle;
-#else
-#line 115
-    if (player->weapon != -1) angle = ((DraftAimWeapon *)g_weaponInfoByType[player->weapon])->angle;
-#endif
+    if (player->weapon != -1) angle = ((DraftAimWeapon *)((void *)(g_weaponInfoByType[player->weapon])))->angle;
     else angle = bestPosition.x;
-    threshold = Math_Cosf(angle * g_playerAimConeAngleScale);
+    threshold = R_Cosf(angle * g_playerAimConeAngleScale);
     if (angle != 0.0f) {
         unit.x = 0.0f;
         unit.y = 0.0f;
@@ -159,12 +129,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
         origin.y += Playerai_GetObjectOwnerHeight(player);
         enable = &g_frontendScreenStatus.settings.local;
         if (*enable) {
-#if __SIZEOF_POINTER__ > 4
-            other = GUEST_GET(((AimGlobals *)(enable - ((ptrdiff_t)offsetof(AimGlobals, enabled))))->head, DraftAimPlayer *);
-#else
-#line 127
-            other = ((AimGlobals *)(enable - ((ptrdiff_t)offsetof(AimGlobals, enabled))))->head;
-#endif
+            other = ((DraftAimPlayer *)(((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head));
 #line 128
             if (other) {
                 firstSpecial = 18;
@@ -187,12 +152,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
                         best = other;
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                            } while ((other = GUEST_GET(other->next, DraftAimPlayer *)) != 0);
-#else
-#line 149
-                            } while ((other = other->next) != 0);
-#endif
+                            } while ((other = ((DraftAimPlayer *)(other->next))) != 0);
 #line 150
             }
         }
@@ -202,12 +162,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
             secondSpecial = 18;
             scale = g_playerAimSecondaryTurnScale;
             do {
-#if __SIZEOF_POINTER__ > 4
-            other = (void *)GUEST_GET(g_playerAimCandidateActors[i], char *);
-#else
-#line 158
-            other = (void *)g_playerAimCandidateActors[i];
-#endif
+            other = (void *)((char *)(g_playerAimCandidateActors[i]));
             if (Playerai_CanLockTarget((void *)player, (void *)other)) {
                 if (player->weapon == secondSpecial) candidate = other->specialAim;
                 else {
@@ -237,16 +192,16 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
         Graphu64_NormalizeVec3(&axis.x);
         scale = g_playerAimFallbackTurnScale;
         threshold = Graphu64_ArcCos(threshold);
-        amount = Gu_Sqrtf(g_playerAimTurnRootBase - threshold / (angle * scale));
-        amount = Gu_Sqrtf(amount);
+        amount = R_Sqrtf(g_playerAimTurnRootBase - threshold / (angle * scale));
+        amount = R_Sqrtf(amount);
         threshold *= amount;
         threshold *= scale;
-        amount = Gu_Sinf(threshold);
+        amount = R_Sinf(threshold);
         correction.x = axis.x * amount;
         correction.y = axis.y * amount;
         correction.z = axis.z * amount;
         g_turretAimSine = amount;
-        correction.w = Math_Cosf(threshold);
+        correction.w = R_Cosf(threshold);
         facing = Gobjinst_BuildActorAimQuaternion((char *)player);
         MultiplyQuaternions(&result, &facing, &correction);
     }

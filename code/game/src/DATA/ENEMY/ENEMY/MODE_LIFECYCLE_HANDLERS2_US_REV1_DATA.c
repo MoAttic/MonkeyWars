@@ -1,3 +1,4 @@
+#include <stdint.h>
 
 
 /* g_modeLifecycleHandlers2_us_rev1_ModeLifecycleHandlers2UsRev1Data.CPP */
@@ -5,16 +6,10 @@
 /* ROM-grounded data: src/ragewars_mode_lifecycle_handlers_D35FC_us_rev1.c */
 extern char g_ClearSessionPlayerPoolsEntry[];
 extern char g_modeLifecycleHandlers1_us_rev1[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_modeLifecycleHandlers2_us_rev1, 4, 8)
-".long g_ClearSessionPlayerPoolsEntry,g_modeLifecycleHandlers1_us_rev1\n"
-N64C_ASM_DATA_END);
-#else
 #line 8
-unsigned int g_modeLifecycleHandlers2_us_rev1[2] = {
-    (unsigned int)g_ClearSessionPlayerPoolsEntry, (unsigned int)g_modeLifecycleHandlers1_us_rev1,
+uintptr_t g_modeLifecycleHandlers2_us_rev1[2] = {
+    (uintptr_t)g_ClearSessionPlayerPoolsEntry, (uintptr_t)g_modeLifecycleHandlers1_us_rev1,
 };
-#endif
 #line 11
 #endif
 
@@ -22,16 +17,10 @@ unsigned int g_modeLifecycleHandlers2_us_rev1[2] = {
 #if defined(VERSION_US_REV1)
 extern char g_modeLifecycleHandlers3_us_rev1[];
 /* ROM-grounded data: rodata/unresolved/800D29D8_unclaimed_D3604 */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_modeLifecycleHandlers4_us_rev1, 4, 4)
-".long g_modeLifecycleHandlers3_us_rev1\n"
-N64C_ASM_DATA_END);
-#else
 #line 17
-unsigned int g_modeLifecycleHandlers4_us_rev1[1] = {
-    (unsigned int)g_modeLifecycleHandlers3_us_rev1,
+uintptr_t g_modeLifecycleHandlers4_us_rev1[1] = {
+    (uintptr_t)g_modeLifecycleHandlers3_us_rev1,
 };
-#endif
 #line 20
 
 extern char g_DrawFullscreenBackdropEntry[];
@@ -83,27 +72,15 @@ extern char g_DrawMode18Entry[];
 extern char g_InitializeMode19Entry[];
 extern char g_UpdateMode19Entry[];
 extern char g_DrawMode19Entry[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_modeLifecycleHandlers5_us_rev1, 4, 204)
-".long g_ResetMode4EffectsEntry,g_AdvanceToModeEightEntry,g_DrawMode4BackdropEntry,g_ResetMode5ItemsEntry,g_HandleMode5InputEntry,g_DrawMode5SessionEntry,g_InitializeMode6Entry,g_UpdateMode6Entry\n"
-".long g_DrawMode6Entry,g_SetMode7AudioStateEntry,g_HandleMode7TransitionEntry,g_DrawFullscreenBackdropEntry,g_InitializeMode8SceneEntry,g_UpdateMode8Entry,g_DrawMode8SessionEntry,g_ResetMode9ItemsEntry\n"
-".long g_HandleMode9InputEntry,g_DrawMode9SessionEntry,g_ResetMode10ItemsEntry,g_HandleMode10InputEntry,g_DrawMode10SessionEntry,g_ResetMode11ItemsEntry,g_HandleMode11InputEntry,g_DrawMode11SessionEntry\n"
-".long g_ResetMode12ItemsEntry,g_HandleMode12InputEntry,g_DrawMode12SessionEntry,g_StartRoundEntry,g_UpdateActiveSessionEntry,g_DrawSessionWithRoundTimeoutEntry,g_ResumeSelectedSessionEntry,g_UpdateActiveSessionEntry\n"
-".long g_DrawSessionWithRoundTimeoutEntry,g_InitializeMode15Revision1Entry,g_UpdateMode15Revision1Entry,g_DrawMode15Revision1Entry,g_InitializeMode16CreditsEntry,g_HandleMode16CreditsInputEntry,g_DrawMode16CreditsEntry,g_InitializeMode17CreditsEntry\n"
-".long g_HandleMode17CreditsInputEntry,g_DrawMode17CreditsEntry,g_InitializeMode18Entry,g_UpdateMode18Entry,g_DrawMode18Entry,g_InitializeMode19Entry,g_UpdateMode19Entry,g_DrawMode19Entry\n"
-".long g_InitializeTransitionModeEntry,g_EnterPendingSessionModeEntry,g_DrawTransitionModeEntry\n"
-N64C_ASM_DATA_END);
-#else
 #line 70
-unsigned int g_modeLifecycleHandlers5_us_rev1[51] = {
-    (unsigned int)g_ResetMode4EffectsEntry, (unsigned int)g_AdvanceToModeEightEntry, (unsigned int)g_DrawMode4BackdropEntry, (unsigned int)g_ResetMode5ItemsEntry, (unsigned int)g_HandleMode5InputEntry, (unsigned int)g_DrawMode5SessionEntry, (unsigned int)g_InitializeMode6Entry, (unsigned int)g_UpdateMode6Entry,
-    (unsigned int)g_DrawMode6Entry, (unsigned int)g_SetMode7AudioStateEntry, (unsigned int)g_HandleMode7TransitionEntry, (unsigned int)g_DrawFullscreenBackdropEntry, (unsigned int)g_InitializeMode8SceneEntry, (unsigned int)g_UpdateMode8Entry, (unsigned int)g_DrawMode8SessionEntry, (unsigned int)g_ResetMode9ItemsEntry,
-    (unsigned int)g_HandleMode9InputEntry, (unsigned int)g_DrawMode9SessionEntry, (unsigned int)g_ResetMode10ItemsEntry, (unsigned int)g_HandleMode10InputEntry, (unsigned int)g_DrawMode10SessionEntry, (unsigned int)g_ResetMode11ItemsEntry, (unsigned int)g_HandleMode11InputEntry, (unsigned int)g_DrawMode11SessionEntry,
-    (unsigned int)g_ResetMode12ItemsEntry, (unsigned int)g_HandleMode12InputEntry, (unsigned int)g_DrawMode12SessionEntry, (unsigned int)g_StartRoundEntry, (unsigned int)g_UpdateActiveSessionEntry, (unsigned int)g_DrawSessionWithRoundTimeoutEntry, (unsigned int)g_ResumeSelectedSessionEntry, (unsigned int)g_UpdateActiveSessionEntry,
-    (unsigned int)g_DrawSessionWithRoundTimeoutEntry, (unsigned int)g_InitializeMode15Revision1Entry, (unsigned int)g_UpdateMode15Revision1Entry, (unsigned int)g_DrawMode15Revision1Entry, (unsigned int)g_InitializeMode16CreditsEntry, (unsigned int)g_HandleMode16CreditsInputEntry, (unsigned int)g_DrawMode16CreditsEntry, (unsigned int)g_InitializeMode17CreditsEntry,
-    (unsigned int)g_HandleMode17CreditsInputEntry, (unsigned int)g_DrawMode17CreditsEntry, (unsigned int)g_InitializeMode18Entry, (unsigned int)g_UpdateMode18Entry, (unsigned int)g_DrawMode18Entry, (unsigned int)g_InitializeMode19Entry, (unsigned int)g_UpdateMode19Entry, (unsigned int)g_DrawMode19Entry,
-    (unsigned int)g_InitializeTransitionModeEntry, (unsigned int)g_EnterPendingSessionModeEntry, (unsigned int)g_DrawTransitionModeEntry,
+uintptr_t g_modeLifecycleHandlers5_us_rev1[51] = {
+    (uintptr_t)g_ResetMode4EffectsEntry, (uintptr_t)g_AdvanceToModeEightEntry, (uintptr_t)g_DrawMode4BackdropEntry, (uintptr_t)g_ResetMode5ItemsEntry, (uintptr_t)g_HandleMode5InputEntry, (uintptr_t)g_DrawMode5SessionEntry, (uintptr_t)g_InitializeMode6Entry, (uintptr_t)g_UpdateMode6Entry,
+    (uintptr_t)g_DrawMode6Entry, (uintptr_t)g_SetMode7AudioStateEntry, (uintptr_t)g_HandleMode7TransitionEntry, (uintptr_t)g_DrawFullscreenBackdropEntry, (uintptr_t)g_InitializeMode8SceneEntry, (uintptr_t)g_UpdateMode8Entry, (uintptr_t)g_DrawMode8SessionEntry, (uintptr_t)g_ResetMode9ItemsEntry,
+    (uintptr_t)g_HandleMode9InputEntry, (uintptr_t)g_DrawMode9SessionEntry, (uintptr_t)g_ResetMode10ItemsEntry, (uintptr_t)g_HandleMode10InputEntry, (uintptr_t)g_DrawMode10SessionEntry, (uintptr_t)g_ResetMode11ItemsEntry, (uintptr_t)g_HandleMode11InputEntry, (uintptr_t)g_DrawMode11SessionEntry,
+    (uintptr_t)g_ResetMode12ItemsEntry, (uintptr_t)g_HandleMode12InputEntry, (uintptr_t)g_DrawMode12SessionEntry, (uintptr_t)g_StartRoundEntry, (uintptr_t)g_UpdateActiveSessionEntry, (uintptr_t)g_DrawSessionWithRoundTimeoutEntry, (uintptr_t)g_ResumeSelectedSessionEntry, (uintptr_t)g_UpdateActiveSessionEntry,
+    (uintptr_t)g_DrawSessionWithRoundTimeoutEntry, (uintptr_t)g_InitializeMode15Revision1Entry, (uintptr_t)g_UpdateMode15Revision1Entry, (uintptr_t)g_DrawMode15Revision1Entry, (uintptr_t)g_InitializeMode16CreditsEntry, (uintptr_t)g_HandleMode16CreditsInputEntry, (uintptr_t)g_DrawMode16CreditsEntry, (uintptr_t)g_InitializeMode17CreditsEntry,
+    (uintptr_t)g_HandleMode17CreditsInputEntry, (uintptr_t)g_DrawMode17CreditsEntry, (uintptr_t)g_InitializeMode18Entry, (uintptr_t)g_UpdateMode18Entry, (uintptr_t)g_DrawMode18Entry, (uintptr_t)g_InitializeMode19Entry, (uintptr_t)g_UpdateMode19Entry, (uintptr_t)g_DrawMode19Entry,
+    (uintptr_t)g_InitializeTransitionModeEntry, (uintptr_t)g_EnterPendingSessionModeEntry, (uintptr_t)g_DrawTransitionModeEntry,
 };
-#endif
 #line 79
 #endif

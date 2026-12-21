@@ -6,7 +6,7 @@
 static inline void normalizeProjectionNormal(CVector3 *normal) {
     f32 length;
     f32 inverse;
-    length = Gu_Sqrtf(normal->x * normal->x + normal->y * normal->y + normal->z * normal->z);
+    length = R_Sqrtf(normal->x * normal->x + normal->y * normal->y + normal->z * normal->z);
     if (length != 0.0f) {
         inverse = g_vectorVerticalAngleLowerConstants[0] / length;
         normal->x *= inverse;

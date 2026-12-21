@@ -89,19 +89,9 @@ s32 Gobjinst_GetAnimationSectionDelta(LevelActor *actor, s32 deltaIndex) {
     if (actor->flags & 0x40000) {
         modelResource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 4, 0, 0, &s_actorAnimationResourceTag, 1);
         if (modelResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            deltaTable = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 1);
-#else
-#line 90
-            deltaTable = GetPackSection(*(void **) modelResource, 1);
-#endif
+            deltaTable = GetPackSection(((void *)(*(void **)modelResource)), 1);
             sectionDelta = deltaTable->deltas[deltaIndex];
-#if __SIZEOF_POINTER__ > 4
             Cache_UnlockResource(0, modelResource);
-#else
-#line 92
-            Cache_UnlockResource(0, GUEST_PTR(modelResource, void *));
-#endif
 #line 93
             return sectionDelta;
         }

@@ -17,42 +17,17 @@ s32 Pak_FormatVolumeSlotOne(struct Field *field) {
     char *text;
 
     if (step == 0) {
-#if __SIZEOF_POINTER__ > 4
-        field->text = GUEST_GET(g_volumeOneNeutralLabel, char *);
-#else
-#line 20
-        field->text = g_volumeOneNeutralLabel;
-#endif
+        field->text = ((char *)(g_volumeOneNeutralLabel));
     } else if (step == 15) {
-#if __SIZEOF_POINTER__ > 4
-        field->text = GUEST_GET(g_volumeOneMaximumLabel, char *);
-#else
-#line 22
-        field->text = g_volumeOneMaximumLabel;
-#endif
+        field->text = ((char *)(g_volumeOneMaximumLabel));
     } else if (step == -16) {
-#if __SIZEOF_POINTER__ > 4
-        field->text = GUEST_GET(g_volumeOneMinimumLabel, char *);
-#else
-#line 24
-        field->text = g_volumeOneMinimumLabel;
-#endif
+        field->text = ((char *)(g_volumeOneMinimumLabel));
     } else if (step > 0) {
-#if __SIZEOF_POINTER__ > 4
-        field->text = GUEST_GET(g_volumeOneValueLabel, char *);
-#else
-#line 26
-        field->text = g_volumeOneValueLabel;
-#endif
+        field->text = ((char *)(g_volumeOneValueLabel));
         text = field->text[g_gameSettings.language];
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_volumePositiveStepFormat, step);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        field->text = GUEST_GET(g_volumeOneValueLabel, char *);
-#else
-#line 30
-        field->text = g_volumeOneValueLabel;
-#endif
+        field->text = ((char *)(g_volumeOneValueLabel));
         text = field->text[g_gameSettings.language];
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_volumeNegativeStepFormat, step);
     }
@@ -70,59 +45,24 @@ s32 Pak_FormatVolumeSlotOne(struct Field *field) {
     char *text;
 
     if (step == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_volumeOneNeutralLabel);
-#else
-#line 48
-        field->text = &g_volumeOneNeutralLabel;
-#endif
+        ((field->text) = (&g_volumeOneNeutralLabel));
 #line 49
     } else if (step == 15) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_volumeOneMaximumLabel);
-#else
-#line 50
-        field->text = &g_volumeOneMaximumLabel;
-#endif
+        ((field->text) = (&g_volumeOneMaximumLabel));
 #line 51
     } else if (step == -16) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_volumeOneMinimumLabel);
-#else
-#line 52
-        field->text = &g_volumeOneMinimumLabel;
-#endif
+        ((field->text) = (&g_volumeOneMinimumLabel));
 #line 53
     } else if (step > 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_volumeOneValueLabel);
-#else
-#line 54
-        field->text = &g_volumeOneValueLabel;
-#endif
+        ((field->text) = (&g_volumeOneValueLabel));
 #line 55
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 55
-        text = *field->text;
-#endif
+        text = ((char *)(*((void **)(field->text))));
 #line 56
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_pakFormatSpacedInt2, step);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, &g_volumeOneValueLabel);
-#else
-#line 58
-        field->text = &g_volumeOneValueLabel;
-#endif
+        ((field->text) = (&g_volumeOneValueLabel));
 #line 59
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 59
-        text = *field->text;
-#endif
+        text = ((char *)(*((void **)(field->text))));
 #line 60
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_pakFormatSpacedInt3, step);
     }

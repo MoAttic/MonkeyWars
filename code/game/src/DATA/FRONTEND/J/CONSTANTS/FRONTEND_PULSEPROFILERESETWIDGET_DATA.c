@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "DATA/OVL1_J/FRONTEND_PULSEPROFILERESETWIDGET_DATA.H"
 
@@ -13,15 +14,15 @@ unsigned int g_FrontendPulseprofileresetwidgetWords1[1] = {
 extern char g_Menu_DispatchSoundSliderEventAddress[];
 extern char Frontend_HandleProfileResetConfirm_Address[];
 extern char g_Frontend_DispatchProfileResetEventAddress[];
-unsigned int D_src_9d8a2047[35] = {
-    0xe08, 24, (unsigned int)(g_Menu_DispatchSoundSliderEventAddress + 476), 0xe06,
-    24, (unsigned int)(g_Menu_DispatchSoundSliderEventAddress + 148), 0xe03, 24,
-    (unsigned int)(g_Menu_DispatchSoundSliderEventAddress + 428), 1, 24, (unsigned int)(Frontend_HandleProfileResetConfirm_Address + 96),
-    2, 24, (unsigned int)(Frontend_HandleProfileResetConfirm_Address + 64), 10,
-    24, (unsigned int)Frontend_HandleProfileResetConfirm_Address, 0, 0,
-    0, (unsigned int)(g_Frontend_DispatchProfileResetEventAddress + 1432), 2, 0xe06,
-    33, (unsigned int)(g_Frontend_DispatchProfileResetEventAddress + 1496), 2, 33,
-    (unsigned int)(g_Frontend_DispatchProfileResetEventAddress + 1708), 1, 33, (unsigned int)(g_Frontend_DispatchProfileResetEventAddress + 1536),
+uintptr_t D_src_9d8a2047[35] = {
+    0xe08, 24, (uintptr_t)(g_Menu_DispatchSoundSliderEventAddress + 476), 0xe06,
+    24, (uintptr_t)(g_Menu_DispatchSoundSliderEventAddress + 148), 0xe03, 24,
+    (uintptr_t)(g_Menu_DispatchSoundSliderEventAddress + 428), 1, 24, (uintptr_t)(Frontend_HandleProfileResetConfirm_Address + 96),
+    2, 24, (uintptr_t)(Frontend_HandleProfileResetConfirm_Address + 64), 10,
+    24, (uintptr_t)Frontend_HandleProfileResetConfirm_Address, 0, 0,
+    0, (uintptr_t)(g_Frontend_DispatchProfileResetEventAddress + 1432), 2, 0xe06,
+    33, (uintptr_t)(g_Frontend_DispatchProfileResetEventAddress + 1496), 2, 33,
+    (uintptr_t)(g_Frontend_DispatchProfileResetEventAddress + 1708), 1, 33, (uintptr_t)(g_Frontend_DispatchProfileResetEventAddress + 1536),
     0, 0, 0,
 };
 #endif
@@ -38,20 +39,12 @@ unsigned int D_src_9d8a2047[35] = {
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded us-rev1 data; explicit withholding in other holders. */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_FrontendPulseprofileresetwidgetPointerWords1, 4, 84)
-".long 0x00000E08,0x00000018,g_Frontend_PulseProfileResetWidgetPackedAddress24_FrontendPulseprofileresetwidgetData,0x00000E06,0x00000018,g_Frontend_CreateProfileResetScreenUsPackedAddress24,0x00000E03,0x00000018\n"
-".long g_Frontend_FreeProfileResetScreenPackedAddress24_FrontendPulseprofileresetwidgetData,0x00000001,0x00000018,g_ProfileReset_ReturnUnhandledEventPackedAddress24,0x00000002,0x00000018,g_Frontend_AcknowledgeProfileResetEventPackedAddress24_FrontendPulseprofileresetwidgetData,0x0000000A\n"
-".long 0x00000018,g_Frontend_HandleProfileResetConfirmPackedAddress24_FrontendPulseprofileresetwidgetData,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 41
-unsigned int g_FrontendPulseprofileresetwidgetPointerWords1[21] = {
-    0x00000E08, 0x00000018, (unsigned int)g_Frontend_PulseProfileResetWidgetPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000E06, 0x00000018, (unsigned int)g_Frontend_CreateProfileResetScreenUsPackedAddress24, 0x00000E03, 0x00000018,
-    (unsigned int)g_Frontend_FreeProfileResetScreenPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000001, 0x00000018, (unsigned int)g_ProfileReset_ReturnUnhandledEventPackedAddress24, 0x00000002, 0x00000018, (unsigned int)g_Frontend_AcknowledgeProfileResetEventPackedAddress24_FrontendPulseprofileresetwidgetData, 0x0000000A,
-    0x00000018, (unsigned int)g_Frontend_HandleProfileResetConfirmPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_FrontendPulseprofileresetwidgetPointerWords1[21] = {
+    0x00000E08, 0x00000018, (uintptr_t)g_Frontend_PulseProfileResetWidgetPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000E06, 0x00000018, (uintptr_t)g_Frontend_CreateProfileResetScreenUsPackedAddress24, 0x00000E03, 0x00000018,
+    (uintptr_t)g_Frontend_FreeProfileResetScreenPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000001, 0x00000018, (uintptr_t)g_ProfileReset_ReturnUnhandledEventPackedAddress24, 0x00000002, 0x00000018, (uintptr_t)g_Frontend_AcknowledgeProfileResetEventPackedAddress24_FrontendPulseprofileresetwidgetData, 0x0000000A,
+    0x00000018, (uintptr_t)g_Frontend_HandleProfileResetConfirmPackedAddress24_FrontendPulseprofileresetwidgetData, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 46
 #endif
 

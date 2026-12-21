@@ -1,7 +1,5 @@
+#include <stddef.h>
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4
-#include "core/n64c_completion_queue.h"
-#endif
 #include "COMMON/CARTRIDGEREADWORKER.H"
 #include "TEXTURE/CARTRIDGE_DMA_AND_AUDIO_TIMING_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -28,92 +26,71 @@ typedef struct Queue Queue;
 extern s32 osJamMesg(void *, OSMesg, s32);
 
 
-extern s32 __osPiRawStartDma(s32, u32, void *, u32);
-extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
+extern s32 osPiRawStartDma(s32, u32, void *, u32);
+extern void Cartridge_ReleaseReadRequest(CartridgeReadWorker *, CartridgeReadRequest *);
 
 /* One read request of the cartridge read worker, run as a native task step. The device read completes inside
- * __osPiRawStartDma and its completion message is already on the completion queue, so the step never blocks and the
+ * osPiRawStartDma and its completion message is already on the completion queue, so the step never blocks and the
  * worker needs no thread and no stack. */
 static void Cartridge_ReadWorkerStep(void *message, unsigned guest_word, void *arg) {
     CartridgeReadWorker *worker = arg;
     CartridgeReadRequest *request;
     OSMesg done;
 
-#if __SIZEOF_POINTER__ > 4
-    (void)message;
-    request = GUEST_PTR(guest_word, CartridgeReadRequest *);
-    __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
-    osRecvMesg(&worker->completionQueueStorage, &done, 1);
-    if (GUEST_GET_WORD(request->replyQueue) != 0) {
-        osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
-    }
-    Cartridge_ReleaseReadRequest(GUEST_WORD(s32, worker), request);
-#else
     (void)guest_word;
-    request = (CartridgeReadRequest *)message;
-    __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
+    request = message;
+    osPiRawStartDma(0, request->devAddr, ((void *)(request->buffer)), request->size);
     osRecvMesg(&worker->completionQueueStorage, &done, 1);
-    if (request->replyQueue != 0) {
-        osSendMesg(request->replyQueue, request->replyMsg, 1);
+    if (((uintptr_t)(request->replyQueue)) != 0) {
+        osSendMesg(((struct OSMesgQueue *)(request->replyQueue)), (OSMesg)((uintptr_t)(request->replyMsg)), 1);
     }
-    Cartridge_ReleaseReadRequest((s32)worker, request);
-#endif
+    Cartridge_ReleaseReadRequest(worker, request);
 }
 
 void Cartridge_StartReadWorker(CartridgeReadWorker *worker, s32 count) {
     OSMesgQueue *completionQueue;
-    s32 s0;
-    s32 s1;
 
-    osCreateMesgQueue(&worker->requestQueueStorage, &worker->requestMessages, 512);
+
+    osCreateMesgQueue(&worker->requestQueueStorage, worker->requestMessages, 512);
     completionQueue = &worker->completionQueueStorage;
     osCreateMesgQueue(completionQueue, &worker->completionMessage, 1);
     osSetEventMesg(8, completionQueue, 2001);
-    List_InitializeIntrusive(&worker->available, 24, 28);
-    List_InitializeIntrusive(&worker->pending, 24, 28);
-    s1 = 0;
-    s0 = 3688;
-    do {
-        ((struct LinkedWorldFlagsView *) ((char *)worker + s0))->flags = 0;
-        List_AppendIntrusive(&worker->available, (char *)worker + s0);
-        s1 += 1;
-        s0 += 32;
-    } while (s1 < 528);
+    const int prev = offsetof(CartridgeReadRequest, prev);
+    const int next = offsetof(CartridgeReadRequest, next);
+    List_InitializeIntrusive(&worker->available, prev, next);
+    List_InitializeIntrusive(&worker->pending, prev, next);
+    for (size_t i = 0; i < sizeof worker->requests / sizeof worker->requests[0]; ++i) {
+        worker->requests[i].active = 0;
+        List_AppendIntrusive(&worker->available, &worker->requests[i]);
+    }
     XPlus_FillMemory(&worker->stack, count, 0x400);
     Sys_TaskCreate(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
     osStartThread(worker);
 }
 
 void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker, u32 sourceAddress, s32 byteCount, void *extra) {
-    char queue[24];
-    s32 queue_init;
-    s32 completed;
+    OSMesgQueue queue[1];
+    OSMesg queue_init, completed;
     s32 remaining;
     s32 length;
-    Chunk *chunk;
+    CartridgeReadRequest *chunk;
 
     if (Sys_TaskActive()) {
         /* A native task step never blocks, and the read worker is itself a task that cannot run inside a step. The device
-         * read completes inside __osPiRawStartDma, so the step reads each chunk itself, as the worker's step does. */
+         * read completes inside osPiRawStartDma, so the step reads each chunk itself, as the worker's step does. */
         OSMesg done;
 
         remaining = byteCount;
         do {
             length = remaining < 8193 ? remaining : 0x2000;
-            __osPiRawStartDma(0, sourceAddress + (byteCount - remaining), (char *)extra + (byteCount - remaining), length);
+            osPiRawStartDma(0, sourceAddress + (byteCount - remaining), (char *)extra + (byteCount - remaining), length);
             osRecvMesg(&cartridgeReadWorker->completionQueueStorage, &done, 1);
             remaining -= length;
         } while (remaining != 0);
         return;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    u32 queue_pin = guest_pin(queue);
     osCreateMesgQueue(queue, (OSMesg *)&queue_init, 1);
-#else
-#line 65
-    osCreateMesgQueue(queue, &queue_init, 1);
-#endif
 #line 66
     remaining = byteCount;
     do {
@@ -122,62 +99,39 @@ void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker
         if (chunk == 0) {
             break;
         }
-        chunk->source = sourceAddress + (byteCount - remaining);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(chunk->destination, (char *) extra + (byteCount - remaining));
-#else
-#line 74
-        chunk->destination = (char *) extra + (byteCount - remaining);
-#endif
+        chunk->devAddr = sourceAddress + (byteCount - remaining);
+        ((chunk->buffer) = ((char *) extra + (byteCount - remaining)));
 #line 75
         if ((u32) remaining < 8193U) {
             length = remaining;
         }
-        chunk->length = length;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(chunk->queue, queue);
-#else
-#line 79
-        chunk->queue = queue;
-#endif
+        chunk->size = length;
+        chunk->replyQueue = queue;
+        chunk->replyMsg = NULL;
 #line 80
-        osJamMesg(&cartridgeReadWorker->requestQueueStorage, GUEST_WORD(OSMesg, chunk), 1);
+        osJamMesg(&cartridgeReadWorker->requestQueueStorage, ((OSMesg)(chunk)), 1);
         osRecvMesg(queue, &completed, 1);
         remaining -= length;
     } while (remaining != 0);
-#if __SIZEOF_POINTER__ > 4
-    n64c_guest_release_queue(queue);
-    n64c_guest_unpin(queue_pin);
-#endif
 }
 
 void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *worker, u32 source, s32 length, void *destination,
-                   Queue *queue, s32 value, s32 direct) {
+                   Queue *queue, uintptr_t value, s32 direct) {
     s32 remaining;
     s32 chunk_length;
-    Chunk *chunk;
+    CartridgeReadRequest *chunk;
 
     if (direct != 0) {
         chunk = Cartridge_AcquireReadRequest(worker);
         if (chunk != 0) {
-            chunk->source = source;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(chunk->destination, destination);
-#else
-#line 96
-            chunk->destination = destination;
-#endif
+            chunk->devAddr = source;
+            ((chunk->buffer) = (destination));
 #line 97
-            chunk->length = length;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(chunk->queue, queue);
-#else
-#line 98
-            chunk->queue = queue;
-#endif
+            chunk->size = length;
+            ((chunk->replyQueue) = (queue));
 #line 99
-            chunk->value = value;
-            osJamMesg(&worker->requestQueueStorage, GUEST_WORD(OSMesg, chunk), 1);
+            chunk->replyMsg = (void *)(uintptr_t)value;
+            osJamMesg(&worker->requestQueueStorage, ((OSMesg)(chunk)), 1);
         }
     } else {
         remaining = length;
@@ -187,44 +141,24 @@ void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *worker, u32 source, 
             if (chunk == 0) {
                 break;
             }
-            chunk->source = source + (length - remaining);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(chunk->destination, (char *)destination + (length - remaining));
-#else
-#line 111
-            chunk->destination = (char *)destination + (length - remaining);
-#endif
+            chunk->devAddr = source + (length - remaining);
+            ((chunk->buffer) = ((char *)destination + (length - remaining)));
 #line 112
             if ((u32)remaining < 8193U) {
                 chunk_length = remaining;
             }
             remaining -= chunk_length;
-            chunk->length = chunk_length;
+            chunk->size = chunk_length;
             if (remaining != 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(chunk->queue, 0);
-#else
-#line 118
-                chunk->queue = 0;
-#endif
+                ((chunk->replyQueue) = (void *)(0));
 #line 119
-                chunk->value = 0;
+                chunk->replyMsg = 0;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(chunk->queue, queue);
-#else
-#line 121
-                chunk->queue = queue;
-#endif
+                ((chunk->replyQueue) = (queue));
 #line 122
-                chunk->value = value;
+                chunk->replyMsg = (void *)(uintptr_t)value;
             }
-#if __SIZEOF_POINTER__ > 4
-            osSendMesg(&worker->requestQueueStorage, GUEST_WORD(OSMesg, chunk), 1);
-#else
-#line 124
-            osSendMesg(&worker->requestQueueStorage, GUEST_PTR(chunk, void *), 1);
-#endif
+            osSendMesg(&worker->requestQueueStorage, ((OSMesg)(chunk)), 1);
 #line 125
         } while ((chunk != 0) && (remaining != 0));
     }
@@ -238,19 +172,18 @@ void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *worker, u32 source, 
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 /* Cartridge read thread loop: waits on the manager's request queue; every message is a read request that is
- * read from the device through __osPiRawStartDma, awaited on the completion queue, acknowledged to its reply
+ * read from the device through osPiRawStartDma, awaited on the completion queue, acknowledged to its reply
  * queue when one is given and finally retired through Cartridge_ReleaseReadRequest. */
 
 
 
 
 
-extern s32 __osPiRawStartDma(s32, u32, void *, u32);
-extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
+extern s32 osPiRawStartDma(s32, u32, void *, u32);
+extern void Cartridge_ReleaseReadRequest(CartridgeReadWorker *, CartridgeReadRequest *);
 
 
 
-#if __SIZEOF_POINTER__ > 4
 void Cartridge_RunReadWorkerRev1(struct CartridgeReadWorker *worker) {
     struct CartridgeReadRequest *request;
     OSMesg msg;
@@ -258,32 +191,15 @@ void Cartridge_RunReadWorkerRev1(struct CartridgeReadWorker *worker) {
 
     for (;;) {
         osRecvMesg(&worker->requestQueueStorage, &msg, 1);
-        request = GUEST_PTR(msg, struct CartridgeReadRequest *);
-        __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
+        request = ((struct CartridgeReadRequest *)(msg));
+        osPiRawStartDma(0, request->devAddr, ((void *)(request->buffer)), request->size);
         osRecvMesg(&worker->completionQueueStorage, &done, 1);
-        if (GUEST_GET_WORD(request->replyQueue) != 0) {
-            osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
+        if (((uintptr_t)(request->replyQueue)) != 0) {
+            osSendMesg(((struct OSMesgQueue *)(request->replyQueue)), (OSMesg)((uintptr_t)(request->replyMsg)), 1);
         }
-        Cartridge_ReleaseReadRequest(GUEST_WORD(s32, worker), request);
+        Cartridge_ReleaseReadRequest(worker, request);
     }
 }
-#else
-#line 156
-void Cartridge_RunReadWorkerRev1(s32 cartridgeReadWorker) {
-    struct CartridgeReadRequest *request;
-    void *done;
-
-    for (;;) {
-        osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->requestQueueStorage, &request, 1);
-        __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
-        osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->completionQueueStorage, &done, 1);
-        if (request->replyQueue != 0) {
-            osSendMesg(request->replyQueue, request->replyMsg, 1);
-        }
-        Cartridge_ReleaseReadRequest(cartridgeReadWorker, request);
-    }
-}
-#endif
 #line 180
 #endif
 
@@ -291,8 +207,8 @@ void Cartridge_RunReadWorkerRev1(s32 cartridgeReadWorker) {
 /* Receives read requests, transfers and acknowledges each one. The timer-message
  * handling belongs to the separate US-rev1 routine, which this item does not contain. */
 
-extern s32 __osPiRawStartDma(s32, u32, void *, u32);
-extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
+extern s32 osPiRawStartDma(s32, u32, void *, u32);
+extern void Cartridge_ReleaseReadRequest(CartridgeReadWorker *, CartridgeReadRequest *);
 
 void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
     CartridgeReadRequest *request;
@@ -300,7 +216,7 @@ void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
 
     for (;;) {
         osRecvMesg(&worker->requestQueueStorage, &request, 1);
-        __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
+        osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
         osRecvMesg(&worker->completionQueueStorage, &done, 1);
         if (request->replyQueue != 0) {
             osSendMesg(request->replyQueue, request->replyMsg, 1);
@@ -313,12 +229,7 @@ void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
 void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker) {
     void *head;
 
-#if __SIZEOF_POINTER__ > 4
-    head = GUEST_GET(cartridgeReadWorker->available.head, void *);
-#else
-#line 215
-    head = cartridgeReadWorker->available.head;
-#endif
+    head = ((void *)(cartridgeReadWorker->available.head));
 #line 216
     if (head != 0) {
         List_RemoveIntrusive(&cartridgeReadWorker->available, head);
@@ -334,18 +245,11 @@ void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker) {
 
 
 
-void Cartridge_ReleaseReadRequest(s32 worker, CartridgeReadRequest *request) {
+void Cartridge_ReleaseReadRequest(CartridgeReadWorker * worker, CartridgeReadRequest *request) {
 
-#if __SIZEOF_POINTER__ > 4
-    List_RemoveIntrusive(&(GUEST_PTR(worker, CartridgeReadWorker *))->pending, request);
+    List_RemoveIntrusive(&worker->pending, request);
     request->active = 0;
-    List_PrependIntrusive(&(GUEST_PTR(worker, CartridgeReadWorker *))->available, request);
-#else
-#line 235
-    List_RemoveIntrusive(&((CartridgeReadWorker *)worker)->pending, request);
-    request->active = 0;
-    List_PrependIntrusive(&((CartridgeReadWorker *)worker)->available, request);
-#endif
+    List_PrependIntrusive(&worker->available, request);
 #line 238
 }
 

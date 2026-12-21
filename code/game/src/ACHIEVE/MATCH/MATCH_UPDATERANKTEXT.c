@@ -7,11 +7,26 @@
 
 #include "TYPES.H"
 typedef struct AchieveRecord { u8 pad0[0x78]; u8 active; u8 pad79[0x18]; u8 team; u8 pad92[4]; } AchieveRecord;
-extern u8 g_profileAchievementProgressRows[][0x96];
-extern s32 g_profileAchievementCountRows[][100];
-extern u8 g_profileAchievementCounters[];
-extern s8 g_matchAchievementQualificationFlagA;
-extern s8 g_matchAchievementQualificationFlagB;
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileAchievementProgressRows ((u8 (*)[0x96])(SettingsStorage() + 0x161))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileAchievementCountRows ((s32 (*)[100])(ProfileStorage() + 0x70))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileAchievementCounters ((u8 *)(ProfileStorage() + 0x26))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_matchAchievementQualificationFlagA (*((s8 *)(SettingsStorage() + 0x24)))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_matchAchievementQualificationFlagB (*((s8 *)(SettingsStorage() + 0x25)))
+
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, AchieveRecord [])
 extern s32 g_playerCountedShots[];
@@ -75,128 +90,28 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRankTitles[];
-#else
-#line 75
-extern char *g_profileRankTitles[];
-#endif
+extern void *g_profileRankTitles[];
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank0LocalizedTitles[];
-#else
-#line 77
-extern char *g_profileRank0LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank1LocalizedTitles[];
-#else
-#line 78
-extern char *g_profileRank1LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank2LocalizedTitles[];
-#else
-#line 79
-extern char *g_profileRank2LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank3LocalizedTitles[];
-#else
-#line 80
-extern char *g_profileRank3LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank4LocalizedTitles[];
-#else
-#line 81
-extern char *g_profileRank4LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank5LocalizedTitles[];
-#else
-#line 82
-extern char *g_profileRank5LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank6LocalizedTitles[];
-#else
-#line 83
-extern char *g_profileRank6LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank7LocalizedTitles[];
-#else
-#line 84
-extern char *g_profileRank7LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank8LocalizedTitles[];
-#else
-#line 85
-extern char *g_profileRank8LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank9LocalizedTitles[];
-#else
-#line 86
-extern char *g_profileRank9LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank10LocalizedTitles[];
-#else
-#line 87
-extern char *g_profileRank10LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank11LocalizedTitles[];
-#else
-#line 88
-extern char *g_profileRank11LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank12LocalizedTitles[];
-#else
-#line 89
-extern char *g_profileRank12LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank13LocalizedTitles[];
-#else
-#line 90
-extern char *g_profileRank13LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank14LocalizedTitles[];
-#else
-#line 91
-extern char *g_profileRank14LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank15LocalizedTitles[];
-#else
-#line 92
-extern char *g_profileRank15LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank16LocalizedTitles[];
-#else
-#line 93
-extern char *g_profileRank16LocalizedTitles[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank17LocalizedTitles[];
-#else
-#line 94
-extern char *g_profileRank17LocalizedTitles[];
-#endif
+extern void *g_profileRank0LocalizedTitles[];
+extern void *g_profileRank1LocalizedTitles[];
+extern void *g_profileRank2LocalizedTitles[];
+extern void *g_profileRank3LocalizedTitles[];
+extern void *g_profileRank4LocalizedTitles[];
+extern void *g_profileRank5LocalizedTitles[];
+extern void *g_profileRank6LocalizedTitles[];
+extern void *g_profileRank7LocalizedTitles[];
+extern void *g_profileRank8LocalizedTitles[];
+extern void *g_profileRank9LocalizedTitles[];
+extern void *g_profileRank10LocalizedTitles[];
+extern void *g_profileRank11LocalizedTitles[];
+extern void *g_profileRank12LocalizedTitles[];
+extern void *g_profileRank13LocalizedTitles[];
+extern void *g_profileRank14LocalizedTitles[];
+extern void *g_profileRank15LocalizedTitles[];
+extern void *g_profileRank16LocalizedTitles[];
+extern void *g_profileRank17LocalizedTitles[];
 extern char *g_profileRank18LocalizedTitles[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileRank19LocalizedTitles[];
-#else
-#line 96
-extern char *g_profileRank19LocalizedTitles[];
-#endif
+extern void *g_profileRank19LocalizedTitles[];
 #endif
 
 char *Match_UpdateRankText(s32 index) {
@@ -206,12 +121,7 @@ char *Match_UpdateRankText(s32 index) {
     s32 rank;
     if (index >= 4) {
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        return (GUEST_GET(g_profileRankTitles[0], char *));
-#else
-#line 106
-        return (g_profileRankTitles[0]);
-#endif
+        return (((char *)(g_profileRankTitles[0])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         return ((g_profileRank0LocalizedTitles)[g_languageIndex]);
 #endif
@@ -219,12 +129,7 @@ char *Match_UpdateRankText(s32 index) {
     count = 0;
     i = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
         if (Defs_TestBit(g_localPlayerProfiles[index].achievementFlags, i) == 1) {
-#else
-#line 114
-        if (Defs_TestBit(GUEST_PTR(g_localPlayerProfiles[index].achievementFlags, void *), i) == 1) {
-#endif
 #line 115
             count++;
         }
@@ -235,12 +140,7 @@ char *Match_UpdateRankText(s32 index) {
     case 1:
         rank = 0;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[0], char *));
-#else
-#line 124
-        text = (g_profileRankTitles[0]);
-#endif
+        text = (((char *)(g_profileRankTitles[0])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank0LocalizedTitles)[g_languageIndex]);
 #endif
@@ -249,12 +149,7 @@ char *Match_UpdateRankText(s32 index) {
     case 3:
         rank = 1;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[1], char *));
-#else
-#line 133
-        text = (g_profileRankTitles[1]);
-#endif
+        text = (((char *)(g_profileRankTitles[1])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank1LocalizedTitles)[g_languageIndex]);
 #endif
@@ -263,12 +158,7 @@ char *Match_UpdateRankText(s32 index) {
     case 5:
         rank = 2;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[2], char *));
-#else
-#line 142
-        text = (g_profileRankTitles[2]);
-#endif
+        text = (((char *)(g_profileRankTitles[2])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank2LocalizedTitles)[g_languageIndex]);
 #endif
@@ -277,12 +167,7 @@ char *Match_UpdateRankText(s32 index) {
     case 7:
         rank = 3;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[3], char *));
-#else
-#line 151
-        text = (g_profileRankTitles[3]);
-#endif
+        text = (((char *)(g_profileRankTitles[3])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank3LocalizedTitles)[g_languageIndex]);
 #endif
@@ -291,12 +176,7 @@ char *Match_UpdateRankText(s32 index) {
     case 9:
         rank = 4;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[4], char *));
-#else
-#line 160
-        text = (g_profileRankTitles[4]);
-#endif
+        text = (((char *)(g_profileRankTitles[4])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank4LocalizedTitles)[g_languageIndex]);
 #endif
@@ -305,12 +185,7 @@ char *Match_UpdateRankText(s32 index) {
     case 11:
         rank = 5;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[5], char *));
-#else
-#line 169
-        text = (g_profileRankTitles[5]);
-#endif
+        text = (((char *)(g_profileRankTitles[5])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank5LocalizedTitles)[g_languageIndex]);
 #endif
@@ -319,12 +194,7 @@ char *Match_UpdateRankText(s32 index) {
     case 13:
         rank = 6;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[6], char *));
-#else
-#line 178
-        text = (g_profileRankTitles[6]);
-#endif
+        text = (((char *)(g_profileRankTitles[6])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank6LocalizedTitles)[g_languageIndex]);
 #endif
@@ -333,12 +203,7 @@ char *Match_UpdateRankText(s32 index) {
     case 15:
         rank = 7;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[7], char *));
-#else
-#line 187
-        text = (g_profileRankTitles[7]);
-#endif
+        text = (((char *)(g_profileRankTitles[7])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank7LocalizedTitles)[g_languageIndex]);
 #endif
@@ -347,12 +212,7 @@ char *Match_UpdateRankText(s32 index) {
     case 17:
         rank = 8;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[8], char *));
-#else
-#line 196
-        text = (g_profileRankTitles[8]);
-#endif
+        text = (((char *)(g_profileRankTitles[8])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank8LocalizedTitles)[g_languageIndex]);
 #endif
@@ -361,12 +221,7 @@ char *Match_UpdateRankText(s32 index) {
     case 19:
         rank = 9;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[9], char *));
-#else
-#line 205
-        text = (g_profileRankTitles[9]);
-#endif
+        text = (((char *)(g_profileRankTitles[9])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank9LocalizedTitles)[g_languageIndex]);
 #endif
@@ -375,12 +230,7 @@ char *Match_UpdateRankText(s32 index) {
     case 21:
         rank = 10;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[10], char *));
-#else
-#line 214
-        text = (g_profileRankTitles[10]);
-#endif
+        text = (((char *)(g_profileRankTitles[10])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank10LocalizedTitles)[g_languageIndex]);
 #endif
@@ -390,12 +240,7 @@ char *Match_UpdateRankText(s32 index) {
     case 24:
         rank = 11;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[11], char *));
-#else
-#line 224
-        text = (g_profileRankTitles[11]);
-#endif
+        text = (((char *)(g_profileRankTitles[11])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank11LocalizedTitles)[g_languageIndex]);
 #endif
@@ -405,12 +250,7 @@ char *Match_UpdateRankText(s32 index) {
     case 27:
         rank = 12;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[12], char *));
-#else
-#line 234
-        text = (g_profileRankTitles[12]);
-#endif
+        text = (((char *)(g_profileRankTitles[12])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank12LocalizedTitles)[g_languageIndex]);
 #endif
@@ -420,12 +260,7 @@ char *Match_UpdateRankText(s32 index) {
     case 30:
         rank = 13;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[13], char *));
-#else
-#line 244
-        text = (g_profileRankTitles[13]);
-#endif
+        text = (((char *)(g_profileRankTitles[13])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank13LocalizedTitles)[g_languageIndex]);
 #endif
@@ -435,12 +270,7 @@ char *Match_UpdateRankText(s32 index) {
     case 33:
         rank = 14;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[14], char *));
-#else
-#line 254
-        text = (g_profileRankTitles[14]);
-#endif
+        text = (((char *)(g_profileRankTitles[14])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank14LocalizedTitles)[g_languageIndex]);
 #endif
@@ -450,12 +280,7 @@ char *Match_UpdateRankText(s32 index) {
     case 36:
         rank = 15;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[15], char *));
-#else
-#line 264
-        text = (g_profileRankTitles[15]);
-#endif
+        text = (((char *)(g_profileRankTitles[15])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank15LocalizedTitles)[g_languageIndex]);
 #endif
@@ -465,12 +290,7 @@ char *Match_UpdateRankText(s32 index) {
     case 39:
         rank = 16;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[16], char *));
-#else
-#line 274
-        text = (g_profileRankTitles[16]);
-#endif
+        text = (((char *)(g_profileRankTitles[16])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank16LocalizedTitles)[g_languageIndex]);
 #endif
@@ -482,12 +302,7 @@ char *Match_UpdateRankText(s32 index) {
     case 44:
         rank = 17;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[17], char *));
-#else
-#line 286
-        text = (g_profileRankTitles[17]);
-#endif
+        text = (((char *)(g_profileRankTitles[17])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank17LocalizedTitles)[g_languageIndex]);
 #endif
@@ -499,12 +314,7 @@ char *Match_UpdateRankText(s32 index) {
     case 49:
         rank = 18;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[18], char *));
-#else
-#line 298
-        text = (g_profileRankTitles[18]);
-#endif
+        text = (((char *)(g_profileRankTitles[18])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank18LocalizedTitles)[g_languageIndex]);
 #endif
@@ -512,12 +322,7 @@ char *Match_UpdateRankText(s32 index) {
     default:
         rank = 19;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        text = (GUEST_GET(g_profileRankTitles[19], char *));
-#else
-#line 306
-        text = (g_profileRankTitles[19]);
-#endif
+        text = (((char *)(g_profileRankTitles[19])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
         text = ((g_profileRank19LocalizedTitles)[g_languageIndex]);
 #endif
@@ -526,10 +331,6 @@ char *Match_UpdateRankText(s32 index) {
     g_localPlayerProfiles[index].rank = rank;
     return text;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ACHIEVE_MATCH_MATCH_UPDATERANKTEXT_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ACHIEVE_MATCH_MATCH_UPDATERANKTEXT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

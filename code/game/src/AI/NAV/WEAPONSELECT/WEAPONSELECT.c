@@ -20,12 +20,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 19
-extern WeaponInfo *g_weaponInfoByType[];
-#endif
+extern void *g_weaponInfoByType[];
 
 extern unsigned char g_actorParticleEffectSystem[];
 #define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char[])
@@ -72,17 +67,10 @@ static void Weapon_SupplyAmmoClass(Shared_ActorView *actor, const s16 *record) {
 void Weapon_SupplyAmmoClasses(Shared_ActorView *actor, s32 weapon) {
     WeaponInfo *info;
 
-#if __SIZEOF_POINTER__ > 4
-    info = GUEST_GET(g_weaponInfoByType[weapon], WeaponInfo *);
-    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->weaponClass, const s16 *));
-    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->alternateClass, const s16 *));
-    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->thirdClass, const s16 *));
-#else
-    info = g_weaponInfoByType[weapon];
-    Weapon_SupplyAmmoClass(actor, info->weaponClass);
-    Weapon_SupplyAmmoClass(actor, info->alternateClass);
-    Weapon_SupplyAmmoClass(actor, info->thirdClass);
-#endif
+    info = ((WeaponInfo *)(g_weaponInfoByType[weapon]));
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->weaponClass)));
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->alternateClass)));
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->thirdClass)));
 }
 
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
@@ -93,11 +81,7 @@ int Weapon_HoldPinned(void *player) {
     const char *name;
     s32 weapon;
 
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(actor->controls, void *);
-#else
-    record = actor->controls;
-#endif
+    record = ((void *)(actor->controls));
     weapon = Runner_PinnedWeapon(record);
     if (weapon < 0 || weapon >= 22) {
         return 0;
@@ -106,11 +90,7 @@ int Weapon_HoldPinned(void *player) {
     actor->actions[weapon].category = 0;
     Weapon_SupplyAmmoClasses(actor, weapon);
     actor->nextWeapon = (s16)weapon;
-#if __SIZEOF_POINTER__ > 4
-    name = GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[weapon], N64cGuestPtr *), N64cGuestPtr *), const char *);
-#else
-    name = (const char *)*(void **)*(void **)g_weaponInfoByType[weapon];
-#endif
+    name = ((const char *)(*((void **)(*((void **)(g_weaponInfoByType[weapon]))))));
     Random_NoteRunnerWeapon(record, actor->selectedAction, name);
     return 1;
 }
@@ -118,11 +98,7 @@ int Weapon_HoldPinned(void *player) {
 int Nav_HoldPinnedWeapon(WeaponSelectBrain *brain) {
     Shared_ActorView *actor;
 
-#if __SIZEOF_POINTER__ > 4
-    actor = (Shared_ActorView *)GUEST_GET(brain->player, SharedPlayer *);
-#else
-    actor = (Shared_ActorView *)brain->player;
-#endif
+    actor = (Shared_ActorView *)((SharedPlayer *)(brain->player));
     if (!Weapon_HoldPinned(actor)) {
         return 0;
     }
@@ -140,54 +116,29 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
     s32 weapon;
     s32 pick;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(brain->player, SharedPlayer *)->views1450.view1450_1.computer == 0) {
-#else
-#line 40
-    if (brain->player->views1450.view1450_1.computer == 0) {
-#endif
+    if (((SharedPlayer *)(brain->player))->views1450.view1450_1.computer == 0) {
 #line 41
         return;
     }
     if (Nav_HoldPinnedWeapon(brain)) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(brain->player, SharedPlayer *)->views5DC.view5E0_9.state == 14) {
-#else
-#line 43
-    if (brain->player->views5DC.view5E0_9.state == 14) {
-#endif
+    if (((SharedPlayer *)(brain->player))->views5DC.view5E0_9.state == 14) {
 #line 44
         Nav_RequestRandomArmedWeapon(brain);
         return;
     }
     holding = count = 0;
     for (i = count; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-        weapon = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_2.model, struct Model *)->slots[i];
-#else
-#line 49
-        weapon = brain->player->views18.view18_2.model->slots[i];
-#endif
+        weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->views18.view18_2.model))->slots[i];
 #line 50
         weapon -= 1219;
-#if __SIZEOF_POINTER__ > 4
-        if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(GUEST_GET(brain->player, SharedPlayer *), weapon) == 0) {
-#else
-#line 51
-        if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(brain->player, weapon) == 0) {
-#endif
+        if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(((SharedPlayer *)(brain->player)), weapon) == 0) {
 #line 52
             continue;
         }
         if ((u32)weapon >= 2) {
-#if __SIZEOF_POINTER__ > 4
-            switch (GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views5D8.view5D8_1.record, struct Record *)->difficulty) {
-#else
-#line 55
-            switch (brain->player->views5D8.view5D8_1.record->difficulty) {
-#endif
+            switch (((struct Record *)(((SharedPlayer *)(brain->player))->views5D8.view5D8_1.record))->difficulty) {
 #line 56
             case 1:
                 goto second;
@@ -196,21 +147,11 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
             case 2:
                 goto add;
             default:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views5D8.view5D8_1.record, struct Record *)->difficulty = 0;
-#else
-#line 63
-                brain->player->views5D8.view5D8_1.record->difficulty = 0;
-#endif
+                ((struct Record *)(((SharedPlayer *)(brain->player))->views5D8.view5D8_1.record))->difficulty = 0;
 #line 64
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(GUEST_GET(g_weaponInfoByType[weapon], WeaponInfo *)->weaponClass, s16 *) == 1) {
-#else
-#line 66
-            if (*g_weaponInfoByType[weapon]->weaponClass == 1) {
-#endif
+            if (*((s16 *)(((WeaponInfo *)(g_weaponInfoByType[weapon]))->weaponClass)) == 1) {
 #line 67
                 continue;
             }
@@ -218,44 +159,24 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
                 weapon = 5;
             }
         second:
-#if __SIZEOF_POINTER__ > 4
-            if (*GUEST_GET(GUEST_GET(g_weaponInfoByType[weapon], WeaponInfo *)->weaponClass, s16 *) == 2) {
-#else
-#line 73
-            if (*g_weaponInfoByType[weapon]->weaponClass == 2) {
-#endif
+            if (*((s16 *)(((WeaponInfo *)(g_weaponInfoByType[weapon]))->weaponClass)) == 2) {
 #line 74
                 continue;
             }
         }
     add:
         choices[count++] = weapon;
-#if __SIZEOF_POINTER__ > 4
-        if (weapon == GUEST_GET(brain->player, SharedPlayer *)->views5E8.view62E_14.weapon) {
-#else
-#line 79
-        if (weapon == brain->player->views5E8.view62E_14.weapon) {
-#endif
+        if (weapon == ((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon) {
 #line 80
             holding = 1;
         }
     }
     if (holding) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(brain->player, SharedPlayer *)->views5E8.view62E_14.weapon == 4 && GUEST_GET(brain->player, SharedPlayer *)->views1C.view594_39.gear == 2) {
-#else
-#line 84
-        if (brain->player->views5E8.view62E_14.weapon == 4 && brain->player->views1C.view594_39.gear == 2) {
-#endif
+        if (((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon == 4 && ((SharedPlayer *)(brain->player))->views1C.view594_39.gear == 2) {
 #line 85
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (Particle_CountOwnerListOneEffects(g_actorParticleEffectSystem, GUEST_GET(brain->player, SharedPlayer *)) > 0) {
-#else
-#line 87
-        if (Particle_CountOwnerListOneEffects(g_actorParticleEffectSystem, brain->player) > 0) {
-#endif
+        if (Particle_CountOwnerListOneEffects(g_actorParticleEffectSystem, ((SharedPlayer *)(brain->player))) > 0) {
 #line 88
             return;
         }
@@ -267,19 +188,9 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
         return;
     }
     pick = choices[Graphu64_NextRandom() % count];
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(brain->player, SharedPlayer *)->views5E8.view770_92.nextWeapon = pick;
-#else
-#line 98
-    brain->player->views5E8.view770_92.nextWeapon = pick;
-#endif
+    ((SharedPlayer *)(brain->player))->views5E8.view770_92.nextWeapon = pick;
 #line 99
-#if __SIZEOF_POINTER__ > 4
-    if (pick != GUEST_GET(brain->player, SharedPlayer *)->views5E8.view62E_14.weapon) {
-#else
-#line 99
-    if (pick != brain->player->views5E8.view62E_14.weapon) {
-#endif
+    if (pick != ((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon) {
 #line 100
         brain->switchTimer = 0;
     }
@@ -287,12 +198,7 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
 
 int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-#if __SIZEOF_POINTER__ > 4
-    char *ammo = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_1.track, char *);
-#else
-#line 106
-    char *ammo = brain->player->views18.view18_1.track;
-#endif
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
 #line 107
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[0])));
     return 1;
@@ -300,12 +206,7 @@ int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
 
 int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-#if __SIZEOF_POINTER__ > 4
-    char *ammo = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_1.track, char *);
-#else
-#line 113
-    char *ammo = brain->player->views18.view18_1.track;
-#endif
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
 #line 114
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
@@ -313,12 +214,7 @@ int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
 
 int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-#if __SIZEOF_POINTER__ > 4
-    char *ammo = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_1.track, char *);
-#else
-#line 120
-    char *ammo = brain->player->views18.view18_1.track;
-#endif
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
 #line 121
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[2])));
     return 1;
@@ -326,12 +222,7 @@ int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
 
 int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
     WeaponSelectBrain *brain = controller;
-#if __SIZEOF_POINTER__ > 4
-    char *ammo = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_1.track, char *);
-#else
-#line 127
-    char *ammo = brain->player->views18.view18_1.track;
-#endif
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
 #line 128
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
@@ -339,12 +230,7 @@ int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
 
 int Nav_SelectSecondAmmoGroupVariantTwo(void *controller) {
     WeaponSelectBrain *brain = controller;
-#if __SIZEOF_POINTER__ > 4
-    char *ammo = GUEST_GET(GUEST_GET(brain->player, SharedPlayer *)->views18.view18_1.track, char *);
-#else
-#line 134
-    char *ammo = brain->player->views18.view18_1.track;
-#endif
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
 #line 135
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;

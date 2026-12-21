@@ -24,12 +24,7 @@ CVector3 Track_EvaluateTrackColor(f32 t) {
     CVector3 a;
     CVector3 b;
 
-#if __SIZEOF_POINTER__ > 4
-    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
-#else
-#line 27
-    track = GetPackSection(g_cinemaSequenceState->resource, 1);
-#endif
+    track = GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 1);
 #line 28
     count = track[1];
     key = (PositionKey *)(track + 2);

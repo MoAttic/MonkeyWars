@@ -49,29 +49,14 @@ void Player_DrawPlayerModel(void *player, void *camera) {
     value = 102;
     if (g_gameSettings.local != 0) {
         if ((g_resultExitPending != 0) &&
-#if __SIZEOF_POINTER__ > 4
-            (GUEST_GET(((Shared_ActorView *)player)->controls, struct Shared_ControlView *)->transientFlag != 0)) {
-#else
-#line 51
-            (((Shared_ActorView *)player)->controls->transientFlag != 0)) {
-#endif
+            (((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->transientFlag != 0)) {
 #line 52
             value = g_fragTagModelId;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            value = g_characterModelIds[(GUEST_GET(((LevelActor *)player)->definition, MovementDescriptor *))->body.header.character];
-#else
-#line 54
-            value = g_characterModelIds[((MovementDescriptor *)((LevelActor *)player)->definition)->body.header.character];
-#endif
+            value = g_characterModelIds[(((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character];
 #line 55
             ((LevelActor *)player)->renderPass =
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(((Shared_ActorView *)player)->controls, struct Shared_ControlView *)->playerId;
-#else
-#line 56
-                ((Shared_ActorView *)player)->controls->playerId;
-#endif
+                ((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->playerId;
 #line 57
         }
     }
@@ -99,12 +84,7 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         (((Shared_ActorView *)player)->lives != 0)) {
         Geometry_InvalidateMaterialKeys();
 
-#if __SIZEOF_POINTER__ > 4
-        entry = GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction], void *);
-#else
-#line 99
-        entry = g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction];
-#endif
+        entry = ((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]));
         rect = camera->viewport;
         x = rect[0];
         y = rect[1];

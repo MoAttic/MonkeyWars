@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_INTEGERSTATE1250_H
 #define COMMON_INTEGERSTATE1250_H
@@ -40,20 +40,10 @@ struct ScoredPlayerRecord;
 struct ScoreTable;
 struct ScoredPlayerRecord {
     u8 pad0000[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr scores;
-#else
-#line 41
-    struct ScoreTable *scores;
-#endif
+    void *scores;
 #line 42
     u8 pad05DC[0x16E0 - 0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 43
-    struct ScoredPlayerRecord *next;
-#endif
+    void *next;
 #line 44
     u8 pad16E4[4];
 };
@@ -106,20 +96,10 @@ struct Context;
 struct ScoredPlayerRecord;
 struct Context {
     u8 pad00[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 95
-    struct ScoredPlayerRecord *base;
-#endif
+    void *base;
 #line 96
     u8 pad08[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 97
-    struct ScoredPlayerRecord *head;
-#endif
+    void *head;
 #line 98
 };
 
@@ -161,11 +141,7 @@ typedef struct PlayerAlternateFireStateView PlayerAlternateFireStateView;
 struct PlayerLoopingSoundHandleView;
 typedef struct PlayerLoopingSoundHandleView PlayerLoopingSoundHandleView;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE1250_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE1250_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

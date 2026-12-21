@@ -8,19 +8,9 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 
 f32 Bound_ReadBoundValue(MenuBindingItemView *item) {
-#if __SIZEOF_POINTER__ > 4
- Binding *v = GUEST_GET(item->binding, Binding *);
-#else
-#line 11
- Binding *v = item->binding;
-#endif
+ Binding *v = ((Binding *)(item->binding));
 #line 12
-#if __SIZEOF_POINTER__ > 4
- void *p = GUEST_GET_CB(v->storage, void * (*)(void))();
-#else
-#line 12
- void *p = v->storage();
-#endif
+ void *p = ((void * (*)(void))(v->storage))();
 #line 13
  switch(v->type) {
  default: return 0.0f;
@@ -40,19 +30,9 @@ void Bound_WriteBoundValue(MenuBindingItemView *item,float value) {
  float *storage;
  struct Binding *binding;
  unsigned int *word;
-#if __SIZEOF_POINTER__ > 4
- binding=GUEST_GET(item->binding, struct Binding *);
-#else
-#line 31
- binding=item->binding;
-#endif
+ binding=((struct Binding *)(item->binding));
 #line 32
-#if __SIZEOF_POINTER__ > 4
- storage=GUEST_GET_CB(binding->storage, void * (*)(void))();
-#else
-#line 32
- storage=binding->storage();
-#endif
+ storage=((void * (*)(void))(binding->storage))();
 #line 33
 
  switch(binding->type) {

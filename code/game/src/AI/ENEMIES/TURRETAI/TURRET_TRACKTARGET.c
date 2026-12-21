@@ -37,7 +37,7 @@ typedef union NavRider { TurretRiderTargetView target; Rider rider; struct { cha
 /* Callers reserve a 136-byte result workspace shared by both target searches. */
 static inline void navRotation(CQuatern *q,CVector3 *aim) {
     *q = CVector3_GetDirectionRotation2(aim); }
-typedef union NavResult { Result result; BarrelTargetInfo output; struct { s32 kind; GUEST_PTR_FIELD(void *) target; f32 projection; char padC[0x88-0xC]; } workspace; } NavResult;
+typedef union NavResult { Result result; BarrelTargetInfo output; struct { s32 kind; void * target; f32 projection; char padC[0x88-0xC]; } workspace; } NavResult;
 
 static inline void navProject(f32 *matrix,CVector3 *local,CVector3 *out,CVector3 *to,CVector3 *from) { Graphu64_SubtractVectors(local,to,from); Graphu64_TransformDirectionTranspose(matrix,local,out); }
 
@@ -88,12 +88,7 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
     CTurretIntelligence *turret;
 
     inFireCone = 0;
-#if __SIZEOF_POINTER__ > 4
-    turret = &GUEST_GET(actor->player.views18.navigationTrack, struct NavigationTrack *)->segment;
-#else
-#line 91
-    turret = &actor->player.views18.navigationTrack->segment;
-#endif
+    turret = &((struct NavigationTrack *)(actor->player.views18.navigationTrack))->segment;
 #line 92
     work.heading = actor->player.views1C.view6C_4.heading - riderState->nav.heading;
     Graphu64_WrapPeriodicValue(&work.heading);
@@ -106,12 +101,7 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
         AI_DynTurretGetTargetInfo(&actor->player,&riderState->target,&work.result.result);
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(riderState->target.target, SharedPlayer *);
-#else
-#line 103
-    target = riderState->target.target;
-#endif
+    target = ((SharedPlayer *)(riderState->target.target));
 #line 104
     if ((target != NULL) && (work.result.result.distance <= turret->m_SightRadius)) {
         heightScale = k_turretAimHeightScale;
@@ -184,55 +174,25 @@ s32 Turret_BuildPlaneRot(s32 out, s32 actor, struct RotationObject *rotation) {
     angles.x = rotation->angleX;
     angles.y = rotation->angleY;
     angles.z = rotation->angleZ;
-    *GUEST_PTR(out, CQuatern *) = CVector3_GetDirectionRotation2(&angles);
+    *((CQuatern *)(out)) = CVector3_GetDirectionRotation2(&angles);
     return out;
 }
 void Turret_Construct(struct ItemMenuSelectionView *owner, struct TurretSetupState *record)
 {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->table, g_turretDispatchTable);
-#else
-#line 181
-    record->table = g_turretDispatchTable;
-#endif
+    ((record->table) = (g_turretDispatchTable));
 #line 182
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->first, Turret_AdvanceRomEntry);
-#else
-#line 182
-    record->first = Turret_AdvanceRomEntry;
-#endif
+    ((record->first) = (Turret_Advance));
 #line 183
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->second, Turret_DecreaseHealthRomEntry);
-#else
-#line 183
-    record->second = Turret_DecreaseHealthRomEntry;
-#endif
+    ((record->second) = (Turret_DecreaseHealth));
 #line 184
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->third, Turret_CalcOrientMtxRomEntry);
-#else
-#line 184
-    record->third = Turret_CalcOrientMtxRomEntry;
-#endif
+    ((record->third) = (Turret_CalcOrientMtx));
 #line 185
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(record->fourth, Turret_SpecialEffectsRomEntry);
-#else
-#line 185
-    record->fourth = Turret_SpecialEffectsRomEntry;
-#endif
+    ((record->fourth) = (Turret_SpecialEffects));
 #line 186
     if (owner->id == 1036) {
         record->a = 0;
         record->b = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(record->fourth, Turret_SpecialEffectsRomEntry);
-#else
-#line 189
-        record->fourth = Turret_SpecialEffectsRomEntry;
-#endif
+        ((record->fourth) = (Turret_SpecialEffects));
 #line 190
         record->rate = 200;
         record->c = 0;
@@ -245,12 +205,7 @@ void Turret_Setup(LevelActor *actor, struct TurretSetupState *turret) {
     s32 flags;
     ActorMotionDefinition *record;
 
-#if __SIZEOF_POINTER__ > 4
-    record = &(GUEST_GET(actor->definition, ActorMotionResource *))->motion;
-#else
-#line 201
-    record = &((ActorMotionResource *)actor->definition)->motion;
-#endif
+    record = &(((ActorMotionResource *)(actor->definition)))->motion;
 #line 202
     if (actor->type == 1036) {
         turret->speed = k_turretInitialSpeeds[1];
@@ -280,19 +235,9 @@ void Turret_Setup(LevelActor *actor, struct TurretSetupState *turret) {
 }
 
 void Turret_Advance(char *actor, Obj *state) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(state->hook)!= 0 && GUEST_GET_WORD(GUEST_GET(state->hook, struct Hook *)->fn)!= 0) {
-#else
-#line 230
-    if (state->hook != 0 && state->hook->fn != 0) {
-#endif
+    if (((uintptr_t)(state->hook))!= 0 && ((uintptr_t)(((struct Hook *)(state->hook))->fn))!= 0) {
 #line 231
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(GUEST_GET(state->hook, struct Hook *)->fn, void (*)(void *, void *))(actor, state);
-#else
-#line 231
-        state->hook->fn(actor, state);
-#endif
+        ((void (*)(void *, void *))(((struct Hook *)(state->hook))->fn))(actor, state);
 #line 232
     }
     if (((struct ItemMenuSelectionView *)(actor))->id == 1036) {
@@ -305,12 +250,7 @@ void Turret_Advance(char *actor, Obj *state) {
 
 /** Return the nested record's field, or a fallback constant when zero. */
 int Turret_Anim_ACTIVATE(struct Owner *owner) {
-#if __SIZEOF_POINTER__ > 4
-    int activationAnimation = (GUEST_GET(owner->track, struct MenuRules *))->locked;
-#else
-#line 243
-    int activationAnimation = ((struct MenuRules *) owner->track)->locked;
-#endif
+    int activationAnimation = (((struct MenuRules *)(owner->track)))->locked;
 #line 244
     if (activationAnimation != 0) {
         return activationAnimation;
@@ -323,10 +263,6 @@ void Turret_Code_ACTIVATE(void *a, struct WeaponEventSource *b) {
         Actor_RequestActorState(a, b, 62);
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_AI_ENEMIES_TURRETAI_TURRET_TRACKTARGET_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_AI_ENEMIES_TURRETAI_TURRET_TRACKTARGET_C.H"
-#endif
 #endif
 /* end of guest layout checks */

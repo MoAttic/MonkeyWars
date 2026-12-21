@@ -32,19 +32,9 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
         return;
     }
     if (((Shared_World *)world)->level == index) {
-#if __SIZEOF_POINTER__ > 4
-        entry = (char *)&GUEST_GET(((LevelActorArrayView *)world)->actors, ActorLinkedControllerView *)[(s32)actorIndex];
-#else
-#line 34
-        entry = (char *)&((LevelActorArrayView *)world)->actors[(s32)actorIndex];
-#endif
+        entry = (char *)&((ActorLinkedControllerView *)(((LevelActorArrayView *)world)->actors))[(s32)actorIndex];
 #line 35
-#if __SIZEOF_POINTER__ > 4
-        cond = GUEST_GET(((LevelActor *)entry)->definition, struct Def *);
-#else
-#line 35
-        cond = (struct Def *)((LevelActor *)entry)->definition;
-#endif
+        cond = ((struct Def *)(((LevelActor *)entry)->definition));
 #line 36
         if ((u32) (cond->type - 9) < 2) {
             if (cond->flags & 0x200) {
@@ -52,12 +42,7 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    levelResources = GUEST_GET(((Shared_World *)world)->bitSections, void *);
-#else
-#line 42
-    levelResources = ((Shared_World *)world)->bitSections;
-#endif
+    levelResources = ((void *)(((Shared_World *)world)->bitSections));
 #line 43
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), (s32) index), 0);
     GetPackSection(table, 0);
@@ -88,12 +73,7 @@ void Scene_SetRecordBitForLevel(Field_void_80 *worldState, s32 index, s32 record
     s32 idx;
     s32 idx2;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 1);
-#else
-#line 72
-    table = GetPackSection(GetPackSection(GetPackSection(worldState->value, 0), index), 1);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->value)), 0), index), 1);
 #line 73
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -127,12 +107,7 @@ void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     s32 idx2;
 
     bitIndex = levelBitRecord->bitIndex;
-#if __SIZEOF_POINTER__ > 4
-    levelResources = GUEST_GET(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels, void *);
-#else
-#line 105
-    levelResources = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels;
-#endif
+    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
 #line 106
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
@@ -165,12 +140,7 @@ s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     s32 mask;
 
     bitIndex = levelBitRecord->bitIndex;
-#if __SIZEOF_POINTER__ > 4
-    levelResources = GUEST_GET(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels, void *);
-#else
-#line 137
-    levelResources = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels;
-#endif
+    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
 #line 138
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
@@ -192,12 +162,7 @@ void Scene_SetTriggerBitForLevel(Field_void_80 *worldState, s32 index, s32 trigg
     s32 idx;
     s32 idx2;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 2);
-#else
-#line 158
-    table = GetPackSection(GetPackSection(GetPackSection(worldState->value, 0), index), 2);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->value)), 0), index), 2);
 #line 159
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -232,12 +197,7 @@ void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
     s32 idx2;
 
     bitIndex = item->bitIndex;
-#if __SIZEOF_POINTER__ > 4
-    levelResources = GUEST_GET(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels, void *);
-#else
-#line 192
-    levelResources = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels;
-#endif
+    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
 #line 193
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
@@ -270,12 +230,7 @@ s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger) {
     s32 mask;
 
     bitIndex = ((Record14 *)trigger)->reserved13;
-#if __SIZEOF_POINTER__ > 4
-    levelResources = GUEST_GET(world->bitSections, void *);
-#else
-#line 224
-    levelResources = world->bitSections;
-#endif
+    levelResources = ((void *)(world->bitSections));
 #line 225
     levelIndex = world->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
@@ -293,24 +248,14 @@ s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger) {
 s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 counterId) {
     s32 i;
     void *record;
-#if __SIZEOF_POINTER__ > 4
-    Table *list = GUEST_GET(counterOwner->list, Table *);
-#else
-#line 241
-    Table *list = counterOwner->list;
-#endif
+    Table *list = ((Table *)(counterOwner->list));
 #line 242
     s32 count = list->count;
     s32 *ids = list->deltas;
 
     for (i = 0; i < count; i++) {
         if (ids[i] == counterId) {
-#if __SIZEOF_POINTER__ > 4
-            record = GetPackSection(GUEST_GET(counterOwner->resource, void *), 1);
-#else
-#line 247
-            record = GetPackSection(counterOwner->resource, 1);
-#endif
+            record = GetPackSection(((void *)(counterOwner->resource)), 1);
 #line 248
             GetPackSection(record, 0);
             return ((u8 *)GetPackSection(record, 1))[i];
@@ -323,12 +268,7 @@ s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 
 void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex) {
     u8 *counter;
     void *counterSections;
-#if __SIZEOF_POINTER__ > 4
-    counterSections = GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
-#else
-#line 259
-    counterSections = GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
-#endif
+    counterSections = GetPackSection((((void *)(((struct Field_void_80 *) ((s8 *) world))->value))), 1);
 #line 260
     GetPackSection(counterSections, 0);
     counter = GetPackSection(counterSections, 1) + triggerIndex;
@@ -340,20 +280,15 @@ extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
 
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, s32)
+
+extern void CResource_UnpackRequest();
+
 
 s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex) {
     void *packSectionResult;
     u8 *result;
 
-#if __SIZEOF_POINTER__ > 4
-    packSectionResult = GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
-#else
-#line 276
-    packSectionResult = GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
-#endif
+    packSectionResult = GetPackSection((((void *)(((struct Field_void_80 *) ((s8 *) world))->value))), 1);
 #line 277
     GetPackSection(packSectionResult, 0);
     result = (u8 *)((char *)GetPackSection(packSectionResult, 1)) + triggerIndex;
@@ -366,37 +301,27 @@ void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 
     s32 resourceSize;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(world->lookupTable, StridedTable *);
-#else
-#line 288
-    table = world->lookupTable;
-#endif
+    table = ((StridedTable *)(world->lookupTable));
 #line 289
     idx = Defs_FindSortedValue(table->data, table->count, resourceId);
     if (idx == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    result = LocatePackSection(GUEST_GET(world->lookupDirectory, void *), world->lookupBank, idx, &resourceSize);
-#else
-#line 293
-    result = LocatePackSection(world->lookupDirectory, world->lookupBank, idx, &resourceSize);
-#endif
+    result = LocatePackSection(((void *)(world->lookupDirectory)), world->lookupBank, idx, &resourceSize);
 #line 294
-    return Cache_RequestResource(0, result, result, resourceSize, mode, 0, &g_cResource_UnpackRequestEntry, &s_binaryBlockText, direct);
+    return Cache_RequestResource(0, result, result, resourceSize, mode, 0, &CResource_UnpackRequest, &s_binaryBlockText, direct);
 }
 
 /* Starts a sound effect from the world's sound table: looks the id up (0 or unknown returns 0),
  * picks the effect's behaviour table (ids 5 and 7 have their own, everything else the default), sets
  * the loop/priority bits 0x4 or 0x18 from the id's range, and queues it through Cache_RequestResource. */
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, s32)
-extern s32 g_scene_UnpackImagesWithLowBoostEntry;
-extern s32 g_scene_UnpackImagesWithHighBoostEntry;
+
+extern void CResource_UnpackRequest();
+
+extern void Scene_UnpackImagesWithLowBoost();
+extern void Scene_UnpackImagesWithHighBoost();
 extern s32 s_graphicsetText;
-s32 Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
+void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
     s32 index;
     s32 *behaviour;
     s32 handle;
@@ -405,25 +330,20 @@ s32 Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
     if (id == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    index = Defs_FindSortedValue(GUEST_GET(world->resourceKindTable, struct SceneModelIdTable *)->entries, GUEST_GET(world->resourceKindTable, struct SceneModelIdTable *)->count, id);
-#else
-#line 311
-    index = Defs_FindSortedValue(world->resourceKindTable->entries, world->resourceKindTable->count, id);
-#endif
+    index = Defs_FindSortedValue(((struct SceneModelIdTable *)(world->resourceKindTable))->entries, ((struct SceneModelIdTable *)(world->resourceKindTable))->count, id);
 #line 312
     if (index == -1) {
         return 0;
     }
     switch (id) {
     case 5:
-        behaviour = &g_scene_UnpackImagesWithLowBoostEntry;
+        behaviour = &Scene_UnpackImagesWithLowBoost;
         break;
     case 7:
-        behaviour = &g_scene_UnpackImagesWithHighBoostEntry;
+        behaviour = &Scene_UnpackImagesWithHighBoost;
         break;
     default:
-        behaviour = &g_cResource_UnpackRequestEntry;
+        behaviour = &CResource_UnpackRequest;
         break;
     }
     switch (id) {
@@ -445,18 +365,8 @@ s32 Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
         flags |= 4;
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    handle = LocatePackSection(GUEST_GET(world->resourceKindDirectory, void *), world->resourceKindBank, index, &out);
-#else
-#line 345
-    handle = LocatePackSection(world->resourceKindDirectory, world->resourceKindBank, index, &out);
-#endif
+    handle = LocatePackSection(((void *)(world->resourceKindDirectory)), world->resourceKindBank, index, &out);
 #line 346
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(s32, Cache_RequestResource(0, handle, handle, out, flags, GUEST_WORD(s32, world), behaviour, &s_graphicsetText, extra));
-#else
-#line 346
-    return GUEST_WORD(int, Cache_RequestResource(0, handle, handle, out, flags, GUEST_WORD(int, world), behaviour, &s_graphicsetText, extra));
-#endif
+    return Cache_RequestResource(0, handle, handle, out, flags, (uintptr_t)world, behaviour, &s_graphicsetText, extra);
 #line 347
 }

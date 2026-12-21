@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/RECORDRECATCV1.H"
@@ -50,12 +51,7 @@ static inline s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         return g_introSelectedItem;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 52
-    return record->owner->controllerPort;
-#endif
+    return ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 53
 }
 
@@ -85,9 +81,9 @@ static inline s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
 
 
 
-extern void Menu_OpenDialog(void *dst, void *text, int player, int controller, int dialogParameter);
+extern void Menu_OpenDialog(void *dst, void *text, intptr_t player, intptr_t controller, intptr_t dialogParameter);
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 extern s32 g_frontendResourceLoadStage;
 /* Starts the action's channel (g_introSelectedItem in demo mode, else the record's inner value) through Snapshot_CheckStatusPrompt; on success loads the record's actor resource into g_matchEndingTeamWheelClose and latches g_pakMenuPromptAccepted, otherwise loads the shared fallback text with the actor as extra argument. Returns 1. */
@@ -97,31 +93,16 @@ s32 Pak_OpenPakChannel(s32 unused0, Shared_PakMenu *menu) {
     if (g_pakUseScannedChannel != 0) {
         channel = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        channel = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 91
-        channel = menu->owner->controllerPort;
-#endif
+        channel = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 92
     }
     if (Snapshot_CheckStatusPrompt(menu, channel, 1) != 0) {
         g_pakMenuPromptAccepted = 1;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->dialogText, void *), GUEST_GET_WORD(menu->player), GUEST_GET_WORD(menu->owner), 0);
-#else
-#line 95
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->dialogText, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->owner), 0);
-#endif
+        Menu_OpenDialog(g_matchEndingTeamWheelClose, ((void *)(menu->dialogText)), ((uintptr_t)(menu->player)), ((uintptr_t)(menu->owner)), 0);
 #line 96
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_pakChannelFallbackDialogText, GUEST_GET_WORD(menu->player), GUEST_GET_WORD(menu->owner), GUEST_GET_WORD(menu->dialogText));
-#else
-#line 98
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_pakChannelFallbackDialogText, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->owner), GUEST_WORD(int, menu->dialogText));
-#endif
+    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_pakChannelFallbackDialogText, ((uintptr_t)(menu->player)), ((uintptr_t)(menu->owner)), ((uintptr_t)(menu->dialogText)));
 #line 99
     return 1;
 }
@@ -133,49 +114,24 @@ s32 Pak_OpenPakStatusPrompt(void *menuContext, Shared_PakMenu *menu) {
     if (g_pakUseScannedChannel != 0) {
         channel = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        channel = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 109
-        channel = menu->owner->controllerPort;
-#endif
+        channel = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 110
     }
     g_pakMenuPromptAccepted = 1;
     if (Snapshot_CheckStatusPrompt(menu, channel, 1) != 0) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(menu->player, ActorOwnerView *);
-#else
-#line 113
-        player = menu->player;
-#endif
+        player = ((ActorOwnerView *)(menu->player));
 #line 114
         if (player != NULL) {
-#if __SIZEOF_POINTER__ > 4
-            buffer = (char *)&(GUEST_GET(player->owner, GameplayCamera *))->messageList;
-#else
-#line 115
-            buffer = (char *)&((GameplayCamera *)player->owner)->messageList;
-#endif
+            buffer = (char *)&(((GameplayCamera *)(player->owner)))->messageList;
 #line 116
         } else {
             buffer = g_matchEndingTeamWheelClose;
         }
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(buffer, GUEST_GET(menu->dialogText, void *), GUEST_GET_WORD(menu->player), GUEST_GET_WORD(menu->owner), 0);
-#else
-#line 119
-        Menu_OpenDialog(buffer, menu->dialogText, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->owner), 0);
-#endif
+        Menu_OpenDialog(buffer, ((void *)(menu->dialogText)), ((uintptr_t)(menu->player)), ((uintptr_t)(menu->owner)), 0);
 #line 120
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->dialogText, void *), GUEST_GET_WORD(menu->player), GUEST_GET_WORD(menu->owner), 0);
-#else
-#line 122
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->dialogText, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->owner), 0);
-#endif
+    Menu_OpenDialog(g_matchEndingTeamWheelClose, ((void *)(menu->dialogText)), ((uintptr_t)(menu->player)), ((uintptr_t)(menu->owner)), 0);
 #line 123
     return 1;
 }
@@ -188,30 +144,15 @@ s32 Pak_CancelPakAction(s32 unused0, PakCancelActionView *action) {
     if (g_pakUseScannedChannel != 0) {
         g_pakRecheckRequested = 1;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        actionOwner = GUEST_GET(action->player, ActorOwnerView *);
-#else
-#line 134
-        actionOwner = action->player;
-#endif
+        actionOwner = ((ActorOwnerView *)(action->player));
 #line 135
         if (actionOwner != NULL) {
-#if __SIZEOF_POINTER__ > 4
-            dialogOwner = (char *)&(GUEST_GET(actionOwner->owner, GameplayCamera *))->messageList;
-#else
-#line 136
-            dialogOwner = (char *)&((GameplayCamera *)actionOwner->owner)->messageList;
-#endif
+            dialogOwner = (char *)&(((GameplayCamera *)(actionOwner->owner)))->messageList;
 #line 137
         } else {
             dialogOwner = g_matchEndingTeamWheelClose;
         }
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(dialogOwner, GUEST_PTR(action->dialogList, void *), GUEST_GET_WORD(action->player), action->controller, 0);
-#else
-#line 140
-        Menu_OpenDialog(dialogOwner, (void *)action->dialogList, GUEST_WORD(int, (void *)action->player), GUEST_WORD(int, (void *)action->controller), 0);
-#endif
+        Menu_OpenDialog(dialogOwner, ((void *)(action->dialogList)), ((uintptr_t)(action->player)), action->controller, 0);
 #line 141
     }
     return 1;
@@ -219,20 +160,10 @@ s32 Pak_CancelPakAction(s32 unused0, PakCancelActionView *action) {
 
 s32 Pak_SelectPakLoadHeading(struct PakActionLabelView *field) {
     if (g_pakProfileLoadActive != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakStatusPrimaryLabel);
-#else
-#line 147
-        field->text = g_pakStatusPrimaryLabel;
-#endif
+        ((field->text) = (g_pakStatusPrimaryLabel));
 #line 148
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakStatusSecondaryLabel);
-#else
-#line 149
-        field->text = g_pakStatusSecondaryLabel;
-#endif
+        ((field->text) = (g_pakStatusSecondaryLabel));
 #line 150
     }
     return 0;
@@ -290,48 +221,23 @@ s32 Pak_SelectPakOperationTextOne(struct PakActionLabelView *field) {
         case 4: goto state_4;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakStatusDefaultLabel);
-#else
-#line 206
-    field->text = g_pakStatusDefaultLabel;
-#endif
+    ((field->text) = (g_pakStatusDefaultLabel));
 #line 207
     goto done;
 state_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationOneStateOneLabel);
-#else
-#line 209
-    field->text = g_pakOperationOneStateOneLabel;
-#endif
+    ((field->text) = (g_pakOperationOneStateOneLabel));
 #line 210
     goto done;
 state_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationOneStateTwoLabel);
-#else
-#line 212
-    field->text = g_pakOperationOneStateTwoLabel;
-#endif
+    ((field->text) = (g_pakOperationOneStateTwoLabel));
 #line 213
     goto done;
 state_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationOneStateThreeLabel);
-#else
-#line 215
-    field->text = g_pakOperationOneStateThreeLabel;
-#endif
+    ((field->text) = (g_pakOperationOneStateThreeLabel));
 #line 216
     goto done;
 state_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationOneStateFourLabel);
-#else
-#line 218
-    field->text = g_pakOperationOneStateFourLabel;
-#endif
+    ((field->text) = (g_pakOperationOneStateFourLabel));
 #line 219
 done:
     return 0;

@@ -45,11 +45,7 @@ struct Mtx;
 typedef struct Mtx Mtx;
 
 extern float g_wrappedDifferenceUpperPeriod;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MTX_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MTX_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

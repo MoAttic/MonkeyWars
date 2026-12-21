@@ -8,7 +8,7 @@
 struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
-extern char g_GameObject_BuildLitActorResourceAddress;
+extern void GameObject_BuildLitActorResource();
 extern char s_actorLitModelResourceTag;
 
 
@@ -48,25 +48,15 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
     if (params->drawModel == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    resource = Cache_RequestPairedResource(0, actor->flags2E4 | g_litGeometryResourceKeyFlags, GUEST_GET(params->value, void *), 0, 0,
-#else
-#line 49
-    resource = Cache_RequestPairedResource(0, actor->flags2E4 | g_litGeometryResourceKeyFlags, params->value, 0, 0,
-#endif
+    resource = Cache_RequestPairedResource(0, actor->flags2E4 | g_litGeometryResourceKeyFlags, ((void *)(params->value)), 0, 0,
 #line 50
-                             actor, &g_GameObject_BuildLitActorResourceAddress, &s_actorLitModelResourceTag, 1);
+                             actor, &GameObject_BuildLitActorResource, &s_actorLitModelResourceTag, 1);
     if (resource == 0) {
         return;
     }
     Cache_MarkResourceInUse(0, resource);
 #line 55
-#if __SIZEOF_POINTER__ > 4
-    header = GUEST_GET(*(N64cGuestPtr *)resource, s32 *);
-#else
-#line 55
-    header = *(s32 **)resource;
-#endif
+    header = ((s32 *)(*(void **)resource));
 #line 56
     if (header[0] == 1) {
         char *object = (char *)header + header[1];
@@ -76,20 +66,10 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
     } else {
         data = (char *)(header + 2);
     }
-#if __SIZEOF_POINTER__ > 4
-    Geometry_DrawModelResource(GUEST_GET(params->value, void **), GUEST_GET(actor->animationMatrices, void *), 1, 0, data, actor->renderPass);
-#else
-#line 64
-    Geometry_DrawModelResource(params->value, actor->animationMatrices, 1, 0, data, actor->renderPass);
-#endif
+    Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, data, actor->renderPass);
 #line 65
     if (Geometry_GetViewEffect() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        node = GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
-#else
-#line 66
-        node = GetPackSection(*params->value, 2);
-#endif
+        node = GetPackSection(((void *)(*((void **)(params->value)))), 2);
 #line 67
         if ((*node != 0) &&
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -102,9 +82,5 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
     Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
-#else
-    Cache_UnlockResource(0, resource);
-#endif
 }

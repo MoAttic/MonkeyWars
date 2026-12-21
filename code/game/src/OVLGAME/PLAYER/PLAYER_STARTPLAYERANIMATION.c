@@ -16,16 +16,9 @@ extern s32 *SoundVoicePool_GetGlobalState(void);
 extern s32 SoundVoicePool_StopNode(void *work, void *wantedNode);
 
 void Player_ReleaseObjectHandles(struct ItemsHandleOwner *object) {
-#if __SIZEOF_POINTER__ > 4
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), GUEST_PTR(object->first, void *));
+    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(object->first)));
     object->first = 0;
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), GUEST_PTR(object->second, void *));
-#else
-#line 19
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), (void *)object->first);
-    object->first = 0;
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), (void *)object->second);
-#endif
+    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(object->second)));
 #line 22
     object->second = 0;
 }
@@ -55,28 +48,13 @@ void Player_StartPlayerAnimation(Player *animatedPlayer, s32 animationState) {
     Player_ResetPlayerWeapons(animatedPlayer);
     if (g_gameSettings.local == 0) {
         modelResource = 102;
-#if __SIZEOF_POINTER__ > 4
-    } else if (g_resultExitPending != 0 && (GUEST_GET(animatedPlayer->profile, Shared_ControlView *))->transientFlag != 0) {
-#else
-#line 50
-    } else if (g_resultExitPending != 0 && ((Shared_ControlView *)animatedPlayer->profile)->transientFlag != 0) {
-#endif
+    } else if (g_resultExitPending != 0 && (((Shared_ControlView *)(animatedPlayer->profile)))->transientFlag != 0) {
 #line 51
         modelResource = g_fragTagModelId;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        modelResource = g_characterModelIds[(GUEST_GET(animatedPlayer->definition, Shared_PickupAmmoDefinition *))->firstAmmoDrop];
-#else
-#line 53
-        modelResource = g_characterModelIds[((Shared_PickupAmmoDefinition *)animatedPlayer->definition)->firstAmmoDrop];
-#endif
+        modelResource = g_characterModelIds[(((Shared_PickupAmmoDefinition *)(animatedPlayer->definition)))->firstAmmoDrop];
 #line 54
-#if __SIZEOF_POINTER__ > 4
-        animatedPlayer->playerId = (GUEST_GET(animatedPlayer->profile, Shared_ControlView *))->playerId;
-#else
-#line 54
-        animatedPlayer->playerId = ((Shared_ControlView *)animatedPlayer->profile)->playerId;
-#endif
+        animatedPlayer->playerId = (((Shared_ControlView *)(animatedPlayer->profile)))->playerId;
 #line 55
     }
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, animatedPlayer, modelResource, animatedPlayer->animation);

@@ -19,217 +19,59 @@ extern int IN_ContRumbleLevel(int channel, float level);
 #include "n64c_guest_os.h"
 
 /* 80263760_6.CPP */
-extern void Rumble_FreeAllPoolNodes(s32 *);
+extern void Rumble_FreeAllPoolNodes(void *);
 extern void IN_ContConsumeButtons(int port, u16 buttons);
 
-#if defined(VERSION_EU)
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-extern unsigned int Control_StartMotorEuX(void *motorContext);
-#elif defined(VERSION_US)
-extern unsigned int IN_MotorStart(void *motorContext);
-#else
-extern unsigned int IN_MotorStart(void *motorContext);
-#endif
-#if defined(VERSION_EU)
-
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-
-#elif defined(VERSION_US)
-
-#else
-
-#endif
-
-void Control_UpdateControllerRumble(ControllerRumbleView *profile) {
-    void *object;
-    s32 *global;
-    f32 first;
-
-    if (profile->active != 0) {
-        if (profile->state == 0) {
-            goto reset;
-        }
-        global = &g_gameSession.clockPaused;
-        if ((*global != 0) || (g_world.frozen != 0) || (global[-6] != 13)) {
-reset:
-            profile->amount = 0.0f;
-            Rumble_FreeAllPoolNodes(profile->object);
-        } else {
-            object = profile->object;
-            Rumble_RecycleFinishedEffectNodes(object);
-            {
-                /* x, y and z hold f32 bits: the position goes by value as the CVector3 the callee takes in XMM registers. */
-                CVector3 at;
-                CVector3 origin = {0.0f, 0.0f, 0.0f};
-                __builtin_memcpy(&at, &profile->x, sizeof(at));
-                first = Rumble_GetSpatialEffectLevel(&g_controllerRumblePool, at);
-                profile->amount = first + Rumble_GetSpatialEffectLevel(object, origin);
-            }
-#line 67
-        }
-        if (profile->active != 0) {
-            {
-                f32 level = 0.0f;
-                if (profile->amount != 0.0f) {
-                    profile->timer += profile->amount;
-                    if (profile->timer >= g_controllerRumbleUpdateInterval) {
-                        profile->timer -= g_controllerRumbleUpdateInterval;
-                    }
-                    if (g_controllerRumbleUpdateInterval > 0.0f) {
-                        level = profile->amount / g_controllerRumbleUpdateInterval;
-                    }
-                }
-                IN_ContRumbleLevel(((OSPfs *)profile->status)->channel, level);
-                return;
-            }
-            if (profile->amount != 0.0f) {
-                profile->timer += profile->amount;
-                if (profile->timer >= g_controllerRumbleUpdateInterval) {
-                    profile->timer -= g_controllerRumbleUpdateInterval;
-
-#if defined(VERSION_EU)
-Control_StartMotorEu
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-Control_StartMotorEuX
-#elif defined(VERSION_US)
-IN_MotorStart
-#else
-IN_MotorStart
-#endif
-((void *)profile->status);
-                    return;
-                }
-            }
-
-#if defined(VERSION_EU)
-Control_StopMotorEu
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-#if defined(VERSION_EU) || defined(VERSION_US)
-Control_StopMotorEuX
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-((unsigned int (*)(void *))Control_StopMotorEuX)
-#endif
-#elif defined(VERSION_US)
-#if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-IN_MotorStop
-#elif defined(VERSION_US)
-((unsigned int (*)(void *))IN_MotorStop)
-#endif
-#else
-#if defined(VERSION_DE)
-((unsigned int (*)(void *))Control_StopMotorDe)
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-Control_StopMotorDe
-#endif
-#endif
-((void *)profile->status);
-        }
+void Control_UpdateControllerRumble(ControllerProfile *profile) {
+    if (!profile->pakActive) return;
+    if (!profile->mode || g_gameSession.clockPaused || g_world.frozen || g_gameSession.target != 13) {
+        profile->pakAmount = 0.0f;
+        Rumble_FreeAllPoolNodes(&profile->effectPool);
+    } else {
+        CVector3 at;
+        CVector3 origin = {0.0f, 0.0f, 0.0f};
+        __builtin_memcpy(&at, &profile->reservedWordA, sizeof(at));
+        Rumble_RecycleFinishedEffectNodes(&profile->effectPool);
+        profile->pakAmount = Rumble_GetSpatialEffectLevel(&g_controllerRumblePool, at)
+                           + Rumble_GetSpatialEffectLevel(&profile->effectPool, origin);
     }
+    f32 level = 0.0f;
+    if (profile->pakAmount != 0.0f && g_controllerRumbleUpdateInterval > 0.0f) {
+        profile->pakTimer += profile->pakAmount;
+        if (profile->pakTimer >= g_controllerRumbleUpdateInterval)
+            profile->pakTimer -= g_controllerRumbleUpdateInterval;
+        level = profile->pakAmount / g_controllerRumbleUpdateInterval;
+    }
+    IN_ContRumbleLevel(profile->pak.channel, level);
 }
-
-/* 80263760_7.CPP */
-/* Reinitializes a present controller pak entry under the pak queue lock, resets its counters and label, retries initialization, and releases the lock; an unsigned pointer local and a queue address relative to the adjacent status byte separate address lifetimes and preserve register scheduling. */
 
 extern u8 g_controllerInputReady;
 
 extern s8 g_controllerPakFrontendState;
 
-extern char g_controllerSiMessageQueue;
+extern OSMesgQueue g_controllerSiMessageQueue;
 
-extern s32 Rumble_InitPoolNodes(void *, void *, s32);
+extern void Rumble_InitPoolNodes(void *, void *, s32);
 
 extern s32 IN_MotorInit(void *, void *, s32);
 
-#if defined(VERSION_EU)
-
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-
-#elif defined(VERSION_US)
-
-#else
-
-#endif
-
 extern void Controller_DispatchControllerProfileChanges(void *controllerProfile);
 
-void Control_ResetControllerPak(ControllerProfile *pakProfile) {
-
-#if __SIZEOF_POINTER__ > 4
-    u32 address=GUEST_WORD(u32, pakProfile);
-    char *o=GUEST_PTR(address, char *);
-
-    if (g_controllerInputReady != 0 && (GUEST_PTR(address, ControllerRumbleView *))->flags != 0) {
-#else
-#line 141
-    u32 address=(u32)pakProfile;
-    char *o=(char *)address;
-
-    if (g_controllerInputReady != 0 && ((ControllerRumbleView *)address)->flags != 0) {
-#endif
-#line 145
-        if (osRecvMesg(&g_controllerReadMessageQueue, 0, 1) == 0) {
-            g_controllerAudioThreadId = osGetThreadId(0);
-        }
-        Control_ReadControllerStates();
-        g_controllerPakFrontendState = 2;
-        ((ControllerRumbleView *)o)->state = 0;
-        ((ControllerRumbleView *)o)->amount = 0;
-        ((ControllerRumbleView *)o)->timer = 0;
-        Rumble_InitPoolNodes(&((ControllerProfile *)o)->effectPool, &((ControllerProfile *)o)->effectNodes, 3);
-        IN_MotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port);
-
-#if defined(VERSION_EU)
-Control_StopMotorEu
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-#if defined(VERSION_EU) || defined(VERSION_US)
-Control_StopMotorEuX
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-((u32 (*)(void *))Control_StopMotorEuX)
-#endif
-#elif defined(VERSION_US)
-#if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-IN_MotorStop
-#elif defined(VERSION_US)
-((u32 (*)(void *))IN_MotorStop)
-#endif
-#else
-#if defined(VERSION_DE)
-((u32 (*)(void *))Control_StopMotorDe)
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-Control_StopMotorDe
-#endif
-#endif
-(((ControllerRumbleView *)o)->status);
-
-#if defined(VERSION_EU)
-Control_StopMotorEu
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-#if defined(VERSION_EU) || defined(VERSION_US)
-Control_StopMotorEuX
-#elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-((u32 (*)(void *))Control_StopMotorEuX)
-#endif
-#elif defined(VERSION_US)
-#if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-IN_MotorStop
-#elif defined(VERSION_US)
-((u32 (*)(void *))IN_MotorStop)
-#endif
-#else
-#if defined(VERSION_DE)
-((u32 (*)(void *))Control_StopMotorDe)
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-Control_StopMotorDe
-#endif
-#endif
-(((ControllerRumbleView *)o)->status);
-        if (IN_MotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port) == 0) {
-            ((ControllerRumbleView *)o)->active = 1;
-        }
-        g_controllerPakFrontendState = 2;
-        g_controllerAudioThreadId = -1;
-        osSendMesg(&((PakQueueState *)&g_controllerPakFrontendState)->queue, 0, 1);
-    }
+void Control_ResetControllerPak(ControllerProfile *profile) {
+    if (!g_controllerInputReady || !profile->connected) return;
+    if (!Control_AcquireControllerLock(1)) return;
+    Control_ReadControllerStates();
+    g_controllerPakFrontendState = 2;
+    profile->mode = 0;
+    profile->pakAmount = 0;
+    profile->pakTimer = 0;
+    Rumble_InitPoolNodes(&profile->effectPool, profile->effectNodes, 3);
+    IN_MotorInit(&g_controllerSiMessageQueue, &profile->pak, profile->port);
+    IN_MotorStop((void *)&profile->pak);
+    IN_MotorStop((void *)&profile->pak);
+    profile->pakActive = IN_MotorInit(&g_controllerSiMessageQueue, &profile->pak, profile->port) == 0;
+    g_controllerPakFrontendState = 2;
+    Control_ReleasePakLock();
 }
 
 /** Report whether flag 0x1000 is set in the word at offset 0xB4. */
@@ -399,7 +241,7 @@ s32 Control_PeekPakChange(s32 controllerPort) {
 }
 
 int Control_IsControllerConnected(int controllerPort) {
-    return ((g_controllerReadStatusBytes[controllerPort * 4] >> 3) ^ 1) & 1;
+    return ((g_controllerQueryStatus[controllerPort * 4 + 3] >> 3) ^ 1) & 1;
 }
 
 int Control_IsControllerPakPresent(int controllerPort) {
@@ -409,7 +251,7 @@ int Control_IsControllerPakPresent(int controllerPort) {
 s32 Control_AnyControllerConnected(void) {
     s32 i = 0;
     while (1) {
-        if (!(((g_controllerReadStatusBytes[i * 4] >> 3) ^ 1) & 1)) {
+        if (!(((g_controllerQueryStatus[i * 4 + 3] >> 3) ^ 1) & 1)) {
             i += 1;
             if (i >= 4) {
                 return 0;
@@ -427,7 +269,7 @@ s32 Control_CountConnectedControllers(void) {
     count = 0;
     i = 0;
     do {
-        if (((g_controllerReadStatusBytes[i * 4] >> 3) ^ 1) & 1) {
+        if (((g_controllerQueryStatus[i * 4 + 3] >> 3) ^ 1) & 1) {
             count += 1;
         }
         i += 1;
@@ -442,7 +284,7 @@ s32 Control_FindConnectedControllerPort(s32 connectedOrdinal) {
     connectedCount = 0;
     controllerPort = 0;
 loop_1:
-    if (((g_controllerReadStatusBytes[controllerPort * 4] >> 3) ^ 1) & 1) {
+    if (((g_controllerQueryStatus[controllerPort * 4 + 3] >> 3) ^ 1) & 1) {
         connectedCount += 1;
     }
     if ((connectedCount - 1) != connectedOrdinal) {

@@ -12,14 +12,14 @@ extern int Geometry_ApplyMaterialLighting(void *, void *, void *);
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/NATIVE_MODEL.H"
-extern N64cGuestPtr g_displayListCursor;
+extern void * g_displayListCursor;
 #include "COMMON/DISPLAY.H"
 extern unsigned char g_tintedModelSharedMaterial[];
 #define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, char)
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern s32 Geometry_SetupMaterial(void *material, s32 pass);
 extern void Geometry_SetCombineMode(u32 mode);
-void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, s32 lights, void *textures, s32 pass) {
+void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
     void *base;
     void **parts;
@@ -33,10 +33,10 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
     { R_CaptureMaterialRender(0x0C184F50, 0); }
     Geometry_SetCombineMode(2);
     if (lights != 0) {
-        R_CaptureMaterialLights(GUEST_PTR((u32)lights, void *), GUEST_PTR((u32)lights + 8, void *));
+        R_CaptureMaterialLights(((void *)(uintptr_t)((u32)lights)), ((void *)(uintptr_t)((u32)lights + 8)));
     }
     Cache_MarkResourceInUse(0, resource);
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     base = textures;
     if (base == 0) {
         base = GetPackSection(header, 0);
@@ -47,7 +47,7 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
         part = GetPackSection(parts, i);
         GetPackSection(part, 0);
         {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, GUEST_PTR((u32)matrix, void *), segment != 0 ? 0u : 1u, lights != 0, base);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
         }
     }
 }
@@ -76,7 +76,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
         R_CaptureMaterialLights(lights, lights->diffuse);
     }
     Cache_MarkResourceInUse(0, resource);
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     base = textures;
     if (base == 0) {
         base = GetPackSection(header, 0);
@@ -87,7 +87,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
         part = GetPackSection(parts, i);
         material = GetPackSection(part, 0);
         if ((((Material *)material)->flags & 0x38) != 0x38 || (((PlayerDamageFlagsView *)(owner))->flags & 0x400)) {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
         }
     }
 }
@@ -119,7 +119,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
     }
     settings = &g_matchRoundCounters;
     if (settings->enabled != 0) {
-        AiProfile *state = GUEST_GET(owner->profile, AiProfile *);
+        AiProfile *state = ((AiProfile *)(owner->profile));
         if (state->character == 11 && state->enabled != 0) {
             hide = 0 < settings->m_nBastilleShield;
         }
@@ -130,7 +130,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
     if (0.0f < owner->glow) {
         glow = 1;
     }
-    if (g_matchRoundCounters.m_bCTFOn != 0 && GUEST_GET(owner->profile, AiProfile *)->bonus == 1) {
+    if (g_matchRoundCounters.m_bCTFOn != 0 && ((AiProfile *)(owner->profile))->bonus == 1) {
         bonus = 1;
     }
     shared = (MeshMaterial *)&g_tintedModelSharedMaterial;
@@ -148,7 +148,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
             R_CaptureMaterialLights(lights, lights->diffuse);
         }
         Cache_MarkResourceInUse(0, resource);
-        header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+        header = ((void *)(*(void * *)resource));
         base = textures;
         if (base == 0) {
             base = GetPackSection(header, 0);
@@ -163,27 +163,27 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
             if (i == 0) {
                 Geometry_ApplyMaterialLighting(matrix, lights, material);
             }
-            state = GUEST_GET(owner->profile, AiProfile *);
+            state = ((AiProfile *)(owner->profile));
             if (state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || state->bonus == 0)) {
                 switch (state->variant) {
                 case 0:
                     if ((material->mode & 0x38) == 0x28) {
                         if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
                         }
                     }
                     break;
                 case 1:
                     if ((material->mode & 0x38) == 0x20) {
                         if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
                         }
                     }
                     break;
                 case 2:
                     if ((material->mode & 0x38) == 0x18) {
                         if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
                         }
                     }
                     break;
@@ -194,7 +194,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
                 if (bits == 0x30 && bonus == 0) continue;
                 if (bits == 0x10 && glow == 0) continue;
                 if (Geometry_SetupMaterial(material, pass) != 0) {
-                    R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+                    R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
                 }
             }
         }
@@ -241,7 +241,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     { R_CaptureMaterialRender(0x0C184DD8, 0); }
     Geometry_SetCombineMode(1);
     Cache_MarkResourceInUse(0, resource);
-    header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    header = ((void *)(*(void * *)resource));
     base = textures;
     if (base == 0) {
         base = GetPackSection(header, 0);
@@ -255,7 +255,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
         {
-            R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
+            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
         }
     }
 }

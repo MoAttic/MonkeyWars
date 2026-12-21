@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AI_SHARED_PICKUPGOALNODE_H
 #define AI_SHARED_PICKUPGOALNODE_H
@@ -11,12 +11,7 @@ typedef struct Shared_PickupGoalNode Shared_PickupGoalNode;
 struct Shared_PickupGoalNode {
     s32 id;
     u32 reservedElements[3];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 11
-    Shared_PickupGoalNode *next;
-#endif
+    void *next;
 #line 12
     f32 radius;
     u32 reservedElements1[7];
@@ -37,11 +32,7 @@ extern void Route_ReconstructSearchPath(void *, s32 *, s32);
 
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_AI_SHARED_PICKUPGOALNODE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_AI_SHARED_PICKUPGOALNODE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

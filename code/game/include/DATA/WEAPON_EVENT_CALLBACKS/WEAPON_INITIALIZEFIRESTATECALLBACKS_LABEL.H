@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_EVENT_CALLBACKS_WEAPON_INITIALIZEFIRESTATECALLBACKS_LABEL_H
 #define DATA_WEAPON_EVENT_CALLBACKS_WEAPON_INITIALIZEFIRESTATECALLBACKS_LABEL_H
-extern char addrLow_Weapon_InitializeFireStateCallbacks[];
+extern char Weapon_InitializeFireStateCallbacks[];
 #endif

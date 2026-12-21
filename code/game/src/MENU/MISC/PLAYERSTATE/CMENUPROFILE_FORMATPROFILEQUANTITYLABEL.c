@@ -15,58 +15,18 @@
 
 struct Field;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityDefaultLabels[];
-#else
-#line 18
-extern char *g_profileQuantityDefaultLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityFirstChoiceLabels[];
-#else
-#line 19
-extern char *g_profileQuantityFirstChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantitySecondChoiceLabels[];
-#else
-#line 20
-extern char *g_profileQuantitySecondChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityThirdChoiceLabels[];
-#else
-#line 21
-extern char *g_profileQuantityThirdChoiceLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityZeroLabels[];
-#else
-#line 22
-extern char *g_profileQuantityZeroLabels[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityTenLabels[];
-#else
-#line 23
-extern char *g_profileQuantityTenLabels[];
-#endif
+extern void *g_profileQuantityDefaultLabels[];
+extern void *g_profileQuantityFirstChoiceLabels[];
+extern void *g_profileQuantitySecondChoiceLabels[];
+extern void *g_profileQuantityThirdChoiceLabels[];
+extern void *g_profileQuantityZeroLabels[];
+extern void *g_profileQuantityTenLabels[];
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileQuantityDefaultLabelsEuStorage[];
-#else
-#line 26
-extern char *g_profileQuantityDefaultLabelsEuStorage[];
-#endif
+extern void *g_profileQuantityDefaultLabelsEuStorage[];
 #define PROFILE_QUANTITY_DEFAULT_LABELS_EU g_profileQuantityDefaultLabelsEuStorage
 #else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr PROFILE_QUANTITY_DEFAULT_LABELS_EU[];
-#else
-#line 29
-extern char *PROFILE_QUANTITY_DEFAULT_LABELS_EU[];
-#endif
+extern void *PROFILE_QUANTITY_DEFAULT_LABELS_EU[];
 #endif
 extern char g_profileAlternateQuantityFormat[];
 #else
@@ -75,78 +35,38 @@ extern char g_profileQuantityFormat[];
 extern s32 Menu_CountLineChars(struct Field *);
 
 s32 CMenuProfile_FormatProfileQuantityLabel(struct Field *field, Shared_MenuHandle *holder) {
-#if __SIZEOF_POINTER__ > 4
-    s32 value = GUEST_GET(GUEST_GET(holder->owner, struct SharedPlayer *)->views5D8.view5D8_9.profile, struct Shared_Profile *)->quantity;
-#else
-#line 38
-    s32 value = holder->owner->views5D8.view5D8_9.profile->quantity;
-#endif
+    s32 value = ((struct Shared_Profile *)(((struct SharedPlayer *)(holder->owner))->views5D8.view5D8_9.profile))->quantity;
 #line 39
     char *text;
 
     if (value == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_profileQuantityZeroLabels);
-#else
-#line 42
-        field->text = g_profileQuantityZeroLabels;
-#endif
+        ((field->text) = (g_profileQuantityZeroLabels));
 #line 43
     } else if (value == 10) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_profileQuantityTenLabels);
-#else
-#line 44
-        field->text = g_profileQuantityTenLabels;
-#endif
+        ((field->text) = (g_profileQuantityTenLabels));
 #line 45
     } else {
-#if __SIZEOF_POINTER__ > 4
-        switch (GUEST_GET(holder->selection, Shared_MenuSelection *)->index) {
-#else
-#line 46
-        switch (holder->selection->index) {
-#endif
+        switch (((Shared_MenuSelection *)(holder->selection))->index) {
 #line 47
         case 0:
         default:
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
             field->text = PROFILE_QUANTITY_DEFAULT_LABELS_EU;
 #else
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_profileQuantityDefaultLabels);
-#else
-#line 52
-            field->text = g_profileQuantityDefaultLabels;
-#endif
+            ((field->text) = (g_profileQuantityDefaultLabels));
 #line 53
 #endif
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_profileQuantityFirstChoiceLabels);
-#else
-#line 56
-            field->text = g_profileQuantityFirstChoiceLabels;
-#endif
+            ((field->text) = (g_profileQuantityFirstChoiceLabels));
 #line 57
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_profileQuantitySecondChoiceLabels);
-#else
-#line 59
-            field->text = g_profileQuantitySecondChoiceLabels;
-#endif
+            ((field->text) = (g_profileQuantitySecondChoiceLabels));
 #line 60
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(field->text, g_profileQuantityThirdChoiceLabels);
-#else
-#line 62
-            field->text = g_profileQuantityThirdChoiceLabels;
-#endif
+            ((field->text) = (g_profileQuantityThirdChoiceLabels));
 #line 63
             break;
         }
@@ -154,12 +74,7 @@ s32 CMenuProfile_FormatProfileQuantityLabel(struct Field *field, Shared_MenuHand
         text = field->text[g_languageIndex];
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 2), g_profileAlternateQuantityFormat, value);
 #else
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 69
-        text = *field->text;
-#endif
+        text = ((char *)(*((void **)(field->text))));
 #line 70
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 2), g_profileQuantityFormat, value);
 #endif

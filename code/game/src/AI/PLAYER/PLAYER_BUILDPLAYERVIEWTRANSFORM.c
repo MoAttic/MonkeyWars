@@ -1,6 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "include_asm.h"
 #include "COMMON/OBJ.H"
 #include "COMMON/GAME_SESSION.H"
@@ -27,50 +28,26 @@ extern void ContPad_BuildControllerState(void *, void *);
 extern void **Cache_AllocateResource(int, int, int, char *);
 
 void Player_AllocPlayerList(PlayerList *list, int count) {
-    int playerSize = count * sizeof(Players);
+    _Static_assert(sizeof(Shared_ActorView) >= sizeof(SharedPlayer), "player pool covers every player view");
+    int playerSize = count * sizeof(Shared_ActorView);
     int stateSize = count * sizeof(Brain);
     char *states;
     void **handle;
     int i;
 
     handle = Cache_AllocateResource(0, playerSize + stateSize, 35, s_playersText);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(list->handle, handle);
-#else
-#line 35
-    list->handle = handle;
-#endif
+    ((list->handle) = (handle));
 #line 36
     list->count = count;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(list->players, GUEST_GET(*(N64cGuestPtr *)handle, void *));
-#else
-#line 37
-    list->players = *handle;
-#endif
+    ((list->players) = (((void *)(*(void **)handle))));
 #line 38
-#if __SIZEOF_POINTER__ > 4
-    states = GUEST_GET(list->players, char *) + playerSize;
-#else
-#line 38
-    states = (char *)list->players + playerSize;
-#endif
+    states = ((char *)(list->players)) + playerSize;
 #line 39
-#if __SIZEOF_POINTER__ > 4
-    XPlus_FillMemory(GUEST_GET(list->players, void *), 0, playerSize);
-#else
-#line 39
-    XPlus_FillMemory(list->players, 0, playerSize);
-#endif
+    XPlus_FillMemory(((void *)(list->players)), 0, playerSize);
 #line 40
     XPlus_FillMemory(states, 0, stateSize);
     for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(list->players, Players *)[i].state, states + i * sizeof(Brain));
-#else
-#line 42
-        list->players[i].state = states + i * sizeof(Brain);
-#endif
+        ((Shared_ActorView *)list->players)[i].owner = states + i * sizeof(Brain);
 #line 43
     }
 }
@@ -87,7 +64,7 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 
 extern float g_frameElapsedTime;
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MenuWeaponsUpdateWorldPlayers)
 extern unsigned char g_gameplayRoundState[];
 #define g_gameplayRoundState STORAGE_VIEW(g_gameplayRoundState, Game)
@@ -117,14 +94,9 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             world->spin = 0;
         }
         rules = &g_gameplayRoundState.rules;
-#if __SIZEOF_POINTER__ > 4
-        for (player = GUEST_GET(world->players, SharedPlayer *); player != 0; player = GUEST_GET(player->views16E0.view16E0_2.next, SharedPlayer *)) {
-#else
-#line 85
-        for (player = world->players; player != 0; player = player->views16E0.view16E0_2.next) {
-#endif
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 86
-            ContPad_BuildControllerState((struct ControllerInput *)player->views5E8.view688_33.body, (Player *)player);
+            ContPad_BuildControllerState((struct ControllerInput *)((Shared_ActorView *)player)->profile, (Player *)player);
             g_frameElapsedTime = frameTime;
             if (rules->teams != 0 || rules->teamRule != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
@@ -134,31 +106,16 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             }
             Player_UpdatePlayerCamera(player, player);
         }
-#if __SIZEOF_POINTER__ > 4
-        for (player = GUEST_GET(world->players, SharedPlayer *); player != 0; player = GUEST_GET(player->views16E0.view16E0_2.next, SharedPlayer *)) {
-#else
-#line 96
-        for (player = world->players; player != 0; player = player->views16E0.view16E0_2.next) {
-#endif
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 97
             if (Cinema_IsSequenceActive() != 0 && (player->views5E8.view6B0_48.state & 0x8000)) {
                 Cinema_RequestSequenceFade();
-#if __SIZEOF_POINTER__ > 4
-            } else if (Control_IsStartPressed(GUEST_GET(player->views5E8.view698_36.controller, Shared_Effect *)) != 0) {
-#else
-#line 99
-            } else if (Control_IsStartPressed(player->views5E8.view698_36.controller) != 0) {
-#endif
+            } else if (Control_IsStartPressed(((Shared_Effect *)(((Shared_ActorView *)player)->controller))) != 0) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (Tsmos_IsFrontendActive() == 0 && Menu_CountLiveNodes(&g_matchEndingTeamWheelClose) == 0 && player->views5E4.view5E4_3.alive != 0
-#if __SIZEOF_POINTER__ > 4
-                           && GUEST_GET_WORD(player->views5DC.view5DC_2.view)!= 0 && GUEST_GET(player->views5DC.view5DC_2.view, struct View *)->shieldActive == 0
-#else
-#line 103
-                           && player->views5DC.view5DC_2.view != 0 && player->views5DC.view5DC_2.view->shieldActive == 0
-#endif
+                } else if (Tsmos_IsFrontendActive() == 0 && Menu_CountLiveNodes(&g_matchEndingTeamWheelClose) == 0 && ((Shared_ActorView *)player)->health != 0
+                           && ((uintptr_t)(((Shared_ActorView *)player)->message))!= 0 && ((struct View *)(((Shared_ActorView *)player)->message))->shieldActive == 0
 #line 104
                            && ((&g_matchEndingTeamWheelClose.rules)->locked == 0 || g_matchEndingTeamWheelClose.allowed == 0)) {
                     g_matchEndingTeamWheelClose.open = 1;
@@ -190,30 +147,30 @@ void Player_BuildPlayerOrientation(Player *player, CQuatern *output)
     CQuatern oriented;
     f32 pitch, yaw, roll, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    pitch = player->pitchOffset + player->sway[0] - player->state708;
-    yaw = player->kickYaw + player->sway[1];
-    roll = player->lean + player->sway[2];
-    heading = player->heading;
+    pitch = ((Shared_ActorView *)player)->pitchOffset + ((Shared_ActorView *)player)->sway[0] - ((Shared_ActorView *)player)->viewPitchCorrection;
+    yaw = ((Shared_ActorView *)player)->kickYaw + ((Shared_ActorView *)player)->sway[1];
+    roll = ((Shared_ActorView *)player)->unk_0x072C + ((Shared_ActorView *)player)->sway[2];
+    heading = ((LevelActor *)player)->yaw;
     scale = 0.5f;
     rollAngle = roll * scale;
-    orientation = player->orientation;
-    g_turretAimSine = Gu_Sinf(rollAngle);
+    orientation = ((LevelActor *)player)->rotation;
+    g_turretAimSine = R_Sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;
     rollRotation.z = g_turretAimSine;
-    rollRotation.w = Math_Cosf(rollAngle);
+    rollRotation.w = R_Cosf(rollAngle);
     pitchAngle = pitch * scale;
-    g_turretAimSine = Gu_Sinf(pitchAngle);
+    g_turretAimSine = R_Sinf(pitchAngle);
     pitchRotation.x = g_turretAimSine;
     pitchRotation.y = 0.0f;
     pitchRotation.z = 0.0f;
-    pitchRotation.w = Math_Cosf(pitchAngle);
+    pitchRotation.w = R_Cosf(pitchAngle);
     yawAngle = (heading + yaw) * scale;
-    g_turretAimSine = Gu_Sinf(yawAngle);
+    g_turretAimSine = R_Sinf(yawAngle);
     yawRotation.x = 0.0f;
     yawRotation.y = g_turretAimSine;
     yawRotation.z = 0.0f;
-    yawRotation.w = Math_Cosf(yawAngle);
+    yawRotation.w = R_Cosf(yawAngle);
     MultiplyQuaternions(&pitchYaw, &pitchRotation, &yawRotation);
     MultiplyQuaternions(&oriented, &pitchYaw, &orientation);
     MultiplyQuaternions(output, &rollRotation, &oriented);
@@ -243,35 +200,35 @@ void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
     f32 oriented[4][4];
     f32 eyeHeight, height, pitch, yaw, roll, x, y, z, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    eyeHeight = player->baseHeight + player->cameraOffset - player->crouchDepth;
-    pitch = player->pitchOffset + player->sway[0] - player->state708;
-    yaw = player->kickYaw + player->sway[1];
-    roll = player->lean + player->sway[2];
-    x = player->pos.x + player->sideOffset;
-    z = player->pos.z + player->forwardOffset;
-    heading = player->heading;
+    eyeHeight = ((Shared_ActorView *)player)->baseHeight + ((Shared_ActorView *)player)->modelBlend - ((Shared_ActorView *)player)->speed;
+    pitch = ((Shared_ActorView *)player)->pitchOffset + ((Shared_ActorView *)player)->sway[0] - ((Shared_ActorView *)player)->viewPitchCorrection;
+    yaw = ((Shared_ActorView *)player)->kickYaw + ((Shared_ActorView *)player)->sway[1];
+    roll = ((Shared_ActorView *)player)->unk_0x072C + ((Shared_ActorView *)player)->sway[2];
+    x = player->pos.x + ((Shared_ActorView *)player)->sideOffset;
+    z = player->pos.z + ((Shared_ActorView *)player)->forwardOffset;
+    heading = ((LevelActor *)player)->yaw;
     y = player->pos.y;
     height = (eyeHeight < 40.96f) ? 40.96f : eyeHeight;
     scale = 0.5f;
     rollAngle = roll * scale;
-    orientation = player->orientation;
-    g_turretAimSine = Gu_Sinf(rollAngle);
+    orientation = ((LevelActor *)player)->rotation;
+    g_turretAimSine = R_Sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;
     rollRotation.z = g_turretAimSine;
-    rollRotation.w = Math_Cosf(rollAngle);
+    rollRotation.w = R_Cosf(rollAngle);
     pitchAngle = pitch * scale;
-    g_turretAimSine = Gu_Sinf(pitchAngle);
+    g_turretAimSine = R_Sinf(pitchAngle);
     pitchRotation.x = g_turretAimSine;
     pitchRotation.y = 0.0f;
     pitchRotation.z = 0.0f;
-    pitchRotation.w = Math_Cosf(pitchAngle);
+    pitchRotation.w = R_Cosf(pitchAngle);
     yawAngle = (heading + yaw) * scale;
-    g_turretAimSine = Gu_Sinf(yawAngle);
+    g_turretAimSine = R_Sinf(yawAngle);
     yawRotation.x = 0.0f;
     yawRotation.y = g_turretAimSine;
     yawRotation.z = 0.0f;
-    yawRotation.w = Math_Cosf(yawAngle);
+    yawRotation.w = R_Cosf(yawAngle);
     MultiplyQuaternions(&pitchYaw, &pitchRotation, &yawRotation);
     MultiplyQuaternions(&rotation, &rollRotation, &pitchYaw);
     MatrixFromQuaternion(&rotation, viewRotation);

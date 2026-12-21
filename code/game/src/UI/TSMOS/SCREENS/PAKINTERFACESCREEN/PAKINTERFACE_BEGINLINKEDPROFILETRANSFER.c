@@ -19,11 +19,11 @@ static StatePAKInterfaceBeginLinkedProfileTransfer *panel_state(struct PakMenuCo
 
 void PAKInterface_BeginLinkedProfileTransfer(s32 player)
 {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const s32 selected = menu->links[0].player;
     StatePAKInterfaceBeginLinkedProfileTransfer *slot;
 
-    SmpOverlay_SetSlotValue(GUEST_PTR(menu->root, void *), selected, 0);
+    SmpOverlay_SetSlotValue(((void *)(menu->root)), selected, 0);
     slot = panel_state(menu, player);
     slot->state = TRANSFER_STATE;
     slot->reset = 0;

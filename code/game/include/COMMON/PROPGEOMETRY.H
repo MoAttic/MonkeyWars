@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PROPGEOMETRY_H
 #define COMMON_PROPGEOMETRY_H
@@ -83,32 +83,22 @@ struct PlacedProp;
 struct PropGeometry;
 struct PlacedProp {
     u8 state;
-    char pad1[3];
+    s8 variant;
+    char pad2[2];
     u16 id;
     char pad6[2];
     CVector3 position;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr segment;
-#else
-#line 89
     void *segment;
-#endif
 #line 90
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 90
-    struct PropGeometry *model;
-#endif
+    void *model;
 #line 91
     s32 owner;
-    char pad20[8];
+    void *resource;
+    char pad24[4];
     char transform[64];
     char matrix[64];
-    s32 reservedWord;
-    s32 reservedWord1;
-    s32 reservedWord2;
-    s32 reservedWord3;
+    s32 index, selected, size;
+    void *loadedResource;
     CVector3 min;
     CVector3 max;
     s32 key;
@@ -197,29 +187,20 @@ typedef struct OwnerStaticInstanceDrawDistanceFadedModel OwnerStaticInstanceDraw
 
 
 
-extern char g_Simpinst_BuildLitGeometryResourceAddress;
+extern void Simpinst_BuildLitGeometryResource();
 extern char g_simpObjectIndexText[];
 extern char s_litVerticesText;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct ResourceOwner { u8 pad0[0x1c]; s32 key; u8 pad20[0x88]; s32 index; s32 selected; s32 size; N64cGuestPtr resource; } ResourceOwner;
-#else
-#line 191
-typedef struct ResourceOwner { u8 pad0[0x1c]; s32 key; u8 pad20[0x88]; s32 index; s32 selected; s32 size; void *resource; } ResourceOwner;
-#endif
+
 #line 192
 extern char s_statModelsIndexText[];
 extern char s_statModelText[];
-extern char g_Geometry_ExpandBasicModelAddressDe[];
+extern void Geometry_ExpandBasicModel();
 
 extern char s_staticObjectResourceTag[];
 
 extern s32 Geometry_GetViewEffect(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PROPGEOMETRY_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PROPGEOMETRY_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

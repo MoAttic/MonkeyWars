@@ -30,8 +30,8 @@ extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 extern s32 SmpSlider_GetTransitionMode(void *);
 
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, GUEST_FIELD(unsigned char *))
+extern void * g_currentStagePreset;
+#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, unsigned char *)
 
 /* g_playerSettings_Achieve is the hub's SlotSelectionPlayerConfig array: eight 0x96-byte records at Game+0xD0.
    This unit reaches them only as settings->playerSettings and declares nothing here. */
@@ -52,38 +52,25 @@ extern void SmpSlider_SetTransitionMode(void *, s32);
  * join, then hands the screen record on. */
 /* The options screen record g_playModeMenuState (Frontend_InitPlayModeMenu allocates its 0x1C bytes): the menu music handle, the
  * prompt and title widgets, the controller mode, the screen state and the screen Frontend_ApplyModeChoice goes to. */
-#if __SIZEOF_POINTER__ > 4
-typedef struct OptionsScreen {
-    N64cGuestPtr music;
-    N64cGuestPtr prompt;
-    N64cGuestPtr title;
-    s32 mode;
-    s32 pad10;
-    s32 state;
-    s32 nextScreen;
-} OptionsScreen;
-#else
-#line 37
 typedef struct OptionsScreen {
     void *music;
     void *prompt;
-    MenuWidget *title;
+    void *title;
     s32 mode;
     s32 pad10;
     s32 state;
     s32 nextScreen;
 } OptionsScreen;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playModeMenuState;
-#else
-#line 63
-extern GUEST_PTR_FIELD(void *) g_playModeMenuState;
-#define g_playModeMenuState STORAGE_VIEW(g_playModeMenuState, OptionsScreen *)
-#endif
+extern void *g_playModeMenuState;
 
-extern s8 g_profileSlotEnabledFlags[];
-extern u8 g_profileUnlockGroupFlags[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileUnlockGroupFlags ((u8 *)(ProfileStorage() + 0x7d))
+
 extern int mwui_enable_all_unlocks(void);
 extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
@@ -159,12 +146,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         }
         XPlus_FillMemory((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_playModeMenuState, Cache_AllocateMemory(28));
-#else
-#line 124
-    g_playModeMenuState = Cache_AllocateMemory(28);
-#endif
+    ((g_playModeMenuState) = (Cache_AllocateMemory(sizeof(OptionsScreen))));
     Tsmos_ActivateControllerState();
     groupA = 0;
     groupB = 0;
@@ -219,61 +201,21 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         break;
     }
     UI_Options_ConfigureMainRows(menu, WID_42, WID_44, WID_46, WID_45, WID_4C, WID_47);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, SmpFade_CreateFadeWidget(WID_42, 36));
-#else
-#line 182
-    g_playModeMenuState->music = SmpFade_CreateFadeWidget(WID_42, 36);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_DisableTransition(GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, void *));
-#else
-#line 183
-    SmpSlider_DisableTransition(g_playModeMenuState->music);
-#endif
+    ((((OptionsScreen *)(g_playModeMenuState))->music) = (SmpFade_CreateFadeWidget(WID_42, 36)));
+    SmpSlider_DisableTransition(((void *)(((OptionsScreen *)(g_playModeMenuState))->music)));
     SmpButton_WrapButtonWidget(WID_45);
     SmpButton_WrapButtonWidget(WID_46);
     SmpButton_WrapButtonWidget(WID_4C);
     SmpButton_WrapButtonWidget(WID_47);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->title, Node_FindWidgetByResourceId(menu, WID_43));
-#else
-#line 190
-    g_playModeMenuState->title = Node_FindWidgetByResourceId(menu, WID_43);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->title, MenuWidget *)->alpha = 15;
-#else
-#line 191
-    g_playModeMenuState->title->alpha = 15;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->prompt, SmpFlicker_CreateFlickerWidget(WID_44, 110));
-#else
-#line 192
-    g_playModeMenuState->prompt = SmpFlicker_CreateFlickerWidget(WID_44, 110);
-#endif
+    ((((OptionsScreen *)(g_playModeMenuState))->title) = (Node_FindWidgetByResourceId(menu, WID_43)));
+    ((MenuWidget *)(((OptionsScreen *)(g_playModeMenuState))->title))->alpha = 15;
+    ((((OptionsScreen *)(g_playModeMenuState))->prompt) = (SmpFlicker_CreateFlickerWidget(WID_44, 110)));
     if (Menu_GetBlockedScreenOwner() == 2) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->mode = 9;
-#else
-#line 194
-        g_playModeMenuState->mode = 9;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->mode = 9;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->mode = 1;
-#else
-#line 196
-        g_playModeMenuState->mode = 1;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->mode = 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_playModeMenuState, OptionsScreen *)->state = 3;
-#else
-#line 198
-    g_playModeMenuState->state = 3;
-#endif
+    ((OptionsScreen *)(g_playModeMenuState))->state = 3;
     Frontend_RequestScreenMode(0);
     return 0;
 }
@@ -529,16 +471,9 @@ s32 Frontend_ApplyModeChoice(void) {
     s32 i;
 
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
     if (Frontend_MainMenuWhooshActive() ||
-        SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, void *)) == 2 ||
-        SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, void *)) == 4) {
-#else
-#line 259
-    if (Frontend_MainMenuWhooshActive() ||
-        SmpSlider_GetTransitionMode(g_playModeMenuState->music) == 2 ||
-        SmpSlider_GetTransitionMode(g_playModeMenuState->music) == 4) {
-#endif
+        SmpSlider_GetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music))) == 2 ||
+        SmpSlider_GetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music))) == 4) {
         return 0;
     }
     if (Menu_GetFocusedElementId() == WID_4C) {
@@ -546,20 +481,10 @@ s32 Frontend_ApplyModeChoice(void) {
     }
     switch (Menu_GetFocusedElementId()) {
     case WID_45:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = OPT_PAGE_MULTIPLAYER;
-#else
-#line 261
-        g_playModeMenuState->nextScreen = OPT_PAGE_MULTIPLAYER;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = OPT_PAGE_MULTIPLAYER;
         break;
     case WID_46:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = OPT_PAGE_TRIALS;
-#else
-#line 264
-        g_playModeMenuState->nextScreen = OPT_PAGE_TRIALS;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = OPT_PAGE_TRIALS;
         break;
     case MAIN_EXIT_ROW:
         Frontend_RequestMainMenuQuit();
@@ -569,36 +494,21 @@ s32 Frontend_ApplyModeChoice(void) {
 #else
     case 75:
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 27;
-#else
-#line 254
-        g_playModeMenuState->nextScreen = 27;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 27;
         break;
     #if defined(VERSION_EU_X)
     case 75:
 #else
     case 71:
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 4;
-#else
-#line 261
-        g_playModeMenuState->nextScreen = 4;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 4;
         break;
     #if defined(VERSION_EU_X)
     case 74:
 #else
     case 76:
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 16;
-#else
-#line 268
-        g_playModeMenuState->nextScreen = 16;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 16;
         break;
     #if defined(VERSION_EU_X)
     case 77:
@@ -606,12 +516,7 @@ s32 Frontend_ApplyModeChoice(void) {
     case 72:
 #endif
         status = g_gameSettings.playerSettings;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 7;
-#else
-#line 276
-        g_playModeMenuState->nextScreen = 7;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 7;
         status->enabled = 1;
         status[0].slot = 0;
         if (g_localPlayerProfiles[0].player < 0) {
@@ -628,12 +533,7 @@ s32 Frontend_ApplyModeChoice(void) {
     case 74:
 #endif
         status = g_gameSettings.playerSettings;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 10;
-#else
-#line 293
-        g_playModeMenuState->nextScreen = 10;
-#endif
+        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 10;
         status->enabled = 1;
         status[0].slot = 0;
         if (g_localPlayerProfiles[0].player < 0) {
@@ -645,39 +545,20 @@ s32 Frontend_ApplyModeChoice(void) {
     default:
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    SmpSlider_SetTransitionMode(GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, void *), 2);
-#else
-#line 305
-    SmpSlider_SetTransitionMode(g_playModeMenuState->music, 2);
-#endif
+    SmpSlider_SetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music)), 2);
     return 0;
 }
 
 s32 Frontend_DestroyPlayModeMenu(void) {
     Frontend_ResetMainMenuWhoosh();
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_playModeMenuState, OptionsScreen *));
-#else
-#line 310
-    Cache_FreeMemory(g_playModeMenuState);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_playModeMenuState, 0);
-#else
-#line 311
-    g_playModeMenuState = 0;
-#endif
+    Cache_FreeMemory(((OptionsScreen *)(g_playModeMenuState)));
+    ((g_playModeMenuState) = (0));
     return 0;
 }
 
 void Frontend_PrepareCustomGame(void) {
     g_gameSettings.controllerMode = 0;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_MENU_CHOICE_FRONTEND_INITPLAYMODEMENU_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_MENU_CHOICE_FRONTEND_INITPLAYMODEMENU_C.H"
-#endif
 #endif
 /* end of guest layout checks */

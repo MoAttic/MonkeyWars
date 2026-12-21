@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* 800E4EBC_2.CPP */
@@ -43,22 +44,13 @@ extern char g_Frontend_ActivateMatchOptionActionPackedAddress242[];
 extern char g_Frontend_ExitMatchOptionsPackedAddress242[];
 extern char g_Frontend_RefreshMatchSlotsOnZeroEventPackedAddress242[];
 extern char g_Frontend_RefreshMatchSlotsOnZeroEventAltPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_FrontendCreatematchoptionsPointerWords1, 4, 108)
-".long 0x00000E06,0x00000015,g_Frontend_CreateMatchOptionsPackedAddress242,0x00000E03,0x00000015,g_Frontend_DestroyMatchOptionsPackedAddress24,0x00000E0A,0x00000015\n"
-".long g_Frontend_ReturnMatchOptionsEventZeroPackedAddress242,0x00000002,0x00000015,g_Frontend_ExitMatchOptionsPackedAddress242,0x00000001,0x00000015,g_Frontend_ActivateMatchOptionActionPackedAddress242,0x0000000A\n"
-".long 0x00000015,g_Frontend_ResetMatchOptionOnEventPackedAddress242,0x00000008,0x0000036E,g_Frontend_RefreshMatchSlotsOnZeroEventAltPackedAddress242,0x00000007,0x0000036E,g_Frontend_RefreshMatchSlotsOnZeroEventPackedAddress242\n"
-".long 0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 46
-unsigned int g_FrontendCreatematchoptionsPointerWords1[27] = {
-    0x00000E06, 0x00000015, (unsigned int)g_Frontend_CreateMatchOptionsPackedAddress242, 0x00000E03, 0x00000015, (unsigned int)g_Frontend_DestroyMatchOptionsPackedAddress24, 0x00000E0A, 0x00000015,
-    (unsigned int)g_Frontend_ReturnMatchOptionsEventZeroPackedAddress242, 0x00000002, 0x00000015, (unsigned int)g_Frontend_ExitMatchOptionsPackedAddress242, 0x00000001, 0x00000015, (unsigned int)g_Frontend_ActivateMatchOptionActionPackedAddress242, 0x0000000A,
-    0x00000015, (unsigned int)g_Frontend_ResetMatchOptionOnEventPackedAddress242, 0x00000008, 0x0000036E, (unsigned int)g_Frontend_RefreshMatchSlotsOnZeroEventAltPackedAddress242, 0x00000007, 0x0000036E, (unsigned int)g_Frontend_RefreshMatchSlotsOnZeroEventPackedAddress242,
+uintptr_t g_FrontendCreatematchoptionsPointerWords1[27] = {
+    0x00000E06, 0x00000015, (uintptr_t)g_Frontend_CreateMatchOptionsPackedAddress242, 0x00000E03, 0x00000015, (uintptr_t)g_Frontend_DestroyMatchOptionsPackedAddress24, 0x00000E0A, 0x00000015,
+    (uintptr_t)g_Frontend_ReturnMatchOptionsEventZeroPackedAddress242, 0x00000002, 0x00000015, (uintptr_t)g_Frontend_ExitMatchOptionsPackedAddress242, 0x00000001, 0x00000015, (uintptr_t)g_Frontend_ActivateMatchOptionActionPackedAddress242, 0x0000000A,
+    0x00000015, (uintptr_t)g_Frontend_ResetMatchOptionOnEventPackedAddress242, 0x00000008, 0x0000036E, (uintptr_t)g_Frontend_RefreshMatchSlotsOnZeroEventAltPackedAddress242, 0x00000007, 0x0000036E, (uintptr_t)g_Frontend_RefreshMatchSlotsOnZeroEventPackedAddress242,
     0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 52
 #endif
 

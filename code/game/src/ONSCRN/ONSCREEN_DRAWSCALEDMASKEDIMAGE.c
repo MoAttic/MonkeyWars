@@ -4,12 +4,10 @@
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 #include "TYPES.H"
 #include "abi.h"
-#if __SIZEOF_POINTER__ > 4
 #include <stdlib.h>
 #include <string.h>
 #include "renderer/r_font.h"
 extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
-#endif
 
 /* 802A8A94_3.CPP */
 void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
@@ -113,7 +111,6 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 }
 #line 99
 
-#if __SIZEOF_POINTER__ > 4
 #include "renderer/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern bool UI_SceneActive(void);                                       /* ui/ui_scene.h */
@@ -269,7 +266,6 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
     g_tutorialStatusBars = savedStyle;
     g_creditsTextDrawingEnabled = savedLang;
 }
-#endif
 /* 802A8A94_7.CPP */
 /* ROM-grounded data: src/g_maskedImageTextureCoordinateScaleWordsUsRev1_OnscreenDrawscaledmaskedimage.c */
 const float g_maskedImageTextureCoordinateScaleWordsUsRev1[1] = {

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* 800E5550.CPP */
@@ -62,22 +63,13 @@ extern char g_Frontend_ReturnPauseEventZeroAltPackedAddress242[];
 extern char g_Frontend_ResumeMatchOnInputPackedAddress242[];
 extern char g_Frontend_ConsumePauseMenuEventPackedAddress242[];
 extern char g_Frontend_ActivatePauseMenuActionPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_FrontendDestroypausemenuPointerWords1, 4, 108)
-".long 0x00000E07,0x00000001,g_Frontend_SetPauseMenuInputModePackedAddress242,0x00000E08,0x00000001,g_Frontend_ReturnPauseEventZeroAltPackedAddress242,0x00000E0A,0x00000001\n"
-".long g_Frontend_ReturnPauseEventZeroPackedAddress242,0x00000E06,0x00000001,g_Frontend_CreatePauseMenuPackedAddress242,0x00000E03,0x00000001,g_Frontend_DestroyPauseMenuPackedAddress242,0x00000001\n"
-".long 0x00000001,g_Frontend_ActivatePauseMenuActionPackedAddress242,0x00000002,0x00000001,g_Frontend_ConsumePauseMenuEventPackedAddress242,0x0000000A,0x00000001,g_Frontend_ResumeMatchOnInputPackedAddress242\n"
-".long 0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 65
-unsigned int g_FrontendDestroypausemenuPointerWords1[27] = {
-    0x00000E07, 0x00000001, (unsigned int)g_Frontend_SetPauseMenuInputModePackedAddress242, 0x00000E08, 0x00000001, (unsigned int)g_Frontend_ReturnPauseEventZeroAltPackedAddress242, 0x00000E0A, 0x00000001,
-    (unsigned int)g_Frontend_ReturnPauseEventZeroPackedAddress242, 0x00000E06, 0x00000001, (unsigned int)g_Frontend_CreatePauseMenuPackedAddress242, 0x00000E03, 0x00000001, (unsigned int)g_Frontend_DestroyPauseMenuPackedAddress242, 0x00000001,
-    0x00000001, (unsigned int)g_Frontend_ActivatePauseMenuActionPackedAddress242, 0x00000002, 0x00000001, (unsigned int)g_Frontend_ConsumePauseMenuEventPackedAddress242, 0x0000000A, 0x00000001, (unsigned int)g_Frontend_ResumeMatchOnInputPackedAddress242,
+uintptr_t g_FrontendDestroypausemenuPointerWords1[27] = {
+    0x00000E07, 0x00000001, (uintptr_t)g_Frontend_SetPauseMenuInputModePackedAddress242, 0x00000E08, 0x00000001, (uintptr_t)g_Frontend_ReturnPauseEventZeroAltPackedAddress242, 0x00000E0A, 0x00000001,
+    (uintptr_t)g_Frontend_ReturnPauseEventZeroPackedAddress242, 0x00000E06, 0x00000001, (uintptr_t)g_Frontend_CreatePauseMenuPackedAddress242, 0x00000E03, 0x00000001, (uintptr_t)g_Frontend_DestroyPauseMenuPackedAddress242, 0x00000001,
+    0x00000001, (uintptr_t)g_Frontend_ActivatePauseMenuActionPackedAddress242, 0x00000002, 0x00000001, (uintptr_t)g_Frontend_ConsumePauseMenuEventPackedAddress242, 0x0000000A, 0x00000001, (uintptr_t)g_Frontend_ResumeMatchOnInputPackedAddress242,
     0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 71
 #endif
 

@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "ui/hud.h"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
@@ -34,6 +35,7 @@ extern int UI_MenuSuppressTeamWheels(int clock_paused);
 #include "include_asm.h"
 extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/PLAYER_ACTION_STATE.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -53,12 +55,7 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 extern s32 Player_TryEnterHitReactionState(void *, void *);
 extern s32 Player_TryThrowSelectedActor(void *, void *, s32 *);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 56
 extern void *g_weaponInfoByType[];
-#endif
 
 /* 8021CD70_7.CPP */
 /* Draws a player's HUD for one frame unless the game state is 8 or 11: ticks the HUD animations,
@@ -75,23 +72,15 @@ extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
-#if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
-#else
-void TeamSelect_DrawWeaponWheelSprites(int, int, int);
-#endif
-#if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawTeamWheelSprites(void *, void *, void *);
-#else
-void TeamSelect_DrawTeamWheelSprites(int, int, int);
-#endif
 void Playerai_DrawAnimatedSprite(void *, Shared_HudView *);
 void Playerai_DrawAimHud(Shared_HudPlayer *, Shared_HudView *);
 void Playerai_DrawAmmoCounters(Shared_HudPlayer *, Shared_HudView *);
 void Playerai_DrawHudSprite1FC(Shared_HudPlayer *, Shared_HudView *);
 void Playerai_DrawHudSprite201(Shared_HudPlayer *, Shared_HudView *);
 s32 Particle_CountOwnerListOneEffects(void *, Shared_HudPlayer *);
-int Scene_StartWorldEffect(void *, s32, s32, s32);
+void *Scene_StartWorldEffect(void *, s32, s32, s32);
 void ItemMenu_DrawEntries(void *, Shared_HudPlayer *);
 void OnScreen_UpdateMoverScript(void *);
 void Player_DrawFragTagAssignmentIcon(const void *);
@@ -104,7 +93,7 @@ static void draw_flash(Shared_HudView *view, u32 tint) {
     int k;
     for (k = 0; k < 4; ++k) {
         const float dx = g_hudSpriteVerticalOffsets[k + 4];
-        const HudCorner corner = hud_flash_corner(view->x, view->y, view->width, view->height,
+        const HudCorner corner = hud_flash_corner(((GameplayCamera *)view)->viewLeft, ((GameplayCamera *)view)->viewTop, ((GameplayCamera *)view)->viewWidth, ((GameplayCamera *)view)->viewHeight,
                                                   g_hudReferenceViewportWidth, g_hudReferenceViewportHeight,
                                                   dx, g_hudSpriteHorizontalOffsets[k + 4]);
         HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(dx));
@@ -150,228 +139,186 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
     /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
     Player_DrawFragTagAssignmentIcon(view);
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
-        OnScreen_UpdateMoverScript(player->anim0);
-        OnScreen_UpdateMoverScript(player->anim1);
-        OnScreen_UpdateMoverScript(player->anim2);
-        OnScreen_UpdateMoverScript(player->anim3);
-        OnScreen_UpdateMoverScript(&player->livesAnim);
-        OnScreen_UpdateMoverScript(player->anim5);
-        OnScreen_UpdateMoverScript(&player->scoreAnim);
-        OnScreen_UpdateMoverScript(&player->countAnim);
-        OnScreen_UpdateMoverScript(&player->squadAnim);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[0]);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[1]);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[2]);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[3]);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[4].active);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[5]);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[9].active);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[10].active);
+        OnScreen_UpdateMoverScript(&((Shared_ActorView *)player)->hudMovers[11].active);
         Playerai_DrawAimHud(player, view);
-        if (view->flags == 0) {
-            Playerai_DrawAnimatedSprite(player->effect, view);
+        if (((GameplayCamera *)view)->bobSuppressed == 0) {
+            Playerai_DrawAnimatedSprite(((Shared_ActorView *)player)->hudEffect, view);
         }
         if (!UI_MenuSuppressTeamWheels(g_gameSession.clockPaused)) {
-#if __SIZEOF_POINTER__ > 4
-        TeamSelect_DrawWeaponWheelSprites(player->strokes, view, player);
-#else
-        TeamSelect_DrawWeaponWheelSprites(GUEST_WORD(int, player->strokes), GUEST_WORD(int, view), GUEST_WORD(int, player));
-#endif
-#if __SIZEOF_POINTER__ > 4
-        TeamSelect_DrawTeamWheelSprites(player->trails, view, player);
-#else
-        TeamSelect_DrawTeamWheelSprites(GUEST_WORD(int, player->trails), GUEST_WORD(int, view), GUEST_WORD(int, player));
-#endif
+        TeamSelect_DrawWeaponWheelSprites(((Shared_ActorView *)player)->strokes.records, view, player);
+        TeamSelect_DrawTeamWheelSprites(((Shared_ActorView *)player)->strokes.records + 916, view, player);
         }
-        ItemMenu_DrawEntries(player->marks, player);
-        sx = view->width / (f32) g_hudReferenceViewportWidth;
-        sy = view->height / (f32) g_hudReferenceViewportHeight;
+        ItemMenu_DrawEntries(&((Shared_ActorView *)player)->record, player);
+        sx = ((GameplayCamera *)view)->viewWidth / (f32) g_hudReferenceViewportWidth;
+        sy = ((GameplayCamera *)view)->viewHeight / (f32) g_hudReferenceViewportHeight;
         sx = sy = SplitText_Uniform(sx, sy);
         scaleX = scaleY = sy * (f32)g_hudReferenceViewportHeight / 240.0f;
         if (hudRules()->state == 0) {
             Playerai_DrawAmmoCounters(player, view);
         }
-        n = (player->health + 0xFF) >> 8;
-        x = player->healthX * scaleX + view->x;
-        y = player->healthY * scaleY + view->y + view->height;
+        n = (((Shared_ActorView *)player)->health + 0xFF) >> 8;
+        x = ((Shared_ActorView *)player)->hudMovers[3].x * scaleX + ((GameplayCamera *)view)->viewLeft;
+        y = ((Shared_ActorView *)player)->hudMovers[3].y * scaleY + ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight;
         if (hudRules()->state == 0) { HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
             OnScreen_DrawSpriteNumber(n, x - scaleX * 3.0f, y - scaleY * 4.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
         }
-        n = player->health;
-        if (n != player->flashHealth) {
-            if (n < player->flashHealth) {
-                player->flashAlpha += ((player->flashHealth - n) >> 8) * 5;
+        n = ((Shared_ActorView *)player)->health;
+        if (n != ((Shared_ActorView *)player)->hudMovers[12].handle) {
+            if (n < ((Shared_ActorView *)player)->hudMovers[12].handle) {
+                (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) += ((((Shared_ActorView *)player)->hudMovers[12].handle - n) >> 8) * 5;
                 if (n == 0) {
-                    player->flashAlpha = 255.0f;
+                    (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) = 255.0f;
                 }
-                if (player->flashAlpha < 50.0f) {
-                    player->flashAlpha = 50.0f;
+                if ((*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) < 50.0f) {
+                    (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) = 50.0f;
                 }
-                if (player->flashAlpha > 255.0f) {
-                    player->flashAlpha = 255.0f;
+                if ((*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) > 255.0f) {
+                    (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) = 255.0f;
                 }
-                player->flashState = 2;
+                ((Shared_ActorView *)player)->hudMovers[12].state = 2;
             }
-            player->flashHealth = n;
+            ((Shared_ActorView *)player)->hudMovers[12].handle = n;
         }
-        if (player->hurt > 0.0f) {
-            flashFade = player->flashAlpha - 12.0f;
+        if (((Shared_ActorView *)player)->stun > 0.0f) {
+            flashFade = (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) - 12.0f;
             fade = (flashFade < 0.0f) ? 0.0f : flashFade;
-            player->flashAlpha = fade;
-            draw_flash(view, hud_hurt_tint(player->fxFlags & 0x4000, fade));
-            player->flashState = 0;
+            (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) = fade;
+            draw_flash(view, hud_hurt_tint(((Shared_ActorView *)player)->impulseFlags & 0x4000, fade));
+            ((Shared_ActorView *)player)->hudMovers[12].state = 0;
         }
-        if (player->flashState == 2) {
-            flashFade2 = player->flashAlpha - 12.0f;
+        if (((Shared_ActorView *)player)->hudMovers[12].state == 2) {
+            flashFade2 = (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) - 12.0f;
             fade2 = (flashFade2 < 0.0f) ? 0.0f : flashFade2;
-            player->flashAlpha = fade2;
+            (*(f32 *)((Shared_ActorView *)player)->hudMovers[12].pad34) = fade2;
             if (fade2 > 0.0f) {
                 draw_flash(view, hud_damage_tint(fade2));
             } else {
-                player->flashState = 0;
+                ((Shared_ActorView *)player)->hudMovers[12].state = 0;
             }
         }
         scaleX = scaleY = sy * (f32)g_hudReferenceViewportHeight / 360.0f;
         if (g_gameSettings.local == 0) {
-            n = player->lives;
-            if (player->livesLast != n) {
-                OnScreen_StartMoverScript(&player->livesAnim, &g_hudLivesMoverScript);
-                player->livesLast = n;
+            n = ((Shared_ActorView *)player)->lives;
+            if (((Shared_ActorView *)player)->hudMovers[4].handle != n) {
+                OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[4].active, &g_hudLivesMoverScript);
+                ((Shared_ActorView *)player)->hudMovers[4].handle = n;
             }
-            if (player->livesAnim != 0 && player->livesShown != 0) {
-                x = player->livesX * sx + view->x;
-                y = player->livesY * sy + view->y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
+            if (((Shared_ActorView *)player)->hudMovers[4].active != 0 && ((Shared_ActorView *)player)->hudMovers[4].state != 0) {
+                x = ((Shared_ActorView *)player)->hudMovers[4].x * sx + ((GameplayCamera *)view)->viewLeft;
+                y = ((Shared_ActorView *)player)->hudMovers[4].y * sy + ((GameplayCamera *)view)->viewTop; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
                 OnScreen_DrawSpriteResource(300, 0, x + sx * 18.0f, y + sy * 28.0f, sx, sy, 1, (0xffffff00u | (u8)(g_gameSettings.hudFade)));
                 OnScreen_DrawSpriteResource(502, 0, x, y, sx, sy, 1, (0xffffff00u | (u8)(g_gameSettings.hudFade)));
-                OnScreen_DrawSpriteNumber(player->lives, x + sx * 30.0f, y + sy * 24.0f, sx, sy, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
+                OnScreen_DrawSpriteNumber(((Shared_ActorView *)player)->lives, x + sx * 30.0f, y + sy * 24.0f, sx, sy, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
             }
-        } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && player->hideLives == 0) {
-            n = player->lifeCount - 1;
+        } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && ((Shared_ActorView *)player)->remote == 0) {
+            n = ((Shared_ActorView *)player)->reserved133C - 1;
             if (n < 0) {
                 n = 0;
             }
-            x = player->livesX * scaleX + view->x;
-            y = player->livesY * scaleY + view->y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
-            OnScreen_DrawSpriteNumber(n, x, y + scaleY * 22.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(player->alpha)));
-            OnScreen_DrawSpriteResource(502, 0, x + scaleX * 20.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+            x = ((Shared_ActorView *)player)->hudMovers[4].x * scaleX + ((GameplayCamera *)view)->viewLeft;
+            y = ((Shared_ActorView *)player)->hudMovers[4].y * scaleY + ((GameplayCamera *)view)->viewTop; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
+            OnScreen_DrawSpriteNumber(n, x, y + scaleY * 22.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
+            OnScreen_DrawSpriteResource(502, 0, x + scaleX * 20.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
             if (g_gameSettings.counters.enabled != 0) {
-                OnScreen_DrawSpriteResource(515, 0, x + scaleX * 40.0f, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                OnScreen_DrawSpriteResource(515, 0, x + scaleX * 40.0f, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
             } HUD_ANCHOR_END();
         }
         if (hudRules()->state == 0 && g_gameSettings.local != 0) {
             if (hudRules()->teams != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->owner, struct Shared_HudOwner *)->team != 0xFF) {
-#else
-#line 260
-                if (player->owner->team != 0xFF) {
-#endif
+                if (((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->team != 0xFF) {
 #line 261
-#if __SIZEOF_POINTER__ > 4
-                    score = hudRules()->scores[GUEST_GET(player->owner, struct Shared_HudOwner *)->team];
-#else
-#line 261
-                    score = hudRules()->scores[player->owner->team];
-#endif
+                    score = hudRules()->scores[((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->team];
 #line 262
                 } else {
                     score = 0;
                 }
             } else {
-#if __SIZEOF_POINTER__ > 4
-                score = GUEST_GET(player->owner, struct Shared_HudOwner *)->score;
-#else
-#line 266
-                score = player->owner->score;
-#endif
+                score = ((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->score;
 #line 267
             }
             if (score < -99) {
                 score = -99;
             }
-            if (player->scoreLast != score) {
-                OnScreen_StartMoverScript(&player->scoreAnim, &g_hudScoreMoverScript);
-                player->scoreLast = score;
-                player->scoreFrame = 0;
+            if (((Shared_ActorView *)player)->hudMovers[9].handle != score) {
+                OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[9].active, &g_hudScoreMoverScript);
+                ((Shared_ActorView *)player)->hudMovers[9].handle = score;
+                ((Shared_ActorView *)player)->reservedWord11CC = 0;
             }
-            if (player->scoreState == 0) {
-                player->scoreState = 1;
+            if (((Shared_ActorView *)player)->hudMovers[9].state == 0) {
+                ((Shared_ActorView *)player)->hudMovers[9].state = 1;
             }
-            player->scoreAnim = 1;
-            player->alpha = 255.0f;
-            if (player->scoreAnim != 0 && player->scoreState != 0) {
+            ((Shared_ActorView *)player)->hudMovers[9].active = 1;
+            (*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34) = 255.0f;
+            if (((Shared_ActorView *)player)->hudMovers[9].active != 0 && ((Shared_ActorView *)player)->hudMovers[9].state != 0) {
                 frames = 1;
                 if (g_gameSettings.counters.teams != 0) {
-                    res = GUEST_PTR(Scene_StartWorldEffect(&g_world, 516, 0, 1), void *);
+                    res = ((void *)(Scene_StartWorldEffect(&g_world, 516, 0, 1)));
                 } else {
-                    res = GUEST_PTR(Scene_StartWorldEffect(&g_world, 506, 0, 1), void *);
+                    res = ((void *)(Scene_StartWorldEffect(&g_world, 506, 0, 1)));
                 }
                 if (res != NULL) {
-#if __SIZEOF_POINTER__ > 4
-                    s16 *resData = GUEST_GET(*(N64cGuestPtr *)res, s16 *);
+                    s16 *resData = ((s16 *)(*(void **)res));
                     frames = (resData != NULL) ? *resData : 1;
-#else
-                    frames = (*res != NULL) ? **res : 1;
-#endif
                     Cache_UnlockResource(0, res);
                 }
-                x = player->scoreX * scaleX + view->x + view->width;
-                y = player->scoreY * scaleY + view->y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
+                x = ((Shared_ActorView *)player)->hudMovers[9].x * scaleX + ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth;
+                y = ((Shared_ActorView *)player)->hudMovers[9].y * scaleY + ((GameplayCamera *)view)->viewTop; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
                 if (x > 200.0f) {
                     x -= 12.0f;
                 }
-                OnScreen_DrawSpriteNumber(player->scoreLast, x + scaleX * 48.0f, y + scaleY * 22.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(player->alpha)));
-                if (player->scoreState < 2) {
+                OnScreen_DrawSpriteNumber(((Shared_ActorView *)player)->hudMovers[9].handle, x + scaleX * 48.0f, y + scaleY * 22.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
+                if (((Shared_ActorView *)player)->hudMovers[9].state < 2) {
                     if (hudRules()->enabled != 0) {
-                        OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     }
                     if (hudRules()->teams != 0) {
-                        OnScreen_DrawSpriteResource(516, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(516, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } else {
-                        OnScreen_DrawSpriteResource(506, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(506, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     }
-                    player->nameHead = 0;
-                    player->nameTail = 0;
+                    ((Shared_ActorView *)player)->reservedWord1338 = 0;
+                    ((Shared_ActorView *)player)->reservedWord1334 = 0;
                     for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(player->names[i], 0);
-#else
-#line 311
-                        player->names[i] = NULL;
-#endif
+                        ((((Shared_ActorView *)player)->reset12CC[i]) = (void *)(0));
 #line 312
-                        player->nameFades[i] = 0xFF;
+                        ((Shared_ActorView *)player)->reset12F4[i] = 0xFF;
                     }
                 } else {
-                    if (++player->scoreFrame >= frames * 4) {
-                        player->scoreFrame = 0;
-                        player->scoreState = 1;
-                        player->nameHead = 0;
-                        player->nameTail = 0;
+                    if (++((Shared_ActorView *)player)->reservedWord11CC >= frames * 4) {
+                        ((Shared_ActorView *)player)->reservedWord11CC = 0;
+                        ((Shared_ActorView *)player)->hudMovers[9].state = 1;
+                        ((Shared_ActorView *)player)->reservedWord1338 = 0;
+                        ((Shared_ActorView *)player)->reservedWord1334 = 0;
                         for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-                            GUEST_SET_WORD(player->names[i], 0);
-#else
-#line 321
-                            player->names[i] = NULL;
-#endif
+                            ((((Shared_ActorView *)player)->reset12CC[i]) = (void *)(0));
 #line 322
-                            player->nameFades[i] = 0xFF;
+                            ((Shared_ActorView *)player)->reset12F4[i] = 0xFF;
                         }
                     }
                     if (hudRules()->enabled != 0) {
-                        OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     }
                     if (hudRules()->teams != 0) {
-                        OnScreen_DrawSpriteResource(516, player->scoreFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(516, ((Shared_ActorView *)player)->reservedWord11CC % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
+                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } else {
-                        OnScreen_DrawSpriteResource(506, player->scoreFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(506, ((Shared_ActorView *)player)->reservedWord11CC % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
+                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     }
                     OnScreen_SetupTextRendering();
                     OnScreen_SetTextScale(1.0f, 1.0f);
                     if (g_gameSettings.counters.enabled == 0) {
                         /* Names scroll right to left, each fading out from 0xFF in steps of 6. */
-                        for (i = player->nameHead; i >= player->nameTail; i--) {
-#if __SIZEOF_POINTER__ > 4
-                            if (GUEST_GET(player->names[i], void *)!= NULL) {
-#else
-#line 340
-                            if (player->names[i] != NULL) {
-#endif
+                        for (i = ((Shared_ActorView *)player)->reservedWord1338; i >= ((Shared_ActorView *)player)->reservedWord1334; i--) {
+                            if (((void *)(((Shared_ActorView *)player)->reset12CC[i]))!= NULL) {
 #line 341
                                 if (g_frontendCurrentVideoModeIndex == 0 && g_playerWeaponClassMode == 1) {
                                     nameZoom = 0.75f;
@@ -381,44 +328,34 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                     indent = 0;
                                 }
                                 scaleX *= nameZoom;
-#if __SIZEOF_POINTER__ > 4
-                                Libc_FormatString(text, s_hudPlayerNameFormat, GUEST_GET(GUEST_GET(player->names[i], struct Shared_HudPlayer *)->owner, struct Shared_HudOwner *)->name);
-#else
-#line 349
-                                Libc_FormatString(text, s_hudPlayerNameFormat, player->names[i]->owner->name);
-#endif
+                                native_sprintf(text, s_hudPlayerNameFormat, ((struct Shared_HudOwner *)(((Shared_ActorView *)(((Shared_ActorView *)player)->reset12CC[i]))->controls))->name);
                                 Player_CollapseKillSpaces(text);
 #line 350
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
                                 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();
                                 scaleY *= nameZoom;
                                 w = Menu_MeasureLine(text, textScale, textScale);
-                                player->nameWidths[i] = w;
+                                ((Shared_ActorView *)player)->nameWidths[i] = w;
                                 width = w;
-                                for (j = player->nameHead; i < j; j--) {
-                                    width += player->nameWidths[j] + 8;
+                                for (j = ((Shared_ActorView *)player)->reservedWord1338; i < j; j--) {
+                                    width += ((Shared_ActorView *)player)->nameWidths[j] + 8;
                                 }
                                 left = (x - 12.0f) + indent;
                                 top = y + 4.0f;
                                 Onscrn_DrawTextF(text, left - width + 2, (top + 2) + scaleY * 16.0f,
-                                              player->nameFades[i], 0, 0, scaleX * 0.5f, scaleY);
-#if __SIZEOF_POINTER__ > 4
-                                if (GUEST_GET(player->names[i], Shared_HudPlayer *)== player) {
-#else
-#line 363
-                                if (player->names[i] == player) {
-#endif
+                                              ((Shared_ActorView *)player)->reset12F4[i], 0, 0, scaleX * 0.5f, scaleY);
+                                if (((Shared_HudPlayer *)(((Shared_ActorView *)player)->reset12CC[i]))== player) {
 #line 364
                                     OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
                                 } else {
                                     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
                                 }
-                                Onscrn_DrawTextF(text, left - width, top + scaleY * 16.0f, player->nameFades[i], 0, 0,
+                                Onscrn_DrawTextF(text, left - width, top + scaleY * 16.0f, ((Shared_ActorView *)player)->reset12F4[i], 0, 0,
                                               scaleX * 0.5f, scaleY);
-                                player->nameFades[i] -= 6;
-                                if (player->nameFades[i] < 0) {
-                                    player->nameFades[i] = 0;
-                                    player->nameTail = (player->nameTail + 1) % 8;
+                                ((Shared_ActorView *)player)->reset12F4[i] -= 6;
+                                if (((Shared_ActorView *)player)->reset12F4[i] < 0) {
+                                    ((Shared_ActorView *)player)->reset12F4[i] = 0;
+                                    ((Shared_ActorView *)player)->reservedWord1334 = (((Shared_ActorView *)player)->reservedWord1334 + 1) % 8;
                                 }
                                 scaleX /= nameZoom;
                                 scaleY /= nameZoom;
@@ -428,190 +365,158 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                 } HUD_ANCHOR_END();
             }
             if (hudRules()->m_bFragTagOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-                n = GUEST_GET(player->owner, struct Shared_HudOwner *)->count;
-#else
-#line 383
-                n = player->owner->count;
-#endif
+                n = ((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->count;
 #line 384
-                if (player->countLast != n) {
-                    OnScreen_StartMoverScript(&player->countAnim, &g_hudCountMoverScript);
-                    if (player->countLast == -1) {
-                        player->countState = 1;
+                if (((Shared_ActorView *)player)->hudMovers[10].handle != n) {
+                    OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[10].active, &g_hudCountMoverScript);
+                    if (((Shared_ActorView *)player)->hudMovers[10].handle == -1) {
+                        ((Shared_ActorView *)player)->hudMovers[10].state = 1;
                     }
-                    player->countLast = n;
+                    ((Shared_ActorView *)player)->hudMovers[10].handle = n;
                 }
-                if (player->countState == 0) {
-                    player->countState = 1;
+                if (((Shared_ActorView *)player)->hudMovers[10].state == 0) {
+                    ((Shared_ActorView *)player)->hudMovers[10].state = 1;
                 }
-                player->countAnim = 1;
-                if (player->countState != 0) {
+                ((Shared_ActorView *)player)->hudMovers[10].active = 1;
+                if (((Shared_ActorView *)player)->hudMovers[10].state != 0) {
                     n = 1;
-                    res = GUEST_PTR(Scene_StartWorldEffect(&g_world, 509, 0, 1), void *);
+                    res = ((void *)(Scene_StartWorldEffect(&g_world, 509, 0, 1)));
                     if (res != NULL) {
-#if __SIZEOF_POINTER__ > 4
-                        s16 *resData = GUEST_GET(*(N64cGuestPtr *)res, s16 *);
+                        s16 *resData = ((s16 *)(*(void **)res));
                         if (resData != NULL) {
                             n = *resData;
                         }
-#else
-                        if (*res != NULL) {
-                            n = **res;
-                        }
-#endif
                         Cache_UnlockResource(0, res);
                     }
-                    x = player->countX * scaleX + view->x + view->width;
-                    y = player->countY * scaleY + view->y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
+                    x = ((Shared_ActorView *)player)->hudMovers[10].x * scaleX + ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth;
+                    y = ((Shared_ActorView *)player)->hudMovers[10].y * scaleY + ((GameplayCamera *)view)->viewTop; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
                     if (x > 200.0f) {
                         x -= 12.0f;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    OnScreen_DrawSpriteNumber(GUEST_GET(player->owner, struct Shared_HudOwner *)->count, x + scaleX * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
-#else
-#line 410
-                    OnScreen_DrawSpriteNumber(player->owner->count, x + scaleX * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
-#endif
+                    OnScreen_DrawSpriteNumber(((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->count, x + scaleX * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
 #line 411
-                                  0, 0, (0xffffff00u | (u8)(player->alpha)));
-                    if (player->countState < 2) {
-                        OnScreen_DrawSpriteResource(509, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(player->alpha)));
+                                  0, 0, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
+                    if (((Shared_ActorView *)player)->hudMovers[10].state < 2) {
+                        OnScreen_DrawSpriteResource(509, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } else {
-                        if (++player->countFrame >= n * 4) {
-                            player->countFrame = 0;
-                            player->countState = 1;
+                        if (++((Shared_ActorView *)player)->countFrame >= n * 4) {
+                            ((Shared_ActorView *)player)->countFrame = 0;
+                            ((Shared_ActorView *)player)->hudMovers[10].state = 1;
                         }
-                        OnScreen_DrawSpriteResource(509, player->countFrame % n, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX,
-                                      scaleY, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(509, ((Shared_ActorView *)player)->countFrame % n, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX,
+                                      scaleY, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } HUD_ANCHOR_END();
                 }
             } else if (hudRules()->m_bCTFOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(player->owner, struct Shared_HudOwner *)->team != 0xFF) {
-#else
-#line 424
-                if (player->owner->team != 0xFF) {
-#endif
+                if (((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->team != 0xFF) {
 #line 425
-#if __SIZEOF_POINTER__ > 4
-                    score = hudRules()->counts[GUEST_GET(player->owner, struct Shared_HudOwner *)->team];
-#else
-#line 425
-                    score = hudRules()->counts[player->owner->team];
-#endif
+                    score = hudRules()->counts[((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->team];
 #line 426
                 } else {
                     score = 0;
                 }
-                if (player->squadLast != score) {
-                    OnScreen_StartMoverScript(&player->squadAnim, &g_hudSquadMoverScript);
-                    if (player->squadLast == -1) {
-                        player->squadState = 1;
+                if (((Shared_ActorView *)player)->hudMovers[11].handle != score) {
+                    OnScreen_StartMoverScript(&((Shared_ActorView *)player)->hudMovers[11].active, &g_hudSquadMoverScript);
+                    if (((Shared_ActorView *)player)->hudMovers[11].handle == -1) {
+                        ((Shared_ActorView *)player)->hudMovers[11].state = 1;
                     }
-                    player->squadLast = score;
+                    ((Shared_ActorView *)player)->hudMovers[11].handle = score;
                 }
-                if (player->squadState == 0) {
-                    player->squadState = 1;
+                if (((Shared_ActorView *)player)->hudMovers[11].state == 0) {
+                    ((Shared_ActorView *)player)->hudMovers[11].state = 1;
                 }
-                player->squadAnim = 1;
-                if (player->squadState != 0) {
+                ((Shared_ActorView *)player)->hudMovers[11].active = 1;
+                if (((Shared_ActorView *)player)->hudMovers[11].state != 0) {
                     frames = 1;
-                    res = GUEST_PTR(Scene_StartWorldEffect(&g_world, 513, 0, 1), void *);
+                    res = ((void *)(Scene_StartWorldEffect(&g_world, 513, 0, 1)));
                     if (res != NULL) {
-#if __SIZEOF_POINTER__ > 4
-                        s16 *resData = GUEST_GET(*(N64cGuestPtr *)res, s16 *);
+                        s16 *resData = ((s16 *)(*(void **)res));
                         if (resData != NULL) {
                             frames = *resData;
                         }
-#else
-                        if (*res != NULL) {
-                            frames = **res;
-                        }
-#endif
                         Cache_UnlockResource(0, res);
                     }
-                    x = player->squadX * scaleX + view->x + view->width;
-                    y = player->squadY * scaleY + view->y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
+                    x = ((Shared_ActorView *)player)->hudMovers[11].x * scaleX + ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth;
+                    y = ((Shared_ActorView *)player)->hudMovers[11].y * scaleY + ((GameplayCamera *)view)->viewTop; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
                     if (x > 200.0f) {
                         x -= 12.0f;
                     }
-                    OnScreen_DrawSpriteNumber(score, x + scaleX * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(player->alpha)));
-                    if (player->squadState < 2) {
-                        OnScreen_DrawSpriteResource(513, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                    OnScreen_DrawSpriteNumber(score, x + scaleX * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
+                    if (((Shared_ActorView *)player)->hudMovers[11].state < 2) {
+                        OnScreen_DrawSpriteResource(513, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } else {
-                        if (++player->squadFrame >= frames * 4) {
-                            player->squadFrame = 0;
-                            player->squadState = 1;
+                        if (++((Shared_ActorView *)player)->squadFrame >= frames * 4) {
+                            ((Shared_ActorView *)player)->squadFrame = 0;
+                            ((Shared_ActorView *)player)->hudMovers[11].state = 1;
                         }
-                        OnScreen_DrawSpriteResource(513, player->squadFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(player->alpha)));
+                        OnScreen_DrawSpriteResource(513, ((Shared_ActorView *)player)->squadFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
+                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[9].pad34))));
                     } HUD_ANCHOR_END();
                 }
             }
         }
-        if (player->fxFlags & 0x10000) {
-            level = player->fxTime;
-            if (level != player->iconLast) {
-                player->iconState = 2;
-                player->iconLast = level;
+        if (((Shared_ActorView *)player)->impulseFlags & 0x10000) {
+            level = ((Shared_ActorView *)player)->reservedWord1230;
+            if (level != ((Shared_ActorView *)player)->hudMovers[13].handle) {
+                ((Shared_ActorView *)player)->hudMovers[13].state = 2;
+                ((Shared_ActorView *)player)->hudMovers[13].handle = level;
             }
-            if (player->iconState == 2) {
-                iconFade = player->fxTime * 5.0f;
+            if (((Shared_ActorView *)player)->hudMovers[13].state == 2) {
+                iconFade = ((Shared_ActorView *)player)->reservedWord1230 * 5.0f;
                 icon = (iconFade > 255.0f) ? 255.0f : iconFade;
-                player->iconAlpha = icon;
+                (*(f32 *)((Shared_ActorView *)player)->hudMovers[13].pad34) = icon;
                 if (icon > 0.0f) {
-                    x = view->x + view->width * 0.5f;
-                    y = view->y + view->height * 0.5f;
+                    x = ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth * 0.5f;
+                    y = ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight * 0.5f;
                     OnScreen_DrawSpriteResource(521, 0, x - scaleX * 31.0f, y - scaleY * 32.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(icon)));
                 } else {
-                    player->iconState = 0;
+                    ((Shared_ActorView *)player)->hudMovers[13].state = 0;
                 }
             }
         }
-        if ((player->fxFlags != 0 && player->fxFlags < 0x2000) || player->boost > 0.0f) {
-            level = player->fxTime;
-            if (level != player->statusLast || player->boost > 0.0f) {
-                player->statusState = 2;
-                player->statusLast = level;
+        if ((((Shared_ActorView *)player)->impulseFlags != 0 && ((Shared_ActorView *)player)->impulseFlags < 0x2000) || ((Shared_ActorView *)player)->pending > 0.0f) {
+            level = ((Shared_ActorView *)player)->reservedWord1230;
+            if (level != ((Shared_ActorView *)player)->hudMovers[14].handle || ((Shared_ActorView *)player)->pending > 0.0f) {
+                ((Shared_ActorView *)player)->hudMovers[14].state = 2;
+                ((Shared_ActorView *)player)->hudMovers[14].handle = level;
             }
-            if (player->statusState == 2) {
-                if (player->fxFlags & 0x20) {
-                    if (player->fxStage == 2) {
-                        status = 255.0f - player->fxTime * 1.7f;
+            if (((Shared_ActorView *)player)->hudMovers[14].state == 2) {
+                if (((Shared_ActorView *)player)->impulseFlags & 0x20) {
+                    if (((Shared_ActorView *)player)->reservedWord1238 == 2) {
+                        status = 255.0f - ((Shared_ActorView *)player)->reservedWord1230 * 1.7f;
                         if (status < 0.0f) {
                             status = 0.0f;
                         }
-                        player->statusAlpha = status;
-                    } else if (player->fxStage == 3) {
-                        player->statusAlpha = 0.0f;
+                        (*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) = status;
+                    } else if (((Shared_ActorView *)player)->reservedWord1238 == 3) {
+                        (*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) = 0.0f;
                     } else {
-                        player->statusAlpha = 255.0f;
+                        (*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) = 255.0f;
                     }
-                } else if (player->fxTime > 0.0f) {
-                    player->statusAlpha = (player->fxTime * 5.0f > 255.0f) ? 255.0f : player->fxTime * 5.0f;
-                } else if (player->boost > 0.0f) {
-                    player->statusAlpha = 255.0f;
+                } else if (((Shared_ActorView *)player)->reservedWord1230 > 0.0f) {
+                    (*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) = (((Shared_ActorView *)player)->reservedWord1230 * 5.0f > 255.0f) ? 255.0f : ((Shared_ActorView *)player)->reservedWord1230 * 5.0f;
+                } else if (((Shared_ActorView *)player)->pending > 0.0f) {
+                    (*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) = 255.0f;
                 }
-                if (player->statusAlpha > 0.0f) {
-                    x = view->x + view->width;
-                    y = view->y + view->height; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
+                if ((*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34) > 0.0f) {
+                    x = ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth;
+                    y = ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT);
                     level = 0;
-                    if (player->boost > 0.0f) {
+                    if (((Shared_ActorView *)player)->pending > 0.0f) {
                         level = 1;
                     }
-                    OnScreen_DrawSpriteResource(524, level, x - scaleX * 70.0f, y - scaleY * 140.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(player->statusAlpha))); HUD_ANCHOR_END();
+                    OnScreen_DrawSpriteResource(524, level, x - scaleX * 70.0f, y - scaleY * 140.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)((*(f32 *)((Shared_ActorView *)player)->hudMovers[14].pad34)))); HUD_ANCHOR_END();
                 } else {
                     /* Clears the icon state, not the status state. */
-                    player->iconState = 0;
+                    ((Shared_ActorView *)player)->hudMovers[13].state = 0;
                 }
             }
         }
-        zoom = player->zoom;
+        zoom = ((Shared_ActorView *)player)->reserve;
         if (zoom < 1.0f) {
             step = (1.0f - g_playerReserveBounds_de[1]) * 0.25f;
-            y = view->y + view->height;
-            x = view->x; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
+            y = ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight;
+            x = ((GameplayCamera *)view)->viewLeft; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
             limit = g_playerReserveBounds_de[1] + step;
             if (zoom < limit) {
                 level = 3;
@@ -625,8 +530,8 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             OnScreen_DrawSpriteResource(523, level, x + scaleX * 10.0f, y - scaleY * 140.0f, scaleX, scaleY, 1, 0xffffffffu); HUD_ANCHOR_END();
         } else if (zoom > 1.0f) {
             stepOut = (g_playerReserveBounds_de[0] - 1.0f) * 0.25f;
-            y = view->y + view->height;
-            x = view->x; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
+            y = ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight;
+            x = ((GameplayCamera *)view)->viewLeft; HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
             if (g_playerReserveBounds_de[0] - stepOut < zoom) {
                 level = 3;
             } else if (g_playerReserveBounds_de[0] - (stepOut + stepOut) < zoom) {
@@ -638,33 +543,23 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             }
             OnScreen_DrawSpriteResource(522, level, x + scaleX * 10.0f, y - scaleY * 140.0f, scaleX, scaleY, 1, 0xffffffffu); HUD_ANCHOR_END();
         }
-        if (player->weapon == 12 && player->kind != g_fragTagModelId) {
+        if (((Shared_ActorView *)player)->selectedAction == 12 && ((LevelActor *)player)->type != g_fragTagModelId) {
             ammo = 3 - Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, player);
-            if (player->ammo < ammo) {
-                ammo = player->ammo;
+            if (((Shared_ActorView *)player)->ammo[2] < ammo) {
+                ammo = ((Shared_ActorView *)player)->ammo[2];
             }
-            x = view->x + view->width * 0.5f;
-            y = view->y + view->height * 0.5f;
+            x = ((GameplayCamera *)view)->viewLeft + ((GameplayCamera *)view)->viewWidth * 0.5f;
+            y = ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight * 0.5f;
             for (i = 0; i < 3; i++, ammo--) {
                 OnScreen_DrawSpriteResource(756, 0, x + g_hudPlayerMarkerHorizontalOffsets[i] * scaleX, y + scaleY * 64.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(ammo > 0 ? 0xFF : 64)));
             }
         }
         if (hudRules()->state == 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(player->owner, struct Shared_HudOwner *)->active == 1 && hudRules()->m_bFragTagOn != 0) {
-#else
-#line 574
-            if (player->owner->active == 1 && hudRules()->m_bFragTagOn != 0) {
-#endif
+            if (((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->active == 1 && hudRules()->m_bFragTagOn != 0) {
 #line 575
                 HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT); Playerai_DrawHudSprite1FC(player, view); HUD_ANCHOR_END();
             }
-#if __SIZEOF_POINTER__ > 4
-            if (hudRules()->state == 0 && hudRules()->m_bCTFOn != 0 && GUEST_GET(player->owner, struct Shared_HudOwner *)->active != 0) {
-#else
-#line 577
-            if (hudRules()->state == 0 && hudRules()->m_bCTFOn != 0 && player->owner->active != 0) {
-#endif
+            if (hudRules()->state == 0 && hudRules()->m_bCTFOn != 0 && ((struct Shared_HudOwner *)(((Shared_ActorView *)player)->controls))->active != 0) {
 #line 578
                 HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT); Playerai_DrawHudSprite201(player, view); HUD_ANCHOR_END();
             }
@@ -678,7 +573,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
    g_playerDebugThrowHeadingOffset and distance g_playerDebugThrowDistance, which input bits 0x200 and 0x100 turn and 0x800 and 0x400 pull
    in and push out; the camera is set through Gsky_SetPlayerViewInputs and the view refreshed through
    Camera_UpdateViewProjectionAndEffects before the player is updated through Playerai_UpdateAimAndLockMarker. */
-extern void Gsky_SetPlayerViewInputs(void *, s32, f32, f32, f32, f32, f32, f32, f32, f32, Shared_Quad, s32, f32, f32);
+extern void Gsky_SetPlayerViewInputs(void *, s32, f32, f32, f32, f32, f32, f32, f32, f32, Shared_Quad, void *, f32, f32);
 extern void Camera_UpdateViewProjectionAndEffects(void *);
 extern void Playerai_UpdateAimAndLockMarker(PlayerWeaponsUpdatePlayerCamera *);
 
@@ -686,34 +581,33 @@ void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeap
     void *view;
     f32 angle;
     f32 x;
-#if __SIZEOF_POINTER__ > 4
-    view = GUEST_GET(player->view, void *);
-#else
-#line 597
-    view = player->view;
-#endif
+    Shared_ActorView *actor = (Shared_ActorView *)player;
+    LevelActor *model = (LevelActor *)body;
+    Shared_Quad rotation;
+    __builtin_memcpy(&rotation, &model->rotation, sizeof rotation);
+    view = actor->message;
 #line 598
     if (view != 0) {
-        if (player->cameraMode == 1) {
-            Gsky_SetPlayerViewInputs(view, 0, body->heading, player->angles[0] + player->sway[0] - player->pitchBase,
-                          player->angles[1] + player->sway[1], player->angles[2] + player->sway[2],
-                          body->x + player->eye[0], body->y, body->z + player->eye[2],
-                          ((player->eye[1] + player->eyeOffset - player->crouch - player->duck) < (40.96f) ? (40.96f) : (player->eye[1] + player->eyeOffset - player->crouch - player->duck)), body->rotation, body->room, player->zoom,
+        if (actor->actorState == 1) {
+            Gsky_SetPlayerViewInputs(view, 0, model->yaw, actor->pitchOffset + actor->sway[0] - actor->viewPitchCorrection,
+                          actor->kickYaw + actor->sway[1], actor->unk_0x072C + actor->sway[2],
+                          body->x + actor->sideOffset, body->y, body->z + actor->forwardOffset,
+                          ((actor->baseHeight + actor->modelBlend - actor->speed - actor->transitionBlend) < (40.96f) ? (40.96f) : (actor->baseHeight + actor->modelBlend - actor->speed - actor->transitionBlend)), rotation, model->model, actor->zoom,
                           3.0f);
-        } else if (player->cameraMode == 2) {
-            if (player->input & 0x200) {
+        } else if (actor->actorState == 2) {
+            if (actor->actionFlags & 0x200) {
                 g_playerDebugThrowHeadingOffset += 0.06981318f;
-            } else if (player->input & 0x100) {
+            } else if (actor->actionFlags & 0x100) {
                 g_playerDebugThrowHeadingOffset -= 0.06981318f;
-            } else if (player->input & 0x800) {
+            } else if (actor->actionFlags & 0x800) {
                 g_playerDebugThrowDistance -= 4.096f;
-            } else if (player->input & 0x400) {
+            } else if (actor->actionFlags & 0x400) {
                 g_playerDebugThrowDistance += 4.096f;
             }
-            angle = body->heading + g_playerDebugThrowHeadingOffset;
-            x = body->x + g_playerDebugThrowDistance * Gu_Sinf(angle);
+            angle = model->yaw + g_playerDebugThrowHeadingOffset;
+            x = body->x + g_playerDebugThrowDistance * R_Sinf(angle);
             Gsky_SetPlayerViewInputs(view, 1, angle, 0.0f, 0.0f, 0.0f, x, body->y + 81.92f,
-                          body->z + g_playerDebugThrowDistance * Math_Cosf(angle), 0.0f, body->rotation, body->room,
+                          body->z + g_playerDebugThrowDistance * R_Cosf(angle), 0.0f, rotation, model->model,
                           0.0f, 3.0f);
         }
         Camera_UpdateViewProjectionAndEffects(view);
@@ -739,23 +633,13 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
         p->views5E4.view5E4_2.health = val; p->views1C.view174_17.bodyHealth = val; p->views1C.view45C_31.mirroredHealth = p->views5E4.view5E4_2.health;
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    f20 = GUEST_GET(p->views18.view18_3.body, struct Body *)->speed;
-#else
-#line 644
-    f20 = p->views18.view18_3.body->speed;
-#endif
+    f20 = ((struct Body *)(p->views18.view18_3.body))->speed;
 #line 645
     if (g_frontendScreenStatus.settings.local == 0) return;
     if (f20 < g_movementHealthRegenerationSpeedThreshold) return;
     cur = p->views5E4.view5E4_2.health;
     if (cur == 0.0f) return;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(p->views5D8.view5D8_4.ctrl, struct Ctrl *)->flag != 0 && g_frontendScreenStatus.modes.tag != 0) return;
-#else
-#line 649
-    if (p->views5D8.view5D8_4.ctrl->flag != 0 && g_frontendScreenStatus.modes.tag != 0) return;
-#endif
+    if (((struct Ctrl *)(p->views5D8.view5D8_4.ctrl))->flag != 0 && g_frontendScreenStatus.modes.tag != 0) return;
 #line 650
     f20 = cur + (s32)(f20 * g_movementHealthRegenerationSpeedScale) * (g_frameElapsedTime * g_movementHealthRegenerationTuning.first);
     p->views5E4.view5E4_2.health = RW_MIN_LT(f20, Player_GetMaxHealth(p));
@@ -765,33 +649,13 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
 extern struct CNavData_t g_navigationGraph;
 #define g_navigationGraph STORAGE_VIEW(g_navigationGraph, char)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentActorInstance;
-#else
-#line 781
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, u8 *)
-#endif
+extern void *g_currentActorInstance;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 783
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, struct Shared_Floor *)
-#endif
+extern void *g_collisionCurrentActor;
 
-extern unsigned char g_playerSpecialAnimationTable[];
-#define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, struct Shared_StateInfo [])
-extern unsigned char g_playerActionStateHandlers[];
-#define g_playerActionStateHandlers STORAGE_VIEW(g_playerActionStateHandlers, struct Shared_StateInfo [])
 extern void Portal_UpdateActorCurrentNode(void *, void *);
 extern void Actor_ApplySupportingPlatformMotion(void *, void *);
-#if __SIZEOF_POINTER__ > 4
 extern void Barrel_FillDamagePacket(void *, void *, s32, f32, s32, void *);
-#else
-extern void Barrel_FillDamagePacket(void *, s32, s32, f32, s32, s32);
-#endif
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
 extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
 extern void Playerai_EmptyWeaponEffectHook(void *, void *);
@@ -817,8 +681,8 @@ extern s32 Gobjinst_RequestAnimationKind(void *, s32, s32);
 
 extern f32 InstHdr_GetActorReach(void *);
 extern s32 InstHdr_GetActorMotionState(void *);
-extern int InstHdr_FindActorModelEntry(void *);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern void *InstHdr_FindActorModelEntry(void *);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 extern f32 Graphu64_GetTrianglePlaneHeight(struct Shared_Model *, f32, f32);
 extern f32 Region_GetPolygonHeight(struct Shared_Model *, f32, f32);
@@ -925,7 +789,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     g_frameElapsedTime = scale * player->views5E8.view11E0_186.timeScale;
   }
-  human = player->views1C.view5D0_43.controlKind == 2;
+  human = ((Shared_ActorView *)player)->actorState == 2;
   actor = player;
   if (Cinema_IsSequenceInWindow() != 0)
   {
@@ -937,14 +801,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     human = 1;
   }
   Portal_UpdateActorCurrentNode(&g_navigationGraph, player);
-  if (player->views1450.view1450_0.computerControlled != 0)
+  if (((Shared_ActorView *)player)->remote != 0)
   {
-#if __SIZEOF_POINTER__ > 4
-    Nav_UpdateComputerPlayerStatus(GUEST_PTR(player->views1454.view1454_0.aiController, struct Brain *));
-#else
-#line 832
-    Nav_UpdateComputerPlayerStatus((struct Brain *)player->views1454.view1454_0.aiController);
-#endif
+    Nav_UpdateComputerPlayerStatus(((struct Brain *)(((Shared_ActorView *)player)->owner)));
 #line 833
   }
   if (game->local != 0)
@@ -952,28 +811,18 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     Cache_SetResourceActivityState(8);
   }
   enable = 0;
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(player->views1C.view1D8_32.self, player);
-#else
-#line 820
-  player->views1C.view1D8_32.self = player;
-#endif
+  ((player->views1C.view1D8_32.self) = (player));
 #line 821
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET(player->views1C.view4C0_47.self, player);
-#else
-#line 821
-  player->views1C.view4C0_47.self = player;
-#endif
+  ((player->views1C.view4C0_47.self) = (player));
 #line 822
-  if ((player->views1C.view38_2.flags & 0x1000) && (game->local == 0))
+  if ((((LevelActor *)player)->motionState & 0x1000) && (game->local == 0))
   {
     enable = (game - 1)->flags == 0;
   }
   SoundElement_SetMusicGainScalingEnabled(enable);
   if (g_frontendScreenStatus.settings.local == 0)
   {
-    if ((!((g_playerAlternateActionModifierEnabled != 0) && (player->views5E8.view688_43.input.held & 0x20))) && (player->views5E8.view688_43.input.pressed & 0x800))
+    if ((!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).held & 0x20))) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).pressed & 0x800))
     {
       if (player->toggleState != 0)
       {
@@ -984,21 +833,16 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->toggleState = 1;
       }
     }
-    if ((((g_frontendScreenStatus.settings.local == 0) && (!((player->views5E8.viewCB8_163.weaponLocked != 0) && (player->views5E8.view938_162.weaponWheel != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && (player->views5E8.view688_43.input.held & 0x20)))) && (player->views5E8.view688_43.input.pressed & 0x200))
+    if ((((g_frontendScreenStatus.settings.local == 0) && (!((*(s32 *)(((Shared_ActorView *)player)->strokes.records + 896) != 0) && (*(s32 *)((Shared_ActorView *)player)->strokes.records != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).held & 0x20)))) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).pressed & 0x200))
     {
-#if __SIZEOF_POINTER__ > 4
-      slotInfo = GUEST_GET(g_weaponInfoByType[player->views5E8.view770_113.weapon], void *);
-#else
-#line 842
-      slotInfo = g_weaponInfoByType[player->views5E8.view770_113.weapon];
-#endif
+      slotInfo = ((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->nextWeapon]));
       next770 = slotInfo->viewsC.viewC_0.next_s;
       next770u = slotInfo->viewsC.viewC_1.next_u;
       if (next770 != (-1))
       {
         if (player->views5E8.view602_14.slots[next770].owned != 0)
         {
-          player->views5E8.view770_113.weapon = next770u;
+          ((Shared_ActorView *)player)->nextWeapon = next770u;
         }
       }
     }
@@ -1012,28 +856,18 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     Gobjinst_UpdateActorRootDisplacement(actor);
   }
-  if (((u16) player->views5E8.view650_16.state) >= 2)
+  if (((u16) ((Shared_ActorView *)player)->action) >= 2)
   {
     Actor_ApplySupportingPlatformMotion(actor, &actor->views1C.view170_23.actorBody);
   }
   net = &g_gameSettings.counters;
-#if __SIZEOF_POINTER__ > 4
-  if (((net->m_bFragTagOn != 0) && (net->m_FragTagFlipTimer == 0)) && (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote == 1))
-#else
-#line 868
-  if (((net->m_bFragTagOn != 0) && (net->m_FragTagFlipTimer == 0)) && (player->views5D8.view5D8_9.profile->remote == 1))
-#endif
+  if (((net->m_bFragTagOn != 0) && (net->m_FragTagFlipTimer == 0)) && (((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->remote == 1))
 #line 869
   {
     linkFlags |= 0x2000;
     soundFlags |= 0x400000;
   }
-#if __SIZEOF_POINTER__ > 4
-  if ((g_gameSettings.counters.m_bCTFOn != 0) && (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote == 1))
-#else
-#line 873
-  if ((g_gameSettings.counters.m_bCTFOn != 0) && (player->views5D8.view5D8_9.profile->remote == 1))
-#endif
+  if ((g_gameSettings.counters.m_bCTFOn != 0) && (((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->remote == 1))
 #line 874
   {
     linkFlags |= 0x2000;
@@ -1047,29 +881,24 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     player->views5E8.view704_67.lift = left;
   }
-  if (player->views5E8.view670_30.shield > 0.0f)
+  if (((Shared_ActorView *)player)->shieldTime > 0.0f)
   {
-    f32 left = player->views5E8.view670_30.shield - g_frameElapsedTime;
+    f32 left = ((Shared_ActorView *)player)->shieldTime - g_frameElapsedTime;
     if (left < 0.0f)
     {
       left = 0.0f;
     }
-    player->views5E8.view670_30.shield = left;
+    ((Shared_ActorView *)player)->shieldTime = left;
   }
-  saved = player->views5E8.view688_43.input;
+  saved = (*(Shared_Input *)((Shared_ActorView *)player)->profile);
   for (remaining = g_frameElapsedTime; remaining > 0.0f;)
   {
     remaining = 0.0f;
-    player->views5E8.view654_25.prevState = (u16) player->views5E8.view650_16.state;
-    player->views5E8.view65C_32.savedStateTimer = player->views5E8.view664_27.timer;
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_GET(actor->views0.view14_6.model, struct Shared_Model *);
-#else
-#line 901
-    model = actor->views0.view14_6.model;
-#endif
+    ((Shared_ActorView *)player)->priorState = (u16) ((Shared_ActorView *)player)->action;
+    ((Shared_ActorView *)player)->savedTimer = ((Shared_ActorView *)player)->unk_0x0664;
+    model = ((struct Shared_Model *)(actor->views0.view14_6.model));
 #line 902
-    Player_UpdateMovementSpeedFactor(player, actor, GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *));
+    Player_UpdateMovementSpeedFactor(player, actor, ((void *)(InstHdr_FindActorModelEntry(actor))));
     if (g_frontendScreenStatus.settings.local == 0)
     {
       pos = &player->views0.view8_3.pos;
@@ -1089,90 +918,80 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       ;
       ;
     }
-    player->views5E8.view66C_29.movementTimeScale = g_frameElapsedTime * player->views5E8.view784_117.movementRate;
+    ((Shared_ActorView *)player)->movementTimeScale = g_frameElapsedTime * ((Shared_ActorView *)player)->speedFactor;
     Playerai_UpdateModelBlend(player, actor);
-    player->views5E8.view6C8_57.speed = Gu_Sqrtf((player->views5E8.view6C0_64.velX * player->views5E8.view6C0_64.velX) + (player->views5E8.view6C4_67.velZ * player->views5E8.view6C4_67.velZ));
-    player->views5E8.view75C_89.bobSpeed += player->views5E8.view6C8_57.speed * 0.021000001579523087f;
-    player->views5E8.view758_87.bobStrength += player->views5E8.view6C8_57.speed * 0.00010000000474974513f;
-    player->views5E8.view6E8_79.movementPosition = actor->views0.view8_3.pos;
-    player->views5E8.view658_31.stateTime += g_frameElapsedTime;
+    ((Shared_ActorView *)player)->moveSpeed = R_Sqrtf((((Shared_ActorView *)player)->forwardSpeed * ((Shared_ActorView *)player)->forwardSpeed) + (((Shared_ActorView *)player)->lateralSpeed * ((Shared_ActorView *)player)->lateralSpeed));
+    ((Shared_ActorView *)player)->bobSpeed += ((Shared_ActorView *)player)->moveSpeed * 0.021000001579523087f;
+    ((Shared_ActorView *)player)->bobStrength += ((Shared_ActorView *)player)->moveSpeed * 0.00010000000474974513f;
+    ((Shared_ActorView *)player)->movementPosition = actor->views0.view8_3.pos;
+    ((Shared_ActorView *)player)->actionTimer += g_frameElapsedTime;
     ground = InstHdr_GetActorMotionState(actor);
-    if (((ground != 0) && (player->views5E8.view6D0_71.onGround == 0)) && (player->views5E8.view6CC_70.lastVelY < (-51.19999694824219f)))
+    if (((ground != 0) && (((Shared_ActorView *)player)->onGround == 0)) && (((Shared_ActorView *)player)->lastVelY < (-51.19999694824219f)))
     {
       Gobjinst_ReadActorMotionIndex(actor);
     }
-    player->views5E8.view6D0_71.onGround = ground;
-    player->views5E8.view6CC_70.lastVelY = actor->views1C.view20_2.velY;
-    if (((ground == 0) && (player->views5E8.view650_16.state != 15)) && (!(actor->views1C.view38_2.flags & 0x2000)))
+    ((Shared_ActorView *)player)->onGround = ground;
+    ((Shared_ActorView *)player)->lastVelY = ((LevelActor *)actor)->position1.y;
+    if (((ground == 0) && (((Shared_ActorView *)player)->action != 15)) && (!(((LevelActor *)actor)->motionState & 0x2000)))
     {
-      player->views5E8.view6E4_77.airTime += g_frameElapsedTime;
+      ((Shared_ActorView *)player)->unk_0x06E4 += g_frameElapsedTime;
     }
     else
     {
-      player->views5E8.view6E4_77.airTime = 0.0f;
+      ((Shared_ActorView *)player)->unk_0x06E4 = 0.0f;
     }
-    if ((((u16) player->views5E8.view650_16.state) >= 2) && (player->views5E4.view5E4_2.health != 0))
+    if ((((u16) ((Shared_ActorView *)player)->action) >= 2) && (((Shared_ActorView *)player)->health != 0))
     {
       f32 target;
       Player_TryEnterHitReactionState(player, actor);
       Playerai_TryEnterMotionFlagState(player, actor);
-      if (((Playerai_TryEnterBodyFlagState(player, actor) == 0) && (player->views5E8.view728_73.kickPitch != 0.0f)) && (!(actor->views1C.view38_2.flags & 0x100)))
+      if (((Playerai_TryEnterBodyFlagState(player, actor) == 0) && (((Shared_ActorView *)player)->kickYaw != 0.0f)) && (!(((LevelActor *)actor)->motionState & 0x100)))
       {
-        if (((f32) XMath_AbsoluteInteger((s32) player->views5E8.view728_73.kickPitch)) < 0.7853982448577881f)
+        if (((f32) XMath_AbsoluteInteger((s32) ((Shared_ActorView *)player)->kickYaw)) < 0.7853982448577881f)
         {
-          actor->views1C.view6C_9.yaw += player->views5E8.view728_73.kickPitch;
+          ((LevelActor *)actor)->yaw += ((Shared_ActorView *)player)->kickYaw;
         }
-        player->views5E8.view728_73.kickPitch = 0.0f;
+        ((Shared_ActorView *)player)->kickYaw = 0.0f;
       }
       target = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-      if (((((struct Shared_CharInfo *)GUEST_GET(g_weaponInfoByType[player->views5E8.view62E_17.character], void *))->ammo <= 0) || (player->views5E8.view7E8_105.zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote != 0)))
-#else
-#line 958
-      if (((((struct Shared_CharInfo *)g_weaponInfoByType[player->views5E8.view62E_17.character])->ammo <= 0) || (player->views5E8.view7E8_105.zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (player->views5D8.view5D8_9.profile->remote != 0)))
-#endif
+      if (((((WeaponInfo *)g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction])->capacity <= 0) || (((Shared_ActorView *)player)->unk_0x07E8 == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->remote != 0)))
 #line 959
       {
         effect = &player->views5E8.view878_158.effect;
-        player->views5E8.view7E8_105.zoomed = 0;
+        ((Shared_ActorView *)player)->unk_0x07E8 = 0;
         cur = effect->state;
         if ((cur != 0) && (cur != 3))
         {
           effect->state = 3;
         }
       }
-      if ((player->views5E4.view5E4_2.health != 0) && (player->views5E8.view7E8_105.zoomed != 0))
+      if ((((Shared_ActorView *)player)->health != 0) && (((Shared_ActorView *)player)->unk_0x07E8 != 0))
       {
         target = 0.7f;
-        player->views5E8.view7E8_105.zoomed = 1;
+        ((Shared_ActorView *)player)->unk_0x07E8 = 1;
       }
       player->views5E8.view7F0_133.targetZoom = target;
       Playerai_EmptyWeaponEffectHook(&player->views5E8.view878_158.effect, player);
-      Graphu64_EaseValueToward(&player->views5E8.view7EC_132.smoothedZoom, target, 0.5f);
-      if ((target == 0.0f) && (player->views5E8.view7EC_132.smoothedZoom < 0.01f))
+      Graphu64_EaseValueToward(&((Shared_ActorView *)player)->zoom, target, 0.5f);
+      if ((target == 0.0f) && (((Shared_ActorView *)player)->zoom < 0.01f))
       {
-        player->views5E8.view7EC_132.smoothedZoom = 0.0f;
+        ((Shared_ActorView *)player)->zoom = 0.0f;
       }
     }
-    if ((Cinema_IsSequenceInWindow() == 0) || (((u32) (((u16) player->views5E8.view650_16.state) - 22)) < 12))
+    if ((Cinema_IsSequenceInWindow() == 0) || (((u32) (((u16) ((Shared_ActorView *)player)->action) - 22)) < 12))
     {
-#if __SIZEOF_POINTER__ > 4
-      update = GUEST_GET_CB(GUEST_GET(player->views13B4.view13B4_5.states, struct Shared_StateInfo *)[player->views5E8.view650_16.state].update, void (*)(void *, void *));
-#else
-#line 983
-      update = player->views13B4.view13B4_5.states[player->views5E8.view650_16.state].update;
-#endif
+      update = ((void (*)(void *, void *))(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].update));
 #line 984
       if (update != 0)
       {
         update(player, actor);
       }
     }
-    material = GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *);
+    material = ((void *)(InstHdr_FindActorModelEntry(actor)));
     if (material != 0)
     {
-      GameObject_ApplyMaterialCurrents(actor, material, &player->views5E8.view6E8_79.movementPosition, 1);
-      if ((material->flags & 0x4000) && (player->views5E4.view5E4_2.health > 0))
+      GameObject_ApplyMaterialCurrents(actor, material, &((Shared_ActorView *)player)->movementPosition, 1);
+      if ((material->flags & 0x4000) && (((Shared_ActorView *)player)->health > 0))
       {
         Player_SetPlayerState(player, player, 32);
         Barrel_FillDamagePacket(scratch.views0.view0_0.damage, 0, 0x3E700, 25.599998f, 128, 0);
@@ -1183,7 +1002,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->views5E8.view854_147.effectCountdown -= g_frameElapsedTime;
         if (player->views5E8.view854_147.effectCountdown <= 0.0f)
         {
-          if (player->views5E4.view5E4_2.health > 0)
+          if (((Shared_ActorView *)player)->health > 0)
           {
             Barrel_FillDamagePacket(scratch.views0.view0_0.damage, 0, material->sound << 8, 25.599998f, 128, 0);
             Playerai_ApplyDamagePacket(player, &player->views1C.view170_23.actorBody, scratch.views0.view0_0.damage);
@@ -1193,25 +1012,15 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->reservedWord12EC = 0;
       }
     }
-    held = actor->views1C.view38_2.flags & 0xC0000;
+    held = ((LevelActor *)actor)->motionState & 0xC0000;
     flag = held != 0;
-#if __SIZEOF_POINTER__ > 4
-    stateFlags = GUEST_GET(GUEST_GET(player->views13B4.view13B4_5.states, struct Shared_StateInfo *)[player->views5E8.view650_16.state].flags, s32 *);
-#else
-#line 1016
-    stateFlags = player->views13B4.view13B4_5.states[player->views5E8.view650_16.state].flags;
-#endif
+    stateFlags = ((s32 *)(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].flags));
 #line 1017
-#if __SIZEOF_POINTER__ > 4
-    if (player->views5E8.view71C_89.forceCrouch != 0)
-#else
-#line 1017
-    if (player->views5E8.view71C_89.forceCrouch != 0)
-#endif
+    if (((Shared_ActorView *)player)->forceCrouch != 0)
 #line 1018
     {
       flag = 1;
-      if (player->views5E8.view650_16.state != 4)
+      if (((Shared_ActorView *)player)->action != 4)
       {
         Player_SetPlayerState(player, actor, 4);
       }
@@ -1221,11 +1030,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     {
       goal = 40.96f;
     }
-    depth = player->views5E8.view718_70.crouch;
+    depth = ((Shared_ActorView *)player)->speed;
     Graphu64_EaseValueToward(&depth, goal, 0.25f);
     do
     {
-      change = depth - player->views5E8.view718_70.crouch;
+      change = depth - ((Shared_ActorView *)player)->speed;
       if (change < 0.0f)
       {
         if ((-change) < 0.001f)
@@ -1240,12 +1049,12 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         change = 0.0f;
 
       }
-      moved = player->views5E8.view718_70.crouch + change;
+      moved = ((Shared_ActorView *)player)->speed + change;
       change = 40.96f - moved;
       lo = -10.24f;
     }
     while (0);
-    player->views5E8.view718_70.crouch = moved;
+    ((Shared_ActorView *)player)->speed = moved;
     if ((lo <= change) && (change <= 10.24f))
     {
       *stateFlags |= 0x80;
@@ -1257,13 +1066,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     {
       f32 target = 0.0f;
       f32 step;
-      if (((u32) (((u16) player->views5E8.view650_16.state) - 9)) < 4)
+      if (((u32) (((u16) ((Shared_ActorView *)player)->action) - 9)) < 4)
       {
         target = 66.56f;
       }
-      swim = player->views5E8.view720_90.swim;
+      swim = ((Shared_ActorView *)player)->transitionBlend;
       Graphu64_EaseValueToward(&swim, target, 0.25f);
-      step = swim - player->views5E8.view720_90.swim;
+      step = swim - ((Shared_ActorView *)player)->transitionBlend;
       if (step < 0.0f)
       {
         if ((-step) < 0.001f)
@@ -1278,14 +1087,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         step = 0.0f;
 
       }
-      player->views5E8.view720_90.swim += step;
+      ((Shared_ActorView *)player)->transitionBlend += step;
     }
-#if __SIZEOF_POINTER__ > 4
-    rise = (((GUEST_GET(player->views18.view18_5.body, struct Shared_Body *)->ceiling - player->views5E8.view780_116.cameraHeightOffset) - player->views5E8.view718_70.crouch) - player->views5E8.view720_90.swim) - player->views5E8.view6F4_83.heightDelta;
-#else
-#line 1089
-    rise = (((player->views18.view18_5.body->ceiling - player->views5E8.view780_116.cameraHeightOffset) - player->views5E8.view718_70.crouch) - player->views5E8.view720_90.swim) - player->views5E8.view6F4_83.heightDelta;
-#endif
+    rise = (((((struct Shared_Body *)(((LevelActor *)player)->definition))->ceiling - ((Shared_ActorView *)player)->modelBlend) - ((Shared_ActorView *)player)->speed) - ((Shared_ActorView *)player)->transitionBlend) - ((Shared_ActorView *)player)->heightDelta;
 #line 1090
     if (rise > 0.0f)
     {
@@ -1298,58 +1102,43 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       scratch.views0.view0_1.to.z = actor->views0.view8_3.pos.z;
       if (Unicol_SweepActorMotion(actor, actor->views0.view8_3.pos, scratch.views0.view0_1.to, &g_playerCollisionProbe, f22, f21, f20, f0) != 0)
       {
-#if __SIZEOF_POINTER__ > 4
-        floor = GUEST_GET(g_collisionCurrentActor, struct Shared_Floor *)->y - actor->views0.view8_3.pos.y;
-#else
-#line 1101
-        floor = g_collisionCurrentActor->y - actor->views0.view8_3.pos.y;
-#endif
-        player->views5E8.view6E8_79.movementPosition.y -= rise - floor;
+        floor = ((struct Shared_Floor *)(g_collisionCurrentActor))->y - actor->views0.view8_3.pos.y;
+        ((Shared_ActorView *)player)->movementPosition.y -= rise - floor;
         rise = floor;
       }
     }
-    player->views5E8.view6F4_83.heightDelta += rise;
-    Playerai_SetInheritedMotionFlags(player, actor, GUEST_WORD(int, material));
-    if (player->views5E8.view678_40.powerupCountdown > 0.0f)
+    ((Shared_ActorView *)player)->heightDelta += rise;
+    Playerai_SetInheritedMotionFlags(player, actor, ((int)(material)));
+    if (((Shared_ActorView *)player)->rangeTimer > 0.0f)
     {
-      player->views5E8.view678_40.powerupCountdown -= g_frameElapsedTime;
-      if (player->views5E8.view678_40.powerupCountdown < 0.0f)
+      ((Shared_ActorView *)player)->rangeTimer -= g_frameElapsedTime;
+      if (((Shared_ActorView *)player)->rangeTimer < 0.0f)
       {
-        player->views5E8.view678_40.powerupCountdown = 0.0f;
+        ((Shared_ActorView *)player)->rangeTimer = 0.0f;
       }
     }
     Player_UpdatePlayerEffectLights(player);
-#if __SIZEOF_POINTER__ > 4
-    oldModel = GUEST_GET(actor->views0.view14_6.model, struct Shared_Model *);
-#else
-#line 1117
-    oldModel = actor->views0.view14_6.model;
-#endif
+    oldModel = ((struct Shared_Model *)(actor->views0.view14_6.model));
 #line 1118
     prev = actor->views0.view8_3.pos;
-    before = GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *);
+    before = ((void *)(InstHdr_FindActorModelEntry(actor)));
     if (player->views5E8.view5EA_2.moveEnabled != 0)
     {
       actor->views1C.view100_8.flags |= 0x10000;
       if (player->views5E8.view11D8_147.jumpCooldown > 0.0f)
       {
-        player->views5E8.view6E8_79.movementPosition = player->views0.view8_3.pos;
+        ((Shared_ActorView *)player)->movementPosition = player->views0.view8_3.pos;
       }
-      hit = Unicol_MoveActorWithCollision(actor, player->views5E8.view6E8_79.movementPosition, stateFlags);
+      hit = Unicol_MoveActorWithCollision(actor, ((Shared_ActorView *)player)->movementPosition, stateFlags);
       actor->views1C.view100_8.flags &= ~0x10000;
     }
     else
     {
       hit = 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    newModel = GUEST_GET(actor->views0.view14_6.model, struct Shared_Model *);
-#else
-#line 1134
-    newModel = actor->views0.view14_6.model;
-#endif
+    newModel = ((struct Shared_Model *)(actor->views0.view14_6.model));
 #line 1135
-    after = GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *);
+    after = ((void *)(InstHdr_FindActorModelEntry(actor)));
     if (before != after)
     {
       Link_DispatchObjectLinks(oldModel, linkFlags | 2, actor);
@@ -1362,101 +1151,61 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     Scene_UpdateMovementTriggers(&g_world, actor, &prev, &actor->views0.view8_3.pos);
     if (hit != 0)
     {
-#if __SIZEOF_POINTER__ > 4
-      if ((GUEST_GET(g_currentActorInstance, u8 *) != 0) && ((*GUEST_GET(g_currentActorInstance, u8 *)) == 1))
-#else
-#line 1148
-      if ((g_currentActorInstance != 0) && ((*g_currentActorInstance) == 1))
-#endif
+      if ((((u8 *)(g_currentActorInstance)) != 0) && ((*((u8 *)(g_currentActorInstance))) == 1))
       {
-#if __SIZEOF_POINTER__ > 4
-        Link_DispatchActorLinks(GUEST_GET(g_currentActorInstance, u8 *), soundFlags | 2, actor);
-#else
-#line 1150
-        Link_DispatchActorLinks(g_currentActorInstance, soundFlags | 2, actor);
-#endif
+        Link_DispatchActorLinks(((u8 *)(g_currentActorInstance)), soundFlags | 2, actor);
       }
-#if __SIZEOF_POINTER__ > 4
-      if (GUEST_GET(g_collisionProbeActorOne, StateFlags *) != 0)
-#else
-#line 1152
-      if (g_collisionProbeActorOne != 0)
-#endif
+      if (((StateFlags *)(g_collisionProbeActorOne)) != 0)
       {
-#if __SIZEOF_POINTER__ > 4
-        Link_DispatchObjectLinks(GUEST_GET(g_collisionProbeActorOne, StateFlags *), linkFlags | 4, actor);
-#else
-#line 1154
-        Link_DispatchObjectLinks(g_collisionProbeActorOne, linkFlags | 4, actor);
-#endif
+        Link_DispatchObjectLinks(((StateFlags *)(g_collisionProbeActorOne)), linkFlags | 4, actor);
       }
       Player_TryThrowSelectedActor(player, actor, stateFlags);
       Player_ReturnZeroStub(player, actor, stateFlags);
-      if ((g_playerMovementRuleMode == 2) && (((u32) (((u16) player->views5E8.view650_16.state) - 5)) < 2))
+      if ((g_playerMovementRuleMode == 2) && (((u32) (((u16) ((Shared_ActorView *)player)->action) - 5)) < 2))
       {
-        if (actor->views1C.view20_2.velY > 0.0f)
+        if (((LevelActor *)actor)->position1.y > 0.0f)
         {
-          actor->views1C.view20_2.velY = 0.0f;
+          ((LevelActor *)actor)->position1.y = 0.0f;
         }
-        player->views5E8.view650_16.state = 6;
-        player->views5E8.view6C4_67.velZ *= 0.001f;
-        player->views5E8.view6C0_64.velX *= 0.001f;
+        ((Shared_ActorView *)player)->action = 6;
+        ((Shared_ActorView *)player)->lateralSpeed *= 0.001f;
+        ((Shared_ActorView *)player)->forwardSpeed *= 0.001f;
       }
     }
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET(g_currentActorInstance, u8 *) != 0) && ((*GUEST_GET(g_currentActorInstance, u8 *)) == 3))
-#else
-#line 1169
-    if ((g_currentActorInstance != 0) && ((*g_currentActorInstance) == 3))
-#endif
+    if ((((u8 *)(g_currentActorInstance)) != 0) && ((*((u8 *)(g_currentActorInstance))) == 3))
     {
-#if __SIZEOF_POINTER__ > 4
-      Pickup_TryCollectActor(player, GUEST_GET(g_currentActorInstance, u8 *));
-#else
-#line 1171
-      Pickup_TryCollectActor(player, g_currentActorInstance);
-#endif
+      Pickup_TryCollectActor(player, ((u8 *)(g_currentActorInstance)));
     }
     if ((before != 0) && (after != 0))
     {
       if (after->flags & 0x4000000)
       {
-        if (after->item != player->views5E8.view5EC_5.currentItem)
+        if (after->item != ((Shared_ActorView *)player)->spawn)
         {
-          player->views5E8.view5EC_5.currentItem = after->item;
+          ((Shared_ActorView *)player)->spawn = after->item;
         }
       }
       if (after->flags & 0x8000000)
       {
-        player->views5E8.view5EC_5.currentItem = after->item;
-        player->views5E8.view5F0_9.pendingItem = after->item;
+        ((Shared_ActorView *)player)->spawn = after->item;
+        ((Shared_ActorView *)player)->reservedWord5F0 = after->item;
         g_world.selectionValues[3] = after->item;
       }
     }
     world = &g_world;
     for (i = 0; i < world->count; i++)
     {
-#if __SIZEOF_POINTER__ > 4
-      entry = GUEST_GET(world->objects[i], struct Shared_Pickup *);
-#else
-#line 1192
-      entry = world->objects[i];
-#endif
+      entry = ((struct Shared_Pickup *)(world->objects[i]));
 #line 1193
       if (entry != 0)
       {
-#if __SIZEOF_POINTER__ > 4
-        if ((!(GUEST_GET(entry->def, struct Shared_PickupDef *)->flags & 4)) && ((def = GUEST_GET(entry->def, struct Shared_PickupDef *)) != 0))
-#else
-#line 1195
-        if ((!(entry->def->flags & 4)) && ((def = entry->def) != 0))
-#endif
+        if ((!(((struct Shared_PickupDef *)(entry->def))->flags & 4)) && ((def = ((struct Shared_PickupDef *)(entry->def))) != 0))
 #line 1196
         {
           diff.x = player->views0.view8_3.pos.x - entry->pos.x;
           diff.y = player->views0.view8_3.pos.y - entry->pos.y;
           diff.z = player->views0.view8_3.pos.z - entry->pos.z;
-          if (((f32) ((s32) Gu_Sqrtf(((diff.x * diff.x) + (diff.y * diff.y)) + (diff.z * diff.z)))) < def->radius)
+          if (((f32) ((s32) R_Sqrtf(((diff.x * diff.x) + (diff.y * diff.y)) + (diff.z * diff.z)))) < def->radius)
           {
             if (Scene_FindPlacedObjectsByKey(&g_world, -1, def->item, &found, 1) != 0)
             {
@@ -1476,13 +1225,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
     }
 
-    player->views5E8.view688_43.input.pressed = 0;
-    player->views5E8.view688_43.input.reservedWord = 0;
-    player->views5E8.view688_43.input.reservedWord1 = 0;
-    player->views5E8.view688_43.input.reservedWord2 = 0;
+    (*(Shared_Input *)((Shared_ActorView *)player)->profile).pressed = 0;
+    (*(Shared_Input *)((Shared_ActorView *)player)->profile).reservedWord = 0;
+    (*(Shared_Input *)((Shared_ActorView *)player)->profile).reservedWord1 = 0;
+    (*(Shared_Input *)((Shared_ActorView *)player)->profile).reservedWord2 = 0;
   }
 
-  player->views5E8.view688_43.input = saved;
+  (*(Shared_Input *)((Shared_ActorView *)player)->profile) = saved;
   {
     f32 fade = player->views5E8.view11E0_186.timeScale;
     g_frameElapsedTime = scale;
@@ -1493,7 +1242,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         left = 0.0f;
       }
-      if (player->views5E8.view678_40.powerupCountdown)
+      if (((Shared_ActorView *)player)->rangeTimer)
       {
         fade = left;
       }
@@ -1504,15 +1253,15 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       player->views5E8.view11E0_186.timeScale = fade;
     }
   }
-  under = GUEST_PTR(InstHdr_FindActorModelEntry(actor), void *);
+  under = ((void *)(InstHdr_FindActorModelEntry(actor)));
   if ((under != 0) && (under->flags & 0x4000))
   {
-    actor->views1C.view20_2.velY = 0.0f;
+    ((LevelActor *)actor)->position1.y = 0.0f;
   }
   else
     if (actor->views0.view8_3.pos.y < (g_sceneMinimumActorHeight - 5120.0f))
   {
-    Player_PlacePlayerAtSpawnPoint(player, player->views5E8.view5EC_5.currentItem, 0, 0);
+    Player_PlacePlayerAtSpawnPoint(player, ((Shared_ActorView *)player)->spawn, 0, 0);
   }
   if (InstHdr_GetActorMotionState(actor) != 0)
   {
@@ -1523,31 +1272,16 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     sound = 102;
     if (g_frontendScreenStatus.settings.local != 0)
     {
-#if __SIZEOF_POINTER__ > 4
-      if ((g_gameSettings.counters.m_bFragTagOn != 0) && (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote != 0))
-#else
-#line 1267
-      if ((g_gameSettings.counters.m_bFragTagOn != 0) && (player->views5D8.view5D8_9.profile->remote != 0))
-#endif
+      if ((g_gameSettings.counters.m_bFragTagOn != 0) && (((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->remote != 0))
 #line 1268
       {
         sound = g_fragTagModelId;
       }
       else
       {
-#if __SIZEOF_POINTER__ > 4
-        sound = g_characterModelIds[GUEST_GET(player->views18.view18_5.body, struct Shared_Body *)->kind];
-#else
-#line 1273
-        sound = g_characterModelIds[player->views18.view18_5.body->kind];
-#endif
+        sound = g_characterModelIds[((struct Shared_Body *)(((LevelActor *)player)->definition))->kind];
 #line 1274
-#if __SIZEOF_POINTER__ > 4
-        player->views0.view3_2.team = GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->team;
-#else
-#line 1274
-        player->views0.view3_2.team = player->views5D8.view5D8_9.profile->team;
-#endif
+        player->views0.view3_2.team = ((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->team;
 #line 1275
       }
     }
@@ -1592,58 +1326,40 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     Gobjinst_UpdateActorGroundRotation(actor);
   }
-  player->views1C.view2E8_37.emitter.pos = player->views0.view8_3.pos;
-  player->views1C.view2E8_37.emitter.model = player->views0.view14_6.model;
-  player->views1C.view2E8_37.emitter.reservedFloat = player->views1C.view40_5.emitterFloat;
-  player->views1C.view2E8_37.emitter.yaw = player->views1C.view6C_9.yaw;
-  player->views1C.view2E8_37.emitter.rotation = player->views1C.view5C_6.emitterQuad;
-  player->views5E8.view774_115.requestedPosition = player->views0.view8_3.pos;
-#if __SIZEOF_POINTER__ > 4
-  if ((g_gameSettings.flags & 8) || ((g_gameSettings.counters.enabled != 0) && (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->counts != 0)))
-#else
-#line 1324
-  if ((g_gameSettings.flags & 8) || ((g_gameSettings.counters.enabled != 0) && (player->views5D8.view5D8_9.profile->counts != 0)))
-#endif
+  LevelActor *weaponBody = &((Shared_ActorView *)player)->weapon;
+  LevelActor *playerBody = (LevelActor *)player;
+  weaponBody->position0 = playerBody->position0;
+  weaponBody->model = playerBody->model;
+  weaponBody->floorHeight = playerBody->floorHeight;
+  weaponBody->yaw = playerBody->yaw;
+  weaponBody->rotation = playerBody->rotation;
+  ((Shared_ActorView *)player)->requestedPosition = player->views0.view8_3.pos;
+  if ((g_gameSettings.flags & 8) || ((g_gameSettings.counters.enabled != 0) && (((struct Shared_Profile *)(((Shared_ActorView *)player)->controls))->counts != 0)))
 #line 1325
   {
-    player->views5E8.view5F4_13.ammo[0] = Player_GetAmmoCapacity(player, 0);
-    player->views5E8.view5F4_13.ammo[1] = Player_GetAmmoCapacity(player, 1);
-    player->views5E8.view5F4_13.ammo[2] = Player_GetAmmoCapacity(player, 2);
+    ((Shared_ActorView *)player)->ammo[0] = Player_GetAmmoCapacity(player, 0);
+    ((Shared_ActorView *)player)->ammo[1] = Player_GetAmmoCapacity(player, 1);
+    ((Shared_ActorView *)player)->ammo[2] = Player_GetAmmoCapacity(player, 2);
   }
   if (g_gameSettings.flags & 4)
   {
     for (slot = 21; slot >= 0; slot--)
     {
-      player->views5E8.view602_14.slots[slot].owned = 1;
+      ((Shared_ActorView *)player)->actions[slot].kind = 1;
     }
 
   }
-#if __SIZEOF_POINTER__ > 4
-  if (GUEST_GET_WORD(player->views5DC.view5DC_8.hud)!= 0)
-#else
-#line 1338
-  if (player->views5DC.view5DC_8.hud != 0)
-#endif
+  if (((uintptr_t)(((Shared_ActorView *)player)->message))!= 0)
 #line 1339
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(player->views5DC.view5DC_8.hud, struct Shared_Hud *)->score = player->views16D4.view16D4_0.score;
-#else
-#line 1340
-    player->views5DC.view5DC_8.hud->score = player->views16D4.view16D4_0.score;
-#endif
+    ((GameplayCamera *)((Shared_ActorView *)player)->message)->monochrome = ((Shared_ActorView *)player)->pickupEffectToggle;
 #line 1341
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(player->views5DC.view5DC_8.hud, struct Shared_Hud *)->bonus = player->pendingBonus;
-#else
-#line 1341
-    player->views5DC.view5DC_8.hud->bonus = player->pendingBonus;
-#endif
+    ((GameplayCamera *)((Shared_ActorView *)player)->message)->reservedHalf = ((Shared_ActorView *)player)->reservedHalf16D8;
 #line 1342
   }
-  if (player->pendingBonus != 0)
+  if (((Shared_ActorView *)player)->reservedHalf16D8 != 0)
   {
-    count = player->pendingBonus;
+    count = ((Shared_ActorView *)player)->reservedHalf16D8;
     drain = (count * 2) / 3;
     if (drain < 5)
     {
@@ -1651,33 +1367,23 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     if (count < drain)
     {
-      player->pendingBonus = 0;
+      ((Shared_ActorView *)player)->reservedHalf16D8 = 0;
     }
     else
     {
-      player->pendingBonus = count - drain;
+      ((Shared_ActorView *)player)->reservedHalf16D8 = count - drain;
     }
   }
-  TeamSelect_UpdateDraftPanel(&player->views5E8.view938_162.weaponWheel, player, GUEST_WORD(int, &player->views1C.view458_40.weaponSelectionContext));
-  Cteamselect_UpdateTeamWheel(&player->views5E8.viewCCC_164.teamWheel, player, &player->views1C.view458_40.weaponSelectionContext);
-  if (player->views5E8.view62E_17.character == 0)
+  TeamSelect_UpdateDraftPanel(((Shared_ActorView *)player)->strokes.records, player, 0);
+  Cteamselect_UpdateTeamWheel(((Shared_ActorView *)player)->strokes.records + 916, player, &((Shared_ActorView *)player)->weapon.behavior);
+  if (((Shared_ActorView *)player)->selectedAction == 0)
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(player->views13B4.view13B4_5.states, g_playerSpecialAnimationTable);
-#else
-#line 1364
-    player->views13B4.view13B4_5.states = g_playerSpecialAnimationTable;
-#endif
+    ((((Shared_ActorView *)player)->animationStateTable) = (g_playerSpecialAnimationTable));
 #line 1365
   }
   else
   {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(player->views13B4.view13B4_5.states, g_playerActionStateHandlers);
-#else
-#line 1368
-    player->views13B4.view13B4_5.states = g_playerActionStateHandlers;
-#endif
+    ((((Shared_ActorView *)player)->animationStateTable) = (g_playerActionStateHandlers));
 #line 1369
   }
   ItemMenu_UpdateToggleMenu(&player->views5E8.viewD40_165.toggleMenu, player);
@@ -1686,7 +1392,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     player->views5E8.view11D8_147.jumpCooldown -= g_frameElapsedTime;
     if (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)
     {
-      player->views1C.view100_8.flags |= 0x1000000;
+      ((LevelActor *)player)->flags |= 0x1000000;
     }
   }
   if (player->views5E8.view11DC_185.timeScaleCountdown > 0.0f)
@@ -1707,14 +1413,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     player->views5E8.view11EC_189.glowDuration = left;
   }
-#if __SIZEOF_POINTER__ > 4
-  GUEST_GET(player->views5E8.view688_43.input.shadow, struct Shared_Shadow *)->pos = player->views0.view8_3.pos;
-#else
-#line 1397
-  player->views5E8.view688_43.input.shadow->pos = player->views0.view8_3.pos;
-#endif
+  ((struct Shared_Shadow *)((*(Shared_Input *)((Shared_ActorView *)player)->profile).shadow))->pos = player->views0.view8_3.pos;
 #line 1398
-  if ((player->views1450.view1450_0.computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
+  if ((((Shared_ActorView *)player)->remote != 0) && (g_gameSettings.counters.transitionActive == 0))
   {
     offset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
   }
@@ -1722,14 +1423,15 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     offset = use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
   }
-#if __SIZEOF_POINTER__ > 4
-  ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &player->views1C.view2E8_37.emitter, ((struct Shared_CharInfo *)GUEST_GET(g_weaponInfoByType[player->views5E8.view62E_17.character], void *))->sound + offset, GUEST_GET(player->views1C.view484_44.voice, struct Shared_Voice *)->bank);
-#else
-#line 1410
-  ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &player->views1C.view2E8_37.emitter, ((struct Shared_CharInfo *)g_weaponInfoByType[player->views5E8.view62E_17.character])->sound + offset, player->views1C.view484_44.voice->bank);
-#endif
+  {
+    Shared_ActorView *view = (Shared_ActorView *)player;
+    WeaponInfo *weapon = g_weaponInfoByType[view->selectedAction];
+    const uintptr_t *states = weapon->animation;
+    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &view->weapon,
+                                                                weapon->model + offset, (s32)states[4]);
+  }
 #line 1411
-  if (!(player->views1C.view100_8.flags & 0x400))
+  if (!(((LevelActor *)player)->flags & 0x400))
   {
     player->views5E8.view870_157.previousAnimationId = player->views5E8.view86C_125.animationId;
   }
@@ -1772,7 +1474,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         left = 0.0f;
       }
 
-      if (player->views5E8.view678_40.powerupCountdown)
+      if (((Shared_ActorView *)player)->rangeTimer)
       {
         right = left;
       }
@@ -1791,12 +1493,12 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     {
       player->fxTime = 0.0f;
     }
-    player->views5E8.view5F4_13.ammo[1] -= 1;
-    if (player->views5E8.view5F4_13.ammo[1] < 0)
+    ((Shared_ActorView *)player)->ammo[1] -= 1;
+    if (((Shared_ActorView *)player)->ammo[1] < 0)
     {
-      player->views5E8.view5F4_13.ammo[1] = 0;
+      ((Shared_ActorView *)player)->ammo[1] = 0;
     }
-    if ((player->views5E8.view5F4_13.ammo[1] == 0) || (player->fxTime == 0.0f))
+    if ((((Shared_ActorView *)player)->ammo[1] == 0) || (player->fxTime == 0.0f))
     {
       player->fxTime = 0.0f;
       player->views122C.view122C_4.fxFlags &= ~0x18400;
@@ -1888,39 +1590,24 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
     if (g_gameSettings.local != 0 && Playerai_IsRoundEndState(player) != 0 && state != 21 && state != 19 && state != 20) {
         return 0;
     }
-    player->views5E8.view652_20.previous = player->views5E8.view650_16.state;
-    player->views5E8.view660_26.previousTimer = player->views5E8.view664_28.timer;
-    player->views5E8.view650_16.state = state;
+    ((Shared_ActorView *)player)->previousAction = ((Shared_ActorView *)player)->action;
+    ((Shared_ActorView *)player)->previousTimer = ((Shared_ActorView *)player)->unk_0x0664;
+    ((Shared_ActorView *)player)->action = state;
     player->views1C.view100_9.flags &= ~0x800000;
-#if __SIZEOF_POINTER__ > 4
-    enter = GUEST_GET_CB(GUEST_GET(player->views13B4.view13B4_1.states, struct StateInfo *)[state].enter, void (*)(void *, void *));
-#else
-#line 1553
-    enter = player->views13B4.view13B4_1.states[state].enter;
-#endif
+    enter = ((void (*)(void *, void *))(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[state].enter));
 #line 1554
     if (enter != 0) {
         enter(player, stateContext);
     }
-#if __SIZEOF_POINTER__ > 4
-    player->views5E8.view664_28.timer = GUEST_GET(player->views13B4.view13B4_1.states, struct StateInfo *)[player->views5E8.view650_16.state].timer;
-#else
-#line 1557
-    player->views5E8.view664_28.timer = player->views13B4.view13B4_1.states[player->views5E8.view650_16.state].timer;
-#endif
+    ((Shared_ActorView *)player)->unk_0x0664 = ((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].timing[0];
 #line 1558
-#if __SIZEOF_POINTER__ > 4
-    parameter = GUEST_GET(player->views13B4.view13B4_1.states, struct StateInfo *)[player->views5E8.view650_16.state].parameter;
-#else
-#line 1558
-    parameter = player->views13B4.view13B4_1.states[player->views5E8.view650_16.state].parameter;
-#endif
+    parameter = ((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].timing[1];
 #line 1559
     if (parameter != 0) {
         player->views5E8.view86C_126.parameter = parameter;
     }
-    if (player->views5E8.view650_16.state == state) {
-        player->views5E8.view658_22.counter = 0;
+    if (((Shared_ActorView *)player)->action == state) {
+        ((Shared_ActorView *)player)->actionTimer = 0;
         return 1;
     }
     return 0;
@@ -1941,28 +1628,13 @@ void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGr
         ((Shared_ActorView *)actorView)->speedFactor = g_playerBaseAndEasyMovementFactors[0];
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    ((Shared_ActorView *)actorView)->speedFactor = (GUEST_GET((((PlayerCameraMotionView *)bodyActor)->definition), MovementDescriptor *))->speed;
-#else
-#line 1584
-    ((Shared_ActorView *)actorView)->speedFactor = ((MovementDescriptor *)(((PlayerCameraMotionView *)bodyActor)->definition))->speed;
-#endif
+    ((Shared_ActorView *)actorView)->speedFactor = (((MovementDescriptor *)((((LevelActor *)bodyActor)->definition))))->speed;
 #line 1585
     if (((Shared_ActorView *)actorView)->remote != 0) {
-#if __SIZEOF_POINTER__ > 4
-        switch (GUEST_GET(((Shared_ActorView *)actorView)->controls, struct Shared_ControlView *)->difficulty) {
-#else
-#line 1586
-        switch (((Shared_ActorView *)actorView)->controls->difficulty) {
-#endif
+        switch (((struct Shared_ControlView *)(((Shared_ActorView *)actorView)->controls))->difficulty) {
 #line 1587
         default:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(((Shared_ActorView *)actorView)->controls, struct Shared_ControlView *)->difficulty = 0;
-#else
-#line 1588
-            ((Shared_ActorView *)actorView)->controls->difficulty = 0;
-#endif
+            ((struct Shared_ControlView *)(((Shared_ActorView *)actorView)->controls))->difficulty = 0;
 #line 1589
         case 0:
             ((Shared_ActorView *)actorView)->speedFactor *= g_playerBaseAndEasyMovementFactors[1];
@@ -1974,20 +1646,10 @@ void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGr
             break;
         }
         if (((Shared_ActorView *)actorView)->remote != 0) {
-#if __SIZEOF_POINTER__ > 4
-            switch (GUEST_GET(((Shared_ActorView *)actorView)->controls, struct Shared_ControlView *)->difficulty) {
-#else
-#line 1599
-            switch (((Shared_ActorView *)actorView)->controls->difficulty) {
-#endif
+            switch (((struct Shared_ControlView *)(((Shared_ActorView *)actorView)->controls))->difficulty) {
 #line 1600
             default:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(((Shared_ActorView *)actorView)->controls, struct Shared_ControlView *)->difficulty = 0;
-#else
-#line 1601
-                ((Shared_ActorView *)actorView)->controls->difficulty = 0;
-#endif
+                ((struct Shared_ControlView *)(((Shared_ActorView *)actorView)->controls))->difficulty = 0;
 #line 1602
             case 0:
                 ((Shared_ActorView *)actorView)->speedFactor *= g_playerMediumAndHardMovementFactors[1];
@@ -2004,7 +1666,7 @@ void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGr
     if (options[29] != 0) {
         ((Shared_ActorView *)actorView)->speedFactor *= ((Shared_Game *)options)->speedFactor;
     }
-    if (!(((PlayerCameraMotionView *)(bodyActor))->flags & 3) && ground != 0
+    if (!(((LevelActor *)bodyActor)->motionState & 3) && ground != 0
         && (InstHdr_GetActorMotionState(bodyActor) != 0 || (ground->flags & 0x800))) {
         ((Shared_ActorView *)actorView)->speedFactor *= ground->speedFactor;
     }
@@ -2020,71 +1682,46 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
     WeaponInfo *definition;
     s16 *condition;
 
-#if __SIZEOF_POINTER__ > 4
-    definition = GUEST_GET(g_weaponInfoByType[weapon], void *);
-#else
-#line 1633
-    definition = g_weaponInfoByType[weapon];
-#endif
-    if (player->gear == 1) {
-#if __SIZEOF_POINTER__ > 4
-        condition = GUEST_GET(definition->weaponClass, s16 *);
-#else
-#line 1635
-        condition = definition->weaponClass;
-#endif
+    definition = ((void *)(g_weaponInfoByType[weapon]));
+    if (((Shared_ActorView *)player)->weapon.gear == 1) {
+        condition = ((s16 *)(definition->weaponClass));
 #line 1636
     } else {
-#if __SIZEOF_POINTER__ > 4
-        condition = GUEST_GET(definition->alternateClass, s16 *);
-#else
-#line 1637
-        condition = definition->alternateClass;
-#endif
+        condition = ((s16 *)(definition->alternateClass));
 #line 1638
     }
     slot = condition != 0 ? condition[0] : -1;
     if (slot != -1) {
-        if (player->gear == 2) {
+        if (((Shared_ActorView *)player)->weapon.gear == 2) {
             switch (weapon) {
             default: {
-#if __SIZEOF_POINTER__ > 4
-                s16 *alternate = GUEST_GET(((WeaponInfo *)GUEST_GET(g_weaponInfoByType[weapon], void *))->alternateClass, s16 *);
-#else
-#line 1644
-                s16 *alternate = ((WeaponInfo *)g_weaponInfoByType[weapon])->alternateClass;
-#endif
+                s16 *alternate = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->alternateClass));
 #line 1645
                 if (alternate != 0) {
-                    return player->ammo[slot] >= alternate[3];
+                    return ((Shared_ActorView *)player)->ammo[slot] >= alternate[3];
                 }
                 return -1;
             }
             case 4:
-                return player->ammo[slot] >= 48;
+                return ((Shared_ActorView *)player)->ammo[slot] >= 48;
             case 3:
-                return player->ammo[slot] >= 25;
+                return ((Shared_ActorView *)player)->ammo[slot] >= 25;
             }
         }
-        if (player->gear == 1) {
+        if (((Shared_ActorView *)player)->weapon.gear == 1) {
             switch (weapon) {
             default: {
-#if __SIZEOF_POINTER__ > 4
-                s16 *primary = GUEST_GET(((WeaponInfo *)GUEST_GET(g_weaponInfoByType[weapon], void *))->weaponClass, s16 *);
-#else
-#line 1659
-                s16 *primary = ((WeaponInfo *)g_weaponInfoByType[weapon])->weaponClass;
-#endif
+                s16 *primary = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->weaponClass));
 #line 1660
                 if (primary != 0) {
-                    return player->ammo[slot] >= primary[3];
+                    return ((Shared_ActorView *)player)->ammo[slot] >= primary[3];
                 }
                 return -1;
             }
             case 4:
-                return player->ammo[slot] >= 5;
+                return ((Shared_ActorView *)player)->ammo[slot] >= 5;
             case 3:
-                return player->ammo[slot] >= 3;
+                return ((Shared_ActorView *)player)->ammo[slot] >= 3;
             }
         }
     }
@@ -2113,12 +1750,7 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     if (slot == -1) {
         cap = 0;
     } else if (g_gameSettings.controllerMode != 1) {
-#if __SIZEOF_POINTER__ > 4
-        cap = (GUEST_GET(((Shared_ActorView *)(player))->model, Desc *))->caps[slot];
-#else
-#line 1697
-        cap = ((Desc *)((Shared_ActorView *)(player))->model)->caps[slot];
-#endif
+        cap = (((Desc *)(((Shared_ActorView *)(player))->model)))->caps[slot];
 #line 1698
     } else {
         cap = g_baseAmmoCapacities[slot];
@@ -2180,12 +1812,7 @@ s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType) {
         cap = 0;
     } else {
         if (g_gameSettings.controllerMode != 1) {
-#if __SIZEOF_POINTER__ > 4
-            base = (GUEST_GET(((Shared_ActorView *)(context))->model, Desc *))->caps[slot];
-#else
-#line 1758
-            base = ((Desc *)((Shared_ActorView *)(context))->model)->caps[slot];
-#endif
+            base = (((Desc *)(((Shared_ActorView *)(context))->model)))->caps[slot];
 #line 1759
         } else {
             base = g_baseAmmoCapacities[slot];
@@ -2215,7 +1842,7 @@ s32 Player_TryEnterHitReactionState(void *player, void *bodyActor) {
     s16 state;
     s32 hit;
 
-    if (((PlayerBodyMotionView *)(bodyActor))->inputFlags & 0x1000) {
+    if (((LevelActor *)bodyActor)->motionState & 0x1000) {
         state = ((Shared_ActorView *)(player))->action;
         if (state != 11) {
             if (state != 12) {
@@ -2248,13 +1875,13 @@ s32 Player_TryEnterHitReactionState(void *player, void *bodyActor) {
     if (hit) {
         return 0;
     }
-    if ((((PlayerBodyMotionView *)(bodyActor))->inputFlags & 0x2003) != 0x2000) {
+    if ((((LevelActor *)bodyActor)->motionState & 0x2003) != 0x2000) {
         return 0;
     }
-    if (!(((PlayerBodyMotionView *)(bodyActor))->verticalSpeed <= 0.0f)) {
+    if (!(((LevelActor *)bodyActor)->position1.y <= 0.0f)) {
         return 0;
     }
-    if (!(g_playerGroundMovementSpeedLimits[1] < ((PlayerBodyMotionView *)(bodyActor))->verticalSpeed)) {
+    if (!(g_playerGroundMovementSpeedLimits[1] < ((LevelActor *)bodyActor)->position1.y)) {
         return 0;
     }
     state = ((Shared_ActorView *)(player))->action;
@@ -2283,69 +1910,34 @@ s32 Player_TryThrowSelectedActor(void *playerObject, void *positionObject, s32 *
     ThrowActor *actor, *selected;
     s32 kind;
     f32 offset, scale, xSpeed, angle;
-#if __SIZEOF_POINTER__ > 4
-    { void *object = GUEST_GET(g_currentActorInstance, u8 *); actor = object; }
-#else
-#line 1855
-    { void *object = g_currentActorInstance; actor = object; }
-#endif
+    { void *object = ((u8 *)(g_currentActorInstance)); actor = object; }
     if (!(player->flags & 0x8000)) goto invalid;
     if (!actor) return 0;
-#if __SIZEOF_POINTER__ > 4
-    selected = GUEST_GET(player->selected, ThrowActor *);
-#else
-#line 1858
-    selected = player->selected;
-#endif
+    selected = ((ThrowActor *)(player->selected));
 #line 1859
     if (actor == selected) goto invalid;
     if (actor->category != 1) return 0;
-#if __SIZEOF_POINTER__ > 4
-    kind = GUEST_GET(actor->definition, struct ActorDefinitionFlagsView *)->kind;
-#else
-#line 1861
-    kind = actor->definition->kind;
-#endif
+    kind = ((struct ActorDefinitionFlagsView *)(actor->definition))->kind;
 #line 1862
     if (kind != 1 || !selected) return 0;
     if (actor->state.active) {
         angle = position->angle;
         offset = g_playerThrowHeightOffset;
-        xSpeed = player->speed * Gu_Sinf(angle + offset);
+        xSpeed = player->speed * R_Sinf(angle + offset);
         scale = g_playerThrowForwardScale;
         actor->vx = xSpeed * scale;
         actor->vy = player->speed * g_playerThrowVerticalSpeedScale;
-        actor->vz = player->speed * Math_Cosf(position->angle + offset) * scale;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->effect))
-#else
-#line 1871
-        if (player->effect)
-#endif
+        actor->vz = player->speed * R_Cosf(position->angle + offset) * scale;
+        if (((uintptr_t)(player->effect)))
 #line 1872
-#if __SIZEOF_POINTER__ > 4
-            Gsky_StartScaledShake(GUEST_GET(player->effect, char *), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
-#else
-#line 1872
-            Gsky_StartScaledShake(player->effect, g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
-#endif
+            Gsky_StartScaledShake(((char *)(player->effect)), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
 #line 1873
         if (selected->state.kind == 46) actor->state.flags |= 0x200;
         actor->state.timer = -1;
         Actor_RequestActorState(actor, &actor->state, 52);
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET_WORD(player->effect))
-#else
-#line 1876
-    } else if (player->effect)
-#endif
+    } else if (((uintptr_t)(player->effect)))
 #line 1877
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartScaledShake(GUEST_GET(player->effect, char *), g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->pos);
-#else
-#line 1877
-        Gsky_StartScaledShake(player->effect, g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->pos);
-#endif
+        Gsky_StartScaledShake(((char *)(player->effect)), g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->pos);
 #line 1878
     return 1;
 invalid:
@@ -2413,7 +2005,7 @@ const float g_playerThrowConstantsUsRev1[7] = {
    moved, so the raw change crosses the one degree threshold and back on jitter and restarts the turn animation, and the weapon
    rides it. A smoothed, capped rate with hysteresis answers 1, 0 or -1 instead. Every other player keeps the raw change. */
 f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
-    const struct ControllerProfile *controller = GUEST_GET(player->views5E8.view698_36.controller, const struct ControllerProfile *);
+    const struct ControllerProfile *controller = ((const struct ControllerProfile *)(((Shared_ActorView *)player)->controller));
     const int port = Port_LocalControllerPort(controller);
     if (port < 0 || IN_LookCurrentScheme(port) != 2) return heading;
     return (f32)IN_TurnTrackUpdate(IN_TurnTracker(port), heading);
@@ -2426,20 +2018,15 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     SurfaceView *surface;
     if (player->locked != 0 || 0.0f < player->cooldown) return;
     decay = player->state7EC * 0.99f;
-#if __SIZEOF_POINTER__ > 4
-    profile = GUEST_GET(player->profile, AiProfile *);
-#else
-#line 1949
-    profile = player->profile;
-#endif
+    profile = ((AiProfile *)(((Shared_ActorView *)player)->controls));
 #line 1950
     if (profile->controlMode == 2) {
-        const struct ControllerProfile *controller = GUEST_GET(((SharedPlayer *)player)->views5E8.view698_36.controller, const struct ControllerProfile *);
+        const struct ControllerProfile *controller = ((const struct ControllerProfile *)(((SharedPlayer *)player)->views5E8.view698_36.controller));
         const int port = Port_LocalControllerPort(controller);
         if (port >= 0) {
             const NativeMouseLook angles = IN_LookTakeStep(port);
             if (angles.x != 0.0 && tuning->yawScale != 0.0f) {
-                surface = GUEST_PTR(InstHdr_FindActorModelEntry(body), SurfaceView *);
+                surface = ((SurfaceView *)(InstHdr_FindActorModelEntry(body)));
                 if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000)
                     body->heading = (f32)(body->heading + angles.x);
             }
@@ -2468,7 +2055,7 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     if (profile->controlMode != 0) {
         if (profile->controlMode == 1) pitchRate = 0.5f;
     } else if (profile->pitchMode == 0) pitchRate = 0.8f;
-    surface = GUEST_PTR(InstHdr_FindActorModelEntry(body), void *);
+    surface = ((void *)(InstHdr_FindActorModelEntry(body)));
     if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000) {
         if (tuning->yawScale != 0.0f) {
             yawDelta = player->steer;
@@ -2521,39 +2108,39 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, PlayerBodyPositionY
     if (Cinema_IsSequenceActive() == 0) {
         boostApplied = 0;
         if (player->views5E8.view11B8_137.frozen == 0) {
-            boostCooldown = player->views5E8.view6DC_60.boostCooldown;
+            boostCooldown = ((Shared_ActorView *)player)->boostCooldown;
             boostReady = 1;
             if (!(boostCooldown <= 0.0f)) {
                 boostReady = 0;
-                player->views5E8.view6DC_60.boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
+                ((Shared_ActorView *)player)->boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
             }
-            forwardSpeed=player->views5E8.view6C0_51.movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
+            forwardSpeed=((Shared_ActorView *)player)->forwardSpeed; forwardSpeedLimit=movementProfile->speedLimit;
             if (forwardSpeed < 0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-                player->views5E8.view6C0_51.movementSpeed=Graphu64_DecayToZero(player->views5E8.view6C0_51.movementSpeed,movementProfile->speedDecay*0.5f);
-            } else if(player->views5E8.view6A8_43.lift != 0.0f && player->views5E8.view7E8_105.zoomed != 2) {
-                player->views5E8.view6C0_51.movementSpeed=Graphu64_IntegrateBoundedValue(player->views5E8.view6C0_51.movementSpeed,player->views5E8.view6A8_43.lift*movementProfile->acceleration,(player->views5E8.view6A8_43.lift<0.0f?-player->views5E8.view6A8_43.lift:player->views5E8.view6A8_43.lift)*movementProfile->speedLimit);
+                ((Shared_ActorView *)player)->forwardSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardSpeed,movementProfile->speedDecay*0.5f);
+            } else if(((Shared_ActorView *)player)->forwardInput != 0.0f && ((Shared_ActorView *)player)->unk_0x07E8 != 2) {
+                ((Shared_ActorView *)player)->forwardSpeed=Graphu64_IntegrateBoundedValue(((Shared_ActorView *)player)->forwardSpeed,((Shared_ActorView *)player)->forwardInput*movementProfile->acceleration,(((Shared_ActorView *)player)->forwardInput<0.0f?-((Shared_ActorView *)player)->forwardInput:((Shared_ActorView *)player)->forwardInput)*movementProfile->speedLimit);
             } else {
-                player->views5E8.view6C0_51.movementSpeed=Graphu64_DecayToZero(player->views5E8.view6C0_51.movementSpeed,movementProfile->speedDecay);
+                ((Shared_ActorView *)player)->forwardSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardSpeed,movementProfile->speedDecay);
             }
-            forwardMotionX = player->views5E8.view6C0_51.movementSpeed * Gu_Sinf(body->yaw + 3.1415927f);
+            forwardMotionX = ((Shared_ActorView *)player)->forwardSpeed * R_Sinf(body->yaw + 3.1415927f);
             motion.y = 0;
             motion.x = forwardMotionX;
-            motion.z = player->views5E8.view6C0_51.movementSpeed * Math_Cosf(body->yaw + 3.1415927f);
-            strafeSpeed=player->views5E8.view6C4_54.sideSpeed; strafeSpeedLimit=movementProfile->strafeLimitOrBoostDecay;
+            motion.z = ((Shared_ActorView *)player)->forwardSpeed * R_Cosf(body->yaw + 3.1415927f);
+            strafeSpeed=((Shared_ActorView *)player)->lateralSpeed; strafeSpeedLimit=movementProfile->strafeLimitOrBoostDecay;
             if (strafeSpeed < 0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-                player->views5E8.view6C4_54.sideSpeed=Graphu64_DecayToZero(player->views5E8.view6C4_54.sideSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f);
-            } else if(player->views5E8.view6A4_41.strafe != 0.0f) {
-                player->views5E8.view6C4_54.sideSpeed=Graphu64_IntegrateBoundedValue(player->views5E8.view6C4_54.sideSpeed,player->views5E8.view6A4_41.strafe*movementProfile->strafeAccelerationOrBoostSpeed,(player->views5E8.view6A4_41.strafe<0.0f?-player->views5E8.view6A4_41.strafe:player->views5E8.view6A4_41.strafe)*movementProfile->strafeLimitOrBoostDecay);
+                ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f);
+            } else if(((Shared_ActorView *)player)->lateralInput != 0.0f) {
+                ((Shared_ActorView *)player)->lateralSpeed=Graphu64_IntegrateBoundedValue(((Shared_ActorView *)player)->lateralSpeed,((Shared_ActorView *)player)->lateralInput*movementProfile->strafeAccelerationOrBoostSpeed,(((Shared_ActorView *)player)->lateralInput<0.0f?-((Shared_ActorView *)player)->lateralInput:((Shared_ActorView *)player)->lateralInput)*movementProfile->strafeLimitOrBoostDecay);
             } else {
-                player->views5E8.view6C4_54.sideSpeed=Graphu64_DecayToZero(player->views5E8.view6C4_54.sideSpeed,movementProfile->strafeDecayOrLiftAcceleration);
+                ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->strafeDecayOrLiftAcceleration);
             }
-            motion.x += player->views5E8.view6C4_54.sideSpeed * Gu_Sinf(body->yaw - 1.5707964f);
-            motion.z += player->views5E8.view6C4_54.sideSpeed * Math_Cosf(body->yaw - 1.5707964f);
-            strafeSpeedMagnitude = player->views5E8.view6C4_54.sideSpeed;
+            motion.x += ((Shared_ActorView *)player)->lateralSpeed * R_Sinf(body->yaw - 1.5707964f);
+            motion.z += ((Shared_ActorView *)player)->lateralSpeed * R_Cosf(body->yaw - 1.5707964f);
+            strafeSpeedMagnitude = ((Shared_ActorView *)player)->lateralSpeed;
             if (strafeSpeedMagnitude < 0.0f) {
                 strafeSpeedMagnitude = -strafeSpeedMagnitude;
             }
-            updatedForwardSpeed = player->views5E8.view6C0_51.movementSpeed;
+            updatedForwardSpeed = ((Shared_ActorView *)player)->forwardSpeed;
             if (updatedForwardSpeed < 0.0f) {
                 if (-updatedForwardSpeed < strafeSpeedMagnitude) {
                     goto block_35;
@@ -2580,28 +2167,28 @@ block_36:
                 }
             } else {
 block_42:
-                forwardBoostSpeed = Graphu64_DecayToZero(player->views5E8.view6D4_58.forwardBoostSpeed, movementProfile->boostDecayOrLiftImpulse);
+                forwardBoostSpeed = Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardBoostSpeed, movementProfile->boostDecayOrLiftImpulse);
             }
-            player->views5E8.view6D4_58.forwardBoostSpeed = forwardBoostSpeed;
-            motion.x += player->views5E8.view6D4_58.forwardBoostSpeed * Gu_Sinf(body->yaw + 3.1415927f);
-            motion.z += player->views5E8.view6D4_58.forwardBoostSpeed * Math_Cosf(body->yaw + 3.1415927f);
+            ((Shared_ActorView *)player)->forwardBoostSpeed = forwardBoostSpeed;
+            motion.x += ((Shared_ActorView *)player)->forwardBoostSpeed * R_Sinf(body->yaw + 3.1415927f);
+            motion.z += ((Shared_ActorView *)player)->forwardBoostSpeed * R_Cosf(body->yaw + 3.1415927f);
             if (boostReady && (player->views5E8.view6B8_49.input & 1)) {
-                player->views5E8.view6D8_59.boostStrength = movementProfile->boostSpeedOrLiftLimit;
-                player->views5E8.view6D8_59.boostStrength *= 0.75f;
+                ((Shared_ActorView *)player)->boostStrength = movementProfile->boostSpeedOrLiftLimit;
+                ((Shared_ActorView *)player)->boostStrength *= 0.75f;
                 boostApplied=1;
             } else if (boostReady && (player->views5E8.view6B8_49.input & 2)) {
-                player->views5E8.view6D8_59.boostStrength = -movementProfile->boostSpeedOrLiftLimit*0.75f;
+                ((Shared_ActorView *)player)->boostStrength = -movementProfile->boostSpeedOrLiftLimit*0.75f;
                 boostApplied=1;
             } else {
-                player->views5E8.view6D8_59.boostStrength=Graphu64_DecayToZero(player->views5E8.view6D8_59.boostStrength,movementProfile->boostDecayOrLiftImpulse*0.75f);
+                ((Shared_ActorView *)player)->boostStrength=Graphu64_DecayToZero(((Shared_ActorView *)player)->boostStrength,movementProfile->boostDecayOrLiftImpulse*0.75f);
             }
-            motion.x += player->views5E8.view6D8_59.boostStrength * Gu_Sinf(body->yaw - 1.5707964f);
-            motion.z += player->views5E8.view6D8_59.boostStrength * Math_Cosf(body->yaw - 1.5707964f);
-            Graphu64_ScaleVector(&motion, &motion, player->views5E8.view66C_29.movementTimeScale);
-            movementOutput = &player->views5E8.view6E8_63.movementX;
+            motion.x += ((Shared_ActorView *)player)->boostStrength * R_Sinf(body->yaw - 1.5707964f);
+            motion.z += ((Shared_ActorView *)player)->boostStrength * R_Cosf(body->yaw - 1.5707964f);
+            Graphu64_ScaleVector(&motion, &motion, ((Shared_ActorView *)player)->movementTimeScale);
+            movementOutput = &((Shared_ActorView *)player)->movementPosition.x;
             Graphu64_AddVec3(movementOutput, movementOutput, &motion);
             if (boostApplied != 0) {
-                player->views5E8.view6DC_60.boostCooldown = (f32) (player->views5E8.view6DC_60.boostCooldown + 7.5f);
+                ((Shared_ActorView *)player)->boostCooldown = (f32) (((Shared_ActorView *)player)->boostCooldown + 7.5f);
                 SoundElement_PlaySoundAtPosition(movementProfile->boostSoundId, body->position, 0, -1);
             }
         }
@@ -2642,27 +2229,27 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, PlayerBodyMotionVie
     s32 boostApplied;
 
     boostApplied = 0;
-    boostCooldown = player->views5E8.view6DC_60.boostCooldown;
+    boostCooldown = ((Shared_ActorView *)player)->boostCooldown;
     boostReady = 1;
     if (!(boostCooldown <= 0.0f)) {
         boostReady = 0;
-        player->views5E8.view6DC_60.boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
+        ((Shared_ActorView *)player)->boostCooldown = (f32) (boostCooldown - (&g_frameElapsedTime)[0]);
     }
-    forwardSpeed=player->views5E8.view6C0_51.movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
+    forwardSpeed=((Shared_ActorView *)player)->forwardSpeed; forwardSpeedLimit=movementProfile->speedLimit;
     if (forwardSpeed<0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-        player->views5E8.view6C0_51.movementSpeed=Graphu64_DecayToZero(player->views5E8.view6C0_51.movementSpeed,movementProfile->speedDecay*0.5f);
-    } else if(player->views5E8.view6A8_43.lift != 0.0f) {
-        player->views5E8.view6C0_51.movementSpeed=Graphu64_IntegrateBoundedValue(player->views5E8.view6C0_51.movementSpeed,player->views5E8.view6A8_43.lift*movementProfile->acceleration,(player->views5E8.view6A8_43.lift<0.0f?-player->views5E8.view6A8_43.lift:player->views5E8.view6A8_43.lift)*movementProfile->speedLimit);
+        ((Shared_ActorView *)player)->forwardSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardSpeed,movementProfile->speedDecay*0.5f);
+    } else if(((Shared_ActorView *)player)->forwardInput != 0.0f) {
+        ((Shared_ActorView *)player)->forwardSpeed=Graphu64_IntegrateBoundedValue(((Shared_ActorView *)player)->forwardSpeed,((Shared_ActorView *)player)->forwardInput*movementProfile->acceleration,(((Shared_ActorView *)player)->forwardInput<0.0f?-((Shared_ActorView *)player)->forwardInput:((Shared_ActorView *)player)->forwardInput)*movementProfile->speedLimit);
     } else {
-        player->views5E8.view6C0_51.movementSpeed=Graphu64_DecayToZero(player->views5E8.view6C0_51.movementSpeed,movementProfile->speedDecay);
+        ((Shared_ActorView *)player)->forwardSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardSpeed,movementProfile->speedDecay);
     }
-    strafeSpeed=player->views5E8.view6C4_54.sideSpeed; strafeSpeedLimit=movementProfile->speedLimit;
+    strafeSpeed=((Shared_ActorView *)player)->lateralSpeed; strafeSpeedLimit=movementProfile->speedLimit;
     if (strafeSpeed<0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-        player->views5E8.view6C4_54.sideSpeed=Graphu64_DecayToZero(player->views5E8.view6C4_54.sideSpeed,movementProfile->speedDecay*0.5f);
-    } else if(player->views5E8.view6A4_41.strafe != 0.0f) {
-        player->views5E8.view6C4_54.sideSpeed=Graphu64_IntegrateBoundedValue(player->views5E8.view6C4_54.sideSpeed,player->views5E8.view6A4_41.strafe*movementProfile->acceleration,(player->views5E8.view6A4_41.strafe<0.0f?-player->views5E8.view6A4_41.strafe:player->views5E8.view6A4_41.strafe)*movementProfile->speedLimit*0.75f);
+        ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->speedDecay*0.5f);
+    } else if(((Shared_ActorView *)player)->lateralInput != 0.0f) {
+        ((Shared_ActorView *)player)->lateralSpeed=Graphu64_IntegrateBoundedValue(((Shared_ActorView *)player)->lateralSpeed,((Shared_ActorView *)player)->lateralInput*movementProfile->acceleration,(((Shared_ActorView *)player)->lateralInput<0.0f?-((Shared_ActorView *)player)->lateralInput:((Shared_ActorView *)player)->lateralInput)*movementProfile->speedLimit*0.75f);
     } else {
-        player->views5E8.view6C4_54.sideSpeed=Graphu64_DecayToZero(player->views5E8.view6C4_54.sideSpeed,movementProfile->speedDecay);
+        ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->speedDecay);
     }
     if (boostReady != 0) {
         boostButtons = player->views5E8.view6B0_46.actionFlags;
@@ -2677,24 +2264,24 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, PlayerBodyMotionVie
         }
     } else {
 block_31:
-        forwardBoostSpeed = Graphu64_DecayToZero(player->views5E8.view6D4_58.forwardBoostSpeed, movementProfile->strafeLimitOrBoostDecay);
+        forwardBoostSpeed = Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardBoostSpeed, movementProfile->strafeLimitOrBoostDecay);
     }
-    player->views5E8.view6D4_58.forwardBoostSpeed = forwardBoostSpeed;
+    ((Shared_ActorView *)player)->forwardBoostSpeed = forwardBoostSpeed;
     if (boostReady && (player->views5E8.view6B8_49.input & 1)) {
-        player->views5E8.view6D8_59.boostStrength=movementProfile->strafeAccelerationOrBoostSpeed;
-        player->views5E8.view6D8_59.boostStrength*=0.75f;
+        ((Shared_ActorView *)player)->boostStrength=movementProfile->strafeAccelerationOrBoostSpeed;
+        ((Shared_ActorView *)player)->boostStrength*=0.75f;
         boostApplied=1;
     } else if (boostReady && (player->views5E8.view6B8_49.input & 2)) {
-        player->views5E8.view6D8_59.boostStrength=-movementProfile->strafeAccelerationOrBoostSpeed*0.75f;
+        ((Shared_ActorView *)player)->boostStrength=-movementProfile->strafeAccelerationOrBoostSpeed*0.75f;
         boostApplied=1;
     } else {
-        player->views5E8.view6D8_59.boostStrength=Graphu64_DecayToZero(player->views5E8.view6D8_59.boostStrength,movementProfile->strafeLimitOrBoostDecay*0.75f);
+        ((Shared_ActorView *)player)->boostStrength=Graphu64_DecayToZero(((Shared_ActorView *)player)->boostStrength,movementProfile->strafeLimitOrBoostDecay*0.75f);
     }
     if ((boostReady != 0) && (player->views5E8.view6B0_46.actionFlags & 0x10)) {
         boostApplied = 1;
         body->verticalSpeed = (f32) (body->verticalSpeed + movementProfile->boostDecayOrLiftImpulse);
     }
-    if (player->views5E8.view6AC_45.inputFlags & 0x10) {
+    if (((Shared_ActorView *)player)->actionFlags & 0x10) {
         verticalSpeed = body->verticalSpeed;
         upwardSpeedLimit = movementProfile->boostSpeedOrLiftLimit;
         if (verticalSpeed < upwardSpeedLimit) {
@@ -2703,30 +2290,25 @@ block_31:
     }
     v18.x = 0.0f;
     v18.y = 0;
-    v18.z = player->views5E8.view6C0_51.movementSpeed + player->views5E8.view6D4_58.forwardBoostSpeed;
-    v28.x = player->views5E8.view6C4_54.sideSpeed + player->views5E8.view6D8_59.boostStrength;
+    v18.z = ((Shared_ActorView *)player)->forwardSpeed + ((Shared_ActorView *)player)->forwardBoostSpeed;
+    v28.x = ((Shared_ActorView *)player)->lateralSpeed + ((Shared_ActorView *)player)->boostStrength;
     v28.y = 0;
     v28.z = 0;
     bodyRotation = Gobjinst_BuildActorAimQuaternion(body);
     MatrixFromQuaternion(&bodyRotation, &rotationMatrix);
     Graphu64_TransformPoint(&rotationMatrix, &v18, &v38);
     Graphu64_TransformPoint(&rotationMatrix, &v28, &v48);
-    player->views5E8.view6E8_63.movementX = (f32) (player->views5E8.view6E8_63.movementX + ((v38.x + v48.x) * player->views5E8.view66C_29.movementTimeScale));
-    player->views5E8.view6EC_64.height = (f32) (player->views5E8.view6EC_64.height + ((v38.y + v48.y) * player->views5E8.view66C_29.movementTimeScale));
-    player->views5E8.view6F0_66.movementZ = (f32) (player->views5E8.view6F0_66.movementZ + ((v38.z + v48.z) * player->views5E8.view66C_29.movementTimeScale));
+    ((Shared_ActorView *)player)->movementPosition.x = (f32) (((Shared_ActorView *)player)->movementPosition.x + ((v38.x + v48.x) * ((Shared_ActorView *)player)->movementTimeScale));
+    ((Shared_ActorView *)player)->movementPosition.y = (f32) (((Shared_ActorView *)player)->movementPosition.y + ((v38.y + v48.y) * ((Shared_ActorView *)player)->movementTimeScale));
+    player->views5E8.view6F0_66.movementZ = (f32) (player->views5E8.view6F0_66.movementZ + ((v38.z + v48.z) * ((Shared_ActorView *)player)->movementTimeScale));
     if (body->verticalSpeed < 0.0f) {
         Graphu64_AddVec3(&v58, &v38, &v48);
-#if __SIZEOF_POINTER__ > 4
-        body->verticalSpeed = (f32) (body->verticalSpeed - (GUEST_GET(GUEST_GET(player->views13B4.view13B4_2.actionDefinitions, struct Mode *)[player->views5E8.view650_15.actionState].physics, RibbonClockNode *)->time * (Gu_Sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * player->views5E8.view66C_29.movementTimeScale));
-#else
-#line 2231
-        body->verticalSpeed = (f32) (body->verticalSpeed - (player->views13B4.view13B4_2.actionDefinitions[player->views5E8.view650_15.actionState].physics->time * (Gu_Sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * player->views5E8.view66C_29.movementTimeScale));
-#endif
+        body->verticalSpeed = (f32) (body->verticalSpeed - (((RibbonClockNode *)(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].flags))->time * (R_Sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((Shared_ActorView *)player)->movementTimeScale));
 #line 2232
     }
-    Graphu64_EaseValueToward(&player->views5E8.view72C_75.strideRoll, ((player->views5E8.view6C4_54.sideSpeed * 1.8f) + (player->views5E8.view69C_39.stick * 16.0f)) * 0.01745329424738884f, 0.04f);
+    Graphu64_EaseValueToward(&((Shared_ActorView *)player)->unk_0x072C, ((((Shared_ActorView *)player)->lateralSpeed * 1.8f) + (player->views5E8.view69C_39.stick * 16.0f)) * 0.01745329424738884f, 0.04f);
     if (boostApplied != 0) {
-        player->views5E8.view6DC_60.boostCooldown = (f32) (player->views5E8.view6DC_60.boostCooldown + 7.5f);
+        ((Shared_ActorView *)player)->boostCooldown = (f32) (((Shared_ActorView *)player)->boostCooldown + 7.5f);
         SoundElement_PlaySoundAtPosition(movementProfile->boostSoundId, body->position, 0, -1);
     }
 }
@@ -2747,46 +2329,36 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, ActorYawView *camera) {
     f32 amount;
 
     if (!(player->views5E8.view11D8_148.recoil > 0.0f)) {
-        Graphu64_EaseValueToward(&player->views5E8.view72C_76.kickRoll, 0.0f, 0.25f);
-        Graphu64_EaseValueToward(&player->views5E8.view728_74.kickPitch, 0.0f, 0.5f);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->unk_0x072C, 0.0f, 0.25f);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->kickYaw, 0.0f, 0.5f);
         step = 0.08726647496f;
-        player->views5E8.view730_79.sway[0] = Graphu64_DecayToZero(player->views5E8.view730_79.sway[0], step);
-        player->views5E8.view730_79.sway[1] = Graphu64_DecayToZero(player->views5E8.view730_79.sway[1], step);
-        player->views5E8.view730_79.sway[2] = Graphu64_DecayToZero(player->views5E8.view730_79.sway[2], step);
-        if (21.0f < player->views5E8.view75C_90.bobSpeed) {
-            player->views5E8.view75C_90.bobSpeed = 21.0f;
+        ((Shared_ActorView *)player)->sway[0] = Graphu64_DecayToZero(((Shared_ActorView *)player)->sway[0], step);
+        ((Shared_ActorView *)player)->sway[1] = Graphu64_DecayToZero(((Shared_ActorView *)player)->sway[1], step);
+        ((Shared_ActorView *)player)->sway[2] = Graphu64_DecayToZero(((Shared_ActorView *)player)->sway[2], step);
+        if (21.0f < ((Shared_ActorView *)player)->bobSpeed) {
+            ((Shared_ActorView *)player)->bobSpeed = 21.0f;
         }
-        if (0.1f < player->views5E8.view758_88.bobStrength) {
-            player->views5E8.view758_88.bobStrength = 0.1f;
+        if (0.1f < ((Shared_ActorView *)player)->bobStrength) {
+            ((Shared_ActorView *)player)->bobStrength = 0.1f;
         }
-        player->views5E8.view75C_90.bobSpeed = Graphu64_DecayToZero(player->views5E8.view75C_90.bobSpeed, 0.11666667f);
-        player->views5E8.view758_88.bobStrength = Graphu64_DecayToZero(player->views5E8.view758_88.bobStrength, 0.00055555557f);
-        if (player->views5E8.view758_88.bobStrength < 0.06f) {
-            player->views5E8.view75C_90.bobSpeed = player->views5E8.view758_88.bobStrength = 0.0f;
+        ((Shared_ActorView *)player)->bobSpeed = Graphu64_DecayToZero(((Shared_ActorView *)player)->bobSpeed, 0.11666667f);
+        ((Shared_ActorView *)player)->bobStrength = Graphu64_DecayToZero(((Shared_ActorView *)player)->bobStrength, 0.00055555557f);
+        if (((Shared_ActorView *)player)->bobStrength < 0.06f) {
+            ((Shared_ActorView *)player)->bobSpeed = ((Shared_ActorView *)player)->bobStrength = 0.0f;
         }
-        phase = player->views5E8.view658_23.stride * player->views5E8.view75C_90.bobSpeed * 0.017453294f;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->views18.view18_2.model)!= 0) {
-#else
-#line 2274
-        if (player->views18.view18_2.model != 0) {
-#endif
+        phase = ((Shared_ActorView *)player)->actionTimer * ((Shared_ActorView *)player)->bobSpeed * 0.017453294f;
+        if (((uintptr_t)(player->views18.view18_2.model))!= 0) {
 #line 2275
-#if __SIZEOF_POINTER__ > 4
-            height = GUEST_GET(player->views18.view18_2.model, struct Model *)->height * 0.9f;
-#else
-#line 2275
-            height = player->views18.view18_2.model->height * 0.9f;
-#endif
+            height = ((struct Model *)(player->views18.view18_2.model))->height * 0.9f;
 #line 2276
         } else {
             height = 82.94399261f;
         }
         rate = 0.5f;
-        Graphu64_EaseValueToward(&player->views5E8.view740_84.height, height + player->views5E8.view758_88.bobStrength * (Gu_Sinf(phase) * 10.24f), rate);
-        amount = player->views5E8.view758_88.bobStrength * (Math_Cosf(phase) * 8.192f);
-        Graphu64_EaseValueToward(&player->views5E8.view73C_81.side, -Gu_Sinf(camera->yaw + 3.1415927f) * amount, rate);
-        Graphu64_EaseValueToward(&player->views5E8.view744_86.forward, -Math_Cosf(camera->yaw + 3.1415927f) * amount, rate);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->baseHeight, height + ((Shared_ActorView *)player)->bobStrength * (R_Sinf(phase) * 10.24f), rate);
+        amount = ((Shared_ActorView *)player)->bobStrength * (R_Cosf(phase) * 8.192f);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->sideOffset, -R_Sinf(camera->yaw + 3.1415927f) * amount, rate);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->forwardOffset, -R_Cosf(camera->yaw + 3.1415927f) * amount, rate);
     }
 }
 
@@ -2798,19 +2370,9 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, ActorYawView *camera) {
 void Player_EaseOwnerHeightEffect(struct EffectOwnerObject *object) {
     f32 level;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(object->owner)!= 0) {
-#else
-#line 2295
-    if (object->owner != 0) {
-#endif
+    if (((uintptr_t)(object->owner))!= 0) {
 #line 2296
-#if __SIZEOF_POINTER__ > 4
-        level = GUEST_GET(object->owner, struct ModelBlend *)->height * g_playerOwnerHeightEffectTuning[0];
-#else
-#line 2296
-        level = object->owner->height * g_playerOwnerHeightEffectTuning[0];
-#endif
+        level = ((struct ModelBlend *)(object->owner))->height * g_playerOwnerHeightEffectTuning[0];
 #line 2297
     } else {
         level = g_playerOwnerHeightEffectTuning[1];
@@ -2852,10 +2414,6 @@ const float g_playerOwnerHeightEffectConstantsUsRev1[2] = {
     0.9f, 82.94399f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_UPDATEPLAYERCAMERA_PLAYER_UPDATEPLAYERCAMERA_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_UPDATEPLAYERCAMERA_PLAYER_UPDATEPLAYERCAMERA_C.H"
-#endif
 #endif
 /* end of guest layout checks */

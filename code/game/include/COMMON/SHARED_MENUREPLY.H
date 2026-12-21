@@ -23,13 +23,7 @@ void SmXlate_SwitchScreen(s32);
 
 extern Shared_MenuReply g_selectionMessageReply;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 25
-extern GUEST_PTR_FIELD(void *) g_optionsShortcutScreen;
-#define g_optionsShortcutScreen STORAGE_VIEW(g_optionsShortcutScreen, Shared_OptionsScreen *)
-#endif
+extern void *g_optionsShortcutScreen;
 
 /* Advances the menu transition and dispatches the selected level once its animations finish. */
 #endif

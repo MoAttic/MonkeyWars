@@ -16,7 +16,7 @@
 
 extern void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind);
 
-extern s32 InstHdr_FindActorModelEntry(void *);
+extern void *InstHdr_FindActorModelEntry(void *);
 
 extern float g_frameElapsedTime;
 
@@ -32,13 +32,7 @@ extern float g_frameElapsedTime;
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, FragTagMatchRulesView)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 33
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, Course *)
-#endif
+extern void *g_currentStagePreset;
 
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles (*(char (*)[][0x190])(void *)&g_localPlayerProfiles)
@@ -68,19 +62,9 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 static inline void getEye(Player1680 *player, CVector3 *pos) {
     Matrix frame;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->mount)!= 0) {
-#else
-#line 63
-    if (player->mount != 0) {
-#endif
+    if (((uintptr_t)(player->mount))!= 0) {
 #line 64
-#if __SIZEOF_POINTER__ > 4
-        *pos = GUEST_GET(player->mount, PlayerEyePositionView *)->eyePosition;
-#else
-#line 64
-        *pos = player->mount->eyePosition;
-#endif
+        *pos = ((PlayerEyePositionView *)(player->mount))->eyePosition;
 #line 65
     } else {
         Player_BuildPlayerViewTransform(player, &frame);
@@ -95,7 +79,7 @@ static inline float getYaw(void) {
 extern void Playerai_InitializePlayerHealth(void *player);
 
 void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused) {
-    Playerai_ApplyPeriodicDamage(GUEST_PTR(player, void *), unused, 5, 27);
+    Playerai_ApplyPeriodicDamage(((void *)(player)), unused, 5, 27);
 #line 79
 }
 
@@ -104,12 +88,7 @@ void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {
     f32 t0;
     f32 t1;
 
-#if __SIZEOF_POINTER__ > 4
-    result = GUEST_PTR(InstHdr_FindActorModelEntry(bodyActor), void *);
-#else
-#line 86
-    result = (void *)InstHdr_FindActorModelEntry(bodyActor);
-#endif
+    result = ((void *)(InstHdr_FindActorModelEntry(bodyActor)));
 #line 87
     if (result != 0) {
         t0 = ((ModelBlend *)result)->blend;
@@ -139,26 +118,11 @@ void Playerai_InitializeLivesAndRespawn(PlayerFragTagSelectionView *player) {
 
     if (g_gameSettings.started != 0) {
         if (g_gameSettings.mode == 1 && player->isBot == 0) {
-#if __SIZEOF_POINTER__ > 4
-            player->lives = (unsigned char)Player_GetLevelProgress(g_localPlayerProfiles[player->character], GUEST_GET(player->info, PlayerCharacterKindView *)->characterKind) / 2 + 1;
-#else
-#line 115
-            player->lives = (unsigned char)Player_GetLevelProgress(g_localPlayerProfiles[player->character], player->info->characterKind) / 2 + 1;
-#endif
+            player->lives = (unsigned char)Player_GetLevelProgress(g_localPlayerProfiles[player->character], ((PlayerCharacterKindView *)(player->info))->characterKind) / 2 + 1;
 #line 116
         }
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameSettings.mode == 4 && player->isBot == 0 && GUEST_GET(g_currentStagePreset, Course *) != 0) {
-#else
-#line 117
-        if (g_gameSettings.mode == 4 && player->isBot == 0 && g_currentStagePreset != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            player->lives = GUEST_GET(g_currentStagePreset, Course *)->laps;
-#else
-#line 118
-            player->lives = g_currentStagePreset->laps;
-#endif
+        if (g_gameSettings.mode == 4 && player->isBot == 0 && ((Course *)(g_currentStagePreset)) != 0) {
+            player->lives = ((Course *)(g_currentStagePreset))->laps;
         }
         state = 1;
     } else {
@@ -251,12 +215,7 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
 
 void *Playerai_ResetProfileState(void *actorObject) {
     struct Player *player = actorObject;
-#if __SIZEOF_POINTER__ > 4
-    AiProfile *p = GUEST_GET(player->profile, AiProfile *);
-#else
-#line 214
-    AiProfile *p = player->profile;
-#endif
+    AiProfile *p = ((AiProfile *)(player->profile));
 #line 215
     p->state90 = 0;
     return p;
@@ -291,33 +250,18 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
     actor = 0;
     eligibleOrdinal = 0;
     if (eligiblePlayerIndex < 8U) {
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(world->players, void *);
-#else
-#line 248
-        actor = (void *)world->players;
-#endif
+        actor = ((void *)(world->players));
 #line 249
         if (actor != 0) {
             do {
-#if __SIZEOF_POINTER__ > 4
-                if ((u8)GUEST_GET(actor->controls, struct Shared_ControlView *)->resetFlag == 0) {
-#else
-#line 251
-                if ((u8)actor->controls->resetFlag == 0) {
-#endif
+                if ((u8)((struct Shared_ControlView *)(actor->controls))->resetFlag == 0) {
 #line 252
                     if (eligibleOrdinal == (s32) eligiblePlayerIndex) {
                         return actor;
                     }
                     eligibleOrdinal += 1;
                 }
-#if __SIZEOF_POINTER__ > 4
-                actor = GUEST_GET(actor->next, Shared_ActorView *);
-#else
-#line 257
-                actor = actor->next;
-#endif
+                actor = ((Shared_ActorView *)(actor->next));
 #line 258
             } while (actor != 0);
         }
@@ -327,59 +271,29 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
 
 void Playerai_ClearPlayerResetFlags(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(world->players, void *);
-#else
-#line 266
-    Shared_ActorView *record = (void *)world->players;
-#endif
+    Shared_ActorView *record = ((void *)(world->players));
 #line 267
     while (record != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Shared_ControlView *nested = GUEST_GET(record->controls, Shared_ControlView *);
-#else
-#line 268
-        Shared_ControlView *nested = record->controls;
-#endif
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
 #line 269
         if ((u8)nested->resetFlag == 1) {
             nested->resetFlag = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 272
-        record = record->next;
-#endif
+        record = ((Shared_ActorView *)(record->next));
 #line 273
     }
 }
 
 void Playerai_ResetAllPlayerHealth(void *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(world->players, void *);
-#else
-#line 278
-    Shared_ActorView *record = (void *)world->players;
-#endif
+    Shared_ActorView *record = ((void *)(world->players));
 #line 279
     if (record != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(record->controls, struct Shared_ControlView *)->transientFlag = 0;
-#else
-#line 281
-            record->controls->transientFlag = 0;
-#endif
+            ((struct Shared_ControlView *)(record->controls))->transientFlag = 0;
 #line 282
             Playerai_InitializePlayerHealth(record);
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 283
-            record = record->next;
-#endif
+            record = ((Shared_ActorView *)(record->next));
 #line 284
         } while (record != 0);
     }
@@ -387,31 +301,16 @@ void Playerai_ResetAllPlayerHealth(void *object) {
 
 s32 Playerai_CountEligiblePlayers(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(world->players, void *);
-#else
-#line 290
-    Shared_ActorView *record = (void *)world->players;
-#endif
+    Shared_ActorView *record = ((void *)(world->players));
 #line 291
     s32 count = 0;
     while (record != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Shared_ControlView *nested = GUEST_GET(record->controls, Shared_ControlView *);
-#else
-#line 293
-        Shared_ControlView *nested = record->controls;
-#endif
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
 #line 294
         if ((u8)nested->resetFlag == 0) {
             count += 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 297
-        record = record->next;
-#endif
+        record = ((Shared_ActorView *)(record->next));
 #line 298
     }
     return count;
@@ -419,24 +318,14 @@ s32 Playerai_CountEligiblePlayers(char *object) {
 
 s32 Playerai_CountActivePlayers(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(world->players, void *);
-#else
-#line 304
-    Shared_ActorView *record = (void *)world->players;
-#endif
+    Shared_ActorView *record = ((void *)(world->players));
 #line 305
     s32 count = 0;
     while (record != 0) {
         if (record->actorState != 0) {
             count += 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 310
-        record = record->next;
-#endif
+        record = ((Shared_ActorView *)(record->next));
 #line 311
     }
     return count;

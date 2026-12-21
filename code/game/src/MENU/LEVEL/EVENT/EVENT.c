@@ -11,69 +11,69 @@
 void *Level_GetScreenEventTable(s32 id) {
     switch (id) {
     case 1:
-        return g_Frontend_DispatchPauseMenuEventAddress;
+        return Frontend_DispatchPauseMenuEvent;
     case 31:
-        return g_Frontend_DispatchConfirmationEventAddress;
+        return Frontend_DispatchConfirmationEvent;
     case 32:
-        return g_Frontend_DispatchResidentActorEventAddress;
+        return Frontend_DispatchResidentActorEvent;
     case 7:
-        return g_Selection_DispatchCharacterSelectionEventAddress;
+        return Selection_DispatchCharacterSelectionEvent;
     case 8:
-        return g_Frontend_DispatchEquipmentEventAddress;
+        return Frontend_DispatchEquipmentEvent;
     case 10:
-        return g_CTrialCatalogue_DispatchCatalogueEventAddress;
+        return CTrialCatalogue_DispatchCatalogueEvent;
     case 15:
-        return g_CTrialCatalogue_DispatchOptionsEventAddress;
+        return CTrialCatalogue_DispatchOptionsEvent;
     case 3:
-        return g_Frontend_DispatchPlayModeEventAddress;
+        return Frontend_DispatchPlayModeEvent;
     case 4:
-        return g_Frontend_DispatchOptionsPageEventAddress;
+        return Frontend_DispatchOptionsPageEvent;
     case 6:
-        return g_Menu_DispatchSoundOptionsEventAddress;
+        return Menu_DispatchSoundOptionsEvent;
     case 5:
-        return g_Player_DispatchPlayerSettingsEventAddress;
+        return Player_DispatchPlayerSettingsEvent;
     case 11:
-        return g_Frontend_DispatchCompactOptionsEventAddress;
+        return Frontend_DispatchCompactOptionsEvent;
     case 12:
-        return g_Player_DispatchAlternatePlayerSettingsEventAddress;
+        return Player_DispatchAlternatePlayerSettingsEvent;
     case 13:
-        return g_Menu_DispatchSoundSliderEventAddress;
+        return Menu_DispatchSoundSliderEvent;
     case 16:
-        return g_Menu_DispatchSelectionMenuEventAddress;
+        return Menu_DispatchSelectionMenuEvent;
     case 17:
-        return g_Frontend_DispatchResultsEventAddress;
+        return Frontend_DispatchResultsEvent;
     case 18:
-        return g_Achieve_DispatchResultsActorEventAddress;
+        return Achieve_DispatchResultsActorEvent;
     case 9:
-        return g_Menu_DispatchScrollingChoiceEventAddress;
+        return Menu_DispatchScrollingChoiceEvent;
     case 30:
-        return g_Menu_DispatchTitleButtonEventAddress;
+        return Menu_DispatchTitleButtonEvent;
     case 20:
-        return g_ScenarioSetup_DispatchCatalogueEventAddress;
+        return ScenarioSetup_DispatchCatalogueEvent;
     case 21:
-        return g_Frontend_DispatchMatchOptionsEventAddress;
+        return Frontend_DispatchMatchOptionsEvent;
     case 23:
-        return g_Join_DispatchJoinOptionsEventAddress;
+        return Join_DispatchJoinOptionsEvent;
     case 14:
-        return g_Frontend_DispatchMatchMenuEventAddress;
+        return Frontend_DispatchMatchMenuEvent;
     case 19:
-        return g_Frontend_DispatchPakProfileEventAddress;
+        return Frontend_DispatchPakProfileEvent;
     case 22:
-        return g_Frontend_DispatchTabOptionsEventAddress;
+        return Frontend_DispatchTabOptionsEvent;
     case 24:
-        return g_Frontend_DispatchProfileResetEventAddress;
+        return Frontend_DispatchProfileResetEvent;
     case 25:
-        return g_Menu_DispatchOptionsTransitionEventAddress;
+        return Menu_DispatchOptionsTransitionEvent;
     case 27:
-        return g_Menu_DispatchSixChoiceEventAddress;
+        return Menu_DispatchSixChoiceEvent;
     case 26:
-        return g_Frontend_DispatchPlayerCountEventAddress;
+        return Frontend_DispatchPlayerCountEvent;
     case 29:
-        return g_SmpOverlay_DispatchPakDialogEventAddress;
+        return SmpOverlay_DispatchPakDialogEvent;
     case 28:
-        return g_Menu_DispatchExtraOptionsEventAddress;
+        return Menu_DispatchExtraOptionsEvent;
     case 33:
-        return g_Frontend_DispatchNodePairMenuEventAddress;
+        return Frontend_DispatchNodePairMenuEvent;
     default:
         return UI_Options_PageDispatcher(id); /* 0 for an id that is no page of the port's either */
     }

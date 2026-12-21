@@ -73,29 +73,14 @@ void Encoded_UpdateLevelSelectionAvailability(LevelSelectOwner *owner) {
     s32 level = firstUnlocked();
     g_encodedSelectedLevelIndex = level;
     if (level != -1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(owner->descriptor, LevelSelectDescriptor *)->flags |= 0x01800000;
-#else
-#line 76
-        owner->descriptor->flags |= 0x01800000;
-#endif
+        ((LevelSelectDescriptor *)(owner->descriptor))->flags |= 0x01800000;
 #line 77
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(owner->descriptor, LevelSelectDescriptor *)->flags &= 0xFE7FFFFF;
-#else
-#line 78
-        owner->descriptor->flags &= 0xFE7FFFFF;
-#endif
+        ((LevelSelectDescriptor *)(owner->descriptor))->flags &= 0xFE7FFFFF;
 #line 79
     }
     if (g_gameSettings.local) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(owner->descriptor, LevelSelectDescriptor *)->flags &= 0xFE7FFFFF;
-#else
-#line 81
-        owner->descriptor->flags &= 0xFE7FFFFF;
-#endif
+        ((LevelSelectDescriptor *)(owner->descriptor))->flags &= 0xFE7FFFFF;
 #line 82
     }
 }

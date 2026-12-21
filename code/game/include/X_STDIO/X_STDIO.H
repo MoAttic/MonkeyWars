@@ -24,5 +24,5 @@ extern int XStdio_WriteMemoryStreamNoop(void);
 extern s32 XStdio_SeekMemoryStream(s32 handle, s32 offset, s32 origin);
 extern unsigned int XStdio_TellMemoryStream(void);
 extern int XStdio_IsMemoryStreamAtEnd(void);
-extern void XStdio_SetTextOutputCallbacks(int first, int second);
+extern void XStdio_SetTextOutputCallbacks(s32 (*first)(s32 *), s32 (*second)(s32 *, s32, s32));
 #endif

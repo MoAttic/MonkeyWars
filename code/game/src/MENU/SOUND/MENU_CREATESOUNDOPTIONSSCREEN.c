@@ -13,43 +13,18 @@ s32 Menu_CreateSoundOptionsScreen(void) {
     s32 cue;
     void *memory;
     memory = Cache_AllocateMemory(28);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_soundOptionsScreen, memory);
-#else
-#line 16
-    g_soundOptionsScreen = memory;
-#endif
+    ((g_soundOptionsScreen) = (memory));
 #if defined(VERSION_DE)
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->handle = SmpFade_CreateFadeWidget(106, 107);
-#else
-#line 18
-    g_soundOptionsScreen->handle = SmpFade_CreateFadeWidget(106, 107);
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->handle = SmpFade_CreateFadeWidget(106, 107);
     cue = SmpSlider_CreateSliderWidget(109, 110, 0xFF);
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->handle = SmpFade_CreateFadeWidget(112, 113);
-#else
-#line 21
-    g_soundOptionsScreen->handle = SmpFade_CreateFadeWidget(112, 113);
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->handle = SmpFade_CreateFadeWidget(112, 113);
     cue = SmpSlider_CreateSliderWidget(115, 116, 0xFF);
 #else
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->handle = SmpFade_CreateFadeWidget(108, 109);
-#else
-#line 24
-    g_soundOptionsScreen->handle = SmpFade_CreateFadeWidget(108, 109);
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->handle = SmpFade_CreateFadeWidget(108, 109);
     cue = SmpSlider_CreateSliderWidget(111, 112, 0xFF);
 #endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->cue0 = cue;
-#else
-#line 27
-    g_soundOptionsScreen->cue0 = cue;
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->cue0 = cue;
     SmpSlider_SetSliderItem(cue, g_gameSettings.volume[0]);
 #if defined(VERSION_DE)
     cue = SmpSlider_CreateSliderWidget(111, 112, 0xFF);
@@ -58,12 +33,7 @@ s32 Menu_CreateSoundOptionsScreen(void) {
 #else
     cue = SmpSlider_CreateSliderWidget(113, 114, 0xFF);
 #endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->cue1 = cue;
-#else
-#line 36
-    g_soundOptionsScreen->cue1 = cue;
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->cue1 = cue;
     SmpSlider_SetSliderItem(cue, g_gameSettings.volume[1]);
 #if defined(VERSION_DE)
     SmpButton_WrapButtonWidget(113);
@@ -75,24 +45,9 @@ s32 Menu_CreateSoundOptionsScreen(void) {
     SmpButton_WrapButtonWidget(115);
     cue = SmpFlicker_CreateFlickerWidget(110, 110);
 #endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->state = 3;
-#else
-#line 48
-    g_soundOptionsScreen->state = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->ambient = cue;
-#else
-#line 49
-    g_soundOptionsScreen->ambient = cue;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->reserved14 = -1;
-#else
-#line 50
-    g_soundOptionsScreen->reserved14 = -1;
-#endif
+    ((struct HudCue *)(g_soundOptionsScreen))->state = 3;
+    ((struct HudCue *)(g_soundOptionsScreen))->ambient = cue;
+    ((struct HudCue *)(g_soundOptionsScreen))->reserved14 = -1;
     return 0;
 }
 #endif
@@ -118,54 +73,19 @@ s32 Menu_CreateSoundOptionsScreen(void) {
     s32 cue;
 
     /* the hub's allocation helper returns its SelectionScreenState view; this unit keeps its own HudCue view */
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_soundOptionsScreen, (struct HudCue *) Cache_AllocateMemory(28));
-#else
-#line 76
-    g_soundOptionsScreen = (struct HudCue *) Cache_AllocateMemory(28);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->handle = GUEST_WORD(int, SmpFade_CreateFadeWidget(108, 109));
-#else
-#line 77
-    g_soundOptionsScreen->handle = GUEST_WORD(int, SmpFade_CreateFadeWidget(108, 109));
-#endif
-    cue = GUEST_WORD(int, SmpSlider_CreateSliderWidget(111, 112, 0xFF));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->cue0 = cue;
-#else
-#line 79
-    g_soundOptionsScreen->cue0 = cue;
-#endif
-    SmpSlider_SetSliderItem(GUEST_PTR(cue, void *), g_gameSettings.volume[0]);
-    cue = GUEST_WORD(int, SmpSlider_CreateSliderWidget(113, 114, 0xFF));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->cue1 = cue;
-#else
-#line 82
-    g_soundOptionsScreen->cue1 = cue;
-#endif
-    SmpSlider_SetSliderItem(GUEST_PTR(cue, void *), g_gameSettings.volume[1]);
+    ((g_soundOptionsScreen) = ((struct HudCue *) Cache_AllocateMemory(28)));
+    ((struct HudCue *)(g_soundOptionsScreen))->handle = ((int)(SmpFade_CreateFadeWidget(108, 109)));
+    cue = ((int)(SmpSlider_CreateSliderWidget(111, 112, 0xFF)));
+    ((struct HudCue *)(g_soundOptionsScreen))->cue0 = cue;
+    SmpSlider_SetSliderItem(((void *)(cue)), g_gameSettings.volume[0]);
+    cue = ((int)(SmpSlider_CreateSliderWidget(113, 114, 0xFF)));
+    ((struct HudCue *)(g_soundOptionsScreen))->cue1 = cue;
+    SmpSlider_SetSliderItem(((void *)(cue)), g_gameSettings.volume[1]);
     SmpButton_WrapButtonWidget(115);
-    cue = GUEST_WORD(int, SmpFlicker_CreateFlickerWidget(110, 110));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->state = 3;
-#else
-#line 86
-    g_soundOptionsScreen->state = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->ambient = cue;
-#else
-#line 87
-    g_soundOptionsScreen->ambient = cue;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_soundOptionsScreen, struct HudCue *)->reserved14 = -1;
-#else
-#line 88
-    g_soundOptionsScreen->reserved14 = -1;
-#endif
+    cue = ((int)(SmpFlicker_CreateFlickerWidget(110, 110)));
+    ((struct HudCue *)(g_soundOptionsScreen))->state = 3;
+    ((struct HudCue *)(g_soundOptionsScreen))->ambient = cue;
+    ((struct HudCue *)(g_soundOptionsScreen))->reserved14 = -1;
     return 0;
 }
 #endif

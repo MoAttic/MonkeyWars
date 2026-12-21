@@ -40,51 +40,14 @@ extern struct MenuResourceWidget *SmpFlicker_CreateFlickerWidget(s32, s32);
    0x57, 0x58 and 0x50 are released, and the record is finally armed with a selection value of -1 and
    commit state 3, returning zero. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsPage;
-#else
-#line 42
-extern GUEST_PTR_FIELD(void *) g_optionsPage;
-#define g_optionsPage STORAGE_VIEW(g_optionsPage, OptionsCommitContext *)
-#endif
+extern void *g_optionsPage;
 /* Localized label pointers supplied to each option list. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_toggleListClearLabel[1];
-#else
-#line 44
-extern int g_toggleListClearLabel[];
-#define g_toggleListClearLabel STORAGE_VIEW(g_toggleListClearLabel, u8 *[1])
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsFirstListPrimaryLabel;
-#else
-#line 45
-extern u8 *g_optionsFirstListPrimaryLabel;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsFirstListSecondaryLabel;
-#else
-#line 46
-extern u8 *g_optionsFirstListSecondaryLabel;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionFirstChoiceLabels[1];
-#else
-#line 47
-extern u8 *g_optionsResolutionFirstChoiceLabels[1];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionSecondChoiceLabels;
-#else
-#line 48
-extern u8 *g_optionsResolutionSecondChoiceLabels;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsResolutionThirdChoiceLabels;
-#else
-#line 49
-extern u8 *g_optionsResolutionThirdChoiceLabels;
-#endif
+extern void *g_toggleListClearLabel[1];
+extern void *g_optionsFirstListPrimaryLabel;
+extern void *g_optionsFirstListSecondaryLabel;
+extern void *g_optionsResolutionFirstChoiceLabels[1];
+extern void *g_optionsResolutionSecondChoiceLabels;
+extern void *g_optionsResolutionThirdChoiceLabels;
 
 extern void *Cache_AllocateMemory(s32 size);
 extern struct MenuFadeWidget *SmpFade_CreateFadeWidget(s32, s32);
@@ -104,152 +67,52 @@ s32 Options_CreateOptionsPage(void) {
     void *title;
     void *slider;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsPage, Cache_AllocateMemory(40));
-#else
-#line 69
-    g_optionsPage = Cache_AllocateMemory(40);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->menu, SmpFade_CreateFadeWidget(77, 78));
-#else
-#line 70
-    g_optionsPage->menu = SmpFade_CreateFadeWidget(77, 78);
-#endif
+    ((g_optionsPage) = (Cache_AllocateMemory(40)));
+    ((((OptionsCommitContext *)(g_optionsPage))->menu) = (SmpFade_CreateFadeWidget(77, 78)));
 #line 71
     SmpButton_WrapButtonWidget(87);
     SmpButton_WrapButtonWidget(88);
     firstList = SmpButton_CreateListWidget(89, 90);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, firstList);
-#else
-#line 74
-    g_optionsPage->bloodModeList = firstList;
-#endif
+    ((((OptionsCommitContext *)(g_optionsPage))->bloodModeList) = (firstList));
 #line 75
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(firstList, GUEST_GET(g_toggleListClearLabel[0], u8 *));
-#else
-#line 75
-    SmpButton_AppendListText(firstList, g_toggleListClearLabel[0]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, struct MenuListWidget *), GUEST_GET(g_optionsFirstListPrimaryLabel, u8 *));
-#else
-#line 76
-    SmpButton_AppendListText(g_optionsPage->bloodModeList, g_optionsFirstListPrimaryLabel);
-#endif
+    SmpButton_AppendListText(firstList, ((u8 *)(g_toggleListClearLabel[0])));
+    SmpButton_AppendListText(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->bloodModeList)), ((u8 *)(g_optionsFirstListPrimaryLabel)));
 #line 77
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, struct MenuListWidget *), GUEST_GET(g_optionsFirstListSecondaryLabel, u8 *));
-#else
-#line 77
-    SmpButton_AppendListText(g_optionsPage->bloodModeList, g_optionsFirstListSecondaryLabel);
-#endif
+    SmpButton_AppendListText(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->bloodModeList)), ((u8 *)(g_optionsFirstListSecondaryLabel)));
 #line 78
     settings = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->bloodModeList, struct MenuListWidget *), settings->bloodMode);
-#else
-#line 79
-    SmpButton_SelectListEntry(g_optionsPage->bloodModeList, settings->bloodMode);
-#endif
+    SmpButton_SelectListEntry(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->bloodModeList)), settings->bloodMode);
 #line 80
     secondList = SmpButton_CreateListWidget(85, 86);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, secondList);
-#else
-#line 81
-    g_optionsPage->twoPlayerScreenList = secondList;
-#endif
+    ((((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList) = (secondList));
 #line 82
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(secondList, GUEST_GET(g_optionsPrimaryLocalizedLabels[0], u8 *));
-#else
-#line 82
-    SmpButton_AppendListText(secondList, g_optionsPrimaryLocalizedLabels[0]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, struct MenuListWidget *), GUEST_GET(g_optionsSecondaryLocalizedLabels, u8 *));
-#else
-#line 83
-    SmpButton_AppendListText(g_optionsPage->twoPlayerScreenList, g_optionsSecondaryLocalizedLabels);
-#endif
+    SmpButton_AppendListText(secondList, ((u8 *)(g_optionsPrimaryLocalizedLabels[0])));
+    SmpButton_AppendListText(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)), ((u8 *)(g_optionsSecondaryLocalizedLabels)));
 #line 84
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->twoPlayerScreenList, struct MenuListWidget *), settings->twoPlayerScreenPreference);
-#else
-#line 84
-    SmpButton_SelectListEntry(g_optionsPage->twoPlayerScreenList, settings->twoPlayerScreenPreference);
-#endif
+    SmpButton_SelectListEntry(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)), settings->twoPlayerScreenPreference);
 #line 85
     thirdList = SmpButton_CreateListWidget(81, 82);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, thirdList);
-#else
-#line 86
-    g_optionsPage->resolutionList = thirdList;
-#endif
+    ((((OptionsCommitContext *)(g_optionsPage))->resolutionList) = (thirdList));
 #line 87
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(thirdList, GUEST_GET(g_optionsResolutionFirstChoiceLabels[0], u8 *));
-#else
-#line 87
-    SmpButton_AppendListText(thirdList, g_optionsResolutionFirstChoiceLabels[0]);
-#endif
+    SmpButton_AppendListText(thirdList, ((u8 *)(g_optionsResolutionFirstChoiceLabels[0])));
     if (Defs_GetMemorySize() != 0x400000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, struct MenuListWidget *), GUEST_GET(g_optionsResolutionSecondChoiceLabels, u8 *));
-#else
-#line 89
-        SmpButton_AppendListText(g_optionsPage->resolutionList, g_optionsResolutionSecondChoiceLabels);
-#endif
+        SmpButton_AppendListText(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->resolutionList)), ((u8 *)(g_optionsResolutionSecondChoiceLabels)));
 #line 90
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, struct MenuListWidget *), GUEST_GET(g_optionsResolutionThirdChoiceLabels, u8 *));
-#else
-#line 90
-        SmpButton_AppendListText(g_optionsPage->resolutionList, g_optionsResolutionThirdChoiceLabels);
-#endif
+        SmpButton_AppendListText(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->resolutionList)), ((u8 *)(g_optionsResolutionThirdChoiceLabels)));
 #line 91
     }
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->resolutionList, struct MenuListWidget *), settings->resolution);
-#else
-#line 92
-    SmpButton_SelectListEntry(g_optionsPage->resolutionList, settings->resolution);
-#endif
+    SmpButton_SelectListEntry(((struct MenuListWidget *)(((OptionsCommitContext *)(g_optionsPage))->resolutionList)), settings->resolution);
 #line 93
     slider = SmpSlider_CreateSliderWidget(83, 84, 128);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->gammaSlider, slider);
-#else
-#line 94
-    g_optionsPage->gammaSlider = slider;
-#endif
+    ((((OptionsCommitContext *)(g_optionsPage))->gammaSlider) = (slider));
 #line 95
     SmpSlider_SetSliderItem(slider, settings->lightingGamma);
     SmpButton_WrapButtonWidget(80);
     title = SmpFlicker_CreateFlickerWidget(79, 110);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->state = 3;
-#else
-#line 98
-    g_optionsPage->state = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsPage, OptionsCommitContext *)->title, title);
-#else
-#line 99
-    g_optionsPage->title = title;
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->state = 3;
+    ((((OptionsCommitContext *)(g_optionsPage))->title) = (title));
 #line 100
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsPage, OptionsCommitContext *)->value = -1;
-#else
-#line 100
-    g_optionsPage->value = -1;
-#endif
+    ((OptionsCommitContext *)(g_optionsPage))->value = -1;
     return 0;
 }
 
@@ -258,13 +121,7 @@ s32 Options_CreateOptionsPage(void) {
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 #include "TYPES.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 193
-extern GUEST_PTR_FIELD(void *) g_optionsShortcutScreen;
-#define g_optionsShortcutScreen STORAGE_VIEW(g_optionsShortcutScreen, Shared_OptionsScreen *)
-#endif
+extern void *g_optionsShortcutScreen;
 extern Shared_MenuReply g_selectionMessageReply;
 extern void Widget_SetWidgetFlag08(void *, s32);
 extern void Widget_SetWidgetFlag100(void *, s32);
@@ -283,192 +140,73 @@ s32 Options_OpenOptionsScreen(void *node) {
     void *slider;
     s32 rem;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsShortcutScreen, Cache_AllocateMemory(108));
-#else
-#line 136
-    g_optionsShortcutScreen = Cache_AllocateMemory(108);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->sound = SoundElement_GetMusicPlaybackEnabled();
-#else
-#line 137
-    g_optionsShortcutScreen->sound = SoundElement_GetMusicPlaybackEnabled();
-#endif
+    ((g_optionsShortcutScreen) = (Cache_AllocateMemory(108)));
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->sound = SoundElement_GetMusicPlaybackEnabled();
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
     SoundElement_DisableMusicGainOverride();
     SoundElement_StopAudioExceptKey(-1);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->page = 1;
-#else
-#line 141
-    g_optionsShortcutScreen->page = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->pages = 4;
-#else
-#line 142
-    g_optionsShortcutScreen->pages = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, Node_FindWidgetByResourceId(node, 897));
-#else
-#line 143
-    g_optionsShortcutScreen->leftTab = Node_FindWidgetByResourceId(node, 897);
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page = 1;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages = 4;
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab) = (Node_FindWidgetByResourceId(node, 897)));
 #line 144
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, struct MenuWidget *)->x -= GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, struct MenuWidget *)->width;
-#else
-#line 144
-    g_optionsShortcutScreen->leftTab->x -= g_optionsShortcutScreen->leftTab->width;
-#endif
+    ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab))->x -= ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab))->width;
 #line 145
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftStep = GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, struct MenuWidget *)->width / 4;
-#else
-#line 145
-    g_optionsShortcutScreen->leftStep = g_optionsShortcutScreen->leftTab->width / 4;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep = ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab))->width / 4;
 #line 146
-#if __SIZEOF_POINTER__ > 4
-    rem = GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, struct MenuWidget *)->width - GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftStep * 4;
-#else
-#line 146
-    rem = g_optionsShortcutScreen->leftTab->width - g_optionsShortcutScreen->leftStep * 4;
-#endif
+    rem = ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab))->width - ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep * 4;
 #line 147
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, struct MenuWidget *)->x += rem;
-#else
-#line 147
-    g_optionsShortcutScreen->leftTab->x += rem;
-#endif
+    ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab))->x += rem;
     {
         MenuWidget *tabIcon = Node_FindWidgetByResourceId(
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, void *),
-#else
-            g_optionsShortcutScreen->leftTab,
-#endif
+            ((void *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab)),
             899);
         if (tabIcon) {
             Widget_SetWidgetFlag08(tabIcon, 0);
         }
     }
 #line 148
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, Node_FindWidgetByResourceId(node, 904));
-#else
-#line 148
-    g_optionsShortcutScreen->rightTab = Node_FindWidgetByResourceId(node, 904);
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab) = (Node_FindWidgetByResourceId(node, 904)));
 #line 149
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, struct MenuWidget *)->x += GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, struct MenuWidget *)->width;
-#else
-#line 149
-    g_optionsShortcutScreen->rightTab->x += g_optionsShortcutScreen->rightTab->width;
-#endif
+    ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab))->x += ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab))->width;
 #line 150
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightStep = GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, struct MenuWidget *)->width / 4;
-#else
-#line 150
-    g_optionsShortcutScreen->rightStep = g_optionsShortcutScreen->rightTab->width / 4;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep = ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab))->width / 4;
 #line 151
-#if __SIZEOF_POINTER__ > 4
-    rem = GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, struct MenuWidget *)->width - GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightStep * 4;
-#else
-#line 151
-    rem = g_optionsShortcutScreen->rightTab->width - g_optionsShortcutScreen->rightStep * 4;
-#endif
+    rem = ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab))->width - ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep * 4;
 #line 152
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, struct MenuWidget *)->x -= rem;
-#else
-#line 152
-    g_optionsShortcutScreen->rightTab->x -= rem;
-#endif
+    ((struct MenuWidget *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab))->x -= rem;
 #line 153
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->title, SmpFlicker_CreateFlickerWidget(883, 110));
-#else
-#line 153
-    g_optionsShortcutScreen->title = SmpFlicker_CreateFlickerWidget(883, 110);
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->title) = (SmpFlicker_CreateFlickerWidget(883, 110)));
 #line 154
     marker = Node_FindWidgetByResourceId(node, 882);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->marker, marker);
-#else
-#line 155
-    g_optionsShortcutScreen->marker = marker;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker) = (marker));
 #line 156
     Widget_SetWidgetFlag08(marker, 0);
     /* The upper left bay's backing is clear: the live character model is drawn into it before the widgets. */
     (Node_FindWidgetByResourceId(node, 902))->alpha = 0;
     header = Node_FindWidgetByResourceId(node, 903);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->header, header);
-#else
-#line 159
-    g_optionsShortcutScreen->header = header;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header) = (header));
 #line 160
     header->alpha = 140;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->footer, Node_FindWidgetByResourceId(node, 880));
-#else
-#line 161
-    g_optionsShortcutScreen->footer = Node_FindWidgetByResourceId(node, 880);
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer) = (Node_FindWidgetByResourceId(node, 880)));
 #line 162
     rumble = Node_FindWidgetByResourceId(node, 900);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rumbleIcon, rumble);
-#else
-#line 163
-    g_optionsShortcutScreen->rumbleIcon = rumble;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rumbleIcon) = (rumble));
 #line 164
     Widget_SetWidgetFlag08(rumble, 1);
     (Node_FindWidgetByResourceId(node, 901))->alpha = 110;
     pak = Node_FindWidgetByResourceId(node, 884);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->pakIcon, pak);
-#else
-#line 167
-    g_optionsShortcutScreen->pakIcon = pak;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon) = (pak));
 #line 168
     Widget_SetWidgetFlag08(pak, 0);
     SmpButton_WrapButtonWidget(887);
     UI_Options_WrapGatewayRows(GAME_PAGE_TAB_OPTIONS);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, 0);
-#else
-#line 172
-    g_optionsShortcutScreen->firstList = 0;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->firstList) = (void *)(0));
 #line 173
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, 0);
-#else
-#line 173
-    g_optionsShortcutScreen->secondList = 0;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->secondList) = (void *)(0));
 #line 174
     settings = &g_gameSettings;
     slider = SmpSlider_CreateSliderWidget(890, 891, 128);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->slider, slider);
-#else
-#line 194
-    g_optionsShortcutScreen->slider = slider;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->slider) = (slider));
 #line 195
 
     SmpSlider_SetSliderItem(slider, settings->lightingGamma);
@@ -488,49 +226,19 @@ s32 Options_OpenOptionsScreen(void *node) {
     SmpButton_WrapButtonWidget(893);
     SmpButton_WrapButtonWidget(894);
     SmpButton_WrapButtonWidget(895);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->state = 0;
-#else
-#line 223
-    g_optionsShortcutScreen->state = 0;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->state = 0;
     Tsmos_DeactivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *), 103, 0, 0, 0);
-#else
-#line 225
-    Frontend_InitMenuImage(g_optionsShortcutScreen, 103, 0, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *));
-#else
-#line 226
-    Frontend_StartMenuImageTransition(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->cursor = 0;
-#else
-#line 227
-    g_optionsShortcutScreen->cursor = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->selection = -1;
-#else
-#line 228
-    g_optionsShortcutScreen->selection = -1;
-#endif
+    Frontend_InitMenuImage(((Shared_OptionsScreen *)(g_optionsShortcutScreen)), 103, 0, 0, 0);
+    Frontend_StartMenuImageTransition(((Shared_OptionsScreen *)(g_optionsShortcutScreen)));
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->cursor = 0;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->selection = -1;
     Widget_SetWidgetFlag08(node, 0);
     g_gameSession.clockPaused = 1;
     g_selectionMessageReply.ready = 0;
     g_selectionMessageReply.value = -1;
     Menu_ConfigureOptionsCamera();
     prompt = Node_FindWidgetByResourceId(node, 881);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->prompt, prompt);
-#else
-#line 235
-    g_optionsShortcutScreen->prompt = prompt;
-#endif
+    ((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt) = (prompt));
 #line 236
     UI_Options_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
@@ -547,32 +255,12 @@ s32 Options_OpenOptionsScreen(void *node) {
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 struct MenuResourceWidget;
 extern struct MenuResourceWidget *SmpFlicker_CreateFlickerWidget(s32, s32);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 531
-extern Shared_OptionsScreen *g_optionsShortcutScreen;
-#endif
+extern void *g_optionsShortcutScreen;
 extern Shared_MenuReply g_selectionMessageReply;
 /* Localized label pointers for the memory-mode list (rev1 g_optionsResolutionFirstChoiceLabels..g_optionsResolutionThirdChoiceLabels). */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsSecondListPrimaryLabels[1];
-#else
-#line 534
-extern u8 *g_optionsSecondListPrimaryLabels[1];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsSecondListSecondaryLabels;
-#else
-#line 535
-extern u8 *g_optionsSecondListSecondaryLabels;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsSecondListTertiaryLabels;
-#else
-#line 536
-extern u8 *g_optionsSecondListTertiaryLabels;
-#endif
+extern void *g_optionsSecondListPrimaryLabels[1];
+extern void *g_optionsSecondListSecondaryLabels;
+extern void *g_optionsSecondListTertiaryLabels;
 extern void *Cache_AllocateMemory(s32 size);
 extern void Widget_SetWidgetFlag08(void *, s32);
 extern void Widget_SetWidgetFlag100(void *, s32);
@@ -602,194 +290,60 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
     s32 i;
     s32 rem;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsShortcutScreen, Cache_AllocateMemory(108));
-#else
-#line 565
-    g_optionsShortcutScreen = Cache_AllocateMemory(108);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->sound = SoundElement_GetMusicPlaybackEnabled();
-#else
-#line 566
-    g_optionsShortcutScreen->sound = SoundElement_GetMusicPlaybackEnabled();
-#endif
+    ((g_optionsShortcutScreen) = (Cache_AllocateMemory(108)));
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->sound = SoundElement_GetMusicPlaybackEnabled();
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
     SoundElement_DisableMusicGainOverride();
     SoundElement_StopAudioExceptKey(-1);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->page = 1;
-#else
-#line 570
-    g_optionsShortcutScreen->page = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->pages = 4;
-#else
-#line 571
-    g_optionsShortcutScreen->pages = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab = Node_FindWidgetByResourceId(node, 891);
-#else
-#line 572
-    g_optionsShortcutScreen->leftTab = Node_FindWidgetByResourceId(node, 891);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab->x -= GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab->width;
-#else
-#line 573
-    g_optionsShortcutScreen->leftTab->x -= g_optionsShortcutScreen->leftTab->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftStep = GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab->width / 4;
-#else
-#line 574
-    g_optionsShortcutScreen->leftStep = g_optionsShortcutScreen->leftTab->width / 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    rem = GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab->width - GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftStep * 4;
-#else
-#line 575
-    rem = g_optionsShortcutScreen->leftTab->width - g_optionsShortcutScreen->leftStep * 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab->x += rem;
-#else
-#line 576
-    g_optionsShortcutScreen->leftTab->x += rem;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page = 1;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages = 4;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab = Node_FindWidgetByResourceId(node, 891);
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab->x -= ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab->width;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep = ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab->width / 4;
+    rem = ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab->width - ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftStep * 4;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab->x += rem;
     {
         MenuWidget *tabIcon = Node_FindWidgetByResourceId(
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->leftTab, void *),
-#else
-            g_optionsShortcutScreen->leftTab,
-#endif
+            ((void *)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab)),
             893);
         if (tabIcon) {
             Widget_SetWidgetFlag08(tabIcon, 0);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab = Node_FindWidgetByResourceId(node, 898);
-#else
-#line 577
-    g_optionsShortcutScreen->rightTab = Node_FindWidgetByResourceId(node, 898);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab->x += GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab->width;
-#else
-#line 578
-    g_optionsShortcutScreen->rightTab->x += g_optionsShortcutScreen->rightTab->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightStep = GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab->width / 4;
-#else
-#line 579
-    g_optionsShortcutScreen->rightStep = g_optionsShortcutScreen->rightTab->width / 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    rem = GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab->width - GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightStep * 4;
-#else
-#line 580
-    rem = g_optionsShortcutScreen->rightTab->width - g_optionsShortcutScreen->rightStep * 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab->x -= rem;
-#else
-#line 581
-    g_optionsShortcutScreen->rightTab->x -= rem;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->title = SmpFlicker_CreateFlickerWidget(879, 110);
-#else
-#line 582
-    g_optionsShortcutScreen->title = SmpFlicker_CreateFlickerWidget(879, 110);
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab = Node_FindWidgetByResourceId(node, 898);
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab->x += ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab->width;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep = ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab->width / 4;
+    rem = ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab->width - ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep * 4;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab->x -= rem;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->title = SmpFlicker_CreateFlickerWidget(879, 110);
     marker = Node_FindWidgetByResourceId(node, 878);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->marker = marker;
-#else
-#line 584
-    g_optionsShortcutScreen->marker = marker;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->marker = marker;
     Widget_SetWidgetFlag08(marker, 0);
     (Node_FindWidgetByResourceId(node, 896))->alpha = 110;
     header = Node_FindWidgetByResourceId(node, 897);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->header = header;
-#else
-#line 588
-    g_optionsShortcutScreen->header = header;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header = header;
     header->alpha = 140;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->footer = Node_FindWidgetByResourceId(node, 876);
-#else
-#line 590
-    g_optionsShortcutScreen->footer = Node_FindWidgetByResourceId(node, 876);
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer = Node_FindWidgetByResourceId(node, 876);
     rumble = Node_FindWidgetByResourceId(node, 894);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rumbleIcon = rumble;
-#else
-#line 592
-    g_optionsShortcutScreen->rumbleIcon = rumble;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rumbleIcon = rumble;
     Widget_SetWidgetFlag08(rumble, 1);
     (Node_FindWidgetByResourceId(node, 895))->alpha = 110;
     pak = Node_FindWidgetByResourceId(node, 880);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->pakIcon = pak;
-#else
-#line 596
-    g_optionsShortcutScreen->pakIcon = pak;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pakIcon = pak;
     Widget_SetWidgetFlag08(pak, 0);
     SmpButton_WrapButtonWidget(889);
     SmpButton_WrapButtonWidget(890);
     secondListHandle = SmpButton_CreateListWidget(887, 888);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList = secondListHandle;
-#else
-#line 601
-    g_optionsShortcutScreen->secondList = secondListHandle;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(secondListHandle, GUEST_GET(g_optionsSecondListPrimaryLabels[0], u8 *));
-#else
-#line 602
-    SmpButton_AppendListText(secondListHandle, g_optionsSecondListPrimaryLabels[0]);
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->secondList = secondListHandle;
+    SmpButton_AppendListText(secondListHandle, ((u8 *)(g_optionsSecondListPrimaryLabels[0])));
     if (Defs_GetMemorySize() != 0x400000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, GUEST_GET(g_optionsSecondListSecondaryLabels, u8 *));
-#else
-#line 604
-        SmpButton_AppendListText(g_optionsShortcutScreen->secondList, g_optionsSecondListSecondaryLabels);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, GUEST_GET(g_optionsSecondListTertiaryLabels, u8 *));
-#else
-#line 605
-        SmpButton_AppendListText(g_optionsShortcutScreen->secondList, g_optionsSecondListTertiaryLabels);
-#endif
+        SmpButton_AppendListText(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->secondList, ((u8 *)(g_optionsSecondListSecondaryLabels)));
+        SmpButton_AppendListText(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->secondList, ((u8 *)(g_optionsSecondListTertiaryLabels)));
     }
     settings = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, settings->slots[7].secondListMode);
-#else
-#line 608
-    SmpButton_SelectListEntry(g_optionsShortcutScreen->secondList, settings->slots[7].secondListMode);
-#endif
+    SmpButton_SelectListEntry(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->secondList, settings->slots[7].secondListMode);
     slider = SmpSlider_CreateSliderWidget(881, 882, 128);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->slider = slider;
-#else
-#line 610
-    g_optionsShortcutScreen->slider = slider;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->slider = slider;
 
     SmpSlider_SetSliderItem(slider, settings->lightingGamma);
     switch (settings->controllerMode) {
@@ -818,49 +372,19 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
     SmpButton_WrapButtonWidget(883);
     SmpButton_WrapButtonWidget(884);
     SmpButton_WrapButtonWidget(885);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->state = 0;
-#else
-#line 639
-    g_optionsShortcutScreen->state = 0;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->state = 0;
     Tsmos_DeactivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *), 103, 0, 0, 0);
-#else
-#line 641
-    Frontend_InitMenuImage(g_optionsShortcutScreen, 103, 0, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *));
-#else
-#line 642
-    Frontend_StartMenuImageTransition(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->cursor = 0;
-#else
-#line 643
-    g_optionsShortcutScreen->cursor = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->selection = -1;
-#else
-#line 644
-    g_optionsShortcutScreen->selection = -1;
-#endif
+    Frontend_InitMenuImage(((Shared_OptionsScreen *)(g_optionsShortcutScreen)), 103, 0, 0, 0);
+    Frontend_StartMenuImageTransition(((Shared_OptionsScreen *)(g_optionsShortcutScreen)));
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->cursor = 0;
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->selection = -1;
     Widget_SetWidgetFlag08(node, 0);
     g_gameSession.clockPaused = 1;
     g_selectionMessageReply.ready = 0;
     g_selectionMessageReply.value = -1;
     Menu_ConfigureOptionsCamera();
     prompt = Node_FindWidgetByResourceId(node, 877);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->prompt = prompt;
-#else
-#line 651
-    g_optionsShortcutScreen->prompt = prompt;
-#endif
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt = prompt;
     UI_Options_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
     return 0;

@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
@@ -18,23 +19,23 @@
 
 extern void Player_RefreshActivePlayerSceneState(CPlayerPool *);
 extern void Cache_DrainAndCompactResources(s32 unusedHeap);
-extern s32 Cache_RequestWordCountedResourcePinned(s32,void **,s32,void *);
-#if __SIZEOF_POINTER__ > 4
+extern void *Cache_RequestWordCountedResourcePinned(s32,void **,s32,void *);
 extern void **Cache_RequestPackSection(s32,void *,s32,s32,void *,void *,void *);
 extern int GetDirectoryEntry(int *,int,int);
 extern s32 LocatePackSection(void *,s32,s32,s32 *);
-#else
-#line 21
-extern void **Cache_RequestPackSection(s32,void *,s32,s32,void *,void *,void *);
-extern int GetDirectoryEntry(int *,int,int);
-extern s32 LocatePackSection(void *,s32,s32,s32 *);
-#endif
 #line 24
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, s32)
+
+#include "RENDER/CRESOURCE_UNPACKREQUEST.H"
+#include "COMMON/WORLD.H"
+#include <stddef.h>
+_Static_assert(offsetof(SceneLoadResourcesView, particleEffectHandle) == offsetof(Shared_World, slotPoolDefinition), "particle definitions");
+_Static_assert(offsetof(SceneLoadResourcesView, cinemaDirectoryHandle) == offsetof(Shared_World, trackBundle), "track directory");
+_Static_assert(offsetof(SceneLoadResourcesView, objectTypes) == offsetof(Shared_World, modelIds), "model directory");
+_Static_assert(offsetof(SceneLoadResourcesView, objectDirectoryHandle) == offsetof(Shared_World, indexedDirectory), "object directory");
+
 extern char g_sceneCollisionStorage;
 void Scene_LoadSceneResources(SceneLoadResourcesView *sceneToLoad, s32 cartridgeBankKey) {
+    Shared_World *world = (Shared_World *)sceneToLoad;
     s32 *cartridgeDirectory;
     s32 *bloodlustLevelDirectory;
     void **bloodlustWeaponResource;
@@ -46,130 +47,90 @@ void Scene_LoadSceneResources(SceneLoadResourcesView *sceneToLoad, s32 cartridge
     s32 binaryDirectoryKey;
     s32 graphicsetDirectoryKey;
     s32 sectionEighteenKey;
-    s32 linkGroupTypeData;
-    s32 sectionTwelveData;
+    uintptr_t linkGroupTypeData;
+    uintptr_t sectionTwelveData;
 
+    world->resources = (SceneLevelResources){0};
     Scene_ClearSceneObjectCounts(sceneToLoad);
     sceneToLoad->reservedWord = 0;
     Scene_ResetSelectionState((char *)sceneToLoad);
     sceneToLoad->reservedWord1 = 0;
     sceneToLoad->reservedWord2 = 0;
-    sceneToLoad->visibilityGroup = -1;
-    sceneToLoad->reservedWord13 = 0;
-    sceneToLoad->reservedWord12 = 0;
-    sceneToLoad->spawnOffsetX = 0;
-    sceneToLoad->spawnOffsetY = 0;
-    sceneToLoad->spawnOffsetZ = 0;
-    sceneToLoad->reservedWord14 = 0;
-    sceneToLoad->selectedActorCount = 0;
-    sceneToLoad->sceneLoadResetState = 0;
-    /* The global is the holder storage; its canonical scalar declaration is incomplete. */
-    ((void (*)(void *))Player_RefreshActivePlayerSceneState)(&g_playerViewRenderContext);
+    world->level = -1;
+    world->resources.dynamicLightPool.m_ActiveList.head = 0;
+    world->elapsed = 0;
+    world->offset.x = 0;
+    world->offset.y = 0;
+    world->offset.z = 0;
+    world->count = 0;
+    world->specialActorCount = 0;
+    world->resources.sceneLoadResetState = 0;
+    Player_RefreshActivePlayerSceneState(g_gameSession.menu);
     /* The original resource API passes the unused arena argument. */
     Cache_DrainAndCompactResources(0);
     Cache_RequestWordCountedResourcePinned(0, (void **)&cartridgeDirectory, cartridgeBankKey, &g_cartridgeIndex);
     levelDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 5);
     sceneToLoad->levelDirectoryKey = levelDirectoryKey;
-#if __SIZEOF_POINTER__ > 4
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, levelDirectoryKey, &g_sceneDirectoryResourceTag);
-        GUEST_SET(sceneToLoad->levelDirectoryHandle, tmp);
+        ((sceneToLoad->levelDirectoryHandle) = (tmp));
     }
     textureDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 3);
     sceneToLoad->textureDirectoryKey = textureDirectoryKey;
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, textureDirectoryKey, &g_textureSetsIndex);
-        GUEST_SET(sceneToLoad->textureDirectoryHandle, tmp);
+        ((sceneToLoad->textureDirectoryHandle) = (tmp));
     }
-    sceneToLoad->objectTypes = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 2, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_objectTypesText));
+    sceneToLoad->objectTypes = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 2, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_objectTypesText)));
     objectDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 0);
     sceneToLoad->objectDirectoryKey = objectDirectoryKey;
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, objectDirectoryKey, &g_objectsIndex);
-        GUEST_SET(sceneToLoad->objectDirectoryHandle, tmp);
+        ((sceneToLoad->objectDirectoryHandle) = (tmp));
     }
-    sceneToLoad->geometry = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 1, cartridgeBankKey, sceneToLoad, &g_sceneGeometrySectionTag, &g_sceneGeometryResourceTag));
-    GUEST_SET(sceneToLoad->particleEffectHandle, Cache_RequestPackSection(0, cartridgeDirectory, 4, cartridgeBankKey, sceneToLoad, &g_sceneParticleEffectSectionTag, &g_particleEffects));
-    sceneToLoad->sectionTenObjectTypes = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 10, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_objectTypesText));
+    sceneToLoad->geometry = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 1, cartridgeBankKey, sceneToLoad, &Scene_ScaleDefinitionFields, &g_sceneGeometryResourceTag)));
+    ((sceneToLoad->particleEffectHandle) = (Cache_RequestPackSection(0, cartridgeDirectory, 4, cartridgeBankKey, sceneToLoad, &Scene_RelocateParticleEffectData, &g_particleEffects)));
+    sceneToLoad->sectionTenObjectTypes = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 10, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_objectTypesText)));
     binaryDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 9);
     sceneToLoad->binaryDirectoryKey = binaryDirectoryKey;
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, binaryDirectoryKey, &g_binariesIndexText);
-        GUEST_SET(sceneToLoad->binaryDirectoryHandle, tmp);
+        ((sceneToLoad->binaryDirectoryHandle) = (tmp));
     }
-    sceneToLoad->particleSwooshes = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 11, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_particleSwooshes));
-    sectionTwelveData = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 12, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_sceneSectionTwelveResourceTag));
-    GUEST_SET(sceneToLoad->placedActorStorage, &g_worldSnapshotNoteData);
+    sceneToLoad->particleSwooshes = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 11, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_particleSwooshes)));
+    sectionTwelveData = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 12, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_sceneSectionTwelveResourceTag)));
+    ((sceneToLoad->placedActorStorage) = (&g_worldSnapshotNoteData));
     sceneToLoad->sectionTwelveData = sectionTwelveData;
     sceneToLoad->sectionSixAddress = LocatePackSection(cartridgeDirectory, cartridgeBankKey, 6, &sceneToLoad->sectionSixSize);
-    GUEST_SET(sceneToLoad->collisionStorage, &g_sceneCollisionStorage);
+    ((sceneToLoad->collisionStorage) = (&g_sceneCollisionStorage));
     sceneToLoad->sectionSevenAddress = LocatePackSection(cartridgeDirectory, cartridgeBankKey, 7, &sceneToLoad->sectionSevenSize);
-    warpDestinationsResource = Cache_RequestPackSection(0, cartridgeDirectory, 8, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_warpDests);
-    GUEST_SET(sceneToLoad->warpDestinationsHandle, warpDestinationsResource);
-    sceneToLoad->warpDestinations = GUEST_GET_WORD(*(N64cGuestPtr *)warpDestinationsResource);
-    sceneToLoad->curves = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 13, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_curves));
-    sceneToLoad->rumbleLabels = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 14, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_rumbleLabels));
-    sceneToLoad->sectionFifteenData = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 15, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_sceneSectionFifteenResourceTag));
-    sceneToLoad->graphicsetTypes = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 17, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_graphicsetType));
+    warpDestinationsResource = Cache_RequestPackSection(0, cartridgeDirectory, 8, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_warpDests);
+    ((sceneToLoad->warpDestinationsHandle) = (warpDestinationsResource));
+    sceneToLoad->warpDestinations = ((uintptr_t)(*(void **)warpDestinationsResource));
+    sceneToLoad->curves = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 13, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_curves)));
+    sceneToLoad->rumbleLabels = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 14, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_rumbleLabels)));
+    sceneToLoad->sectionFifteenData = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 15, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_sceneSectionFifteenResourceTag)));
+    sceneToLoad->graphicsetTypes = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 17, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_graphicsetType)));
     graphicsetDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 16);
     sceneToLoad->graphicsetDirectoryKey = graphicsetDirectoryKey;
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, graphicsetDirectoryKey, &g_graphicsetIndex);
-        GUEST_SET(sceneToLoad->graphicsetDirectoryHandle, tmp);
+        ((sceneToLoad->graphicsetDirectoryHandle) = (tmp));
     }
     sectionEighteenKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 18);
     sceneToLoad->sectionEighteenKey = sectionEighteenKey;
     {
         void *tmp;
         Cache_RequestWordCountedResourcePinned(0, &tmp, sectionEighteenKey, &g_cinemasIndexText);
-        GUEST_SET(sceneToLoad->cinemaDirectoryHandle, tmp);
+        ((sceneToLoad->cinemaDirectoryHandle) = (tmp));
     }
     Menu_RequestTrackBundle();
-    linkGroupTypeData = GUEST_GET_WORD(*(N64cGuestPtr *)Cache_RequestPackSection(0, cartridgeDirectory, 19, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_linkGroupTypes));
-#else
-#line 62
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->levelDirectoryHandle, levelDirectoryKey, &g_sceneDirectoryResourceTag);
-    textureDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 3);
-    sceneToLoad->textureDirectoryKey = textureDirectoryKey;
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->textureDirectoryHandle, textureDirectoryKey, &g_textureSetsIndex);
-    sceneToLoad->objectTypes = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 2, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_objectTypesText);
-    objectDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 0);
-    sceneToLoad->objectDirectoryKey = objectDirectoryKey;
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->objectDirectoryHandle, objectDirectoryKey, &g_objectsIndex);
-    sceneToLoad->geometry = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 1, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_sceneGeometrySectionTag, &g_sceneGeometryResourceTag);
-    sceneToLoad->particleEffectHandle = Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 4, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_sceneParticleEffectSectionTag, &g_particleEffects);
-    sceneToLoad->sectionTenObjectTypes = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 10, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_objectTypesText);
-    binaryDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 9);
-    sceneToLoad->binaryDirectoryKey = binaryDirectoryKey;
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->binaryDirectoryHandle, binaryDirectoryKey, &g_binariesIndexText);
-    sceneToLoad->particleSwooshes = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 11, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_particleSwooshes);
-    sectionTwelveData = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 12, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_sceneSectionTwelveResourceTag);
-    sceneToLoad->placedActorStorage = &g_worldSnapshotNoteData;
-    sceneToLoad->sectionTwelveData = sectionTwelveData;
-    sceneToLoad->sectionSixAddress = LocatePackSection(GUEST_PTR(cartridgeDirectory, void *), cartridgeBankKey, 6, &sceneToLoad->sectionSixSize);
-    sceneToLoad->collisionStorage = &g_sceneCollisionStorage;
-    sceneToLoad->sectionSevenAddress = LocatePackSection(GUEST_PTR(cartridgeDirectory, void *), cartridgeBankKey, 7, &sceneToLoad->sectionSevenSize);
-    warpDestinationsResource = Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 8, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_warpDests);
-    sceneToLoad->warpDestinationsHandle = warpDestinationsResource;
-    sceneToLoad->warpDestinations = (s32) *warpDestinationsResource;
-    sceneToLoad->curves = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 13, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_curves);
-    sceneToLoad->rumbleLabels = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 14, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_rumbleLabels);
-    sceneToLoad->sectionFifteenData = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 15, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_sceneSectionFifteenResourceTag);
-    sceneToLoad->graphicsetTypes = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 17, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_graphicsetType);
-    graphicsetDirectoryKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 16);
-    sceneToLoad->graphicsetDirectoryKey = graphicsetDirectoryKey;
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->graphicsetDirectoryHandle, graphicsetDirectoryKey, &g_graphicsetIndex);
-    sectionEighteenKey = GetDirectoryEntry(cartridgeDirectory, cartridgeBankKey, 18);
-    sceneToLoad->sectionEighteenKey = sectionEighteenKey;
-    Cache_RequestWordCountedResourcePinned(0, &sceneToLoad->cinemaDirectoryHandle, sectionEighteenKey, &g_cinemasIndexText);
-    Menu_RequestTrackBundle();
-    linkGroupTypeData = (s32) *Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 19, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_linkGroupTypes);
-#endif
+    linkGroupTypeData = ((uintptr_t)(*(void **)Cache_RequestPackSection(0, cartridgeDirectory, 19, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_linkGroupTypes)));
 #line 98
     sceneToLoad->bloodlustDirectoryKey = 0;
     sceneToLoad->bloodlustDirectorySize = 0;
@@ -188,35 +149,19 @@ void Scene_LoadSceneResources(SceneLoadResourcesView *sceneToLoad, s32 cartridge
         }
     }
     if (*cartridgeDirectory >= 24) {
-#if __SIZEOF_POINTER__ > 4
-        bloodlustWeaponResource = Cache_RequestPackSection(0, cartridgeDirectory, 23, cartridgeBankKey, sceneToLoad, &g_cResource_UnpackRequestEntry, &g_bloodlustWeaponData);
-#else
-#line 115
-        bloodlustWeaponResource = Cache_RequestPackSection(0, GUEST_PTR(cartridgeDirectory, void *), 23, cartridgeBankKey, GUEST_PTR(sceneToLoad, void *), &g_cResource_UnpackRequestEntry, &g_bloodlustWeaponData);
-#endif
+        bloodlustWeaponResource = Cache_RequestPackSection(0, cartridgeDirectory, 23, cartridgeBankKey, sceneToLoad, &CResource_UnpackRequest, &g_bloodlustWeaponData);
 #line 116
-#if __SIZEOF_POINTER__ > 4
-        Portal_LoadCollisionTable(GUEST_GET(*(N64cGuestPtr *)bloodlustWeaponResource, void *));
-#else
-#line 116
-        Portal_LoadCollisionTable(*bloodlustWeaponResource);
-#endif
+        Portal_LoadCollisionTable(((void *)(*(void **)bloodlustWeaponResource)));
 #line 117
         Cache_ReleaseResource(0, bloodlustWeaponResource);
     }
     Scene_InitPreview((Shared_World *)sceneToLoad, cartridgeBankKey);
     g_screenImageResourcesEnabled = 1;
-    Scene_CopySimpleModelHeader(sceneToLoad, &sceneToLoad->simpleModelHeaders[0], 3500);
-    Scene_CopySimpleModelHeader(sceneToLoad, &sceneToLoad->simpleModelHeaders[1], 3501);
-    Scene_CopySimpleModelHeader(sceneToLoad, &sceneToLoad->simpleModelHeaders[2], 3502);
-    Scene_CopySimpleModelHeader(sceneToLoad, &sceneToLoad->simpleModelHeaders[3], 3503);
-    Scene_CopySimpleModelHeader(sceneToLoad, &sceneToLoad->simpleModelHeaders[4], 3504);
-    sceneToLoad->reservedWord6 = 0;
-    sceneToLoad->reservedWord7 = 0;
-    sceneToLoad->reservedWord9 = 0;
-    sceneToLoad->reservedWord8 = 0;
+    Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[0], 3500);
+    Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[1], 3501);
+    Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[2], 3502);
+    Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[3], 3503);
+    Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[4], 3504);
     sceneToLoad->reservedWord5 = 0;
-    sceneToLoad->reservedWord10 = 0;
-    sceneToLoad->reservedWord11 = 0;
     Scene_LoadLevelResources(sceneToLoad, 0, 0);
 }

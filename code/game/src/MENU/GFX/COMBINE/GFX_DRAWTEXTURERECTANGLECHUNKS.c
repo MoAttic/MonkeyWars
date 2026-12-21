@@ -1,4 +1,6 @@
 #include "COMMON/TEXTURE.H"
+#include "FRONTEND/LAYOUT.H"
+extern int Frontend_GetImagePixelByteCount(void *);
 #include "abi.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -12,14 +14,14 @@
 
 extern s32 Frontend_GetImagePixelType(u8 *);
 
-void Combine_BindImageTexture(Texture *tex) {
-    GUEST_SET(g_combineBoundImage, tex);
+void Combine_BindImageTexture(OwnedImage *tex) {
+    ((g_combineBoundImage) = (tex));
     g_combineBoundImageWidth = tex ? tex->width : 0;
     g_combineBoundImageHeight = tex ? tex->height : 0;
-    g_combineBoundImageMaskComponent = tex && Frontend_HasImageFormatMaskComponent(&tex->format);
-    g_combineImageRequiresChunks = tex && tex->size > (tex->flags > 0 ? 2048 : 4096);
+    g_combineBoundImageMaskComponent = tex && Frontend_HasImageFormatMaskComponent(&tex->stream);
+    g_combineImageRequiresChunks = tex && Frontend_GetImagePixelByteCount(tex) > (tex->paletteCount > 0 ? 2048 : 4096);
     if (tex)
-        g_combineBoundImagePixelType = Frontend_GetImagePixelType(&tex->format);
+        g_combineBoundImagePixelType = Frontend_GetImagePixelType(&tex->stream);
 }
 
 #include "renderer/r_queue.h"
@@ -59,19 +61,19 @@ void Combine_SetNativeImageRole(unsigned role) {
 }
 
 void Combine_RegisterMedallionBarTexture(void *texPtr) {
-    Texture *tex = (Texture *)texPtr;
+    OwnedImage *tex = (OwnedImage *)texPtr;
     NativeUiImage image;
-    if (!tex || tex->data == 0) return;
-    image.pixels = GUEST_PTR(tex->data, const u8 *);
-    image.palette = GUEST_GET(tex->palette, const u8 *);
-    image.pixelType = Frontend_GetImagePixelType(&tex->format);
+    if (!tex || tex->pixels == 0) return;
+    image.pixels = ((const u8 *)(uintptr_t)(tex->pixels));
+    image.palette = ((const u8 *)(tex->palette));
+    image.pixelType = Frontend_GetImagePixelType(&tex->stream);
     image.width = tex->width;
     image.height = tex->height;
     image.stride = tex->stride;
-    image.rows = tex->rows;
-    image.maskComponent = Frontend_HasImageFormatMaskComponent(&tex->format) != 0;
+    image.rows = tex->rowCount;
+    image.maskComponent = Frontend_HasImageFormatMaskComponent(&tex->stream) != 0;
     image.primAlpha = 1;
-    image.swizzled = ((tex->flags > 0 && tex->size > 2048) || (tex->flags == 0 && tex->size > 4096)) &&
+    image.swizzled = ((tex->paletteCount > 0 && Frontend_GetImagePixelByteCount(tex) > 2048) || (tex->paletteCount == 0 && Frontend_GetImagePixelByteCount(tex) > 4096)) &&
                      g_imageSwizzleEnabled != 0;
     image.color = 0xFFFFFFFFu;
     image.surfaceW = image.surfaceH = 0.0f;
@@ -88,11 +90,11 @@ void Combine_RegisterMedallionBarTexture(void *texPtr) {
 /* The image whose texels fill the clear texels of the next bound image drawn natively, and where its top left lies in
  * that image (texels). The menu rock has a window cut out for its inset: the two are drawn as one picture, so the inset
  * has no rectangle of its own to place, clip or seam. NULL clears it. */
-static Texture *g_nativeUnderlay;
+static OwnedImage *g_nativeUnderlay;
 static int g_nativeUnderlayX, g_nativeUnderlayY;
 
 void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
-    g_nativeUnderlay = (Texture *)under;
+    g_nativeUnderlay = (OwnedImage *)under;
     g_nativeUnderlayX = texelX;
     g_nativeUnderlayY = texelY;
 }
@@ -101,24 +103,24 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     NativeUiImage image;
     NativeUiImage under;
     R_TexRect rect;
-    Texture *tex;
+    OwnedImage *tex;
 
-    if (GUEST_GET_WORD(g_combineBoundImage) == 0) {
+    if (((uintptr_t)(g_combineBoundImage)) == 0) {
         return 0;
     }
-    tex = GUEST_GET(g_combineBoundImage, Texture *);
-    if (tex->data == 0) {
+    tex = ((OwnedImage *)(g_combineBoundImage));
+    if (tex->pixels == 0) {
         return 0;
     }
-    image.pixels = GUEST_PTR(tex->data, const u8 *);
-    image.palette = GUEST_GET(tex->palette, const u8 *);
+    image.pixels = ((const u8 *)(uintptr_t)(tex->pixels));
+    image.palette = ((const u8 *)(tex->palette));
     image.pixelType = g_combineBoundImagePixelType;
     image.width = tex->width;
     image.height = tex->height;
     image.stride = tex->stride;
-    image.rows = tex->rows;
+    image.rows = tex->rowCount;
     image.maskComponent = g_combineBoundImageMaskComponent != 0;
-    image.primAlpha = g_primitiveRenderFlagSelect3000 != 0;
+    image.primAlpha = g_combineRenderSwitches.pad0 != 0;
     /* The row fix (Image_SwizzleImage) is applied to the images that need the chunked load, while it is enabled. */
     image.swizzled = g_combineImageRequiresChunks != 0 && g_imageSwizzleEnabled != 0;
     image.color = color;
@@ -140,14 +142,14 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     image.role = g_nativeImageRole;
     image.underX = g_nativeUnderlayX;
     image.underY = g_nativeUnderlayY;
-    if (g_nativeUnderlay != 0 && g_nativeUnderlay->data != 0) {
-        under.pixels = GUEST_PTR(g_nativeUnderlay->data, const u8 *);
-        under.palette = GUEST_GET(g_nativeUnderlay->palette, const u8 *);
+    if (g_nativeUnderlay != 0 && g_nativeUnderlay->pixels != 0) {
+        under.pixels = ((const u8 *)(uintptr_t)(g_nativeUnderlay->pixels));
+        under.palette = ((const u8 *)(g_nativeUnderlay->palette));
         under.pixelType = image.pixelType;
         under.width = g_nativeUnderlay->width;
         under.height = g_nativeUnderlay->height;
         under.stride = g_nativeUnderlay->stride;
-        under.rows = g_nativeUnderlay->rows;
+        under.rows = g_nativeUnderlay->rowCount;
         under.maskComponent = 0;
         under.primAlpha = 1;
         under.swizzled = image.swizzled;
@@ -165,7 +167,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     if (!UI_ImageRect(&image, &rect)) {
         return 0;
     }
-    R_QueueTexrect(GUEST_GET(g_displayListCursor, const void *), rect);
+    R_QueueTexrect(((const void *)(g_displayListCursor)), rect);
     return 1;
 }
 

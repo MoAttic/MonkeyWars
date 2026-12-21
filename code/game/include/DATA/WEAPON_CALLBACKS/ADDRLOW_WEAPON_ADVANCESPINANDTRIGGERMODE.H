@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_CALLBACKS_ADDRLOW_WEAPON_ADVANCESPINANDTRIGGERMODE_H
 #define DATA_WEAPON_CALLBACKS_ADDRLOW_WEAPON_ADVANCESPINANDTRIGGERMODE_H
-extern char addrLow_Weapon_AdvanceSpinAndTriggerMode[];
+extern char Weapon_AdvanceSpinAndTriggerMode[];
 #endif

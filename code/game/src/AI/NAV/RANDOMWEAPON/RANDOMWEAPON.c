@@ -17,27 +17,12 @@ void Nav_RequestRandomArmedWeapon(void *brain) {
     }
     if ((Graphu64_NextRandom() % 100) < 21) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            chosenWeapon = Weapon_PickRandomArmedWeapon(GUEST_GET(controller->player, void *));
-#else
-#line 15
-            chosenWeapon = Weapon_PickRandomArmedWeapon(controller->player);
-#endif
+            chosenWeapon = Weapon_PickRandomArmedWeapon(((void *)(controller->player)));
 #line 16
         } while (chosenWeapon >= 16);
-#if __SIZEOF_POINTER__ > 4
-        (GUEST_GET(controller->player, Shared_ActorView *))->nextWeapon = chosenWeapon;
-#else
-#line 17
-        ((Shared_ActorView *)controller->player)->nextWeapon = chosenWeapon;
-#endif
+        (((Shared_ActorView *)(controller->player)))->nextWeapon = chosenWeapon;
 #line 18
-#if __SIZEOF_POINTER__ > 4
-        if (chosenWeapon != (GUEST_GET(controller->player, Shared_ActorView *))->selectedAction) {
-#else
-#line 18
-        if (chosenWeapon != ((Shared_ActorView *)controller->player)->selectedAction) {
-#endif
+        if (chosenWeapon != (((Shared_ActorView *)(controller->player)))->selectedAction) {
 #line 19
             controller->actionDelay = 0;
         }

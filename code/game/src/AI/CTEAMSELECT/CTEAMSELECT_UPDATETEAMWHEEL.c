@@ -32,8 +32,8 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, GUEST_FIELD(void *))
+extern void * g_matchEndingTeamWheelClose;
+#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 extern void TeamSelect_CloseTeamWheel(TeamMenu *);
 extern void Cteamselect_InitTeamChoices(TeamMenu *);
 extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);
@@ -52,20 +52,10 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
         TeamSelect_CloseTeamWheel(menu);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    held = GUEST_GET(player->views5E8.view698_35.controller, struct Controller *)->rawButtons & 0x8000;
-#else
-#line 52
-    held = player->views5E8.view698_35.controller->rawButtons & 0x8000;
-#endif
+    held = ((struct Controller *)(player->views5E8.view698_35.controller))->rawButtons & 0x8000;
 #line 53
     if (menu->state == 0 || menu->state == 3) {
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameSettings.counters.teams == 0 || GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->team != 0xFF) {
-#else
-#line 54
-        if (g_gameSettings.counters.teams == 0 || player->views5D8.view5D8_1.record->team != 0xFF) {
-#endif
+        if (g_gameSettings.counters.teams == 0 || ((struct Record *)(player->views5D8.view5D8_1.record))->team != 0xFF) {
 #line 55
             goto run;
         }
@@ -90,12 +80,7 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
             if (slot != menu->cursor) {
                 menu->cursor = slot;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->team = team;
-#else
-#line 78
-            player->views5D8.view5D8_1.record->team = team;
-#endif
+            ((struct Record *)(player->views5D8.view5D8_1.record))->team = team;
 #line 79
         }
         menu->hover = slot;
@@ -116,12 +101,7 @@ run:
         menu->state = 3;
         player->views5E8.view11B4_136.locked = 0;
         player->views5E8.view11B8_138.frozen = 0;
-#if __SIZEOF_POINTER__ > 4
-        switch (GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->team) {
-#else
-#line 98
-        switch (player->views5D8.view5D8_1.record->team) {
-#endif
+        switch (((struct Record *)(player->views5D8.view5D8_1.record))->team) {
 #line 99
         case 0:
 #ifdef VERSION_EU
@@ -129,12 +109,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team0SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-            Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->views5DC.view5DC_1.view, struct ScreenMessagePool *), GUEST_PTR(g_team0SelectedNotice, u8 *));
-#else
-#line 105
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, GUEST_PTR(g_team0SelectedNotice, void *));
-#endif
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team0SelectedNotice)));
 #line 106
 #endif
             SoundElement_PlayFlatSound(742);
@@ -145,12 +120,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team1SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-            Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->views5DC.view5DC_1.view, struct ScreenMessagePool *), GUEST_PTR(g_team1SelectedNotice, u8 *));
-#else
-#line 115
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, GUEST_PTR(g_team1SelectedNotice, void *));
-#endif
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team1SelectedNotice)));
 #line 116
 #endif
             SoundElement_PlayFlatSound(740);
@@ -161,12 +131,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team2SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-            Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->views5DC.view5DC_1.view, struct ScreenMessagePool *), GUEST_PTR(g_team2SelectedNotice, u8 *));
-#else
-#line 125
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, GUEST_PTR(g_team2SelectedNotice, void *));
-#endif
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team2SelectedNotice)));
 #line 126
 #endif
             SoundElement_PlayFlatSound(744);
@@ -177,12 +142,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team3SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-            Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->views5DC.view5DC_1.view, struct ScreenMessagePool *), GUEST_PTR(g_team3SelectedNotice, u8 *));
-#else
-#line 135
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, GUEST_PTR(g_team3SelectedNotice, void *));
-#endif
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team3SelectedNotice)));
 #line 136
 #endif
             SoundElement_PlayFlatSound(748);

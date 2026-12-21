@@ -2,11 +2,11 @@
 #define VOICE_VOICE_H
 #include "COMMON/OBJRECAT4V6.H"
 #include "AUDIO/VOICE_AND_SPATIAL_SOURCE_VIEWS.H"
-extern void Audio_InitializeVoiceRecord(void *, int owner, int);
+extern void Audio_InitializeVoiceRecord(void *, void *owner, int);
 extern s32 Audio_GetVoiceSoundState(AudioVoiceSoundSlotView *voicePool, s16 slotIndex);
 extern void Audio_PlayVoiceSound(AudioVoiceSoundSlotView *base, s16 index);
 extern s32 Audio_ReleaseMatchingExclusiveVoice(RecordD90 *record, s16 value, s16 id);
-extern void Audio_ClearVoiceFlags(s32 a);
+extern void Audio_ClearVoiceFlags(void *context);
 extern void Audio_SetVoiceTrackId(void *, int newTrackId);
 extern void Audio_UpdateVoicePool(void * *);
 extern f32 Audio_InterpolatePitchTable(f32);

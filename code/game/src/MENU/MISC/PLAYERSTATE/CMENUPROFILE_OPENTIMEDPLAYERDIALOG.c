@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "MENU/PLAYERSETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -42,25 +43,20 @@ extern void Control_EnableControllerPak(s32 kind);
    reports success. */
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, GUEST_FIELD(void *))
+extern void * g_matchEndingTeamWheelClose;
+#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 
 extern s32 g_pakProfileActionDialogResource;
 
 void Timer_ClearTimerFlag(void);
 
-void *Menu_OpenDialog(void *owner, void *list, s32 b, s32 c, s32 d);
+void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t d);
 
 /** Runs a target's animation/state transition through Menu_AdjustValue and stores the new state. */
 s32 CMenuProfile_ToggleProfileMode(void *menuItem, ProfileModeMenuContext *menuContext) {
     ProfileOptions *profileOptions;
 
-#if __SIZEOF_POINTER__ > 4
-    profileOptions = GUEST_GET(GUEST_GET(menuContext->selectionPlayer, struct Obj1C *)->characterKindView, ProfileOptions *);
-#else
-#line 55
-    profileOptions = menuContext->selectionPlayer->characterKindView;
-#endif
+    profileOptions = ((ProfileOptions *)(((struct Obj1C *)(menuContext->selectionPlayer))->characterKindView));
 #line 56
     profileOptions->profileMode = Menu_AdjustValue(menuContext, profileOptions->profileMode, 1, 0, 1, 1);
     return 0;
@@ -73,12 +69,7 @@ s32 CMenuProfile_OpenPrimaryProfileMenu(void *unused0, void *menuOwner, void *me
 }
 
 s32 CMenuProfile_BindSelectedDebugField(Shared_DebugWidget *widget, Shared_MenuHandle *handle) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(widget->field, GUEST_GET(g_profileSelectionResources[GUEST_GET(handle->selection, Shared_MenuSelection *)->index], Shared_DebugField *));
-#else
-#line 67
-    widget->field = g_profileSelectionResources[handle->selection->index];
-#endif
+    ((widget->field) = (((Shared_DebugField *)(g_profileSelectionResources[((Shared_MenuSelection *)(handle->selection))->index]))));
 #line 68
     return 0;
 }
@@ -90,29 +81,14 @@ s32 CMenuProfile_OpenSecondaryProfileMenu(void *unused0, void *menuOwner, void *
 }
 
 s32 CMenuProfile_UpdateProfileModeLabel(MenuLabelPointerView *modeLabel, MenuCMenuProfileUpdateProfileModeLabel *menu) {
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(GUEST_GET(menu->owner, struct OwnerCMenuProfileUpdateProfileModeLabel *)->record, struct RecordCMenuProfileUpdateProfileModeLabel *)->mode) {
-#else
-#line 78
-    switch (menu->owner->record->mode) {
-#endif
+    switch (((struct RecordCMenuProfileUpdateProfileModeLabel *)(((struct OwnerCMenuProfileUpdateProfileModeLabel *)(menu->owner))->record))->mode) {
 #line 79
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(modeLabel->label, &g_profileModeZeroLabel);
-#else
-#line 80
-        modeLabel->label = &g_profileModeZeroLabel;
-#endif
+        ((modeLabel->label) = (&g_profileModeZeroLabel));
 #line 81
         break;
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(modeLabel->label, &g_profileModeOneLabel);
-#else
-#line 83
-        modeLabel->label = &g_profileModeOneLabel;
-#endif
+        ((modeLabel->label) = (&g_profileModeOneLabel));
 #line 84
         break;
     }
@@ -121,22 +97,12 @@ s32 CMenuProfile_UpdateProfileModeLabel(MenuLabelPointerView *modeLabel, MenuCMe
 
 /** Forwards the pointed-to inner byte field on to Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog. */
 void CMenuProfile_EnableOwnerControllerPak(ControllerPortOwnerView *menuOwner) {
-#if __SIZEOF_POINTER__ > 4
-    Control_EnableControllerPak(GUEST_GET(menuOwner->controller, struct ControllerPortView *)->controllerPort);
-#else
-#line 91
-    Control_EnableControllerPak(menuOwner->controller->controllerPort);
-#endif
+    Control_EnableControllerPak(((struct ControllerPortView *)(menuOwner->controller))->controllerPort);
 #line 92
 }
 
 void CMenuProfile_EnableControllerPakAndClearState(struct Shared_PakMenu *pakMenu) {
-#if __SIZEOF_POINTER__ > 4
-    Control_EnableControllerPak(GUEST_GET(pakMenu->owner, PakMenuSlot *)->controllerPort);
-#else
-#line 95
-    Control_EnableControllerPak(pakMenu->owner->controllerPort);
-#endif
+    Control_EnableControllerPak(((PakMenuSlot *)(pakMenu->owner))->controllerPort);
 #line 96
     g_pakPlayerMessagePending = 0;
 }

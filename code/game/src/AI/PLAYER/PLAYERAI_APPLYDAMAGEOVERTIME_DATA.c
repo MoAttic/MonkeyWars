@@ -23,12 +23,7 @@ extern struct Shared_Game g_gameSettings;
 
 int Playerai_SelectedWeaponUsesAmmo(Shared_ActorView *actor) {
     short index = actor->selectedAction;
-#if __SIZEOF_POINTER__ > 4
-    return ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[index], void *))->capacity > 0;
-#else
-#line 24
-    return ((WeaponInfo *)g_weaponInfoByType[index])->capacity > 0;
-#endif
+    return ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->capacity > 0;
 }
 
 /** Perform the no-op callback at VRAM 0x8022BEEC. */
@@ -52,12 +47,7 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind
     if ((u16)(((SharedPlayer *)(player))->views5E8.view650_15.actionState) < 2) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5E8.view80C_107.mount)!= 0) {
-#else
-#line 48
-    if (((SharedPlayer *)(player))->views5E8.view80C_107.mount != 0) {
-#endif
+    if (((uintptr_t)(((Shared_ActorView *)player)->mount))!= 0) {
 #line 49
         period /= 5;
     }

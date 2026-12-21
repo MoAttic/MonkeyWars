@@ -24,12 +24,7 @@ void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(voi
 recurse:
     size = (hi - lo) / width + 1;
     if (size <= 8) {
-#if __SIZEOF_POINTER__ > 4
         PpDecom_SelectionSortRange(lo, hi, width, compare, swap);
-#else
-#line 27
-        PpDecom_SelectionSortRange((u32)lo, (u32)hi, width, (s32 (*)(u32, u32))compare, (void (*)(u32, u32))swap);
-#endif
 #line 28
     } else {
         swap(lo + (size / 2) * width, lo);
@@ -79,7 +74,6 @@ recurse:
 }
 
 /* Sorts fixed-stride records by selecting a maximum and swapping it to the end. */
-#if __SIZEOF_POINTER__ > 4
 void PpDecom_SelectionSortRange(char *firstRecord, char *lastRecord, s32 width, s32 (*compareRecords)(void *, void *), void (*swapRecords)(void *, void *)) {
     char *candidateRecord;
     char *scanRecord;
@@ -106,32 +100,3 @@ void PpDecom_SelectionSortRange(char *firstRecord, char *lastRecord, s32 width, 
         } while (firstRecord < unsortedLastRecord);
     }
 }
-#else
-#line 82
-void PpDecom_SelectionSortRange(u32 firstRecord, u32 lastRecord, s32 width, s32 (*compareRecords)(u32, u32), void (*swapRecords)(u32, u32)) {
-    u32 candidateRecord;
-    u32 scanRecord;
-    u32 greatestRecord;
-    u32 unsortedLastRecord;
-    unsortedLastRecord = lastRecord;
-    if (firstRecord < unsortedLastRecord) {
-        scanRecord = firstRecord + width;
-        do {
-            do { greatestRecord = firstRecord; } while (0);
-            if (unsortedLastRecord >= scanRecord) {
-                candidateRecord = scanRecord;
-                do {
-                    if (compareRecords(candidateRecord, greatestRecord) > 0) {
-                        greatestRecord = scanRecord;
-                    }
-                    scanRecord += width;
-                    candidateRecord = scanRecord;
-                } while (unsortedLastRecord >= scanRecord);
-            }
-            swapRecords(greatestRecord, unsortedLastRecord);
-            unsortedLastRecord -= width;
-            scanRecord = firstRecord + width;
-        } while (firstRecord < unsortedLastRecord);
-    }
-}
-#endif

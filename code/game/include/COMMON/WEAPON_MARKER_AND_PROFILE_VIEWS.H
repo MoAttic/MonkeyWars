@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_WEAPON_MARKER_AND_PROFILE_VIEWS_H
 #define COMMON_WEAPON_MARKER_AND_PROFILE_VIEWS_H
@@ -10,19 +10,9 @@
 struct WeaponMarkerControllerView;
 struct WeaponMarkerControllerView {
     char pad0[0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback_owner;
-#else
-#line 11
-    void * callback_owner;
-#endif
+    void *callback_owner;
 #line 12
-#if __SIZEOF_POINTER__ > 4
-    char pad30[0x130 - 0x30 - sizeof(N64cGuestPtr)];
-#else
-#line 12
-    char pad30[0x130 - 0x30 - sizeof(void*)];
-#endif
+    char pad30[0x130 - 0x30 - sizeof(void *)];
 #line 13
     f32 timeRemainingB;
     char pad130[0x148 - 0x130 - sizeof(f32)];
@@ -38,12 +28,7 @@ typedef struct WeaponHandOffsetView WeaponHandOffsetView;
 union PlayerProfileOwnerReference;
 union PlayerProfileOwnerReference {
     s32 v0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr v1;
-#else
-#line 41
-    char * v1;
-#endif
+    void *v1;
 #line 42
 };
 
@@ -71,12 +56,7 @@ struct WeaponMarkerActorContext {
     char pad0[0x1];
     u8 stateFlag;
     char pad1[0x1D8 - 0x1 - sizeof(u8)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 54
-    void * owner;
-#endif
+    void *owner;
 #line 55
 };
 
@@ -88,12 +68,7 @@ extern float g_weaponMarkerDeltaScale;
 struct WeaponMarkerCallbackView;
 struct WeaponMarkerCallbackView {
     unsigned char padding_0[92];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 65
-    void (*callback)(void *, void *);
-#endif
+    void *callback;
 #line 66
 };
 
@@ -194,12 +169,7 @@ struct PlayerProfileAttachmentView {
     char pad0[0x50];
     CVector3 scale;
     char pad50[0x1D8 - 0x50 - sizeof(CVector3)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 165
-    char * owner;
-#endif
+    void *owner;
 #line 166
 };
 
@@ -210,18 +180,13 @@ extern float g_ammoCostFirstMessageDuration;
 
 
 typedef struct MarkerNode { u8 pad0[0x1214]; s32 active; u8 pad1218[0x264]; s32 extra; u32 matrices[4][16], extraMatrices[4][16]; } MarkerNode;
-#if __SIZEOF_POINTER__ > 4
-typedef struct MarkerActor { u8 pad0[0x1D8]; N64cGuestPtr node; } MarkerActor;
-#else
-#line 175
-typedef struct MarkerActor { u8 pad0[0x1D8]; MarkerNode *node; } MarkerActor;
-#endif
+typedef struct MarkerActor { u8 pad0[0x1D8]; void *node; } MarkerActor;
 #line 176
 extern s32 g_lightingBufferIndex;
 extern struct UnitVtx g_weaponRedMarkerVertices[];
 extern s32 Geometry_SetModePreset(s32);
 extern void Geometry_SetCombineMode(u32);
-extern void Fx_DrawRedParticleQuad(u32);
+extern void Fx_DrawRedParticleQuad(const void *);
 
 extern s32 Weapon_IsSecondarySwitchGroup(s32);
 
@@ -229,11 +194,7 @@ extern s32 Weaponai_CanStartFiring(void *, void *);
 
 
 extern void Playerai_EndHeldAlternateFire(void *actor);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_WEAPON_MARKER_AND_PROFILE_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_WEAPON_MARKER_AND_PROFILE_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

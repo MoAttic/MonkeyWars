@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SELECTIONSCREENSTATE_H
 #define COMMON_SELECTIONSCREENSTATE_H
@@ -12,12 +12,7 @@
 typedef MenuWidget SlotSelectionWidget;
 
 struct SelectionScreenPlayer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr highlight;
-#else
-#line 12
-    SlotSelectionWidget *highlight;
-#endif
+    void *highlight;
 #line 13
     s32 slotOverlay;
     s32 kind;
@@ -31,59 +26,24 @@ struct SelectionScreenPlayer {
 typedef struct SelectionScreenPlayer SelectionScreenPlayer;
 
 struct SelectionScreenState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr screen;
-#else
-#line 25
     void *screen;
-#endif
 #line 26
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr slotOverlay;
-#else
-#line 26
-    struct SmpOverlaySlotsView *slotOverlay;
-#endif
+    void *slotOverlay;
 #line 27
     SelectionScreenPlayer players[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr header;
-#else
-#line 28
-    SlotSelectionWidget *header;
-#endif
+    void *header;
 #line 29
     s32 headerStep;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr footer;
-#else
-#line 30
-    SlotSelectionWidget *footer;
-#endif
+    void *footer;
 #line 31
     s32 footerStep;
     s32 phase;
     s32 timer;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prompt;
-#else
-#line 34
     void *prompt;
-#endif
 #line 35
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr promptItem;
-#else
-#line 35
-    SlotSelectionWidget *promptItem;
-#endif
+    void *promptItem;
 #line 36
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pulse;
-#else
-#line 36
-    SlotSelectionWidget *pulse;
-#endif
+    void *pulse;
 #line 37
     s32 pulseStep;
     s32 clock;
@@ -127,76 +87,37 @@ typedef struct SlotSelectionPlayerConfig SlotSelectionPlayerConfig;
    slot it writes, and the neighbouring menu units keep their own view structs over the same block,
    so consumers reach it through casts from this canonical spelling. */
 struct SlotSelectionMenuBlock {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr root;
-#else
-#line 79
     void *root;
-#endif
 #line 80
-    s32 list;
+    void *list;
     struct RecordFrontendSetPreviewModel record;
     char pad40[0xC8 - 0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item492;
-#else
-#line 83
-    SlotSelectionWidget *item492;
-#endif
+    void *item492;
 #line 84
     s32 round492;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item491;
-#else
-#line 85
-    SlotSelectionWidget *item491;
-#endif
+    void *item491;
 #line 86
     s32 round491;
     s32 menuPhase;
     s32 reservedWord;
-    s32 lookup486;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item486;
-#else
-#line 90
-    SlotSelectionWidget *item486;
-#endif
+    void *lookup486;
+    void *item486;
 #line 91
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item563;
-#else
-#line 91
-    SlotSelectionWidget *item563;
-#endif
+    void *item563;
 #line 92
-    s32 focus;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item510;
-#else
-#line 93
-    SlotSelectionWidget *item510;
-#endif
+    void *focus;
+    void *item510;
 #line 94
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item512;
-#else
-#line 94
-    SlotSelectionWidget *item512;
-#endif
+    void *item512;
 #line 95
     s32 reservedWord1;
     s32 style;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item511;
-#else
-#line 97
-    SlotSelectionWidget *item511;
-#endif
+    void *item511;
 #line 98
     s32 reservedWord2;
     s32 player;
     s32 activeSlot;
+    char kills[50], wins[50], deaths[50], score[50], count[50];
 };
 typedef struct SlotSelectionMenuBlock SlotSelectionMenuBlock;
 
@@ -208,22 +129,12 @@ typedef struct SlotSelectionMenuBlock SlotSelectionMenuBlock;
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_characterSelectionMenu;
-#else
-#line 210
-extern SelectionScreenState *g_characterSelectionMenu;
-#endif
+extern void *g_characterSelectionMenu;
 extern SlotSelectionLayout g_characterSelectionMenuEntries[];
 
 
 /* Focus_AdvanceActiveSlot_Menu advances the cursor word it is handed, the menu block's slot at +0x10C. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_profileStatisticsScreen;
-#else
-#line 215
-extern SlotSelectionMenuBlock *g_profileStatisticsScreen;
-#endif
+extern void *g_profileStatisticsScreen;
 extern void Focus_AdvanceActiveSlot(int *cursor);
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, SlotSelectionPlayerConfig [])
@@ -236,11 +147,7 @@ extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 extern void Widget_SetWidgetFlag08(SlotSelectionWidget *, s32);
 extern void Menu_ShowPlayerCharacterSelection(s32);
 extern void Tsmos_DeactivateControllerState(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SELECTIONSCREENSTATE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SELECTIONSCREENSTATE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

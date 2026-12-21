@@ -1,3 +1,4 @@
+#include "COMMON/SESSION_CALLBACKS.H"
 #include "include_asm.h"
 #include "COMMON/OBJRECAT26DD8.H"
 #include "RENDER/INITIALIZETRANSITIONMODE.H"
@@ -10,7 +11,7 @@
 
 /* 802944E8_5.CPP */
 /** Perform the no-op callback at VRAM 0x80294ABC. */
-void InitializeTransitionMode(void) {
+void Session_InitializeTransitionMode(void) {
 }
 
 #if defined(VERSION_US)
@@ -41,9 +42,9 @@ void ConfigureVideoAndEnterModeUs(char *state) {
 
 /* 802944E8_7.CPP */
 #if !(defined(VERSION_US))
-extern SessionInitializeHandler g_sessionInitializeHandlers[];
 
-void EnterPendingSessionMode(void *gameSession) {
+
+void Session_EnterPendingSessionMode(void *gameSession) {
     void (*callback)(void *gameSession);
     s32 index;
 
@@ -55,12 +56,7 @@ void EnterPendingSessionMode(void *gameSession) {
         Cinema_EndSequence();
         SoundElement_StopAudioExceptKey(SOUND_MODE_ENTRY_KEPT_KEY);
         Control_SetControllerMode(0);
-#if __SIZEOF_POINTER__ > 4
-        callback = GUEST_GET_CB(g_sessionInitializeHandlers[((struct GameSession *)gameSession)->mode].callback, void (*)(void *));
-#else
-#line 70
-        callback = g_sessionInitializeHandlers[((struct GameSession *)gameSession)->mode].callback;
-#endif
+        callback = ((void (*)(void *))(g_sessionCallbacks[((struct GameSession *)gameSession)->mode].initialize));
 #line 71
         if (callback != 0) {
             callback(gameSession);
@@ -70,30 +66,30 @@ void EnterPendingSessionMode(void *gameSession) {
 #endif
 
 /* 802944E8_9.CPP */
-void DrawTransitionMode(void) {
+void Session_DrawTransitionMode(void) {
 }
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void InitializeMode18(void) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void UpdateMode18(void) {
+void Session_InitializeMode18(void) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void DrawMode18(void) {
+void Session_UpdateMode18(void) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void InitializeMode19(void) {
+void Session_DrawMode18(void) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void UpdateMode19(void) {
+void Session_InitializeMode19(void) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void DrawMode19(void) {
+void Session_UpdateMode19(void) {
+}
+#endif
+#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
+void Session_DrawMode19(void) {
 }
 #endif
 

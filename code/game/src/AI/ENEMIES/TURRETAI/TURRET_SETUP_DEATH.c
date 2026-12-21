@@ -40,21 +40,11 @@ void Turret_Setup_DEATH(void *actor, void *state) {
     s32 clearedFlags;
     Shared_World *world;
 
-#if __SIZEOF_POINTER__ > 4
-    motion = &(GUEST_GET(actorView->definition, ActorMotionResource *))->motion;
-#else
-#line 43
-    motion = &((ActorMotionResource *)actorView->definition)->motion;
-#endif
+    motion = &(((ActorMotionResource *)(actorView->definition)))->motion;
 #line 44
     Barrel_SpawnFlaggedEffects(actor, state, 4, motion->eventMask, motion->secondaryEventMask);
     world = &g_world;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(stateView->event, 0);
-#else
-#line 46
-    stateView->event = 0;
-#endif
+    ((stateView->event) = (void *)(0));
 #line 47
     Rumble_SetActorStateBit(world, actor, 1);
     Link_DispatchActorLinks(actor, 1, actor);

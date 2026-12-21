@@ -4,10 +4,10 @@
 
 extern void Libsn_WritePortByte(s32 address, s32 value);
 
-extern void Turret_AdvanceRomEntry();
-extern void Turret_DecreaseHealthRomEntry();
-extern void Turret_CalcOrientMtxRomEntry();
-extern void Turret_SpecialEffectsRomEntry();
+extern void Turret_Advance();
+extern void Turret_DecreaseHealth();
+extern void Turret_CalcOrientMtx();
+extern void Turret_SpecialEffects();
 
 extern void PitchMatrix(void *matrixStorage, f32 pitchAngle);
 #endif

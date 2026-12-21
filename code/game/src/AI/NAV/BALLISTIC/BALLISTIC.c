@@ -7,6 +7,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/ACTORREC.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "TYPES.H"
 #include "SYSTEM/DEFS.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -16,29 +17,23 @@
 
 f32 Rumble_SamplePackedFloatRange(s32 packedRange);
 
-s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral);
+s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral);
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 21
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, World *)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern s32 CCollision_SweepPoint(InstanceHdr *actorStorage, CVector3 current, CVector3 desired,
                           void *collisionInfo);
 
 /* Refine a launch angle by testing a ballistic arc against the destination.
  * State 0 initializes the bounds; later calls bisect the chosen quadrant. */
-s32 Nav_RefineBallisticAim(ActorRec *actor) {
+s32 Nav_RefineBallisticAim(AiController *actor) {
     CVector3 current;
     CVector3 delta;
     s32 first, last;
     s32 keyCount;
-    BallisticInstance *instance;
-    BallisticInstance *activeInstance;
+    LevelActor *instance;
+    LevelActor *activeInstance;
     f32 angleCosineSquared;
     f32 horizontalDistance;
     f32 heightDelta;
@@ -68,12 +63,7 @@ s32 Nav_RefineBallisticAim(ActorRec *actor) {
     BallisticParams *speedParameters;
     BallisticParams *gravityParameters;
 
-#if __SIZEOF_POINTER__ > 4
-    trajectoryMode = GUEST_GET(actor->instance, BallisticInstance *)->trajectoryMode;
-#else
-#line 64
-    trajectoryMode = actor->instance->trajectoryMode;
-#endif
+    trajectoryMode = ((Shared_ActorView *)actor->player)->selectedAction;
 #line 65
     resourceKey = 0;
     if (trajectoryMode != actor->trajectoryMode) {
@@ -83,25 +73,20 @@ s32 Nav_RefineBallisticAim(ActorRec *actor) {
     if (actor != 0) {
         iterationState = actor->trajectoryInitialized;
         if (iterationState == 0) {
-#if __SIZEOF_POINTER__ > 4
-            instance = GUEST_GET(actor->instance, BallisticInstance *);
-#else
-#line 73
-            instance = actor->instance;
-#endif
+            instance = ((LevelActor *)actor->player);
 #line 74
-            current = instance->header.spatial.position;
-            delta = actor->destination;
+            current = instance->position0;
+            delta = actor->targetPosition;
             initialDeltaX = delta.x - current.x;
             initialHeightDelta = delta.y - current.y;
             deltaZ = delta.z - current.z;
             delta.x = initialDeltaX;
             delta.y = initialHeightDelta;
             delta.z = deltaZ;
-            actor->trajectoryDistance = Gu_Sqrtf((initialDeltaX * initialDeltaX) + (initialHeightDelta * initialHeightDelta) + (deltaZ * deltaZ));
+            actor->distance = R_Sqrtf((initialDeltaX * initialDeltaX) + (initialHeightDelta * initialHeightDelta) + (deltaZ * deltaZ));
             heightDelta = delta.y;
             delta.y = 0;
-            horizontalDistance = Gu_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
+            horizontalDistance = R_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
             {
                 switch (trajectoryMode) {
                 case 10:
@@ -190,12 +175,7 @@ s32 Nav_RefineBallisticAim(ActorRec *actor) {
             {
 block_43:
                 if (actor->trajectoryInitialized < 21) {
-#if __SIZEOF_POINTER__ > 4
-                    ballisticResource = GUEST_GET(g_ballisticParameterResource, s32 *);
-#else
-#line 174
-                    ballisticResource = g_ballisticParameterResource;
-#endif
+                    ballisticResource = ((s32 *)(g_ballisticParameterResource));
                     resourceKeys = (void *)GetPackSection(ballisticResource, 1);
                     keyCount = resourceKeys->count;
                     if (Defs_FindSortedGroupRange(resourceKeys->keys, keyCount, resourceKey, &first, &last) == 0) {
@@ -209,42 +189,27 @@ block_43:
                         parameterRecord = records->records;
                         parameterRecord += first;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    speedParameters = GUEST_GET(parameterRecord->parameters, BallisticParams *);
-#else
-#line 188
-                    speedParameters = parameterRecord->parameters;
-#endif
+                    speedParameters = ((BallisticParams *)(parameterRecord->parameters));
 #line 189
                     scale = Rumble_SamplePackedFloatRange((speedParameters->speedHi << 16) | speedParameters->speedLo);
-#if __SIZEOF_POINTER__ > 4
-                    gravityParameters = GUEST_GET(parameterRecord->parameters, BallisticParams *);
-#else
-#line 190
-                    gravityParameters = parameterRecord->parameters;
-#endif
+                    gravityParameters = ((BallisticParams *)(parameterRecord->parameters));
 #line 191
                     lateral = Rumble_SamplePackedFloatRange((gravityParameters->gravityHi << 16) | gravityParameters->gravityLo);
-#if __SIZEOF_POINTER__ > 4
-                    activeInstance = GUEST_GET(actor->instance, BallisticInstance *);
-#else
-#line 192
-                    activeInstance = actor->instance;
-#endif
+                    activeInstance = ((LevelActor *)actor->player);
 #line 193
-                    current = activeInstance->header.spatial.position;
-                    delta = actor->destination;
+                    current = activeInstance->position0;
+                    delta = actor->targetPosition;
                     deltaX = delta.x - current.x;
                     currentDeltaY = delta.y - current.y;
                     currentDeltaZ = delta.z - current.z;
                     delta.x = deltaX;
                     delta.y = currentDeltaY;
                     delta.z = currentDeltaZ;
-                    actor->trajectoryDistance = Gu_Sqrtf((deltaX * deltaX) + (currentDeltaY * currentDeltaY) + (currentDeltaZ * currentDeltaZ));
+                    actor->distance = R_Sqrtf((deltaX * deltaX) + (currentDeltaY * currentDeltaY) + (currentDeltaZ * currentDeltaZ));
                     heightDelta = delta.y;
                     delta.y = 0;
-                    horizontalDistance = Gu_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
-                    angleCosine = Math_Cosf(actor->targetPitch * 0.0174532942f);
+                    horizontalDistance = R_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
+                    angleCosine = R_Cosf(actor->targetPitch * 0.0174532942f);
                     angleCosineSquared = angleCosine * angleCosine;
                     trajectoryHeight = (XMath_EvaluateTangent(actor->targetPitch * 0.0174532942f) * horizontalDistance) + ((lateral * (horizontalDistance * horizontalDistance)) / (2.0f * (scale * scale) * angleCosineSquared));
                     if (((heightDelta - 1.0f) <= trajectoryHeight) && (trajectoryHeight <= (heightDelta + 1.0f))) {
@@ -351,7 +316,7 @@ block_88:
     }
 }
 
-s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral) {
+s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
     CVector3 current;
     CVector3 desired;
     CVector3 delta;
@@ -367,34 +332,24 @@ s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral) {
     s32 count;
     s32 i;
 
-    if (actor == 0 || actor->trajectoryDistance == 0.0f) {
+    if (actor == 0 || actor->distance == 0.0f) {
         return 0;
     }
 
-    invDuration = g_ballisticInverseDistanceScale / actor->trajectoryDistance;
-#if __SIZEOF_POINTER__ > 4
-    delta.x = (actor->destinationX - GUEST_GET(actor->instance, BallisticInstance *)->header.spatial.position.x) * invDuration;
-#else
-#line 333
-    delta.x = (actor->destinationX - actor->instance->header.spatial.position.x) * invDuration;
-#endif
+    invDuration = g_ballisticInverseDistanceScale / actor->distance;
+    delta.x = (actor->targetPosition.x - ((LevelActor *)actor->player)->position0.x) * invDuration;
 #line 334
-    delta.x *= scale * Math_Cosf(actor->targetPitch);
-#if __SIZEOF_POINTER__ > 4
-    delta.z = (actor->destinationZ - GUEST_GET(actor->instance, BallisticInstance *)->header.spatial.position.z) * invDuration;
-#else
-#line 335
-    delta.z = (actor->destinationZ - actor->instance->header.spatial.position.z) * invDuration;
-#endif
+    delta.x *= scale * R_Cosf(actor->targetPitch);
+    delta.z = (actor->targetPosition.z - ((LevelActor *)actor->player)->position0.z) * invDuration;
 #line 336
-    delta.z *= scale * Math_Cosf(actor->targetPitch);
-    delta.y = scale * Gu_Sinf(actor->targetPitch);
+    delta.z *= scale * R_Cosf(actor->targetPitch);
+    delta.y = scale * R_Sinf(actor->targetPitch);
 
     acceleration.x = 0.0f;
     acceleration.y = lateral;
     acceleration.z = 0.0f;
 
-    total = (scale * Math_Cosf(actor->targetPitch)) / actor->trajectoryDistance;
+    total = (scale * R_Cosf(actor->targetPitch)) / actor->distance;
     if (total == 0.0f) {
         return 0;
     }
@@ -404,12 +359,7 @@ s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral) {
     }
 
     segment = total / (f32)count;
-#if __SIZEOF_POINTER__ > 4
-    current = GUEST_GET(actor->instance, BallisticInstance *)->header.spatial.position;
-#else
-#line 353
-    current = actor->instance->header.spatial.position;
-#endif
+    current = ((LevelActor *)actor->player)->position0;
 #line 354
     accelScale = segment * segment * g_ballisticAccelerationScale;
     accelX = acceleration.x * accelScale;
@@ -422,19 +372,9 @@ s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral) {
 
     elapsed = segment;
 
-#if __SIZEOF_POINTER__ > 4
-    if (CCollision_SweepPoint(&GUEST_GET(actor->instance, BallisticInstance *)->header, current, desired, &g_particleCollisionProbeResult) != 0 &&
-#else
-#line 365
-    if (CCollision_SweepPoint(&actor->instance->header, current, desired, &g_particleCollisionProbeResult) != 0 &&
-#endif
+    if (CCollision_SweepPoint(actor->player, current, desired, &g_particleCollisionProbeResult) != 0 &&
 #line 366
-#if __SIZEOF_POINTER__ > 4
-        (unsigned)(GUEST_GET(g_collisionCurrentActor, World *)->state - 7) >= 2) {
-#else
-#line 366
-        (unsigned)(g_collisionCurrentActor->state - 7) >= 2) {
-#endif
+        (unsigned)(((World *)(g_collisionCurrentActor))->state - 7) >= 2) {
         return 1;
     }
 
@@ -450,19 +390,9 @@ s32 Nav_IsBallisticArcObstructed(ActorRec *actor, f32 scale, f32 lateral) {
         desired.y = current.y + delta.y * elapsed + accelY;
         desired.z = current.z + delta.z * elapsed + accelZ;
 
-#if __SIZEOF_POINTER__ > 4
-        if (CCollision_SweepPoint(&GUEST_GET(actor->instance, BallisticInstance *)->header, current, desired, &g_particleCollisionProbeResult) != 0 &&
-#else
-#line 382
-        if (CCollision_SweepPoint(&actor->instance->header, current, desired, &g_particleCollisionProbeResult) != 0 &&
-#endif
+        if (CCollision_SweepPoint(actor->player, current, desired, &g_particleCollisionProbeResult) != 0 &&
 #line 383
-#if __SIZEOF_POINTER__ > 4
-            (unsigned)(GUEST_GET(g_collisionCurrentActor, World *)->state - 7) >= 2) {
-#else
-#line 383
-            (unsigned)(g_collisionCurrentActor->state - 7) >= 2) {
-#endif
+            (unsigned)(((World *)(g_collisionCurrentActor))->state - 7) >= 2) {
             return 1;
         }
 

@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -31,12 +32,7 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
     MarkerActor *actor=object;
     MarkerNode *node;
     s32 red, alpha;
-#if __SIZEOF_POINTER__ > 4
-    node=GUEST_GET(actor->node, MarkerNode *);
-#else
-#line 32
-    node=actor->node;
-#endif
+    node=((MarkerNode *)(actor->node));
 #line 33
     if(node->active) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,
@@ -89,13 +85,13 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         g_weaponRedMarkerVertices[3].a=alpha;
         static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
         R_CaptureMaterialUntextured();
-        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+        SubmitEffect(((const void *)(g_displayListCursor)),
                      R_CaptureModelSubmitVertices(g_weaponRedMarkerVertices, 4, indices, 6));
         if(node->extra) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
                                             (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
                                             &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-            Fx_DrawRedParticleQuad(GUEST_WORD(u32, &node->extraMatrices[g_lightingBufferIndex]));
+            Fx_DrawRedParticleQuad(((const void *)(&node->extraMatrices[g_lightingBufferIndex])));
         }
     }
 }
@@ -220,12 +216,7 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
     void *callback_owner;
     void (*callback)(void *, void *);
 
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((WeaponMarkerActorContext *)(actorStorage))->owner, void *);
-#else
-#line 209
-    actor = ((WeaponMarkerActorContext *)(actorStorage))->owner;
-#endif
+    actor = ((void *)(((WeaponMarkerActorContext *)(actorStorage))->owner));
 #line 210
     index = ((WeaponMarkerActorView *)(actor))->pose;
     value = g_weaponActionRecords[index].action;
@@ -263,32 +254,17 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         Actor_RequestActorState(actorStorage, stateController, 1);
     }
 
-#if __SIZEOF_POINTER__ > 4
-    callback_owner = GUEST_GET(((WeaponMarkerControllerView *)(stateController))->callback_owner, void *);
-#else
-#line 246
-    callback_owner = ((WeaponMarkerControllerView *)(stateController))->callback_owner;
-#endif
+    callback_owner = ((void *)(((WeaponMarkerControllerView *)(stateController))->callback_owner));
 #line 247
     if (callback_owner != 0) {
-#if __SIZEOF_POINTER__ > 4
-        callback = GUEST_GET_CB(((struct Hook *) ((char *) callback_owner))->fn, void (*)(void *, void *));
-#else
-#line 248
-        callback = ((struct Hook *) ((char *) callback_owner))->fn;
-#endif
+        callback = ((void (*)(void *, void *))(((struct Hook *) ((char *) callback_owner))->fn));
 #line 249
         if (callback != 0) {
             callback(actorStorage, stateController);
         }
     }
 
-#if __SIZEOF_POINTER__ > 4
-    callback = GUEST_GET_CB(((struct WeaponMarkerCallbackView *) ((char *) GUEST_GET(g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction], void *)))->callback, void (*)(void *, void *));
-#else
-#line 254
-    callback = ((struct WeaponMarkerCallbackView *) ((char *) g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction]))->callback;
-#endif
+    callback = ((void (*)(void *, void *))(((struct WeaponMarkerCallbackView *) ((char *) ((void *)(g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction]))))->callback));
 #line 255
     if (callback != 0) {
         callback(actorStorage, stateController);
@@ -330,12 +306,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
     void *owner;
     void *state;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(((Shared_ActorView *)part)->self, void *);
-#else
-#line 295
-    state = ((Shared_ActorView *)part)->self;
-#endif
+    state = ((void *)(((LevelActor *)part)->controller));
 #line 296
     index = ((Shared_ActorView *)state)->nextWeapon;
     unsigned_index = (u16)((Shared_ActorView *)state)->nextWeapon;
@@ -348,41 +319,16 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
             ((Shared_ActorView *)state)->specialChanged = 1;
         }
         ((Shared_ActorView *)state)->selectedAction = unsigned_index;
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponFireState *)body)->animation = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[(s16)unsigned_index], void *))->animation;
-#else
-#line 307
-        ((WeaponFireState *)body)->animation = ((WeaponInfo *)g_weaponInfoByType[(s16)unsigned_index])->animation;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponFireState *)body)->animationCount = ((WeaponInfo *)(GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction], void *)))->animationCount;
-#else
-#line 308
-        ((WeaponFireState *)body)->animationCount = ((WeaponInfo *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))->animationCount;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(((Shared_ActorView *)state)->message, void *);
-#else
-#line 309
-        owner = ((Shared_ActorView *)state)->message;
-#endif
+        ((WeaponFireState *)body)->animation = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
+        ((WeaponFireState *)body)->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
+        owner = ((void *)(((Shared_ActorView *)state)->message));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus, owner,
+            Camera_PostScreenMessage(g_gameSession.players, owner,
                 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(*GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction], N64cGuestPtr *), N64cGuestPtr *)[g_frontendScreenStatus.settings.language], void *));
+                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))[g_frontendScreenStatus.settings.language])));
 #else
-#line 313
-                (*(void ***)g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])[g_frontendScreenStatus.settings.language]);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction], N64cGuestPtr *), N64cGuestPtr *), void *));
-#else
-#line 315
-                *(void **)*(void **)g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]);
-#endif
+                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])))))));
 #endif
         }
         ((WeaponFireState *)body)->spinStep = 0;

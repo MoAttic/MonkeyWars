@@ -12,59 +12,21 @@
 #include "TYPES.H"
 #include "ACHIEVE/achieve_match_setup.H"
 
-/* Copies a player's enabled options into its option list: unless the player's info (at 0x5D8) is
-   locked (byte 0x91 is 1) or absent (byte 0x78 is 0), each of the 22 option flags at 0x4C that is 1
-   is recorded as the pair (1, value from 0x62) at 0x602 plus twice its index. */
-
-
-
-
-void Achieve_ApplyPlayerOptionOverrides(PlayerLoadoutSelectionView *p) {
-    int i;
-
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(p->info, struct PlayerLoadoutInfo *)->locked != 1 && GUEST_GET(p->info, struct PlayerLoadoutInfo *)->present != 0) {
-#else
-#line 25
-    if (p->info->locked != 1 && p->info->present != 0) {
-#endif
-#line 26
-        for (i = 0; i < 22; i++) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(p->info, struct PlayerLoadoutInfo *)->enabled[i] == 1) {
-#else
-#line 27
-            if (p->info->enabled[i] == 1) {
-#endif
-#line 28
-#if __SIZEOF_POINTER__ > 4
-                p->options[i].flag = GUEST_GET(p->info, struct PlayerLoadoutInfo *)->enabled[i];
-#else
-#line 28
-                p->options[i].flag = p->info->enabled[i];
-#endif
-#line 29
-#if __SIZEOF_POINTER__ > 4
-                p->options[i].value = GUEST_GET(p->info, struct PlayerLoadoutInfo *)->values[i];
-#else
-#line 29
-                p->options[i].value = p->info->values[i];
-#endif
-#line 30
-            }
+void Achieve_ApplyPlayerOptionOverrides(Shared_ActorView *player) {
+    const struct PlayerLoadoutInfo *info = player->controls;
+    if (info->locked == 1 || !info->present) return;
+    for (int i = 0; i < 22; i++) {
+        if (info->enabled[i] == 1) {
+            player->actions[i].kind = 1;
+            player->actions[i].category = info->values[i];
         }
     }
 }
 
 extern void *Scene_GetBlLevelData(void *, s32);
 
-void Achieve_EnableLevelWeapons(WeaponPlayer *player) {
-#if __SIZEOF_POINTER__ > 4
-    WeaponStatus *status = GUEST_GET(player->status, WeaponStatus *);
-#else
-#line 38
-    WeaponStatus *status = player->status;
-#endif
+void Achieve_EnableLevelWeapons(Shared_ActorView *player) {
+    WeaponStatus *status = ((WeaponStatus *)(player->controls));
 #line 39
     s32 i;
     u16 *entries;
@@ -80,8 +42,8 @@ void Achieve_EnableLevelWeapons(WeaponPlayer *player) {
             id = entries[3];
             if (id >= 1219) {
                 id -= 1219;
-                player->weapons[id][0] = active;
-                player->weapons[id][1] = i;
+                player->actions[id].kind = active;
+                player->actions[id].category = i;
             }
             i++;
             entries++;

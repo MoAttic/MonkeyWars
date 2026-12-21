@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJECTRECAT28_H
 #define COMMON_OBJECTRECAT28_H
@@ -30,12 +30,7 @@ struct WidgetFlagsView;
 struct Pulse;
 struct WidgetFlagsView;
 struct Pulse {
-#if __SIZEOF_POINTER__ > 4
-    union { N64cGuestPtr light; N64cGuestPtr widget; };
-#else
-#line 31
-    union { struct WidgetFlagsView *light; struct MenuWidget *widget; };
-#endif
+    union { void *light; void *widget; };
 #line 32
     s32 phase;
 };
@@ -101,11 +96,7 @@ typedef struct MenuModelScreen MenuModelScreen;
 
 typedef s32 (*MenuEventHandler)(void *, s32, s32, s32, s32);
 extern MenuEventHandler g_profileResetEventHandlers;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJECTRECAT28_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJECTRECAT28_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

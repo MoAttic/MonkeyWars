@@ -10,19 +10,9 @@ extern int mwui_enable_all_cheats(void);
 s32 Menu_UpdateUnlockedOptionLabel(struct MenuOptionLabel *label, s32 optionMask, s32 *enabledText, s32 *disabledText) {
     if ((mwui_enable_all_cheats() ? -1 : g_menuOptionAvailabilityFlags) & optionMask) label->flags |= 0x01000000;
     else label->flags &= 0xFEFFFFFF;
-#if __SIZEOF_POINTER__ > 4
-    if (g_gameSettings & optionMask) GUEST_SET(label->text, enabledText);
-#else
-#line 9
-    if (g_gameSettings & optionMask) label->text = enabledText;
-#endif
+    if (g_gameSettings & optionMask) ((label->text) = (enabledText));
 #line 10
-#if __SIZEOF_POINTER__ > 4
-    else GUEST_SET(label->text, disabledText);
-#else
-#line 10
-    else label->text = disabledText;
-#endif
+    else ((label->text) = (disabledText));
 #line 11
     return 0;
 }

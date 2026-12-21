@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_CCOLLISIONSETUP_T_H
 #define COMMON_CCOLLISIONSETUP_T_H
@@ -9,12 +9,7 @@
  * collision info it fills and the values copied into it; the behaviours are ints here
  * and bytes in CCollisionInfo2_t. A row whose m_pCollInfo is 0 ends the table. */
 typedef struct CCollisionSetup_t {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pCollInfo;
-#else
-#line 10
-    struct CCollisionInfo2_t *m_pCollInfo;
-#endif
+    void *m_pCollInfo;
 #line 11
     u32 m_dwFlags;
     int m_InstanceBehavior;
@@ -27,11 +22,7 @@ typedef struct CCollisionSetup_t {
     float m_WaterFriction;
 } CCollisionSetup_t;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CCOLLISIONSETUP_T_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CCOLLISIONSETUP_T_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

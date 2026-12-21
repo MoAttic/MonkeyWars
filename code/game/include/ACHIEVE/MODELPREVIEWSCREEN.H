@@ -10,13 +10,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_resultsModelPreviewScreen;
-#else
-#line 12
-extern GUEST_PTR_FIELD(void *) g_resultsModelPreviewScreen;
-#define g_resultsModelPreviewScreen STORAGE_VIEW(g_resultsModelPreviewScreen, ModelPreviewScreen *)
-#endif
+extern void *g_resultsModelPreviewScreen;
 
 extern s32 Model_SetPreviewModel(void *,s32);
 

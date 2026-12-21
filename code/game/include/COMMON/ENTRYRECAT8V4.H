@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ENTRYRECAT8V4_H
 #define COMMON_ENTRYRECAT8V4_H
@@ -21,8 +21,6 @@ struct TrackTimedItemEvent {
     s32 index;
 };
 
-struct RecordMenuProcessTrackItemEvents;
-typedef struct RecordMenuProcessTrackItemEvents RecordMenuProcessTrackItemEvents;
 
 
 struct TrackOverlayIdEntry;
@@ -48,12 +46,7 @@ struct TriggerStateBitDescriptor {
 struct Tables;
 struct Tables {
     char pad0[0x11D0];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr items[2];
-#else
-#line 49
-    TriggerStateBitDescriptor *items[2];
-#endif
+    void *items[2];
 #line 50
 };
 
@@ -132,19 +125,7 @@ extern void *CTrackResource_GetRecordPayload(void *value);
 
 extern void *Menu_GetTrackCues(void);
 
-struct RecordMenuProcessTrackItemEvents;
-struct RecordMenuProcessTrackItemEvents {
-    char pad0[4];
-    s32 resource;
-    char pad8[0x14];
-    f32 time;
-    char pad20[0x14];
-    f32 endTime;
-    char pad38[0x18];
-    s32 active;
-    char pad54[4];
-    s32 pending;
-};
+
 
 extern s32 Menu_GetTrackClipCount(void);
 
@@ -163,14 +144,10 @@ extern void Polytrak2_InitializeOutputPack(void *,s32);
 extern char *Polytrak2_AppendOutputPackSection(Pack *,const void *,s32);
 typedef union SplineSourceCursor { SplineSource *header; CVector3 *points; f32 *weights; } SplineSourceCursor;
 
-extern char g_Track_BuildTrackResourceSplinesAddress[];
+extern void Track_BuildTrackResourceSplines();
 extern const char s_cinemaText[];
 extern void *Menu_GetTrackClip(s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT8V4_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECAT8V4_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

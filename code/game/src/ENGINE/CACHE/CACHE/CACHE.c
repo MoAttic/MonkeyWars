@@ -1,10 +1,12 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "SYSTEM/LIST.H"
 #include "COMMON/RESOURCELOCKSTATE.H"
 #include "TYPES.H"
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 #include "COMMON/MANAGER.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
+#include "UTIL/HEAP.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
@@ -17,22 +19,16 @@ extern struct Manager g_resourceRequestManager;
 #define g_resourceRequestManager STORAGE_VIEW(g_resourceRequestManager, s32)
 void Cache_SendCompletionMessage(s32 unusedCache, s32 message)
 {
-#if __SIZEOF_POINTER__ > 4
   osSendMesg(&g_resourceRequestManager, (OSMesg)message, 1);
-#else
-#line 17
-  osSendMesg(&g_resourceRequestManager, GUEST_PTR(message, void *), 1);
-#endif
 #line 18
 }
 
 /* 802508E0_11.CPP */
 extern void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry);
 
-extern void Heap_FreeAllocation(void *arena, void *dataToFree);
 #line 30
 
-extern void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress);
+extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
 extern s32 g_resourceRecencyList;
 
@@ -42,9 +38,8 @@ extern unsigned char g_resourceCacheFrameStamp[];
 extern unsigned char g_resourceHashEvenIndexMask[];
 #define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, s32)
 
-extern GUEST_FIELD(void *) g_resourceHashBuckets;
+extern void * g_resourceHashBuckets;
 
-extern void List_MoveIntrusiveToHead(void *, s32);
 
 extern void Cache_ReleaseResourceCompletely(void *, void *);
 
@@ -69,12 +64,7 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     } else {
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(*(N64cGuestPtr *)handle, struct CacheResourceBlockView *);
-#else
-#line 65
-    node = *handle;
-#endif
+    node = ((struct CacheResourceBlockView *)(*(void **)handle));
     node->fourth &= ~2;
     if (node->third != 0) {
     loop_1:
@@ -89,24 +79,13 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     }
     if (!(node->fourth & 0x702)) {
         Cache_DetachResourceRequest(0, node);
-#if __SIZEOF_POINTER__ > 4
-        if (!pack_scene_node_release_word((u32)node->first)) {
-            Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->first, void *));
+        if (!pack_scene_node_release_word((uintptr_t)node->data)) {
+            Heap_FreeAllocation(&g_runtimeHeap, node->data);
         }
-        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-#line 79
-        Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->first, void *));
-        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+        Cache_ReleasePendingResourceEntry(0, node);
 #line 81
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(*(N64cGuestPtr *)handle, replacement);
-#else
-#line 82
-    *handle = replacement;
-#endif
+    ((*(void **)handle) = (replacement));
 
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
@@ -133,12 +112,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
     } else {
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(pairToUpdate->first, CacheResourceNode *);
-#else
-#line 117
-    node = pairToUpdate->first;
-#endif
+    node = ((CacheResourceNode *)(pairToUpdate->first));
 #line 118
     if (node != 0) {
         node->references -= 1;
@@ -146,12 +120,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
             node->flags &= ~0x100;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(pairToUpdate->second, CacheResourceNode *);
-#else
-#line 124
-    node = pairToUpdate->second;
-#endif
+    node = ((CacheResourceNode *)(pairToUpdate->second));
 #line 125
     if (node != 0) {
         node->references -= 1;
@@ -159,12 +128,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
             node->flags &= ~0x100;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(pairToUpdate->first, newFirstResource);
-#else
-#line 131
-    pairToUpdate->first = newFirstResource;
-#endif
+    ((pairToUpdate->first) = (newFirstResource));
 #line 132
 
     lockReleaseCount = g_resourceHeapLockUsers - 1;
@@ -191,35 +155,16 @@ void Cache_TouchResourceByKey(s32 unusedCache, s32 resourceKey) {
     }
 
     out = &value;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_PTR(((s32)g_resourceHashBuckets +
-        ((((resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^
-           ((u32)resourceKey >> 17)) & g_resourceHashEvenIndexMask) * 16)), HashNode *);
-#else
-#line 165
-    node = (HashNode *)((s32)g_resourceHashBuckets +
-        ((((resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^
-           ((u32)resourceKey >> 17)) & g_resourceHashEvenIndexMask) * 16));
-#endif
+    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask);
 #line 168
     if (node->key != resourceKey) {
         goto not_initial;
     }
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(node->value, void *);
-#else
-#line 171
-    value = node->value;
-#endif
+    value = ((void *)(node->value));
 #line 172
     goto found;
 loop_found:
-#if __SIZEOF_POINTER__ > 4
-    *out = GUEST_GET(node->value, void *);
-#else
-#line 174
-    *out = node->value;
-#endif
+    *out = ((void *)(node->value));
 #line 175
     goto found;
 not_initial:
@@ -231,12 +176,7 @@ loop:
     if (node->key == resourceKey) {
         goto loop_found;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(node->next, HashNode *);
-#else
-#line 185
-    node = node->next;
-#endif
+    node = ((HashNode *)(node->next));
 #line 186
     if (node != 0) {
         goto loop;
@@ -244,19 +184,9 @@ loop:
 found:
 
     if (value != 0) {
-#if __SIZEOF_POINTER__ > 4
-        void *object = GUEST_GET(*(N64cGuestPtr *)value, void *);
-#else
-#line 191
-        void *object = *(void **)value;
-#endif
+        void *object = ((void *)(*(void **)value));
         ((CachedResource *)object)->stamp = g_resourceCacheFrameStamp;
-#if __SIZEOF_POINTER__ > 4
-        List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(s32, object));
-#else
-#line 194
-        List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(int, object));
-#endif
+        List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 195
     }
 
@@ -285,12 +215,7 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
     } else {
         resource = Cache_RequestResource(0, resourceKey, resourceKey, 4, 0, 0, 0, &s_headerText, direct);
         if (resource == 0) return 0;
-#if __SIZEOF_POINTER__ > 4
-        size = *(s32 *)GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 270
-        size = **(s32 **)resource;
-#endif
+        size = *(s32 *)((void *)(*(void * *)resource));
 #line 271
         counter = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter;
@@ -309,19 +234,14 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
     resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7,
                              0, 0, 0, loadTag, direct);
     if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-        *resourceHandle = GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 293
-        *resourceHandle = *resource;
-#endif
+        *resourceHandle = ((void *)(*(void * *)resource));
 #line 294
         return resource;
     }
     return 0;
 }
 
-s32 Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 resourceKey, void *loadTag) {
+void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 resourceKey, void *loadTag) {
     extern OSMesgQueue g_resourceHeapLockQueue;
     void **resource;
     s32 size;
@@ -330,12 +250,7 @@ s32 Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 r
     s32 one = 1;
 
     resource = Cache_RequestResource(0, resourceKey, resourceKey, 4, 27, 0, 0, &s_headerText, one);
-#if __SIZEOF_POINTER__ > 4
-    size = *(s32 *)GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 311
-    size = **(s32 **)resource;
-#endif
+    size = *(s32 *)((void *)(*(void **)resource));
 #line 312
     counter = g_resourceHeapLockUsers + one;
     g_resourceHeapLockUsers = counter;
@@ -351,19 +266,9 @@ s32 Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 r
     } else {
     }
     resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7, 27, 0, 0, loadTag, 1);
-#if __SIZEOF_POINTER__ > 4
-    *handle = GUEST_GET(*(N64cGuestPtr *)resource, void *);
-#else
-#line 332
-    *handle = *resource;
-#endif
+    *handle = ((void *)(*(void **)resource));
 #line 333
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(s32, resource);
-#else
-#line 282
-    return (s32)resource;
-#endif
+    return resource;
 #line 283
 }
 
@@ -372,16 +277,10 @@ void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelect
     s32 sectionSource;
 
     sectionSource = LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
-#if __SIZEOF_POINTER__ > 4
-    return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, GUEST_WORD(s32, world), resourceTag, loadTag, 1);
-#else
-#line 290
-    return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, GUEST_WORD(int, world), resourceTag, loadTag, 1);
-#endif
+    return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
 #line 291
 }
 
-#if __SIZEOF_POINTER__ > 4
 extern void *Cache_AcquireResourceNodeWithEviction(s32, s32);
 
 /* The request of a section of a level pack on 64 bit. It takes the guest heap block of the 32 bit build, through the same guest request, so every later
@@ -390,4 +289,3 @@ extern void *Cache_AcquireResourceNodeWithEviction(s32, s32);
 void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag) {
     return Cache_RequestPackSection(0, handle, sectionSelector, resourceKey, world, resourceTag, loadTag);
 }
-#endif

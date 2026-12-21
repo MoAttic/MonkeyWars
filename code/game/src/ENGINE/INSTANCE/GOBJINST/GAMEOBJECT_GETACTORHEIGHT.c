@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -46,89 +48,43 @@ void GameObject_BuildQuaternionTranslationMatrix(f32 *m, f32 *q, f32 *t)
     m[15] = g_actorAffineMatrixHomogeneousUnit;
 }
 
-extern int Lighting_BuildLitModel(int a, void *b, void *c, void *d, int e, void *f);
-#if __SIZEOF_POINTER__ > 4
+extern void *Lighting_BuildLitModel(void *a, void *b, void *c, void *d, int e, void *f);
 extern void Cache_ReplaceResourcePairFirst(int a, void *b, void *c);
-#else
-#line 50
-extern void Cache_ReplaceResourcePairFirst(int a, int **b, void *c);
-#endif
 #line 51
 
 void GameObject_BuildLitActorResource(void *levelActor, int **resourcePair) {
     struct LevelActor *object = levelActor;
     int *deref1;
-    int deref2;
-    int ret;
+    void *deref2;
+    void *ret;
 
-#if __SIZEOF_POINTER__ > 4
-    deref2 = GUEST_GET_WORD(*GUEST_GET(*(N64cGuestPtr *)resourcePair, N64cGuestPtr *));
-    ret = Lighting_BuildLitModel(deref2, 0, &object->bounds, GUEST_GET(object->animationMatrices, void *), 1, levelActor);
-    Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(ret, void *));
-#else
-#line 58
-    deref1 = *resourcePair;
-    deref2 = *deref1;
-    ret = Lighting_BuildLitModel(deref2, 0, &object->bounds, object->animationMatrices, 1, levelActor);
-    Cache_ReplaceResourcePairFirst(0, resourcePair, GUEST_PTR(ret, void *));
-#endif
+    deref2 = **(void ***)resourcePair;
+    ret = Lighting_BuildLitModel(deref2, 0, &object->bounds, ((void *)(object->animationMatrices)), 1, levelActor);
+    Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(ret)));
 #line 62
 }
 
 typedef struct InteractionDescriptor { s32 kind; char pad4[0x10]; s32 flags; } InteractionDescriptor;
 typedef struct InteractionLink { char pad0[0x1C]; s32 flags; char pad20[0x83C]; s32 linked; } InteractionLink;
-#if __SIZEOF_POINTER__ > 4
-typedef struct InteractionActor {
-    u8 kind; char pad1[0x17]; N64cGuestPtr descriptor;
-    char pad1C[0xE4]; s32 flags; char pad104[0x9C]; N64cGuestPtr attached;
-    char pad1A4[0x34]; N64cGuestPtr player;
-} InteractionActor;
-#else
-#line 66
-typedef struct InteractionActor {
-    u8 kind; char pad1[0x17]; InteractionDescriptor *descriptor;
-    char pad1C[0xE4]; s32 flags; char pad104[0x9C]; InteractionLink *attached;
-    char pad1A4[0x34]; InteractionLink *player;
-} InteractionActor;
-#endif
-s32 InstHdr_CanActorReceiveInteraction(InteractionActor *actor) {
+
+s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     s32 flags;
     InteractionLink *link;
     s32 bit;
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(actor->descriptor, InteractionDescriptor *)->kind) {
-#else
-#line 75
-    switch (actor->descriptor->kind) {
-#endif
+    switch (((InteractionDescriptor *)(actor->definition))->kind) {
     case 11:
         if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            link = GUEST_GET(actor->player, InteractionLink *);
-#else
-#line 78
-            link = actor->player;
-#endif
+            link = ((InteractionLink *)(actor->controller));
             if (g_gameSettings.local != 0 && link->linked != 0) return 0;
         }
     case 8: return 1;
-#if __SIZEOF_POINTER__ > 4
-    case 0: return GUEST_GET(actor->descriptor, InteractionDescriptor *)->flags & 2;
-#else
-#line 82
-    case 0: return actor->descriptor->flags & 2;
-#endif
+    case 0: return ((InteractionDescriptor *)(actor->definition))->flags & 2;
     case 2:
         if (actor->kind != 1) return 0;
         return actor->flags & 0x10000;
     case 1:
         if (actor->kind != 1 || (actor->flags & 0x2000) == 0) return 0;
-#if __SIZEOF_POINTER__ > 4
-        link = GUEST_GET(actor->attached, InteractionLink *);
-#else
-#line 88
-        link = actor->attached;
-#endif
+        link = ((InteractionLink *)(actor->collisionEnabled));
         if (link == 0) return 0;
         bit = link->flags & 0x10000;
         return !bit;
@@ -137,12 +93,7 @@ s32 InstHdr_CanActorReceiveInteraction(InteractionActor *actor) {
         flags = actor->flags;
         if (!(flags & 0x2000)) return 0;
         return flags & 0x10000;
-#if __SIZEOF_POINTER__ > 4
-    case 12: return GUEST_GET(actor->descriptor, InteractionDescriptor *)->flags & 1;
-#else
-#line 97
-    case 12: return actor->descriptor->flags & 1;
-#endif
+    case 12: return ((InteractionDescriptor *)(actor->definition))->flags & 1;
     }
     return 0;
 }
@@ -150,61 +101,31 @@ s32 InstHdr_CanActorReceiveInteraction(InteractionActor *actor) {
 f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
     Resource_u1 *resource;
 
-    if (actor->kind == 1 && actor->active <= 0) {
+    if (((LevelActor *)actor)->kind == 1 && ((LevelActor *)actor)->active <= 0) {
         return InstHdr_GetInactiveActorHeight(actor);
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(actor->resource, Resource_u1 *)->kind) {
-#else
-#line 108
-    switch (actor->resource->kind) {
-#endif
+    switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
 #line 109
     case 11:
-        if (actor->kind == 1 && (actor->flags & 0x300000)) {
-#if __SIZEOF_POINTER__ > 4
-            return GUEST_GET(actor->state, State_u1 *)->heightDelta;
-#else
-#line 111
-            return actor->state->heightDelta;
-#endif
+        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000)) {
+            return ((Shared_ActorView *)((LevelActor *)actor)->controller)->heightDelta;
 #line 112
         }
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->valueF4;
-#else
-#line 113
-        return actor->resource->valueF4;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueF4;
 #line 114
     case 1:
     case 4:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value30;
-#else
-#line 116
-        return actor->resource->value30;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value30;
 #line 117
     case 8:
-#if __SIZEOF_POINTER__ > 4
-        resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 118
-        resource = actor->resource;
-#endif
+        resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 119
         if (resource->flags14 & 1) {
             return 122.88f;
         }
         return resource->value1C;
     case 7:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value20;
-#else
-#line 124
-        return actor->resource->value20;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value20;
 #line 125
     case 6:
         return 102.399994f;
@@ -214,12 +135,7 @@ f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
     case 12:
     case 13:
     case 14:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value1C;
-#else
-#line 133
-        return actor->resource->value1C;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value1C;
 #line 134
     }
     return 0.0f;
@@ -231,53 +147,23 @@ f32 Gobjinst_GetActorRadius(Actor_u1 *actor)
     Resource_u1 *resource;
     f32 a;
     f32 b;
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(actor->resource, Resource_u1 *)->kind) {
-#else
-#line 144
-    switch (actor->resource->kind) {
-#endif
+    switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
 #line 145
     case 11:
-#if __SIZEOF_POINTER__ > 4
-        if (actor->kind == 1 && (actor->flags & 0x300000) && GUEST_GET(actor->state, State_u1 *)->active) {
-#else
-#line 146
-        if (actor->kind == 1 && (actor->flags & 0x300000) && actor->state->active) {
-#endif
+        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)((LevelActor *)actor)->controller)->mount) {
 #line 147
             return g_activePlayerActorRadius;
         }
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->valueEC;
-#else
-#line 149
-        return actor->resource->valueEC;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueEC;
 #line 150
     case 0: case 5: case 8: case 10: case 12: case 13: case 14:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->radius;
-#else
-#line 151
-        return actor->resource->radius;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->radius;
 #line 152
     case 1: case 4:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value28;
-#else
-#line 153
-        return actor->resource->value28;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value28;
 #line 154
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        resource = GUEST_GET(actor->resource, Resource_u1 *);
-#else
-#line 155
-        resource = actor->resource;
-#endif
+        resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 156
         if (((CollisionShapeResource *)resource)->mode == 2) {
             a = ((CollisionShapeResource *)resource)->width;
@@ -289,12 +175,7 @@ f32 Gobjinst_GetActorRadius(Actor_u1 *actor)
         }
         return ((CollisionShapeResource *)resource)->height;
     case 7:
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(actor->resource, Resource_u1 *)->value1C;
-#else
-#line 166
-        return actor->resource->value1C;
-#endif
+        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value1C;
 #line 167
     default:
         return 0.0f;
@@ -306,10 +187,6 @@ const float k_GameobjectGetactorheightEncodedWords[2] = {
     122.88f, 1.42f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_GOBJINST_GAMEOBJECT_GETACTORHEIGHT_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_GOBJINST_GAMEOBJECT_GETACTORHEIGHT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

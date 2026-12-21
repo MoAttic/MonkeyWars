@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -51,7 +52,7 @@ extern s32 Insthdr_GetModelCollisionFlag8(ActorInstanceHeader *);
 
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
 
-extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
+extern void * g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, CollisionState)
 
 extern int InstHdr_GetActorMotionIndex(void *record);
@@ -67,24 +68,13 @@ extern int InstHdr_GetActorMotionIndex(void *record);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gamePlayerAndMenuState;
-#else
-#line 62
-extern GUEST_PTR_FIELD(void *) g_gamePlayerAndMenuState;
-#define g_gamePlayerAndMenuState STORAGE_VIEW(g_gamePlayerAndMenuState, char *)
-#endif
+extern void *g_gamePlayerAndMenuState;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_actorTypeOperations[];
-#else
-#line 64
 extern void *g_actorTypeOperations[];
-#endif
 
 extern char g_actorDefinitionTable;
 
-extern void g_Gobjinst_DrawTeamMaskedModelAddress();
+extern void Gobjinst_DrawTeamMaskedModel();
 
 struct Shared_World;
 extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
@@ -99,7 +89,7 @@ extern void Gobjinst_QueueAnimation(char *, s32);
 
 extern void Graphu64_IdentityMatrix(char *);
 
-extern void Actor_InitSpawnedActor(char *, char *, void *);
+extern void Actor_InitSpawnedActor(LevelActor *, struct Dest *, void *);
 
 extern void Playerai_InitializeRouteCursor(struct RouteCursorState *, s32, CVector3 *);
 
@@ -112,24 +102,14 @@ static inline void *body_setup(char *obj) {
     s32 i;
     char *player;
 
-#if __SIZEOF_POINTER__ > 4
-    kind = GUEST_GET(((LevelActor *)obj)->definition, struct ActorDefinitionFlagsView *)->kind;
-#else
-#line 95
-    kind = ((LevelActor *)obj)->definition->kind;
-#endif
+    kind = ((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->kind;
 #line 96
     if (kind >= 15) {
         return 0;
     }
     if (kind == 11) {
         for (i = 0; i < g_playerCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-            player = GUEST_GET(g_gamePlayerAndMenuState, char *) + i * sizeof(SharedPlayer);
-#else
-#line 101
-            player = g_gamePlayerAndMenuState + i * sizeof(SharedPlayer);
-#endif
+            player = ((char *)(g_gamePlayerAndMenuState)) + i * sizeof(Shared_ActorView);
             if (player == obj) {
                 return 0;
             }
@@ -138,12 +118,7 @@ static inline void *body_setup(char *obj) {
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(g_actorTypeOperations[kind], void *);
-#else
-#line 110
-    return g_actorTypeOperations[kind];
-#endif
+    return ((void *)(g_actorTypeOperations[kind]));
 }
 
 extern s32 g_lookupAIAnimTypeAnimObjectInfoText[];
@@ -226,7 +201,7 @@ void Gobjinst_ReadActorMotionIndex(void *record) {
     InstHdr_GetActorMotionIndex(record);
 }
 
-void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *info, s32 effect, s32 owner, f32 heading,
+void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *info, s32 effect, void *owner, f32 heading,
                    CVector3 pos, s32 flags, CVector3 extent, CVector3 offset) {
     s32 lean;
     s32 delay;
@@ -242,12 +217,7 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     GameObject_ResetActorMotion(obj);
     *(u8 *)obj = 1;
     ((LevelActor *)obj)->modelIndex = model;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((LevelActor *)obj)->definition, info);
-#else
-#line 209
-    ((LevelActor *)obj)->definition = info;
-#endif
+    ((((LevelActor *)obj)->definition) = (info));
 #line 210
     ((LevelActor *)obj)->model = owner;
     ((LevelActor *)obj)->yaw = heading;
@@ -268,58 +238,32 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     Gobjinst_QueueAnimation(obj, 0);
     ((LevelActor *)obj)->flags = (((LevelActor *)obj)->flags & ~0x400) | 0x2100;
     Graphu64_IdentityMatrix(&((LevelActor *)obj)->transform);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((LevelActor *)obj)->animationMatrices, 0);
-#else
-#line 229
-    ((LevelActor *)obj)->animationMatrices = 0;
-#endif
+    ((((LevelActor *)obj)->animationMatrices) = (void *)(0));
 #line 230
     ((LevelActor *)obj)->alternateAnimationMatrices = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((LevelActor *)obj)->shadow, 0);
-#else
-#line 231
-    ((LevelActor *)obj)->shadow = 0;
-#endif
+    ((((LevelActor *)obj)->shadow) = (void *)(0));
 #line 232
     ((LevelActor *)obj)->state13B = 0;
     ((LevelActor *)obj)->flags |= 0x10000;
     ((LevelActor *)obj)->flags |= 0x20000;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(((LevelActor *)obj)->definition, struct ActorDefinitionFlagsView *)->kind == 0 || (((LevelActor *)obj)->flags & 1)) {
-#else
-#line 235
-    if (((LevelActor *)obj)->definition->kind == 0 || (((LevelActor *)obj)->flags & 1)) {
-#endif
+    if (((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->kind == 0 || (((LevelActor *)obj)->flags & 1)) {
 #line 236
         ((LevelActor *)obj)->flags &= ~0x20000;
     }
     lean = 0;
     delay = 0;
 
-Actor_InitSpawnedActor
-(obj, &((LevelActor *)obj)->behaviorFlags, body_setup(obj));
+    Actor_InitSpawnedActor((LevelActor *)obj, &((LevelActor *)obj)->behavior, body_setup(obj));
     if (((LevelActor *)obj)->collisionEnabled != 0) {
         lean = -((LevelActor *)obj)->lean;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((LevelActor *)obj)->controller, 0);
-#else
-#line 246
-    ((LevelActor *)obj)->controller = 0;
-#endif
+    ((((LevelActor *)obj)->controller) = (void *)(0));
 #line 247
     if (effect != -1) {
         Playerai_InitializeRouteCursor(&((LevelActor *)obj)->routeCursor, effect, &((LevelActor *)obj)->position0);
     }
     world = &g_world;
-#if __SIZEOF_POINTER__ > 4
-    Gobjinst_LoadModel(obj, GUEST_PTR(((s32)GUEST_GET_WORD(world->indexedDirectory)), void *), world->indexedBank, lean);
-#else
-#line 251
-    Gobjinst_LoadModel(obj, GUEST_PTR(world->indexedDirectory, void *), world->indexedBank, lean);
-#endif
+    Gobjinst_LoadModel(obj, world->indexedDirectory, world->indexedBank, lean);
 #line 252
     if (delay != 0) {
         ((LevelActor *)obj)->animationTime = delay;
@@ -327,12 +271,7 @@ Actor_InitSpawnedActor
     }
     ((LevelActor *)obj)->flags2E4 = Statinst_AdvanceResourceKey() << 10;
     if (((LevelActor *)obj)->flags & 8) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_CB(((LevelActor *)obj)->update, g_Gobjinst_DrawTeamMaskedModelAddress);
-#else
-#line 258
-        ((LevelActor *)obj)->update = g_Gobjinst_DrawTeamMaskedModelAddress;
-#endif
+        ((((LevelActor *)obj)->update) = (Gobjinst_DrawTeamMaskedModel));
 #line 259
         ((LevelActor *)obj)->lighting[0] = g_defaultParticleLighting;
         ((LevelActor *)obj)->lighting[1] = g_defaultParticleLighting;
@@ -351,11 +290,7 @@ void Gobjinst_PrefetchPlacedActor(LevelPlacedActorRecord *placement, void **pins
             return;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    Gobjinst_PrefetchModel(GUEST_PTR(((s32)GUEST_GET_WORD(world->indexedDirectory)), void *), world->indexedBank, model, pins, pinCount);
-#else
-    Gobjinst_PrefetchModel(GUEST_PTR(world->indexedDirectory, void *), world->indexedBank, model, pins, pinCount);
-#endif
+    Gobjinst_PrefetchModel(world->indexedDirectory, world->indexedBank, model, pins, pinCount);
 }
 
 s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 excludedEntry) {
@@ -370,22 +305,17 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
     if (!(owner->flags & 0x40000)) {
         goto fail;
     }
-    resource = Cache_RequestResource(0, ((struct Access_s32_C4 *)(owner))->field,
-                             ((struct Access_s32_C4 *)(owner))->field, ((struct Access_s32_D0 *)(owner))->field,
+    resource = Cache_RequestResource(0, owner->resource,
+                             owner->resource, owner->resourceFlags,
                              0, 0, 0, g_lookupAIAnimTypeAnimObjectInfoText, 1);
     if (resource == 0) {
         goto fail;
     }
-#if __SIZEOF_POINTER__ > 4
-    data = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 1);
-#else
-#line 280
-    data = GetPackSection(*resource, 1);
-#endif
+    data = GetPackSection(((void *)(*(void **)resource)), 1);
 #line 281
     entries = &((struct MenuTextOwnerView *)(data))->flags;
     total = ((struct ResourceKeyView *)(data))->key;
-    count = Defs_FindSortedValue(entries, ((struct Access_s8_E6 *)(owner))->field, animationKind);
+    count = Defs_FindSortedValue(entries, owner->stateE6, animationKind);
     if (count != -1) {
         original = count;
         while (count > 0) {

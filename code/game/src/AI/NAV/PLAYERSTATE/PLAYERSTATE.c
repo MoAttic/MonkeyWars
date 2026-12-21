@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 
@@ -37,100 +39,45 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     Player *carrier;
     CGameStatus *gameStatus;
 
-#if __SIZEOF_POINTER__ > 4
-    health = GUEST_GET(controller->player, Player *)->health >> 8;
-#else
-#line 40
-    health = controller->player->health >> 8;
-#endif
+    health = ((Shared_ActorView *)controller->player)->health >> 8;
 #line 41
-#if __SIZEOF_POINTER__ > 4
-    maxHealth = Player_GetMaxHealth(GUEST_GET(controller->player, void *)) >> 8;
-#else
-#line 41
-    maxHealth = Player_GetMaxHealth(controller->player) >> 8;
-#endif
+    maxHealth = Player_GetMaxHealth(((void *)(controller->player))) >> 8;
 #line 42
     healthPercent = (f32)health / (f32)maxHealth * 100.0f;
-#if __SIZEOF_POINTER__ > 4
-    ammoCount = Playerai_GetWeaponAmmo(GUEST_GET(controller->player, void *), GUEST_GET(controller->player, Player *)->selectedAction);
-#else
-#line 43
-    ammoCount = Playerai_GetWeaponAmmo(controller->player, controller->player->selectedAction);
-#endif
+    ammoCount = Playerai_GetWeaponAmmo(((void *)(controller->player)), ((Shared_ActorView *)controller->player)->selectedAction);
 #line 44
-#if __SIZEOF_POINTER__ > 4
-    ammoType = Playerai_GetWeaponClassId(GUEST_GET(controller->player, void *), GUEST_GET(controller->player, Player *)->selectedAction);
-#else
-#line 44
-    ammoType = Playerai_GetWeaponClassId(controller->player, controller->player->selectedAction);
-#endif
+    ammoType = Playerai_GetWeaponClassId(((void *)(controller->player)), ((Shared_ActorView *)controller->player)->selectedAction);
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    capacity = Player_GetAmmoCapacity(GUEST_GET(controller->player, void *), ammoType);
-#else
-#line 45
-    capacity = Player_GetAmmoCapacity(controller->player, ammoType);
-#endif
+    capacity = Player_GetAmmoCapacity(((void *)(controller->player)), ammoType);
 #line 46
     if (capacity != 0 && ammoCount != -1) {
         ammoPercent = (f32)ammoCount / (f32)capacity * 100.0f;
     } else {
         ammoPercent = 100.0f;
     }
-#if __SIZEOF_POINTER__ > 4
-    ammo0 = GUEST_GET(controller->player, Player *)->ammo[0];
-#else
-#line 51
-    ammo0 = controller->player->ammo[0];
-#endif
+    ammo0 = ((Shared_ActorView *)controller->player)->ammo[0];
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    ammo1 = GUEST_GET(controller->player, Player *)->ammo[1];
-#else
-#line 52
-    ammo1 = controller->player->ammo[1];
-#endif
+    ammo1 = ((Shared_ActorView *)controller->player)->ammo[1];
 #line 53
-#if __SIZEOF_POINTER__ > 4
-    ammo2 = GUEST_GET(controller->player, Player *)->ammo[2];
-#else
-#line 53
-    ammo2 = controller->player->ammo[2];
-#endif
+    ammo2 = ((Shared_ActorView *)controller->player)->ammo[2];
 #line 54
-    carrier = Playerai_FindPlayerWithMarker((char *)&g_playerViewRenderContext);
-    if (carrier != 0 && g_playerViewRenderContext.game.counters.m_bCTFOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (carrier == GUEST_GET(controller->player, Player *)) {
-#else
-#line 56
-        if (carrier == controller->player) {
-#endif
+    carrier = Playerai_FindPlayerWithMarker((char *)g_gameSession.menu);
+    if (carrier != 0 && g_gameSettings.counters.m_bCTFOn != 0) {
+        if (carrier == ((Player *)(controller->player))) {
 #line 57
             nextState = 10;
             Scaled_SetBehaviourState(controller, nextState);
             return 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(controller->target)!= 0) {
-#else
-#line 61
-        if (controller->target != 0) {
-#endif
+        if (((uintptr_t)(controller->target))!= 0) {
 #line 62
             nextState = 1;
             Scaled_SetBehaviourState(controller, nextState);
             return 1;
         }
     }
-    gameStatus = &g_matchRoundCounters;
-#if __SIZEOF_POINTER__ > 4
-    if (gameStatus->m_bFragTagOn != 0 && GUEST_GET(GUEST_GET(controller->player, Player *)->profile, struct AiProfile *)->bonus != 0) {
-#else
-#line 68
-    if (gameStatus->m_bFragTagOn != 0 && controller->player->profile->bonus != 0) {
-#endif
+    gameStatus = &g_gameSettings.counters;
+    if (gameStatus->m_bFragTagOn != 0 && ((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->bonus != 0) {
 #line 69
         if (gameStatus->m_FragTagFlipTimer > 0) {
             if (controller->state != 2) {
@@ -144,12 +91,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         return 1;
     }
     healthThreshold = (s32)((1.0f - Scaled_GetScaledAggression(controller)) * 80.0f);
-#if __SIZEOF_POINTER__ > 4
-    if (g_gameSettings.counters.enabled != 0 && GUEST_GET(GUEST_GET(controller->player, Player *)->profile, struct AiProfile *)->enabled != 0) {
-#else
-#line 81
-    if (g_gameSettings.counters.enabled != 0 && controller->player->profile->enabled != 0) {
-#endif
+    if (g_gameSettings.counters.enabled != 0 && ((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->enabled != 0) {
 #line 82
         healthThreshold = 0;
     }
@@ -172,12 +114,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         Scaled_SetBehaviourState(controller, nextState);
         return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (Scaled_MatchesBehaviorStateFilter(controller) != 0 && GUEST_GET_WORD(controller->target)== 0) {
-#else
-#line 103
-    if (Scaled_MatchesBehaviorStateFilter(controller) != 0 && controller->target == 0) {
-#endif
+    if (Scaled_MatchesBehaviorStateFilter(controller) != 0 && ((uintptr_t)(controller->target))== 0) {
 #line 104
         nextState = 2;
         Scaled_SetBehaviourState(controller, nextState);
@@ -193,26 +130,11 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         nextState = 2;
         Scaled_SetBehaviourState(controller, nextState);
         return 1;
-#if __SIZEOF_POINTER__ > 4
-    } else if (Scaled_MatchesBehaviorStateFilter(controller) == 0 && Scaled_IsBehaviorStateEight(controller) == 0 && GUEST_GET_WORD(controller->target)!= 0) {
-#else
-#line 118
-    } else if (Scaled_MatchesBehaviorStateFilter(controller) == 0 && Scaled_IsBehaviorStateEight(controller) == 0 && controller->target != 0) {
-#endif
+    } else if (Scaled_MatchesBehaviorStateFilter(controller) == 0 && Scaled_IsBehaviorStateEight(controller) == 0 && ((uintptr_t)(controller->target))!= 0) {
 #line 119
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(GUEST_GET(controller->player, Player *)->profile, struct AiProfile *)->enabled != 0) {
-#else
-#line 119
-        if (controller->player->profile->enabled != 0) {
-#endif
+        if (((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->enabled != 0) {
 #line 120
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(GUEST_GET(controller->player, Player *)->profile, struct AiProfile *)->character == 12) {
-#else
-#line 120
-            if (controller->player->profile->character == 12) {
-#endif
+            if (((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->character == 12) {
 #line 121
                 Scaled_SetBehaviourState(controller, 13);
                 return 1;

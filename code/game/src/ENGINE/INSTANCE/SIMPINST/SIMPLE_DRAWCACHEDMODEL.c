@@ -28,8 +28,8 @@ typedef struct SimpleInstanceOut {
     u16 type;
     u8 pad6[2];
     CVector3 position;
-    N64cGuestPtr region;
-    N64cGuestPtr variation;
+    void * region;
+    void * variation;
     u8 pad1C[0x50 - 0x1C];
     s32 owner;
     s32 f54;
@@ -71,14 +71,14 @@ void Simple_InitSimpleInstance(SimpleInstanceOut *inst, CROMSimpleInstance *rec,
     inst->f58 = 0;
     inst->f5C = 0;
     if (rec->variation == 0xFFFF) {
-        GUEST_SET(inst->variation, &g_defaultEffectDefinition);
+        ((inst->variation) = (&g_defaultEffectDefinition));
     } else {
-        GUEST_SET(inst->variation, Scene_GetActorDefinition(&g_world, rec->variation));
+        ((inst->variation) = (Scene_GetActorDefinition(&g_world, rec->variation)));
     }
     if (rec->region == 0xFFFF) {
-        GUEST_SET(inst->region, 0);
+        ((inst->region) = (0));
     } else {
-        GUEST_SET(inst->region, segments + (rec->region << 5));
+        ((inst->region) = (segments + (rec->region << 5)));
     }
     inst->flags = rec->flags | 2;
     inst->f1A0 = 0;
@@ -105,7 +105,7 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     MatrixF matrix;
     void **resource;
     {
-        const s32 *obj_type = GUEST_GET(obj->type, const s32 *);
+        const s32 *obj_type = ((const s32 *)(obj->type));
         if (obj_type != 0 && *obj_type == 8) {
             const R_ParticleLight *pl = R_PickupLight((unsigned)InstHdr_GetActorType(obj));
             if (pl != 0) {
@@ -121,7 +121,7 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     if (resource == 0) {
         return;
     }
-    if (*GUEST_GET(obj->type, s32 *) == 8) {
+    if (*((s32 *)(obj->type)) == 8) {
         BuildYawMatrix(&matrix, g_world.elapsed);
     } else {
         BuildYawMatrix(&matrix, obj->angle);
@@ -133,19 +133,15 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     Graphu64_ConvertMatrixToFixed(&matrix, obj->matrices[g_lightingBufferIndex]);
     R_InterpGlobalRecord((uint64_t)(uintptr_t)obj, R_INTERP_SIMPLE, 0, (uint64_t)(uint32_t)obj->model,
                          (uintptr_t)obj->matrices[g_lightingBufferIndex], (const float *)&matrix, R_INTERP_FLAG_NONE);
-    if (*GUEST_GET(obj->type, s32 *) != 12) {
+    if (*((s32 *)(obj->type)) != 12) {
         Geometry_DrawModelResource(resource, obj->matrices[g_lightingBufferIndex], 0, obj->lights, 0, obj->material);
-        if (!GUEST_GET_WORD(obj->cached)) {
+        if (!((uintptr_t)(obj->cached))) {
             Simpinst_SpawnModelEffect(obj, resource);
-            GUEST_SET_WORD(obj->cached, 1);
+            ((obj->cached) = (void *)(uintptr_t)(1));
         }
     }
     Cache_UnlockResource(0, resource);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_SIMPINST_SIMPLE_DRAWCACHEDMODEL_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_INSTANCE_SIMPINST_SIMPLE_DRAWCACHEDMODEL_C.H"
-#endif
 #endif
 /* end of guest layout checks */

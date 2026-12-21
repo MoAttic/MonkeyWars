@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "RESMGR/resmgr_string_memory.H"
@@ -12,54 +13,24 @@
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/SHARED_GAMESLOT.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakDefaultNoteNamesLocalized[];
-#else
-#line 14
-extern char *g_pakDefaultNoteNamesLocalized[];
-#endif
+extern void *g_pakDefaultNoteNamesLocalized[];
 extern char *g_pakEmptyNoteNamesLocalized_eu[];
 extern u8 *g_pakSpaceLabelScannedLocalized_eu[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSnapshotGameNames[];
-#else
-#line 17
-extern char *g_pakSnapshotGameNames[];
-#endif
+extern void *g_pakSnapshotGameNames[];
 extern char g_pakOverwriteNoteDialogResource_eu[];
-#if __SIZEOF_POINTER__ > 4
-#define ENTRY_TEXT(e) (GUEST_GET(GUEST_GET((e)->text, N64cGuestPtr *)[g_languageIndex], u8 *))
-#else
-#line 19
-#define ENTRY_TEXT(e) ((e)->text[g_languageIndex])
-#endif
+#define ENTRY_TEXT(e) (((u8 *)(((void **)((e)->text))[g_languageIndex])))
 #line 20
 #define PAK_HEADER_376C g_pakSpaceLabelScannedLocalized_eu
 #else
-#if __SIZEOF_POINTER__ > 4
-#define ENTRY_TEXT(e) (GUEST_GET(*GUEST_GET((e)->text, N64cGuestPtr *), u8 *))
-#else
-#line 22
-#define ENTRY_TEXT(e) (*(e)->text)
-#endif
+#define ENTRY_TEXT(e) (((u8 *)(*((void **)((e)->text)))))
 #line 23
 #define PAK_HEADER_376C (&g_pakSpaceLabelScannedText)
 #endif
 extern s32 g_pakUseScannedChannel;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakDefaultNoteNameFixed;
-#else
-#line 39
-extern char *g_pakDefaultNoteNameFixed;
-#endif
+extern void *g_pakDefaultNoteNameFixed;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakEmptyNoteNameFixed;
-#else
-#line 41
-extern char *g_pakEmptyNoteNameFixed;
-#endif
+extern void *g_pakEmptyNoteNameFixed;
 
 extern s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, u8 *name, u8 *ext, s32 *size,
                          char *companyCode, char *gameCode);
@@ -81,26 +52,11 @@ extern s32 g_worldSnapshotNoteBytes;
 
 extern Digits k_pakDigitsInitial;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSpaceLabelText;
-#else
-#line 63
-extern u8 *g_pakSpaceLabelText;
-#endif
+extern void *g_pakSpaceLabelText;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSpaceLabelScannedText;
-#else
-#line 65
-extern u8 *g_pakSpaceLabelScannedText;
-#endif
+extern void *g_pakSpaceLabelScannedText;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_unlockedLevelResultLabel;
-#else
-#line 67
-extern u8 *g_unlockedLevelResultLabel;
-#endif
+extern void *g_unlockedLevelResultLabel;
 
 extern s32 Note_GetFreePages(s32 ch, s32 *freeSpace);
 
@@ -109,7 +65,7 @@ extern u32 Note_BytesToPakPages(u32 size);
 static inline int space_required(int size) {size += 1552; return Note_BytesToPakPages(size);}
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #define PAK_OVERWRITE_NOTE_DIALOG g_pakOverwriteNoteDialogResource_eu
@@ -130,7 +86,7 @@ extern int Note_GetNoteGameName(s32 ch, s32 note, char **state);
 extern void Note_DecodeNoteText(void *state, char *name, s32 size);
 
 
-extern void Menu_OpenDialog(char *, char *, int, int, int);
+extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 
 extern void Note_ProbeStatus(s32 ch);
 
@@ -141,12 +97,7 @@ static inline void pickChannel(Shared_PakMenu *menu, s32 *ch)
     if (g_pakUseScannedChannel != 0) {
         *ch = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        *ch = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 94
-        *ch = menu->owner->controllerPort;
-#endif
+        *ch = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 95
     }
 }
@@ -156,19 +107,9 @@ static inline s32 findNote(s32 ch, s32 *found)
     char name[16];
     char *state;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    char *game = GUEST_GET(g_pakSnapshotGameNames[g_languageIndex], char *);
+    char *game = ((char *)(g_pakSnapshotGameNames[g_languageIndex]));
 #else
-#line 103
-    char *game = g_pakSnapshotGameNames[g_languageIndex];
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    char *game = GUEST_GET(g_pakSnapshotGameNameFixed, char *);
-#else
-#line 105
-    char *game = g_pakSnapshotGameNameFixed;
-#endif
+    char *game = ((char *)(g_pakSnapshotGameNameFixed));
 #endif
     s32 i;
 
@@ -213,31 +154,16 @@ s32 Snapshot_UpdateNoteLabel(PakNoteTextEntry *entry, PakNotesMenu *menu) {
     if (g_pakUseScannedChannel != 0) {
         ch = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        ch = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 150
-        ch = menu->owner->controllerPort;
-#endif
+        ch = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 151
     }
     result = Note_ReadNoteInfo(ch, index, &exists, name, ext, &size, companyCode, gameCode);
     if (exists != 0 && result == 0) {
         if (Note_ContainsInvalidNameByte(name, 16) != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(name, GUEST_GET(g_pakDefaultNoteNamesLocalized[g_languageIndex], char *));
+            XPlus_CopyString(name, ((char *)(g_pakDefaultNoteNamesLocalized[g_languageIndex])));
 #else
-#line 156
-            XPlus_CopyString(name, g_pakDefaultNoteNamesLocalized[g_languageIndex]);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(name, GUEST_GET(g_pakDefaultNoteNameFixed, char *));
-#else
-#line 158
-            XPlus_CopyString(name, g_pakDefaultNoteNameFixed);
-#endif
+            XPlus_CopyString(name, ((char *)(g_pakDefaultNoteNameFixed)));
 #endif
         }
     } else {
@@ -246,15 +172,8 @@ s32 Snapshot_UpdateNoteLabel(PakNoteTextEntry *entry, PakNotesMenu *menu) {
         XPlus_CopyString(name, g_pakEmptyNoteNamesLocalized_eu[game->language]);
         XPlus_CopyString(ext, g_pakEmptyNoteNamesLocalized_eu[game->language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(name, GUEST_GET(g_pakEmptyNoteNameFixed, char *));
-        XPlus_CopyString(ext, GUEST_GET(g_pakEmptyNoteNameFixed, char *));
-#else
-#line 166
-        placeholder = &g_pakEmptyNoteNameFixed;
-        XPlus_CopyString(name, *placeholder);
-        XPlus_CopyString(ext, *placeholder);
-#endif
+        XPlus_CopyString(name, ((char *)(g_pakEmptyNoteNameFixed)));
+        XPlus_CopyString(ext, ((char *)(g_pakEmptyNoteNameFixed)));
 #endif
         size = 0;
     }
@@ -302,23 +221,13 @@ s32 Snapshot_UpdateSpaceLabel(PakNoteTextEntry *entry, PakStatusPakSaveMenu *men
     if (g_pakUseScannedChannel != 0) {
         ch = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 217
-        ch = menu->slot->controllerPort;
-#endif
+        ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 218
     }
     digits = k_pakDigitsInitial;
     buffer = &digits;
     if (g_pakSaveMenuActiveDe != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(entry->text, &g_pakSpaceLabelText);
-#else
-#line 222
-        entry->text = &g_pakSpaceLabelText;
-#endif
+        ((entry->text) = (&g_pakSpaceLabelText));
 #line 223
         if (Note_GetFreePages(ch, &freeSpace) == 0) {
             if (g_pakProfileLoadMode_de) need=Note_BytesToPakPages(24); else need=space_required(g_worldSnapshotNoteBytes);
@@ -335,27 +244,12 @@ s32 Snapshot_UpdateSpaceLabel(PakNoteTextEntry *entry, PakStatusPakSaveMenu *men
             text[1] = digits.c[2];
         }
     } else if (g_pakUseScannedChannel != 0) {
-#if __SIZEOF_POINTER__ > 4
         header = (u8 **)PAK_HEADER_376C;
-#else
-#line 238
-        header = PAK_HEADER_376C;
-#endif
         goto fill;
     } else if (g_pakProfileLoadActive != 0) {
-#if __SIZEOF_POINTER__ > 4
         header = (u8 **)&g_pakSpaceLabelText;
-#else
-#line 241
-        header = &g_pakSpaceLabelText;
-#endif
     fill:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(entry->text, header);
-#else
-#line 243
-        entry->text = header;
-#endif
+        ((entry->text) = (header));
 #line 244
         result = Note_GetFreePages(ch, &freeSpace);
         need = Note_BytesToPakPages(g_worldSnapshotNoteBytes + 1552);
@@ -374,12 +268,7 @@ s32 Snapshot_UpdateSpaceLabel(PakNoteTextEntry *entry, PakStatusPakSaveMenu *men
             text[1] = digits.c[2];
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(entry->text, &g_unlockedLevelResultLabel);
-#else
-#line 261
-        entry->text = &g_unlockedLevelResultLabel;
-#endif
+        ((entry->text) = (&g_unlockedLevelResultLabel));
 #line 262
     }
     return 0;
@@ -414,21 +303,11 @@ s32 Snapshot_HandleMenuAction(s32 unused, Shared_PakMenu *menu, s32 unusedEvent)
     } else if (g_pakSaveMenuActiveDe != 0) {
         hasNote = findNote(use, &g_controllerPakOverwriteNoteIndex);
         if (hasNote != 0 && g_controllerPakOverwriteNoteIndex >= 0 && g_controllerPakOverwriteNoteIndex < 16) {
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, PAK_OVERWRITE_NOTE_DIALOG, GUEST_GET_WORD(menu->player), GUEST_GET_WORD(menu->owner), GUEST_WORD(int, g_pakAlternateReadyDialogResource));
-#else
-#line 295
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, PAK_OVERWRITE_NOTE_DIALOG, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->owner), GUEST_WORD(int, g_pakAlternateReadyDialogResource));
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, PAK_OVERWRITE_NOTE_DIALOG, ((uintptr_t)(menu->player)), ((uintptr_t)(menu->owner)), ((intptr_t)(g_pakAlternateReadyDialogResource)));
 #line 296
             return 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Snapshot_SaveSnapshotAndClose(GUEST_PTR(unused, void *), menu);
-#else
-#line 298
-        Snapshot_SaveSnapshotAndClose((void *)unused, menu);
-#endif
+        Snapshot_SaveSnapshotAndClose(((void *)(unused)), menu);
 #line 299
         return 1;
     }
@@ -461,12 +340,7 @@ s32 Snapshot_HandleMenuAction(s32 unused, Shared_PakMenu *menu, s32 unusedEvent)
         if (g_pakUseScannedChannel != 0) {
             c = g_introSelectedItem;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            c = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 330
-            c = menu->owner->controllerPort;
-#endif
+            c = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 331
         }
         ch = c;

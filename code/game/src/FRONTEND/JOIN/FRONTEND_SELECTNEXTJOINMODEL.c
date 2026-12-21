@@ -50,13 +50,7 @@ char s_FrontendSelectnextjoinmodelIANIMGText[8] =
    g_joinRequestEntries, copies the name of the entry the found id selects in that variant row to 0x10, redraws through Join_UpdateJoinRequestDisplay and plays sound
    0xE81. Returns zero. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_courseOptionsScreen;
-#else
-#line 59
-extern GUEST_PTR_FIELD(void *) g_courseOptionsScreen;
-#define g_courseOptionsScreen STORAGE_VIEW(g_courseOptionsScreen, struct LinkedWorldFlagsView *)
-#endif
+extern void *g_courseOptionsScreen;
 extern unsigned int g_rewardItemTiers[102];
 #define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, struct TextEntry [][17])
 extern void MarkMenuEventHandled(void);
@@ -74,18 +68,8 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
     if (FromTabBotOptions(Menu_GetPreviousScreenOwner(0))) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    variant = g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variant;
-#else
-#line 76
-    variant = g_joinRequestEntries[g_courseOptionsScreen->flags].variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].id);
-#else
-#line 77
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[g_courseOptionsScreen->flags].id);
-#endif
+    variant = g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variant;
+    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].id);
     do {
         variant--;
         if (variant < 0) {
@@ -97,48 +81,18 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
         }
         id = g_rewardItemTiers[variant][model].id;
     } while (id == -1);
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variant = variant;
-#else
-#line 89
-    g_joinRequestEntries[g_courseOptionsScreen->flags].variant = variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].id = id;
-#else
-#line 90
-    g_joinRequestEntries[g_courseOptionsScreen->flags].id = id;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyString(g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].name,
-#else
-#line 91
-    XPlus_CopyString(g_joinRequestEntries[g_courseOptionsScreen->flags].name,
-#endif
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variant = variant;
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].id = id;
+    XPlus_CopyString(g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].name,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         g_rewardItemTiers[variant][id].text[g_languageIndex]
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*GUEST_GET(g_rewardItemTiers[variant][id].text, N64cGuestPtr *), char *)
-#else
-#line 86
-        *g_rewardItemTiers[variant][id].text
-#endif
+        ((char *)(*((void **)(g_rewardItemTiers[variant][id].text))))
 #line 87
 #endif
     );
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variantC = variant;
-#else
-#line 89
-    g_joinRequestEntries[g_courseOptionsScreen->flags].variantC = variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Join_UpdateJoinRequestDisplay(GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags);
-#else
-#line 90
-    Join_UpdateJoinRequestDisplay(g_courseOptionsScreen->flags);
-#endif
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variantC = variant;
+    Join_UpdateJoinRequestDisplay(((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags);
     SoundElement_PlayFlatSound(3713);
     return 0;
 }
@@ -166,18 +120,8 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
     if (FromTabBotOptions(Menu_GetPreviousScreenOwner(0))) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    variant = g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variant;
-#else
-#line 118
-    variant = g_joinRequestEntries[g_courseOptionsScreen->flags].variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].id);
-#else
-#line 119
-    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[g_courseOptionsScreen->flags].id);
-#endif
+    variant = g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variant;
+    model = Join_FindJoinModelIndex(variant, g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].id);
     do {
         variant++;
         if (variant >= 3) {
@@ -189,48 +133,18 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
         }
         id = g_rewardItemTiers[variant][model].id;
     } while (id == -1);
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variant = variant;
-#else
-#line 131
-    g_joinRequestEntries[g_courseOptionsScreen->flags].variant = variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].id = id;
-#else
-#line 132
-    g_joinRequestEntries[g_courseOptionsScreen->flags].id = id;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    XPlus_CopyString(g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].name,
-#else
-#line 133
-    XPlus_CopyString(g_joinRequestEntries[g_courseOptionsScreen->flags].name,
-#endif
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variant = variant;
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].id = id;
+    XPlus_CopyString(g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].name,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         g_rewardItemTiers[variant][id].text[g_languageIndex]
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*GUEST_GET(g_rewardItemTiers[variant][id].text, N64cGuestPtr *), char *)
-#else
-#line 137
-        *g_rewardItemTiers[variant][id].text
-#endif
+        ((char *)(*((void **)(g_rewardItemTiers[variant][id].text))))
 #line 138
 #endif
     );
-#if __SIZEOF_POINTER__ > 4
-    g_joinRequestEntries[GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags].variantC = variant;
-#else
-#line 140
-    g_joinRequestEntries[g_courseOptionsScreen->flags].variantC = variant;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    id = GUEST_GET(g_courseOptionsScreen, struct LinkedWorldFlagsView *)->flags;
-#else
-#line 141
-    id = g_courseOptionsScreen->flags;
-#endif
+    g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variantC = variant;
+    id = ((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags;
     Join_UpdateJoinRequestDisplay(id);
     SoundElement_PlayFlatSound(3713);
     return 0;

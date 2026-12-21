@@ -20,20 +20,10 @@ s32 Option_UpdateOptionBit0Item(TextBoundsText *optionItem) {
         optionItem->flags &= 0xFEFFFFFF;
     }
     if (g_gameSettings & 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(optionItem->text, &g_menuOptionBit0EnabledText);
-#else
-#line 18
-        optionItem->text = &g_menuOptionBit0EnabledText;
-#endif
+        ((optionItem->text) = (&g_menuOptionBit0EnabledText));
 #line 19
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(optionItem->text, &g_menuOptionBit0DisabledText);
-#else
-#line 20
-        optionItem->text = &g_menuOptionBit0DisabledText;
-#endif
+        ((optionItem->text) = (&g_menuOptionBit0DisabledText));
 #line 21
     }
     return 0;
@@ -68,20 +58,10 @@ s32 Option_RefreshOptionBit1Item(struct MenuOptionLabel *optionItem) {
         optionItem->flags &= 0xFEFFFFFF;
     }
     if (g_gameSettings & 2) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(optionItem->text, &g_menuOptionBit1EnabledText);
-#else
-#line 54
-        optionItem->text = &g_menuOptionBit1EnabledText;
-#endif
+        ((optionItem->text) = (&g_menuOptionBit1EnabledText));
 #line 55
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(optionItem->text, &g_menuOptionBit1DisabledText);
-#else
-#line 56
-        optionItem->text = &g_menuOptionBit1DisabledText;
-#endif
+        ((optionItem->text) = (&g_menuOptionBit1DisabledText));
 #line 57
     }
     return 0;
@@ -109,20 +89,10 @@ s32 Option_UpdateOptionBit2Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x4) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit2EnabledText);
-#else
-#line 83
-        item->label = g_menuOptionBit2EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit2EnabledText));
 #line 84
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit2DisabledText);
-#else
-#line 85
-        item->label = g_menuOptionBit2DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit2DisabledText));
 #line 86
     }
     return 0;
@@ -149,20 +119,10 @@ s32 Option_UpdateOptionBit3Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x8) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit3EnabledText);
-#else
-#line 111
-        item->label = g_menuOptionBit3EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit3EnabledText));
 #line 112
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit3DisabledText);
-#else
-#line 113
-        item->label = g_menuOptionBit3DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit3DisabledText));
 #line 114
     }
     return 0;
@@ -189,20 +149,10 @@ s32 Option_UpdateOptionBit4Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x10) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit4EnabledText);
-#else
-#line 139
-        item->label = g_menuOptionBit4EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit4EnabledText));
 #line 140
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit4DisabledText);
-#else
-#line 141
-        item->label = g_menuOptionBit4DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit4DisabledText));
 #line 142
     }
     return 0;
@@ -229,20 +179,10 @@ s32 Option_UpdateOptionBit5Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x20) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit5EnabledText);
-#else
-#line 167
-        item->label = g_menuOptionBit5EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit5EnabledText));
 #line 168
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit5DisabledText);
-#else
-#line 169
-        item->label = g_menuOptionBit5DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit5DisabledText));
 #line 170
     }
     return 0;
@@ -269,20 +209,10 @@ s32 Option_UpdateOptionBit6Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x40) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit6EnabledText);
-#else
-#line 195
-        item->label = g_menuOptionBit6EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit6EnabledText));
 #line 196
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit6DisabledText);
-#else
-#line 197
-        item->label = g_menuOptionBit6DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit6DisabledText));
 #line 198
     }
     return 0;
@@ -309,20 +239,10 @@ s32 Option_UpdateOptionBit7Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x80) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit7EnabledText);
-#else
-#line 223
-        item->label = g_menuOptionBit7EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit7EnabledText));
 #line 224
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit7DisabledText);
-#else
-#line 225
-        item->label = g_menuOptionBit7DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit7DisabledText));
 #line 226
     }
     return 0;
@@ -349,20 +269,10 @@ s32 Option_UpdateOptionBit8Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x100) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit8EnabledText);
-#else
-#line 251
-        item->label = g_menuOptionBit8EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit8EnabledText));
 #line 252
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit8DisabledText);
-#else
-#line 253
-        item->label = g_menuOptionBit8DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit8DisabledText));
 #line 254
     }
     return 0;
@@ -389,20 +299,10 @@ s32 Option_UpdateOptionBit9Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x200) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit9EnabledText);
-#else
-#line 279
-        item->label = g_menuOptionBit9EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit9EnabledText));
 #line 280
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit9DisabledText);
-#else
-#line 281
-        item->label = g_menuOptionBit9DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit9DisabledText));
 #line 282
     }
     return 0;
@@ -429,20 +329,10 @@ s32 Option_UpdateOptionBit10Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x400) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit10EnabledText);
-#else
-#line 307
-        item->label = g_menuOptionBit10EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit10EnabledText));
 #line 308
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit10DisabledText);
-#else
-#line 309
-        item->label = g_menuOptionBit10DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit10DisabledText));
 #line 310
     }
     return 0;
@@ -469,20 +359,10 @@ s32 Option_UpdateOptionBit11Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x800) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit11EnabledText);
-#else
-#line 335
-        item->label = g_menuOptionBit11EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit11EnabledText));
 #line 336
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit11DisabledText);
-#else
-#line 337
-        item->label = g_menuOptionBit11DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit11DisabledText));
 #line 338
     }
     return 0;
@@ -509,20 +389,10 @@ s32 Option_UpdateOptionBit12Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x1000) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit12EnabledText);
-#else
-#line 363
-        item->label = g_menuOptionBit12EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit12EnabledText));
 #line 364
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit12DisabledText);
-#else
-#line 365
-        item->label = g_menuOptionBit12DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit12DisabledText));
 #line 366
     }
     return 0;
@@ -549,20 +419,10 @@ s32 Option_UpdateOptionBit13Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x2000) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit13EnabledText);
-#else
-#line 391
-        item->label = g_menuOptionBit13EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit13EnabledText));
 #line 392
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit13DisabledText);
-#else
-#line 393
-        item->label = g_menuOptionBit13DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit13DisabledText));
 #line 394
     }
     return 0;
@@ -589,20 +449,10 @@ s32 Option_UpdateOptionBit14Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x4000) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit14EnabledText);
-#else
-#line 419
-        item->label = g_menuOptionBit14EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit14EnabledText));
 #line 420
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit14DisabledText);
-#else
-#line 421
-        item->label = g_menuOptionBit14DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit14DisabledText));
 #line 422
     }
     return 0;
@@ -629,20 +479,10 @@ s32 Option_UpdateOptionBit15Item(struct MenuOptionLabelView *item) {
         item->flags &= ~0x1000000;
     }
     if (g_gameSettings & 0x8000) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit15EnabledText);
-#else
-#line 447
-        item->label = g_menuOptionBit15EnabledText;
-#endif
+        ((item->label) = (g_menuOptionBit15EnabledText));
 #line 448
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->label, g_menuOptionBit15DisabledText);
-#else
-#line 449
-        item->label = g_menuOptionBit15DisabledText;
-#endif
+        ((item->label) = (g_menuOptionBit15DisabledText));
 #line 450
     }
     return 0;

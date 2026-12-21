@@ -33,14 +33,8 @@ static inline f32 decode(u32 *stream, Polytrak2QuantizationRange range) {
     bitAddress = *streamPtr;
     local.range = range;
     width = local.range.value;
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3)), u32 *);
-#else
-#line 36
-    word = (u32 *) ((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((u32 *)(((bitAddress & 0xF0000000) |
+                    ((bitAddress & 0x0FFFFFE0) >> 3))));
 #line 38
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -90,14 +84,8 @@ unsigned int Polytrak2_ReadCursorBits(unsigned int *bitCursor, unsigned int bitC
     unsigned int next;
 
     bitAddress = *bitCursor;
-#if __SIZEOF_POINTER__ > 4
-    word = GUEST_PTR(((bitAddress & 0xF0000000) |
-                             ((bitAddress & 0x0FFFFFE0) >> 3)), unsigned int *);
-#else
-#line 86
-    word = (unsigned int *) ((bitAddress & 0xF0000000) |
-                             ((bitAddress & 0x0FFFFFE0) >> 3));
-#endif
+    word = ((unsigned int *)(((bitAddress & 0xF0000000) |
+                             ((bitAddress & 0x0FFFFFE0) >> 3))));
 #line 88
     shift = bitAddress & 0x1F;
     value = word[0];
@@ -157,7 +145,7 @@ char *Polytrak2_AppendOutputPackSection(Pack *pack, const void *source, s32 size
     pack->offsets[i + 1] = pack->offsets[i] + size;
     data = (char *)pack + pack->offsets[i];
     if (source) {
-        Libc_CopyBytes(data, source, size);
+        native_copy_bytes(data, source, size);
     }
     return data;
 }

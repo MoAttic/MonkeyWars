@@ -14,19 +14,11 @@ static inline Shared_Game *currentGame(void) {
 #define RESULTS_LANGUAGE (currentGame()->language)
 extern ResultsHeadingCharacter g_resultCharacterHeadingTranslations[];
 extern char g_resultsHeadingText[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_characterPreviewTextReferenceEu1[], g_characterPreviewTextReferenceShared6[], g_characterPreviewTextReferenceEu3[], g_characterPreviewTextReferenceShared7[], g_characterPreviewTextReferenceShared8[], g_resultsRoundsOneFormatLocalized[],
-    g_resultsRoundsTwoFormatLocalized[], g_resultsRoundsThreeFormatLocalized[], g_resultsLapsOneFormatLocalized[], g_resultsLapsTwoFormatLocalized[], g_resultsLapsThreeFormatLocalized[], g_resultsLapsFourFormatLocalized[],
-    g_resultsLapsFiveFormatLocalized[], g_resultsGoalOneFormatLocalized[], g_resultsGoalTwoFormatLocalized[], g_resultsTimeLimitFormatLocalized[], g_resultsMinutesSecondsOneFormatLocalized[], g_resultsMinutesSecondsTwoFormatLocalized[],
-    g_resultsMinutesOneFormatLocalized[], g_resultsMinutesTwoFormatLocalized[], g_resultsPlayerOrLivesOneFormatLocalized[], g_resultsPlayerOrLivesTwoFormatLocalized[], g_resultsGoalLabelFormatLocalized[], g_resultsGoalValueFormatLocalized[],
-    g_slotSelectionTextReferenceEu7[];
-#else
-extern char *g_characterPreviewTextReferenceEu1[], *g_characterPreviewTextReferenceShared6[], *g_characterPreviewTextReferenceEu3[], *g_characterPreviewTextReferenceShared7[], *g_characterPreviewTextReferenceShared8[], *g_resultsRoundsOneFormatLocalized[],
+extern void *g_characterPreviewTextReferenceEu1[], *g_characterPreviewTextReferenceShared6[], *g_characterPreviewTextReferenceEu3[], *g_characterPreviewTextReferenceShared7[], *g_characterPreviewTextReferenceShared8[], *g_resultsRoundsOneFormatLocalized[],
     *g_resultsRoundsTwoFormatLocalized[], *g_resultsRoundsThreeFormatLocalized[], *g_resultsLapsOneFormatLocalized[], *g_resultsLapsTwoFormatLocalized[], *g_resultsLapsThreeFormatLocalized[], *g_resultsLapsFourFormatLocalized[],
     *g_resultsLapsFiveFormatLocalized[], *g_resultsGoalOneFormatLocalized[], *g_resultsGoalTwoFormatLocalized[], *g_resultsTimeLimitFormatLocalized[], *g_resultsMinutesSecondsOneFormatLocalized[], *g_resultsMinutesSecondsTwoFormatLocalized[],
     *g_resultsMinutesOneFormatLocalized[], *g_resultsMinutesTwoFormatLocalized[], *g_resultsPlayerOrLivesOneFormatLocalized[], *g_resultsPlayerOrLivesTwoFormatLocalized[], *g_resultsGoalLabelFormatLocalized[], *g_resultsGoalValueFormatLocalized[],
     *g_slotSelectionTextReferenceEu7[];
-#endif
 #define RESULTS_CHARACTERS g_resultCharacterHeadingTranslations
 #define RESULTS_NAME_FORMAT g_resultsHeadingText
 #else
@@ -35,9 +27,5 @@ extern char *g_characterPreviewTextReferenceEu1[], *g_characterPreviewTextRefere
 #define RESULTS_NAME_FORMAT g_resultsNameFormat_de
 #endif
 /* A results text in the language the game settings select. */
-#if __SIZEOF_POINTER__ > 4
-#define RESULTS_TEXT(fixed, table) GUEST_GET(RW_LOCALIZED_TEXT(fixed, table, table, RESULTS_LANGUAGE), char *)
-#else
-#define RESULTS_TEXT(fixed, table) RW_LOCALIZED_TEXT(fixed, table, table, RESULTS_LANGUAGE)
-#endif
+#define RESULTS_TEXT(fixed, table) ((char *)(RW_LOCALIZED_TEXT(fixed, table, table, RESULTS_LANGUAGE)))
 #endif

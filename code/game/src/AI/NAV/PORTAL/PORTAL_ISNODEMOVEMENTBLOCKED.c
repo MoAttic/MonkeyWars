@@ -12,13 +12,7 @@
 #include "AI/NAV/PORTAL_INITSEARCHNODE.H"
 #include "COMMON/POOLED_FLOATS.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern struct {N64cGuestPtr pointStorage;} g_navigationGraph;
-#else
-#line 14
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, struct {s32 *pointStorage;})
-#endif
+extern CNavData g_navigationGraph;
 #line 15
 
 
@@ -62,27 +56,13 @@ extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, Collis
 
 /** Return an indexed record from the table referenced by the input. */
 void *Portal_GetGraphPoint(void *table, int index) {
-#if __SIZEOF_POINTER__ > 4
-    char *base = GUEST_GET(*(N64cGuestPtr *)table, char *);
-#else
-#line 54
-    char *base = *(char **)table;
-#endif
+    char *base = ((char *)(*(void **)table));
     int stride = *(int *)base;
     return base + (index * stride + 8);
 }
 
-/** Return an indexed record from the table at object offset 0x8. */
-void *Portal_GetStridedTableEntry(struct NavigationLinkListView *object, int index) {
-#if __SIZEOF_POINTER__ > 4
-    char *base = GUEST_GET(object->table, char *);
-#else
-#line 61
-    char *base = (char *)object->table;
-#endif
-#line 62
-    int stride = *(int *)base;
-    return base + (index * stride + 8);
+void *Portal_GetStridedTableEntry(CNavData *graph, int index) {
+    return navigationRecord(graph->m_pusNavLinks, index);
 }
 
 s32 Portal_IsReversibleLink(Link *link) {
@@ -121,20 +101,10 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   node->value = g_portalNodeInitialValue;
   node->key = nodeKey;
   node->state = -1;
-  node->flags = 0;
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(node->next, 0);
-#else
-#line 103
-  node->next = 0;
-#endif
+  node->previous = 0;
+  ((node->next) = (void *)(0));
 #line 104
-#if __SIZEOF_POINTER__ > 4
-  base = GUEST_GET(g_navigationGraph.pointStorage, s32 *);
-#else
-#line 104
-  base = g_navigationGraph.pointStorage;
-#endif
+  base = ((s32 *)(g_navigationGraph.points));
 #line 105
   nodeStorage = (char *)base + ((nodeKey * (*base)) + 8);
   entry = (NavigationPoint *)nodeStorage;
@@ -143,21 +113,11 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   {
     node->wait = g_portalNodeWaitAndHeightOffset[0];
   }
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(node->object, 0);
-#else
-#line 112
-  node->object = 0;
-#endif
+  ((node->object) = (void *)(0));
 #line 113
   node->ticks = 0;
   node->delay = 0;
-#if __SIZEOF_POINTER__ > 4
-  GUEST_SET_WORD(node->platform, 0);
-#else
-#line 115
-  node->platform = 0;
-#endif
+  ((node->platform) = (void *)(0));
 #line 116
   node->endpoint.x = 0;
   node->endpoint.y = 0;
@@ -188,12 +148,7 @@ s32 Portal_FindNearestPointIndex(struct NavigationSearchGraphView *pointSet, voi
     index = 0;
     if (pointSet->count > 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            items = GUEST_GET(pointSet->records, void *);
-#else
-#line 145
-            items = pointSet->records;
-#endif
+            items = ((void *)(pointSet->records));
 #line 146
             stride = *(s32 *)items;
             Graphu64_SubtractVectors(&offset, point, (char *)items + (index * stride + 8));
@@ -208,17 +163,12 @@ s32 Portal_FindNearestPointIndex(struct NavigationSearchGraphView *pointSet, voi
     return bestIndex;
 }
 
-int Portal_FindLinkIndex(Graph *graph, int from, int to) {
+int Portal_FindLinkIndex(CNavData *graph, int from, int to) {
     int i;
     Link *link;
 
-    for (i = 0; i < graph->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        link = (Link *)((char *)&GUEST_GET(graph->links, struct LinkTable *)->first + i * GUEST_GET(graph->links, NavigationStridedTableView *)->stride);
-#else
-#line 164
-        link = (Link *)((char *)&graph->links->first + i * graph->links->stride);
-#endif
+    for (i = 0; i < graph->m_nNavLinks; i++) {
+        link = Portal_GetStridedTableEntry(graph, i);
 #line 165
         if (link->from == from && link->to == to) {
             return i;
@@ -233,50 +183,31 @@ int Portal_FindLinkIndex(Graph *graph, int from, int to) {
     return -1;
 }
 
-s32 Portal_CollectIncidentLinks(NavigationLinkListView *list, s32 value, s32 *partners, s32 *indices) {
+s32 Portal_CollectIncidentLinks(CNavData *list, s32 value, s32 *partners, s32 *indices) {
     s32 i;
     s32 found;
 
     i = 0;
     found = 0;
-    if (list->count > 0) {
+    if (list->m_nNavLinks > 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            s32 product = i * GUEST_GET(list->table, struct IntPair *)->first;
-#else
-#line 186
-            s32 product = i * list->table->first;
-#endif
-#line 187
-            s32 offset = product + 8;
-            u16 *entry;
-            u16 *other_entry;
-
-#if __SIZEOF_POINTER__ > 4
-            entry = (u16 *)(GUEST_GET(list->table, char *) + offset);
-#else
-#line 191
-            entry = (u16 *)((char *)list->table + offset);
-#endif
-#line 192
-            other_entry = entry;
-
-            if (entry[0] == value) {
+            NavigationPortal *entry = Portal_GetStridedTableEntry(list, i);
+            if (entry->first == value) {
                 found++;
-                *partners = entry[1];
+                *partners = entry->second;
                 *indices = i;
                 indices++;
                 partners++;
             }
-            if (other_entry[1] == value) {
+            if (entry->second == value) {
                 found++;
-                *partners = other_entry[0];
+                *partners = entry->first;
                 *indices = i;
                 indices++;
                 partners++;
             }
             i++;
-        } while (i < list->count);
+        } while (i < list->m_nNavLinks);
     }
     return found;
 }
@@ -290,11 +221,7 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
     s32 *table;
     void *entry;
 
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(*(N64cGuestPtr *)nodeStorage, s32 *);
-#else
-    table = *nodeStorage;
-#endif
+    table = ((s32 *)(*(void **)nodeStorage));
     entry = (u8 *)table + ((nodeKey * table[0]) + 8);
     position = *(CVector3 *)entry;
     position.y += g_portalNodeWaitAndHeightOffset[1];
@@ -324,40 +251,25 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
 
 void *Portal_FindSearchNode(char *object, s32 current) {
     CNavData *graph = (CNavData *)object;
-#if __SIZEOF_POINTER__ > 4
-    NavigationSearchNode *record = GUEST_GET(graph->nodes, NavigationSearchNode *);
-#else
-#line 253
-    NavigationSearchNode *record = graph->nodes;
-#endif
+    NavigationSearchNode *record = ((NavigationSearchNode *)(graph->nodes));
 #line 254
     if (record != 0) {
         do {
             if (record->key == current) {
                 return record;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, NavigationSearchNode *);
-#else
-#line 259
-            record = record->next;
-#endif
+            record = ((NavigationSearchNode *)(record->next));
 #line 260
         } while (record != 0);
     }
     return 0;
 }
 
-void Portal_ResetSearchState(struct NavigationSearchGraphView *graph) {
-    struct NavigationSearchNodeView *node;
+void Portal_ResetSearchState(CNavData *graph) {
+    NavigationSearchNode *node;
     f32 k;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(graph->nodes, struct NavigationSearchNodeView *);
-#else
-#line 269
-    node = graph->nodes;
-#endif
+    node = ((NavigationSearchNode *)(graph->nodes));
 #line 270
     if (node != 0) {
         k = (-1.0f);
@@ -371,12 +283,7 @@ void Portal_ResetSearchState(struct NavigationSearchGraphView *graph) {
             node->open = 0;
             node->goal = 0;
             node->parent = 0;
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, struct NavigationSearchNodeView *);
-#else
-#line 282
-            node = node->next;
-#endif
+            node = ((NavigationSearchNode *)(node->next));
 #line 283
         } while (node != 0);
     }

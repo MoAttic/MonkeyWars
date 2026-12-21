@@ -1,4 +1,6 @@
+#include <stdint.h>
 #include "MENU/BUILD/DEFINITION_DATA.H"
+#include "MENU/BUILD/DEFINITION_ROWS.H"
 
 #if defined(VERSION_US_REV1)
 extern char g_menuPaged_Snapshot_SelectNote[];
@@ -19,17 +21,11 @@ struct {
     0x800D771C,
 };
 
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_menuItemFragment9, 32, 48)
-".long g_menuPaged_Menu_DrawMenuItemLabel,g_menuPaged_Snapshot_UpdateNoteLabel,g_menuPaged_Snapshot_SelectNote,0x00000000,0x00000000,0x00011001,0x00000000,0x01FF0000\n"
-".long 0x800D7720,g_menuPaged_Menu_DrawMenuItemLabel,g_menuPaged_Snapshot_UpdateNoteLabel,g_menuPaged_Snapshot_SelectNote\n"
-N64C_ASM_DATA_END);
-#else
 #line 22
 struct {
-    unsigned int resourceCallback1;
-    unsigned int callback1;
-    unsigned int initializeCallback1;
+    uintptr_t resourceCallback1;
+    uintptr_t callback1;
+    uintptr_t initializeCallback1;
     unsigned int parameter1;
     short type1;
     unsigned short reserved021;
@@ -41,13 +37,13 @@ struct {
     unsigned char blue1;
     unsigned char alpha1;
     int resource1;
-    unsigned int resourceCallback2;
-    unsigned int callback2;
-    unsigned int initializeCallback2;
+    uintptr_t resourceCallback2;
+    uintptr_t callback2;
+    uintptr_t initializeCallback2;
 } g_menuItemFragment9 = {
-    (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel,
-    (unsigned int)g_menuPaged_Snapshot_UpdateNoteLabel,
-    (unsigned int)g_menuPaged_Snapshot_SelectNote,
+    (uintptr_t)g_menuPaged_Menu_DrawMenuItemLabel,
+    (uintptr_t)g_menuPaged_Snapshot_UpdateNoteLabel,
+    (uintptr_t)g_menuPaged_Snapshot_SelectNote,
     0x00000000,
     0x0000,
     0x0000,
@@ -59,10 +55,9 @@ struct {
     0xFF,
     0x01,
     0x800D7720,
-    (unsigned int)g_menuPaged_Menu_DrawMenuItemLabel,
-    (unsigned int)g_menuPaged_Snapshot_UpdateNoteLabel,
-    (unsigned int)g_menuPaged_Snapshot_SelectNote,
+    (uintptr_t)g_menuPaged_Menu_DrawMenuItemLabel,
+    (uintptr_t)g_menuPaged_Snapshot_UpdateNoteLabel,
+    (uintptr_t)g_menuPaged_Snapshot_SelectNote,
 };
-#endif
 #line 59
 #endif

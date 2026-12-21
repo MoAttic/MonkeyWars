@@ -12,18 +12,18 @@
 
 enum { NOTE_BYTES = 1608, SLOTS_BYTES = 1600, FAILED_PANEL_STATE = 2 };
 
-extern s32 Note_ReadNoteData(s32 slot, s32 noteIndex, s32 destination, s32 length);
+extern s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length);
 extern s32 Note_DeleteNote(s32, s32);
 extern s32 Note_RewriteNoteData(s32 channel, s32 noteIndex, s32 length, void *data);
 
 s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     struct PakProfilePanelState *panel = &menu->players[player];
     PakSavePacket *packet = &menu->packet;
     IN_PakFmt pakFormat;
     s32 received = 0;
 
-    if (Note_ReadNoteData(player, channel, GUEST_WORD(s32, packet), NOTE_BYTES) == 0) {
+    if (Note_ReadNoteData(player, channel, ((void *)(packet)), NOTE_BYTES) == 0) {
         pakFormat = in_pakfmt_players_decode((unsigned char *)packet);
         if (pakFormat != IN_PAKFMT_BAD) {
             XPlus_CopyBytes(panel->slots, packet, SLOTS_BYTES);

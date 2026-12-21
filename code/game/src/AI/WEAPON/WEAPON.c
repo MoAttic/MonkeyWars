@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
@@ -50,23 +49,13 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect) {
     AiTarget *target = aiTarget;
-#if __SIZEOF_POINTER__ > 4
-    Playerai_DispatchWeaponFireEffect(GUEST_GET(target->player, struct AimPlayer *), effect);
-#else
-#line 47
-    Playerai_DispatchWeaponFireEffect(target->player, effect);
-#endif
+    Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(target->player)), effect);
 #line 48
 }
 
 /** Return the value pointed to by the indexed pointer table entry. */
 int Weapon_GetIndexedTableValue(int tableIndex) {
-#if __SIZEOF_POINTER__ > 4
-    return *GUEST_GET(g_weaponIndexedValueTable[tableIndex], int *);
-#else
-#line 52
-    return *g_weaponIndexedValueTable[tableIndex];
-#endif
+    return *((int *)(g_weaponIndexedValueTable[tableIndex]));
 }
 
 s32 Weapon_IsPrimarySwitchGroup(s32 weaponType) {
@@ -125,18 +114,8 @@ s32 Weapon_IsSpecialSwitchGroup(s32 weaponType) {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/SHARED_WORLDFUNC.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponLockedNoticeTextEu[];
-#else
-#line 117
-extern char *g_weaponLockedNoticeTextEu[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponLockedNoticeTextEuX[];
-#else
-#line 118
-extern char *g_weaponLockedNoticeTextEuX[];
-#endif
+extern void *g_weaponLockedNoticeTextEu[];
+extern void *g_weaponLockedNoticeTextEuX[];
 extern s32 Player_GetProfileAchievementFlag(Profile *, s32);
 extern s32 Player_GetPlayerIndex(Shared_MenuData *, WeaponPlayerPermissionView *);
 extern void Gsky_PostTargetedScreenMessage(Shared_MenuObject *, void *, char *, s32, f32);
@@ -162,19 +141,9 @@ s32 Weapon_CheckProfileFirePermission(WeaponPlayerPermissionView *pThis) {
             Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, pThis->hud,
 
 #if defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-                            GUEST_GET(g_weaponLockedNoticeTextEuX[settings->language], char *),
+                            ((char *)(g_weaponLockedNoticeTextEuX[settings->language])),
 #else
-#line 144
-                            g_weaponLockedNoticeTextEuX[settings->language],
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-                            GUEST_GET(g_weaponLockedNoticeTextEu[settings->language], char *),
-#else
-#line 146
-                            g_weaponLockedNoticeTextEu[settings->language],
-#endif
+                            ((char *)(g_weaponLockedNoticeTextEu[settings->language])),
 #endif
                             player, g_weaponPermissionNoticeDuration);
         }
@@ -217,21 +186,11 @@ int Weapon_CheckSinglePlayerFirePermission(WeaponPlayerPermissionView *player) {
     result = Player_GetProfileAchievementFlag((char *)&g_localPlayerProfiles[player->character], player->weapon);
     if (result == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->hud)!= 0) {
-#else
-#line 183
-        if (player->hud != 0) {
-#endif
+        if (((uintptr_t)(player->hud))!= 0) {
 #line 184
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage((char *)rules - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), GUEST_GET(player->hud, void *), GUEST_PTR(g_weaponLockedNoticeText, void *),
-#else
-#line 184
-            Gsky_PostTargetedScreenMessage((char *)rules - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), player->hud, GUEST_PTR(g_weaponLockedNoticeText, void *),
-#endif
+            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), ((void *)(player->hud)), ((void *)(g_weaponLockedNoticeText)),
 #line 185
-                          Player_GetPlayerIndex((char *)rules - ((ptrdiff_t)offsetof(Shared_MenuData, game)), player), g_weaponPermissionNoticeDuration);
+                          Player_GetPlayerIndex((char *)rules - ((char *)&((Shared_MenuData *)0)->game - (char *)0), player), g_weaponPermissionNoticeDuration);
         }
     }
     return result;
@@ -245,20 +204,10 @@ void Weapon_InitializeChargeForWeaponFive(Shared_ActorView *actorView, WeaponFir
     Shared_ActorView *weaponOwner;
     s16 idx;
 
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET(actorView->self, Shared_ActorView *);
-#else
-#line 199
-    weaponOwner = actorView->self;
-#endif
+    weaponOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->controller));
 #line 200
     idx = weaponOwner->selectedAction;
-#if __SIZEOF_POINTER__ > 4
-    fireState->charge = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[idx], void *))->chargeRate * g_weaponFiveChargeRateScale;
-#else
-#line 201
-    fireState->charge = ((WeaponInfo *)g_weaponInfoByType[idx])->chargeRate * g_weaponFiveChargeRateScale;
-#endif
+    fireState->charge = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponFiveChargeRateScale;
     if ((weaponOwner->selectedAction == 5) && (weaponOwner->weaponLoopSoundHandle == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 1130);
     }
@@ -275,19 +224,9 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
     s32 one;
     s16 state;
 
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((LevelActor *)actorStorage)->controller, void *);
-#else
-#line 218
-    actor = ((LevelActor *)actorStorage)->controller;
-#endif
+    actor = ((void *)(((LevelActor *)actorStorage)->controller));
 #line 219
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(((Shared_ActorView *)actor)->message, void *);
-#else
-#line 219
-    resource = ((Shared_ActorView *)actor)->message;
-#endif
+    resource = ((void *)(((Shared_ActorView *)actor)->message));
 #line 220
     result = -1;
     if (resource == 0) {
@@ -313,19 +252,9 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
     if ((state == 14) || (state == one) || (state == 0)) {
         result = ((Shared_ActorView *)actor)->unk_0x11F8;
     }
-#if __SIZEOF_POINTER__ > 4
-    Geometry_DrawModelResource(GUEST_GET(lookup->value, void **),
-#else
-#line 241
-    Geometry_DrawModelResource(lookup->value,
-#endif
+    Geometry_DrawModelResource(((void **)(lookup->value)),
 #line 242
-#if __SIZEOF_POINTER__ > 4
-                  GUEST_GET(((LevelActor *)actorStorage)->animationMatrices, void *), 1,
-#else
-#line 242
-                  ((LevelActor *)actorStorage)->animationMatrices, 1,
-#endif
+                  ((void *)(((LevelActor *)actorStorage)->animationMatrices)), 1,
 #line 243
                   (char *)(char *)&((LevelActor *)actorStorage)->lighting[g_lightingBufferIndex], 0, result);
 }
@@ -338,26 +267,11 @@ extern void Weapon_ApplySwitchAndRequestIdle(void *actor, void *fireState);
 void Weapon_InitializeFireStateCallbacks(void *actor, void *fireState) {
     f32 k = g_weaponFireInitialValue;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Dest *)fireState)->table, &g_weaponFireStateCallbackTable);
-#else
-#line 254
-    ((Dest *)fireState)->table = &g_weaponFireStateCallbackTable;
-#endif
+    ((((Dest *)fireState)->table) = (&g_weaponFireStateCallbackTable));
 #line 255
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(((Dest *)fireState)->enter, &Weapon_FireStateEnterCallbackEntry);
-#else
-#line 255
-    ((Dest *)fireState)->enter = &Weapon_FireStateEnterCallbackEntry;
-#endif
+    ((((Dest *)fireState)->enter) = (&Weaponai_UpdateCallbacksAndTimers));
 #line 256
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(((Dest *)fireState)->draw, &Weapon_FireStateDrawCallbackEntry);
-#else
-#line 256
-    ((Dest *)fireState)->draw = &Weapon_FireStateDrawCallbackEntry;
-#endif
+    ((((Dest *)fireState)->draw) = (&Weapon_DrawWeaponLookupModel));
 #line 257
     ((Dest *)fireState)->definitionHealth = 0;
     ((Dest *)fireState)->charge = 0;
@@ -416,20 +330,10 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 void Weapon_ResetControllerAndSpin(LevelActor *actor, WeaponFireState *fireState) {
     void *controller;
 
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(actor->controller, void *);
-#else
-#line 314
-    controller = actor->controller;
-#endif
+    controller = ((void *)(actor->controller));
 #line 315
     ((Shared_ActorView *)controller)->controllerMode = 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(((Shared_ActorView *)controller)->controllerOwner, 0);
-#else
-#line 316
-    ((Shared_ActorView *)controller)->controllerOwner = 0;
-#endif
+    ((((Shared_ActorView *)controller)->controllerOwner) = (void *)(0));
 #line 317
     ((Player *)controller)->controllerTimer = 0;
     fireState->spinStep = 0;
@@ -450,12 +354,7 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
         }
     }
     if ((actor->flags & 0x300000) && (actorView->remote != 0)) {
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(actorView->owner, void *);
-#else
-#line 336
-        owner = actorView->owner;
-#endif
+        owner = ((void *)(actorView->owner));
 #line 337
         wasActionReady = ((LevelActor *)owner)->actionReady;
         ((LevelActor *)owner)->actionReady = 0;
@@ -471,7 +370,7 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
 }
 
 void Weapon_ReleaseLinkedActorHandles(void *weaponActor) {
-    Player_ReleaseObjectHandles(GUEST_PTR((((struct ActorLinkedControllerView *) ((s8 *) weaponActor))->link), void *));
+    Player_ReleaseObjectHandles(((void *)((((struct ActorLinkedControllerView *) ((s8 *) weaponActor))->link))));
 #line 352
 }
 
@@ -479,20 +378,10 @@ void Weapon_InitializeChargeForWeaponEight(Shared_ActorView *actorView, WeaponFi
     void *weaponOwner;
     s16 idx;
 
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET(actorView->self, void *);
-#else
-#line 358
-    weaponOwner = actorView->self;
-#endif
+    weaponOwner = ((void *)(((LevelActor *)actorView)->controller));
 #line 359
     idx = ((Shared_ActorView *)weaponOwner)->selectedAction;
-#if __SIZEOF_POINTER__ > 4
-    fireState->charge = ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[idx], void *))->chargeRate * g_weaponEightChargeRateScale[0];
-#else
-#line 360
-    fireState->charge = ((WeaponInfo *)g_weaponInfoByType[idx])->chargeRate * g_weaponEightChargeRateScale[0];
-#endif
+    fireState->charge = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponEightChargeRateScale[0];
     if ((((Shared_ActorView *)weaponOwner)->selectedAction == 8) && (((Shared_ActorView *)weaponOwner)->weaponLoopSoundHandle == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
     }
@@ -501,12 +390,7 @@ void Weapon_InitializeChargeForWeaponEight(Shared_ActorView *actorView, WeaponFi
 void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
     Player *state;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(((Shared_Actor *)actor)->entity, Player *);
-#else
-#line 369
-    state = ((Shared_Actor *)actor)->entity;
-#endif
+    state = ((Player *)(((Shared_Actor *)actor)->entity));
 #line 370
     if (((WeaponFireState *)attack)->triggerMode != 0) {
         if (Weaponai_TryRequestFiringState(actor, attack) != 0) {
@@ -516,12 +400,7 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
             switch (state->selectedAction) {
             case 8:
                 SoundElement_PlaySoundAtPosition(2622, state->pos,
-#if __SIZEOF_POINTER__ > 4
-                              GUEST_WORD(s32, &state->pos), -1);
-#else
-#line 378
-                              (s32)&state->pos, -1);
-#endif
+                              ((&state->pos)), -1);
 #line 379
             case 0:
             case 14:
@@ -537,12 +416,7 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
         state->controllerTimer = 0;
     } else if ((state->selectedAction == 12) &&
                ((state->inputFlags & 0x4000) != 0)) {
-#if __SIZEOF_POINTER__ > 4
-        Player_ReleasePlayerParticleEmitters(GUEST_WORD(s32, state));
-#else
-#line 393
-        Player_ReleasePlayerParticleEmitters((s32)state);
-#endif
+        Player_ReleasePlayerParticleEmitters(((s32)(state)));
 #line 394
     }
 }
@@ -561,28 +435,17 @@ extern unsigned char g_weaponActionRecords[];
 void Weapon_ReleaseHandlesAndExitState39(void *weaponActor) {
     s32 weaponOwner;
     weaponOwner = (((struct ActorLinkedControllerView *) ((s8 *) weaponActor))->link);
-    Player_ReleaseObjectHandles(GUEST_PTR(weaponOwner, void *));
+    Player_ReleaseObjectHandles(((void *)(weaponOwner)));
 #line 411
-#if __SIZEOF_POINTER__ > 4
-    if ((((struct PlayerWeaponStateView *) (GUEST_PTR(weaponOwner, s8 *)))->action) == 39) {
-        Player_SetPlayerState(GUEST_PTR(weaponOwner, void *), GUEST_PTR(weaponOwner, void *), 2);
-#else
-#line 411
-    if ((((struct PlayerWeaponStateView *) ((s8 *) weaponOwner))->action) == 39) {
-        Player_SetPlayerState((void *) weaponOwner, (void *) weaponOwner, 2);
-#endif
+    if ((((struct PlayerWeaponStateView *) (((s8 *)(weaponOwner))))->action) == 39) {
+        Player_SetPlayerState(((void *)(weaponOwner)), ((void *)(weaponOwner)), 2);
 #line 413
     }
 }
 
 void Weapon_PlayStartupCue9E2(void *weaponActor) {
     void *weaponOwner;
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET((((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player), void *);
-#else
-#line 418
-    weaponOwner = (((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player);
-#endif
+    weaponOwner = ((void *)((((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player)));
 #line 419
     if ((((struct PlayerStartupSoundView *) ((s8 *) weaponOwner))->startupSoundNode) == 0) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2530);
@@ -595,21 +458,11 @@ void Weapon_AdvanceSpinAndTriggerMode(struct WeaponActorStateView *actor, void *
     void *value;
     void *controller;
 
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(actor->value, void *);
-#else
-#line 430
-    value = actor->value;
-#endif
+    value = ((void *)(actor->value));
 #line 431
     ((struct WeaponChargeAccumulatorView *)(attack))->value += (((struct WeaponOriginScalarView *)(attack))->value * g_frameElapsedTime) * 2.0f;
     spinStep = ((struct WeaponOriginScalarView *)(attack))->value;
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(((struct PlayerHeldWeaponView *)(value))->value, void *);
-#else
-#line 433
-    controller = ((struct PlayerHeldWeaponView *)(value))->value;
-#endif
+    controller = ((void *)(((struct PlayerHeldWeaponView *)(value))->value));
 #line 434
     if (!(spinStep < 0.0f
               ? g_weaponSpinNegativeFeedbackLimit < (-spinStep * g_weaponEightChargeRateScale[1])
@@ -634,12 +487,7 @@ void Weapon_AdvanceSpinAndTriggerMode(struct WeaponActorStateView *actor, void *
 }
 
 void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
-#if __SIZEOF_POINTER__ > 4
-    float v = GUEST_GET(event->source, struct SourceWeaponApplyScaledSideYaw *)->speed * g_weaponSideYawSpeedScale;
-#else
-#line 457
-    float v = event->source->speed * g_weaponSideYawSpeedScale;
-#endif
+    float v = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed * g_weaponSideYawSpeedScale;
 #line 458
 
     if (use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
@@ -657,12 +505,7 @@ void Weapon_UpdateNormalFireAction(void *actor, WeaponNormalFireActionView *atta
     s16 idx;
     s32 action;
 
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET(((Shared_ActorView *)o)->self, void *);
-#else
-#line 474
-    weaponOwner = (void *)((Shared_ActorView *)o)->self;
-#endif
+    weaponOwner = ((void *)(((LevelActor *)o)->controller));
 #line 475
     idx = ((Shared_ActorView *)weaponOwner)->action;
     action = g_weaponActionRecords[idx].action;
@@ -682,49 +525,24 @@ void Weapon_InitializeChargeAndStartupCues(Shared_ActorView *actorView, WeaponFi
     Shared_ActorView *weaponOwner;
     s16 index;
 
-#if __SIZEOF_POINTER__ > 4
-    cueOwner = GUEST_GET(actorView->self, Shared_ActorView *);
-#else
-#line 493
-    cueOwner = actorView->self;
-#endif
+    cueOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->controller));
 #line 494
     fireState->cueTimer = 0;
     if (use_hd_actor_weapon_models(cueOwner->remote != 0, g_playerWeaponClassMode.classMode)) {
-#if __SIZEOF_POINTER__ > 4
-        Playerai_DispatchWeaponFireEffect(GUEST_GET(actorView->self, struct AimPlayer *), 1017);
-#else
-#line 497
-        Playerai_DispatchWeaponFireEffect(actorView->self, 1017);
-#endif
+        Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actorView)->controller)), 1017);
 #line 498
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Playerai_DispatchWeaponFireEffect(GUEST_GET(actorView->self, struct AimPlayer *), 1227);
-#else
-#line 499
-        Playerai_DispatchWeaponFireEffect(actorView->self, 1227);
-#endif
+        Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actorView)->controller)), 1227);
 #line 500
     }
     Playerai_StartPrimaryAttachedSound(cueOwner, 1930);
     Playerai_StartSecondaryAttachedSound(cueOwner, 1920);
 
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET(actorView->self, Shared_ActorView *);
-#else
-#line 504
-    weaponOwner = actorView->self;
-#endif
+    weaponOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->controller));
 #line 505
     index = weaponOwner->selectedAction;
     fireState->charge =
-#if __SIZEOF_POINTER__ > 4
-        ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[index], void *))->chargeRate *
-#else
-#line 507
-        ((WeaponInfo *)g_weaponInfoByType[index])->chargeRate *
-#endif
+        ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
         g_weaponStartupChargeRateScale;
     if ((weaponOwner->selectedAction == 8) &&
         (weaponOwner->weaponLoopSoundHandle == 0)) {
@@ -736,12 +554,7 @@ void Weapon_ApplySideDependentYaw(void *object, Event *event) {
     f32 speed;
     s32 mode;
 
-#if __SIZEOF_POINTER__ > 4
-    speed = GUEST_GET(event->source, struct SourceWeaponApplyScaledSideYaw *)->speed;
-#else
-#line 519
-    speed = event->source->speed;
-#endif
+    speed = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed;
 #line 520
     mode = g_playerWeaponClassMode.classMode;
     if (use_hd_weapon_models(mode)) {
@@ -777,53 +590,28 @@ void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, WeaponFireState *f
     void *weaponOwner;
     s16 index;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->self, void *);
-#else
-#line 552
-    player = actor->self;
-#endif
+    player = ((void *)(((LevelActor *)actor)->controller));
 #line 553
     if (fireState->mode == 2) {
         Player_SetPlayerState(player, player, 2);
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
         if (use_hd_actor_weapon_models(((Shared_ActorView *)player)->remote != 0, g_playerWeaponClassMode.classMode)) {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->self, struct AimPlayer *), 1019);
-#else
-#line 559
-            Playerai_DispatchWeaponFireEffect(actor->self, 1019);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actor)->controller)), 1019);
 #line 560
         } else {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->self, struct AimPlayer *), 1229);
-#else
-#line 561
-            Playerai_DispatchWeaponFireEffect(actor->self, 1229);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actor)->controller)), 1229);
 #line 562
         }
         Actor_RequestActorState(actor, fireState, 4);
         Playerai_StartPrimaryAttachedSound(player, 2423);
         Playerai_StartSecondaryAttachedSound(player, 2420);
 
-#if __SIZEOF_POINTER__ > 4
-        weaponOwner = GUEST_GET(actor->self, void *);
-#else
-#line 567
-        weaponOwner = actor->self;
-#endif
+        weaponOwner = ((void *)(((LevelActor *)actor)->controller));
 #line 568
         index = ((Shared_ActorView *)weaponOwner)->selectedAction;
         fireState->charge =
-#if __SIZEOF_POINTER__ > 4
-            ((WeaponInfo *)GUEST_GET(g_weaponInfoByType[index], void *))->chargeRate *
-#else
-#line 570
-            ((WeaponInfo *)g_weaponInfoByType[index])->chargeRate *
-#endif
+            ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
             g_weaponChargeEntryCueAndRate[1];
         if ((((Shared_ActorView *)weaponOwner)->selectedAction == 8) &&
             (((Shared_ActorView *)weaponOwner)->weaponLoopSoundHandle == 0)) {
@@ -847,12 +635,7 @@ void Weapon_EmptyAlternateFireHook(void) {
 void Weapon_UpdateHeldAlternateFire(void *weaponActor, void *attack) {
     void *actor;
 
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((LevelActor *)weaponActor)->controller, void *);
-#else
-#line 594
-    actor = ((LevelActor *)weaponActor)->controller;
-#endif
+    actor = ((void *)(((LevelActor *)weaponActor)->controller));
 #line 595
     ((WeaponFireState *)attack)->mode = 2;
     if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
@@ -883,32 +666,17 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     s16 idx;
     s32 value;
 
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((ActorAnimationResourceView *)weaponActor)->owner, void *);
-#else
-#line 624
-    actor = ((ActorAnimationResourceView *)weaponActor)->owner;
-#endif
+    actor = ((void *)(((ActorAnimationResourceView *)weaponActor)->owner));
 #line 625
     idx = ((WeaponSpecialFirePlayerView *)(actor))->weaponActionIndex;
     value = g_weaponActionRecords[idx].action;
 
     if (((WeaponSpecialFirePlayerView *)(actor))->delay <= 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(((WeaponSpecialFirePlayerView *) actor)->controller, struct Ctrl *)->flag == 0 ||
-#else
-#line 629
-        if ((((struct Ctrl *) ((WeaponSpecialFirePlayerView *) actor)->controller)->flag == 0 ||
-#endif
+        if ((((struct Ctrl *)(((WeaponSpecialFirePlayerView *) actor)->controller))->flag == 0 ||
 #line 630
              g_gameSettings.counters.m_bFragTagOn == 0) &&
             (((WeaponSpecialFirePlayerView *)(actor))->actionFlags & 0x4000)) {
-#if __SIZEOF_POINTER__ > 4
-            Player_ReleasePlayerParticleEmitters(GUEST_WORD(s32, actor));
-#else
-#line 632
-            Player_ReleasePlayerParticleEmitters(GUEST_WORD(int, actor));
-#endif
+            Player_ReleasePlayerParticleEmitters(((s32)(actor)));
 #line 633
         }
     }
@@ -931,12 +699,7 @@ void Weapon_RequestReleaseOnEnabledEvent(void *a, struct WeaponEventSource *b) {
 
 void Weapon_PlayStartupCue80C(void *weaponActor) {
     void *weaponOwner;
-#if __SIZEOF_POINTER__ > 4
-    weaponOwner = GUEST_GET((((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player), void *);
-#else
-#line 654
-    weaponOwner = (((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player);
-#endif
+    weaponOwner = ((void *)((((struct ActorPlayerControllerView *) ((s8 *) weaponActor))->player)));
 #line 655
     if ((((struct PlayerStartupSoundView *) ((s8 *) weaponOwner))->startupSoundNode) == 0) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2060);
@@ -946,12 +709,7 @@ void Weapon_PlayStartupCue80C(void *weaponActor) {
 void Weapon_UpdateAlternateTriggerCompletion(LevelActor *actor, WeaponFireState *fireState) {
     void *controller;
 
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(actor->controller, void *);
-#else
-#line 663
-    controller = actor->controller;
-#endif
+    controller = ((void *)(actor->controller));
 #line 664
     if (fireState->triggerMode != 0) {
         fireState->mode = 2;
@@ -968,12 +726,7 @@ void Weapon_EaseSpinForActionFive(struct WeaponActorStateView *actor, void *fire
     void *value;
     void *controller;
 
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(actor->value, void *);
-#else
-#line 679
-    value = actor->value;
-#endif
+    value = ((void *)(actor->value));
 #line 680
     if (((struct WeaponModeByteView *)(fireState))->value == 5) {
         Graphu64_EaseValueToward(&((WeaponFireState *)fireState)->spin, (f32) g_weaponActionFiveSpinTarget * g_weaponActionFiveSpinTargetScale, 0.4f);
@@ -981,12 +734,7 @@ void Weapon_EaseSpinForActionFive(struct WeaponActorStateView *actor, void *fire
         Graphu64_EaseValueToward(&((WeaponFireState *)fireState)->spin, 0.0f, 0.4f);
     }
     spinStep = ((struct WeaponOriginScalarView *)(fireState))->value;
-#if __SIZEOF_POINTER__ > 4
-    controller = GUEST_GET(((struct PlayerHeldWeaponView *)(value))->value, void *);
-#else
-#line 686
-    controller = ((struct PlayerHeldWeaponView *)(value))->value;
-#endif
+    controller = ((void *)(((struct PlayerHeldWeaponView *)(value))->value));
 #line 687
     if (!(spinStep < 0.0f
               ? g_weaponActionFiveNegativeFeedbackLimit < (-spinStep * g_weaponActionFiveNegativeFeedbackScale)
@@ -1023,12 +771,7 @@ void Weapon_ApproachSpinPhaseAndRelease(void *actor, struct WeaponFireState *fir
 void Weapon_TranslateEventSixByPitch(void *matrix, void *eventStorage) {
     ActorEffectEventView *event = eventStorage;
     if (event->eventIndex == 6) {
-#if __SIZEOF_POINTER__ > 4
-        LevelActor *actor = GUEST_GET(event->actor, LevelActor *);
-#else
-#line 716
-        LevelActor *actor = event->actor;
-#endif
+        LevelActor *actor = ((LevelActor *)(event->actor));
 #line 717
         TranslateMatrixLocal(matrix, 0.0f, actor->pitch, 0.0f);
     }

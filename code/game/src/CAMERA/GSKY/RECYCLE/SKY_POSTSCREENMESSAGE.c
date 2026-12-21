@@ -48,32 +48,16 @@ f32 Gsky_StepValueTowardTarget(s32 unused0, f32 value, f32 target, f32 step) {
  * list at 0xE40 of the pool) and set up as a message centred horizontally 80 pixels above the bottom of the
  * screen, scaled by the given size. Returns the last message node. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenMessageSubstitutionReplacement;
-#else
-#line 50
-extern GUEST_PTR_FIELD(void *) g_screenMessageSubstitutionReplacement;
-#define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, u8 *)
-#endif
+extern void *g_screenMessageSubstitutionReplacement;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenMessageSubstitutionSource;
-#else
-#line 52
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-#endif
+extern void *g_screenMessageSubstitutionSource;
 
 static inline CCameraText *recycle(void *owner, void *pool) {
     struct ScreenMessageOwner *messageOwner = owner;
     struct ScreenMessagePool *messagePool = pool;
     CCameraText *oldest;
 
-#if __SIZEOF_POINTER__ > 4
-    oldest = GUEST_GET(messageOwner->activeMessages.head, CCameraText *);
-#else
-#line 59
-    oldest = messageOwner->activeMessages.head;
-#endif
+    oldest = ((CCameraText *)(messageOwner->activeMessages.head));
 #line 60
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
@@ -94,12 +78,7 @@ CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, 
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(g_screenMessageSubstitutionReplacement, u8 *);
-#else
-#line 79
-        text = g_screenMessageSubstitutionReplacement;
-#endif
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
     }
     p = text;
     line = p;
@@ -110,12 +89,7 @@ CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, 
                 message = recycle(owner, pool);
                 if (message != 0) {
                     message->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(message->text, line);
-#else
-#line 90
-                    message->text = line;
-#endif
+                    ((message->text) = (line));
 #line 91
                     message->m_nAlpha = 0;
                     message->alpha = 1.0f;

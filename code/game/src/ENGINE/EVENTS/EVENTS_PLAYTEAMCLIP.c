@@ -70,7 +70,7 @@ void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 
     void *resource;
 
     if ((sourceActor->actorKind == 1) && (sourceActor->flags & 0x300000)) {
-        resource = &((ControllerProfile *)GUEST_GET(GUEST_GET(targetContext->inner, struct Inner *)->resource, ControllerProfile *))->effectPool;
+        resource = &((ControllerProfile *)((ControllerProfile *)(((struct Inner *)(targetContext->inner))->resource)))->effectPool;
         emitterPosition.x = 0.0f;
         emitterPosition.y = 0.0f;
         emitterPosition.z = 0.0f;
@@ -112,24 +112,14 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
 
     switch (targetActor->type) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(sourceActor->kind, struct Kind *)->team != clipParams.team) {
-#else
-#line 97
-        if (sourceActor->kind->team != clipParams.team) {
-#endif
+        if (((struct Kind *)(sourceActor->kind))->team != clipParams.team) {
 #line 98
             return;
         }
         selected = targetActor->value;
         break;
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(targetActor->kind, struct Kind *)->value == targetActor->type) {
-#else
-#line 103
-        if (targetActor->kind->value == targetActor->type) {
-#endif
+        if (((struct Kind *)(targetActor->kind))->value == targetActor->type) {
 #line 104
             if (global[-371] & 0x40) {
                 scale = k_teamClipFlagFortyScale;
@@ -146,7 +136,6 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
     SoundElement_PlayPositionedSoundWithScale(clipParams.value, soundPosition, 0, selected, scale);
 }
 
-#if __SIZEOF_POINTER__ > 4
 void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {
     Filter * filter = filterArg;
     struct IntPair effectParams;
@@ -199,47 +188,3 @@ void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3
         ((Field_s32_2E0 *)(actor))->value = ((Field_s32_2E0 *)(actor))->value & ~(actorKind << params.first);
     }
 }
-#else
-void Events_SpawnFilteredActorEffect(void *actor, Filter *filter, s32 unusedEventKind, Triple position, struct IntPair effectParams) {
-    EffectSpawnModeView *object = actor;
-    switch (filter->type) {
-    case 0:
-        if (object->team != effectParams.second) {
-            return;
-        }
-        break;
-    case 1:
-        if (!(filter->mask & (filter->type << effectParams.second))) {
-            return;
-        }
-        break;
-    }
-    Barrel_SpawnActorEffect(actor, effectParams.first, position, 0);
-}
-
-void Events_FireWithinHeightRange(char *sourceActor, s32 target, s32 kind, TripleEventsFireWithinHeightRange eventPosition, struct IntPair params)
-{
-    LevelActor *actor = (LevelActor *)sourceActor;
-    f32 d = actor->position0.y - eventPosition.y;
-
-    if (d < 0.0f ? -d <= k_eventLowerHeightRange : d <= k_eventUpperHeightRange) {
-        fire(sourceActor, GUEST_PTR(target, void *), kind, *(CVector3 *)&eventPosition, params);
-    }
-}
-
-void Events_SetActorEventBit(void *sourceActor, s32 unused1, s32 unused2, s32 eventPositionBase, s32 unused4, s32 unused5, s32 unused6) {
-    u8 actorKind = *(u8 *)sourceActor;
-    if (actorKind == 1) {
-        s32 *p = &eventPositionBase;
-        ((Field_s32_2E0 *)(sourceActor))->value = ((Field_s32_2E0 *)(sourceActor))->value | (actorKind << p[3]);
-    }
-}
-
-void Events_ClearActorEventBit(void *actor, s32 unused1, s32 unused2, s32 eventPositionWord, s32 unused4, s32 unused5, s32 unused6) {
-    u8 actorKind = *(u8 *)actor;
-    if (actorKind == 1) {
-        s32 *p = &eventPositionWord;
-        ((Field_s32_2E0 *)(actor))->value = ((Field_s32_2E0 *)(actor))->value & ~(actorKind << p[3]);
-    }
-}
-#endif

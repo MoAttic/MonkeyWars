@@ -24,16 +24,9 @@ char *XPlus_MoveMemory(char *dst, const char *src, s32 n) {
         return dst;
     }
     if (dst < src) {
-#if __SIZEOF_POINTER__ > 4
-        count = GUEST_WORD(s32, src);
-        if ((count | GUEST_WORD(s32, dst)) & 3) {
-            if ((count ^ GUEST_WORD(s32, dst)) & 3) {
-#else
-#line 27
-        count = (s32)src;
-        if ((count | (s32)dst) & 3) {
-            if ((count ^ (s32)dst) & 3) {
-#endif
+        count = ((s32)(src));
+        if ((count | ((s32)(dst))) & 3) {
+            if ((count ^ ((s32)(dst))) & 3) {
 #line 30
                 count = n;
             } else if (n < 4) {
@@ -63,16 +56,9 @@ char *XPlus_MoveMemory(char *dst, const char *src, s32 n) {
     } else {
         src += n;
         d = dst + n;
-#if __SIZEOF_POINTER__ > 4
-        count = GUEST_WORD(s32, src);
-        if ((count | GUEST_WORD(s32, d)) & 3) {
-            if ((count ^ GUEST_WORD(s32, d)) & 3) {
-#else
-#line 58
-        count = (s32)src;
-        if ((count | (s32)d) & 3) {
-            if ((count ^ (s32)d) & 3) {
-#endif
+        count = ((s32)(src));
+        if ((count | ((s32)(d))) & 3) {
+            if ((count ^ ((s32)(d))) & 3) {
 #line 61
                 count = n;
             } else if (n < 5) {
@@ -305,24 +291,13 @@ void XPlus_PartitionSortRange(char *base, char *max) {
     do {
         mid = i = base + g_xplusSortElementSize * ((unsigned)(lo / g_xplusSortElementSize) >> 1);
         if (lo >= g_xplusSortMedianThreshold) {
-#if __SIZEOF_POINTER__ > 4
-            j = (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))((jj = base), i) > 0 ? jj : i);
-            if (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(j, (tmp = max - g_xplusSortElementSize)) > 0) {
+            j = (((s32 (*)(char *, char *))(g_xplusSortComparator))((jj = base), i) > 0 ? jj : i);
+            if (((s32 (*)(char *, char *))(g_xplusSortComparator))(j, (tmp = max - g_xplusSortElementSize)) > 0) {
                 j = (j == jj ? i : jj);
-                if (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(j, tmp) < 0) {
+                if (((s32 (*)(char *, char *))(g_xplusSortComparator))(j, tmp) < 0) {
                     j = tmp;
                 }
             }
-#else
-#line 308
-            j = (g_xplusSortComparator((jj = base), i) > 0 ? jj : i);
-            if (g_xplusSortComparator(j, (tmp = max - g_xplusSortElementSize)) > 0) {
-                j = (j == jj ? i : jj);
-                if (g_xplusSortComparator(j, tmp) < 0) {
-                    j = tmp;
-                }
-            }
-#endif
             if (j != i) {
                 ii = g_xplusSortElementSize;
                 do {
@@ -333,21 +308,11 @@ void XPlus_PartitionSortRange(char *base, char *max) {
             }
         }
         for (i = base, j = max - g_xplusSortElementSize;;) {
-#if __SIZEOF_POINTER__ > 4
-            while (i < mid && GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(i, mid) <= 0) {
-#else
-#line 325
-            while (i < mid && g_xplusSortComparator(i, mid) <= 0) {
-#endif
+            while (i < mid && ((s32 (*)(char *, char *))(g_xplusSortComparator))(i, mid) <= 0) {
                 i += g_xplusSortElementSize;
             }
             while (j > mid) {
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(mid, j) <= 0) {
-#else
-#line 329
-                if (g_xplusSortComparator(mid, j) <= 0) {
-#endif
+                if (((s32 (*)(char *, char *))(g_xplusSortComparator))(mid, j) <= 0) {
                     j -= g_xplusSortElementSize;
                     continue;
                 }
@@ -409,12 +374,7 @@ void XPlus_SortArray(char *base, s32 n, s32 size, s32 (*compare)(char *a, char *
     g_xplusSortPartitionThreshold = size * 4;
     g_xplusSortMedianThreshold = size * 6;
     g_xplusSortElementSize = size;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(g_xplusSortComparator, compare);
-#else
-#line 391
-    g_xplusSortComparator = compare;
-#endif
+    ((g_xplusSortComparator) = (compare));
     max = base + n * size;
     if (n >= 4) {
         XPlus_PartitionSortRange(base, max);
@@ -423,12 +383,7 @@ void XPlus_SortArray(char *base, s32 n, s32 size, s32 (*compare)(char *a, char *
         hi = max;
     }
     for (j = lo = base; (lo += g_xplusSortElementSize) < hi;) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(j, lo) > 0) {
-#else
-#line 400
-        if (g_xplusSortComparator(j, lo) > 0) {
-#endif
+        if (((s32 (*)(char *, char *))(g_xplusSortComparator))(j, lo) > 0) {
             j = lo;
         }
     }
@@ -440,12 +395,7 @@ void XPlus_SortArray(char *base, s32 n, s32 size, s32 (*compare)(char *a, char *
         }
     }
     for (min = base; (hi = min += g_xplusSortElementSize) < max;) {
-#if __SIZEOF_POINTER__ > 4
-        while (GUEST_GET_CB(g_xplusSortComparator, s32 (*)(char *, char *))(hi -= g_xplusSortElementSize, min) > 0) {
-#else
-#line 412
-        while (g_xplusSortComparator(hi -= g_xplusSortElementSize, min) > 0) {
-#endif
+        while (((s32 (*)(char *, char *))(g_xplusSortComparator))(hi -= g_xplusSortElementSize, min) > 0) {
         }
         if ((hi += g_xplusSortElementSize) != min) {
             for (lo = min + g_xplusSortElementSize; --lo >= min;) {
@@ -477,12 +427,7 @@ void *XPlus_FillMemory(void *destination, int fillValue, u32 byteCount) {
         goto word_test;
     }
 align_test:
-#if __SIZEOF_POINTER__ > 4
-    if (!(GUEST_WORD(u32, cur) & 3)) {
-#else
-#line 428
-    if (!((u32)cur & 3)) {
-#endif
+    if (!(((u32)(cur)) & 3)) {
 #line 429
         goto word_test;
     }
@@ -911,12 +856,7 @@ void *XPlus_FillBytes(void *destination, int value, u32 count) {
         goto word_test;
     }
 align_test:
-#if __SIZEOF_POINTER__ > 4
-    if (!(GUEST_WORD(u32, cur) & 3)) {
-#else
-#line 856
-    if (!((u32)cur & 3)) {
-#endif
+    if (!(((u32)(cur)) & 3)) {
 #line 857
         goto word_test;
     }
@@ -975,18 +915,10 @@ s32 XPlus_CompareMemory(u8 *a, u8 *b, s32 count) {
     if (count < 4) {
         goto block_17;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_WORD(u32, aCursor) & 3) {
+    if (((u32)(aCursor)) & 3) {
         goto block_17;
     }
-    if (GUEST_WORD(u32, bCursor) & 3) {
-#else
-#line 914
-    if ((u32)aCursor & 3) {
-        goto block_17;
-    }
-    if ((u32)bCursor & 3) {
-#endif
+    if (((u32)(bCursor)) & 3) {
 #line 918
         goto block_17;
     }
@@ -1127,32 +1059,17 @@ void XPlus_BuildPath(u8 *path, u8 *drive, u8 *directory, u8 *name, u8 *extension
 void XPlus_InitializeSemaphore(void *messageSemaphore) {
     MessageSemaphore *semaphore = messageSemaphore;
     osCreateMesgQueue(messageSemaphore, &semaphore->message, 1);
-#if __SIZEOF_POINTER__ > 4
     osSendMesg(messageSemaphore, (OSMesg)1, 1);
-#else
-#line 1057
-    osSendMesg(messageSemaphore, GUEST_PTR(1, void *), 1);
-#endif
 #line 1058
 }
 
 void XPlus_AcquireSemaphore(s32 queue) {
-#if __SIZEOF_POINTER__ > 4
-    osRecvMesg(GUEST_PTR(queue, struct OSMesgQueue *), GUEST_PTR(queue + 24, OSMesg *), 1);
-#else
-#line 1061
-    osRecvMesg(GUEST_PTR(queue, void *), GUEST_PTR(queue + 24, void *), 1);
-#endif
+    osRecvMesg(((struct OSMesgQueue *)(queue)), ((OSMesg *)(queue + 24)), 1);
 #line 1062
 }
 
 void XPlus_ReleaseSemaphore(s32 *queue) {
-#if __SIZEOF_POINTER__ > 4
     osSendMesg(queue, (OSMesg)1, 1);
-#else
-#line 1065
-    osSendMesg(queue, GUEST_PTR(1, void *), 1);
-#endif
 #line 1066
 }
 

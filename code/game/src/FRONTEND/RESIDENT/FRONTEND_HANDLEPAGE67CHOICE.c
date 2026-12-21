@@ -28,7 +28,7 @@ s32 Frontend_AcknowledgePage67Event(void) {
 /* 8042E080_93.CPP */
 /* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled: 0x3D8 clears g_simpleObjectPauseState, calls Tsmos_DeactivateControllerState, then calls Frontend_StartMenuImageTransition on g_residentChoiceScreen when ScenarioSetup_StartRandomCupStage reports non-zero or else Frontend_RequestScreenMode_AchieveUpdateresultsscreen with zero and SmXlate_SwitchScreen with 0x14; 0x3D9 calls SmXlate_SwitchScreen with one. Returns zero.
    Adapted from Frontend_ActivatePauseMenuAction with the message numbers and the arms changed. */
-extern GUEST_FIELD(void *) g_residentChoiceScreen;
+extern void * g_residentChoiceScreen;
 extern void Tsmos_DeactivateControllerState(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern s32 ScenarioSetup_IsCupSelected(void);
@@ -59,12 +59,7 @@ s32 Frontend_HandlePage67Choice(void) {
             Frontend_RequestScreenMode(0);
             SmXlate_SwitchScreen(20);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            Frontend_StartMenuImageTransition(GUEST_PTR(g_residentChoiceScreen, s32 *));
-#else
-#line 57
-            Frontend_StartMenuImageTransition(GUEST_PTR(g_residentChoiceScreen, void *));
-#endif
+            Frontend_StartMenuImageTransition(((s32 *)(g_residentChoiceScreen)));
 #line 58
         }
         return 0;
@@ -87,34 +82,19 @@ s32 Frontend_DispatchResidentActorEvent(void *menuActor, s32 eventKind, s32 even
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_residentActorEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 79
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 80
         do {
             if (row->event == eventKind) {
                 actor = menuActor;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#else
-#line 85
-                    return row->handler(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(menuActor, eventKind, eventDataOne, eventDataTwo, eventDataThree);
 #line 86
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 89
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 90
     }
     return 0;

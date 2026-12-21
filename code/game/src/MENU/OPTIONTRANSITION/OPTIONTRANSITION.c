@@ -65,12 +65,7 @@ s32 Menu_ResolveMatchExitScreen(s32 screen) {
 
 s32 Menu_CreateOptionsImageTransition(void) {
     s32 *record = Cache_AllocateMemory(36);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsImageTransition, record);
-#else
-#line 22
-    g_optionsImageTransition = record;
-#endif
+    ((g_optionsImageTransition) = (record));
     record[7] = 0;
     record[8] = 0;
     Frontend_InitMenuImage(record, 103, 0, 0, 0);
@@ -146,18 +141,8 @@ extern void MarkMenuEventHandled(void);
 
 
 s32 Menu_DestroyOptionsImageTransition(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_optionsImageTransition, s32 *));
-#else
-#line 89
-    Cache_FreeMemory(g_optionsImageTransition);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_optionsImageTransition, 0);
-#else
-#line 90
-    g_optionsImageTransition = 0;
-#endif
+    Cache_FreeMemory(((s32 *)(g_optionsImageTransition)));
+    ((g_optionsImageTransition) = (0));
     s_quickmatchOptionsTransition = 0;
     s_entryFramesLeft = 0;
     return 0;
@@ -174,32 +159,12 @@ s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
         return 0;
     }
     if (event == 1) {
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_optionsImageTransition, s32 *)) != 1) {
-#else
-#line 96
-        if (Frontend_GetMenuImageState(g_optionsImageTransition) != 1) {
-#endif
+        if (Frontend_GetMenuImageState(((s32 *)(g_optionsImageTransition))) != 1) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        Frontend_DrawMenuImage(GUEST_GET(g_optionsImageTransition, s32 *));
-#else
-#line 99
-        Frontend_DrawMenuImage(g_optionsImageTransition);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_AdvanceMenuImageTransition(GUEST_GET(g_optionsImageTransition, s32 *));
-#else
-#line 100
-        Frontend_AdvanceMenuImageTransition(g_optionsImageTransition);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_optionsImageTransition, s32 *)) != 2) {
-#else
-#line 101
-        if (Frontend_GetMenuImageState(g_optionsImageTransition) != 2) {
-#endif
+        Frontend_DrawMenuImage(((s32 *)(g_optionsImageTransition)));
+        Frontend_AdvanceMenuImageTransition(((s32 *)(g_optionsImageTransition)));
+        if (Frontend_GetMenuImageState(((s32 *)(g_optionsImageTransition))) != 2) {
             return 0;
         }
         if (options_scene_open()) {
@@ -231,21 +196,11 @@ s32 Menu_StartOptionsImageTransition(void) {
         return 0; /* the notice is still sweeping in: a press waits, so two whooshes never overlap */
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (Frontend_GetMenuImageState(GUEST_GET(g_optionsImageTransition, s32 *)) == one) {
-#else
-#line 124
-    if (Frontend_GetMenuImageState(g_optionsImageTransition) == one) {
-#endif
+    if (Frontend_GetMenuImageState(((s32 *)(g_optionsImageTransition))) == one) {
         return 0;
     }
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_optionsImageTransition, s32 *)[8] != one) {
-#else
-#line 128
-    if (g_optionsImageTransition[8] != one) {
-#endif
+    if (((s32 *)(g_optionsImageTransition))[8] != one) {
         return 0;
     }
     Tsmos_DeactivateControllerState();
@@ -253,35 +208,20 @@ s32 Menu_StartOptionsImageTransition(void) {
         Cinema_ReleaseSequenceContext();
         ScenarioSetup_ResetSelectionIndicators();
     }
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StartMenuImageTransition(GUEST_GET(g_optionsImageTransition, s32 *));
-#else
-#line 136
-    Frontend_StartMenuImageTransition(g_optionsImageTransition);
-#endif
+    Frontend_StartMenuImageTransition(((s32 *)(g_optionsImageTransition)));
     return 0;
 }
 
 s32 Menu_HandleOptionsTransitionRequest(void *first, void *second, u32 event, s32 value) {
     if ((event >> 16) == 3 && value == 11) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_optionsImageTransition, s32 *)[8] = 1;
-#else
-#line 143
-        g_optionsImageTransition[8] = 1;
-#endif
+        ((s32 *)(g_optionsImageTransition))[8] = 1;
     }
     return 0;
 }
 
 s32 Menu_RequestOptionsImageTransition(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_optionsImageTransition, s32 *)[8] = 1;
-#else
-#line 149
-    g_optionsImageTransition[8] = 1;
-#endif
+    ((s32 *)(g_optionsImageTransition))[8] = 1;
     return 0;
 }
 
@@ -294,33 +234,18 @@ s32 Menu_DispatchOptionsTransitionEvent(void *object, s32 event, s32 eventData, 
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_optionsTransitionEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 162
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 163
         do {
             if (row->event == event) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) object))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(object, event, eventData, eventValue, eventContext);
-#else
-#line 167
-                    return row->handler(object, event, eventData, eventValue, eventContext);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(object, event, eventData, eventValue, eventContext);
 #line 168
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 171
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 172
     }
     return 0;

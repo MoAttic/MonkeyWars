@@ -8,7 +8,7 @@
 
 extern f32 CCollision_GetSurfaceHeight(struct Query *, f32, f32);
 
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
@@ -84,18 +84,13 @@ void CCollision_ProjectSegmentOntoSurface(CollisionSegmentSurface *segment, stru
         segment->height = start;
         return;
     }
-    share = Gu_Sqrtf(flat / total);
+    share = R_Sqrtf(flat / total);
     node = segment->node;
     nx = segment->x0 + (share * (segment->x1 - segment->x0));
     segment->height = start + (share * span);
     segment->x1 = nx;
     segment->y1 = segment->y0 + (share * (segment->y1 - segment->y0));
-#if __SIZEOF_POINTER__ > 4
-    limit = GUEST_GET(segment->limits, Field_f32_10 *)->value;
-#else
-#line 93
-    limit = segment->limits->value;
-#endif
+    limit = ((Field_f32_10 *)(segment->limits))->value;
 #line 94
     target = node;
     if (1.0f < limit) {

@@ -16,7 +16,7 @@ extern const f32 g_playerImpactMinimumVerticalSpeed;
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, s32 position, s32 ownerId);
+extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPosition, s32 ownerId);
 
 /* Runs a player's landing state: sets state 0xD when the value at 0x6C8 is zero or 0xE otherwise,
    applies the movement tables g_playerFloatViewAngleParameters and g_playerFloatMovementParameters, picks animation 0x8A2 for the model
@@ -56,12 +56,7 @@ void Player_AbsorbImpact(void *player, LevelActor *actor) {
     }
 
     ((Shared_ActorView *)player)->collisionState = 0;
-#if __SIZEOF_POINTER__ > 4
-    Gsky_ResetHeadBob(GUEST_GET(((Shared_ActorView *)player)->message, struct GameplayCamera *));
-#else
-#line 59
-    Gsky_ResetHeadBob(((Shared_ActorView *)player)->message);
-#endif
+    Gsky_ResetHeadBob(((struct GameplayCamera *)(((Shared_ActorView *)player)->message)));
 #line 60
     TeamSelect_EmptyWeaponWheelHook();
 
@@ -175,12 +170,7 @@ void Player_ResetStunAndReleaseHandles(void *widget) {
     player->stun = 0;
     player->marker.time = 0.0f;
     actor->flags |= 0x01000000;
-#if __SIZEOF_POINTER__ > 4
-    Player_ReleaseObjectHandles(GUEST_PTR(GUEST_WORD(s32, widget), struct ItemsHandleOwner *));
-#else
-#line 172
-    Player_ReleaseObjectHandles(GUEST_PTR(widget, void *));
-#endif
+    Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(((uintptr_t)(widget)))));
 #line 173
 }
 

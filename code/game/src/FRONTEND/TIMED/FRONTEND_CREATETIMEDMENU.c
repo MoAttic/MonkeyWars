@@ -21,34 +21,19 @@ s32 Frontend_DispatchConfirmationEvent(void *eventTarget, s32 eventId, s32 event
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_confirmationMenuEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 23
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 24
         do {
             if (row->event == eventId) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#else
-#line 29
-                    return row->handler(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, eventId, eventCode, eventValue, repeatCount);
 #line 30
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 33
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 34
     }
     return 0;
@@ -73,19 +58,9 @@ enum { PAUSE_RESTART_PANEL_ID = 983 };
 #endif
 
 s32 Frontend_CreateTimedMenu(struct Pair14 *window) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_residentChoiceScreen, Cache_AllocateMemory(28));
-#else
-#line 49
-    g_residentChoiceScreen = Cache_AllocateMemory(28);
-#endif
+    ((g_residentChoiceScreen) = (Cache_AllocateMemory(28)));
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_residentChoiceScreen, void *), 103, 0, 0, 0);
-#else
-#line 51
-    Frontend_InitMenuImage(g_residentChoiceScreen, 103, 0, 0, 0);
-#endif
+    Frontend_InitMenuImage(((void *)(g_residentChoiceScreen)), 103, 0, 0, 0);
     if (Frontend_GetScreenMode() == 1) {
         window->first = 98;
         window->second = 69;

@@ -17,33 +17,18 @@ s32 Menu_DispatchExtraOptionsEvent(void *object, s32 event, s32 eventData, s32 e
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_extraOptionsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 20
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 21
         do {
             if (row->event == event) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) object))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(object, event, eventData, eventValue, eventContext);
-#else
-#line 25
-                    return row->handler(object, event, eventData, eventValue, eventContext);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(object, event, eventData, eventValue, eventContext);
 #line 26
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 29
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 30
     }
     return 0;

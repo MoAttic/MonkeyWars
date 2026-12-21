@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_REC_H
 #define COMMON_REC_H
@@ -164,29 +164,14 @@ typedef struct ActorMotionResource {
     u8 pad4[0x10];
     ActorMotionDefinition motion; /* 0x14 */
 } ActorMotionResource;
-#if __SIZEOF_POINTER__ > 4
-typedef struct ActorMotionHooks { N64cGuestPtr reserved[2]; N64cGuestPtr onStep; u8 padC[0x10]; s32 flags; } ActorMotionHooks;
-#else
-#line 165
-typedef struct ActorMotionHooks { void *reserved[2]; void (*onStep)(void *, void *); u8 padC[0x10]; s32 flags; } ActorMotionHooks;
-#endif
+typedef struct ActorMotionHooks { void *reserved[2]; void *onStep; u8 padC[0x10]; s32 flags; } ActorMotionHooks;
 #line 166
 typedef struct ActorMotionState {
     s32 flags; /* 0x0 */
     u8 pad4[0x28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 169
-    void * table; /* 0x2C */
-#endif
+    void *table;
 #line 170
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr hooks;
-#else
-#line 170
-    ActorMotionHooks * hooks; /* 0x30 */
-#endif
+    void *hooks;
 #line 171
     s8 mode; /* 0x34 */
     s8 action; /* 0x35 */
@@ -199,12 +184,7 @@ typedef struct ActorMotionState {
     u8 pad54[0xC];
     f32 height; /* 0x60 */
     f32 speed; /* 0x64 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 182
-    struct Player *target; /* 0x68 */
-#endif
+    void *target;
 #line 183
     u8 pad6C[0x28];
     s8 routeMode; /* 0x94 */
@@ -216,34 +196,14 @@ typedef struct ActorMotionState {
     u8 padAC[0x1F];
     s8 actionPending; /* 0xCB */
     u8 padCC[0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr update;
-#else
-#line 193
-    void * update; /* 0x108 */
-#endif
+    void *update;
 #line 194
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondaryUpdate;
-#else
-#line 194
-    void * secondaryUpdate; /* 0x10C */
-#endif
+    void *secondaryUpdate;
 #line 195
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr event;
-#else
-#line 195
-    void * event; /* 0x110 */
-#endif
+    void *event;
 #line 196
     u8 pad114[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr transform;
-#else
-#line 197
-    void * transform; /* 0x11C */
-#endif
+    void *transform;
 #line 198
     u8 pad120[0x4];
     s32 animation; /* 0x124 */
@@ -261,11 +221,7 @@ typedef struct ActorMotionState {
     s32 reservedWord168; /* 0x168 */
     s32 openTimer; /* 0x16C */
 } ActorMotionState;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_REC_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_REC_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

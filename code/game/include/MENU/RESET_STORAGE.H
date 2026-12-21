@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_RESET_STORAGE_H
 #define MENU_RESET_STORAGE_H
@@ -11,23 +11,14 @@ typedef struct {
 } ResetTimerStorage;
 typedef struct {
     u8 padding_0[1688];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 12
-    void * controller;
-#endif
+    void *controller;
 #line 13
 } ResetOwnerStorage;
 typedef struct {
     u8 padding_0[176];
     s32 buttons;
 } ResetFlagsStorage;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_RESET_STORAGE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_RESET_STORAGE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

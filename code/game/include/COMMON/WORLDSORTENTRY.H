@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_WORLDSORTENTRY_H
 #define COMMON_WORLDSORTENTRY_H
@@ -8,7 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-typedef struct WorldSortEntry { s32 item; f32 distance; } WorldSortEntry;
+typedef struct WorldSortEntry { void *item; f32 distance; } WorldSortEntry;
 
 struct Def;
 struct Def {
@@ -40,18 +40,18 @@ struct Panel {
     char pad2[0x20 - 2];
     s16 mode;
     char pad22[0x40 - 0x22];
-    char row0[24];
-    char row0Slots[32];
-    char row1[24];
-    char row1Slots[32];
+    OSMesgQueue row0[1];
+    OSMesg row0Slots[8];
+    OSMesgQueue row1[1];
+    OSMesg row1Slots[8];
     char elements[0x2E0 - 0xB0];
-    s32 clientList;
-    s32 audioListHead;
-    s32 gfxListHead;
-    s32 audioListTail;
-    s32 gfxListTail;
-    s32 curRSPTask;
-    s32 curRDPTask;
+    void *clientList;
+    void *audioListHead;
+    void *gfxListHead;
+    void *audioListTail;
+    void *gfxListTail;
+    void *curRSPTask;
+    void *curRDPTask;
     s32 frameCount;
     s32 doAudio;
 };
@@ -63,12 +63,7 @@ extern int g_schedulerRdpBufferSetFlag;
 struct SchedulerCurrentRspTaskView;
 struct SchedulerCurrentRspTaskView {
     unsigned char padding_0[756];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr currentRspTask;
-#else
-#line 64
     void *currentRspTask;
-#endif
 #line 65
 };
 
@@ -76,12 +71,7 @@ struct LevelActor;
 struct LevelActorArrayView;
 struct LevelActorArrayView {
     char pad[0x138];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actors;
-#else
-#line 71
-    struct LevelActor *actors;
-#endif
+    void *actors;
 #line 72
     s32 pad13C;
     s32 count;
@@ -97,19 +87,9 @@ extern float g_sceneImageVectorTolerance;
 
 struct OSScClientWork;
 struct OSScClientWork {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 86
-    struct OSScClientWork *next;
-#endif
+    void *next;
 #line 87
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr queue;
-#else
-#line 87
-    OSMesgQueue *queue;
-#endif
+    void *queue;
 #line 88
 };
 
@@ -145,57 +125,23 @@ struct OSSched {
     s16 retraceMessage; /* 0x20 */
     char pad22[0x40 - 0x22];
     OSMesgQueue interruptQueue; /* 0x40 */
-    char pad58[0x78 - 0x58];
+    OSMesg interruptSlots[8];
     OSMesgQueue commandQueue; /* 0x78 */
-    char pad90[0x2E0 - 0x90];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr clientList;
-#else
-#line 125
-    struct OSScClientWork *clientList;
-#endif
+    OSMesg commandSlots[8];
+    char task[0x230];
+    void *clientList;
 #line 126
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr audioListHead;
-#else
-#line 126
-    struct OSScTask_s *audioListHead;
-#endif
+    void *audioListHead;
 #line 127
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr gfxListHead;
-#else
-#line 127
-    struct OSScTask_s *gfxListHead;
-#endif
+    void *gfxListHead;
 #line 128
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr audioListTail;
-#else
-#line 128
-    struct OSScTask_s *audioListTail;
-#endif
+    void *audioListTail;
 #line 129
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr gfxListTail;
-#else
-#line 129
-    struct OSScTask_s *gfxListTail;
-#endif
+    void *gfxListTail;
 #line 130
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curRSPTask;
-#else
-#line 130
-    struct OSScTask_s *curRSPTask;
-#endif
+    void *curRSPTask;
 #line 131
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curRDPTask;
-#else
-#line 131
-    struct OSScTask_s *curRDPTask;
-#endif
+    void *curRDPTask;
 #line 132
     u32 frameCount;
     s32 doAudio;
@@ -269,11 +215,7 @@ struct SchedulerTaskFlagsView {
 
 extern f32 g_schedulerAudioDuration;
 extern s32 g_schedulerRetraceCount;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_WORLDSORTENTRY_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_WORLDSORTENTRY_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

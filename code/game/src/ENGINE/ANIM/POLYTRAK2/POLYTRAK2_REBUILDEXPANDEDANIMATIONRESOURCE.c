@@ -10,12 +10,7 @@
  * the resource builder's DEADBEEF sentinel. */
 typedef struct ResourceBlock { s32 count; s32 offset[1]; } ResourceBlock;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct ResourceHandle { N64cGuestPtr block; s32 bytes; } ResourceHandle;
-#else
-#line 13
-typedef struct ResourceHandle { ResourceBlock *block; s32 bytes; } ResourceHandle;
-#endif
+typedef struct ResourceHandle { void *block; s32 bytes; } ResourceHandle;
 
 typedef struct CAnimCompInfo {
     s32 channels;
@@ -30,7 +25,7 @@ typedef struct CAnimCompInfo {
 
 extern s32 Ppdecom_UnpackResource(void **, s32);
 
-extern s32 GetSizedPackSection(s32, s32, s32 *);
+extern void *GetSizedPackSection(void *, s32, s32 *);
 
 
 extern void *Cache_AllocResourceBlock(s32, void *, s32);
@@ -86,7 +81,7 @@ loop:
 
 static inline void resource_copy(ResourceBlock *block, void *from, s32 bytes) {
     char *destination = resource_reserve(block, bytes);
-    if (from != 0) Libc_CopyBytes(destination, from, bytes);
+    if (from != 0) native_copy_bytes(destination, from, bytes);
 }
 
 static inline s32 motion_storage(s32 channels, s32 frames) {
@@ -121,42 +116,18 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
     f32 count;
 
     if (Ppdecom_UnpackResource((void **)handle, 1)) {
-#if __SIZEOF_POINTER__ > 4
-        source = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)handle, ResourceHandle *)->block, ResourceBlock *);
-#else
-#line 119
-        source = (*handle)->block;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        sourceBytes = GUEST_GET(*(N64cGuestPtr *)handle, ResourceHandle *)->bytes;
-#else
-#line 121
-        sourceBytes = (*handle)->bytes;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        section0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 0, &bytes0), void *);
-        section1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 1, &bytes1), void *);
-        section2 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 2, &bytes2), void *);
-        section3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 3, &bytes3), void *);
-        section4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 4, &bytes4), void *);
-        motion = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 5, &bytes5), ResourceBlock *);
+        source = ((ResourceBlock *)(((ResourceHandle *)(*(void **)handle))->block));
+        sourceBytes = ((ResourceHandle *)(*(void **)handle))->bytes;
+        section0 = ((void *)(GetSizedPackSection(source, 0, &bytes0)));
+        section1 = ((void *)(GetSizedPackSection(source, 1, &bytes1)));
+        section2 = ((void *)(GetSizedPackSection(source, 2, &bytes2)));
+        section3 = ((void *)(GetSizedPackSection(source, 3, &bytes3)));
+        section4 = ((void *)(GetSizedPackSection(source, 4, &bytes4)));
+        motion = ((ResourceBlock *)(GetSizedPackSection(source, 5, &bytes5)));
         header = (CAnimCompInfo *)GetPackSection((s32 *)motion, 0);
-        GetSizedPackSection(GUEST_WORD(s32, motion), 1, &fetchedRotationBytes);
-        GetSizedPackSection(GUEST_WORD(s32, motion), 2, &fetchedTranslationBytes);
-        section6 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 6, &bytes6), void *);
-#else
-#line 121
-        section0 = (void *)GetSizedPackSection((s32)source, 0, &bytes0);
-        section1 = (void *)GetSizedPackSection((s32)source, 1, &bytes1);
-        section2 = (void *)GetSizedPackSection((s32)source, 2, &bytes2);
-        section3 = (void *)GetSizedPackSection((s32)source, 3, &bytes3);
-        section4 = (void *)GetSizedPackSection((s32)source, 4, &bytes4);
-        motion = (ResourceBlock *)GetSizedPackSection((s32)source, 5, &bytes5);
-        header = (CAnimCompInfo *)GetPackSection((s32 *)motion, 0);
-        GetSizedPackSection((s32)motion, 1, &fetchedRotationBytes);
-        GetSizedPackSection((s32)motion, 2, &fetchedTranslationBytes);
-        section6 = (void *)GetSizedPackSection((s32)source, 6, &bytes6);
-#endif
+        GetSizedPackSection(motion, 1, &fetchedRotationBytes);
+        GetSizedPackSection(motion, 2, &fetchedTranslationBytes);
+        section6 = ((void *)(GetSizedPackSection(source, 6, &bytes6)));
 #line 131
         GetPackSection(section3, 0);
         sourceFrames = header->frames;
@@ -173,12 +144,7 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
         motionBytes = translationBytes + rotationBytes + 56;
         output = Cache_AllocResourceBlock(0, handle, sourceBytes - bytes5 + motionBytes + bytes6);
         if (output != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET(output->block, ResourceBlock *);
-#else
-#line 146
-            result = output->block;
-#endif
+            result = ((ResourceBlock *)(output->block));
             resource_begin(result, 7, 40);
             resource_copy(result, section0, bytes0);
             resource_copy(result, section1, bytes1);
@@ -201,7 +167,7 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
             g_motionTrackDecodeRangeStart = g_expandedTranslationRangeStart;
             g_motionTrackDecodeRangeEnd = g_expandedTranslationRangeEnd;
             g_motionTrackFrameScale = newHeader->duration;
-            if (Polytrak2_ExpandAnimationTracks(GUEST_WORD(int, rotations), newRotations, newHeader->translations, 3, newHeader->channels, newHeader->flags) == 0) {
+            if (Polytrak2_ExpandAnimationTracks(((int)(rotations)), newRotations, newHeader->translations, 3, newHeader->channels, newHeader->flags) == 0) {
                 success = 0;
             } else {
                 g_motionTrackDecodeTranslation = 0;
@@ -209,7 +175,7 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
                 g_motionTrackDecodeRangeStart = g_expandedRotationRangeStart;
                 g_motionTrackDecodeRangeEnd = g_expandedRotationRangeEnd;
                 g_motionTrackFrameScale = newHeader->duration;
-                success = Polytrak2_ExpandAnimationTracks(GUEST_WORD(int, translations), newTranslations, newHeader->rotations, 4, newHeader->channels, newHeader->flags) != 0;
+                success = Polytrak2_ExpandAnimationTracks(((int)(translations)), newTranslations, newHeader->rotations, 4, newHeader->channels, newHeader->flags) != 0;
             }
             if (success == 0) {
                 Cache_ReleaseResource(0, output);
@@ -297,10 +263,6 @@ void Polytrak2_DecodeCubicSegment(Curve *compressedCurve)
   compressedCurve->quadraticCoefficient = quadraticCoefficient;
   compressedCurve->cubicCoefficient = cubicCoefficient;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_ANIM_POLYTRAK2_POLYTRAK2_REBUILDEXPANDEDANIMATIONRESOURCE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_ANIM_POLYTRAK2_POLYTRAK2_REBUILDEXPANDEDANIMATIONRESOURCE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

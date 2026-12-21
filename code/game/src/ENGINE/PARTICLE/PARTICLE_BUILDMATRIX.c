@@ -102,12 +102,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
     position = particle->inst.pos;
     direction = particle->inst.velocity;
     if (particle->flags & 0x10000) {
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(particle->target, Shared_ParticleTarget *);
-#else
-#line 104
-        target = particle->target;
-#endif
+        target = ((Shared_ParticleTarget *)(particle->target));
 #line 105
         switch (particle->inst.type) {
             case 2:
@@ -120,12 +115,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
             case 298:
             case 306:
             case 1054:
-#if __SIZEOF_POINTER__ > 4
-                drawMatrices = GUEST_GET(target->drawMatrices, PackedMatrixWords *);
-#else
-#line 116
-                drawMatrices = target->drawMatrices;
-#endif
+                drawMatrices = ((PackedMatrixWords *)(target->drawMatrices));
 #line 117
                 if (drawMatrices != 0) {
                     Graphu64_ConvertMatrixToFloat(matrix, &drawMatrices[particle->collisionNode]);
@@ -142,35 +132,15 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
         particle->inst.region = 0;
     }
     if (particle->flags & 0x400000) {
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(particle->owner, Shared_ParticleOwner *);
-#else
-#line 132
-        owner = particle->owner;
-#endif
+        owner = ((Shared_ParticleOwner *)(particle->owner));
 #line 133
         if (owner->flags & 0x300000) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(GUEST_GET(owner->player, struct Player *)->camera)!= 0) {
-#else
-#line 134
-            if (owner->player->camera != 0) {
-#endif
+            if (((uintptr_t)(((struct Player *)(owner->player))->camera))!= 0) {
 #line 135
-#if __SIZEOF_POINTER__ > 4
-                transform = GUEST_GET(GUEST_GET(owner->player, struct Player *)->camera, struct GameplayCamera *)->viewOrient;
-#else
-#line 135
-                transform = owner->player->camera->viewOrient;
-#endif
+                transform = ((struct GameplayCamera *)(((struct Player *)(owner->player))->camera))->viewOrient;
 #line 136
             } else {
-#if __SIZEOF_POINTER__ > 4
-                Player_BuildPlayerViewTransform(GUEST_GET(owner->player, Player *), viewTransform);
-#else
-#line 137
-                Player_BuildPlayerViewTransform(owner->player, viewTransform);
-#endif
+                Player_BuildPlayerViewTransform(((Player *)(owner->player)), viewTransform);
 #line 138
                 transform = viewTransform[0];
             }
@@ -269,12 +239,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     s32 model;
     u16 type;
 
-#if __SIZEOF_POINTER__ > 4
-    desc = GUEST_GET(particle->desc, struct Shared_ParticleDesc *);
-#else
-#line 235
-    desc = particle->desc;
-#endif
+    desc = ((struct Shared_ParticleDesc *)(particle->desc));
 #line 236
     if (camera != 0) {
         scale = particleFovScale(particle, depth, fovY);
@@ -293,12 +258,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     if (!(particle->flags & (PARTICLE_FLAG_RIDING | PARTICLE_FLAG_STUCK))) {
         frame = particle->time;
         if (frame > 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-            fadeInFrames = GUEST_GET(desc->sineWave, struct Shared_ParticleSineWave *)->fadeInFrames;
-#else
-#line 253
-            fadeInFrames = desc->sineWave->fadeInFrames;
-#endif
+            fadeInFrames = ((struct Shared_ParticleSineWave *)(desc->sineWave))->fadeInFrames;
 #line 254
             wobbleFade = 1.0f;
             if (fadeInFrames != 0) {
@@ -313,7 +273,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
                 up.z = 0;
                 up.y = 1.0f;
                 Graphu64_CrossVectors(&side, &up, &travel);
-                Graphu64_ScaleVector(&offset, &side, Gu_Sinf(particle->sineAngleX) * -particle->sineAmplitudeX * wobbleFade);
+                Graphu64_ScaleVector(&offset, &side, R_Sinf(particle->sineAngleX) * -particle->sineAmplitudeX * wobbleFade);
                 Graphu64_AddVec3(&position, &position, &offset);
             }
             if (particle->sineAmplitudeY < 0.0f) {
@@ -322,17 +282,12 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
                 up.y = 1.0f;
                 Graphu64_CrossVectors(&across, &up, &travel);
                 Graphu64_CrossVectors(&side, &across, &travel);
-                Graphu64_ScaleVector(&offset, &side, Gu_Sinf(particle->sineAngleY) * -particle->sineAmplitudeY * wobbleFade);
+                Graphu64_ScaleVector(&offset, &side, R_Sinf(particle->sineAngleY) * -particle->sineAmplitudeY * wobbleFade);
                 Graphu64_AddVec3(&position, &position, &offset);
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->renderModel != 0) {
-#else
-#line 281
-    if (particle->desc->renderModel != 0) {
-#endif
+    if (((struct Shared_ParticleDesc *)(particle->desc))->renderModel != 0) {
 #line 282
         if (particle->space == PARTICLE_ALIGN_WORLD) {
             /* A free model points its Z axis along the direction it was attached with (else its travel), its X axis
@@ -373,12 +328,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         /* A sprite rolls by rot.z and slides by -rot.x, -rot.y in its own plane (the ROM reads the model again here,
          * though only sprites get this far). */
         BuildRollMatrix(local, particle->rot.z);
-#if __SIZEOF_POINTER__ > 4
-        model = GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->renderModel;
-#else
-#line 321
-        model = particle->desc->renderModel;
-#endif
+        model = ((struct Shared_ParticleDesc *)(particle->desc))->renderModel;
 #line 322
         tiltX = 0.0f;
         if (model == 0) {
@@ -439,12 +389,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     if ((desc->flags & PARTICLE_EFFECT_OPACITY_SIZE) && (desc->playback == 1)) {
         scale = scale * ((f32)particle->opacity / 255.0f);
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->renderModel != 0) {
-#else
-#line 381
-    if (particle->desc->renderModel != 0) {
-#endif
+    if (((struct Shared_ParticleDesc *)(particle->desc))->renderModel != 0) {
 #line 382
         type = particle->inst.type;
         unit = scale * particle->size.z * PARTICLE_MODEL_SCALE;
@@ -472,9 +417,9 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         strengthSq = strength * strength;
         swing = strengthSq * PARTICLE_QUIVER_SWING;
         Graphu64_BuildTranslationMatrix(quivering, 0.0f, 0.0f, -PARTICLE_QUIVER_PIVOT);
-        yawWave = Gu_Sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
+        yawWave = R_Sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
         YawMatrix(quivering, swing * yawWave);
-        PitchMatrix(quivering, swing * Gu_Sinf(strengthSq * (14 * RW_PI_F6)));
+        PitchMatrix(quivering, swing * R_Sinf(strengthSq * (14 * RW_PI_F6)));
         TranslateMatrix(quivering, 0.0f, 0.0f, PARTICLE_QUIVER_PIVOT);
         Graphu64_MultiplyAffineMatrices(orientation, quivering, world);
         Graphu64_ClampMatrixToFixedRange(orientation);

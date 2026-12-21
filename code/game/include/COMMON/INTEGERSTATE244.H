@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_INTEGERSTATE244_H
 #define COMMON_INTEGERSTATE244_H
@@ -124,12 +124,7 @@ struct PlayerSequenceRunEndActorView {
     char pad1238[0x13C8 - 0x1238 - sizeof(s32)];
     s32 overkill;
     char pad13C8[0x1454 - 0x13C8 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 125
-    void * controller;
-#endif
+    void *controller;
 #line 126
 };
 
@@ -170,11 +165,7 @@ extern void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s3
 
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE244_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE244_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -43,13 +43,7 @@ s32 CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
                      /* extern */
 
                          /* extern */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 45
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, UnicolCurrentActor *)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern unsigned char g_particleCollisionProbeResult[];
 #define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, s32)
@@ -106,19 +100,9 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
 
     __builtin_memset(&frame, 0, sizeof(frame));
     CCollision_ClearResultFlags();
-#if __SIZEOF_POINTER__ > 4
-    __builtin_memcpy(&GUEST_GET(g_collisionCurrentActor, UnicolCurrentActor *)->x, &actor->room, 12);
-#else
-#line 99
-    __builtin_memcpy(&g_collisionCurrentActor->x, &actor->room, 12);
-#endif
+    __builtin_memcpy(&((UnicolCurrentActor *)(g_collisionCurrentActor))->x, &actor->room, 12);
     actor->flags = (u32) (actor->flags & ~0x18);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(frame.actor, actor);
-#else
-#line 101
-    frame.actor = actor;
-#endif
+    ((frame.actor) = (actor));
 #line 102
     motionContinuation = 0;
     if (actor->type == 1) {
@@ -144,12 +128,7 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
     frame.motionFlags = actor->flags;
     frame.scaledSweepReach = frame.sweepReach * k_collisionHeightMarginScale_de;
     frame.motionSettingsBit19 = ((u32) *motionSettings >> 19) & 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(frame.motionSettings, motionSettings);
-#else
-#line 126
-    frame.motionSettings = motionSettings;
-#endif
+    ((frame.motionSettings) = (motionSettings));
 #line 127
     CCollision_IntegrateGravityAndDrag(&frame.actor);
     if ((frame.groundFollowEnabled != 0) && (frame.motionFlags & 7) && !(frame.motionFlags & 0x2000)) {
@@ -166,12 +145,7 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
         }
         g_collisionPeakMovementCount = peakMoveCount;
         if ((motionSettings != &g_supportingPlatformCollisionQuery) && (motionSettings != &g_collisionNoDetachSettingsSecond) && (motionSettings != &g_particleCollisionProbeResult) && (motionSettings != &g_collisionSurfaceExcludedFromTrace)) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(actor->attached, 0);
-#else
-#line 142
-            actor->attached = 0;
-#endif
+            ((actor->attached) = (void *)(0));
 #line 143
             frame.motionFlags &= ~0x7B;
         }
@@ -181,8 +155,8 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
         } else {
             frame.heading = 0.0f;
         }
-        headingSine = Gu_Sinf(frame.heading);
-        headingCosine = Math_Cosf(frame.heading);
+        headingSine = R_Sinf(frame.heading);
+        headingCosine = R_Cosf(frame.heading);
         frame.motionFlags &= ~0x2000;
         settingsFlags = *motionSettings;
         if (settingsFlags & 4) {
@@ -209,12 +183,7 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
         collisionOne = 1;
 loop_34:
         if (*motionSettings & loopMask) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(frame.surface, Scene_ResolveFloorPolygon(GUEST_GET(frame.surface, void *), &frame.targetX));
-#else
-#line 179
-            frame.surface = Scene_ResolveFloorPolygon(frame.surface, &frame.targetX);
-#endif
+            ((frame.surface) = (Scene_ResolveFloorPolygon(((void *)(frame.surface)), &frame.targetX)));
 #line 180
         }
         collisionFound = CCollision_TraceActorMotion((s8 *) &frame.actor);
@@ -260,12 +229,7 @@ block_42:
             dropDistance = k_collisionFloorProbeDrop_de;
             frame.targetY = savedY - dropDistance;
             __builtin_memcpy(&frame.probeFlags, &g_playerCollisionProbe, sizeof(g_playerCollisionProbe));
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(frame.motionSettings, &frame.probeFlags);
-#else
-#line 224
-            frame.motionSettings = &frame.probeFlags;
-#endif
+            ((frame.motionSettings) = (&frame.probeFlags));
 #line 225
             floorProbeBaseFlags = frame.probeFlags & 0xFFE7FFF7;
             frame.probeFlags = floorProbeBaseFlags;
@@ -299,37 +263,17 @@ loop_49:
                         frame.motionFlags |= 0x2004;
                         CCollision_UpdateMaterialFlags(&frame.actor, &frame.hitType);
                         repeatFloorProbe = 1;
-#if __SIZEOF_POINTER__ > 4
-                        *GUEST_GET(frame.motionSettings, u32 *) &= ~8;
-#else
-#line 257
-                        *frame.motionSettings &= ~8;
-#endif
+                        *((u32 *)(frame.motionSettings)) &= ~8;
 #line 258
                     } else {
                         if (frame.hitType < 5) goto no_attach;
                         if (frame.hitType >= 10) goto no_attach;
                         if (frame.hitType < 7) goto no_attach;
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET(frame.hitActor, struct Shared_CollisionActor *)->type != 1) goto no_attach;
-#else
-#line 262
-                        if (frame.hitActor->type != 1) goto no_attach;
-#endif
+                        if (((struct Shared_CollisionActor *)(frame.hitActor))->type != 1) goto no_attach;
 #line 263
-#if __SIZEOF_POINTER__ > 4
-                        attachedActor = GUEST_GET(frame.hitActor, UnicolActor *);
-#else
-#line 263
-                        attachedActor = frame.hitActor;
-#endif
+                        attachedActor = ((UnicolActor *)(frame.hitActor));
 #line 264
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET(actor->attached, attachedActor);
-#else
-#line 264
-                        actor->attached = attachedActor;
-#endif
+                        ((actor->attached) = (attachedActor));
 #line 265
                         flags = attachedActor->flags;
                         attachedActor->flags = (s32) (flags | 0x20);
@@ -366,12 +310,7 @@ block_71:
             frame.traceEnabled = 0;
             frame.horizontalResponseTicks = 0;
             frame.verticalResponseTicks = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(frame.motionSettings, &g_playerCollisionProbe.flags);
-#else
-#line 300
-            frame.motionSettings = &g_playerCollisionProbe.flags;
-#endif
+            ((frame.motionSettings) = (&g_playerCollisionProbe.flags));
 #line 301
             frame.targetX -= headingSine * k_collisionWallProbeReach_de;
             frame.targetZ -= headingCosine * k_collisionWallProbeReach_de;
@@ -393,12 +332,7 @@ block_71:
             }
         }
         if (*motionSettings & 0x80000) {
-#if __SIZEOF_POINTER__ > 4
-            surface = Scene_ResolveFloorPolygon(GUEST_GET(frame.surface, void *), &actor->x);
-#else
-#line 321
-            surface = Scene_ResolveFloorPolygon(frame.surface, &actor->x);
-#endif
+            surface = Scene_ResolveFloorPolygon(((void *)(frame.surface)), &actor->x);
 #line 322
             frame.motionFlags &= ~0x5000;
             if ((surface != 0) && ((((UnicolSurfaceRecord *)surface)->flags & 0x41) == 0x41) && (Region_GetPolygonHeight(surface, actor->x, actor->z) <= actor->y)) {
@@ -412,12 +346,7 @@ block_71:
                 }
                 CCollision_UpdateModelSurfaceFlags(&frame.actor, surface);
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(actor->collision, surface);
-#else
-#line 334
-            actor->collision = surface;
-#endif
+            ((actor->collision) = (surface));
 #line 335
         }
         actor->flags = frame.motionFlags;
@@ -459,12 +388,7 @@ s32 CCollision_SweepPoint(char *actorStorage, CVector3 startPosition, CVector3 d
     }
     g_collisionPeakSweepCount = next;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->actor, object);
-#else
-#line 374
-    ((struct ActorMotion *)(out))->actor = object;
-#endif
+    ((((struct ActorMotion *)(out))->actor) = (object));
 #line 375
     if (object != 0) {
         s32 value = 0;
@@ -485,12 +409,7 @@ s32 CCollision_SweepPoint(char *actorStorage, CVector3 startPosition, CVector3 d
     ((struct ActorMotion *)(out))->candidateIndex = 0;
     ((struct ActorMotion *)(out))->orientationActive = 0;
     ((struct ActorMotion *)(out))->iteration = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->surface, GUEST_PTR(motionSettings, CCollisionInfo2_t *));
-#else
-#line 394
-    ((struct ActorMotion *)(out))->surface = (CCollisionInfo2_t *)motionSettings;
-#endif
+    ((((struct ActorMotion *)(out))->surface) = (((CCollisionInfo2_t *)(motionSettings))));
 #line 395
     ((struct ActorMotion *)(out))->queryFlags = 0;
     ((struct ActorMotion *)(out))->horizontalTicks = 0;
@@ -551,12 +470,7 @@ s32 CCollision_SweepUniformExtent(char *actorStorage, CVector3 startPosition, CV
     }
     g_collisionPeakSweepCount = next;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->actor, object);
-#else
-#line 453
-    ((struct ActorMotion *)(out))->actor = object;
-#endif
+    ((((struct ActorMotion *)(out))->actor) = (object));
 #line 454
     if (object != 0) {
         s32 value = 0;
@@ -577,12 +491,7 @@ s32 CCollision_SweepUniformExtent(char *actorStorage, CVector3 startPosition, CV
     ((struct ActorMotion *)(out))->candidateIndex = 0;
     ((struct ActorMotion *)(out))->orientationActive = 0;
     ((struct ActorMotion *)(out))->iteration = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->surface, sweepSurfaceSettings);
-#else
-#line 473
-    ((struct ActorMotion *)(out))->surface = sweepSurfaceSettings;
-#endif
+    ((((struct ActorMotion *)(out))->surface) = (sweepSurfaceSettings));
 #line 474
     ((struct ActorMotion *)(out))->queryFlags = 0;
     ((struct ActorMotion *)(out))->horizontalTicks = 0;
@@ -650,12 +559,7 @@ s32 Unicol_SweepActorMotion(char *actorStorage, CVector3 startPosition, CVector3
     }
     g_collisionPeakSweepCount = next;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->actor, object);
-#else
-#line 532
-    ((struct ActorMotion *)(out))->actor = object;
-#endif
+    ((((struct ActorMotion *)(out))->actor) = (object));
 #line 533
     if (object != 0) {
         s32 value = 0;
@@ -676,12 +580,7 @@ s32 Unicol_SweepActorMotion(char *actorStorage, CVector3 startPosition, CVector3
     ((struct ActorMotion *)(out))->candidateIndex = 0;
     ((struct ActorMotion *)(out))->orientationActive = 0;
     ((struct ActorMotion *)(out))->iteration = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->surface, motionSettings);
-#else
-#line 552
-    ((struct ActorMotion *)(out))->surface = motionSettings;
-#endif
+    ((((struct ActorMotion *)(out))->surface) = (motionSettings));
 #line 553
     ((struct ActorMotion *)(out))->queryFlags = 0;
     ((struct ActorMotion *)(out))->horizontalTicks = 0;
@@ -733,12 +632,7 @@ s32 CCollision_SweepWithWorkBuffer(char *actorStorage, char *motionWork, CVector
     }
     g_collisionPeakSweepCount = next;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->actor, object);
-#else
-#line 603
-    ((struct ActorMotion *)(out))->actor = object;
-#endif
+    ((((struct ActorMotion *)(out))->actor) = (object));
 #line 604
     if (object != 0) {
         s32 value = 0;
@@ -759,12 +653,7 @@ s32 CCollision_SweepWithWorkBuffer(char *actorStorage, char *motionWork, CVector
     ((struct ActorMotion *)(out))->candidateIndex = 0;
     ((struct ActorMotion *)(out))->orientationActive = 0;
     ((struct ActorMotion *)(out))->iteration = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ActorMotion *)(out))->surface, GUEST_PTR(motionSurface, CCollisionInfo2_t *));
-#else
-#line 623
-    ((struct ActorMotion *)(out))->surface = GUEST_PTR(motionSurface, void *);
-#endif
+    ((((struct ActorMotion *)(out))->surface) = (((CCollisionInfo2_t *)(motionSurface))));
 #line 624
     ((struct ActorMotion *)(out))->queryFlags = 0;
     ((struct ActorMotion *)(out))->horizontalTicks = 0;

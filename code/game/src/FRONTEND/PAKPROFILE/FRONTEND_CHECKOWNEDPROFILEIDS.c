@@ -5,8 +5,19 @@
 #include "FRONTEND/FRONTEND_CHECKOWNEDPROFILEIDS.H"
 
 /* Checks that every active player on the selected team has the configured value. */
-extern s32 g_profileSlotResetWord[]; extern s8 g_profileSlotIndices[];
-extern s32 g_profileSlotResetWord[]; extern s8 g_profileSlotEnabledFlags[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetWord ((s32 *)(ProfileStorage() + 0x8))
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetWord ((s32 *)(ProfileStorage() + 0x8))
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
 s32 Frontend_CheckOwnedProfileIds(s32 player) {
     s32 profileOffset;
     s32 profileIndex;
@@ -15,12 +26,7 @@ s32 Frontend_CheckOwnedProfileIds(s32 player) {
     profileIndex = 0;
     profileOffset = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        if ((*(g_profileSlotEnabledFlags + profileOffset) == 0) && (*(g_profileSlotIndices + profileOffset) == player) && (*(s32 *)((char *)g_profileSlotResetWord + profileOffset) != GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].profile)) {
-#else
-#line 18
-        if ((*(g_profileSlotEnabledFlags + profileOffset) == 0) && (*(g_profileSlotIndices + profileOffset) == player) && (*(s32 *)((char *)g_profileSlotResetWord + profileOffset) != g_pakProfileScreenState->players[player].profile)) {
-#endif
+        if ((*(g_profileSlotEnabledFlags + profileOffset) == 0) && (*(g_profileSlotIndices + profileOffset) == player) && (*(s32 *)((char *)g_profileSlotResetWord + profileOffset) != ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].profile)) {
             allMatch = 0;
         }
         profileIndex += 1;

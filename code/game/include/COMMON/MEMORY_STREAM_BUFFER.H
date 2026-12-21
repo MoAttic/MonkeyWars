@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MEMORY_STREAM_BUFFER_H
 #define COMMON_MEMORY_STREAM_BUFFER_H
@@ -12,12 +12,7 @@ typedef struct MemoryStreamBuffer MemoryStreamBuffer;
 
 
 struct MemoryStreamBuffer {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 13
-    u8 *data;
-#endif
+    void *data;
 #line 14
     s32 cursor;
     s32 size;
@@ -31,24 +26,20 @@ extern int g_stdioFormattedLength;
 
 
 
-extern int g_stdioArgumentWriteCallback;
+extern s32 (*g_stdioArgumentWriteCallback)(s32 *, s32, s32);
 
 
-extern int g_stdioScratchCallback;
+extern s32 (*g_stdioScratchCallback)(s32 *);
 
 
 
-extern int g_stdioWriteCallback;
+extern int (*g_stdioWriteCallback)(void);
 
 
 
 
 extern int g_stdioResourceOpenCount;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MEMORY_STREAM_BUFFER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MEMORY_STREAM_BUFFER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -24,34 +24,19 @@ s32 Menu_DispatchTitleButtonEvent(void *widget, s32 eventId, s32 eventData0, s32
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_titleButtonEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 27
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 28
         do {
             if (row->event == eventId) {
                 actor = widget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 33
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 34
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 37
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 38
     }
     return 0;

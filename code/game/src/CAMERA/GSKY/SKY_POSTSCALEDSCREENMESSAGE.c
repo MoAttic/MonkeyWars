@@ -36,7 +36,7 @@ static inline void set_emitter(CShake *node, f32 a, f32 b, f32 c, f32 scale, s32
 
 extern s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
 
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 /* Posts a text as on-screen messages, one per line: the text (or g_screenMessageSubstitutionReplacement when given g_screenMessageSubstitutionSource) is split
  * at newlines and for each non-empty line the oldest message node of the owner's list at 0xF24 is recycled
@@ -47,15 +47,10 @@ extern f32 Gu_Sqrtf(f32);
 
 
 
-extern GUEST_PTR_FIELD(void *) g_screenMessageSubstitutionReplacement;
+extern void * g_screenMessageSubstitutionReplacement;
 #define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenMessageSubstitutionSource;
-#else
-#line 51
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-#endif
+extern void *g_screenMessageSubstitutionSource;
 
 extern s32 g_hudReferenceViewportWidth;
 
@@ -63,12 +58,7 @@ extern s32 g_hudReferenceViewportWidth;
 static inline CCameraText *recycle(void *owner, void *pool) {
     CCameraText *oldest;
 
-#if __SIZEOF_POINTER__ > 4
-    oldest = GUEST_GET(((struct ScreenMessageOwner *)owner)->activeMessages.head, CCameraText *);
-#else
-#line 59
-    oldest = ((struct ScreenMessageOwner *)owner)->activeMessages.head;
-#endif
+    oldest = ((CCameraText *)(((struct ScreenMessageOwner *)owner)->activeMessages.head));
 #line 60
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
@@ -89,12 +79,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(g_screenMessageSubstitutionReplacement.text, u8 *);
-#else
-#line 79
-        text = g_screenMessageSubstitutionReplacement.text;
-#endif
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
 #line 80
     }
     p = text;
@@ -107,12 +92,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
                 if (message != 0) {
                     s32 half = g_hudReferenceViewportWidth / 2;
                     message->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(message->text, line);
-#else
-#line 91
-                    message->text = line;
-#endif
+                    ((message->text) = (line));
 #line 92
                     message->m_nAlpha = 0;
                     message->alpha = 1.0f;
@@ -137,12 +117,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
 void Gsky_StartEmitter(char *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
     RaceViewportState *state = (void *)obj;
-#if __SIZEOF_POINTER__ > 4
-    CShake *node = GUEST_GET(state->freeEffects.head, CShake *);
-#else
-#line 115
-    CShake *node = state->freeEffects.head;
-#endif
+    CShake *node = ((CShake *)(state->freeEffects.head));
 #line 116
     f32 k;
 
@@ -150,12 +125,7 @@ void Gsky_StartEmitter(char *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVe
         List_RemoveIntrusive(&state->freeEffects, node);
         List_PrependIntrusive(&state->activeEffects, node);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(state->activeEffects.tail, CShake *);
-#else
-#line 122
-        node = state->activeEffects.tail;
-#endif
+        node = ((CShake *)(state->activeEffects.tail));
 #line 123
     }
     k = k_cameraFadeResetValue[1];
@@ -173,12 +143,7 @@ void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero)
     if (menuMatchGlobals->useFallbackCamera != 0) {
         return &menuMatchGlobals->fallbackCamera;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(menuMatchGlobals->cameras, GameplayCamera *);
-#else
-#line 139
-    node = menuMatchGlobals->cameras;
-#endif
+    node = ((GameplayCamera *)(menuMatchGlobals->cameras));
 #line 140
     bestDist = k_screenMessageInitialNearestDistance;
     bestNode = 0;
@@ -192,12 +157,7 @@ void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero)
                 bestNode = node;
                 bestDist = distSq;
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, GameplayCamera *);
-#else
-#line 152
-            node = node->next;
-#endif
+            node = ((GameplayCamera *)(node->next));
 #line 153
         } while (node != 0);
     }
@@ -217,27 +177,17 @@ f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
     if (viewOwner->header.views.count == 0) {
         return 0.0f;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(viewOwner->header.views.head, RacerViewport *);
-#else
-#line 171
-    node = viewOwner->header.views.head;
-#endif
+    node = ((RacerViewport *)(viewOwner->header.views.head));
 #line 172
     sum = 0.0f;
     if (node != 0) {
         do {
             Graphu64_SubtractVectors(&position, &((GameplayCamera *)node)->position, targetPosition);
-            sum += Gu_Sqrtf(
+            sum += R_Sqrtf(
                 (position.x * position.x) +
                 (position.y * position.y) +
                 (position.z * position.z));
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, RacerViewport *);
-#else
-#line 180
-            node = node->next;
-#endif
+            node = ((RacerViewport *)(node->next));
 #line 181
         } while (node != 0);
     }

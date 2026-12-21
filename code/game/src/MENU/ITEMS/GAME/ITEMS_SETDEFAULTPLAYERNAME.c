@@ -65,30 +65,10 @@ void Items_ResetPlayerSettings(CPlayerOptions *player, s8 controller) {
 #include "TYPES.H"
 
 /* Copies an eight-byte preset into offset 0x84 of a record, choosing the preset table by the record's kind byte at 0x7F: kinds 1 to 3 use their own tables, kinds 4 to 7 leave the record unchanged, and any other kind uses the default table. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_defaultPlayerNameOne;
-#else
-#line 68
-extern u8 *g_defaultPlayerNameOne;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_defaultPlayerNameTwo;
-#else
-#line 69
-extern u8 *g_defaultPlayerNameTwo;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_defaultPlayerNameThree;
-#else
-#line 70
-extern u8 *g_defaultPlayerNameThree;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_defaultPlayerNameFour;
-#else
-#line 71
-extern u8 *g_defaultPlayerNameFour;
-#endif
+extern void *g_defaultPlayerNameOne;
+extern void *g_defaultPlayerNameTwo;
+extern void *g_defaultPlayerNameThree;
+extern void *g_defaultPlayerNameFour;
 
 void Items_SetDefaultPlayerName(u8 *record) {
     s32 i;
@@ -97,42 +77,22 @@ void Items_SetDefaultPlayerName(u8 *record) {
     case 0:
     default:
         for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-            (record + i)[132] = GUEST_GET(g_defaultPlayerNameOne, u8 *)[i];
-#else
-#line 80
-            (record + i)[132] = g_defaultPlayerNameOne[i];
-#endif
+            (record + i)[132] = ((u8 *)(g_defaultPlayerNameOne))[i];
         }
         return;
     case 1:
         for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-            (record + i)[132] = GUEST_GET(g_defaultPlayerNameTwo, u8 *)[i];
-#else
-#line 85
-            (record + i)[132] = g_defaultPlayerNameTwo[i];
-#endif
+            (record + i)[132] = ((u8 *)(g_defaultPlayerNameTwo))[i];
         }
         return;
     case 2:
         for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-            (record + i)[132] = GUEST_GET(g_defaultPlayerNameThree, u8 *)[i];
-#else
-#line 90
-            (record + i)[132] = g_defaultPlayerNameThree[i];
-#endif
+            (record + i)[132] = ((u8 *)(g_defaultPlayerNameThree))[i];
         }
         return;
     case 3:
         for (i = 0; i < 8; i++) {
-#if __SIZEOF_POINTER__ > 4
-            (record + i)[132] = GUEST_GET(g_defaultPlayerNameFour, u8 *)[i];
-#else
-#line 95
-            (record + i)[132] = g_defaultPlayerNameFour[i];
-#endif
+            (record + i)[132] = ((u8 *)(g_defaultPlayerNameFour))[i];
         }
         return;
     case 4:

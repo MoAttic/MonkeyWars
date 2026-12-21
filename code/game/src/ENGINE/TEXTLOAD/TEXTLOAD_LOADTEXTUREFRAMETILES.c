@@ -7,7 +7,7 @@ extern void R_CaptureMaterialTexture(const void *pack, unsigned int frame, unsig
 
 void Textload_BindMaterialFrame(void *resource, u32 frame, u32 palette, u32 scaleS, u32 scaleT, u32 wrapS, u32 wrapT) {
     Cache_MarkResourceInUse(0, resource);
-    const void *pack = GUEST_GET(*(GUEST_PTR_FIELD(void *) *)resource, const void *);
+    const void *pack = ((const void *)(*(void * *)resource));
     if (!pack)
         abort();
     R_CaptureMaterialTexture(pack, frame, palette, wrapS, wrapT);

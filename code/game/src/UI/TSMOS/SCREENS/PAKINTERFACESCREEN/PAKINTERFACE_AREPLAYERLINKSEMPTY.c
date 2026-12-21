@@ -14,12 +14,7 @@ int PAKInterface_ArePlayerLinksEmpty(void) {
 
     result = 1;
     for (i = 0; i < 4 && result == 1; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].player != -1) {
-#else
-#line 17
-        if (g_pakProfileScreenState->links[i].player != -1) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->links[i].player != -1) {
             result = 0;
         }
     }

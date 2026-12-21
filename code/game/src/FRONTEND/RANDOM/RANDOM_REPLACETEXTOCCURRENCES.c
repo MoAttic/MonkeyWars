@@ -90,25 +90,14 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
 /* Applies the selected rule settings and refreshes the menu state. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 92
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, Active *)
-#endif
+extern void *g_currentStagePreset;
 #include "COMMON/GAME_SESSION.H"
 extern void Random_InitGameStatus(f32,s32,s32,s32,s32,s32,s32);
 extern s32 Random_GetStageTransitionResource(void);
 extern void Match_StartMatchTransition(GameSession *, s32);
 void Random_StartFragTagMatch(void) {
  Shared_Game *g=&g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
- if(g->controllerMode != 0) Random_InitGameStatus((f32)GUEST_GET(g_currentStagePreset, Active *)->time,0,GUEST_GET(g_currentStagePreset, Active *)->score,GUEST_GET(g_currentStagePreset, Active *)->other,1,0,0);
-#else
-#line 99
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,0,g_currentStagePreset->score,g_currentStagePreset->other,1,0,0);
-#endif
+ if(g->controllerMode != 0) Random_InitGameStatus((f32)((Active *)(g_currentStagePreset))->time,0,((Active *)(g_currentStagePreset))->score,((Active *)(g_currentStagePreset))->other,1,0,0);
  else Random_InitGameStatus((f32)g->laps,0,g->trialScore,g->trialOther,1,0,0);
  Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
 }
@@ -118,12 +107,7 @@ void Random_StartFragTagMatch(void) {
 
 void Random_StartCaptureTheFlagMatch(void) {
  Shared_Game *g=&g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
- if(g->controllerMode != 0) Random_InitGameStatus((f32)GUEST_GET(g_currentStagePreset, Active *)->time,0,GUEST_GET(g_currentStagePreset, Active *)->score,GUEST_GET(g_currentStagePreset, Active *)->other,0,1,1);
-#else
-#line 109
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,0,g_currentStagePreset->score,g_currentStagePreset->other,0,1,1);
-#endif
+ if(g->controllerMode != 0) Random_InitGameStatus((f32)((Active *)(g_currentStagePreset))->time,0,((Active *)(g_currentStagePreset))->score,((Active *)(g_currentStagePreset))->other,0,1,1);
  else Random_InitGameStatus((f32)g->laps,0,g->trialScore,g->trialOther,0,1,1);
  Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
 }
@@ -133,12 +117,7 @@ void Random_StartCaptureTheFlagMatch(void) {
 
 void Random_StartTeamMatch(void) {
  Shared_Game *g=&g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
- if(g->controllerMode != 0) Random_InitGameStatus((f32)GUEST_GET(g_currentStagePreset, Active *)->time,GUEST_GET(g_currentStagePreset, Active *)->limit,GUEST_GET(g_currentStagePreset, Active *)->score,GUEST_GET(g_currentStagePreset, Active *)->other,0,1,0);
-#else
-#line 119
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,g_currentStagePreset->limit,g_currentStagePreset->score,g_currentStagePreset->other,0,1,0);
-#endif
+ if(g->controllerMode != 0) Random_InitGameStatus((f32)((Active *)(g_currentStagePreset))->time,((Active *)(g_currentStagePreset))->limit,((Active *)(g_currentStagePreset))->score,((Active *)(g_currentStagePreset))->other,0,1,0);
  else Random_InitGameStatus((f32)g->laps,g_gameSettings.players,g->trialScore,g->trialOther,0,1,0);
  Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
 }
@@ -148,12 +127,7 @@ void Random_StartTeamMatch(void) {
 
 void Random_StartIndividualMatch(void) {
  Shared_Game *g=&g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
- if(g->controllerMode != 0) Random_InitGameStatus((f32)GUEST_GET(g_currentStagePreset, Active *)->time,GUEST_GET(g_currentStagePreset, Active *)->score,GUEST_GET(g_currentStagePreset, Active *)->score,GUEST_GET(g_currentStagePreset, Active *)->other,0,0,0);
-#else
-#line 129
- if(g->controllerMode != 0) Random_InitGameStatus((f32)g_currentStagePreset->time,g_currentStagePreset->score,g_currentStagePreset->score,g_currentStagePreset->other,0,0,0);
-#endif
+ if(g->controllerMode != 0) Random_InitGameStatus((f32)((Active *)(g_currentStagePreset))->time,((Active *)(g_currentStagePreset))->score,((Active *)(g_currentStagePreset))->score,((Active *)(g_currentStagePreset))->other,0,0,0);
  else Random_InitGameStatus((f32)g->laps,g_gameSettings.players,g->trialScore,g->trialOther,0,0,0);
  Match_StartMatchTransition(&g_gameSession,Random_GetStageTransitionResource());
 }

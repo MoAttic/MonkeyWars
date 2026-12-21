@@ -7,7 +7,7 @@ extern void Graphu64_InvertAffineMatrix(f32 *out, f32 *m);
 extern unsigned char g_directionMatrixUnitConstants_de[];
 #define g_directionMatrixUnitConstants_de STORAGE_VIEW(g_directionMatrixUnitConstants_de, f32)
 extern f32 g_turretAimSine;
-extern f32 Gu_Sqrtf(f32 value);
+extern f32 R_Sqrtf(f32 value);
 extern s32 Graphu64_NextRandom(void);
 extern f32 k_graphu64RandomDirectionLiteralFirst_de;
 extern f32 k_graphu64RandomDirectionLiteralSecond_de;

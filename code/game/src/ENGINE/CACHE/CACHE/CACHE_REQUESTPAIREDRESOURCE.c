@@ -2,6 +2,7 @@
 #include "COMMON/MANAGER.H"
 #include "COMMON/LONE/RESOURCE_REQUEST_QUEUE.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
+#include "UTIL/HEAP.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/S1.H"
@@ -45,7 +46,7 @@ extern unsigned char g_resourceCacheFrameStamp[];
 extern unsigned char g_resourceHashEvenIndexMask[];
 #define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, s32)
 
-extern GUEST_FIELD(void *) g_resourceHashBuckets;
+extern void * g_resourceHashBuckets;
 
 
 
@@ -54,7 +55,6 @@ extern ResourceLoadRequest *Cache_AcquireLoadRequestWithEviction(s32, s32);
 
 extern void Cache_SubmitResourceLoadAndWait(s32 *, ResourceLoadRequest *);
 
-extern void List_MoveIntrusiveToHead(void *list, s32 nodeToMove);
 
 extern ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest *request, s32 dropReference);
 
@@ -65,12 +65,7 @@ static inline void addref(CachedResource *node) {
 
 static inline void stamp(CachedResource *node) {
     node->stamp = g_resourceCacheFrameStamp;
-#if __SIZEOF_POINTER__ > 4
-    List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(s32, node));
-#else
-#line 65
-    List_MoveIntrusiveToHead(&g_resourceRecencyList, GUEST_WORD(int, node));
-#endif
+    List_MoveIntrusiveToHead(&g_resourceRecencyList, node);
 #line 66
 }
 
@@ -82,22 +77,24 @@ static inline void unref(CachedResource *node) {
 
 static inline void acquire(void) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     s32 counter = g_resourceHeapLockUsers + 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        osRecvMesg(g_resourceRequestManager.lock, 0, 1);
+        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
 
 static inline void release(void) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     s32 counter = g_resourceHeapLockUsers - 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        osSendMesg(g_resourceRequestManager.lock, 0, 1);
+        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
@@ -118,28 +115,29 @@ extern s32 Cache_TrySubmitResourceLoad(void *, void *, Manager *);
 
 extern void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry);
 
-extern void Heap_FreeAllocation(void *, void *);
 
-extern void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress);
+extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
 static inline void lock(void) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     s32 counter = g_resourceHeapLockUsers + 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        osRecvMesg(g_resourceRequestManager.lock, 0, 1);
+        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
 
 static inline void unlock(void) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     s32 counter = g_resourceHeapLockUsers - 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        osSendMesg(g_resourceRequestManager.lock, 0, 1);
+        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
     }
 }
@@ -147,6 +145,7 @@ static inline void unlock(void) {
 CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource *first, CachedResource *second, s32 mode, void *owner,
                     void *tag, void *spare, s32 async) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     ResourceHashEntry *node;
     ResourceLoadRequest *found;
     ResourceLoadRequest **out;
@@ -156,35 +155,16 @@ CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource 
     acquire();
 
     out = &found;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_PTR(((s32)g_resourceHashBuckets +
-        ((((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^
-           ((u32)key >> 17)) & g_resourceHashEvenIndexMask) * 16)), ResourceHashEntry *);
-#else
-#line 162
-    node = (ResourceHashEntry *)((s32)g_resourceHashBuckets +
-        ((((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^
-           ((u32)key >> 17)) & g_resourceHashEvenIndexMask) * 16));
-#endif
+    node = (ResourceHashEntry *)g_resourceHashBuckets + (((((u32)key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17))) & g_resourceHashEvenIndexMask);
 #line 165
     if (node->key != key) {
         goto not_initial;
     }
-#if __SIZEOF_POINTER__ > 4
-    found = GUEST_GET(node->value, ResourceLoadRequest *);
-#else
-#line 168
-    found = node->value;
-#endif
+    found = ((ResourceLoadRequest *)(node->value));
 #line 169
     goto done;
 loop_found:
-#if __SIZEOF_POINTER__ > 4
-    *out = GUEST_GET(node->value, ResourceLoadRequest *);
-#else
-#line 171
-    *out = node->value;
-#endif
+    *out = ((ResourceLoadRequest *)(node->value));
 #line 172
     goto done;
 not_initial:
@@ -196,12 +176,7 @@ loop:
     if (node->key == key) {
         goto loop_found;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(node->next, ResourceHashEntry *);
-#else
-#line 182
-    node = node->next;
-#endif
+    node = ((ResourceHashEntry *)(node->next));
 #line 183
     if (node != 0) {
         goto loop;
@@ -210,49 +185,24 @@ done:
 
     busy = 0;
     if (found != 0) {
-#if __SIZEOF_POINTER__ > 4
-        addref(GUEST_GET(found->node, CachedResource *));
-#else
-#line 190
-        addref(found->node);
-#endif
+        addref(((CachedResource *)(found->node)));
 #line 191
-#if __SIZEOF_POINTER__ > 4
-        stamp(GUEST_GET(found->node, CachedResource *));
-#else
-#line 191
-        stamp(found->node);
-#endif
+        stamp(((CachedResource *)(found->node)));
 #line 192
         release();
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(found->node, CachedResource *);
-#else
-#line 193
-        return found->node;
-#endif
+        return ((CachedResource *)(found->node));
 #line 194
     }
 
     async |= g_resourceRequestManager.mask;
-#if __SIZEOF_POINTER__ > 4
-    scan = GUEST_GET(g_resourceRequestManager.active.head, ResourceLoadRequest *);
-#else
-#line 197
-    scan = g_resourceRequestManager.active.head;
-#endif
+    scan = ((ResourceLoadRequest *)(g_resourceCompletionRequests.head));
 #line 198
     while (scan != 0) {
         if (scan->key == key) {
             busy = 1;
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        scan = GUEST_GET(scan->next, ResourceLoadRequest *);
-#else
-#line 203
-        scan = scan->next;
-#endif
+        scan = ((ResourceLoadRequest *)(scan->next));
 #line 204
     }
     if (busy == 0) {
@@ -260,34 +210,14 @@ done:
         if (found != 0) {
             found->key = key;
             found->priority = 0;
-#if __SIZEOF_POINTER__ > 4
-            found->owner = GUEST_WORD(s32, owner);
-#else
-#line 210
-            found->owner = (s32)owner;
-#endif
+            found->owner = (uintptr_t)owner;
 #line 211
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_CB(found->tag, tag);
-#else
-#line 211
-            found->tag = tag;
-#endif
+            ((found->tag) = (tag));
 #line 212
             found->mode = mode;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(found->node, first);
-#else
-#line 213
-            found->node = first;
-#endif
+            ((found->node) = (first));
 #line 214
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(found->extra, second);
-#else
-#line 214
-            found->extra = second;
-#endif
+            ((found->extra) = (second));
 #line 215
 
             if (first != 0) {
@@ -297,8 +227,8 @@ done:
                 addref(second);
             }
 
-            List_RemoveIntrusive(&g_resourceRequestManager.pending, found);
-            List_AppendIntrusive(&g_resourceRequestManager.active, found);
+            List_RemoveIntrusive(&g_resourcePendingRequests, found);
+            List_AppendIntrusive(&g_resourceCompletionRequests, found);
             release();
 
             if (async != 0) {
@@ -308,12 +238,7 @@ done:
                 found = Cache_FinalizeResourceLoad(0, found, 0);
                 release();
                 if (found != 0) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET(found->node, CachedResource *);
-#else
-#line 234
-                    return found->node;
-#endif
+                    return ((CachedResource *)(found->node));
 #line 235
                 }
                 return 0;
@@ -327,8 +252,8 @@ done:
                 if (second != 0) {
                     unref(second);
                 }
-                List_RemoveIntrusive(&g_resourceRequestManager.active, found);
-                List_PrependIntrusive(&g_resourceRequestManager.pending, found);
+                List_RemoveIntrusive(&g_resourceCompletionRequests, found);
+                List_PrependIntrusive(&g_resourcePendingRequests, found);
                 Cache_RecycleLoadRequest(0, found);
                 release();
             }
@@ -341,12 +266,12 @@ done:
 
 void Cache_RunResourceCompletionWorker(void *arg) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     RequestCacheRunResourceCompletionWorker *request;
     NodeCacheRunResourceCompletionWorker *node;
     s32 flags;
 
     for (;;) {
-#if __SIZEOF_POINTER__ > 4
         OSMesg reqMsg;
         osRecvMesg(&g_resourceRequestManager, &reqMsg, 1);
         if (reqMsg < 2u) {
@@ -354,16 +279,7 @@ void Cache_RunResourceCompletionWorker(void *arg) {
             Cache_AcknowledgeResourceSlotRelease(0, (s32)reqMsg);
             unlock();
         } else {
-            request = GUEST_PTR(reqMsg, RequestCacheRunResourceCompletionWorker *);
-#else
-#line 266
-        osRecvMesg(&g_resourceRequestManager, &request, 1);
-        if ((u32)request < 2) {
-            lock();
-            Cache_AcknowledgeResourceSlotRelease(0, GUEST_WORD(int, request));
-            unlock();
-        } else {
-#endif
+            request = ((RequestCacheRunResourceCompletionWorker *)(reqMsg));
 #line 272
             request->flags &= ~2;
             flags = request->flags;
@@ -371,14 +287,9 @@ void Cache_RunResourceCompletionWorker(void *arg) {
                 request->flags = flags & ~8;
                 if (Cache_TrySubmitResourceLoad(&g_resourceCacheWorker, request, &g_resourceRequestManager) == 0) {
                     lock();
-                    List_RemoveIntrusive(&g_resourceRequestManager.active, request);
-                    List_PrependIntrusive(&g_resourceRequestManager.pending, request);
-#if __SIZEOF_POINTER__ > 4
-                    node = GUEST_GET(request->node, NodeCacheRunResourceCompletionWorker *);
-#else
-#line 280
-                    node = request->node;
-#endif
+                    List_RemoveIntrusive(&g_resourceCompletionRequests, request);
+                    List_PrependIntrusive(&g_resourcePendingRequests, request);
+                    node = ((NodeCacheRunResourceCompletionWorker *)(request->node));
 #line 281
                     node->flags &= ~2;
                     while (node->count != 0) {
@@ -388,19 +299,9 @@ void Cache_RunResourceCompletionWorker(void *arg) {
                     }
                     if (!(node->flags & 0x702)) {
                         Cache_DetachResourceRequest(0, node);
-#if __SIZEOF_POINTER__ > 4
-                        Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(node->data, void *));
-#else
-#line 289
-                        Heap_FreeAllocation(&g_runtimeHeap, node->data);
-#endif
+                        Heap_FreeAllocation(&g_runtimeHeap, ((void *)(node->data)));
 #line 290
-#if __SIZEOF_POINTER__ > 4
-                        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-#line 290
-                        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+                        Cache_ReleasePendingResourceEntry(0, node);
 #line 291
                     }
                     Cache_RecycleLoadRequest(0, request);
@@ -423,43 +324,29 @@ extern void Cache_ResumeParkedLoads(void);
    waited on are run again. */
 void Cache_ResourceCompletionStep(void *message, unsigned guest_word, void *arg) {
     extern Manager g_resourceRequestManager;
+extern OSMesgQueue g_resourceHeapLockQueue;
     RequestCacheRunResourceCompletionWorker *request;
     NodeCacheRunResourceCompletionWorker *node;
     s32 flags;
 
     (void)arg;
-#if __SIZEOF_POINTER__ > 4
     (void)message;
-    if (guest_word < 2u) {
+    if ((uintptr_t)message < 2u) {
         lock();
         Cache_AcknowledgeResourceSlotRelease(0, (s32)guest_word);
         unlock();
         return;
     }
-    request = GUEST_PTR(guest_word, RequestCacheRunResourceCompletionWorker *);
-#else
-    (void)guest_word;
-    request = message;
-    if ((u32)request < 2) {
-        lock();
-        Cache_AcknowledgeResourceSlotRelease(0, GUEST_WORD(int, request));
-        unlock();
-        return;
-    }
-#endif
+    request = ((RequestCacheRunResourceCompletionWorker *)(message));
     request->flags &= ~2;
     flags = request->flags;
     if (flags & 8) {
         request->flags = flags & ~8;
         if (Cache_TrySubmitResourceLoad(&g_resourceCacheWorker, request, &g_resourceRequestManager) == 0) {
             lock();
-            List_RemoveIntrusive(&g_resourceRequestManager.active, request);
-            List_PrependIntrusive(&g_resourceRequestManager.pending, request);
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(request->node, NodeCacheRunResourceCompletionWorker *);
-#else
-            node = request->node;
-#endif
+            List_RemoveIntrusive(&g_resourceCompletionRequests, request);
+            List_PrependIntrusive(&g_resourcePendingRequests, request);
+            node = ((NodeCacheRunResourceCompletionWorker *)(request->node));
             node->flags &= ~2;
             while (node->count != 0) {
                 do {
@@ -468,13 +355,8 @@ void Cache_ResourceCompletionStep(void *message, unsigned guest_word, void *arg)
             }
             if (!(node->flags & 0x702)) {
                 Cache_DetachResourceRequest(0, node);
-#if __SIZEOF_POINTER__ > 4
-                Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(node->data, void *));
-                Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-                Heap_FreeAllocation(&g_runtimeHeap, node->data);
-                Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+                Heap_FreeAllocation(&g_runtimeHeap, ((void *)(node->data)));
+                Cache_ReleasePendingResourceEntry(0, node);
             }
             Cache_RecycleLoadRequest(0, request);
             unlock();

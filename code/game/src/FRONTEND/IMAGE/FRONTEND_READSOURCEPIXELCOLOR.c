@@ -127,57 +127,26 @@ static inline u32 decode(u32 value, Format *format) {
    g_sourceColorIndex. */
 /* The pixel buffers the format hooks read from (g_sourceColorBuffer) and write to (g_destinationColorBuffer); each hook reads
    them as the 16-bit, 32-bit or packed 24-bit pixels of its format. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_sourceColorBuffer;
-#else
-#line 130
 extern void *g_sourceColorBuffer;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_destinationColorBuffer;
-#else
-#line 131
 extern void *g_destinationColorBuffer;
-#endif
 extern u32 g_sourceEncodedColor; /* the fetched pixel */
 extern u32 g_destinationEncodedColor; /* the pixel to store */
 extern u8 g_destinationColorMiddleByte; /* the third byte of g_destinationEncodedColor */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_readSourceIndex;
-#else
-#line 135
-extern void (*g_readSourceIndex)(void);
-#endif
+extern void *g_readSourceIndex;
 
 /* Stores the byte (u8)g_destinationPixelIndex at the offset g_destinationPixelOffset within the buffer g_destinationPixelIndexBuffer points to. */
 
 
 u32 Frontend_ReadSourcePixelColor(s32 x, s32 y) {
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_conversionSourceImage;
-#else
-#line 141
-    extern ConversionImageView *g_conversionSourceImage;
-#endif
+    extern void *g_conversionSourceImage;
     u32 r;
     u32 g;
     u32 b;
     u32 a;
 
-#if __SIZEOF_POINTER__ > 4
-    g_sourcePixelOffset = x + y * GUEST_GET(g_conversionSourceImage, struct ConversionImageView *)->width;
-#else
-#line 147
-    g_sourcePixelOffset = x + y * g_conversionSourceImage->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_readSourceIndex, void (*)(void))();
-    GUEST_GET_CB(g_readSourceColor, void (*)(void))();
-#else
-#line 148
-    g_readSourceIndex();
-    g_readSourceColor();
-#endif
+    g_sourcePixelOffset = x + y * ((struct ConversionImageView *)(g_conversionSourceImage))->width;
+    ((void (*)(void))(g_readSourceIndex))();
+    ((void (*)(void))(g_readSourceColor))();
     if (g_sourceRedShift < 0) {
         r = (g_sourceEncodedColor & g_sourceRedMask) << -g_sourceRedShift;
     } else {
@@ -205,24 +174,9 @@ u32 Frontend_ReadSourcePixelColor(s32 x, s32 y) {
 }
 
 s32 Frontend_ReadSourcePixelIndex(s32 x, s32 y) {
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_conversionSourceImage;
-#else
-#line 177
-    extern struct ConversionImageView *g_conversionSourceImage;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    g_sourcePixelOffset = x + y * GUEST_GET(g_conversionSourceImage, struct ConversionImageView *)->width;
-#else
-#line 178
-    g_sourcePixelOffset = x + y * g_conversionSourceImage->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_readSourceIndex, void (*)(void))();
-#else
-#line 179
-    g_readSourceIndex();
-#endif
+    extern void *g_conversionSourceImage;
+    g_sourcePixelOffset = x + y * ((struct ConversionImageView *)(g_conversionSourceImage))->width;
+    ((void (*)(void))(g_readSourceIndex))();
     return g_sourcePixelIndex;
 }
 
@@ -233,12 +187,7 @@ u32 Frontend_ReadSourceColorEntry(s32 index) {
     u32 a;
 
     g_sourceColorIndex = index;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_readSourceColor, void (*)(void))();
-#else
-#line 190
-    g_readSourceColor();
-#endif
+    ((void (*)(void))(g_readSourceColor))();
     if (g_sourceRedShift < 0) {
         r = (g_sourceEncodedColor & g_sourceRedMask) << -g_sourceRedShift;
     } else {
@@ -266,12 +215,7 @@ u32 Frontend_ReadSourceColorEntry(s32 index) {
 }
 
 void Frontend_WriteDestinationPixelColor(s32 x, s32 y, u32 color) {
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_conversionDestinationImage;
-#else
-#line 218
-    extern ConversionImageView *g_conversionDestinationImage;
-#endif
+    extern void *g_conversionDestinationImage;
     u32 r;
     u32 g;
     u32 b;
@@ -305,40 +249,15 @@ void Frontend_WriteDestinationPixelColor(s32 x, s32 y, u32 color) {
         a = (a << g_destinationAlphaShift) & g_destinationAlphaMask;
     }
     g_destinationEncodedColor = r | g | b | a;
-#if __SIZEOF_POINTER__ > 4
-    g_destinationColorIndex = x + y * GUEST_GET(g_conversionDestinationImage, struct ConversionImageView *)->width;
-#else
-#line 252
-    g_destinationColorIndex = x + y * g_conversionDestinationImage->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_writeDestinationColor, void (*)(void))();
-#else
-#line 253
-    g_writeDestinationColor();
-#endif
+    g_destinationColorIndex = x + y * ((struct ConversionImageView *)(g_conversionDestinationImage))->width;
+    ((void (*)(void))(g_writeDestinationColor))();
 }
 
 void Frontend_WriteDestinationPixelIndex(s32 x, s32 y, s32 value) {
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_conversionDestinationImage;
-#else
-#line 257
-    extern struct ConversionImageView *g_conversionDestinationImage;
-#endif
+    extern void *g_conversionDestinationImage;
     g_destinationPixelIndex = value;
-#if __SIZEOF_POINTER__ > 4
-    g_destinationPixelOffset = x + y * GUEST_GET(g_conversionDestinationImage, struct ConversionImageView *)->width;
-#else
-#line 259
-    g_destinationPixelOffset = x + y * g_conversionDestinationImage->width;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_writeDestinationIndex, void (*)(void))();
-#else
-#line 260
-    g_writeDestinationIndex();
-#endif
+    g_destinationPixelOffset = x + y * ((struct ConversionImageView *)(g_conversionDestinationImage))->width;
+    ((void (*)(void))(g_writeDestinationIndex))();
 }
 
 void Frontend_WriteDestinationColorEntry(s32 index, u32 color) {
@@ -376,12 +295,7 @@ void Frontend_WriteDestinationColorEntry(s32 index, u32 color) {
     }
     g_destinationColorIndex = index;
     g_destinationEncodedColor = r | g | b | a;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET_CB(g_writeDestinationColor, void (*)(void))();
-#else
-#line 301
-    g_writeDestinationColor();
-#endif
+    ((void (*)(void))(g_writeDestinationColor))();
 }
 
 u32 Frontend_EncodePixelColor(u32 color, s32 format) {
@@ -424,86 +338,36 @@ static inline void Frontend_StorePixel32(void *at, u32 value) {
 }
 
 void Frontend_ReadSourceHalfwordPixel(void) {
-#if __SIZEOF_POINTER__ > 4
-    g_sourceEncodedColor = (u16)Frontend_LoadPixel16((const u8 *)GUEST_GET(g_sourceColorBuffer, void *) + g_sourceColorIndex * 2);
-#else
-#line 341
-    g_sourceEncodedColor = (u16)Frontend_LoadPixel16((const u8 *)g_sourceColorBuffer + g_sourceColorIndex * 2);
-#endif
+    g_sourceEncodedColor = (u16)Frontend_LoadPixel16((const u8 *)((void *)(g_sourceColorBuffer)) + g_sourceColorIndex * 2);
 }
 
 void Frontend_ReadSourceWordPixel(void) {
-#if __SIZEOF_POINTER__ > 4
-    g_sourceEncodedColor = (s32)Frontend_LoadPixel32((const u8 *)GUEST_GET(g_sourceColorBuffer, void *) + g_sourceColorIndex * 4);
-#else
-#line 345
-    g_sourceEncodedColor = (s32)Frontend_LoadPixel32((const u8 *)g_sourceColorBuffer + g_sourceColorIndex * 4);
-#endif
+    g_sourceEncodedColor = (s32)Frontend_LoadPixel32((const u8 *)((void *)(g_sourceColorBuffer)) + g_sourceColorIndex * 4);
 }
 
 void Frontend_ReadSourceThreeBytePixel(void) {
-#if __SIZEOF_POINTER__ > 4
-    g_sourceEncodedColor = (((u8 *)GUEST_GET(g_sourceColorBuffer, void *))[g_sourceColorIndex * 3] << 16) | (((u8 *)GUEST_GET(g_sourceColorBuffer, void *))[g_sourceColorIndex * 3 + 1] << 8) |
-#else
-#line 349
-    g_sourceEncodedColor = (((u8 *)g_sourceColorBuffer)[g_sourceColorIndex * 3] << 16) | (((u8 *)g_sourceColorBuffer)[g_sourceColorIndex * 3 + 1] << 8) |
-#endif
-#if __SIZEOF_POINTER__ > 4
-                 ((u8 *)GUEST_GET(g_sourceColorBuffer, void *))[g_sourceColorIndex * 3 + 2];
-#else
-#line 350
-                 ((u8 *)g_sourceColorBuffer)[g_sourceColorIndex * 3 + 2];
-#endif
+    g_sourceEncodedColor = (((u8 *)((void *)(g_sourceColorBuffer)))[g_sourceColorIndex * 3] << 16) | (((u8 *)((void *)(g_sourceColorBuffer)))[g_sourceColorIndex * 3 + 1] << 8) |
+                 ((u8 *)((void *)(g_sourceColorBuffer)))[g_sourceColorIndex * 3 + 2];
 }
 
 void Frontend_WriteDestinationHalfwordPixel(void) {
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StorePixel16((u8 *)GUEST_GET(g_destinationColorBuffer, void *) + g_destinationColorIndex * 2, (u16)g_destinationEncodedColor);
-#else
-#line 354
-    Frontend_StorePixel16((u8 *)g_destinationColorBuffer + g_destinationColorIndex * 2, (u16)g_destinationEncodedColor);
-#endif
+    Frontend_StorePixel16((u8 *)((void *)(g_destinationColorBuffer)) + g_destinationColorIndex * 2, (u16)g_destinationEncodedColor);
 }
 
 void Frontend_WriteDestinationWordPixel(void) {
-#if __SIZEOF_POINTER__ > 4
-    Frontend_StorePixel32((u8 *)GUEST_GET(g_destinationColorBuffer, void *) + g_destinationColorIndex * 4, (u32)g_destinationEncodedColor);
-#else
-#line 358
-    Frontend_StorePixel32((u8 *)g_destinationColorBuffer + g_destinationColorIndex * 4, (u32)g_destinationEncodedColor);
-#endif
+    Frontend_StorePixel32((u8 *)((void *)(g_destinationColorBuffer)) + g_destinationColorIndex * 4, (u32)g_destinationEncodedColor);
 }
 
 void Frontend_WriteDestinationThreeBytePixel(void) {
     /* The original stores g_destinationColorHighByte/MiddleByte/LowByte, bytes 1-3 of the big-endian word
        g_destinationEncodedColor: by meaning its bits 23-16, 15-8 and 7-0. */
-#if __SIZEOF_POINTER__ > 4
-    ((u8 *)GUEST_GET(g_destinationColorBuffer, void *))[g_destinationColorIndex * 3] = (u8)(g_destinationEncodedColor >> 16);
-#else
-#line 364
-    ((u8 *)g_destinationColorBuffer)[g_destinationColorIndex * 3] = (u8)(g_destinationEncodedColor >> 16);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    ((u8 *)GUEST_GET(g_destinationColorBuffer, void *))[g_destinationColorIndex * 3 + 1] = (u8)(g_destinationEncodedColor >> 8);
-#else
-#line 365
-    ((u8 *)g_destinationColorBuffer)[g_destinationColorIndex * 3 + 1] = (u8)(g_destinationEncodedColor >> 8);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    ((u8 *)GUEST_GET(g_destinationColorBuffer, void *))[g_destinationColorIndex * 3 + 2] = (u8)g_destinationEncodedColor;
-#else
-#line 366
-    ((u8 *)g_destinationColorBuffer)[g_destinationColorIndex * 3 + 2] = (u8)g_destinationEncodedColor;
-#endif
+    ((u8 *)((void *)(g_destinationColorBuffer)))[g_destinationColorIndex * 3] = (u8)(g_destinationEncodedColor >> 16);
+    ((u8 *)((void *)(g_destinationColorBuffer)))[g_destinationColorIndex * 3 + 1] = (u8)(g_destinationEncodedColor >> 8);
+    ((u8 *)((void *)(g_destinationColorBuffer)))[g_destinationColorIndex * 3 + 2] = (u8)g_destinationEncodedColor;
 }
 
 void Frontend_ReadSourceByteIndex(void) {
-#if __SIZEOF_POINTER__ > 4
-    s32 value = GUEST_GET(g_sourcePixelIndexBuffer, u8 *)[g_sourcePixelOffset];
-#else
-#line 370
-    s32 value = g_sourcePixelIndexBuffer[g_sourcePixelOffset];
-#endif
+    s32 value = ((u8 *)(g_sourcePixelIndexBuffer))[g_sourcePixelOffset];
 
     g_sourcePixelIndex = value;
     g_sourceColorIndex = value;
@@ -514,19 +378,9 @@ void Frontend_ReadSourceNibbleIndex(void) {
     s32 value;
 
     if (index & 1) {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(g_sourcePixelIndexBuffer, u8 *)[index >> 1] & 0xF;
-#else
-#line 381
-        value = g_sourcePixelIndexBuffer[index >> 1] & 0xF;
-#endif
+        value = ((u8 *)(g_sourcePixelIndexBuffer))[index >> 1] & 0xF;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(g_sourcePixelIndexBuffer, u8 *)[index >> 1] >> 4;
-#else
-#line 383
-        value = g_sourcePixelIndexBuffer[index >> 1] >> 4;
-#endif
+        value = ((u8 *)(g_sourcePixelIndexBuffer))[index >> 1] >> 4;
     }
     g_sourcePixelIndex = value;
     g_sourceColorIndex = value;
@@ -554,30 +408,15 @@ void Frontend_UseWordPixelOffset(void) {
 }
 
 void Frontend_WriteDestinationByteIndex(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_destinationPixelIndexBuffer, u8 *)[g_destinationPixelOffset] = (u8)g_destinationPixelIndex;
-#else
-#line 411
-    g_destinationPixelIndexBuffer[g_destinationPixelOffset] = (u8)g_destinationPixelIndex;
-#endif
+    ((u8 *)(g_destinationPixelIndexBuffer))[g_destinationPixelOffset] = (u8)g_destinationPixelIndex;
 }
 
 void Frontend_WriteDestinationNibbleIndex(void) {
     s32 index = g_destinationPixelOffset;
 
     if (index & 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_destinationPixelIndexBuffer, u8 *)[index >> 1] = (GUEST_GET(g_destinationPixelIndexBuffer, u8 *)[index >> 1] & 0xF0) | ((u8)g_destinationPixelIndex & 0xF);
-#else
-#line 418
-        g_destinationPixelIndexBuffer[index >> 1] = (g_destinationPixelIndexBuffer[index >> 1] & 0xF0) | ((u8)g_destinationPixelIndex & 0xF);
-#endif
+        ((u8 *)(g_destinationPixelIndexBuffer))[index >> 1] = (((u8 *)(g_destinationPixelIndexBuffer))[index >> 1] & 0xF0) | ((u8)g_destinationPixelIndex & 0xF);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_destinationPixelIndexBuffer, u8 *)[index >> 1] = (GUEST_GET(g_destinationPixelIndexBuffer, u8 *)[index >> 1] & 0xF) | (((u8)g_destinationPixelIndex & 0xF) << 4);
-#else
-#line 420
-        g_destinationPixelIndexBuffer[index >> 1] = (g_destinationPixelIndexBuffer[index >> 1] & 0xF) | (((u8)g_destinationPixelIndex & 0xF) << 4);
-#endif
+        ((u8 *)(g_destinationPixelIndexBuffer))[index >> 1] = (((u8 *)(g_destinationPixelIndexBuffer))[index >> 1] & 0xF) | (((u8)g_destinationPixelIndex & 0xF) << 4);
     }
 }

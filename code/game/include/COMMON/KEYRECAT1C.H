@@ -39,11 +39,7 @@ struct TrackResourceEntry {
     u32 settings[2]; /* context + 0xA8, + 0xAC */
     u32 unknown48;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_KEYRECAT1C_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_KEYRECAT1C_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

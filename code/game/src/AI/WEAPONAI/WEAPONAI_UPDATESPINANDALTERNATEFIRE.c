@@ -72,19 +72,9 @@ static inline s32 can_fire(char *player) {
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
         SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 70
-        if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 71
-#if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#else
-#line 71
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex), void *), Player_GetPlayerIndex(g_playerViewRenderContext, player),
-#endif
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
 #line 72
                           1.0f);
         }
@@ -111,7 +101,7 @@ extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, int, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 
 static inline s32 released(void *actor, char *player) {
@@ -122,12 +112,7 @@ static inline s32 released(void *actor, char *player) {
         return 1;
     }
     if ((((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)player)->remote != 0) {
-#if __SIZEOF_POINTER__ > 4
-        control = GUEST_GET(((Shared_ActorView *)player)->owner, char *);
-#else
-#line 104
-        control = ((Shared_ActorView *)player)->owner;
-#endif
+        control = ((char *)(((Shared_ActorView *)player)->owner));
 #line 105
         latch = ((NavigationBrainView *)control)->triggerLatch;
         ((NavigationBrainView *)control)->triggerLatch = 0;
@@ -146,12 +131,7 @@ void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *f
     char *player;
     s32 action;
     char *model;
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->entity, char *);
-#else
-#line 122
-    player = actor->entity;
-#endif
+    player = ((char *)(actor->entity));
 #line 123
     action = g_weaponActionRecords[((SharedPlayer *)(player))->views5E8.view650_15.actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon) == 0) {
@@ -163,19 +143,9 @@ void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *f
             fire->mode = 2;
         } else {
             SoundElement_PlayFlatSound(3405);
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)!= 0) {
-#else
-#line 133
-            if (((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera != 0) {
-#endif
+            if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 134
-#if __SIZEOF_POINTER__ > 4
-                Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), GUEST_GET(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, void *), GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]), void *),
-#else
-#line 134
-                Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, GUEST_PTR(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]), void *),
-#endif
+                Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
 #line 135
                               Player_GetPlayerIndex(g_playerViewRenderContext, player), 1.0f);
             }
@@ -189,12 +159,7 @@ void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *f
         }
     } else {
         fire->spin += fire->spin * g_frameElapsedTime * 2.0f;
-#if __SIZEOF_POINTER__ > 4
-        model = GUEST_GET(((SharedPlayer *)(player))->views5E8.view698_37.emitter, char *);
-#else
-#line 147
-        model = ((SharedPlayer *)(player))->views5E8.view698_37.emitter;
-#endif
+        model = ((char *)(((SharedPlayer *)(player))->views5E8.view698_37.emitter));
 #line 148
         if (!(fire->spin < 0.0f ? 1.0f < -fire->spin * 1.7904929f
                                                      : 1.0f < fire->spin * 1.7904929f)) {
@@ -216,12 +181,7 @@ void Weaponai_SelectReleasedFireState(struct WeaponActorStateView *actor, void *
     s32 fireMode;
     void *value;
 
-#if __SIZEOF_POINTER__ > 4
-    value = GUEST_GET(actor->value, void *);
-#else
-#line 168
-    value = actor->value;
-#endif
+    value = ((void *)(actor->value));
 #line 169
     if (!(((struct WeaponAlternateFireFlagsView *)(value))->value & 0x2000)) {
         weaponMode = ((struct PlayerWeaponClassView *)(value))->value;
@@ -263,19 +223,9 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     CVector3 *position;
     char *target;
 
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(actor->controller, char *);
-#else
-#line 209
-    player = actor->controller;
-#endif
+    player = ((char *)(actor->controller));
 #line 210
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(((Shared_ActorView *)player)->message, char *);
-#else
-#line 210
-    target = ((Shared_ActorView *)player)->message;
-#endif
+    target = ((char *)(((Shared_ActorView *)player)->message));
 #line 211
     if (target != 0) {
         position = &((PlayerCameraTargetView *)target)->position;
@@ -286,7 +236,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-        SoundElement_PlaySoundAtPosition(1940, *position, GUEST_WORD(int, position), -1);
+        SoundElement_PlaySoundAtPosition(1940, *position, ((position)), -1);
         Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponFirstAlternateChargeScale, 0.4f);
         return;
     }
@@ -295,20 +245,10 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
         if (use_hd_actor_weapon_models(((Shared_ActorView *)player)->remote != 0, g_playerWeaponClassMode)) {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->controller, struct AimPlayer *), 1017);
-#else
-#line 229
-            Playerai_DispatchWeaponFireEffect(actor->controller, 1017);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->controller)), 1017);
 #line 230
         } else {
-#if __SIZEOF_POINTER__ > 4
-            Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->controller, struct AimPlayer *), 1227);
-#else
-#line 231
-            Playerai_DispatchWeaponFireEffect(actor->controller, 1227);
-#endif
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->controller)), 1227);
 #line 232
         }
     }

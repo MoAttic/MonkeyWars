@@ -6,7 +6,7 @@
 #include "TYPES.H"
 
 #include "COMMON/MATH_HELPERS.H"
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 /** Heading of a direction in the XZ plane: acos of the dominant axis, clamped to [-1, 1]. */
 f32 Graphu64_GetHorizontalAngle(CVector3 *direction) {
     f32 x = direction->x;
@@ -17,7 +17,7 @@ f32 Graphu64_GetHorizontalAngle(CVector3 *direction) {
     if (length == 0.0f) {
         return 0.0f;
     }
-    length = Gu_Sqrtf(length);
+    length = R_Sqrtf(length);
     if (length == 0.0f) {
         return 0.0f;
     }
@@ -107,7 +107,7 @@ void Graphu64_NormalizeVec3(f32 *vectorComponents) {
     f32 mag;
     f32 scale;
 
-    mag = Gu_Sqrtf((vectorComponents[0] * vectorComponents[0]) + (vectorComponents[1] * vectorComponents[1]) + (vectorComponents[2] * vectorComponents[2]));
+    mag = R_Sqrtf((vectorComponents[0] * vectorComponents[0]) + (vectorComponents[1] * vectorComponents[1]) + (vectorComponents[2] * vectorComponents[2]));
     if (mag != 0.0f) {
         scale = g_vectorNormalizeUnitScale / mag;
         vectorComponents[0] = vectorComponents[0] * scale;

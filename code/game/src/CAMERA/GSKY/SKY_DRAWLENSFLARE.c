@@ -1,6 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VIEWFLAGS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "TYPES.H"
 #include "include_asm.h"
@@ -16,29 +17,17 @@
 
 extern unsigned char g_defaultCameraSurfaceType[];
 #define g_defaultCameraSurfaceType STORAGE_VIEW(g_defaultCameraSurfaceType, s32 [])
-void Sky_InitializeLensFlareState(LensFlareEffectState *effectState) {
-    f32 zeroValue;
-    CVector3 *vectorDefaults;
-
-    effectState->initialScalar.i = 0;
-    zeroValue = effectState->initialScalar.f;
-    effectState->enabled = 1;
-    vectorDefaults = &effectState->v;
-    effectState->stateWordOne = 0;
-    effectState->stateWordTwo = 0;
-    effectState->stateWordThree = 0;
-    effectState->stateWordFour = 0;
-    effectState->stateWordFive = 0;
-    effectState->stateWordSix = 0;
-    effectState->stateWordSeven = 0;
-    vectorDefaults->z = zeroValue;
-    vectorDefaults->y = zeroValue;
-    effectState->v.x = zeroValue;
-    effectState->scale = 1.0f;
-    effectState->stateWordEight = 0;
-    effectState->scalarOffset = zeroValue;
-    effectState->defaultAngle = 0.174532949924469f;
-    effectState->defaultStateValue = (s32) *g_defaultCameraSurfaceType;
+void Sky_InitializeLensFlareState(GameplayCamera *camera) {
+    camera->bobSuppressed = 1;
+    camera->lensFlareInputOne = camera->lensFlareInputTwo = 0;
+    camera->lensFlareInputThree = camera->lensFlareInputFour = 0;
+    camera->floorSampleX = camera->floorSampleY = camera->floorSampleZ = 0;
+    camera->floorHeightOffset = 0;
+    camera->floorSampleData = (Shared_Quad){.f = {0, 0, 0, 1}};
+    camera->floorPoly = 0;
+    camera->zoomBlend = 0;
+    camera->zoomFov = 0.174532949924469f;
+    camera->floorSurface = *g_defaultCameraSurfaceType;
 }
 
 /* 80238670.CPP */
@@ -81,40 +70,19 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
 /* An object that shines a lens flare: its world position, the views that see it (bit 3 + view index),
  * a pointer to its state flags (0x80000 = flare lit) and the flare brightness (0..255). Unit-private view. */
 typedef struct FlareSource FlareSource;
-#if __SIZEOF_POINTER__ > 4
 struct FlareSource {
     char pad0[0x8];
     CVector3 position;
     char pad14[0x5C - 0x14];
     s32 viewMask;
     char pad60[0x118 - 0x60];
-    N64cGuestPtr state;
+    void *state;
     char pad11C[0x198 - 0x11C];
     f32 brightness;
     char pad19C[0x1F4 - 0x19C];
-    N64cGuestPtr next;
+    void *next;
 };
-#else
-#line 119
-struct FlareSource {
-    char pad0[0x8];
-    CVector3 position;
-    char pad14[0x5C - 0x14];
-    s32 viewMask;
-    char pad60[0x118 - 0x60];
-    s32 *state;
-    char pad11C[0x198 - 0x11C];
-    f32 brightness;
-    char pad19C[0x1F4 - 0x19C];
-    FlareSource *next;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct FlareSourceList { N64cGuestPtr first; } FlareSourceList;
-#else
-#line 131
-typedef struct FlareSourceList { FlareSource *first; } FlareSourceList;
-#endif
+typedef struct FlareSourceList { void *first; } FlareSourceList;
 extern FlareSourceList g_lensFlareSources;
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
@@ -134,27 +102,13 @@ void Gsky_DrawObjectFlares(FlareActor *view) {
     f32 x, y;
     s32 mask = 8 << view->index;
 
-#if __SIZEOF_POINTER__ > 4
-    for (source = GUEST_GET(g_lensFlareSources.first, FlareSource *); source != 0; source = GUEST_GET(source->next, FlareSource *)) {
-#else
-#line 160
-    for (source = g_lensFlareSources.first; source != 0; source = source->next) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if ((source->viewMask & mask) && (*GUEST_GET(source->state, s32 *) & 0x80000)) {
-#else
-#line 161
-        if ((source->viewMask & mask) && (*source->state & 0x80000)) {
-#endif
+    for (source = ((FlareSource *)(g_lensFlareSources.first)); source != 0; source = ((FlareSource *)(source->next))) {
+        if ((source->viewMask & mask) && (*((s32 *)(source->state)) & 0x80000)) {
             ProjectToScreen(view, &source->position, &x, &y);
             Sky_DrawLensFlare(view, x, y, source->brightness * (1.0f / 255.0f), 0, 0);
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_GSKY_SKY_DRAWLENSFLARE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_GSKY_SKY_DRAWLENSFLARE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

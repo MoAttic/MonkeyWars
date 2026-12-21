@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ANIMATIONTRIGGERDEFINITION_H
 #define COMMON_ANIMATIONTRIGGERDEFINITION_H
@@ -160,23 +160,13 @@ struct CallbackHolder;
 struct ActorLinkCallbackEvent;
 struct CallbackHolder {
     char pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 161
-    void (*callback)(void *actor, ActorLinkCallbackEvent *linkEvent);
-#endif
+    void *callback;
 #line 162
 };
 
 struct ActorLinkCallbackEvent {
     char pad0[0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr holder;
-#else
-#line 166
-    struct CallbackHolder *holder;
-#endif
+    void *holder;
 #line 167
 };
 
@@ -192,12 +182,7 @@ struct Damageable {
     u8 pad0;
     u8 stage;
     u8 pad2[0x16];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr desc;
-#else
-#line 181
-    struct Descriptor *desc;
-#endif
+    void *desc;
 #line 182
 };
 
@@ -242,12 +227,7 @@ struct ActorTriggerDescriptorView;
 struct ActorActionDescriptor;
 struct ActorTriggerDescriptorView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr desc;
-#else
-#line 225
-    struct ActorActionDescriptor *desc;
-#endif
+    void *desc;
 #line 226
     char pad1C[0xE4 - 0x1C];
     u16 model;
@@ -286,12 +266,7 @@ typedef struct {
     char pad0[0x8];
     Pos5324 pos;
     char pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr holder;
-#else
-#line 263
-    Hold5324 *holder;
-#endif
+    void *holder;
 #line 264
     char pad1C[0xE4];
     s32 flags;
@@ -300,11 +275,11 @@ struct Shared_World;
 extern void Rumble_SetActorStateBit(struct Shared_World *, void *, s32);
 extern void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 eventFlags, void *eventActor);
 extern void Barrel_SpawnActorEffect(void *, s32, Triple, s32);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 struct Player;
 extern void Barrel_SpawnFlaggedEffects(struct Player *, s32 *, s32, s32, s32);
-struct ParticleQuadPoolScene;
-extern void Fx_RecycleOwnerParticles(struct ParticleQuadPoolScene *, s32);
+struct RibbonWorld;
+extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, s32);
 
 typedef struct {
     s16 hi;
@@ -334,12 +309,7 @@ typedef struct {
     char pad0[0x8];
     Pos54E0 pos;
     char pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr holder;
-#else
-#line 305
-    Hold54E0 *holder;
-#endif
+    void *holder;
 #line 306
     char pad1C[0xE4];
     s32 flags;
@@ -349,65 +319,30 @@ typedef struct { s16 id, weight; } SpawnChoice;
 typedef struct { u32 flags; s32 kind; u8 unused8[0xC]; s16 id, selector; CVector3 velocity; s16 count; } SpawnDefinition;
 typedef struct { u8 unused0[0x14]; SpawnDefinition spawn; } SpawnDispatchDefinition;
 typedef struct SpawnDispatchActor {
-#if __SIZEOF_POINTER__ > 4
     u8 unused0[8];
     Triple position;
-    N64cGuestPtr world;
-    N64cGuestPtr definition;
-#else
-#line 314
-    u8 unused0[8]; Triple position; void *world; s32 *definition;
-#endif
+    void *world;
+    void *definition;
 #line 315
     u8 unused1C[0x184]; s32 state; u8 unused1A4[0x148];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 316
-    struct SpawnDispatchActor *next;
-#endif
+    void *next;
 #line 317
 } SpawnDispatchActor;
 typedef struct {
-#if __SIZEOF_POINTER__ > 4
-    u8 unused0[8]; CVector3 position; N64cGuestPtr world; N64cGuestPtr definition;
-#else
-#line 319
-    u8 unused0[8]; CVector3 position; void *world; SpawnDispatchDefinition *definition;
-#endif
+    u8 unused0[8]; CVector3 position; void *world; void *definition;
 #line 320
     CVector3 rotation; u8 unused28[0x34]; CQuatern motion; f32 scale;
 } SpawnDispatchObject;
 typedef struct {
     u8 unused0[0x2C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callbacks;
-#else
-#line 324
     void *callbacks;
-#endif
 #line 325
     u8 unused30[0x108 - 0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr update;
-#else
-#line 326
     void *update;
-#endif
-#line 327
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr draw;
-#else
 #line 327
     void *draw;
-#endif
-#line 328
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr hit;
-#else
 #line 328
     void *hit;
-#endif
 #line 329
     u8 unused114[0x10];
     s32 spawn, remaining;
@@ -417,11 +352,7 @@ extern s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType);
 extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1);
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ANIMATIONTRIGGERDEFINITION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ANIMATIONTRIGGERDEFINITION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

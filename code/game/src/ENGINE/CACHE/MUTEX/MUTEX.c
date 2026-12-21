@@ -31,10 +31,6 @@ void Mutex_InitializeQueueLock(MenuRules *menuRules) {
     menuRules->locked = 0;
     osCreateMesgQueue(menuRules, &menuRules->message, 1);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CACHE_MUTEX_MUTEX_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_CACHE_MUTEX_MUTEX_C.H"
-#endif
 #endif
 /* end of guest layout checks */

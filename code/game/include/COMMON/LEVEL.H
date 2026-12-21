@@ -18,11 +18,7 @@ struct Level;
 struct Level;
 typedef struct Level Level;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LEVEL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LEVEL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

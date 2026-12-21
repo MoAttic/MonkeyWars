@@ -27,24 +27,13 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     u32 first;
 
     if (!(((LevelActor *)actor)->flags & 0x80000)) {
-#if __SIZEOF_POINTER__ > 4
-        first = ((u32)GUEST_GET_WORD(world->actors));
+        first = ((u32)((uintptr_t)(world->actors)));
         index = -1;
-        if (GUEST_WORD(u32, actor) >= first) {
+        if (((u32)(actor)) >= first) {
             lastOffset = world->actorCount * 744;
             lastOffset -= 744;
-            if (first + lastOffset >= GUEST_WORD(u32, actor)) {
-                index = (GUEST_WORD(u32, actor) - first) / 744;
-#else
-#line 30
-        first = (u32)world->actors;
-        index = -1;
-        if ((u32) actor >= first) {
-            lastOffset = world->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= (u32) actor) {
-                index = ((u32) actor - first) / 744;
-#endif
+            if (first + lastOffset >= ((u32)(actor))) {
+                index = (((u32)(actor)) - first) / 744;
 #line 37
             }
         }
@@ -58,31 +47,16 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     if (world->mode == 2) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    entry = &GUEST_GET(world->actors, struct LevelActor *)[index];
-#else
-#line 49
-    entry = &world->actors[index];
-#endif
+    entry = &((struct LevelActor *)(world->actors))[index];
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    cond = GUEST_GET(entry->definition, struct Def *);
-#else
-#line 50
-    cond = (struct Def *)entry->definition;
-#endif
+    cond = ((struct Def *)(entry->definition));
 #line 51
     if ((u32) (cond->type - 9) < 2) {
         if (cond->flags & 0x200) {
             return;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    levelStateSections = GUEST_GET(world->bitSections, void *);
-#else
-#line 56
-    levelStateSections = world->bitSections;
-#endif
+    levelStateSections = ((void *)(world->bitSections));
 #line 57
     table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);
     GetPackSection(table, 0);
@@ -119,24 +93,13 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
     u32 first;
 
     if (!(actor->flags & 0x80000)) {
-#if __SIZEOF_POINTER__ > 4
-        first = (((u32)GUEST_GET_WORD(world->actors)));
+        first = (((u32)((uintptr_t)(world->actors))));
         index = -1;
-        if (GUEST_WORD(u32, actorPointer) >= first) {
+        if (((u32)(actorPointer)) >= first) {
             lastOffset = world->actorCount * 744;
             lastOffset -= 744;
-            if (first + lastOffset >= GUEST_WORD(u32, actorPointer)) {
-                index = (GUEST_WORD(u32, actorPointer) - first) / 744;
-#else
-#line 92
-        first = ((u32)world->actors);
-        index = -1;
-        if ((u32) actorPointer >= first) {
-            lastOffset = world->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= (u32) actorPointer) {
-                index = ((u32) actorPointer - first) / 744;
-#endif
+            if (first + lastOffset >= ((u32)(actorPointer))) {
+                index = (((u32)(actorPointer)) - first) / 744;
 #line 99
             }
         }
@@ -146,12 +109,7 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
     if (index == -1) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    levelStateSections = GUEST_GET(world->bitSections, void *);
-#else
-#line 107
-    levelStateSections = world->bitSections;
-#endif
+    levelStateSections = ((void *)(world->bitSections));
 #line 108
     levelIndex = world->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);

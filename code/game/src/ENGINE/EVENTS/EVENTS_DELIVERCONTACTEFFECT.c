@@ -8,39 +8,15 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 typedef struct ContactNode ContactNode;
-#if __SIZEOF_POINTER__ > 4
 struct ContactNode {
     u8 pad0[0x16E0];
-    N64cGuestPtr next; /* 0x16E0 */
+    void *next; /* 0x16E0 */
 };
-#else
-#line 10
-struct ContactNode {
-    u8 pad0[0x16E0];
-    ContactNode *next; /* 0x16E0 */
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_transientPlayerList;
-#else
-#line 14
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, ContactNode *)
-#endif
+extern void *g_transientPlayerList;
 static inline void dispatchEffect(void *object, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(g_effectCallbackFlags[effect].handler)!= 0) {
-#else
-#line 16
-    if (g_effectCallbackFlags[effect].handler != 0) {
-#endif
+    if (((uintptr_t)(g_effectCallbackFlags[effect].handler))!= 0) {
 #line 17
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(g_effectCallbackFlags[effect].handler, ContactEffectHandler)(object, source, effect, position, style);
-#else
-#line 17
-        g_effectCallbackFlags[effect].handler(object, source, effect, position, style);
-#endif
+        ((ContactEffectHandler)(g_effectCallbackFlags[effect].handler))(object, source, effect, position, style);
 #line 18
     }
 }
@@ -66,12 +42,7 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
     }
     if ((g_effectCallbackFlags[effect].flags & 8) != 0) {
         count = world->actorCount;
-#if __SIZEOF_POINTER__ > 4
-        objects = GUEST_GET(world->actors, LevelActor *);
-#else
-#line 42
-        objects = world->actors;
-#endif
+        objects = ((LevelActor *)(world->actors));
 #line 43
         for (i = 0; i < count; i++) {
             other = &objects[i];
@@ -79,12 +50,7 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
                 dispatchEffect(other, source, effect, position, style);
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(g_transientPlayerList, ContactNode *); node != 0; node = GUEST_GET(node->next, ContactNode *)) {
-#else
-#line 49
-        for (node = g_transientPlayerList; node != 0; node = node->next) {
-#endif
+        for (node = ((ContactNode *)(g_transientPlayerList)); node != 0; node = ((ContactNode *)(node->next))) {
             if ((void *)node != target && (char *)&((SharedPlayer *)node)->views1C.view2E8_27.weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
@@ -92,40 +58,21 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
     } else {
         count = world->registeredCount;
         for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-            other = GUEST_GET(world->registered[i], void *);
-#else
-#line 57
-            other = world->registered[i];
-#endif
+            other = ((void *)(world->registered[i]));
 #line 58
             if (other != target) {
                 dispatchEffect(other, source, effect, position, style);
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(g_transientPlayerList, ContactNode *);
-#else
-#line 62
-        node = g_transientPlayerList;
-#endif
+        node = ((ContactNode *)(g_transientPlayerList));
         while (node != 0) {
             if ((void *)node != target && (char *)&((SharedPlayer *)node)->views1C.view2E8_27.weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, ContactNode *);
-#else
-#line 67
-            node = node->next;
-#endif
+            node = ((ContactNode *)(node->next));
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_DELIVERCONTACTEFFECT_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_EVENTS_EVENTS_DELIVERCONTACTEFFECT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

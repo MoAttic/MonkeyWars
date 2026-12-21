@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -99,12 +100,7 @@ s32 Initial_OpenMatchSetupMenu(void *unused0, void *menuOwner, void *menuContext
 
 void Initial_ProbeMenuControllerPak(struct Shared_PakMenu *menu)
 {
-#if __SIZEOF_POINTER__ > 4
-    s32 kind = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 101
-    s32 kind = menu->owner->controllerPort;
-#endif
+    s32 kind = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 102
 
     Control_EnableControllerPak(kind);
@@ -114,38 +110,23 @@ void Initial_ProbeMenuControllerPak(struct Shared_PakMenu *menu)
 void Initial_EnableMenuControllerPak(void *menu) {
     ControllerPakDialogContext *item = menu;
 
-#if __SIZEOF_POINTER__ > 4
-    Control_EnableControllerPak(GUEST_GET(item->controller, struct ControllerPortView *)->controllerPort);
-#else
-#line 110
-    Control_EnableControllerPak(item->controller->controllerPort);
-#endif
+    Control_EnableControllerPak(((struct ControllerPortView *)(item->controller))->controllerPort);
 #line 111
     g_pakPlayerMessagePending = 0;
 }
 
 struct List;
 
-extern void *Menu_OpenDialog(void *owner, void *list, s32 b, s32 c, s32 d);
+extern void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t d);
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 
 /** Marks dialog's inner record's byte tag via Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog, then hands the record and dialog's fields to Menu_OpenDialog; ignores unused0. */
 s32 Initial_OpenDialogWithControllerPak(void *unused0, ControllerPakDialogContext *dialog) {
-#if __SIZEOF_POINTER__ > 4
-    Control_EnableControllerPak(GUEST_GET(dialog->controller, struct ControllerPortView *)->controllerPort);
-#else
-#line 121
-    Control_EnableControllerPak(dialog->controller->controllerPort);
-#endif
+    Control_EnableControllerPak(((struct ControllerPortView *)(dialog->controller))->controllerPort);
 #line 122
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_controllerPakEnabledDialogResource, dialog->player, ((s32)GUEST_GET_WORD(dialog->controller)), 0);
-#else
-#line 122
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_controllerPakEnabledDialogResource, dialog->player, (s32) dialog->controller, 0);
-#endif
+    Menu_OpenDialog(g_matchEndingTeamWheelClose, &g_controllerPakEnabledDialogResource, dialog->player, ((intptr_t)((uintptr_t)(dialog->controller))), 0);
 #line 123
     return 1;
 }
@@ -160,12 +141,7 @@ s32 Initial_OpenDialogAfterTimerReset(void *unused0, Arg1Struct *dialog) {
 s32 Initial_RequestTransitionWithPakDisabled(void *unused0, ControllerPortOwnerView *dialog) {
     SetTransitionTarget(&g_gameSession, 8);
     g_initialMatchStartPending = 0;
-#if __SIZEOF_POINTER__ > 4
-    Control_DisableControllerPak(GUEST_GET(dialog->controller, struct ControllerPortView *)->controllerPort);
-#else
-#line 136
-    Control_DisableControllerPak(dialog->controller->controllerPort);
-#endif
+    Control_DisableControllerPak(((struct ControllerPortView *)(dialog->controller))->controllerPort);
 #line 137
     return 1;
 }
@@ -244,12 +220,7 @@ void Initial_SelectInitialController(void *unused0, struct GamePlayerListView *m
         if (Control_IsAButtonPressed(profile) != 0) {
             settings->active = 1;
             g_gameSettings.defaults.slot = i;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(menu->players, profile);
-#else
-#line 212
-            menu->players = profile;
-#endif
+            ((menu->players) = (profile));
 #line 213
             break;
         }
@@ -262,23 +233,13 @@ void Initial_SelectInitialController(void *unused0, struct GamePlayerListView *m
 /** Clears or sets bit 24 of item's record's flags depending on how many of Control_CountConnectedControllers_FrontendUpdateplayercountscreen's four slots are active, and demotes item->availability from state 2 to 1 in the low-count case. */
 s32 Initial_UpdateMultiplayerAvailability(void *unused0, MultiplayerAvailabilityItem *item) {
     if (Control_CountConnectedControllers() < 2) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(item->widget, struct Flagged *)->flags &= 0xFEFFFFFF;
-#else
-#line 224
-        item->widget->flags &= 0xFEFFFFFF;
-#endif
+        ((struct Flagged *)(item->widget))->flags &= 0xFEFFFFFF;
 #line 225
         if (item->availability == 2) {
             item->availability = 1;
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(item->widget, struct Flagged *)->flags |= 0x01000000;
-#else
-#line 229
-        item->widget->flags |= 0x01000000;
-#endif
+        ((struct Flagged *)(item->widget))->flags |= 0x01000000;
 #line 230
     }
     return 0;
@@ -338,32 +299,18 @@ s32 Initial_OpenDialog44FFEC(void *first, void *second, void *third) {
     return 1;
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "TYPES.H"
-
+#include "COMMON/GAME_SESSION.H"
 typedef struct FlagOwnerMultiResetPlayerGameOverTimer {
     char pad0[0x30];
     u32 flags;
 } FlagOwnerMultiResetPlayerGameOverTimer;
 
-#if __SIZEOF_POINTER__ > 4
-typedef struct HolderMultiResetPlayerGameOverTimer {
-    char pad0[0xC];
-    N64cGuestPtr owner;
-} HolderMultiResetPlayerGameOverTimer;
-#else
-#line 299
 typedef struct HolderMultiResetPlayerGameOverTimer {
     char pad0[0xC];
     FlagOwnerMultiResetPlayerGameOverTimer *owner;
 } HolderMultiResetPlayerGameOverTimer;
-#endif
 
 void Initial_ResetPlayerGameOverTimer(HolderMultiResetPlayerGameOverTimer *holder) {
     g_gameSettings.counters.m_GameOverTimer = 120.0f;
     holder->owner->flags &= 0xFBFFFFFF;
 }
-#endif

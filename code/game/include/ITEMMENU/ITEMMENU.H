@@ -9,7 +9,4 @@ extern s32 ItemMenu_AdvanceSelection(ItemMenuCursorState *menu, s32 backward);
 extern void ItemMenu_ClearEntry(CItem *);
 extern void ItemMenu_ToggleEntry(void *, void *);
 extern s32 ItemMenu_RestoreBootMemory(void);
-extern void ItemMenu_RestoreBootMemoryNoOp(void);
-extern s32 ItemMenu_IsRestorableAddress(u32 address);
-extern void ItemMenu_IsRestorableAddressNoOp(void);
 #endif

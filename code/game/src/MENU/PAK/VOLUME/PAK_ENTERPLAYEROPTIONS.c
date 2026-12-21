@@ -24,34 +24,14 @@ void Pak_EnterPlayerOptions(PlayerOptionsEntry *player) {
     mask = 0x800000;
     if (g_gameSettings.local != 0) {
         mask = 0xFF7FFFFF;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->actor, struct ActorPakEnterPlayerOptions *)->mask80 &= mask;
-#else
-#line 27
-        player->actor->mask80 &= mask;
-#endif
+        ((struct ActorPakEnterPlayerOptions *)(player->actor))->mask80 &= mask;
 #line 28
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->actor, struct ActorPakEnterPlayerOptions *)->maskA8 &= mask;
-#else
-#line 28
-        player->actor->maskA8 &= mask;
-#endif
+        ((struct ActorPakEnterPlayerOptions *)(player->actor))->maskA8 &= mask;
 #line 29
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->actor, struct ActorPakEnterPlayerOptions *)->mask80 |= mask;
-#else
-#line 30
-        player->actor->mask80 |= mask;
-#endif
+        ((struct ActorPakEnterPlayerOptions *)(player->actor))->mask80 |= mask;
 #line 31
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->actor, struct ActorPakEnterPlayerOptions *)->maskA8 |= mask;
-#else
-#line 31
-        player->actor->maskA8 |= mask;
-#endif
+        ((struct ActorPakEnterPlayerOptions *)(player->actor))->maskA8 |= mask;
 #line 32
     }
     SoundVoicePool_Pause(SoundVoicePool_GetGlobalState());

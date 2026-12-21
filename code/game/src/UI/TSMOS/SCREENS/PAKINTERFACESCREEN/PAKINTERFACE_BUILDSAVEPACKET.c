@@ -13,7 +13,7 @@ enum { PACKET_TEMPLATE_BYTES = 1600, PACKET_CRC_SEED = 7 };
 extern s32 Note_Crc32(void *, s32, s32);
 
 void PAKInterface_BuildSavePacket(s32 index) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const struct PakProfilePanelState *panel = &menu->players[index];
     char *recordTemplate = (char *)&menu->packet;
 

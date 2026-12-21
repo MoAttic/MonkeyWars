@@ -24,7 +24,8 @@ extern s32 g_hudReferenceViewportWidth;
 
 
 extern void Preview_DrawModelPreview(void *);
-extern u8 g_profileCharacterUnlockCounts[][0x190];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, HudStatusShared_Settings [])
 
@@ -40,9 +41,13 @@ enum { UNLOCK_MARK = 131 };
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles (*(char (*)[][0x190])(void *)&g_localPlayerProfiles)
 
-extern signed char g_profileSlotIndices[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
 
-extern u8 g_profileUnlockedTrialBits[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileUnlockedTrialBits ((u8 *)(ProfileStorage() + 0x54))
+
 
 extern unsigned char g_frontendKeyUnlockEntries[];
 #define g_frontendKeyUnlockEntries STORAGE_VIEW(g_frontendKeyUnlockEntries, s32 [][28])
@@ -127,7 +132,10 @@ extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 
 extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
-extern unsigned char g_profileCharacterSelections[];
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileCharacterSelections ((unsigned char *)(ProfileStorage() + 0xf))
+
 
 extern void SmpOverlay_SetSlotValue(void *, int, int);
 
@@ -164,12 +172,7 @@ extern s32 Menu_IsDispatchingTopScreen(void);
 s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, s32 event)
 {
     s32 i;
-#if __SIZEOF_POINTER__ > 4
-    if (event == 1 && Menu_IsDispatchingTopScreen() && GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase == 3) {
-#else
-#line 160
-    if (event == 1 && Menu_IsDispatchingTopScreen() && g_characterSelectionMenu->phase == 3) {
-#endif
+    if (event == 1 && Menu_IsDispatchingTopScreen() && ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
@@ -177,37 +180,17 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
         g_menuModelFillColor[3] = 255.0f;
         R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].selectionState == 1 || GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].selectionState == 3) {
-#else
-#line 167
-            if (g_characterSelectionMenu->players[i].selectionState == 1 || g_characterSelectionMenu->players[i].selectionState == 3) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].kind != -1) {
-#else
-#line 168
-                if (g_characterSelectionMenu->players[i].kind != -1) {
-#endif
+            if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 3) {
+                if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind != -1) {
                     R_CaptureScissor((g_menuPlayerScissorRects[i].first) * 4, (g_menuPlayerScissorRects[i].second) * 4, (g_menuPlayerScissorRects[i].third) * 4, (g_menuPlayerScissorRects[i].fourth) * 4);
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].tintFramesLeft > 0) {
-#else
-#line 170
-                    if (g_characterSelectionMenu->players[i].tintFramesLeft > 0) {
-#endif
+                    if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].tintFramesLeft > 0) {
                         g_menuModelFillColor[0] = 150.0f;
                         g_menuModelFillColor[1] = 0.0f;
                         g_menuModelFillColor[2] = 0.0f;
                         g_menuModelFillColor[3] = 100.0f;
                         g_menuModelFillColor[4] = 100.0f;
                         g_menuModelFillEnabled = 3;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].tintFramesLeft--;
-#else
-#line 177
-                        g_characterSelectionMenu->players[i].tintFramesLeft--;
-#endif
+                        ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].tintFramesLeft--;
                     } else {
                         g_menuModelFillEnabled = 0;
                         g_menuModelFillColor[0] = 255.0f;
@@ -215,12 +198,7 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
                         g_menuModelFillColor[2] = 255.0f;
                         g_menuModelFillColor[3] = 255.0f;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    Preview_DrawModelPreview(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].model);
-#else
-#line 185
-                    Preview_DrawModelPreview(g_characterSelectionMenu->players[i].model);
-#endif
+                    Preview_DrawModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].model);
                 }
             }
         }
@@ -269,12 +247,7 @@ void Menu_RefreshCharacterUnlocks(void) {
         Defs_SetBitValue(bits, 1, 1);
     }
     for (i = 0; i < 17; i++) {
-#if __SIZEOF_POINTER__ > 4
-        widget = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), (u16)g_frontendKeyEntries[i].id);
-#else
-#line 231
-        widget = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, (u16)g_frontendKeyEntries[i].id);
-#endif
+        widget = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)g_frontendKeyEntries[i].id);
 #line 232
         Widget_SetWidgetFlag100(widget, 0);
         if (!Defs_TestBit(bits, i)) {
@@ -295,57 +268,27 @@ void Menu_CyclePlayerCharacterVariant(s32 player) {
     s32 choice;
     s32 count;
 
-#if __SIZEOF_POINTER__ > 4
-    choice = GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice;
-#else
-#line 251
-    choice = g_characterSelectionMenu->players[player].choice;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].cells[choice].id);
-#else
-#line 252
-    item = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].cells[choice].id);
-#endif
+    choice = ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice;
+    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cells[choice].id);
 #line 253
     Widget_SetWidgetFlag40(item, 0);
     item->alpha = 80;
-#if __SIZEOF_POINTER__ > 4
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind)];
-#else
-#line 255
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(g_characterSelectionMenu->players[player].kind)];
-#endif
+    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind)];
     if (count <= 0) {
         count = 1;
     }
     choice = (choice + 1) % count;
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].cells[choice].id);
-#else
-#line 260
-    item = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].cells[choice].id);
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cells[choice].id);
 #line 261
     Widget_SetWidgetFlag40(item, 1);
     item->alpha = 150;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice = choice;
-#else
-#line 263
-    g_characterSelectionMenu->players[player].choice = choice;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = choice;
 }
 /* Puts player p's variant cursor on the given variant in one step, as the pointer asks. It leaves the current variant
    and shows the target the way Menu_CyclePlayerCharacterVariant does for one step. */
 void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
-#if __SIZEOF_POINTER__ > 4
-    SelectionScreenState *state = GUEST_GET(g_characterSelectionMenu, SelectionScreenState *);
-    void *screen = GUEST_GET(state->screen, void *);
-#else
-    SelectionScreenState *state = g_characterSelectionMenu;
-    void *screen = state->screen;
-#endif
+    SelectionScreenState *state = ((SelectionScreenState *)(g_characterSelectionMenu));
+    void *screen = ((void *)(state->screen));
     MenuWidget *item = Node_FindWidgetByResourceId(screen, g_characterSelectionMenuEntries[player].cells[state->players[player].choice].id);
     Widget_SetWidgetFlag40(item, 0);
     item->alpha = 80;
@@ -359,61 +302,21 @@ void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
 void Menu_ShowPlayerCharacterSelection(s32 player) {
     MenuWidget *frame;
 
-#if __SIZEOF_POINTER__ > 4
-    SmpOverlay_ShowSlotById(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, MenuMultiUserOwnerView *), player, (s16)g_characterSelectionMenuEntries[player].kind);
-#else
-#line 269
-    SmpOverlay_ShowSlotById(g_characterSelectionMenu->screen, player, (s16)g_characterSelectionMenuEntries[player].kind);
-#endif
+    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), player, (s16)g_characterSelectionMenuEntries[player].kind);
 #line 270
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].highlight, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].cursor));
-#else
-#line 270
-    g_characterSelectionMenu->players[player].highlight = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].cursor);
-#endif
+    ((((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight) = (Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cursor)));
 #line 271
-#if __SIZEOF_POINTER__ > 4
-    frame = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), (u16)g_characterSelectionMenuEntries[player].kind);
-#else
-#line 271
-    frame = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, (u16)g_characterSelectionMenuEntries[player].kind);
-#endif
+    frame = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)g_characterSelectionMenuEntries[player].kind);
 #line 272
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].highlight, SlotSelectionWidget *)->x = frame->x - 2;
-#else
-#line 272
-    g_characterSelectionMenu->players[player].highlight->x = frame->x - 2;
-#endif
+    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight))->x = frame->x - 2;
 #line 273
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].highlight, SlotSelectionWidget *)->y = frame->y - 2;
-#else
-#line 273
-    g_characterSelectionMenu->players[player].highlight->y = frame->y - 2;
-#endif
+    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight))->y = frame->y - 2;
 #line 274
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].highlight, SlotSelectionWidget *), 1);
-#else
-#line 274
-    Widget_SetWidgetFlag08(g_characterSelectionMenu->players[player].highlight, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight)), 1);
 #line 275
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].selectionState = 1;
-#else
-#line 275
-    g_characterSelectionMenu->players[player].selectionState = 1;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 1;
     Menu_RefreshPlayerCharacterVariants(player);
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].title), 0);
-#else
-#line 277
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].title), 0);
-#endif
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].title), 0);
 #line 278
 }
 
@@ -423,74 +326,29 @@ void Menu_RefreshPlayerCharacterVariants(s32 player) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].options[i].id), 1);
-#else
-#line 286
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].options[i].id), 1);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].options[i].id), 1);
 #line 287
     }
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *),
-#else
-#line 288
-    item = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen,
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)),
 #line 289
-#if __SIZEOF_POINTER__ > 4
-                         g_characterSelectionMenuEntries[player].cells[GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice].id);
-#else
-#line 289
-                         g_characterSelectionMenuEntries[player].cells[g_characterSelectionMenu->players[player].choice].id);
-#endif
+                         g_characterSelectionMenuEntries[player].cells[((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice].id);
     Widget_SetWidgetFlag40(item, 0);
     item->alpha = 80;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice = 0;
-#else
-#line 292
-    g_characterSelectionMenu->players[player].choice = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind == -1) {
-#else
-#line 293
-    if (g_characterSelectionMenu->players[player].kind == -1) {
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = 0;
+    if (((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind == -1) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind)];
-#else
-#line 296
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(g_characterSelectionMenu->players[player].kind)];
-#endif
+    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind)];
     if (count <= 0) {
         count = 1;
     }
     for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuEntries[player].options[i].id), 0);
-#else
-#line 301
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuEntries[player].options[i].id), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].options[i].id), 0);
 #line 302
     }
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *),
-#else
-#line 303
-    item = Node_FindWidgetByResourceId(g_characterSelectionMenu->screen,
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)),
 #line 304
-#if __SIZEOF_POINTER__ > 4
-                         g_characterSelectionMenuEntries[player].cells[GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice].id);
-#else
-#line 304
-                         g_characterSelectionMenuEntries[player].cells[g_characterSelectionMenu->players[player].choice].id);
-#endif
+                         g_characterSelectionMenuEntries[player].cells[((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice].id);
     Widget_SetWidgetFlag40(item, 1);
     item->alpha = 150;
 }
@@ -510,56 +368,21 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     ListScreenRecord *slot;
     int kind;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].selectionState = 3;
-#else
-#line 324
-    g_characterSelectionMenu->players[player].selectionState = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpOverlay_SetSlotValue(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay, void *), player, 1);
-#else
-#line 325
-    SmpOverlay_SetSlotValue(g_characterSelectionMenu->slotOverlay, player, 1);
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 3;
+    SmpOverlay_SetSlotValue(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay)), player, 1);
 #line 326
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].tintFramesLeft = 1;
-#else
-#line 326
-    g_characterSelectionMenu->players[player].tintFramesLeft = 1;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].tintFramesLeft = 1;
     for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), g_characterSelectionMenuOptionCells[player][i].id), 1);
-#else
-#line 328
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, g_characterSelectionMenuOptionCells[player][i].id), 1);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuOptionCells[player][i].id), 1);
 #line 329
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind = choice;
-#else
-#line 330
-    g_characterSelectionMenu->players[player].kind = choice;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = choice;
     Key_FindCharacterPreviewRow(choice);
-#if __SIZEOF_POINTER__ > 4
-    Preview_SetPreviewTransformUpdate(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].model, 0);
-#else
-#line 332
-    Preview_SetPreviewTransformUpdate(g_characterSelectionMenu->players[player].model, 0);
-#endif
+    Preview_SetPreviewTransformUpdate(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 0);
 
     count = 0;
     for (j = 0; j < 4; j++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[j].selectionState == 1 || GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[j].selectionState == 2) {
-#else
-#line 336
-        if (g_characterSelectionMenu->players[j].selectionState == 1 || g_characterSelectionMenu->players[j].selectionState == 2) {
-#endif
+        if (((SelectionScreenState *)(g_characterSelectionMenu))->players[j].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[j].selectionState == 2) {
             count++;
         }
     }
@@ -570,31 +393,16 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     slot = g_gameSettings->roster;
     for (i = 0; i < 8; i++) {
         slot[i].active = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (selection_row(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *), i)->selectionState == 3) {
-#else
-#line 347
-        if (selection_row(g_characterSelectionMenu, i)->selectionState == 3) {
-#endif
+        if (selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->selectionState == 3) {
             slot[i].m_IsBot = 0;
             slot[i].active = 1;
             slot[i].m_nController = i;
-#if __SIZEOF_POINTER__ > 4
-            kind = Key_GetCharacterPreviewModel(selection_row(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *), i)->kind);
-#else
-#line 351
-            kind = Key_GetCharacterPreviewModel(selection_row(g_characterSelectionMenu, i)->kind);
-#endif
+            kind = Key_GetCharacterPreviewModel(selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->kind);
             slot[i].m_nCharacter = kind;
             if (g_gameSettings->trialKind == 1) {
                 g_profileCharacterSelections[i * 400] = kind;
             }
-#if __SIZEOF_POINTER__ > 4
-            slot[i].variant = (u8)selection_row(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *), i)->choice;
-#else
-#line 356
-            slot[i].variant = (u8)selection_row(g_characterSelectionMenu, i)->choice;
-#endif
+            slot[i].variant = (u8)selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->choice;
         }
     }
     SmXlate_SwitchScreen(g_gameSettings->trialKind == 1 ? 10 : 8);
@@ -612,12 +420,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     done = 0;
     do {
         id = g_frontendKeyEntries[Graphu64_NextRandom() % 17].id;
-#if __SIZEOF_POINTER__ > 4
-        if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->screen, void *), (u16)id)) == 0 && GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind != id) {
-#else
-#line 374
-        if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(g_characterSelectionMenu->screen, (u16)id)) == 0 && g_characterSelectionMenu->players[player].kind != id) {
-#endif
+        if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)id)) == 0 && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
 #line 375
             done = 1;
         } else if (++tries > 5000) {
@@ -631,45 +434,23 @@ void Menu_RandomizeCharacterPreview(s32 player) {
             done = 1;
         }
     } while (!done);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind = id;
-#else
-#line 387
-    g_characterSelectionMenu->players[player].kind = id;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = id;
     kind = Key_GetCharacterPreviewModel(id);
-#if __SIZEOF_POINTER__ > 4
-    index = Key_FindCharacterPreviewRow(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].kind);
-#else
-#line 389
-    index = Key_FindCharacterPreviewRow(g_characterSelectionMenu->players[player].kind);
-#endif
+    index = Key_FindCharacterPreviewRow(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind);
     {
         CVector3 scale;
         scale.x = g_frontendKeyEntries[index].scale[player];
         scale.y = g_frontendKeyEntries[index].scale[player];
         scale.z = g_frontendKeyEntries[index].scale[player];
-#if __SIZEOF_POINTER__ > 4
-        Preview_InitModelPreview(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].model, 9, kind + 911, 75, 24000, scale,
+        Preview_InitModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 9, kind + 911, 75, 24000, scale,
                       g_frontendKeyEntries[index].m_vPos[player], g_frontendKeyEntries[index].m_fRotY[player],
                       g_frontendKeyEntries[index].flags[player]);
-#else
-#line 395
-        Preview_InitModelPreview(g_characterSelectionMenu->players[player].model, 9, kind + 911, 75, 24000, scale,
-                      g_frontendKeyEntries[index].m_vPos[player], g_frontendKeyEntries[index].m_fRotY[player],
-                      g_frontendKeyEntries[index].flags[player]);
-#endif
     }
     costumes = g_profileCharacterUnlockCounts[player][kind];
     if (costumes <= 0) {
         costumes = 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[player].choice = Graphu64_NextRandom() % costumes;
-#else
-#line 403
-    g_characterSelectionMenu->players[player].choice = Graphu64_NextRandom() % costumes;
-#endif
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = Graphu64_NextRandom() % costumes;
 }
 
 s32 Menu_CountPendingCharacterSelections(void) {
@@ -677,12 +458,7 @@ s32 Menu_CountPendingCharacterSelections(void) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if ((u32) (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].selectionState - 1) < 2) {
-#else
-#line 411
-        if ((u32) (g_characterSelectionMenu->players[i].selectionState - 1) < 2) {
-#endif
+        if ((u32) (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState - 1) < 2) {
             count++;
         }
     }

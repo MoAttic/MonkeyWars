@@ -35,7 +35,7 @@ extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, Collis
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
 void Playerai_ApplyLinkedProjectileStatus(void *unused1, s32 unused2, s32 projectileEvent) {
-    Playerai_ApplyProjectileStatus(GUEST_PTR((((struct ActorLinkedControllerView *) ((s8 *) unused1))->link), void *), unused1, unused2, GUEST_PTR(projectileEvent, void *));
+    Playerai_ApplyProjectileStatus(((void *)((((struct ActorLinkedControllerView *) ((s8 *) unused1))->link))), unused1, unused2, ((void *)(projectileEvent)));
 #line 34
 }
 
@@ -49,25 +49,10 @@ void Playerai_ResetControllerMotion(void *player) {
         attributes = g_botControllerProfile;
     } else {
         s32 index = object->slot;
-#if __SIZEOF_POINTER__ > 4
         attributes = g_controllerProfiles + index * 548;
-#else
-#line 46
-        attributes = (void *)(index << 4);
-        attributes = (char *)attributes + index;
-        attributes = (void *)((s32)attributes << 3);
-        attributes = (char *)attributes + index;
-        attributes = (void *)((s32)attributes << 2);
-        attributes = g_controllerProfiles + (s32)attributes;
-#endif
 #line 52
     }
-#if __SIZEOF_POINTER__ > 4
-    ContPad_InitControllerInput(state, GUEST_WORD(s32, attributes));
-#else
-#line 53
-    ContPad_InitControllerInput(state, GUEST_WORD(int, attributes));
-#endif
+    ContPad_InitControllerInput(state, attributes);
 #line 54
 
     object->stick = 0;
@@ -112,16 +97,10 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
     s16 *item;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(g_weaponInfoByType[weaponId], void *);
-#else
-#line 97
-    resource = g_weaponInfoByType[weaponId];
-#endif
-#if __SIZEOF_POINTER__ > 4
+    resource = ((void *)(g_weaponInfoByType[weaponId]));
     {
-        N64cGuestPtr *gentry;
-        N64cGuestPtr *gscan;
+        void **gentry;
+        void **gscan;
         if (player->computer != 0) {
             if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode)) gentry = &resource->weaponClass;
             else gentry = resource->computerClasses;
@@ -133,7 +112,7 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
         i = 0;
         gscan = gentry;
         while (i < 3) {
-            item = GUEST_GET(*gscan, s16 *);
+            item = ((s16 *)(*gscan));
             if (item == 0) return 0;
             if (item[2] == classType) return 1;
             i += 1;
@@ -141,41 +120,6 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
         }
         return 0;
     }
-#else
-#line 98
-    if (player->computer != 0) {
-        if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode)) entry = &resource->weaponClass;
-        else entry = resource->computerClasses;
-        goto scan_setup;
-    }
-    if (g_playerWeaponClassMode != 1) {
-        entry = resource->computerClasses;
-        goto scan_setup;
-    }
-    entry = &resource->weaponClass;
-
-scan_setup:
-    i = 0;
-    scan = entry;
-loop:
-    item = *scan;
-    if (item == 0) {
-        goto null_item;
-    }
-    if (item[2] != classType) {
-        goto mismatch;
-    }
-    return 1;
-null_item:
-    return 0;
-mismatch:
-    i += 1;
-    if (i < 3) {
-        scan += 1;
-        goto loop;
-    }
-    return 0;
-#endif
 #line 129
 }
 
@@ -202,31 +146,16 @@ f32 Playerai_SumActivePlayerDistances(void *roundContext, f32 *position) {
     Round *round = roundContext;
     Shared_ActorView *actorView;
 
-#if __SIZEOF_POINTER__ > 4
-    actorView = GUEST_GET(round->players, Shared_ActorView *);
-#else
-#line 154
-    actorView = round->players;
-#endif
+    actorView = ((Shared_ActorView *)(round->players));
 #line 155
     result = 0.0f;
     if (actorView != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(actorView->message)!= 0) {
-#else
-#line 158
-            if (actorView->message != 0) {
-#endif
+            if (((uintptr_t)(actorView->message))!= 0) {
 #line 159
                 result += Graphu64_GetPointDistance(position, &actorView->position.vector.x);
             }
-#if __SIZEOF_POINTER__ > 4
-            actorView = GUEST_GET(actorView->next, Shared_ActorView *);
-#else
-#line 161
-            actorView = (Shared_ActorView *)actorView->next;
-#endif
+            actorView = ((Shared_ActorView *)(actorView->next));
 #line 162
         } while (actorView != 0);
     }

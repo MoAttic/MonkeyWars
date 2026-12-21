@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_EFFECTCONTRIBUTION_H
 #define COMMON_EFFECTCONTRIBUTION_H
@@ -35,12 +35,7 @@ struct AnimationFrameState;
 
 struct Node438C {
     u8 pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 36
-    struct Node438C *next;
-#endif
+    void *next;
 #line 37
     u8 pad8[8];
     CVector3 position;
@@ -67,27 +62,12 @@ struct EffectBoneNode;
 struct ParticleSwooshAttachment;
 struct ParticleSwooshAttachment {
     u8 pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 62
-    struct ParticleSwooshAttachment *next;
-#endif
+    void *next;
 #line 63
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 63
-    struct EffectBoneNode *node;
-#endif
+    void *node;
 #line 64
     u8 padC[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 65
     void *object;
-#endif
 #line 66
     u8 pad20[4];
     f32 value;
@@ -105,8 +85,7 @@ typedef struct RibbonFrameBufferView RibbonFrameBufferView;
 
 struct ParticleRibbonLifetimeView;
 
-struct ParticleQuadPoolScene;
-typedef struct ParticleQuadPoolScene ParticleQuadPoolScene;
+
 
 struct Transform;
 struct Transform {
@@ -127,12 +106,7 @@ extern void Fx_ResetEffectContribution(EffectContribution *contribution, s32 eff
 struct Entity1DC;
 struct Entity1DC {
     char pad[0x118];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr renderDefinition;
-#else
-#line 104
-    LinkedWorldFlagsView *renderDefinition;
-#endif
+    void *renderDefinition;
 #line 105
     char p11c[31];
     u8 effectReferenceCount;
@@ -162,12 +136,7 @@ struct DefC {
 struct ChildB4;
 struct ChildB4 {
     int previousAddress;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 133
-    struct ChildB4 *next;
-#endif
+    void *next;
 #line 134
     f32 remainingLifetime;
     int pc;
@@ -176,50 +145,25 @@ struct ChildB4 {
     Matrix mat[2];
     f32 fraction; /* 0xA8 */
     f32 length; /* 0xAC */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr attachedEntity;
-#else
-#line 141
-    Entity1DC *attachedEntity;
-#endif
+    void *attachedEntity;
 #line 142
 };
 
 struct Node44;
 struct Node44 {
     int previousAddress;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 147
-    struct Node44 *next;
-#endif
+    void *next;
 #line 148
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 148
-    DefC *definition;
-#endif
+    void *definition;
 #line 149
     char pc[16];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr attachedEntity;
-#else
-#line 150
-    Entity1DC *attachedEntity;
-#endif
+    void *attachedEntity;
 #line 151
     int p20;
     f32 lifetime;
     char p28[20];
     int flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr segments;
-#else
-#line 155
-    ChildB4 *segments;
-#endif
+    void *segments;
 #line 156
 };
 
@@ -296,13 +240,8 @@ typedef struct Transform Transform;
 
 struct Particle;
 struct Particle {
-    char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 232
-    struct Particle *next;
-#endif
+    void *previous;
+    void *next;
 #line 233
     Transform transform;
     u8 padTransform[0x48 - 8 - sizeof(Transform)];
@@ -327,12 +266,7 @@ typedef struct VertexArena VertexArena;
 struct Nodes;
 struct Nodes {
     s32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 256
-    struct Nodes *next;
-#endif
+    void *next;
 #line 257
     f32 value;
 };
@@ -342,13 +276,7 @@ struct Nodes {
 struct Particle;
 
 struct Particle;
-struct ParticleQuadPoolScene;
-struct ParticleQuadPoolScene {
-    char pad0[0x94E0];
-    IntrusiveList lists[10];
-    char pad95A8[0x95A8 - 0x94E0 - 10 * 0x14];
-    IntrusiveList free;
-};
+
 
 
 struct ParticleRibbonNodeView;
@@ -369,12 +297,7 @@ struct Nodes;
 struct StateSmpUpdateRibbonLifetime;
 struct StateSmpUpdateRibbonLifetime {
     u8 pad0[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 292
     void *object;
-#endif
 #line 293
     u8 pad20[4];
     f32 timer;
@@ -383,12 +306,7 @@ struct StateSmpUpdateRibbonLifetime {
     f32 total;
     u8 pad34[8];
     u32 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nodes;
-#else
-#line 300
-    struct Nodes *nodes;
-#endif
+    void *nodes;
 #line 301
     u8 pad44[4];
     s32 active;
@@ -462,11 +380,7 @@ extern f32 g_detachedRibbonActorScale;
 extern f32 g_detachedRibbonSpecialActorScale;
 extern f32 g_detachedRibbonEntityScale;
 extern f32 g_detachedRibbonSpecialEntityScale;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_EFFECTCONTRIBUTION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_EFFECTCONTRIBUTION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

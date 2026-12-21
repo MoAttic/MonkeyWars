@@ -45,11 +45,7 @@ static inline void approach(TrackerAimActorView *actor,TrackerAimActorView *targ
         Graphu64_AddVec3(&offset, &target->pos, &delta);
         InstHdr_CopyActorPositionAndModel(target, offset, posp, roomp, 0, 0);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_APPROACHLOCATION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_APPROACHLOCATION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

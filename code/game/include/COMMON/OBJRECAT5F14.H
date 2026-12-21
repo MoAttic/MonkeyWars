@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJRECAT5F14_H
 #define COMMON_OBJRECAT5F14_H
@@ -93,19 +93,9 @@ struct EffectAnimPoolUpdateSceneEffects {
     char pad104[0x70];
     s32 busy;
     char pad178[0x2EC - 0x178];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 94
-    struct EffectAnimPoolUpdateSceneEffects *next;
-#endif
+    void *next;
 #line 95
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ref;
-#else
-#line 95
-    s32 *ref;
-#endif
+    void *ref;
 #line 96
 };
 
@@ -132,12 +122,7 @@ extern float g_animationFrameAngleScale;
 
 struct BitReader;
 struct BitReader {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 121
-    u8 *data;
-#endif
+    void *data;
 #line 122
     s32 bitPos;
 };
@@ -171,11 +156,7 @@ typedef struct Six Six;
 
 
 /* Shared object layout established by effect-pool consumers. */
-struct CAnimPool {
-    SceneEffect DynAnims[32]; /* 0x0000 */
-    IntrusiveList FreeList; /* 0x5F00 */
-    IntrusiveList UsedList; /* 0x5F14 */
-};
+#include "COMMON/RESULTS.H"
 
 /* Eight-byte easing parameters returned for a motion animation segment. */
 typedef struct AnimationBlendEntry {
@@ -187,11 +168,7 @@ typedef struct AnimationBlendEntry {
 } AnimationBlendEntry;
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT5F14_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT5F14_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

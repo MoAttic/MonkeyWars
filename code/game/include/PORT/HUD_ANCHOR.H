@@ -7,18 +7,13 @@
    The anchor is the base the element's own code measures from: an x that starts at view->x is HUD_ANCHOR_LEFT, an x
    that starts at view->x + view->width is HUD_ANCHOR_RIGHT, and a centred or projected element declares nothing.
 
-   Including files need Frame, TimingWorld,
+   Including files need Frame, GameSession,
    g_currentTaskFrame, g_displayListCursor and g_gameSession. */
 #include "ui/hud.h"
 #include "PORT/RENDER_SPAN.H"
 
-#if __SIZEOF_POINTER__ > 4
-#define HUD_LIST_ROOT() GUEST_GET(g_currentTaskFrame, Frame *)
-#define HUD_LIST_CURSOR() GUEST_GET(g_displayListCursor, void *)
-#else
-#define HUD_LIST_ROOT() g_currentTaskFrame
-#define HUD_LIST_CURSOR() g_displayListCursor
-#endif
+#define HUD_LIST_ROOT() ((Frame *)(g_currentTaskFrame))
+#define HUD_LIST_CURSOR() ((void *)(g_displayListCursor))
 
 #define HUD_ANCHOR_LEFT HUD_LEFT
 #define HUD_ANCHOR_RIGHT HUD_RIGHT
@@ -32,7 +27,7 @@
 
 /* UI placement belongs to the open frame. Only scene borders and panels need list addresses. */
 #include "renderer/r_queue.h"
-#define HUD_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), ((TimingWorld *)&g_gameSession)->viewport.header.views.count > 1)
+#define HUD_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), g_gameSession.players->active.count > 1)
 #define HUD_SCREEN_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), 0)
 #define HUD_ANCHOR_END() R_QueueUIAnchor(0, 0)
 

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ALSEQUENCEPLAYER_H
 #define COMMON_ALSEQUENCEPLAYER_H
@@ -13,36 +13,16 @@ struct ALSeq_s;
 #include "COMMON/OBJRECAT18V1.H"
 struct ALSequencePlayer {
     ALSeqPlayer base;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loopStart;
-#else
-#line 14
-    ALSeqMarker *loopStart;
-#endif
+    void *loopStart;
 #line 15
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr loopEnd;
-#else
-#line 15
-    ALSeqMarker *loopEnd;
-#endif
+    void *loopEnd;
 #line 16
     s32 loopCount;
 };
 struct ALSequenceLoopEvent {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr start;
-#else
-#line 19
-    ALSeqMarker *start;
-#endif
+    void *start;
 #line 20
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr end;
-#else
-#line 20
-    ALSeqMarker *end;
-#endif
+    void *end;
 #line 21
     s32 count;
 };
@@ -54,18 +34,13 @@ extern void Seqplayer_HandleSequenceMidiEvent(ALSeqPlayer *, ALEvent *);        
 extern int alSeqGetTicks(struct ALSeq_s *sequence);                             /* alSeqGetTicks */
 extern void alSeqSetLoc(struct ALSeq_s *, ALSeqMarker *);             /* alSeqSetLoc */
 extern void alEvtqPostEvent(ALEventQueue *, ALEvent *, ALMicroTime);  /* alEvtqPostEvent */
-                /* __assert */
+                /* n64c_assert */
 
 static inline void postNextSeqEvent(struct ALSequencePlayer *seqp)
 {
     ALEvent evt;
     s32 deltaTicks;
-#if __SIZEOF_POINTER__ > 4
-    struct ALSeq_s *seq = GUEST_GET(seqp->base.target, struct ALSeq_s *);
-#else
-#line 40
-    struct ALSeq_s *seq = seqp->base.target;
-#endif
+    struct ALSeq_s *seq = ((struct ALSeq_s *)(seqp->base.target));
 #line 41
 
     if ((seqp->base.state != 1) || (seq == 0))
@@ -75,14 +50,8 @@ static inline void postNextSeqEvent(struct ALSequencePlayer *seqp)
         return;
 
     if (seqp->loopCount) {
-#if __SIZEOF_POINTER__ > 4
-        if (alSeqGetTicks(seq) + deltaTicks >= GUEST_GET(seqp->loopEnd, ALSeqMarker *)->curTicks) {
-            alSeqSetLoc(seq, GUEST_GET(seqp->loopStart, ALSeqMarker *));
-#else
-#line 49
-        if (alSeqGetTicks(seq) + deltaTicks >= seqp->loopEnd->curTicks) {
-            alSeqSetLoc(seq, seqp->loopStart);
-#endif
+        if (alSeqGetTicks(seq) + deltaTicks >= ((ALSeqMarker *)(seqp->loopEnd))->curTicks) {
+            alSeqSetLoc(seq, ((ALSeqMarker *)(seqp->loopStart)));
 #line 51
             if (seqp->loopCount != -1)
                 seqp->loopCount--;

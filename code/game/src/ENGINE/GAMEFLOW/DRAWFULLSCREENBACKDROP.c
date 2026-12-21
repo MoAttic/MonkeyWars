@@ -16,13 +16,13 @@
 
 extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 
-void DrawFullscreenBackdrop(void *unused) {
+void Session_DrawFullscreenBackdrop(void *unused) {
     s32 width;
     s32 height;
     ClearDepthRect(unused, 0, SCREEN_WD, 0, SCREEN_HT, 0);
     width = 0;
     height = 0;
-    R_QueueFill(GUEST_GET(g_displayListCursor, const void *), 0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
+    R_QueueFill(((const void *)(g_displayListCursor)), 0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
     OnScreen_GetImageDimensions(902, 0, &width, &height);
     if (width != 0 && height != 0) {
         OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width, (f32)SCREEN_HT / (f32)height, 1, 0xffffffffu);

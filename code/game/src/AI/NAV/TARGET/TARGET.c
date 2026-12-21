@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/REC.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -9,13 +11,8 @@ extern CVector3 *Scaled_GetControllerPosition(AiController *controller);
 extern s32 Scaled_MatchesBehaviorStateFilter(AiController *controller);
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
-static inline AiTarget *setSelectedTarget(AiController *controller, AiTarget *target) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(controller->target, target);
-#else
-#line 13
-    controller->target = target;
-#endif
+static inline LevelActor *setSelectedTarget(AiController *controller, LevelActor *target) {
+    ((controller->target) = (target));
 #line 14
     return target;
 }
@@ -25,78 +22,38 @@ static inline AiTarget *setSelectedTarget(AiController *controller, AiTarget *ta
 s32 Target_UpdateTargetSelection(void *object) {
     AiController *controller = object;
     CVector3 *position;
-    Player *linked;
-    Player *alternate;
+    Shared_ActorView *linked;
+    Shared_ActorView *alternate;
     f32 linkedDistance;
     f32 alternateDistance;
     s32 index;
-    AiTarget *target;
+    LevelActor *target;
 
     position = Scaled_GetControllerPosition(controller);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(controller->target, void *)!= NULL) {
-#else
-#line 30
-    if (controller->target != NULL) {
-#endif
+    if (((void *)(controller->target))!= NULL) {
 #line 31
-#if __SIZEOF_POINTER__ > 4
-        linked = GUEST_GET(GUEST_GET(controller->target, AiTarget *)->player, Player *);
-#else
-#line 31
-        linked = controller->target->player;
-#endif
+        linked = ((Shared_ActorView *)(((LevelActor *)(controller->target))->controller));
 #line 32
         if (linked->health == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(controller->target, 0);
-#else
-#line 33
-            controller->target = NULL;
-#endif
+            ((controller->target) = (void *)(0));
 #line 34
         }
-        if (linked->reactionFlags & 0x20) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(controller->target, 0);
-#else
-#line 36
-            controller->target = NULL;
-#endif
+        if (linked->impulseFlags & 0x20) {
+            ((controller->target) = (void *)(0));
 #line 37
         }
         if (g_gameSettings.counters.teams != 0) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(GUEST_GET(controller->player, Player *)->profile, AiProfile *)->team == GUEST_GET(linked->profile, AiProfile *)->team) {
-#else
-#line 39
-            if (controller->player->profile->team == linked->profile->team) {
-#endif
+            if (((struct Record *)(((Shared_ActorView *)(controller->player))->controls))->team == ((struct Record *)(linked->controls))->team) {
 #line 40
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(controller->target, 0);
-#else
-#line 40
-                controller->target = NULL;
-#endif
+                ((controller->target) = (void *)(0));
 #line 41
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(controller->target, void *)!= NULL) {
-#else
-#line 43
-        if (controller->target != NULL) {
-#endif
+        if (((void *)(controller->target))!= NULL) {
 #line 44
-#if __SIZEOF_POINTER__ > 4
-            linked = GUEST_GET(GUEST_GET(controller->target, AiTarget *)->player, Player *);
-#else
-#line 44
-            linked = controller->target->player;
-#endif
+            linked = ((Shared_ActorView *)(((LevelActor *)(controller->target))->controller));
 #line 45
-            linkedDistance = Graphu64_GetPointDistance(&position->x, &linked->pos.x);
+            linkedDistance = Graphu64_GetPointDistance(&position->x, &linked->position.vector.x);
         } else {
             linked = NULL;
             linkedDistance = 0.0f;
@@ -105,100 +62,59 @@ s32 Target_UpdateTargetSelection(void *object) {
         linked = NULL;
         linkedDistance = 0.0f;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(controller->preferred, void *)!= NULL && (GUEST_GET(controller->preferred, AiTarget *)->flags & 0x300000)) {
-#else
-#line 54
-    if (controller->preferred != NULL && (controller->preferred->flags & 0x300000)) {
-#endif
+    if (((void *)(controller->preferred))!= NULL && (((LevelActor *)(controller->preferred))->flags & 0x300000)) {
 #line 55
-#if __SIZEOF_POINTER__ > 4
-        alternate = GUEST_GET(GUEST_GET(controller->preferred, AiTarget *)->player, Player *);
-#else
-#line 55
-        alternate = controller->preferred->player;
-#endif
+        alternate = ((Shared_ActorView *)(((LevelActor *)(controller->preferred))->controller));
 #line 56
-        alternateDistance = Graphu64_GetPointDistance(&position->x, &alternate->pos.x);
+        alternateDistance = Graphu64_GetPointDistance(&position->x, &alternate->position.vector.x);
     } else {
         alternate = NULL;
         alternateDistance = 0.0f;
     }
     if (Scaled_MatchesBehaviorStateFilter(controller) == 0 || linked == NULL) {
         if (Target_CountAcceptedTargets(controller) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(controller->target, 0);
-#else
-#line 63
-            controller->target = NULL;
-#endif
+            ((controller->target) = (void *)(0));
 #line 64
             return 1;
         }
         if (alternate != NULL && Target_IsPreferredTargetAccepted(controller) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(controller->target, (AiTarget *)alternate);
-#else
-#line 67
-            controller->target = (AiTarget *)alternate;
-#endif
+            ((controller->target) = ((LevelActor *)alternate));
 #line 68
-            controller->targetPosition.x = alternate->pos.x;
-            target = (AiTarget *)alternate;
+            controller->targetPosition.x = alternate->position.vector.x;
+            target = (LevelActor *)alternate;
         } else {
             index = Target_FindNearestFlaggedTarget(controller);
-#if __SIZEOF_POINTER__ > 4
-            target = setSelectedTarget(controller, GUEST_GET(controller->candidates[index], AiTarget *));
-#else
-#line 72
-            target = setSelectedTarget(controller, controller->candidates[index]);
-#endif
+            if (index < 0) {
+                controller->target = NULL;
+                return 1;
+            }
+            target = setSelectedTarget(controller, ((LevelActor *)(controller->candidates[index])));
 #line 73
-            controller->targetPosition.x = target->position.x;
+            controller->targetPosition.x = target->position0.x;
         }
     } else if (alternate != NULL && alternateDistance <= linkedDistance) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(controller->target, (AiTarget *)alternate);
-#else
-#line 76
-        controller->target = (AiTarget *)alternate;
-#endif
+        ((controller->target) = ((LevelActor *)alternate));
 #line 77
-        controller->targetPosition.x = alternate->pos.x;
-        target = (AiTarget *)alternate;
+        controller->targetPosition.x = alternate->position.vector.x;
+        target = (LevelActor *)alternate;
     } else {
         index = Target_FindNearestFlaggedTarget(controller);
         if (index != -1 && (f32)controller->candidateDistances[index] < linkedDistance) {
-#if __SIZEOF_POINTER__ > 4
-            target = setSelectedTarget(controller, GUEST_GET(controller->candidates[index], AiTarget *));
-#else
-#line 82
-            target = setSelectedTarget(controller, controller->candidates[index]);
-#endif
+            target = setSelectedTarget(controller, ((LevelActor *)(controller->candidates[index])));
 #line 83
-            controller->targetPosition.x = target->position.x;
+            controller->targetPosition.x = target->position0.x;
         } else if (controller->state == 1 && 3072.0f < linkedDistance) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(controller->target, 0);
-#else
-#line 85
-            controller->target = NULL;
-#endif
+            ((controller->target) = (void *)(0));
 #line 86
             return 1;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            target = GUEST_GET(controller->target, AiTarget *);
-#else
-#line 88
-            target = controller->target;
-#endif
+            target = ((LevelActor *)(controller->target));
 #line 89
-            controller->targetPosition.x = target->position.x;
+            controller->targetPosition.x = target->position0.x;
         }
     }
-    controller->targetPosition.y = target->position.y;
-    controller->targetPosition.z = target->position.z;
+    controller->targetPosition.y = target->position0.y;
+    controller->targetPosition.z = target->position0.z;
     return 1;
 }
 
@@ -206,22 +122,12 @@ s32 Target_UpdateTargetSelection(void *object) {
 s32 Target_IsPreferredTargetAccepted(AiController *controller) {
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(controller->preferred, void *)== NULL) {
-#else
-#line 101
-    if (controller->preferred == NULL) {
-#endif
+    if (((void *)(controller->preferred))== NULL) {
 #line 102
         return 0;
     }
     for (i = 0; i < 10; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(controller->candidates[i])== GUEST_GET_WORD(controller->preferred) && controller->candidateAccepted[i] != 0) {
-#else
-#line 105
-        if (controller->candidates[i] == controller->preferred && controller->candidateAccepted[i] != 0) {
-#endif
+        if (((uintptr_t)(controller->candidates[i]))== ((uintptr_t)(controller->preferred)) && controller->candidateAccepted[i] != 0) {
 #line 106
             return 1;
         }
@@ -240,12 +146,7 @@ s32 Target_CountAcceptedTargets(AiController *controller) {
     }
     i = 0;
     do {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(controller->candidates[i], void *)!= NULL && controller->candidateAccepted[i] != 0) {
-#else
-#line 123
-        if (controller->candidates[i] != NULL && controller->candidateAccepted[i] != 0) {
-#endif
+        if (((void *)(controller->candidates[i]))!= NULL && controller->candidateAccepted[i] != 0) {
 #line 124
             count += 1;
         }
@@ -272,12 +173,7 @@ s32 Target_FindNearestFlaggedTarget(AiController *controller) {
         unset = nearest;
         count = controller->candidateCount;
         do {
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_GET(controller->candidates[i], AiTarget *)->flags & mask) &&
-#else
-#line 149
-            if ((controller->candidates[i]->flags & mask) &&
-#endif
+            if ((((LevelActor *)(controller->candidates[i]))->flags & mask) &&
 #line 150
                 ((distance = (f32)controller->candidateDistances[i], distance < nearest) || (nearest == unset)) &&
                 (controller->candidateAccepted[i] != 0)) {

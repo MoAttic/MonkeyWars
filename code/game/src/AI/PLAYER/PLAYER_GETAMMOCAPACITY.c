@@ -1,3 +1,4 @@
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
@@ -68,7 +69,7 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
 
     nearestDistanceSquared = g_playerDamageAndDistanceConstants[1];
     object = world;
-    candidatePlayer = GUEST_GET(object->players, PlayerPositionListNode *);
+    candidatePlayer = ((PlayerPositionListNode *)(object->players));
     result = 0;
     if (candidatePlayer != 0) {
         do {
@@ -83,7 +84,7 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
                 nearestDistanceSquared = distSq;
                 result = candidatePlayer;
             }
-            candidatePlayer = GUEST_GET(candidatePlayer->next, PlayerPositionListNode *);
+            candidatePlayer = ((PlayerPositionListNode *)(candidatePlayer->next));
         } while (candidatePlayer != 0);
     }
     return result;
@@ -96,12 +97,7 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
     f32 dx, dy, dz, distSq;
 
     nearestDistanceSquared = g_playerNearestLiveDistanceLimit;
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(context->head, void *);
-#else
-#line 97
-    actor = (void *)context->head;
-#endif
+    actor = ((void *)(context->head));
 #line 98
     nearestPlayer = 0;
     if (actor != 0) {
@@ -119,12 +115,7 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
                     nearestPlayer = actor;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            actor = GUEST_GET(actor->next, Shared_ActorView *);
-#else
-#line 114
-            actor = actor->next;
-#endif
+            actor = ((Shared_ActorView *)(actor->next));
 #line 115
         } while (actor != 0);
     }
@@ -133,36 +124,21 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
 
 s32 Player_GetPlayerIndex(void *world, void *playerAddress)
 {
-    ResourceKeyView *playerArrayRecord = world;
-  return (GUEST_WORD(u32, playerAddress) - (playerArrayRecord->key)) / 5864;
+    CPlayerPool *pool = world;
+    return (s32)((Shared_ActorView *)playerAddress - (Shared_ActorView *)pool->m_Players);
 }
 
 void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
     Round *round = (Round *)object;
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(round->players, Shared_ActorView *);
-#else
-#line 128
-    Shared_ActorView *record = (Shared_ActorView *)round->players;
-#endif
+    Shared_ActorView *record = ((Shared_ActorView *)(round->players));
 #line 129
     if (record != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(record->controller, void *) == controllerAddress) {
-#else
-#line 131
-            if ((void *)record->controller == controllerAddress) {
-#endif
+            if (((void *)(record->controller)) == controllerAddress) {
 #line 132
                 return record;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 134
-            record = record->next;
-#endif
+            record = ((Shared_ActorView *)(record->next));
 #line 135
         } while (record != 0);
     }
@@ -170,36 +146,12 @@ void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
 }
 
 void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex) {
-    Shared_ActorView *actor;
-    s32 currentPlayerIndex;
-
-    actor = 0;
-    currentPlayerIndex = 0;
-    if (playerIndex < 8U) {
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(((struct Context *)world)->head, Shared_ActorView *);
-#else
-#line 147
-        actor = ((struct Context *)world)->head;
-#endif
-#line 148
-        if (actor != 0) {
-            do {
-                if (currentPlayerIndex == (s32)playerIndex) {
-                    return actor;
-                }
-#if __SIZEOF_POINTER__ > 4
-                actor = GUEST_GET(actor->next, Shared_ActorView *);
-#else
-#line 153
-                actor = actor->next;
-#endif
-#line 154
-                currentPlayerIndex += 1;
-            } while (actor != 0);
-        }
-    }
-    return actor;
+    CPlayerPool *pool = world;
+    if (playerIndex >= (u32)pool->m_ActiveList.count) return 0;
+    SharedPlayer *player = pool->m_ActiveList.head;
+    for (u32 i = 0; i < playerIndex; ++i)
+        player = ((Shared_ActorView *)player)->next;
+    return player;
 }
 
 void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex) {
@@ -210,21 +162,11 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
     result = 0;
     currentViewIndex = 0;
     if (viewPlayerIndex < 8U) {
-#if __SIZEOF_POINTER__ > 4
-        result = GUEST_GET(context->head, void *);
-#else
-#line 169
-        result = context->head;
-#endif
+        result = ((void *)(context->head));
 #line 170
         if (result != 0) {
             do {
-#if __SIZEOF_POINTER__ > 4
-                playerView = GUEST_GET(((Shared_ActorView *)result)->message, void *);
-#else
-#line 172
-                playerView = ((Shared_ActorView *)result)->message;
-#endif
+                playerView = ((void *)(((Shared_ActorView *)result)->message));
 #line 173
                 if (playerView != 0 && ((GameplayCamera *)playerView)->messageList.flag == 0) {
                     if (currentViewIndex == (s32) viewPlayerIndex) {
@@ -232,12 +174,7 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
                     }
                     currentViewIndex += 1;
                 }
-#if __SIZEOF_POINTER__ > 4
-                result = GUEST_GET(((Shared_ActorView *)result)->next, void *);
-#else
-#line 179
-                result = ((Shared_ActorView *)result)->next;
-#endif
+                result = ((void *)(((Shared_ActorView *)result)->next));
 #line 180
             } while (result != 0);
         }
@@ -259,19 +196,9 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
         return 0;
     }
     count = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (p = GUEST_GET(((ForcePlayerList *)forcePlayerList)->head, Shared_ActorView *); p != 0; p = GUEST_GET(p->next, Shared_ActorView *)) {
-#else
-#line 200
-    for (p = (Shared_ActorView *)((ForcePlayerList *)forcePlayerList)->head; p != 0; p = p->next) {
-#endif
+    for (p = ((Shared_ActorView *)(((ForcePlayerList *)forcePlayerList)->head)); p != 0; p = ((Shared_ActorView *)(p->next))) {
 #line 201
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(p->controls, struct Shared_ControlView *)->roundEnded == 1) {
-#else
-#line 201
-        if (p->controls->roundEnded == 1) {
-#endif
+        if (((struct Shared_ControlView *)(p->controls))->roundEnded == 1) {
 #line 202
             count++;
         }
@@ -299,134 +226,64 @@ void Playerai_EndRound(void *roundContext) {
     if (state->teams != 0) {
         if (state->round == 0) {
             state->round = 1;
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(round->players, Node_Weapons_EndRound *);
-#else
-#line 228
-            node = (Node_Weapons_EndRound *)round->players;
-#endif
+            node = ((Node_Weapons_EndRound *)(round->players));
 #line 229
             while (node != 0) {
                 Player_SetPlayerState(node, node, 21);
-#if __SIZEOF_POINTER__ > 4
-                node = GUEST_GET(node->next, Node_Weapons_EndRound *);
-#else
-#line 231
-                node = node->next;
-#endif
+                node = ((Node_Weapons_EndRound *)(node->next));
 #line 232
             }
         }
     } else {
         state->elapsed = 1;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(round->players, Node_Weapons_EndRound *);
-#else
-#line 236
-        node = (Node_Weapons_EndRound *)round->players;
-#endif
+        node = ((Node_Weapons_EndRound *)(round->players));
 #line 237
         while (node != 0) {
             Player_SetPlayerState(node, node, 21);
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, Node_Weapons_EndRound *);
-#else
-#line 239
-            node = node->next;
-#endif
+            node = ((Node_Weapons_EndRound *)(node->next));
 #line 240
         }
     }
 
     g_playerRoundEndSignal.value = 1;
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(round->players, Node_Weapons_EndRound *);
-#else
-#line 244
-    node = (Node_Weapons_EndRound *)round->players;
-#endif
+    node = ((Node_Weapons_EndRound *)(round->players));
 #line 245
     while (node != 0) {
         node->roundEndTimer = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(node->state, u8 *)[142] = 1;
-#else
-#line 247
-        node->state[142] = 1;
-#endif
+        ((u8 *)(node->state))[142] = 1;
 #line 248
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, Node_Weapons_EndRound *);
-#else
-#line 248
-        node = node->next;
-#endif
+        node = ((Node_Weapons_EndRound *)(node->next));
 #line 249
     }
 }
 
 /** Find the first linked record whose nested flags include either type marker. */
 void *Playerai_FindPlayerWithMarker(char *object) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(((struct Context *)object)->head, void *);
-#else
-#line 254
-    Shared_ActorView *record = (void *)((struct Context *)object)->head;
-#endif
+    Shared_ActorView *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 255
     while (record != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Shared_ControlView *nested = GUEST_GET(record->controls, Shared_ControlView *);
-#else
-#line 256
-        Shared_ControlView *nested = record->controls;
-#endif
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
 #line 257
         if (nested->transientFlag == 1 ||
             (u8)nested->resetFlag == 1) {
             return record;
         }
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 261
-        record = record->next;
-#endif
+        record = ((Shared_ActorView *)(record->next));
 #line 262
     }
     return record;
 }
 
 void Playerai_ResetPlayerControllers(struct Context *object) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(object->head, void *);
-#else
-#line 267
-    Shared_ActorView *record = (void *)object->head;
-#endif
+    Shared_ActorView *record = ((void *)(object->head));
 #line 268
     if (record != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            Rumble_FreeAllPoolNodes(&(GUEST_GET(record->controller, ControllerProfile *))->effectPool);
-#else
-#line 270
-            Rumble_FreeAllPoolNodes(&((ControllerProfile *)record->controller)->effectPool);
-#endif
+            Rumble_FreeAllPoolNodes(&(((ControllerProfile *)(record->controller)))->effectPool);
 #line 271
-#if __SIZEOF_POINTER__ > 4
-            (GUEST_GET(record->controller, struct IntegerStateD4 *))->clearedWord = 0;
-#else
-#line 271
-            ((struct IntegerStateD4 *)record->controller)->clearedWord = 0;
-#endif
+            (((struct IntegerStateD4 *)(record->controller)))->clearedWord = 0;
 #line 272
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 272
-            record = record->next;
-#endif
+            record = ((Shared_ActorView *)(record->next));
 #line 273
         } while (record != 0);
     }
@@ -434,34 +291,19 @@ void Playerai_ResetPlayerControllers(struct Context *object) {
 
 void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
     GamePlayerListView *object_record = (void *)object;
-#if __SIZEOF_POINTER__ > 4
-    PlayerTimeScaleListNode *record = GUEST_GET(object_record->players, PlayerTimeScaleListNode *);
-#else
-#line 279
-    PlayerTimeScaleListNode *record = object_record->players;
-#endif
+    PlayerTimeScaleListNode *record = ((PlayerTimeScaleListNode *)(object_record->players));
 #line 280
     if (record != 0) {
         do {
             record->timeScale = timeScale;
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, PlayerTimeScaleListNode *);
-#else
-#line 283
-            record = record->next;
-#endif
+            record = ((PlayerTimeScaleListNode *)(record->next));
 #line 284
         } while (record != 0);
     }
 }
 
 s32 Playerai_CountLocalActivePlayers(struct Context *context) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_ActorView *record = GUEST_GET(context->head, void *);
-#else
-#line 289
-    Shared_ActorView *record = (void *)context->head;
-#endif
+    Shared_ActorView *record = ((void *)(context->head));
 #line 290
     s32 count = 0;
     if (record != 0) {
@@ -469,12 +311,7 @@ s32 Playerai_CountLocalActivePlayers(struct Context *context) {
             if (record->actionEnabled != 0 && record->remote == 0) {
                 count += 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            record = GUEST_GET(record->next, Shared_ActorView *);
-#else
-#line 296
-            record = record->next;
-#endif
+            record = ((Shared_ActorView *)(record->next));
 #line 297
         } while (record != 0);
     }
@@ -540,13 +377,8 @@ f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
 }
 
 s32 Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId) {
-#if __SIZEOF_POINTER__ > 4
-    void *p = GUEST_GET(g_weaponInfoByType[weaponId], void *);
-#else
-#line 361
-    void *p = g_weaponInfoByType[weaponId];
-#endif
-    if (aimPlayer->weaponActionMode == 1) {
+    void *p = ((void *)(g_weaponInfoByType[weaponId]));
+    if (((Shared_ActorView *)aimPlayer)->weapon.gear == 1) {
         return ((GlobalState *)p)->primaryFireMode;
     }
     return ((GlobalState *)p)->alternateFireMode;
@@ -556,27 +388,12 @@ s16 Playerai_GetWeaponClassId(Player *player, s32 weaponId) {
     s16 *selectedClassEntry;
     WeaponInfo *weaponDefinition;
 
-#if __SIZEOF_POINTER__ > 4
-    weaponDefinition = GUEST_GET(g_weaponInfoByType[weaponId], void *);
-#else
-#line 372
-    weaponDefinition = g_weaponInfoByType[weaponId];
-#endif
-    if (player->gear == 1) {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weaponDefinition->weaponClass, s16 *);
-#else
-#line 374
-        selectedClassEntry = weaponDefinition->weaponClass;
-#endif
+    weaponDefinition = ((void *)(g_weaponInfoByType[weaponId]));
+    if (((Shared_ActorView *)player)->weapon.gear == 1) {
+        selectedClassEntry = ((s16 *)(weaponDefinition->weaponClass));
 #line 375
     } else {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weaponDefinition->alternateClass, s16 *);
-#else
-#line 376
-        selectedClassEntry = weaponDefinition->alternateClass;
-#endif
+        selectedClassEntry = ((s16 *)(weaponDefinition->alternateClass));
 #line 377
     }
     if (selectedClassEntry != 0) {
@@ -593,27 +410,12 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     if ((weaponId == 1) && (((Shared_ActorView *)actor)->actions[1].kind != 0)) {
         return -1;
     }
-#if __SIZEOF_POINTER__ > 4
-    weapon = GUEST_GET(g_weaponInfoByType[weaponId], void *);
-#else
-#line 392
-    weapon = g_weaponInfoByType[weaponId];
-#endif
+    weapon = ((void *)(g_weaponInfoByType[weaponId]));
     if (((Player *)actor)->gear == 1) {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weapon->weaponClass, s16 *);
-#else
-#line 394
-        selectedClassEntry = weapon->weaponClass;
-#endif
+        selectedClassEntry = ((s16 *)(weapon->weaponClass));
 #line 395
     } else {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weapon->alternateClass, s16 *);
-#else
-#line 396
-        selectedClassEntry = weapon->alternateClass;
-#endif
+        selectedClassEntry = ((s16 *)(weapon->alternateClass));
 #line 397
     }
     if (selectedClassEntry != 0) {
@@ -632,27 +434,12 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     s32 ammoClassId;
     WeaponInfo *weapon;
 
-#if __SIZEOF_POINTER__ > 4
-    weapon = GUEST_GET(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction], void *);
-#else
-#line 414
-    weapon = g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction];
-#endif
+    weapon = ((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]));
     if (((Player *)player)->gear == 1) {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weapon->weaponClass, s16 *);
-#else
-#line 416
-        selectedClassEntry = weapon->weaponClass;
-#endif
+        selectedClassEntry = ((s16 *)(weapon->weaponClass));
 #line 417
     } else {
-#if __SIZEOF_POINTER__ > 4
-        selectedClassEntry = GUEST_GET(weapon->alternateClass, s16 *);
-#else
-#line 418
-        selectedClassEntry = weapon->alternateClass;
-#endif
+        selectedClassEntry = ((s16 *)(weapon->alternateClass));
 #line 419
     }
     if (selectedClassEntry != 0) {
@@ -671,19 +458,9 @@ s32 Player_GetMaxHealth(void *player) {
     s32 value;
     s8 type;
 
-#if __SIZEOF_POINTER__ > 4
-    if (g_gameSettings.counters.enabled != 0 && (GUEST_GET(((PlayerHealthDefinitionView *) o)->options, struct PlayerProfileStatusView *))->display != 0) {
-#else
-#line 436
-    if (g_gameSettings.counters.enabled != 0 && ((struct PlayerProfileStatusView *) ((PlayerHealthDefinitionView *) o)->options)->display != 0) {
-#endif
+    if (g_gameSettings.counters.enabled != 0 && (((struct PlayerProfileStatusView *)(((Shared_ActorView *)o)->controls)))->display != 0) {
 #line 437
-#if __SIZEOF_POINTER__ > 4
-        type = (GUEST_GET(((PlayerHealthDefinitionView *) o)->options, struct PlayerProfileStatusView *))->kind;
-#else
-#line 437
-        type = ((struct PlayerProfileStatusView *) ((PlayerHealthDefinitionView *) o)->options)->kind;
-#endif
+        type = (((struct PlayerProfileStatusView *)(((Shared_ActorView *)o)->controls)))->kind;
 #line 438
         if (type == 11) {
             value = 0x19000;
@@ -694,25 +471,15 @@ s32 Player_GetMaxHealth(void *player) {
         } else if (type == 13) {
             value = 76800;
         } else {
-#if __SIZEOF_POINTER__ > 4
-            value = (GUEST_GET(((PlayerHealthDefinitionView *)o)->definition, ActorHealthDefinition *))->health << 8;
-#else
-#line 447
-            value = ((ActorHealthDefinition *)((PlayerHealthDefinitionView *)o)->definition)->health << 8;
-#endif
+            value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health << 8;
 #line 448
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = (GUEST_GET(((PlayerHealthDefinitionView *)o)->definition, ActorHealthDefinition *))->health << 8;
-#else
-#line 450
-        value = ((ActorHealthDefinition *)((PlayerHealthDefinitionView *)o)->definition)->health << 8;
-#endif
+        value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health << 8;
 #line 451
     }
-    if (g_gameSettings.controllerMode == 1 && ((PlayerHealthDefinitionView *)(o))->computerControlled == 0) {
-        value += g_characterHealthBonuses[((PlayerHealthDefinitionView *)(o))->playerIndex].value;
+    if (g_gameSettings.controllerMode == 1 && ((Shared_ActorView *)o)->remote == 0) {
+        value += g_characterHealthBonuses[((Shared_ActorView *)o)->mode].value;
     }
     return value;
 }
@@ -724,12 +491,7 @@ int Player_GetAmmoCapacity(PlayerWeaponsGetAmmoCapacity *player, int slot) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(player->loadout, struct Loadout *)->capacity[slot];
-#else
-#line 465
-        value = player->loadout->capacity[slot];
-#endif
+        value = ((struct Loadout *)(player->loadout))->capacity[slot];
 #line 466
     } else {
         value = g_baseAmmoCapacities[slot];
@@ -755,12 +517,7 @@ f32 Playerai_GetObjectOwnerHeight(void *actorObject) {
     struct EffectOwnerObject *object = actorObject;
     struct ModelBlend *owner;
 
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(object->owner, struct ModelBlend *);
-#else
-#line 490
-    owner = object->owner;
-#endif
+    owner = ((struct ModelBlend *)(object->owner));
 #line 491
     if (owner != 0) {
         return owner->height * g_playerOwnerHeightScale;
@@ -769,12 +526,7 @@ f32 Playerai_GetObjectOwnerHeight(void *actorObject) {
 }
 
 f32 Playerai_GetDefinedActorHeight(LevelActor *actor) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(actor->definition)!= 0) {
-#else
-#line 498
-    if (actor->definition != 0) {
-#endif
+    if (((uintptr_t)(actor->definition))!= 0) {
 #line 499
         return Gobjinst_GetActorHeight((Actor_u1 *)actor);
     } else {

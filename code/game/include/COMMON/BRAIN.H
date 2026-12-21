@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_BRAIN_H
 #define COMMON_BRAIN_H
@@ -10,27 +10,19 @@ struct Behaviour;
 
 /* Computer-player state shared by the frame, pursuit and close-attack updates. */
 typedef struct Brain {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 11
-    struct SharedPlayer *player;
-#endif
+    void *player;
 #line 12
     s32 start; /* 0x4 */
     s32 route; /* 0x8 */
     s32 destination; /* 0xC */
     s32 node; /* 0x10 */
     s32 w14;
-    char pad18[0x64 - 0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 18
-    struct Actor *target; /* 0x64 */
-#endif
+    char pad18[0x3C - 0x18];
+    void *candidates[10];
+    void *target;
 #line 19
-    char pad68[0xBC - 0x68];
+    void *routeObject;
+    char pad6C[0xBC - 0x6C];
     s32 unkBC;
     char padC0[0x1BC - 0xC0];
     s32 unk1BC;
@@ -38,13 +30,9 @@ typedef struct Brain {
     s32 unk1C8;
     char pad1CC[0x1F0 - 0x1CC];
     f32 clearance[8];
-    char pad210[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr behaviour;
-#else
-#line 28
-    struct Behaviour *behaviour; /* 0x218 */
-#endif
+    f32 length;
+    void *table;
+    void *behaviour;
 #line 29
     char pad21C[4];
     s32 state; /* 0x220: close-attack state */
@@ -58,7 +46,7 @@ typedef struct Brain {
     s32 w240;
     f32 tracking[8]; /* 0x244..0x260: reset together */
     char pad264[0x28C - 0x264];
-    s32 unk28C;
+    void *unk28C;
     char pad290[0x2D8 - 0x290];
     s32 timer;
     s32 pattern;
@@ -71,14 +59,10 @@ typedef struct Brain {
     s32 visible;
     s32 fireTimer;
     s32 cooldown; /* 0x324 */
-    s32 unk328;
+    void *unk328;
     s32 unk32C;
 } Brain;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_BRAIN_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_BRAIN_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

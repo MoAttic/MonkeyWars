@@ -23,9 +23,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "ui/design.h"
-#if __SIZEOF_POINTER__ > 4
 #include "renderer/r_interp.h"
-#endif
 extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 extern void R_CaptureViewport(const void *);
@@ -43,9 +41,9 @@ typedef struct {
     s16 vtrans[4];
 } PauseBayVp;
 extern s32 g_lightingBufferIndex;
-extern f32 Gu_Sinf(f32);
-extern f32 Math_Cosf(f32);
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sinf(f32);
+extern f32 R_Cosf(f32);
+extern f32 R_Sqrtf(f32);
 extern f32 Graphu64_ArcCos(f32);
 extern void Graphu64_ClampMatrixToFixedRange(f32 *);
 extern void GraphU64_PackFixedMatrix(f32 *, void *);
@@ -178,8 +176,8 @@ void Menu_DrawPauseBayModel(void) {
         const CVector3 gameplayPos = cam->position;
         const s32 savedPaused = g_gameSession.clockPaused;
         const f32 rad = DESIGN_MENU_CAMERA_FOV_DEG * 0.017453294f;
-        const f32 vslope = (Gu_Sinf(rad) / Math_Cosf(rad)) * DESIGN_MENU_CAMERA_SLOPE_SCALE / DESIGN_ASPECT;
-        const f32 fovy = Graphu64_ArcCos(Gu_Sqrtf(1.0f / (vslope * vslope + 1.0f))) * 57.295776f;
+        const f32 vslope = (R_Sinf(rad) / R_Cosf(rad)) * DESIGN_MENU_CAMERA_SLOPE_SCALE / DESIGN_ASPECT;
+        const f32 fovy = Graphu64_ArcCos(R_Sqrtf(1.0f / (vslope * vslope + 1.0f))) * 57.295776f;
         f32 proj[4][4];
         int bay[4];
         int i;
@@ -194,11 +192,9 @@ void Menu_DrawPauseBayModel(void) {
         }
         Graphu64_ClampMatrixToFixedRange(&proj[0][0]);
         GraphU64_PackFixedMatrix(&proj[0][0], s_bay_proj);
-#if __SIZEOF_POINTER__ > 4
         R_InterpGlobalRecord((uint64_t)(uintptr_t)s_bay_proj, R_INTERP_CAMERA_PROJ, 0,
                              (uint64_t)0x50415553u, (uintptr_t)s_bay_proj,
                              (const float *)proj, R_INTERP_FLAG_SNAP);
-#endif
         for (i = 0; i < 16; i++) {
             view->camera.m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
         }
@@ -241,13 +237,7 @@ void Menu_DrawPauseBayModel(void) {
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionsShortcutScreen;
-#else
-#line 22
-extern GUEST_PTR_FIELD(void *) g_optionsShortcutScreen;
-#define g_optionsShortcutScreen STORAGE_VIEW(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)
-#endif
+extern void *g_optionsShortcutScreen;
 
 
 
@@ -279,89 +269,34 @@ s32 Menu_FinishTabOptionsTransition(void *item, s32 unused1, s32 event) {
     s32 *pause;
 
     if (event == 1) {
-#if __SIZEOF_POINTER__ > 4
-        state = Frontend_GetMenuImageState(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *));
-#else
-#line 54
-        state = Frontend_GetMenuImageState(g_optionsShortcutScreen);
-#endif
+        state = Frontend_GetMenuImageState(((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen)));
         if (state != event) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        Frontend_DrawMenuImage(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *));
-#else
-#line 58
-        Frontend_DrawMenuImage(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_AdvanceMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *));
-#else
-#line 59
-        Frontend_AdvanceMenuImageTransition(g_optionsShortcutScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)) != 2) {
-#else
-#line 60
-        if (Frontend_GetMenuImageState(g_optionsShortcutScreen) != 2) {
-#endif
+        Frontend_DrawMenuImage(((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen)));
+        Frontend_AdvanceMenuImageTransition(((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen)));
+        if (Frontend_GetMenuImageState(((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))) != 2) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->choice != 0 && GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->choice != state) {
-#else
-#line 63
-        if (g_optionsShortcutScreen->choice != 0 && g_optionsShortcutScreen->choice != state) {
-#endif
+        if (((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->choice != 0 && ((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->choice != state) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->choice == 0) {
-#else
-#line 66
-        if (g_optionsShortcutScreen->choice == 0) {
-#endif
+        if (((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->choice == 0) {
             Frontend_RequestScreenMode(0);
             Widget_SetWidgetFlag08(item, 1);
             Track_RequestTrackByKey(g_selectedLevelId + 601);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->targetD8 = -1;
-#else
-#line 70
-            g_cinemaSequenceState->targetD8 = -1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C = state;
-#else
-#line 71
-            g_cinemaSequenceState->state3C = state;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = -1;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = state;
         } else {
             MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->arena == 0 && SoundElement_GetMusicPlaybackEnabled() != 0) {
-#else
-#line 74
-            if (g_optionsShortcutScreen->arena == 0 && SoundElement_GetMusicPlaybackEnabled() != 0) {
-#endif
+            if (((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->arena == 0 && SoundElement_GetMusicPlaybackEnabled() != 0) {
                 SoundElement_SetMusicPlaybackEnabled(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                SoundElement_SetMusicPlaybackEnabled(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->arena);
-#else
-#line 77
-                SoundElement_SetMusicPlaybackEnabled(g_optionsShortcutScreen->arena);
-#endif
+                SoundElement_SetMusicPlaybackEnabled(((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->arena);
             }
             pause = &g_frontendScreenStatus.status[7];
             *pause = 0;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *)->mode == -1) {
-#else
-#line 81
-            if (g_optionsShortcutScreen->mode == -1) {
-#endif
+            if (((struct ScreenMenuFinishTabOptionsTransition *)(g_optionsShortcutScreen))->mode == -1) {
                 humans = 0;
                 i = 0;
                 player = (u8 *)pause - (((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, game)));

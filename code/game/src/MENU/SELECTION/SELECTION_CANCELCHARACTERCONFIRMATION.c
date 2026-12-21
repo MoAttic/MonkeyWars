@@ -78,12 +78,7 @@ int Selection_HandleCharacterVariantCycle(int unused0, int unused1, unsigned int
     CharacterVariantSelectionEntry *e;
 
     if ((message >> 16) == 3 && extra == 0) {
-#if __SIZEOF_POINTER__ > 4
-        e = &((CharacterVariantSelectionEntry *)GUEST_GET(g_characterSelectionMenu, SelectionScreenState *))[index];
-#else
-#line 81
-        e = &((CharacterVariantSelectionEntry *)g_characterSelectionMenu)[index];
-#endif
+        e = &((CharacterVariantSelectionEntry *)((SelectionScreenState *)(g_characterSelectionMenu)))[index];
         if (e->active == 1 && e->target != -1) {
             Menu_CyclePlayerCharacterVariant(index);
             SoundElement_PlayFlatSound(3708);
@@ -124,55 +119,23 @@ s32 Selection_ReturnCharacterEventZeroD(void) {
 s32 Selection_CancelCharacterConfirmation(s32 unused0, s32 unused1, s32 entryId) {
     s32 confirmationState;
     s32 entryIndex;
-    s32 entryOffset;
-    StateMenuCancelCharacterConfirmation *selectionEntry;
-
+    SelectionScreenState *menu = (SelectionScreenState *)g_characterSelectionMenu;
     MarkMenuEventHandled();
     entryIndex = entryId & 0xFFFF;
-    entryOffset = entryIndex * 1224;
-#if __SIZEOF_POINTER__ > 4
-    selectionEntry = (StateMenuCancelCharacterConfirmation *)&((PanelRecord *)GUEST_GET(g_characterSelectionMenu, SelectionScreenState *))[entryIndex];
-#else
-#line 128
-    selectionEntry = (StateMenuCancelCharacterConfirmation *)&((PanelRecord *)g_characterSelectionMenu)[entryIndex];
-#endif
-    confirmationState = selectionEntry->confirmationState;
+    if (entryIndex >= 4) return 0;
+    SelectionScreenPlayer *selectionEntry = &menu->players[entryIndex];
+    confirmationState = selectionEntry->selectionState;
     switch (confirmationState) {
     case 1:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase = 5;
-#else
-#line 133
-            g_characterSelectionMenu->phase = 5;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->timer = 4;
-#else
-#line 134
-            g_characterSelectionMenu->timer = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->result = 3;
-#else
-#line 135
-            g_characterSelectionMenu->result = 3;
-#endif
+            ((SelectionScreenState *)(g_characterSelectionMenu))->phase = 5;
+            ((SelectionScreenState *)(g_characterSelectionMenu))->timer = 4;
+            ((SelectionScreenState *)(g_characterSelectionMenu))->result = 3;
         break;
     case 3:
-        selectionEntry->confirmationState = 1;
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_SetSlotValue(GUEST_PTR(((s32)GUEST_GET_WORD(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay)), void *), entryIndex, 0);
-#else
-#line 140
-        SmpOverlay_SetSlotValue(g_characterSelectionMenu->slotOverlay, entryIndex, 0);
-#endif
+        selectionEntry->selectionState = 1;
+        SmpOverlay_SetSlotValue(menu->slotOverlay, entryIndex, 0);
 #line 141
-#if __SIZEOF_POINTER__ > 4
-        Preview_SetPreviewTransformUpdate(&(GUEST_PTR((entryOffset + GUEST_WORD(s32, GUEST_GET(g_characterSelectionMenu, SelectionScreenState *))), PanelRecord *))->target, 1);
-#else
-#line 141
-        Preview_SetPreviewTransformUpdate(&((PanelRecord *)(entryOffset + (s32)g_characterSelectionMenu))->target, 1);
-#endif
+        Preview_SetPreviewTransformUpdate((void *)selectionEntry->model, 1);
 #line 142
         Menu_RefreshPlayerCharacterVariants(entryIndex);
         break;
@@ -187,28 +150,13 @@ s32 Selection_ReadSelectionSlot(s32 unusedFirst, s32 unusedSecond, s32 packedPla
     CharacterSelectionRoot *characterSelectionRoot;
 
     entryIndex = packedPlayer & 0xFFFF;
-#if __SIZEOF_POINTER__ > 4
-    choice = SmpOverlay_GetSlotNodeId(GUEST_PTR(((s32)GUEST_GET_WORD(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay)), void *), entryIndex);
-#else
-#line 155
-    choice = SmpOverlay_GetSlotNodeId(g_characterSelectionMenu->slotOverlay, entryIndex);
-#endif
+    choice = SmpOverlay_GetSlotNodeId(((void *)(((uintptr_t)((uintptr_t)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay))))), entryIndex);
 #line 156
     MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-    characterSelectionRoot = (CharacterSelectionRoot *)((char *)GUEST_GET(g_characterSelectionMenu, SelectionScreenState *) + (entryIndex * sizeof(SelectionScreenPlayer)));
-#else
-#line 157
-    characterSelectionRoot = (CharacterSelectionRoot *)((char *)g_characterSelectionMenu + (entryIndex * sizeof(SelectionScreenPlayer)));
-#endif
+    characterSelectionRoot = (CharacterSelectionRoot *)((char *)((SelectionScreenState *)(g_characterSelectionMenu)) + (entryIndex * sizeof(SelectionScreenPlayer)));
     if (characterSelectionRoot->phase == 1) {
         if (choice == SPECIAL_CHAR) Menu_ApplySlotValueGfx(entryIndex,characterSelectionRoot->choice);
-#if __SIZEOF_POINTER__ > 4
-        else if (Widget_ListHasFlag100(SmpOverlay_GetSlotValue(GUEST_PTR(((s32)GUEST_GET_WORD(GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->slotOverlay)), void *),entryIndex)) == 0) Menu_ApplySlotValueGfx(entryIndex,choice);
-#else
-#line 160
-        else if (Widget_ListHasFlag100(SmpOverlay_GetSlotValue(g_characterSelectionMenu->slotOverlay,entryIndex)) == 0) Menu_ApplySlotValueGfx(entryIndex,choice);
-#endif
+        else if (Widget_ListHasFlag100(SmpOverlay_GetSlotValue(((void *)(((uintptr_t)((uintptr_t)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay))))),entryIndex)) == 0) Menu_ApplySlotValueGfx(entryIndex,choice);
 #line 161
     }
     return 0;
@@ -218,33 +166,18 @@ s32 Selection_DispatchCharacterSelectionEvent(void *widget, s32 eventId, s32 eve
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_characterSelectionEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 169
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 170
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 174
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 175
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 178
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 179
     }
     return 0;

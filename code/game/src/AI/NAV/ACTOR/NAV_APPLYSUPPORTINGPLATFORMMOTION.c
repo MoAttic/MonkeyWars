@@ -30,12 +30,7 @@ void Actor_ApplySupportingPlatformMotion(Source *player, void *unused1) {
     f32 amount;
 
     object = InstHdr_GetEnabledItemValue(player);
-#if __SIZEOF_POINTER__ > 4
-    if ((object != 0) && (GUEST_GET(((Source *)object)->definition, struct ActorDefinitionFlagsView *)->kind == 2)) {
-#else
-#line 31
-    if ((object != 0) && (((Source *)object)->definition->kind == 2)) {
-#endif
+    if ((object != 0) && (((struct ActorDefinitionFlagsView *)(((Source *)object)->definition))->kind == 2)) {
 #line 32
         position = player->position;
         InstHdr_GetActorTargetOffset(object, &saved_velocity);
@@ -56,12 +51,7 @@ void Actor_ApplySupportingPlatformMotion(Source *player, void *unused1) {
         Graphu64_AddVec3(&position, &position, &transformed);
         Unicol_MoveActorWithCollision(player, position, &g_supportingPlatformCollisionQuery);
         player->velocity = saved_velocity;
-#if __SIZEOF_POINTER__ > 4
-        if ((object[0] == 1) && (GUEST_GET(((Source *)object)->definition, struct ActorDefinitionFlagsView *)->kind == 2)) {
-#else
-#line 51
-        if ((object[0] == 1) && (((Source *)object)->definition->kind == 2)) {
-#endif
+        if ((object[0] == 1) && (((struct ActorDefinitionFlagsView *)(((Source *)object)->definition))->kind == 2)) {
 #line 52
             Triggered_PathMotionNoOp();
         }

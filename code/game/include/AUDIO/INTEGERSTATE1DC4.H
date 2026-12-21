@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AUDIO_INTEGERSTATE1DC4_H
 #define AUDIO_INTEGERSTATE1DC4_H
@@ -20,12 +20,7 @@ struct AudioWeightedVariantView {
     char pad134[0x2B54 - 0x134];
     s32 count;
     s32 ids;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr weights;
-#else
-#line 21
-    s32 *weights;
-#endif
+    void *weights;
 #line 22
 };
 
@@ -70,11 +65,7 @@ extern double g_audioContextUnsignedValueCorrection;
 extern void Audio_SetVolumeSettingOne(struct GameAudioContext *audioContext, float volume);
 
 extern float g_audioLevelIntegerScale;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_AUDIO_INTEGERSTATE1DC4_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_AUDIO_INTEGERSTATE1DC4_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include <stddef.h>
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -66,34 +68,19 @@ void Player_InitializeProfile(void *profileStorage) {
     XPlus_FillMemory(&((Profile *)object)->groupFlags, 0, 1);
     XPlus_FillMemory(&((Profile *)object)->achievementFlags[7], 0, 3);
     XPlus_FillMemory(((Profile *)object)->slotLevels, 0, 100);
-#if __SIZEOF_POINTER__ > 4
-    Player_SetAchievementFlag7(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 0);
-    Player_SetAchievementFlag7(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 5);
-    Player_SetAchievementFlag7(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 7);
-#else
-#line 70
-    Player_SetAchievementFlag7(GUEST_PTR(object, void *), 0);
-    Player_SetAchievementFlag7(GUEST_PTR(object, void *), 5);
-    Player_SetAchievementFlag7(GUEST_PTR(object, void *), 7);
-#endif
+    Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 0);
+    Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 5);
+    Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 7);
 #line 73
     XPlus_FillMemory(&((Profile *)object)->kindFlags[3], 0, 20);
     XPlus_FillMemory(((Profile *)object)->kindFlags, 0, 3);
     XPlus_FillMemory(((Profile *)object)->achievementFlags, 0, 7);
     XPlus_FillMemory(&((PlayerProfileStorage *)object)->unk78, 0, 1);
     XPlus_FillMemory(((PlayerProfileStorage *)object)->unk79, 0, 2);
-#if __SIZEOF_POINTER__ > 4
-    Player_SetAchievementFlag2F(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 0);
-    Player_SetAchievementFlag2F(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 2);
-    Player_SetAchievementFlag2F(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 3);
-    Player_SetAchievementFlag2F(GUEST_PTR(GUEST_WORD(s32, object), Profile *), 4);
-#else
-#line 78
-    Player_SetAchievementFlag2F(GUEST_PTR(object, void *), 0);
-    Player_SetAchievementFlag2F(GUEST_PTR(object, void *), 2);
-    Player_SetAchievementFlag2F(GUEST_PTR(object, void *), 3);
-    Player_SetAchievementFlag2F(GUEST_PTR(object, void *), 4);
-#endif
+    Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 0);
+    Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 2);
+    Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 3);
+    Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 4);
 #line 82
     XPlus_FillMemory(((PlayerProfileStorage *)object)->unk7B, 0, 2);
     XPlus_FillMemory(((Profile *)object)->levelFlags[0], 0, 5);
@@ -114,17 +101,41 @@ void Player_InitializeProfile(void *profileStorage) {
 }
 
 extern u8 g_localPlayerProfiles[];
-extern u8 g_profileSlotResetWord[];
-extern s8 g_profileSlotResetFlags[];
-extern s8 g_profileSlotIndices[];
-extern s8 g_profileSlotEnabledFlags[];
-extern s8 g_profileSlotSettingsByte7B[];
-extern s8 g_profileSlotSettingsByte7D[];
-extern s8 g_profileSlotSettingsByte79[];
-extern s8 g_profileSlotSettingsByte7A[];
-extern s8 g_profileSlotSettingsByte82[];
-extern u8 g_playerSettings[];
-extern s32 g_profileSlotNameFormat;
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetWord ((u8 *)(ProfileStorage() + 0x8))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotResetFlags ((s8 *)(ProfileStorage() + 0xc))
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte7B ((s8 *)(ProfileStorage() + 0x189))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte7D ((s8 *)(ProfileStorage() + 0x18a))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte79 ((s8 *)(ProfileStorage() + 0x18b))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte7A ((s8 *)(ProfileStorage() + 0x18c))
+
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotSettingsByte82 ((s8 *)(ProfileStorage() + 0x18d))
+
+#include "COMMON/SHARED_GAMESLOT.H"
 
 void Player_InitializeProfile(void *profileStorage);
 extern int XStdio_FormatBuffer(void *, const char *, ...);
@@ -134,15 +145,15 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     u8 *entry;
     u8 *config;
 
-    offset = profileSlot * 400;
+    offset = profileSlot * sizeof(Profile);
     entry = g_localPlayerProfiles + offset;
     Player_InitializeProfile(entry);
     *(s32 *)(g_profileSlotResetWord + offset) = 0;
     g_profileSlotIndices[offset] = profileSlot;
     g_profileSlotResetFlags[offset] = 0;
     g_profileSlotEnabledFlags[offset] = 1;
-    XStdio_FormatBuffer(entry, GUEST_PTR(g_profileSlotNameFormat, void *), profileSlot + 1);
-    config = g_playerSettings + profileSlot * sizeof(Shared_PlayerSettingsRecord);
+    XStdio_FormatBuffer(entry, "PLAYER%d", profileSlot + 1);
+    config = (u8 *)&g_gameSettings.playerSettings[profileSlot];
     g_profileSlotSettingsByte7B[offset] = config[123];
     g_profileSlotSettingsByte7D[offset] = config[125];
     g_profileSlotSettingsByte79[offset] = config[121];
@@ -357,15 +368,15 @@ void Player_SetAchievementFlagByIndex(Profile *player, s32 achievementIndex) {
 
     switch (mappedAchievementIndex) {
     case 16:
-        achievementBits = &player->achievementFlags[46];
+        achievementBits = (u8 *)player + offsetof(Profile, achievementFlags) + 46;
         mappedAchievementIndex = 0;
         break;
     case 17:
-        achievementBits = &player->achievementFlags[46];
+        achievementBits = (u8 *)player + offsetof(Profile, achievementFlags) + 46;
         mappedAchievementIndex = 1;
         break;
     default:
-        achievementBits = &player->achievementFlags[49];
+        achievementBits = (u8 *)player + offsetof(Profile, achievementFlags) + 49;
         break;
     }
     Defs_SetBitValue(achievementBits, mappedAchievementIndex, 1);
@@ -380,15 +391,15 @@ s32 Player_GetProfileAchievementFlag(Profile *profile, s32 achievementIndex) {
     }
     switch (index) {
     case 16:
-        achievementBits = &profile->achievementFlags[46];
+        achievementBits = (u8 *)profile + offsetof(Profile, achievementFlags) + 46;
         index = 0;
         break;
     case 17:
-        achievementBits = &profile->achievementFlags[46];
+        achievementBits = (u8 *)profile + offsetof(Profile, achievementFlags) + 46;
         index = 1;
         break;
     default:
-        achievementBits = &profile->achievementFlags[49];
+        achievementBits = (u8 *)profile + offsetof(Profile, achievementFlags) + 49;
         break;
     }
     return Defs_TestBit(achievementBits, index);
@@ -414,19 +425,9 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
     char *object;
     char *orientation;
 
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(((PlayerProfileAttachmentView *)(weaponActor))->owner, char *);
-#else
-#line 393
-    object = ((PlayerProfileAttachmentView *)(weaponActor))->owner;
-#endif
+    object = ((char *)(((LevelActor *)weaponActor)->controller));
 #line 394
-#if __SIZEOF_POINTER__ > 4
-    handOffset = ((struct WeaponHandOffsetView *) GUEST_GET(g_weaponInfoByType[((PlayerProfileWeaponView *) object)->selectedAction], void *))->handOffset;
-#else
-#line 394
-    handOffset = ((struct WeaponHandOffsetView *) g_weaponInfoByType[((PlayerProfileWeaponView *) object)->selectedAction])->handOffset;
-#endif
+    handOffset = ((WeaponInfo *) ((void *)(g_weaponInfoByType[((Shared_ActorView *)object)->selectedAction])))->handOffset;
     if (g_weaponHandMirrorX != 0) {
         handOffset.x = -handOffset.x;
     }
@@ -436,25 +437,14 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
     if (g_weaponHandMirrorZ != 0) {
         handOffset.z = -handOffset.z;
     }
-    Graphu64_ScaleVector(&scaledOffset, &((PlayerProfileAttachmentView *)(weaponActor))->scale, 0.1f);
+    Graphu64_ScaleVector(&scaledOffset, &((LevelActor *)weaponActor)->scale, 0.1f);
     Graphu64_BuildScaleMatrix(&offsetMatrix, scaledOffset.x, scaledOffset.y, scaledOffset.z);
     Graphu64_ScaleVector(&handOffset, &handOffset, -10.24f);
-    if (((PlayerProfileWeaponView *)(object))->camera.v0 != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_GetMatrixTranslation(&(GUEST_GET(((PlayerProfileWeaponView *)object)->camera.v1, GameplayCamera *))->viewOrient, &position);
-#else
-#line 408
-        Graphu64_GetMatrixTranslation(&((GameplayCamera *)((PlayerProfileWeaponView *)object)->camera.v1)->viewOrient, &position);
-#endif
+    if (((Shared_ActorView *)object)->message != 0) {
+        Graphu64_GetMatrixTranslation(&(((GameplayCamera *)(((Shared_ActorView *)object)->message)))->viewOrient, &position);
 #line 409
-#if __SIZEOF_POINTER__ > 4
-        MatrixFromQuaternion((CQuatern *)(&(GUEST_GET(((PlayerProfileWeaponView *)object)->camera.v1, GameplayCamera *))->orientation),
+        MatrixFromQuaternion((CQuatern *)(&(((GameplayCamera *)(((Shared_ActorView *)object)->message)))->orientation),
                       &worldMatrix);
-#else
-#line 409
-        MatrixFromQuaternion((CQuatern *)(&((GameplayCamera *)((PlayerProfileWeaponView *)object)->camera.v1)->orientation),
-                      &worldMatrix);
-#endif
 #line 411
     } else {
         Player_BuildPlayerViewTransform(object, &viewMatrix);
@@ -472,7 +462,8 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
 /* The award console's view of a profile (PORT/AWARDS.H). Badges and medals share the achievement bits: the first 36 are
  * the character badges and the 14 after them the match medals. Icons are the character kind bits and unlocks the
  * unlock bits. */
-extern s8 g_profileSlotIndices[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
 
 enum { AWARD_PROFILE_STRIDE = 400, AWARD_BADGES = 36, AWARD_MEDALS = 14, AWARD_ICONS = 36, AWARD_UNLOCKS = 32 };
 

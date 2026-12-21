@@ -21,13 +21,7 @@
 
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 22
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, Course *)
-#endif
+extern void *g_currentStagePreset;
 #undef g_activeLinkSequenceId
 extern unsigned char g_activeLinkSequenceId[];
 #define g_activeLinkSequenceId STORAGE_VIEW(g_activeLinkSequenceId, s32)
@@ -36,7 +30,10 @@ extern s32 Player_GetLevelProgress(char *, s32);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *);
 extern void Playerai_EndRound(void *);
 
-extern u8 g_gameControllerMode; /* MIXED Player_PlacePlayerForRound */
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
+ /* MIXED Player_PlacePlayerForRound */
 extern u8 g_motionVisibilitySettings; /* MIXED Player_PlacePlayerForRound */
 void Player_PlacePlayerForRound(SharedPlayer *player) {
     s32 scale;
@@ -44,26 +41,11 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     scale = (g_playerCount >= 2) * 2;
     if (g_motionVisibilitySettings != 0) {
         if (g_gameControllerMode == 1 && player->views1450.view1450_1.computer == 0) {
-#if __SIZEOF_POINTER__ > 4
-            player->views133C.view133C_1.laps = ((u8)Player_GetLevelProgress(g_localPlayerProfiles + player->views1C.view5D4_46.slot * sizeof(Profile), GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->characterId) >> 1) + 1;
-#else
-#line 37
-            player->views133C.view133C_1.laps = ((u8)Player_GetLevelProgress(g_localPlayerProfiles + player->views1C.view5D4_46.slot * sizeof(Profile), player->views5D8.view5D8_1.record->characterId) >> 1) + 1;
-#endif
+            player->views133C.view133C_1.laps = ((u8)Player_GetLevelProgress(g_localPlayerProfiles + player->views1C.view5D4_46.slot * sizeof(Profile), ((struct Record *)(player->views5D8.view5D8_1.record))->characterId) >> 1) + 1;
 #line 38
         }
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameControllerMode == 4 && player->views1450.view1450_1.computer == 0 && GUEST_GET(g_currentStagePreset, Course *) != 0) {
-#else
-#line 39
-        if (g_gameControllerMode == 4 && player->views1450.view1450_1.computer == 0 && g_currentStagePreset != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            player->views133C.view133C_1.laps = GUEST_GET(g_currentStagePreset, Course *)->laps;
-#else
-#line 40
-            player->views133C.view133C_1.laps = g_currentStagePreset->laps;
-#endif
+        if (g_gameControllerMode == 4 && player->views1450.view1450_1.computer == 0 && ((Course *)(g_currentStagePreset)) != 0) {
+            player->views133C.view133C_1.laps = ((Course *)(g_currentStagePreset))->laps;
         }
         player->views5E8.view5EA_4.runType = 1;
     } else {
@@ -103,12 +85,7 @@ void Player_UpdateRunEndPlayer(struct Player *player)
 
         if ((game->controllerMode == 1 || game->controllerMode == 4) && player->computer == 0) {
             if (player->countdown <= 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (game->local && player->animationDone == 0 && GUEST_GET(player->profile, AiProfile *)->bonus == 0) {
-#else
-#line 80
-                if (game->local && player->animationDone == 0 && player->profile->bonus == 0) {
-#endif
+                if (game->local && player->animationDone == 0 && ((AiProfile *)(player->profile))->bonus == 0) {
 #line 81
                     return;
                 }

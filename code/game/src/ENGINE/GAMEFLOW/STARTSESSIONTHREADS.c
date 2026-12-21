@@ -2,7 +2,7 @@
 #include "TYPES.H"
 #include "RENDER/STARTSESSIONTHREADS.H"
 
-s32 StartBootstrapThread(void);
+void StartBootstrapThread(void);
 #include "COMMON/GAME_SESSION.H"
 void StartSessionThreads(void) {
     extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);

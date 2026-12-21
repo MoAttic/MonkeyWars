@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_COMPRESSED_SEQUENCE_AND_EVENT_VIEWS_H
 #define COMMON_COMPRESSED_SEQUENCE_AND_EVENT_VIEWS_H
@@ -24,19 +24,9 @@ struct ALCSeqMarker {
     u32 validTracks;
     s32 lastTicks;
     u32 lastDeltaTicks;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curLoc[16];
-#else
-#line 25
-    u8 *curLoc[16];
-#endif
+    void *curLoc[16];
 #line 26
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curBUPtr[16];
-#else
-#line 26
-    u8 *curBUPtr[16];
-#endif
+    void *curBUPtr[16];
 #line 27
     u8 curBULen[16];
     u8 lastStatus[16];
@@ -62,33 +52,13 @@ struct InitParams {
     u8 kind;
     u8 debugFlags;
     u8 pad0A[2];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr context;
-#else
-#line 51
     void *context;
-#endif
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value10;
-#else
-#line 52
-    Lane_ALOscInit value10;
-#endif
+    void *value10;
 #line 53
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value14;
-#else
-#line 53
-    Lane_ALOscUpdate value14;
-#endif
+    void *value14;
 #line 54
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr value18;
-#else
-#line 54
-    Lane_ALOscStop value18;
-#endif
+    void *value18;
 #line 55
 };
 
@@ -117,19 +87,9 @@ typedef struct ALCMidiHdr ALCMidiHdr;
 
 struct CompressedSequenceEventNode;
 struct CompressedSequenceEventNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 82
-    struct CompressedSequenceEventNode *prev;
-#endif
+    void *prev;
 #line 83
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 83
-    struct CompressedSequenceEventNode *next;
-#endif
+    void *next;
 #line 84
     s32 value;
     short type;
@@ -139,12 +99,7 @@ struct CompressedSequenceEventNode;
 struct CompressedSequenceEventQueueHead;
 struct CompressedSequenceEventQueueHead {
     char pad0[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr allocatedEvents;
-#else
-#line 92
-    struct CompressedSequenceEventNode * allocatedEvents;
-#endif
+    void *allocatedEvents;
 #line 93
 };
 
@@ -154,12 +109,7 @@ typedef struct CompressedSequenceEventNode CompressedSequenceEventNode;
 struct CompressedSequenceAllocatedEventsView;
 struct CompressedSequenceAllocatedEventsView {
     unsigned char padding[80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr link;
-#else
-#line 101
-    CompressedSequenceEventNode * link;
-#endif
+    void *link;
 #line 102
 };
 
@@ -194,31 +144,16 @@ extern float g_compressedTicksToSecondsMicrosecondScale;
 struct ALCMidiHdr;
 struct ALCSeq_s;
 struct ALCSeq_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr base;
-#else
-#line 135
-    struct ALCMidiHdr *base;
-#endif
+    void *base;
 #line 136
     u32 validTracks;
     f32 qnpt;
     u32 lastTicks;
     u32 lastDeltaTicks;
     u32 deltaFlag;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curLoc[16];
-#else
-#line 141
-    u8 *curLoc[16];
-#endif
+    void *curLoc[16];
 #line 142
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curBUPtr[16];
-#else
-#line 142
-    u8 *curBUPtr[16];
-#endif
+    void *curBUPtr[16];
 #line 143
     u8 curBULen[16];
     u8 lastStatus[16];
@@ -230,12 +165,7 @@ struct ALCSeq_s {
 
 struct CompressedSequenceEventLink;
 struct CompressedSequenceEventLink {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr link;
-#else
-#line 153
-    CompressedSequenceEventNode * link;
-#endif
+    void *link;
 #line 154
 };
 
@@ -280,11 +210,7 @@ struct CompressedSequenceTempoAndQueueView {
     char evtq;
 };
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_COMPRESSED_SEQUENCE_AND_EVENT_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_COMPRESSED_SEQUENCE_AND_EVENT_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

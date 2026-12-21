@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_PARTICLE_SPAWNINTERPOLATEDTRAIL_H
 #define RENDER_PARTICLE_SPAWNINTERPOLATEDTRAIL_H
@@ -13,12 +13,7 @@ struct ObjParticleMarkNearbyObjects {
     short nearbyEffectFlags;
 };
 struct ResourcePayloadSizeView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr payload;
-#else
-#line 14
-    void * payload;
-#endif
+    void *payload;
 #line 15
     s32 byteCount;
 };
@@ -39,11 +34,7 @@ extern float Particle_GetConditionalFirstValue(struct ParticleEffect *effect);
 extern s32 Particle_RandomInclusiveCount(s32 maximumCount);
 extern f32 Particle_GetConditionalSecondValue(struct ParticleEffect *effect);
 extern void Particle_AdvanceRandomWhenNonzero(f32 value);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_PARTICLE_SPAWNINTERPOLATEDTRAIL_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_PARTICLE_SPAWNINTERPOLATEDTRAIL_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

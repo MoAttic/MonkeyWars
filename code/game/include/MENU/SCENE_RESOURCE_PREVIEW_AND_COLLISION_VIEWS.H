@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS_H
 #define MENU_SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS_H
@@ -24,12 +24,7 @@ struct ItemsPendingState {
 };
 struct SceneLightLoadView {
     char pad0[0x1B2B0];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr light;
-#else
-#line 25
-    struct CROMLevel_t *light;
-#endif
+    void *light;
 #line 26
     s16 dir[3];
 };
@@ -62,119 +57,44 @@ struct SceneGridCellLoadView {
     s32 key;
     char pad34[0x64 - 0x34];
     s32 file;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr grid;
-#else
-#line 57
     void *grid;
-#endif
 #line 58
 };
 struct Node_Items_FindPlacedObjectsByKey {
     s32 index;
-    s32 link[2];
+    void *previous, *next;
 };
 struct SceneResourceOwnerView {
     char pad0[0xB8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle1;
-#else
-#line 65
-    void * sceneResourceHandle1;
-#endif
+    void *sceneResourceHandle1;
 #line 66
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle2;
-#else
-#line 66
-    void * sceneResourceHandle2;
-#endif
+    void *sceneResourceHandle2;
 #line 67
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle3;
-#else
-#line 67
-    void * sceneResourceHandle3;
-#endif
+    void *sceneResourceHandle3;
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle4;
-#else
-#line 68
-    void * sceneResourceHandle4;
-#endif
+    void *sceneResourceHandle4;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle5;
-#else
-#line 69
-    void * sceneResourceHandle5;
-#endif
+    void *sceneResourceHandle5;
 #line 70
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle6;
-#else
-#line 70
-    void * sceneResourceHandle6;
-#endif
+    void *sceneResourceHandle6;
 #line 71
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle7;
-#else
-#line 71
-    void * sceneResourceHandle7;
-#endif
+    void *sceneResourceHandle7;
 #line 72
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle8;
-#else
-#line 72
-    void * sceneResourceHandle8;
-#endif
+    void *sceneResourceHandle8;
 #line 73
     char padD4[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle9;
-#else
-#line 74
-    void * sceneResourceHandle9;
-#endif
+    void *sceneResourceHandle9;
 #line 75
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle10;
-#else
-#line 75
-    void * sceneResourceHandle10;
-#endif
+    void *sceneResourceHandle10;
 #line 76
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr firstOptionalResource;
-#else
-#line 76
-    void * firstOptionalResource;
-#endif
+    void *firstOptionalResource;
 #line 77
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondOptionalResource;
-#else
-#line 77
-    void * secondOptionalResource;
-#endif
+    void *secondOptionalResource;
 #line 78
     char padF4[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr thirdOptionalResource;
-#else
-#line 79
-    void * thirdOptionalResource;
-#endif
+    void *thirdOptionalResource;
 #line 80
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sceneResourceHandle11;
-#else
-#line 80
-    void * sceneResourceHandle11;
-#endif
+    void *sceneResourceHandle11;
 #line 81
     char pad100[0x1B3FC];
     IntrusiveList allocations;
@@ -193,23 +113,13 @@ struct ObjA {
     s8 pad0;
     s8 type;
     char pad2[0x20 - 2];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr block;
-#else
-#line 98
-    void **block;
-#endif
+    void *block;
 #line 99
     char pad24[0xE8 - 0x24];
 };
 struct ItemsSelectionState {
     char pad[0x1B2B0];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr input;
-#else
-#line 103
-    ResourceSmpFlickerCreateFlickerWidget *input;
-#endif
+    void *input;
 #line 104
     char pad1b2b4[0x15C];
     int mode;
@@ -217,12 +127,7 @@ struct ItemsSelectionState {
     char pad1b418[0x20];
     int selection;
 };
-struct MenuEntryPoolCountView {
-    struct MenuEntryPoolEntry entries[4];
-    IntrusiveList free;
-    IntrusiveList active;
-    s16 count;
-};
+#include "COMMON/SCENE_EFFECT_POOL.H"
 typedef struct CollisionBuildHeader {
     s32 count;
     s32 offsets[5];
@@ -234,24 +139,14 @@ typedef struct CollisionBuildList {
 } CollisionBuildList;
 typedef union CollisionBuildMeshHandle {
     struct CacheResourceBlockView canonical;
-#if __SIZEOF_POINTER__ > 4
-    struct { N64cGuestPtr data; s32 size,refs,flags; } payload;
-#else
-#line 125
     struct { void *data; s32 size,refs,flags; } payload;
-#endif
 #line 126
 } CollisionBuildMeshHandle;
 typedef struct CollisionBuildVertexList { s32 kind,count; CollisionBuildVertex items[0]; } CollisionBuildVertexList;
 typedef struct CollisionBuildTriangleList { s32 kind,count; CollisionBuildTriangle items[0]; } CollisionBuildTriangleList;
 typedef struct CollisionBuildWorld {
     char pad0[0x84];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tree;
-#else
-#line 133
-    int *tree;
-#endif
+    void *tree;
 #line 134
     char pad88[0x1B2FC - 0x88];
     f32 minY;
@@ -264,7 +159,7 @@ struct SceneLoadResourcesView {
     s32 reservedWord2;
     s32 bloodlustDirectoryKey;
     s32 bloodlustDirectorySize;
-    s32 reservedWord3;
+    void *reservedWord3;
     s32 reservedWord4;
     s32 levelDirectoryKey;
     s32 textureDirectoryKey;
@@ -278,83 +173,39 @@ struct SceneLoadResourcesView {
     char pad40[4];
     s32 sectionSixSize;
     s32 sectionSevenSize;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr levelDirectoryHandle;
-#else
-#line 159
     void *levelDirectoryHandle;
-#endif
-#line 160
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr textureDirectoryHandle;
-#else
 #line 160
     void *textureDirectoryHandle;
-#endif
-#line 161
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objectDirectoryHandle;
-#else
 #line 161
     void *objectDirectoryHandle;
-#endif
-#line 162
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr binaryDirectoryHandle;
-#else
 #line 162
     void *binaryDirectoryHandle;
-#endif
-#line 163
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr graphicsetDirectoryHandle;
-#else
 #line 163
     void *graphicsetDirectoryHandle;
-#endif
 #line 164
-    char pad60[16];
-    s32 particleSwooshes;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cinemaDirectoryHandle;
-#else
-#line 166
+    void *sceneResources, *sceneIndexData, *gridBoundsAndSections;
+    void *modelSections;
+    uintptr_t particleSwooshes;
     void *cinemaDirectoryHandle;
-#endif
 #line 167
-    s32 geometry;
+    uintptr_t geometry;
     char pad7C[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr placedActorStorage;
-#else
-#line 169
     void *placedActorStorage;
-#endif
-#line 170
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr collisionStorage;
-#else
 #line 170
     void *collisionStorage;
-#endif
 #line 171
     s32 reservedWord5;
     char pad8C[4];
-    s32 warpDestinations;
-    s32 objectTypes;
-    s32 sectionTenObjectTypes;
-    s32 graphicsetTypes;
-    s32 sectionTwelveData;
-    s32 curves;
-    s32 sectionFifteenData;
-    s32 rumbleLabels;
-    s32 linkGroupTypes;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr particleEffectHandle;
-#else
-#line 182
+    uintptr_t warpDestinations;
+    uintptr_t objectTypes;
+    uintptr_t sectionTenObjectTypes;
+    uintptr_t graphicsetTypes;
+    uintptr_t sectionTwelveData;
+    uintptr_t curves;
+    uintptr_t sectionFifteenData;
+    uintptr_t rumbleLabels;
+    uintptr_t linkGroupTypes;
     void *particleEffectHandle;
-#endif
 #line 183
     char padB8[56];
     s32 reservedWord6;
@@ -362,12 +213,7 @@ struct SceneLoadResourcesView {
     s32 reservedWord8;
     s32 reservedWord9;
     char pad100[12];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr warpDestinationsHandle;
-#else
-#line 189
     void *warpDestinationsHandle;
-#endif
 #line 190
     char pad110[16];
     s32 reservedWord10;
@@ -399,11 +245,7 @@ struct ItemsPreviewStateA {
     char pad3C[8];
     s32 resourceFlags;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

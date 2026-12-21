@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef UI_TSMOS_SCREENS_PAKINTERFACESCREEN_H
 #define UI_TSMOS_SCREENS_PAKINTERFACESCREEN_H
@@ -35,24 +35,14 @@ typedef struct PAKLabel {
     u8 m_Unread0[16];
     u8 m_Alpha;
     u8 m_Unread11[56 - 17];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pText;
-#else
-#line 36
-    char *m_pText;
-#endif
+    void *m_pText;
 #line 37
 } PAKLabel;
 typedef struct PAKInterfacePlayer {
     s32 m_State;
     s32 m_Mode;
     s32 m_Step;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pWidget;
-#else
-#line 42
     void *m_pWidget;
-#endif
 #line 43
     u8 pad10[4];
     s32 m_Panel;
@@ -63,12 +53,7 @@ typedef struct PAKInterfacePlayer {
     char m_PagesFreeText[12];
     s32 m_ListCursor;
     s32 m_ListTop;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_ListRows[3];
-#else
-#line 52
-    PAKLabel *m_ListRows[3];
-#endif
+    void *m_ListRows[3];
 #line 53
     s32 m_QuickRecord;
     s32 m_RecordState[PAK_USERS];
@@ -99,12 +84,7 @@ typedef struct PAKSaveBlock {
 } PAKSaveBlock;
 typedef struct PAKInterfaceScreen {
     s32 m_Unread0;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pUserList;
-#else
-#line 82
     void *m_pUserList;
-#endif
 #line 83
     u8 pad8[44 - 8];
     s32 m_UserBusy[PAK_USERS];
@@ -178,12 +158,7 @@ extern void PAKInterface_SetControlOwner(void *apUserList, s32 anUser, s32 anFla
 /* A list widget row: the widget's own 14 words, then the global player the row stands for. */
 typedef struct PAKListItem {
     s32 m_Widget[14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pPlayer;
-#else
-#line 155
-    PAKGlobalPlayer *m_pPlayer;
-#endif
+    void *m_pPlayer;
 #line 156
 } PAKListItem;
 /* The engine application record; only the bytes the pak screens read are named: the frontend mode and the language the text tables are indexed with. */
@@ -210,11 +185,7 @@ extern void PAKInterface_PrepareDataAfterLoad(s32 anUser);
 extern PAKListItem *PAKInterface_AddListItem(void *apList, u16 anStringId);
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../PORT/GUEST_CHECKS/INCLUDE_UI_TSMOS_SCREENS_PAKINTERFACESCREEN_H.H")
-#include "../../../PORT/GUEST_CHECKS/INCLUDE_UI_TSMOS_SCREENS_PAKINTERFACESCREEN_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_INTEGERSTATE2C_H
 #define COMMON_INTEGERSTATE2C_H
@@ -64,19 +64,9 @@ extern float g_aiAttackRangeEasyScale;
 struct CountedEffectActionState;
 struct CountedEffectActionState {
     char pad0[0x64];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr targetView;
-#else
-#line 65
-    char * targetView;
-#endif
+    void *targetView;
 #line 66
-#if __SIZEOF_POINTER__ > 4
-    char pad64[0x23C - 0x64 - sizeof(N64cGuestPtr)];
-#else
-#line 66
-    char pad64[0x23C - 0x64 - sizeof(char*)];
-#endif
+    char pad64[0x23C - 0x64 - sizeof(void *)];
 #line 67
     s32 effectCountShortfallFlag;
     char pad23C[0x240 - 0x23C - sizeof(s32)];
@@ -112,40 +102,20 @@ struct Shared_Node;
 struct Shared_Node {
     s32 nodeKey;
     char pad4[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 101
-    struct Shared_Node * next;
-#endif
+    void *next;
 #line 102
     char pad14[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr linkedActor;
-#else
-#line 103
-    void * linkedActor;
-#endif
+    void *linkedActor;
 #line 104
 };
 
 struct Shared_Arg0;
 struct Shared_Node;
 struct Shared_Arg0 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pointStorage;
-#else
-#line 109
-    s32 * pointStorage;
-#endif
+    void *pointStorage;
 #line 110
     char pad4[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr searchNodes;
-#else
-#line 111
-    struct Shared_Node * searchNodes;
-#endif
+    void *searchNodes;
 #line 112
 };
 
@@ -184,12 +154,7 @@ struct Shared_WeaponSlot {
     char pad0[0x8];
     char positionBytes;
     char pad9[0xF];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 149
-    struct ActorModelIndexView * model;
-#endif
+    void *model;
 #line 150
     char pad1C[0xC8];
     u16 objectId;
@@ -277,11 +242,7 @@ typedef struct AiConfig {
     s32 meterCooldownSpread; /* 0x30 */
     s32 meterThreshold; /* 0x34 */
 } AiConfig;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE2C_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_INTEGERSTATE2C_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

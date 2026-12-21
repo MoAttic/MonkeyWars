@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef FRONTEND_FRONTEND_DRAWMODELPREVIEW_H
 #define FRONTEND_FRONTEND_DRAWMODELPREVIEW_H
@@ -31,12 +31,7 @@ typedef struct ModelPreviewActor {
     char pad6[0x8 - 0x6];
     CVector3 position;
     s32 modelRecord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 32
     void *definition;
-#endif
 #line 33
     s32 velocityXBits;
     s32 velocityYBits;
@@ -123,11 +118,7 @@ typedef struct ModelPreview {
     s32 pitchDegrees;
 } ModelPreview;
 extern void *Preview_InitModelPreview(ModelPreview *, s32, s32, s32, s32, CVector3, CVector3, f32, s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_FRONTEND_DRAWMODELPREVIEW_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_FRONTEND_FRONTEND_DRAWMODELPREVIEW_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -77,25 +77,15 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
 }
 
 /* 80213ED4_7.CPP */
-#if __SIZEOF_POINTER__ > 4
 void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield) {
     u32 radiusBits;
     __builtin_memcpy(&radiusBits, &radius, sizeof(radiusBits));
-    (((struct DamagePacketWords *) ((s8 *) packet))->source) = GUEST_WORD(s32, damageSource);
+    (((struct DamagePacketWords *) ((s8 *) packet))->source) = damageSource;
     (((struct DamagePacketWords *) ((s8 *) packet))->damage) = damage;
     (((struct DamagePacketWords *) ((s8 *) packet))->radiusBits) = (s32)radiusBits;
     (((struct DamagePacketWords *) ((s8 *) packet))->damageFlags) = damageFlags;
-    (((struct DamagePacketWords *) ((s8 *) packet))->shield) = GUEST_WORD(s32, shield);
-}
-#else
-void Barrel_FillDamagePacket(void *packet, s32 damageSource, s32 damage, f32 radius, s32 damageFlags, s32 shield) {
-    (((struct DamagePacketWords *) ((s8 *) packet))->source) = damageSource;
-    (((struct DamagePacketWords *) ((s8 *) packet))->damage) = damage;
-    __builtin_memcpy(&((struct DamagePacketWords *)packet)->radiusBits, &radius, sizeof(radius));
-    (((struct DamagePacketWords *) ((s8 *) packet))->damageFlags) = damageFlags;
     (((struct DamagePacketWords *) ((s8 *) packet))->shield) = shield;
 }
-#endif
 
 /* 80213ED4_8.CPP */
 extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
@@ -103,12 +93,7 @@ extern void Actor_ApplySupportingPlatformMotion(SourceBarrelUpdateActorControlle
 extern void Actor_UpdateActorStateAnimation(SourceBarrelUpdateActorController *, DestBarrelUpdateActorController *);
 
 void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBarrelUpdateActorController *dst) {
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET_WORD(dst->aux)!= 0) && (GUEST_GET(dst->aux, CompactOptionsPageView *)->flagWord == -1)) {
-#else
-#line 92
-    if ((dst->aux != 0) && (dst->aux->flagWord == -1)) {
-#endif
+    if ((((uintptr_t)(dst->aux))!= 0) && (((CompactOptionsPageView *)(dst->aux))->flagWord == -1)) {
 #line 93
         Barrel_StopActorLoopingSound(src, dst);
     }
@@ -117,19 +102,9 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
         g_frameElapsedTime = 0.0f;
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if ((src->active != 0) && (GUEST_GET_WORD(src->kind)!= 0)) {
-#else
-#line 100
-    if ((src->active != 0) && (src->kind != 0)) {
-#endif
+    if ((src->active != 0) && (((uintptr_t)(src->kind))!= 0)) {
 #line 101
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(src->kind, s32 *) == 2) {
-#else
-#line 101
-        if (*src->kind == 2) {
-#endif
+        if (*((s32 *)(src->kind)) == 2) {
 #line 102
             dst->old_position = src->position;
             dst->height = src->height;
@@ -139,28 +114,13 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
         if (src->flags & 0x10000) {
             Actor_ApplySupportingPlatformMotion(src, dst);
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(dst->callback)!= 0) {
-#else
-#line 110
-        if (dst->callback != 0) {
-#endif
+        if (((uintptr_t)(dst->callback))!= 0) {
 #line 111
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET_CB(dst->callback, void (*)(SourceBarrelUpdateActorController *, struct DestBarrelUpdateActorController *))(src, dst);
-#else
-#line 111
-            dst->callback(src, dst);
-#endif
+            ((void (*)(SourceBarrelUpdateActorController *, struct DestBarrelUpdateActorController *))(dst->callback))(src, dst);
 #line 112
         }
         Actor_UpdateActorStateAnimation(src, dst);
-#if __SIZEOF_POINTER__ > 4
-        if (*GUEST_GET(src->kind, s32 *) != 2) {
-#else
-#line 114
-        if (*src->kind != 2) {
-#endif
+        if (*((s32 *)(src->kind)) != 2) {
 #line 115
             dst->old_position = src->position;
             dst->height = src->height;
@@ -170,14 +130,14 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
 
 /* 80213ED4_9.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, CAIMovementInfo *result) {
     Graphu64_SubtractVectors(&result->first, &player->pos,
                   &motionState->position);
     result->first_normalized = result->first;
     Graphu64_NormalizeVec3(&result->first_normalized.x);
-    result->first_length = Gu_Sqrtf(
+    result->first_length = R_Sqrtf(
         result->first.x * result->first.x +
         result->first.y * result->first.y +
         result->first.z * result->first.z);
@@ -186,7 +146,7 @@ void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, C
     result->flat.z = result->first.z;
     result->flat_normalized = result->flat;
     Graphu64_NormalizeVec3(&result->flat_normalized.x);
-    result->flat_length = Gu_Sqrtf(
+    result->flat_length = R_Sqrtf(
         result->flat.x * result->flat.x +
         result->flat.y * result->flat.y +
         result->flat.z * result->flat.z);

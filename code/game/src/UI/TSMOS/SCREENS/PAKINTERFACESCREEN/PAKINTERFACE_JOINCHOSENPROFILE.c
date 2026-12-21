@@ -20,7 +20,7 @@ extern unsigned char g_localPlayerProfiles[];
 extern void PAKInterface_RelabelSlotRows(s32);
 
 s32 PAKInterface_JoinChosenProfile(s32 player) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     struct PakProfilePanelState *panel = &menu->players[player];
     const s32 chosen = panel->chosen;
     struct RecordPAKInterfaceReassignLocalProfiles *record;

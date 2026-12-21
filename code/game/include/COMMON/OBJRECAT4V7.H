@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJRECAT4V7_H
 #define COMMON_OBJRECAT4V7_H
@@ -85,19 +85,9 @@ struct MaterialTreeNode;
 struct MaterialTreeNode {
     u32 key;
     char pad4[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 87
-    struct MaterialTreeNode *left;
-#endif
+    void *left;
 #line 88
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 88
-    struct MaterialTreeNode *right;
-#endif
+    void *right;
 #line 89
 };
 
@@ -183,11 +173,7 @@ typedef struct ResourceSectionReference {
     s32 prefix[2];
     s32 resource;
 } ResourceSectionReference;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT4V7_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT4V7_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

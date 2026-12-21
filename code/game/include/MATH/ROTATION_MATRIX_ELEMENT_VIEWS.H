@@ -32,11 +32,7 @@ struct RotationMatrixElementsView {
     f32 f24;
     f32 f28;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MATH_ROTATION_MATRIX_ELEMENT_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MATH_ROTATION_MATRIX_ELEMENT_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

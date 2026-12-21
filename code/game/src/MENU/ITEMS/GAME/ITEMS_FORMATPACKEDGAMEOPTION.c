@@ -43,35 +43,15 @@ s32 Items_FormatPackedGameOption(LayeredText *field) {
     s32 value = g_gameSettings.packedOptions >> 4;
 
     if (value == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_packedGameOptionZeroText);
-#else
-#line 46
-        field->text = g_packedGameOptionZeroText;
-#endif
+        ((field->text) = (g_packedGameOptionZeroText));
 #line 47
     } else if (value == 16) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_packedGameOptionSixteenText);
-#else
-#line 48
-        field->text = g_packedGameOptionSixteenText;
-#endif
+        ((field->text) = (g_packedGameOptionSixteenText));
 #line 49
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, (u8 **)&g_packedGameOptionValueText);
-#else
-#line 50
-        field->text = (u8 **)&g_packedGameOptionValueText;
-#endif
+        ((field->text) = ((u8 **)&g_packedGameOptionValueText));
 #line 51
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*(N64cGuestPtr *)&g_packedGameOptionValueText, char *);
-#else
-#line 51
-        text = (char *)*(u8 **)&g_packedGameOptionValueText;
-#endif
+        text = ((char *)(*(void **)&g_packedGameOptionValueText));
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 2), g_fmtDec2Pad, value);
     }
     return 0;

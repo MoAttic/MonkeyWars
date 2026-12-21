@@ -24,11 +24,7 @@ typedef struct EffectDefinitionBounds {
 
 extern ActorDefinitionHeader g_defaultEffectDefinition;
 extern EffectDefinitionBounds g_boundedEffectDefinition;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTOR_DEFINITION_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTOR_DEFINITION_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

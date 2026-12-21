@@ -1,3 +1,4 @@
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -74,7 +75,10 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
    scheduling g_ctfMode = 3 otherwise) or moves to state 2, and ends the round through Playerai_EndRound
    when Player_CheckTeamPointWin_PlayerUpdatefragtagselection reports it over. */
 
-extern u8 g_gameControllerMode; /* MIXED Player_UpdateFragTagSelection */
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
+ /* MIXED Player_UpdateFragTagSelection */
 extern u8 g_playerHudSpriteMode; /* MIXED Player_UpdateFragTagSelection */
 
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
@@ -260,20 +264,10 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         player = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (player != 0) {
-#if __SIZEOF_POINTER__ > 4
-                            playerProfile = GUEST_GET(player->profile, FragTagCandidateProfileView *);
-#else
-#line 211
-                            playerProfile = player->profile;
-#endif
+                            playerProfile = ((FragTagCandidateProfileView *)(player->profile));
 #line 212
                             if (playerProfile->assigned == 0) {
-#if __SIZEOF_POINTER__ > 4
-                                allPlayersView = GUEST_GET(player->view, PlayerCameraTargetView *);
-#else
-#line 213
-                                allPlayersView = player->view;
-#endif
+                                allPlayersView = ((PlayerCameraTargetView *)(player->view));
 #line 214
                                 if ((allPlayersView != 0) && (allPlayersView->disabled == 0)) {
                                     allPlayersViewWidth = allPlayersView->viewportWidth;
@@ -284,33 +278,17 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     allPlayersScaleY = allPlayersViewHeight / (f32) g_hudReferenceViewportHeight;
                                     FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewportX + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewportY + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
                                 }
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(player->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1;
-#else
-#line 224
-                                player->profile->fragTagEnabled = 1;
-#endif
+                                ((struct FragTagActiveProfileView *)(player->profile))->fragTagEnabled = 1;
 #line 225
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-#if __SIZEOF_POINTER__ > 4
-                                    SoundElement_PlaySoundAtPosition(6305, player->position, GUEST_WORD(s32, &player->position), -1);
+                                    SoundElement_PlaySoundAtPosition(6305, player->position, ((&player->position)), -1);
                                     break;
                                 case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, player->position, GUEST_WORD(s32, &player->position), -1);
+                                    SoundElement_PlaySoundAtPosition(6505, player->position, ((&player->position)), -1);
                                     break;
                                 case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, player->position, GUEST_WORD(s32, &player->position), -1);
-#else
-#line 227
-                                    SoundElement_PlaySoundAtPosition(6305, player->position, (s32)&player->position, -1);
-                                    break;
-                                case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, player->position, (s32)&player->position, -1);
-                                    break;
-                                case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, player->position, (s32)&player->position, -1);
-#endif
+                                    SoundElement_PlaySoundAtPosition(6405, player->position, ((&player->position)), -1);
 #line 234
                                     break;
                                 }
@@ -332,21 +310,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (initialCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-#if __SIZEOF_POINTER__ > 4
-                                        restoredHealth = GUEST_GET(player->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 254
-                                        restoredHealth = player->model->modelId << 8;
-#endif
+                                        restoredHealth = ((struct FragTagActorModelView *)(player->model))->modelId << 8;
 #line 255
                                     }
                                 } else {
-#if __SIZEOF_POINTER__ > 4
-                                    restoredHealth = GUEST_GET(player->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 257
-                                    restoredHealth = player->model->modelId << 8;
-#endif
+                                    restoredHealth = ((struct FragTagActorModelView *)(player->model))->modelId << 8;
 #line 258
                                 }
                                 if ((g_gameControllerMode == 1) && (player->computerControlled == 0)) {
@@ -372,12 +340,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 case3_entry->m_FragTagFlipTimer = 0;
                 rotatingPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case3_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-#if __SIZEOF_POINTER__ > 4
-                rotatingView = GUEST_GET(rotatingPlayer->view, FragTagCameraView *);
-#else
-#line 282
-                rotatingView = rotatingPlayer->view;
-#endif
+                rotatingView = ((FragTagCameraView *)(rotatingPlayer->view));
 #line 283
                 if ((rotatingView != 0) && (rotatingView->disabled == 0)) {
                     rotatingViewWidth = rotatingView->viewportWidth;
@@ -393,33 +356,17 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextRotatingPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(rotatingPlayer->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1U;
-#else
-#line 298
-                    rotatingPlayer->profile->fragTagEnabled = 1U;
-#endif
+                    ((struct FragTagActiveProfileView *)(rotatingPlayer->profile))->fragTagEnabled = 1U;
 #line 299
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-#if __SIZEOF_POINTER__ > 4
-                        SoundElement_PlaySoundAtPosition(6305, rotatingPlayer->position, GUEST_WORD(s32, &rotatingPlayer->position), -1);
+                        SoundElement_PlaySoundAtPosition(6305, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
                         break;
                     case 1:
-                        SoundElement_PlaySoundAtPosition(6505, rotatingPlayer->position, GUEST_WORD(s32, &rotatingPlayer->position), -1);
+                        SoundElement_PlaySoundAtPosition(6505, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
                         break;
                     case 2:
-                        SoundElement_PlaySoundAtPosition(6405, rotatingPlayer->position, GUEST_WORD(s32, &rotatingPlayer->position), -1);
-#else
-#line 301
-                        SoundElement_PlaySoundAtPosition(6305, rotatingPlayer->position, (s32)&rotatingPlayer->position, -1);
-                        break;
-                    case 1:
-                        SoundElement_PlaySoundAtPosition(6505, rotatingPlayer->position, (s32)&rotatingPlayer->position, -1);
-                        break;
-                    case 2:
-                        SoundElement_PlaySoundAtPosition(6405, rotatingPlayer->position, (s32)&rotatingPlayer->position, -1);
-#endif
+                        SoundElement_PlaySoundAtPosition(6405, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
 #line 308
                         break;
                     }
@@ -431,12 +378,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-#if __SIZEOF_POINTER__ > 4
-                    rotatingPlayerProfile = GUEST_GET(rotatingPlayer->profile, FragTagSelectedTeamProfileView *);
-#else
-#line 318
-                    rotatingPlayerProfile = rotatingPlayer->profile;
-#endif
+                    rotatingPlayerProfile = ((FragTagSelectedTeamProfileView *)(rotatingPlayer->profile));
 #line 319
                     case3_loop = &g_gameSettings.counters;
                     do {
@@ -455,21 +397,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-#if __SIZEOF_POINTER__ > 4
-                                        restoredHealth = GUEST_GET(rotatingPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 336
-                                        restoredHealth = rotatingPlayer->model->modelId << 8;
-#endif
+                                        restoredHealth = ((struct FragTagActorModelView *)(rotatingPlayer->model))->modelId << 8;
 #line 337
                                     }
                             } else {
-#if __SIZEOF_POINTER__ > 4
-                                restoredHealth = GUEST_GET(rotatingPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 339
-                                restoredHealth = rotatingPlayer->model->modelId << 8;
-#endif
+                                restoredHealth = ((struct FragTagActorModelView *)(rotatingPlayer->model))->modelId << 8;
 #line 340
                             }
                             ruleOrRandomValue = g_gameControllerMode;
@@ -494,12 +426,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 case4_entry->m_FragTagFlipTimer = 0;
                 chosenPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case4_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-#if __SIZEOF_POINTER__ > 4
-                chosenView = GUEST_GET(chosenPlayer->view, FragTagCameraView *);
-#else
-#line 363
-                chosenView = chosenPlayer->view;
-#endif
+                chosenView = ((FragTagCameraView *)(chosenPlayer->view));
 #line 364
                 if ((chosenView != 0) && (chosenView->disabled == 0)) {
                     chosenViewWidth = chosenView->viewportWidth;
@@ -515,33 +442,17 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextChosenPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(chosenPlayer->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1U;
-#else
-#line 379
-                    chosenPlayer->profile->fragTagEnabled = 1U;
-#endif
+                    ((struct FragTagActiveProfileView *)(chosenPlayer->profile))->fragTagEnabled = 1U;
 #line 380
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-#if __SIZEOF_POINTER__ > 4
-                        SoundElement_PlaySoundAtPosition(6305, chosenPlayer->position, GUEST_WORD(s32, &chosenPlayer->position), -1);
+                        SoundElement_PlaySoundAtPosition(6305, chosenPlayer->position, ((&chosenPlayer->position)), -1);
                         break;
                     case 1:
-                        SoundElement_PlaySoundAtPosition(6505, chosenPlayer->position, GUEST_WORD(s32, &chosenPlayer->position), -1);
+                        SoundElement_PlaySoundAtPosition(6505, chosenPlayer->position, ((&chosenPlayer->position)), -1);
                         break;
                     case 2:
-                        SoundElement_PlaySoundAtPosition(6405, chosenPlayer->position, GUEST_WORD(s32, &chosenPlayer->position), -1);
-#else
-#line 382
-                        SoundElement_PlaySoundAtPosition(6305, chosenPlayer->position, (s32)&chosenPlayer->position, -1);
-                        break;
-                    case 1:
-                        SoundElement_PlaySoundAtPosition(6505, chosenPlayer->position, (s32)&chosenPlayer->position, -1);
-                        break;
-                    case 2:
-                        SoundElement_PlaySoundAtPosition(6405, chosenPlayer->position, (s32)&chosenPlayer->position, -1);
-#endif
+                        SoundElement_PlaySoundAtPosition(6405, chosenPlayer->position, ((&chosenPlayer->position)), -1);
 #line 389
                         break;
                     }
@@ -553,12 +464,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-#if __SIZEOF_POINTER__ > 4
-                    chosenPlayerProfile = GUEST_GET(chosenPlayer->profile, FragTagSelectedTeamProfileView *);
-#else
-#line 399
-                    chosenPlayerProfile = chosenPlayer->profile;
-#endif
+                    chosenPlayerProfile = ((FragTagSelectedTeamProfileView *)(chosenPlayer->profile));
 #line 400
                     case4_loop = &g_gameSettings.counters;
                     do {
@@ -577,21 +483,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-#if __SIZEOF_POINTER__ > 4
-                                        restoredHealth = GUEST_GET(chosenPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 417
-                                        restoredHealth = chosenPlayer->model->modelId << 8;
-#endif
+                                        restoredHealth = ((struct FragTagActorModelView *)(chosenPlayer->model))->modelId << 8;
 #line 418
                                     }
                             } else {
-#if __SIZEOF_POINTER__ > 4
-                                restoredHealth = GUEST_GET(chosenPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 420
-                                restoredHealth = chosenPlayer->model->modelId << 8;
-#endif
+                                restoredHealth = ((struct FragTagActorModelView *)(chosenPlayer->model))->modelId << 8;
 #line 421
                             }
                             ruleOrRandomValue = g_gameControllerMode;
@@ -621,20 +517,10 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         flippedPlayer = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (flippedPlayer != 0) {
-#if __SIZEOF_POINTER__ > 4
-                            priorFlipProfile = GUEST_GET(flippedPlayer->profile, FragTagPreviousProfileView *);
-#else
-#line 449
-                            priorFlipProfile = flippedPlayer->profile;
-#endif
+                            priorFlipProfile = ((FragTagPreviousProfileView *)(flippedPlayer->profile));
 #line 450
                             if (priorFlipProfile->fragTagEnabled == 0) {
-#if __SIZEOF_POINTER__ > 4
-                                flippedView = GUEST_GET(flippedPlayer->view, FragTagCameraView *);
-#else
-#line 451
-                                flippedView = flippedPlayer->view;
-#endif
+                                flippedView = ((FragTagCameraView *)(flippedPlayer->view));
 #line 452
                                 if ((flippedView != 0) && (flippedView->disabled == 0)) {
                                     flippedViewWidth = flippedView->viewportWidth;
@@ -645,33 +531,17 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     flippedScaleY = flippedViewHeight / (f32) g_hudReferenceViewportHeight;
                                     FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewportX + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewportY + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
                                 }
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(flippedPlayer->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1U;
-#else
-#line 462
-                                flippedPlayer->profile->fragTagEnabled = 1U;
-#endif
+                                ((struct FragTagActiveProfileView *)(flippedPlayer->profile))->fragTagEnabled = 1U;
 #line 463
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-#if __SIZEOF_POINTER__ > 4
-                                    SoundElement_PlaySoundAtPosition(6305, flippedPlayer->position, GUEST_WORD(s32, &flippedPlayer->position), -1);
+                                    SoundElement_PlaySoundAtPosition(6305, flippedPlayer->position, ((&flippedPlayer->position)), -1);
                                     break;
                                 case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, flippedPlayer->position, GUEST_WORD(s32, &flippedPlayer->position), -1);
+                                    SoundElement_PlaySoundAtPosition(6505, flippedPlayer->position, ((&flippedPlayer->position)), -1);
                                     break;
                                 case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, flippedPlayer->position, GUEST_WORD(s32, &flippedPlayer->position), -1);
-#else
-#line 465
-                                    SoundElement_PlaySoundAtPosition(6305, flippedPlayer->position, (s32)&flippedPlayer->position, -1);
-                                    break;
-                                case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, flippedPlayer->position, (s32)&flippedPlayer->position, -1);
-                                    break;
-                                case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, flippedPlayer->position, (s32)&flippedPlayer->position, -1);
-#endif
+                                    SoundElement_PlaySoundAtPosition(6405, flippedPlayer->position, ((&flippedPlayer->position)), -1);
 #line 472
                                     break;
                                 }
@@ -682,21 +552,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 Playerai_InitializePlayerHealth(flippedPlayer);
                             } else {
                                 priorFlipProfile->assigned = 0;
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_GET(flippedPlayer->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 0U;
-#else
-#line 481
-                                flippedPlayer->profile->fragTagEnabled = 0U;
-#endif
+                                ((struct FragTagActiveProfileView *)(flippedPlayer->profile))->fragTagEnabled = 0U;
 #line 482
                                 Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->spawnPoint, 0, 1);
                             }
-#if __SIZEOF_POINTER__ > 4
-                            flippedProfile = GUEST_GET(flippedPlayer->profile, FragTagSelectedTeamProfileView *);
-#else
-#line 484
-                            flippedProfile = flippedPlayer->profile;
-#endif
+                            flippedProfile = ((FragTagSelectedTeamProfileView *)(flippedPlayer->profile));
 #line 485
                             if (flippedProfile->fragTagEnabled != 0) {
                                 case6_active_rules = &g_gameSettings.counters;
@@ -714,21 +574,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (flippedCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-#if __SIZEOF_POINTER__ > 4
-                                        restoredHealth = GUEST_GET(flippedPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 501
-                                        restoredHealth = flippedPlayer->model->modelId << 8;
-#endif
+                                        restoredHealth = ((struct FragTagActorModelView *)(flippedPlayer->model))->modelId << 8;
 #line 502
                                     }
                                 } else {
-#if __SIZEOF_POINTER__ > 4
-                                    restoredHealth = GUEST_GET(flippedPlayer->model, struct FragTagActorModelView *)->modelId << 8;
-#else
-#line 504
-                                    restoredHealth = flippedPlayer->model->modelId << 8;
-#endif
+                                    restoredHealth = ((struct FragTagActorModelView *)(flippedPlayer->model))->modelId << 8;
 #line 505
                                 }
                                 if ((g_gameControllerMode == 1) && (flippedPlayer->computerControlled == 0)) {
@@ -759,19 +609,9 @@ static inline void Weapons_CountRelease(s16 *counter) {
 static inline s32 Weapons_CountPlayersIn(Round *round) {
     ActorNode *node;
     s32 count = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(round->players, ActorNode *); node != 0; node = GUEST_GET(node->next, ActorNode *)) {
-#else
-#line 534
-    for (node = round->players; node != 0; node = node->next) {
-#endif
+    for (node = ((ActorNode *)(round->players)); node != 0; node = ((ActorNode *)(node->next))) {
 #line 535
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(node->scores, struct SubActor *)->waitState == 0) {
-#else
-#line 535
-        if (node->scores->waitState == 0) {
-#endif
+        if (((struct SubActor *)(node->scores))->waitState == 0) {
 #line 536
             count += 1;
         }
@@ -780,19 +620,9 @@ static inline s32 Weapons_CountPlayersIn(Round *round) {
 }
 static inline ActorNode *Weapons_FindWaitingPlayer(Round *round) {
     ActorNode *node;
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(round->players, ActorNode *); node != 0; node = GUEST_GET(node->next, ActorNode *)) {
-#else
-#line 543
-    for (node = round->players; node != 0; node = node->next) {
-#endif
+    for (node = ((ActorNode *)(round->players)); node != 0; node = ((ActorNode *)(node->next))) {
 #line 544
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(node->scores, struct SubActor *)->waitingRequest == 1) || (GUEST_GET(node->scores, struct SubActor *)->waitState == 1)) {
-#else
-#line 544
-        if ((node->scores->waitingRequest == 1) || (node->scores->waitState == 1)) {
-#endif
+        if ((((struct SubActor *)(node->scores))->waitingRequest == 1) || (((struct SubActor *)(node->scores))->waitState == 1)) {
 #line 545
             break;
         }
@@ -818,12 +648,7 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 if (count > 0) {
                     node = Weapons_FindWaitingPlayer(round);
                     if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(node->scores, struct SubActor *)->waitState = 0;
-#else
-#line 569
-                        node->scores->waitState = 0;
-#endif
+                        ((struct SubActor *)(node->scores))->waitState = 0;
 #line 570
                         g_gameSettings.counters.m_CTFMode = 3;
                     }
@@ -835,19 +660,9 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 state->m_CTFMode = 2;
                 node = Weapons_FindWaitingPlayer(round);
                 if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(node->scores, struct SubActor *)->waitState = 0;
-#else
-#line 580
-                    node->scores->waitState = 0;
-#endif
+                    ((struct SubActor *)(node->scores))->waitState = 0;
 #line 581
-#if __SIZEOF_POINTER__ > 4
-                    Weapons_CountRelease(&GUEST_GET(node->scores, struct SubActor *)->score);
-#else
-#line 581
-                    Weapons_CountRelease(&node->scores->score);
-#endif
+                    Weapons_CountRelease(&((struct SubActor *)(node->scores))->score);
 #line 582
                     g_ctfWaitingPlayerFlag = 0;
                 }
@@ -917,19 +732,9 @@ s32 Player_CheckScoreLimit(Round *round) {
             }
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        for (player = GUEST_GET(round->players, ActorNode *); player != 0; player = GUEST_GET(player->next, ActorNode *)) {
-#else
-#line 653
-        for (player = round->players; player != 0; player = player->next) {
-#endif
+        for (player = ((ActorNode *)(round->players)); player != 0; player = ((ActorNode *)(player->next))) {
 #line 654
-#if __SIZEOF_POINTER__ > 4
-            if (gameStatus()->mode <= GUEST_GET(player->scores, struct SubActor *)->score) {
-#else
-#line 654
-            if (gameStatus()->mode <= player->scores->score) {
-#endif
+            if (gameStatus()->mode <= ((struct SubActor *)(player->scores))->score) {
 #line 655
                 mode = currentGame()->controllerMode;
                 if (mode != 0) {
@@ -978,24 +783,14 @@ static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) 
     player = 0;
     count = 0;
     if (index < 8U) {
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(world->players, SharedPlayer *);
-#else
-#line 702
-        player = world->players;
-#endif
+        player = ((SharedPlayer *)(world->players));
 #line 703
         if (player != 0) {
             do {
                 if (count == (s32) index) {
                     return player;
                 }
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(player->views16E0.view16E0_2.next, SharedPlayer *);
-#else
-#line 708
-                player = player->views16E0.view16E0_2.next;
-#endif
+                player = ((SharedPlayer *)(((Shared_ActorView *)player)->next));
 #line 709
                 count += 1;
             } while (player != 0);
@@ -1045,31 +840,16 @@ s32 Player_CheckTotalScoreWin(Root *root) {
     GameRules *initial=g_gameSession.match.rules; GameRules *state;
  FragTagPlayerListNode *node; int i,sum,skip; unsigned char *settings;
  if(initial->totalScoreTarget==0) return 0;
-#if __SIZEOF_POINTER__ > 4
- node=GUEST_GET(root->players, FragTagPlayerListNode *); state=initial;
-#else
-#line 754
- node=root->players; state=initial;
-#endif
+ node=((FragTagPlayerListNode *)(root->players)); state=initial;
 #line 755
  if(node) { settings=(unsigned char *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); }
-#if __SIZEOF_POINTER__ > 4
- for(;node;node=GUEST_GET(node->next, FragTagPlayerListNode *)) {
-#else
-#line 756
- for(;node;node=node->next) {
-#endif
+ for(;node;node=((FragTagPlayerListNode *)(node->next))) {
 #line 757
   skip=Player_GetPlayerIndex(root,node);
   sum=0;
   for(i=0;i<8;i++) {
    if(i!=skip) {
-#if __SIZEOF_POINTER__ > 4
-    sum+=GUEST_GET(node->scores, struct Scores *)->score[i];
-#else
-#line 761
-    sum+=node->scores->score[i];
-#endif
+    sum+=((struct Scores *)(node->scores))->score[i];
 #line 762
     if(sum>=state->totalScoreTarget) {
      { unsigned char trialKind=settings[13]; if(trialKind) {
@@ -1172,23 +952,13 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
             special = 0;
             for (i = 0; i < 8; i++) {
                 player = player_at(world, i);
-#if __SIZEOF_POINTER__ > 4
-                if (player != 0 && GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->display != 0) {
-#else
-#line 856
-                if (player != 0 && player->views5D8.view5D8_1.record->display != 0) {
-#endif
+                if (player != 0 && ((struct Record *)(player->views5D8.view5D8_1.record))->display != 0) {
 #line 857
                     active++;
                     if (player->views5E4.view5E4_3.alive == 0) {
                         out++;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(player->views5D8.view5D8_1.record, struct Record *)->characterId == 14) {
-#else
-#line 861
-                    if (player->views5D8.view5D8_1.record->characterId == 14) {
-#endif
+                    if (((struct Record *)(player->views5D8.view5D8_1.record))->characterId == 14) {
 #line 862
                         special = 1;
                     }
@@ -1216,42 +986,22 @@ void Playerai_StopInactivePlayerSounds(char *game) {
     if (g_gameplayRoundState == 11 || g_gameplayRoundState == 8) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(((GamePlayerListView *)(game))->players, char *);
-#else
-#line 888
-    actor = ((GamePlayerListView *)(game))->players;
-#endif
+    actor = ((CPlayerPool *)game)->m_ActiveList.head;
 #line 889
     while (actor != 0) {
         if (Cinema_IsSequenceInWindow() != 0 || ((ObjRecV5 *)(actor))->voiceActive == 0) {
             void *work;
 
             work = SoundVoicePool_GetGlobalState();
-#if __SIZEOF_POINTER__ > 4
-            SoundVoicePool_StopNode(work, GUEST_GET(((ObjRecV5 *)(actor))->firstResourceHandle.v0, void *));
-#else
-#line 894
-            SoundVoicePool_StopNode(work, ((ObjRecV5 *)(actor))->firstResourceHandle.v0);
-#endif
+            SoundVoicePool_StopNode(work, ((void *)(((ObjRecV5 *)(actor))->firstResourceHandle.v0)));
 #line 895
             ((ObjRecV5 *)(actor))->firstResourceHandle.v1 = 0;
             work = SoundVoicePool_GetGlobalState();
-#if __SIZEOF_POINTER__ > 4
-            SoundVoicePool_StopNode(work, GUEST_GET(((ObjRecV5 *)(actor))->secondResourceHandle.v0, void *));
-#else
-#line 897
-            SoundVoicePool_StopNode(work, ((ObjRecV5 *)(actor))->secondResourceHandle.v0);
-#endif
+            SoundVoicePool_StopNode(work, ((void *)(((ObjRecV5 *)(actor))->secondResourceHandle.v0)));
 #line 898
             ((ObjRecV5 *)(actor))->secondResourceHandle.v1 = 0;
         } else if (g_frontendScreenStatus.status[7] == 0) {
-#if __SIZEOF_POINTER__ > 4
-            void *owner = GUEST_GET(((ObjRecV5 *)(actor))->view, void *);
-#else
-#line 900
-            void *owner = ((ObjRecV5 *)(actor))->view;
-#endif
+            void *owner = ((void *)(((ObjRecV5 *)(actor))->view));
 #line 901
             s32 blocked;
 
@@ -1288,12 +1038,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
                 ((ObjRecV6 *)(actor))->savedFlags &= ~0x200;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(((ObjRecV5 *)(actor))->next, char *);
-#else
-#line 936
-        actor = ((ObjRecV5 *)(actor))->next;
-#endif
+        actor = ((char *)(((ObjRecV5 *)(actor))->next));
 #line 937
     }
 }
@@ -1301,23 +1046,13 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 void Playerai_UpdateViewModelBounds(void *game, void *view) {
     void *node;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((WorldPlayerHeadView *)(game))->players, void *);
-#else
-#line 943
-    node = ((WorldPlayerHeadView *)(game))->players;
-#endif
+    node = ((void *)(((WorldPlayerHeadView *)(game))->players));
 #line 944
     if (node != 0) {
         do {
             void *owner;
 
-#if __SIZEOF_POINTER__ > 4
-            owner = GUEST_GET(((FragTagLinkedActorView *)(node))->owner, void *);
-#else
-#line 948
-            owner = ((FragTagLinkedActorView *)(node))->owner;
-#endif
+            owner = ((void *)(((FragTagLinkedActorView *)(node))->owner));
 #line 949
             if (owner != 0) {
                 if (owner == view) {
@@ -1337,26 +1072,11 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                 void *linked;
                                 void *linkedOwner;
 
-#if __SIZEOF_POINTER__ > 4
-                                linked = GUEST_GET(((CachedPlayerModelView *)(actor))->player, void *);
-#else
-#line 967
-                                linked = ((CachedPlayerModelView *)(actor))->player;
-#endif
+                                linked = ((void *)(((CachedPlayerModelView *)(actor))->player));
 #line 968
-#if __SIZEOF_POINTER__ > 4
-                                Gobjinst_UpdateModelBounds(actor, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
-#else
-#line 968
-                                Gobjinst_UpdateModelBounds(actor, (s32)GetPackSection(*(void **)resource, 0));
-#endif
+                                Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
 #line 969
-#if __SIZEOF_POINTER__ > 4
-                                linkedOwner = GUEST_GET(((LinkedActorOwnerView *)(linked))->owner, void *);
-#else
-#line 969
-                                linkedOwner = ((LinkedActorOwnerView *)(linked))->owner;
-#endif
+                                linkedOwner = ((void *)(((LinkedActorOwnerView *)(linked))->owner));
 #line 970
                                 if (linkedOwner != 0) {
                                     CVector3 delta;
@@ -1364,22 +1084,12 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                     delta.x = ((ViewPositionXView *)(linkedOwner))->positionX -
                                               ((CachedPlayerModelView *)(actor))->positionX;
                                     delta.y = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-                                    delta.z = (GUEST_GET((((LinkedActorOwnerView *)(linked))->owner), ViewPositionZView *))->positionZ -
-#else
-#line 976
-                                    delta.z = ((ViewPositionZView *)(((LinkedActorOwnerView *)(linked))->owner))->positionZ -
-#endif
+                                    delta.z = (((ViewPositionZView *)((((LinkedActorOwnerView *)(linked))->owner))))->positionZ -
 #line 977
                                               ((CachedPlayerModelView *)(actor))->positionZ;
                                     GameObject_DrawBlobShadow(actor, &delta, 1);
                                 }
-#if __SIZEOF_POINTER__ > 4
                                 Cache_UnlockResource(0, resource);
-#else
-#line 980
-                                Cache_UnlockResource(0, GUEST_PTR(resource, void *));
-#endif
 #line 981
                             }
                         }
@@ -1397,25 +1107,14 @@ generic:
                             ((FragTagLinkedActorView *)(node))->resourceFlags,
                             4, 0, 0, g_playerModelResourceTag, 1);
                         if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-                            Gobjinst_UpdateModelBounds(node, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
+                            Gobjinst_UpdateModelBounds(node, GetPackSection(((void *)(*(void **)resource)), 0));
                             Cache_UnlockResource(0, resource);
-#else
-#line 997
-                            Gobjinst_UpdateModelBounds(node, (s32)GetPackSection(*(void **)resource, 0));
-                            Cache_UnlockResource(0, GUEST_PTR(resource, void *));
-#endif
 #line 999
                         }
                     }
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(((FragTagLinkedActorView *)(node))->next, void *);
-#else
-#line 1003
-            node = ((FragTagLinkedActorView *)(node))->next;
-#endif
+            node = ((void *)(((FragTagLinkedActorView *)(node))->next));
 #line 1004
         } while (node != 0);
     }
@@ -1431,21 +1130,11 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
     match = g_gameSession.match.rules;
     team = -1;
     if (match->teams != 0 || match->teamRule != 0) {
-#if __SIZEOF_POINTER__ > 4
-        team = (GUEST_GET(((struct PlayerSettingsOwnerView *) Gsky_FindScreenMessage(view))->settings, struct Record *))->team;
-#else
-#line 1018
-        team = ((struct Record *) ((struct PlayerSettingsOwnerView *) Gsky_FindScreenMessage(view))->settings)->team;
-#endif
+        team = (((struct Record *)(((struct PlayerSettingsOwnerView *) Gsky_FindScreenMessage(view))->settings)))->team;
 #line 1019
     }
     Geometry_BeginModelBatch();
-#if __SIZEOF_POINTER__ > 4
-    for (player = GUEST_GET(game->players, char *); player != 0; player = GUEST_GET(((FragTagPlayerListView *)(player))->nextPlayer, char *)) {
-#else
-#line 1021
-    for (player = game->players; player != 0; player = ((FragTagPlayerListView *)(player))->nextPlayer) {
-#endif
+    for (player = ((char *)(game->players)); player != 0; player = ((char *)(((FragTagPlayerListView *)(player))->nextPlayer))) {
 #line 1022
         zoomed = 0;
         if (((FragTagPlayerListView *)(player))->zoomLevel > 0.0f) {
@@ -1461,16 +1150,11 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
                 Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((Shared_ActorView *)player)->transform1600, &g_defaultParticleLighting, 0, -1);
             }
         }
-        if (((FragTagPlayerListView *)(player))->weaponHandle != 0 && ((FragTagPlayerListView *)(player))->alternateFireState != 0 && ((FragTagPlayerListView *)(player))->weaponHandle == GUEST_WORD(unsigned int, view)) {
+        if (((FragTagPlayerListView *)(player))->weaponHandle != 0 && ((FragTagPlayerListView *)(player))->alternateFireState != 0 && ((FragTagPlayerListView *)(player))->weaponHandle == ((unsigned int)(view))) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->views1C.view2E8_27.weapon, (char *)&((SharedPlayer *)player)->views1C.view458_29.ammo);
         }
         if ((g_gameSession.match.rules->teams != 0 || g_gameSession.match.rules->teamRule != 0)
-#if __SIZEOF_POINTER__ > 4
-            && (GUEST_GET(((FragTagPlayerListView *) player)->profile, struct Record *))->team == team && Gsky_FindScreenMessage(view) != player) {
-#else
-#line 1040
-            && ((struct Record *) ((FragTagPlayerListView *) player)->profile)->team == team && Gsky_FindScreenMessage(view) != player) {
-#endif
+            && (((struct Record *)(((FragTagPlayerListView *) player)->profile)))->team == team && Gsky_FindScreenMessage(view) != player) {
 #line 1041
             Playerai_DrawAimMarker(player);
         }
@@ -1589,12 +1273,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
     CVector3 delta, direction;
     f32 distance, force, dot;
     f32 one, zero;
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(list->head, ForcePlayer *);
-#else
-#line 1159
-    player = list->head;
-#endif
+    player = ((ForcePlayer *)(list->head));
 #line 1160
     changed = 0;
     if (player != 0) {
@@ -1622,12 +1301,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
             }
             Graphu64_AddVec3(&body->velocity, &body->velocity, &delta);
         }
-#if __SIZEOF_POINTER__ > 4
-        player = GUEST_GET(player->next, ForcePlayer *);
-#else
-#line 1186
-        player = player->next;
-#endif
+        player = ((ForcePlayer *)(player->next));
 #line 1187
     } while (player != 0);
     }

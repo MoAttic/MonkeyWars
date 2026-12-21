@@ -34,12 +34,7 @@ extern s32 InstHdr_GetActorMotionState(void *levelActor);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playerSequenceActor;
-#else
-#line 34
-extern PlayerRespawnHealthView *g_playerSequenceActor;
-#endif
+extern void *g_playerSequenceActor;
 
 extern void Player_UpdateRunEndPlayer(void *);
 
@@ -51,7 +46,7 @@ extern void Cache_DrainAndCompactResources(s32 a);
 
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, s32 positionAddress, s32 ownerId);
+extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPositionAddress, s32 ownerId);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
@@ -104,12 +99,7 @@ void Playerai_SelectAlternateWeapon(Player *player) {
     if (!(player->actionFlags & 0x200)) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    weaponDefinition = GUEST_GET(g_weaponInfoByType[player->weapon], void *);
-#else
-#line 98
-    weaponDefinition = g_weaponInfoByType[player->weapon];
-#endif
+    weaponDefinition = ((void *)(g_weaponInfoByType[player->weapon]));
     alternate = weaponDefinition->alternate;
     alternateWeaponBits = (u16)weaponDefinition->alternate;
     if (alternate == -1) {
@@ -150,12 +140,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     char *indexed;
     s32 offset;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(g_weaponInfoByType[requestedWeaponType], void *);
-#else
-#line 138
-    entry = g_weaponInfoByType[requestedWeaponType];
-#endif
+    entry = ((void *)(g_weaponInfoByType[requestedWeaponType]));
     {
         s32 sw_arg1_value = requestedWeaponType;
         if ((unsigned int)sw_arg1_value > 21) {
@@ -201,12 +186,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     sw_arg1_13:
     sw_arg1_14:
     sw_arg1_15:
-#if __SIZEOF_POINTER__ > 4
-        condition = GUEST_GET(((WeaponInfo *)(entry))->weaponClass, s16 *);
-#else
-#line 182
-        condition = ((WeaponInfo *)(entry))->weaponClass;
-#endif
+        condition = ((s16 *)(((WeaponInfo *)(entry))->weaponClass));
 #line 183
         offset = condition[0] * 2;
         indexed = player;
@@ -285,33 +265,18 @@ void Playerai_EmptyMovementAnimationHook(void) {
 }
 
 void Playerai_AdvanceCurrentRunEndState(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_playerSequenceActor, PlayerRespawnHealthView *)->health == 1) {
-#else
-#line 260
-    if (g_playerSequenceActor->health == 1) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Player_UpdateRunEndPlayer(GUEST_PTR(GUEST_WORD(s32, GUEST_GET(g_playerSequenceActor, PlayerRespawnHealthView *)), void *));
-#else
-#line 261
-        Player_UpdateRunEndPlayer(GUEST_PTR(g_playerSequenceActor, void *));
-#endif
+    if (((PlayerRespawnHealthView *)(g_playerSequenceActor))->health == 1) {
+        Player_UpdateRunEndPlayer(((void *)(((uintptr_t)(((PlayerRespawnHealthView *)(g_playerSequenceActor)))))));
 #line 262
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Player_SetPlayerState(GUEST_GET(g_playerSequenceActor, PlayerRespawnHealthView *), GUEST_GET(g_playerSequenceActor, PlayerRespawnHealthView *), 34);
-#else
-#line 263
-        Player_SetPlayerState(g_playerSequenceActor, g_playerSequenceActor, 34);
-#endif
+        Player_SetPlayerState(((PlayerRespawnHealthView *)(g_playerSequenceActor)), ((PlayerRespawnHealthView *)(g_playerSequenceActor)), 34);
     }
     g_playerSequenceWindowEnabled = 1;
     g_playerSequenceCompletionPending = 0;
 }
 
 void Playerai_UpdateStoredRunEndPlayer(void) {
-    Player_UpdateRunEndPlayer(GUEST_PTR(g_playerTrackFiftyRequest, void *));
+    Player_UpdateRunEndPlayer(((void *)(g_playerTrackFiftyRequest)));
 #line 271
 }
 
@@ -342,7 +307,7 @@ void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState) {
     Cache_DrainAndCompactResources(0);
     handle = resourceLoadState->handle;
     if (handle != 0) {
-        Cache_ReleaseResource(0, GUEST_PTR(handle, void *));
+        Cache_ReleaseResource(0, ((void *)(handle)));
 #line 301
         resourceLoadState->handle = 0;
         resourceLoadState->state4 = 0;
@@ -357,46 +322,26 @@ void Playerai_EmptyPlayerResourceHook(void) {
 void Playerai_RespawnFragTagPlayer(void *player) {
     s32 mode;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(((Shared_ActorView *)player)->controls, struct Shared_ControlView *)->transientFlag = 1;
-#else
-#line 314
-    ((Shared_ActorView *)player)->controls->transientFlag = 1;
-#endif
+    ((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->transientFlag = 1;
 #line 315
     mode = g_gameSettings.counters.m_nFragTagSkin;
     switch (mode) {
     case 0:
         SoundElement_PlaySoundAtPosition(6305,
                       ((Shared_ActorView *)player)->position.vector,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_WORD(s32, ((char *)player + 8)), -1);
-#else
-#line 320
-                      (s32)((char *)player + 8), -1);
-#endif
+                      ((((char *)player + 8))), -1);
 #line 321
         break;
     case 1:
         SoundElement_PlaySoundAtPosition(6505,
                       ((Shared_ActorView *)player)->position.vector,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_WORD(s32, ((char *)player + 8)), -1);
-#else
-#line 325
-                      (s32)((char *)player + 8), -1);
-#endif
+                      ((((char *)player + 8))), -1);
 #line 326
         break;
     case 2:
         SoundElement_PlaySoundAtPosition(6405,
                       ((Shared_ActorView *)player)->position.vector,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_WORD(s32, ((char *)player + 8)), -1);
-#else
-#line 330
-                      (s32)((char *)player + 8), -1);
-#endif
+                      ((((char *)player + 8))), -1);
 #line 331
         break;
     }
@@ -417,12 +362,7 @@ s32 Playerai_CountTrailingSpaces(s32 textAddress, s32 length) {
     characterIndex = length;
 loop_1:
     characterIndex -= 1;
-#if __SIZEOF_POINTER__ > 4
-    if (*(GUEST_PTR(textAddress, u8 *) + characterIndex) == space) {
-#else
-#line 350
-    if (*((u8 *)textAddress + characterIndex) == space) {
-#endif
+    if (*(((u8 *)(textAddress)) + characterIndex) == space) {
 #line 351
         result += 1;
         if (characterIndex > 0) {

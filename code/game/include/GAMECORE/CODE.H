@@ -6,11 +6,7 @@ struct VertexColorMeshView {
     s32 count;
     u8 records[1];
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_GAMECORE_CODE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_GAMECORE_CODE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

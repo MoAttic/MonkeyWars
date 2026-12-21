@@ -22,7 +22,7 @@ f32 Gobjinst_GetRootMeanSquareScale(void *target) {
     float scaleX = ((LevelActor *)target)->scale.x;
     float scaleY = ((LevelActor *)target)->scale.y;
     float scaleZ = ((LevelActor *)target)->scale.z;
-    return Gu_Sqrtf(((scaleX * scaleX) + (scaleY * scaleY) + (scaleZ * scaleZ)) * (0.3333333432674408f));
+    return R_Sqrtf(((scaleX * scaleX) + (scaleY * scaleY) + (scaleZ * scaleZ)) * (0.3333333432674408f));
 }
 
 f32 Gobjinst_GetModelParticleScale(void *actor) {
@@ -33,12 +33,7 @@ f32 Gobjinst_GetModelParticleScale(void *actor) {
     if (((LevelActor *)actor)->flags & 0x40000) {
         modelResource = Cache_RequestResource(0, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resourceFlags, 4, 0, 0, &g_unitScaleMultiplierAnimObjectInfoRev1Text, 1);
         if (modelResource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->particleScale);
-#else
-#line 36
-            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(*modelResource, 0))->particleScale);
-#endif
+            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->particleScale);
 #line 37
             Cache_UnlockResource(0, modelResource);
         }
@@ -46,38 +41,30 @@ f32 Gobjinst_GetModelParticleScale(void *actor) {
     return result;
 }
 
-void **Gobjinst_RequestAnimatedModelVariant(MenuPanelRoot *actor, s32 variantIndex) {
+void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex) {
     void **resource;
 
     if (variantIndex < 0) {
         return 0;
     }
-    if (variantIndex != actor->selected) {
-        resource = Cache_RequestResource(0, actor->resource,
-                                 actor->resource, actor->resourceSize,
+    if (variantIndex != actor->resourceHandle) {
+        resource = Cache_RequestResource(0, actor->animationKey,
+                                 actor->animationKey, actor->resourceAlignment,
                                  0, 0, 0, &s_animModelIndexText, 1);
         if (resource != 0) {
-#if __SIZEOF_POINTER__ > 4
-            actor->selectedResource = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)resource), void *),
-                                                actor->resource,
-                                                variantIndex % *(s32 *)GUEST_GET(*(N64cGuestPtr *)resource, void *),
-                                                &actor->window);
-#else
-#line 54
-            actor->selectedResource = LocatePackSection(GUEST_PTR(*resource, void *),
-                                                actor->resource,
-                                                variantIndex % *(s32 *)*resource,
-                                                &actor->window);
-#endif
+            actor->resourceState = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))),
+                                                actor->animationKey,
+                                                variantIndex % *(s32 *)((void *)(*(void **)resource)),
+                                                &actor->resourceWindow);
 #line 58
-            actor->selected = variantIndex;
+            actor->resourceHandle = variantIndex;
             Cache_UnlockResource(0, resource);
         }
     }
-    if (actor->selectedResource != 0) {
-        return Cache_RequestResource(0, actor->selectedResource,
-                             actor->selectedResource, actor->window,
-                             0, 0, &g_Geometry_ExpandExtendedModelAddress, &s_animatedModelText, 0);
+    if (actor->resourceState != 0) {
+        return Cache_RequestResource(0, actor->resourceState,
+                             actor->resourceState, actor->resourceWindow,
+                             0, 0, &Geometry_ExpandExtendedModel, &s_animatedModelText, 0);
     }
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
@@ -28,7 +29,7 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
 /* Clip and draw a textured translucent fan at the object's depth. */
 void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
-    AnimationInfo animation;
+    Shared_AnimInfo animation;
     CVector3 points[5];
     u8 center[3], rim[3];
     void *resource;
@@ -43,26 +44,16 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
     resource = Textload_RequestTextureVariation(object->texture, -1);
     if (resource != 0) {
         Textload_ReadTextureAnimationInfo(resource, &animation);
-        if (animation.frameCount != 0) {
-#if __SIZEOF_POINTER__ > 4
-            descriptor = GUEST_GET(object->descriptor, CROMSkyLayer *);
-#else
-#line 56
-            descriptor = object->descriptor;
-#endif
+        if (animation.count != 0) {
+            descriptor = ((CROMSkyLayer *)(object->descriptor));
 #line 57
-#if __SIZEOF_POINTER__ > 4
-            frame = GUEST_GET(animation.frames, u8 *);
-#else
-#line 57
-            frame = animation.frames;
-#endif
+            frame = ((u8 *)(animation.frame));
 #line 58
             phase = object->phase / (f32)frame[1];
             scale = descriptor->textureScale * (object->textureScale * 768.0f);
             scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
             scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
-            frameIndex = (s32)phase % animation.frameCount;
+            frameIndex = (s32)phase % animation.count;
             format = frame[0];
             switch (format) {
             case 2: case 3:
@@ -123,7 +114,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 fanInput.offset_t = object->offsetT;
                 built_triangles = R_SkyFanBuild(&fanInput, built, NULL);
                 if (built_triangles != 0) {
-                    void *pack = GUEST_GET(*(GUEST_PTR_FIELD(void *) *)resource, void *);
+                    void *pack = ((void *)(*(void * *)resource));
                     void *textures = GetPackSection(pack, 1);
                     void *entries = GetPackSection(pack, 2);
                     R_SkyFanSubmit native;
@@ -140,7 +131,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[0] = descriptor->envRed;
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
-                    SubmitEffect(GUEST_GET(g_displayListCursor, const void *), R_SkyFanNativeSubmit(&native));
+                    SubmitEffect(((const void *)(g_displayListCursor)), R_SkyFanNativeSubmit(&native));
                 }
             }
         }
@@ -151,25 +142,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
 /* Updates the scene's effect objects for one host: spawns an object for every enabled effect
  * descriptor bit that has none yet, then fades each active object up or down, advances its phase and
  * texture scroll, sets its depth from the host, and returns objects that have faded out to the free list. */
-typedef struct SkyEffectHostView {
-    char pad00[0x24];
-    s32 stalled;
-    char pad28[0x10];
-    s32 polygonIndex;
-    char pad3C[4];
-    s32 polygonPartIndex;
-    char pad44[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource; /* the camera's 32 bit guest word at +0x58: a void * would also read zoomBlend at +0x5C and move speed to +0x130 */
-#else
-#line 208
-    void *resource;
-#endif
-#line 209
-    char pad5C[0xD0];
-    f32 speed;
-} SkyEffectHostView;
-extern s32 g_skyLayerDescriptorCount;
+
 extern float g_frameElapsedTime;
 extern Shared_ReactionFlags *Scene_GetModelRecordByIndexPointer(void *, void *);
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
@@ -178,28 +151,18 @@ extern void Gsky_GetObjectPositionAt260(CVector3 *, void *);
 extern void Textload_LocateTextureResource(s32 *, s32);
 extern void List_RemoveIntrusive(void *, void *);
 extern void List_PrependIntrusive(void *, void *);
-static inline SkyLayerRuntimeView *allocateSceneEffect(Scene *scene) {
-#if __SIZEOF_POINTER__ > 4
-    SkyLayerRuntimeView *object = GUEST_GET(scene->freeObjects.head, SkyLayerRuntimeView *);
-#else
-#line 220
-    SkyLayerRuntimeView *object = (SkyLayerRuntimeView *)scene->freeObjects.head;
-#endif
+void *Sky_AllocateEffectNode(Scene *scene) {
+    SkyLayerRuntimeView *object = ((SkyLayerRuntimeView *)(scene->freeObjects.head));
 #line 221
     if (object != 0) {
         List_RemoveIntrusive(&scene->freeObjects, object);
-        List_AppendIntrusive(&scene->objects, object);
+        List_AppendIntrusive(&scene->active, object);
     }
     return object;
 }
 
-static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, SkyEffectHostView *host, u16 mask, s32 below, f32 hostDepth, f32 limit) {
-#if __SIZEOF_POINTER__ > 4
-    CROMSkyLayer *descriptor = GUEST_GET(object->descriptor, CROMSkyLayer *);
-#else
-#line 229
-    CROMSkyLayer *descriptor = object->descriptor;
-#endif
+static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, GameplayCamera *host, u16 mask, s32 below, f32 hostDepth, f32 limit) {
+    CROMSkyLayer *descriptor = ((CROMSkyLayer *)(object->descriptor));
 #line 230
     f32 value, step, depth, wrapPeriod, fadeStep;
     if (object->mask & mask) {
@@ -233,10 +196,10 @@ static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, SkyEffectHostVi
         object->offsetT = value - wrapPeriod;
     }
     depth = descriptor->baseSpeed + object->trim;
-    if (below && host->stalled == 0) {
+    if (below && host->bobSuppressed == 0) {
         depth += hostDepth;
     } else if (descriptor->flags & 1) {
-        depth += host->speed * descriptor->hostScale;
+        depth += host->position.y * descriptor->hostScale;
     } else if (descriptor->flags & 2) {
         depth += limit;
     }
@@ -244,7 +207,7 @@ static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, SkyEffectHostVi
     return 0;
 }
 
-void Sky_UpdateSceneEffects(Scene *scene, SkyEffectHostView *host) {
+void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     CVector3 anchor;
     CVector3 probe;
     Shared_ReactionFlags *entry;
@@ -261,12 +224,7 @@ void Sky_UpdateSceneEffects(Scene *scene, SkyEffectHostView *host) {
     if (g_world.frozen != 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(host->resource, void *);
-#else
-#line 290
-    resource = host->resource;
-#endif
+    resource = ((void *)(host->floorPoly));
 #line 291
     if (resource == 0) {
         return;
@@ -276,13 +234,7 @@ void Sky_UpdateSceneEffects(Scene *scene, SkyEffectHostView *host) {
         return;
     }
     hostDepth = 0.0f;
-    {
-        /* the two words hold the f32 bits of the sample x and z: they go to the callee in XMM registers. */
-        f32 sampleX, sampleZ;
-        __builtin_memcpy(&sampleX, &host->polygonIndex, sizeof(sampleX));
-        __builtin_memcpy(&sampleZ, &host->polygonPartIndex, sizeof(sampleZ));
-        limit = Region_GetPolygonHeight(resource, sampleX, sampleZ);
-    }
+    limit = Region_GetPolygonHeight(resource, host->floorSampleX, host->floorSampleZ);
 #line 300
     below = 0;
     if (entry->flags & 1) {
@@ -304,25 +256,15 @@ void Sky_UpdateSceneEffects(Scene *scene, SkyEffectHostView *host) {
         hostDepth = entry->height - fadeLimit;
     }
     mask = entry->mask;
-    count = g_skyLayerDescriptorCount;
-#if __SIZEOF_POINTER__ > 4
-    descriptor = GUEST_PTR(g_skyLayerDescriptors, CROMSkyLayer *);
-#else
-#line 321
-    descriptor = (CROMSkyLayer *)g_skyLayerDescriptors;
-#endif
+    count = g_world.resources.skyLayerCount;
+    descriptor = g_world.resources.skyLayerEntries;
 #line 322
     bit = 1;
     while (--count != -1) {
         if ((u16)(mask & bit) && descriptor->texture != 0 && !(scene->effectMask & bit)) {
-            object = allocateSceneEffect(scene);
+            object = Sky_AllocateEffectNode(scene);
             if (object != 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(object->descriptor, descriptor);
-#else
-#line 327
-                object->descriptor = descriptor;
-#endif
+                ((object->descriptor) = (descriptor));
 #line 328
                 object->mask = bit;
                 Textload_LocateTextureResource(object->texture, descriptor->texture);
@@ -343,27 +285,17 @@ void Sky_UpdateSceneEffects(Scene *scene, SkyEffectHostView *host) {
     if ((u16)mask == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(scene->objects, SkyLayerRuntimeView *);
-#else
-#line 347
-    object = scene->objects;
-#endif
+    object = ((SkyLayerRuntimeView *)(scene->active.head));
 #line 348
     if (object == 0) {
         return;
     }
     do {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(object->next, SkyLayerRuntimeView *);
-#else
-#line 352
-        next = object->next;
-#endif
+        next = ((SkyLayerRuntimeView *)(object->next));
 #line 353
         if (updateSceneEffect(object, host, mask, below, hostDepth, limit)) {
             scene->effectMask &= ~object->mask;
-            List_RemoveIntrusive(&scene->objects, object);
+            List_RemoveIntrusive(&scene->active, object);
             List_PrependIntrusive(&scene->freeObjects, object);
         }
         object = next;
@@ -384,71 +316,40 @@ extern void Textload_LocateTextureResource(s32 *textureResource, s32 sectionInde
  * scaled by the descriptor (flag 1) or the fallback speed (flag 2). Returns 0 while active. */
 
 void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr near[4];
-    N64cGuestPtr far[4];
-#else
-    SkyLayerRuntimeView *near[4];
-    SkyLayerRuntimeView *far[4];
-#endif
+    void *near[4];
+    void *far[4];
     SkyLayerRuntimeView *object;
     s32 nearCount;
     s32 farCount;
     s32 i;
 
-    if (scene->count == 0 || view->hidden != 0) {
+    if (scene->active.count == 0 || view->hidden != 0) {
         return;
     }
     R_CaptureViewModelview(&g_skyEffectProjectionMatrix);
     nearCount = 0;
     farCount = 0;
-#if __SIZEOF_POINTER__ > 4
-    for (object = GUEST_GET(scene->objects, SkyLayerRuntimeView *); object != 0; object = GUEST_GET(object->next, SkyLayerRuntimeView *)) {
-#else
-#line 401
-    for (object = scene->objects; object != 0; object = object->next) {
-#endif
+    for (object = ((SkyLayerRuntimeView *)(scene->active.head)); object != 0; object = ((SkyLayerRuntimeView *)(object->next))) {
 #line 402
         if (object->depth > view->depth) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(near[nearCount++], object);
-#else
-            near[nearCount++] = object;
-#endif
+            ((near[nearCount++]) = (object));
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(far[farCount++], object);
-#else
-            far[farCount++] = object;
-#endif
+            ((far[farCount++]) = (object));
         }
     }
-    PpDecom_QuickSortRecords((char *)near, nearCount, 4, Sky_CompareRotorSpeedsDescendingCallback, Sky_SwapEntryCallback);
-    PpDecom_QuickSortRecords((char *)far, farCount, 4, Sky_CompareRotorSpeedsAscendingCallback, Sky_SwapEntryCallback);
+    PpDecom_QuickSortRecords((char *)near, nearCount, sizeof near[0], Sky_CompareRotorSpeedsDescending, Sky_SwapEntries);
+    PpDecom_QuickSortRecords((char *)far, farCount, sizeof far[0], Sky_CompareRotorSpeeds, Sky_SwapEntries);
     for (i = 0; i < nearCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Sky_DrawClippedEffectFan(GUEST_GET(near[i], SkyLayerRuntimeView *), view);
-#else
-        Sky_DrawClippedEffectFan(near[i], view);
-#endif
+        Sky_DrawClippedEffectFan(((SkyLayerRuntimeView *)(near[i])), view);
     }
     for (i = 0; i < farCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Sky_DrawClippedEffectFan(GUEST_GET(far[i], SkyLayerRuntimeView *), view);
-#else
-        Sky_DrawClippedEffectFan(far[i], view);
-#endif
+        Sky_DrawClippedEffectFan(((SkyLayerRuntimeView *)(far[i])), view);
     }
 }
 
 void Sky_InitializeEffect(Effect *effect, s16 *definition, s16 mask, f32 scale,
                    f32 offset0, f32 offset1, f32 offset2) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(effect->definition, definition);
-#else
-#line 420
-    effect->definition = definition;
-#endif
+    ((effect->definition) = (definition));
 #line 421
     effect->mask = mask;
     Textload_LocateTextureResource(&effect->resource, *definition);
@@ -472,12 +373,7 @@ s32 Sky_UpdateRotor(Rotor *rotor, s32 mask, f32 fallback, s32 boosting, f32 boos
     f32 zero;
     f32 wrap;
 
-#if __SIZEOF_POINTER__ > 4
-    descriptor = GUEST_GET(rotor->descriptor, CROMSkyLayer *);
-#else
-#line 443
-    descriptor = rotor->descriptor;
-#endif
+    descriptor = ((CROMSkyLayer *)(rotor->descriptor));
 #line 444
     if (rotor->mask & mask) {
         throttle = rotor->throttle + descriptor->throttleRate * g_frameElapsedTime;
@@ -522,41 +418,17 @@ s32 Sky_UpdateRotor(Rotor *rotor, s32 mask, f32 fallback, s32 boosting, f32 boos
     return 0;
 }
 
-void *Sky_AllocateEffectNode(struct SkyEffectObjectListsView *sceneOwner) {
-    void *head;
-
-#if __SIZEOF_POINTER__ > 4
-    head = GUEST_GET(sceneOwner->sceneEffects.head, void *);
-#else
-#line 490
-    head = sceneOwner->sceneEffects.head;
-#endif
-#line 491
-    if (head != 0) {
-        List_RemoveIntrusive(&sceneOwner->sceneEffects, head);
-        List_AppendIntrusive(&sceneOwner->inactiveSceneEffects, head);
-    }
-    return head;
-}
-
-/* 8023A284_8.CPP */
-void Sky_ReleaseEffectNode(s32 sceneAddress, s32 effectNode) {
-#if __SIZEOF_POINTER__ > 4
-    List_RemoveIntrusive(&(GUEST_PTR(sceneAddress, struct Scene *))->objects, GUEST_PTR(effectNode, void *));
-    List_PrependIntrusive(&(GUEST_PTR(sceneAddress, struct Scene *))->freeObjects, GUEST_PTR(effectNode, void *));
-#else
-#line 500
-    List_RemoveIntrusive(&((struct Scene *)sceneAddress)->objects, GUEST_PTR(effectNode, void *));
-    List_PrependIntrusive(&((struct Scene *)sceneAddress)->freeObjects, GUEST_PTR(effectNode, void *));
-#endif
+void Sky_ReleaseEffectNode(Scene *scene, void *effectNode) {
+    List_RemoveIntrusive(&scene->active, effectNode);
+    List_PrependIntrusive(&scene->freeObjects, effectNode);
 #line 502
 }
 
 /** Swap the two words pointed to by leftEntry and rightEntry. */
 void Sky_SwapEntries(void *leftRecord, void *rightRecord) {
-    int *leftEntry = leftRecord;
-    int *rightEntry = rightRecord;
-    int savedEntry;
+    void **leftEntry = leftRecord;
+    void **rightEntry = rightRecord;
+    void *savedEntry;
 
     savedEntry = *leftEntry;
     *leftEntry = *rightEntry;
@@ -571,13 +443,8 @@ s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord)
   int comparisonMagnitude;
   s32 comparisonResult;
   comparisonResult = 1;
-#if __SIZEOF_POINTER__ > 4
-  leftSortValue = GUEST_GET(*(N64cGuestPtr *)leftEntry, struct SkyEffectSortValueView *)->sortValue;
-  if (GUEST_GET(*(N64cGuestPtr *)rightEntry, struct SkyEffectSortValueView *)->sortValue < leftSortValue)
-#else
-  leftSortValue = ((struct SkyEffectSortValueView *) ((s8 *) (*leftEntry)))->sortValue;
-  if ((((struct SkyEffectSortValueView *) ((s8 *) (*rightEntry)))->sortValue) < leftSortValue)
-#endif
+  leftSortValue = ((SkyLayerRuntimeView *)(*(void **)leftEntry))->depth;
+  if (((SkyLayerRuntimeView *)(*(void **)rightEntry))->depth < leftSortValue)
   {
     comparisonMagnitude = 1;
     comparisonResult = -comparisonMagnitude;
@@ -587,21 +454,11 @@ s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord)
 
 /** Compare two records by the float at nested offset 0x210. */
 int Sky_CompareRotorSpeeds(void *first, void *second) {
-#if __SIZEOF_POINTER__ > 4
-    Rotor *left = GUEST_GET(*(N64cGuestPtr *)first, Rotor *);
-#else
-#line 530
-    Rotor *left = *(void **)first;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Rotor *right = GUEST_GET(*(N64cGuestPtr *)second, Rotor *);
-#else
-#line 531
-    Rotor *right = *(void **)second;
-#endif
+    SkyLayerRuntimeView *left = ((SkyLayerRuntimeView *)(*(void **)first));
+    SkyLayerRuntimeView *right = ((SkyLayerRuntimeView *)(*(void **)second));
     int result = 1;
-    if (left->speed <
-        right->speed) {
+    if (left->depth <
+        right->depth) {
         result = -1;
     }
     return result;
@@ -611,10 +468,6 @@ int Sky_CompareRotorSpeeds(void *first, void *second) {
 const float g_skyRotorUpdateConstantsUsRev1[4] = {
     1.0f, 1.536f, 2.048e+04f, 3.072f,
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_SKY_SKY_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_CAMERA_SKY_SKY_C.H"
-#endif
 #endif
 /* end of guest layout checks */

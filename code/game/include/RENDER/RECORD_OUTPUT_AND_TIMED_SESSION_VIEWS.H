@@ -19,11 +19,7 @@ typedef struct TimedSessionTransitionView {
     char pad26DC0[1];
     s8 transitionPhase;
 } TimedSessionTransitionView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_RECORD_OUTPUT_AND_TIMED_SESSION_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_RECORD_OUTPUT_AND_TIMED_SESSION_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

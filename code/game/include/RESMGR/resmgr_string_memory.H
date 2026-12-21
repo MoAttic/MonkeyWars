@@ -4,7 +4,7 @@
 /* Single-message queue used by the acquire/release helpers. */
 typedef struct MessageSemaphore {
     OSMesgQueue queue;
-    s32 message;
+    OSMesg message;
 } MessageSemaphore;
 extern s32 XPlus_CompareStringsIgnoreCase(u8 *left, u8 *right);
 extern u8 *XPlus_CopyStringBounded(u8 *destination, u8 *source, s32 count);
@@ -20,11 +20,7 @@ extern s32 XPlus_CompareMemory(u8 *left, u8 *right, s32 count);
 extern void *XPlus_FillBytes(void *destination, int value, u32 count);
 extern void *XPlus_CopyBytes(void *destination, const void *source, s32 bytes);
 extern s32 XPlus_CompareStrings(const void *a, const void *b);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RESMGR_RESMGR_STRING_MEMORY_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RESMGR_RESMGR_STRING_MEMORY_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

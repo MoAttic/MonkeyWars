@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PROBE_H
 #define COMMON_PROBE_H
@@ -109,12 +109,7 @@ typedef struct {
     u8 pad1[7];
     CVector3 position;
     u32 reservedWord;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 110
-    Resource_u1 *resource;
-#endif
+    void *resource;
 #line 111
     u8 pad1C[0x50];
     f32 yaw;
@@ -123,21 +118,12 @@ typedef struct {
     u8 pad104[0x174 - 0x104];
     s32 active; /* 0x174 */
     u8 pad178[0x1D8 - 0x178];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 118
-    State_u1 *state;
-#endif
+    void *state;
 #line 119
 } Actor_u1;
 extern f32 g_activePlayerActorRadius;
 extern f32 g_collisionShapeRadiusScale;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PROBE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PROBE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

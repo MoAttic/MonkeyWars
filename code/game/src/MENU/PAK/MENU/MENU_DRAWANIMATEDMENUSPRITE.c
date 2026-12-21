@@ -26,33 +26,18 @@
 static inline void remove_item(struct ListPakClearMenuItemList *list, struct MenuResourceItemView *item) {
     struct MenuItemInputStateView *state;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(item->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback)!= 0) {
-#else
-#line 30
-    if (item->handlers->callback != 0) {
-#endif
+    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))!= 0) {
 #line 31
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(GUEST_GET(item->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback, void (*)(void *, void *))(item, list);
-#else
-#line 31
-        item->handlers->callback(item, list);
-#endif
+        ((void (*)(void *, void *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))(item, list);
 #line 32
     }
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(item->state, struct MenuItemInputStateView *);
-#else
-#line 33
-    state = item->state;
-#endif
+    state = ((struct MenuItemInputStateView *)(item->state));
 #line 34
     state->a = 0;
     state->b = 0;
     state->c = 0;
     List_RemoveIntrusive(list, item);
-    Cache_ReleaseResource(0, GUEST_PTR(item->resource, void *));
+    Cache_ReleaseResource(0, ((void *)(item->resource)));
 #line 39
 }
 
@@ -69,12 +54,7 @@ extern void * Menu_GetDynamicItemText(struct MenuItemTargetView *);
 extern void * Menu_GetGermanDynamicItemText(struct MenuItemTargetView *);
 #endif
 
-#if __SIZEOF_POINTER__ > 4
 extern f32 Menu_MeasureLine(void *, f32, f32);
-#else
-#line 54
-extern void Menu_MeasureLine(void *, f32, f32);
-#endif
 #line 55
 
 /* Draws a pulsing sprite for an active menu element: when the word at 0x1CC is set, it takes the frame at 0x1C8 folded back after 23, sets up drawing through OnScreen_SetupTextRendering and Geometry_SetModePreset, emits a yellow environment and primitive colour to the display list and draws sprite 0x67 at the owner's rectangle scaled to the screen through OnScreen_DrawSpriteResource. Adapted from Playerai_DrawHudSprite1FB. */
@@ -99,12 +79,7 @@ void Menu_ClearMenuItemList(struct ListPakClearMenuItemList *list) {
     struct MenuResourceItemView *item;
 
 loop:
-#if __SIZEOF_POINTER__ > 4
-    item = GUEST_GET(list->head, struct MenuResourceItemView *);
-#else
-#line 78
-    item = list->head;
-#endif
+    item = ((struct MenuResourceItemView *)(list->head));
 #line 79
     if (item != 0) {
         remove_item(list, item);
@@ -128,12 +103,7 @@ Menu_GetGermanDynamicItemText
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         target = object->target[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(*GUEST_GET(object->target, N64cGuestPtr *), void *);
-#else
-#line 101
-        target = *object->target;
-#endif
+        target = ((void *)(*((void **)(object->target))));
 #line 102
 #endif
     }
@@ -199,21 +169,11 @@ void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
         }
         OnScreen_SetupTextRendering();
         Geometry_SetModePreset(21);
-#if __SIZEOF_POINTER__ > 4
-        o = GUEST_GET(e->owner, Shared_HudView *);
-#else
-#line 167
-        o = e->owner;
-#endif
+        o = ((Shared_HudView *)(e->owner));
 #line 168
         w = o->width;
         h = o->height;
-#if __SIZEOF_POINTER__ > 4
-        OnScreen_DrawSpriteResource(103, frame, GUEST_GET(e->owner, struct Shared_HudView *)->x, GUEST_GET(e->owner, struct Shared_HudView *)->y,
-#else
-#line 174
-        OnScreen_DrawSpriteResource(103, frame, e->owner->x, e->owner->y,
-#endif
+        OnScreen_DrawSpriteResource(103, frame, ((struct Shared_HudView *)(e->owner))->x, ((struct Shared_HudView *)(e->owner))->y,
 #line 175
                       w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1, 0xff0000ffu);
     }
@@ -247,21 +207,11 @@ void Menu_InitMenuItemFromDescriptor(CMenuItem *w, WidgetDescriptor *d, char **a
  int size; char *extra;
  w->id=id; w->type=d->type; w->flags=d->flags|0x1800000;
  w->x=d->x; w->y=d->y; w->r=d->r; w->g=d->g; w->b=d->b; w->a=d->a;
-#if __SIZEOF_POINTER__ > 4
- w->value=d->value; GUEST_SET(w->desc, d); w->index=-1; w->m_pMenu=arg;
-#else
-#line 207
- w->value=d->value; w->desc=d; w->index=-1; w->m_pMenu=arg;
-#endif
+ w->value=d->value; ((w->desc) = (d)); w->index=-1; w->m_pMenu=arg;
 #line 208
  size=0; if(d->type==3) size=1152;
  if(size) {
-#if __SIZEOF_POINTER__ > 4
- GUEST_SET(w->extra, *arena);
-#else
-#line 210
- w->extra=*arena;
-#endif
+ ((w->extra) = (*arena));
 #line 211
  extra=*arena; if(d->type==3) ((struct MenuItemVisibilityFlagView *)(extra))->flag=1;
  { int step=0; if(d->type==3) step=1152;

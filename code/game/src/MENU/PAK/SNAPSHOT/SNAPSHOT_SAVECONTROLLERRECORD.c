@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability.H"
@@ -19,7 +20,7 @@ enum { FLAGGED_MENU_ITEM = 20 };
 extern s32 g_pakUseScannedChannel;
 extern s32 g_pakPlayerMessagePending;
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 extern char g_controllerPakNotReadyDialogResource[];
 extern unsigned char g_controllerPakReadyDialogResource[];
@@ -30,12 +31,12 @@ extern void Note_ProbeStatus(s32 ch);
 extern s32 Note_GetStatus(s32 ch);
 extern s32 Note_IsChannelReady(s32 ch);
 extern s32 Note_NeedsIdRepair(s32 ch);
-extern void Menu_OpenDialog(char *, char *, int, int, int);
+extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 
 void Snapshot_BeginBlockLoad(Shared_PakMenu *menu)
 {
-  const int player = (int)GUEST_GET_WORD(menu->player);
-  const int slot = (int)GUEST_GET_WORD(menu->slot);
+  const intptr_t player = (intptr_t)((uintptr_t)(menu->player));
+  const intptr_t slot = (intptr_t)((uintptr_t)(menu->slot));
   s32 ch;
 
   g_pakNoteTitleSelector = 2;
@@ -45,15 +46,15 @@ void Snapshot_BeginBlockLoad(Shared_PakMenu *menu)
   g_pakProfileLoadMode_de = 0;
   g_pakMenuPromptAccepted = 0;
   g_pakUseScannedChannel = 0;
-  ch = (s32)GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
+  ch = (s32)((PakMenuSlot *)(menu->slot))->controllerPort;
   if (g_pakPlayerMessagePending != 0)
   {
     g_pakMenuPromptAccepted = 1;
     Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakNotReadyDialogResource, player, slot, 0);
     return;
   }
-  GUEST_GET(menu->items, struct PakNotesMenuItem *)[FLAGGED_MENU_ITEM].flags &= ~PAK_MENU_ITEM_FLAG;
-  Note_ProbeStatus((s32)GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort);
+  ((struct PakNotesMenuItem *)(menu->items))[FLAGGED_MENU_ITEM].flags &= ~PAK_MENU_ITEM_FLAG;
+  Note_ProbeStatus((s32)((PakMenuSlot *)(menu->slot))->controllerPort);
   if (Note_GetStatus(ch) == 0)
   {
     Snapshot_MarkSaveNotes(menu);
@@ -67,12 +68,12 @@ void Snapshot_BeginBlockLoad(Shared_PakMenu *menu)
   else if (Note_NeedsIdRepair(ch) != 0)
   {
     Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, player, slot,
-                    GUEST_WORD(int, g_controllerPakReadyDialogResource));
+                    ((intptr_t)(g_controllerPakReadyDialogResource)));
   }
   else
   {
     Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakChannelNotReadyDialog_SnapshotCheckstatusprompt, player, slot,
-                    GUEST_WORD(int, g_controllerPakNotReadyDialogResource));
+                    ((intptr_t)(g_controllerPakNotReadyDialogResource)));
   }
 }
 
@@ -80,9 +81,9 @@ void Snapshot_BeginBlockLoad(Shared_PakMenu *menu)
 #include "COMMON/PAK_SAVE_TEXT.H"
 #include "MENU/PAK/SAVE_SNAPSHOT.H"
 extern void Cache_ReleaseResource(void *, void *);
-extern GUEST_PTR_FIELD(void *) g_pakSnapshotResourceHandle;
-extern GUEST_PTR_FIELD(void *) g_pakLoadedNoteResourceHandle;
-extern GUEST_FIELD(void *) g_controllerPakSnapshotPayload;
+extern void * g_pakSnapshotResourceHandle;
+extern void * g_pakLoadedNoteResourceHandle;
+extern void * g_controllerPakSnapshotPayload;
 extern struct Saved g_pakControllerRecord;
 #define g_pakControllerRecord STORAGE_VIEW(g_pakControllerRecord, char [])
 extern char g_pakPortZeroPrompt_de[];
@@ -104,8 +105,8 @@ static ActorOwnerView *record_channel(Shared_PakMenu *menu, s32 *channel) {
         *channel = g_introSelectedItem;
         return 0;
     }
-    *channel = (s32)GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-    return GUEST_GET(menu->player, ActorOwnerView *);
+    *channel = (s32)((PakMenuSlot *)(menu->owner))->controllerPort;
+    return ((ActorOwnerView *)(menu->player));
 }
 
 static char *record_channel_label(s32 channel) {
@@ -123,8 +124,8 @@ static char *record_channel_label(s32 channel) {
 
 /* Releases the pending snapshot and note buffers and clears the handles. */
 static void release_pending_buffers(void) {
-    void *snapshotHandle = GUEST_GET(g_pakSnapshotResourceHandle, void *);
-    void *noteHandle = GUEST_GET(g_pakLoadedNoteResourceHandle, void *);
+    void *snapshotHandle = ((void *)(g_pakSnapshotResourceHandle));
+    void *noteHandle = ((void *)(g_pakLoadedNoteResourceHandle));
 
     if (snapshotHandle != 0 || noteHandle != 0) {
         Cache_DrainAndCompactResources(0);
@@ -135,16 +136,16 @@ static void release_pending_buffers(void) {
     if (noteHandle != 0) {
         Cache_ReleaseResource(0, noteHandle);
     }
-    GUEST_SET(g_pakSnapshotResourceHandle, 0);
-    GUEST_SET(g_pakLoadedNoteResourceHandle, 0);
-    GUEST_SET(g_pakSaveSnapshot, 0);
+    ((g_pakSnapshotResourceHandle) = (0));
+    ((g_pakLoadedNoteResourceHandle) = (0));
+    ((g_pakSaveSnapshot) = (0));
     g_controllerPakSnapshotPayload = 0;
 }
 
 /* Shows text for the player, whose controller word is the title and last argument. */
-static void open_save_dialog(char *text, ActorOwnerView *player, int last) {
-    Menu_OpenDialog(g_matchEndingTeamWheelClose, text, GUEST_WORD(int, player),
-                    (int)GUEST_GET_WORD(player->controller), last);
+static void open_save_dialog(char *text, ActorOwnerView *player, intptr_t last) {
+    Menu_OpenDialog(g_matchEndingTeamWheelClose, text, ((intptr_t)(player)),
+                    (intptr_t)((uintptr_t)(player->controller)), last);
 }
 
 /* Saves the small Controller Pak record when capacity allows, releases the pending resources, and shows the
@@ -180,7 +181,7 @@ s32 Snapshot_SaveControllerRecord(s32 unused, struct Shared_PakMenu *menu, s32 u
                 }
             }
             if (insufficient != 0) {
-                open_save_dialog(rw_pak_no_space_dialog(), player, (int)GUEST_GET_WORD(menu->dialogData));
+                open_save_dialog(rw_pak_no_space_dialog(), player, (intptr_t)((uintptr_t)(menu->dialogData)));
                 return 0;
             }
         }
@@ -188,7 +189,7 @@ s32 Snapshot_SaveControllerRecord(s32 unused, struct Shared_PakMenu *menu, s32 u
     release_pending_buffers();
     if (!attempted) return 1;
     open_save_dialog(status == 0 ? rw_pak_save_success_dialog() : rw_pak_save_error_dialog(), player,
-                     GUEST_WORD(int, record_channel_label(channel)));
+                     ((intptr_t)(record_channel_label(channel))));
     return 1;
 }
 
@@ -215,13 +216,13 @@ s32 Snapshot_SaveSnapshotAndClose(void *unused, Shared_PakMenu *menu) {
                 if (Note_CountFreeNotes(channel, &freeNotes) == 0 && freeNotes != 0) {
                     showPrompt = 0;
                     if (Note_FindFreeNoteExtension(channel, extension) == 0) {
-                        Note_SaveNote(channel, snapshotBytes, GUEST_GET(g_pakSaveSnapshot, SaveSnapshot *),
+                        Note_SaveNote(channel, snapshotBytes, ((SaveSnapshot *)(g_pakSaveSnapshot)),
                                       RW_PAK_SNAPSHOT_TITLE, extension, RW_PAK_GAME_CODE);
                     }
                 }
             }
             if (showPrompt != 0) {
-                open_save_dialog(g_pakSnapshotCapacityPromptEuX, player, (int)GUEST_GET_WORD(menu->dialogData));
+                open_save_dialog(g_pakSnapshotCapacityPromptEuX, player, (intptr_t)((uintptr_t)(menu->dialogData)));
                 return 0;
             }
         }

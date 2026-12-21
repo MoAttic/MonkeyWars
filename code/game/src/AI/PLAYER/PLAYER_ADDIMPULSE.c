@@ -8,15 +8,7 @@
 
 /* Decreases a float field at offset 0x12C0 by the given amount, clamps it from below at a floor, and when it reaches the floor builds and dispatches an event. Adapted from Playerai_AddReactionReserve, with the add, the clamp direction, the constant, the third argument (a field plus 0x1900), and a duplicated clamp assignment (which keeps the constant reloaded rather than held in a register) changed. */
 
-#if __SIZEOF_POINTER__ > 4
 extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
-#else
-#if __SIZEOF_POINTER__ > 4
-extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, s32 shield);
-#else
-extern void Barrel_FillDamagePacket(void *packet, int damageSource, s32 damage, float radius, s32 damageFlags, s32 shield);
-#endif
-#endif
 extern void Playerai_ApplyDamagePacket(void *attacker, void *damageState, void *packet);
 
 
@@ -41,11 +33,7 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     reserveValue = g_playerReserveBounds_de[1];
     ((Shared_ActorView *)actor)->reserve = clampedReserve;
     if (clampedReserve <= reserveValue) {
-#if __SIZEOF_POINTER__ > 4
         Barrel_FillDamagePacket(&damage, damageSource, ((LevelActor *)actor)->active + 6400, 25.599998f, 128, 0);
-#else
-        Barrel_FillDamagePacket(&damage, GUEST_WORD(int, damageSource), ((LevelActor *)actor)->active + 6400, 25.599998f, 128, 0);
-#endif
         Playerai_ApplyDamagePacket(actor, &((LevelActor *)actor)->behaviorFlags, &damage);
     }
 }

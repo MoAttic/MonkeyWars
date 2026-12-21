@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #include "COMMON/PARTICLE_LIGHTING.H"
 #ifndef COMMON_OBJRECV5_H
@@ -31,20 +31,10 @@ struct Scores;
 struct FragTagPlayerListNode {
     char pad[0x5d4];
     int playerIndex;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr scores;
-#else
-#line 32
-    struct Scores *scores;
-#endif
+    void *scores;
 #line 33
     char pad5dc[0x1104];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 34
-    struct FragTagPlayerListNode *next;
-#endif
+    void *next;
 #line 35
 };
 
@@ -52,12 +42,7 @@ struct FragTagPlayerListNode;
 struct Root;
 struct Root {
     char pad[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 41
-    struct FragTagPlayerListNode *players;
-#endif
+    void *players;
 #line 42
 };
 
@@ -73,7 +58,6 @@ struct ObjRecV6 {
     s32 savedSourceHandle;
     char pad2FC[0x344 - 0x2FC - sizeof(s32)];
     struct CacheResourceBlockView savedResourceBlock;
-    char pad344[GUEST_PAD(0x354 - 0x344 - sizeof(struct CacheResourceBlockView))];
     f32 savedYaw;
     char pad354[0x3E8 - 0x354 - sizeof(f32)];
     s32 savedFlags;
@@ -120,28 +104,13 @@ struct TransientDamagePlayerView {
     char pade6[26];
     int flags;
     char pad104[40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr projectileOwner;
-#else
-#line 103
-    struct TransientDamagePlayerView * projectileOwner;
-#endif
+    void *projectileOwner;
 #line 104
     char pad130[168];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 105
-    struct TransientDamagePlayerView * player;
-#endif
+    void *player;
 #line 106
     char pad1dc[1020];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 107
-    struct PlayerProfileView * profile;
-#endif
+    void *profile;
 #line 108
     char pad5dc[3700];
     int computerControlled;
@@ -165,12 +134,7 @@ struct TransientPlayerResetView {
     char pad70[0x358 - 0x70 - sizeof(s32)];
     s32 scanClearedWord;
     char pad358[0x16E0 - 0x358 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nextPlayer;
-#else
-#line 130
-    void * nextPlayer;
-#endif
+    void *nextPlayer;
 #line 131
 };
 
@@ -188,12 +152,7 @@ extern float g_playerTargetFacingYawPeriod;
 struct WorldWeaponsUpdateWorldPlayers;
 struct WorldWeaponsUpdateWorldPlayers {
     char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 147
-    SharedPlayer *players;
-#endif
+    void *players;
 #line 148
     char pad24[0x40 - 0x24];
     s32 spin;
@@ -217,19 +176,8 @@ struct CPlayerDamageOverTime_t {
     char pad0[0x4];
     f32 m_FramesRemaining;
     char pad4[0x8 - 0x4 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pDamageSource;
-#else
-#line 170
-    void * m_pDamageSource;
-#endif
+    void *m_pDamageSource;
 #line 171
-#if __SIZEOF_POINTER__ > 4
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(N64cGuestPtr))];
-#else
-#line 171
-    char pad8[GUEST_PAD(0xC - 0x8 - sizeof(void*))];
-#endif
 #line 172
     f32 m_TotalDamage;
     char padC[0x10 - 0xC - sizeof(f32)];
@@ -269,12 +217,7 @@ struct View;
 struct PlayerWorldActorTables;
 struct PlayerWorldActorTables {
     char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 210
-    SharedPlayer *players;
-#endif
+    void *players;
 #line 211
 };
 
@@ -321,20 +264,10 @@ struct SubActor;
 struct ActorNode {
     char pad0[0x5D4];
     s32 kind; /* +0x5D4: below 4 for the human players */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr scores;
-#else
-#line 256
-    struct SubActor *scores;
-#endif
+    void *scores;
 #line 257
     char pad1[0x16E0 - 0x5D8 - 4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 258
-    struct ActorNode *next;
-#endif
+    void *next;
 #line 259
 };
 
@@ -355,26 +288,11 @@ struct FragTagLinkedActorView {
     char pad100[0x2E8 - 0x100 - sizeof(s32)];
     char actorBlock;
     char pad2E8[0x5DC - 0x2E8 - sizeof(char)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 278
-    void * owner;
-#endif
+    void *owner;
 #line 279
-#if __SIZEOF_POINTER__ > 4
-    char pad5DC[0x16E0 - 0x5DC - sizeof(N64cGuestPtr)];
-#else
-#line 279
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void*)];
-#endif
+    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
 #line 280
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 280
-    void * next;
-#endif
+    void *next;
 #line 281
 };
 
@@ -407,19 +325,8 @@ typedef struct TransientWorldPlayerSlotView TransientWorldPlayerSlotView;
 struct FragTagPlayerListView;
 struct FragTagPlayerListView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 312
-    char * profile;
-#endif
+    void *profile;
 #line 313
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[GUEST_PAD(0x5DC - 0x5D8 - sizeof(N64cGuestPtr))];
-#else
-#line 313
-    char pad5D8[GUEST_PAD(0x5DC - 0x5D8 - sizeof(char*))];
-#endif
 #line 314
     s32 weaponHandle;
     char pad5DC[0x11FC - 0x5DC - sizeof(s32)];
@@ -429,12 +336,7 @@ struct FragTagPlayerListView {
     char pad120C[0x1210 - 0x120C - sizeof(s32)];
     s32 alternateFireState;
     char pad1210[0x16E0 - 0x1210 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nextPlayer;
-#else
-#line 322
-    char * nextPlayer;
-#endif
+    void *nextPlayer;
 #line 323
 };
 
@@ -486,12 +388,7 @@ struct MenuWeaponsUpdateWorldPlayers {
 struct TransientPlayerDamagePacket;
 struct TransientDamagePlayerView;
 struct TransientPlayerDamagePacket {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 373
-    struct TransientDamagePlayerView *source;
-#endif
+    void *source;
 #line 374
     int amount;
 };
@@ -556,12 +453,7 @@ struct View;
 struct TransientWorldPlayerSlotView;
 struct TransientWorldPlayerSlotView {
     char pad0[0x144];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr itemSlots;
-#else
-#line 437
-    void * itemSlots;
-#endif
+    void *itemSlots;
 #line 438
 };
 
@@ -578,12 +470,7 @@ typedef struct Inventory Inventory;
 struct TransientWorldItemSlotView;
 struct TransientWorldItemSlotView {
     unsigned char padding_0[2376];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondItemSlots;
-#else
-#line 453
     void *secondItemSlots;
-#endif
 #line 454
 };
 
@@ -615,12 +502,7 @@ typedef union PlayerResourceHandle PlayerResourceHandle;
 
 union PlayerResourceHandle;
 union PlayerResourceHandle {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr v0;
-#else
-#line 476
-    void * v0;
-#endif
+    void *v0;
 #line 477
     s32 v1;
 };
@@ -634,43 +516,26 @@ struct ObjRecV5 {
     s32 sourceHandle;
     char pad14[0x5C - 0x14 - sizeof(s32)];
     struct CacheResourceBlockView resourceBlock;
-    char pad5C[GUEST_PAD(0x6C - 0x5C - sizeof(struct CacheResourceBlockView))];
     f32 yaw;
     char pad6C[0x10E - 0x6C - sizeof(f32)];
     u8 stateChangeClear;
     char pad10E[0x2E8 - 0x10E - sizeof(u8)];
     Block actorBlock;
     char pad2E8[0x5DC - 0x2E8 - sizeof(Block)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 504
-    void * view;
-#endif
+    void *view;
 #line 505
-#if __SIZEOF_POINTER__ > 4
-    char pad5DC[0x5EA - 0x5DC - sizeof(N64cGuestPtr)];
-#else
-#line 505
-    char pad5DC[0x5EA - 0x5DC - sizeof(void*)];
-#endif
+    char pad5DC[0x5EA - 0x5DC - sizeof(void *)];
 #line 506
     s16 voiceActive;
     char pad5EA[0x86C - 0x5EA - sizeof(s16)];
     s32 controllerState;
     char pad86C[0x11BC - 0x86C - sizeof(s32)];
     PlayerResourceHandle firstResourceHandle;
-    char pad11BC[GUEST_PAD(0x11C0 - 0x11BC - sizeof(PlayerResourceHandle))];
     PlayerResourceHandle secondResourceHandle;
     char pad11C0[0x11D8 - 0x11C0 - sizeof(PlayerResourceHandle)];
     f32 cooldown;
     char pad11D8[0x16E0 - 0x11D8 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 516
-    char * next;
-#endif
+    void *next;
 #line 517
 };
 
@@ -682,19 +547,9 @@ struct PlayerControllerView {
     char pad0[0xE4];
     u16 kind;
     char padE6[0x5D8 - 0xE6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controls;
-#else
-#line 527
-    FragTagProfileFlagView *controls;
-#endif
+    void *controls;
 #line 528
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr camera;
-#else
-#line 528
-    struct GameplayCamera *camera;
-#endif
+    void *camera;
 #line 529
     s32 state;
     s32 health;
@@ -744,12 +599,7 @@ struct ActorNode;
 struct Round;
 struct Round {
     char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 577
-    struct ActorNode *players;
-#endif
+    void *players;
 #line 578
 };
 
@@ -759,19 +609,9 @@ struct PlayerControllerView;
 struct SharedPlayer;
 
 typedef struct ForcePlayer ForcePlayer;
-#if __SIZEOF_POINTER__ > 4
-struct ForcePlayer { u8 pad0[0x5D0]; s32 active; u8 pad5D4[0xC28]; f32 strength; CVector3 origin; s32 attract; u8 pad1210[0x4D0]; N64cGuestPtr next; };
-#else
-#line 586
-struct ForcePlayer { u8 pad0[0x5D0]; s32 active; u8 pad5D4[0xC28]; f32 strength; CVector3 origin; s32 attract; u8 pad1210[0x4D0]; ForcePlayer *next; };
-#endif
+struct ForcePlayer { u8 pad0[0x5D0]; s32 active; u8 pad5D4[0xC28]; f32 strength; CVector3 origin; s32 attract; u8 pad1210[0x4D0]; void *next; };
 #line 587
-#if __SIZEOF_POINTER__ > 4
-typedef struct { u8 pad0[0x20]; N64cGuestPtr head; } ForcePlayerList;
-#else
-#line 587
-typedef struct { u8 pad0[0x20]; ForcePlayer *head; } ForcePlayerList;
-#endif
+typedef struct { u8 pad0[0x20]; void *head; } ForcePlayerList;
 #line 588
 typedef struct { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x14C]; CVector3 direction; } ForceBody;
 
@@ -794,22 +634,14 @@ extern f32 g_fragTagChosenBannerHalfWidth;
 extern f32 g_fragTagChosenBannerSize;
 extern s32 g_pickupSavedMusicPlaybackEnabled;
 
-extern void Gobjinst_UpdateModelBounds(void *actorStorage, s32 model);
+extern void Gobjinst_UpdateModelBounds(void *actorStorage, void *model);
 
-#if __SIZEOF_POINTER__ > 4
 extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
-#else
-extern void Playerai_AddReactionReserve(void *actor, f32 amount, int source);
-#endif
 
 extern void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode);
 extern s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode);
 struct WeaponMenuView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECV5_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECV5_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

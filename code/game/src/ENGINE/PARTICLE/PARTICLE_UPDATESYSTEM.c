@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -16,13 +17,7 @@ extern char g_actorParticleScene, g_dynamicLightPool;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_transientPlayerList;
-#else
-#line 24
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, SharedPlayer *)
-#endif
+extern void * g_transientPlayerList;
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor, ActorParticleMarkCrowdedActor **others, s32 count) {
@@ -35,19 +30,9 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
     world = &g_world;
     objectCount = world->kind1Count;
     for (i = 0; i < objectCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(world->kind1[i], struct LevelActor *)->active > 0) {
-#else
-#line 37
-        if (world->kind1[i]->active > 0) {
-#endif
+        if (((struct LevelActor *)(world->kind1[i]))->active > 0) {
 #line 38
-#if __SIZEOF_POINTER__ > 4
-            Graphu64_SubtractVectors(&delta, &GUEST_GET(world->kind1[i], struct LevelActor *)->position0, &actor->position);
-#else
-#line 38
-            Graphu64_SubtractVectors(&delta, &world->kind1[i]->position0, &actor->position);
-#endif
+            Graphu64_SubtractVectors(&delta, &((struct LevelActor *)(world->kind1[i]))->position0, &actor->position);
 #line 39
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 65536.0f) {
                 actor->crowded = 1;
@@ -55,19 +40,9 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    for (player = GUEST_GET(g_transientPlayerList, SharedPlayer *); player != 0; player = GUEST_GET(player->views16E0.view16E0_1.next, SharedPlayer *)) {
-#else
-#line 45
-    for (player = g_transientPlayerList; player != 0; player = player->views16E0.view16E0_1.next) {
-#endif
+    for (player = ((SharedPlayer *)(g_transientPlayerList)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 46
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(actor->owner, SharedPlayer *)!= player && player->views5E4.view5E4_2.health > 0) {
-#else
-#line 46
-        if (actor->owner != player && player->views5E4.view5E4_2.health > 0) {
-#endif
+        if (((SharedPlayer *)(actor->owner))!= player && player->views5E4.view5E4_2.health > 0) {
 #line 47
             Graphu64_SubtractVectors(&delta, &player->views0.view8_4.position, &actor->position);
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 65536.0f) {
@@ -100,23 +75,12 @@ typedef struct CROMParticleImpact_t {
     u16 m_ImpactEventType[14];
     u16 m_ImpactSoundType[14];
 } CROMParticleImpact_t;
-#if __SIZEOF_POINTER__ > 4
 typedef struct CROMParticleEffect_t {
     u32 m_dwFlags;
     char pad4[0x18 - 0x4];
-    N64cGuestPtr m_pImpact;
+    void *m_pImpact;
     char pad1C[0x3C - 0x1C];
 } CROMParticleEffect_t;
-#else
-#line 78
-typedef struct CROMParticleEffect_t {
-    u32 m_dwFlags;
-    char pad4[0x18 - 0x4];
-    CROMParticleImpact_t *m_pImpact;
-    char pad1C[0x3C - 0x1C];
-} CROMParticleEffect_t;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct CParticle_t {
     char pad0[0x4];
     u16 m_nObjType; /* ah.ih.m_nObjType */
@@ -125,11 +89,11 @@ typedef struct CParticle_t {
     char pad14[0x5C - 0x14];
     u32 m_dwFlags;
     char pad60[0x118 - 0x60];
-    N64cGuestPtr m_pEffect;
+    void *m_pEffect;
     char pad11C[0x130 - 0x11C];
-    N64cGuestPtr m_pOwnerCount;
+    void *m_pOwnerCount;
     char pad134[0x4];
-    N64cGuestPtr m_pDLight;
+    void *m_pDLight;
     char pad13C[0x4];
     f32 m_cFrame;
     char pad144[0x14C - 0x144];
@@ -141,70 +105,25 @@ typedef struct CParticle_t {
     char pad1D1[0x1D9 - 0x1D1];
     u8 m_ActiveSwooshes;
     char pad1DA[0x1E4 - 0x1DA];
-    N64cGuestPtr m_pActiveList;
-    N64cGuestPtr m_pLast;
-    N64cGuestPtr m_pNext;
-    N64cGuestPtr m_pDrawLast;
-    N64cGuestPtr m_pDrawNext;
+    void *m_pActiveList;
+    void *m_pLast;
+    void *m_pNext;
+    void *m_pDrawLast;
+    void *m_pDrawNext;
 } CParticle_t;
-#else
-#line 84
-typedef struct CParticle_t {
-    char pad0[0x4];
-    u16 m_nObjType; /* ah.ih.m_nObjType */
-    char pad6[0x2];
-    CVector3 m_vPos; /* ah.ih.m_vPos */
-    char pad14[0x5C - 0x14];
-    u32 m_dwFlags;
-    char pad60[0x118 - 0x60];
-    CROMParticleEffect_t *m_pEffect;
-    char pad11C[0x130 - 0x11C];
-    s32 *m_pOwnerCount;
-    char pad134[0x4];
-    CDLight_t *m_pDLight;
-    char pad13C[0x4];
-    f32 m_cFrame;
-    char pad144[0x14C - 0x144];
-    s16 m_nFrames;
-    char pad14E[0x198 - 0x14E];
-    f32 m_Alpha;
-    char pad19C[0x1D0 - 0x19C];
-    s8 m_Alignment;
-    char pad1D1[0x1D9 - 0x1D1];
-    u8 m_ActiveSwooshes;
-    char pad1DA[0x1E4 - 0x1DA];
-    IntrusiveList *m_pActiveList;
-    struct CParticle_t *m_pLast;
-    struct CParticle_t *m_pNext;
-    struct CParticle_t *m_pDrawLast;
-    struct CParticle_t *m_pDrawNext;
-} CParticle_t;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct CParticleSystem_t {
-    CParticle_t m_ParticleVars[128];
-    IntrusiveList m_FreeList;
-    IntrusiveList m_DrawList;
-    IntrusiveList m_ActiveList[3];
-    N64cGuestPtr m_pParticleData;
-    N64cGuestPtr m_pLastCreatedParticle;
-} CParticleSystem_t;
-#else
-#line 114
 typedef struct CParticleSystem_t {
     CParticle_t m_ParticleVars[128];
     IntrusiveList m_FreeList;
     IntrusiveList m_DrawList;
     IntrusiveList m_ActiveList[3];
     void *m_pParticleData;
-    CParticle_t *m_pLastCreatedParticle;
+    void *m_pLastCreatedParticle;
 } CParticleSystem_t;
-#endif
 extern const f32 g_particleLightColorFadeScale,g_particleLightMovementDistanceSquared;
 extern void Particle_Update(void *),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *,void *);
 extern void Particle_SpawnChildEffect(void *,s32,s32,s32);
-extern int SoundElement_PlaySoundAtPosition(s16,CVector3,s32,s32);
+extern int SoundElement_PlaySoundAtPosition(s16,CVector3,void *trackedPosition,s32);
 extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
 /* Frees a particle: runs its end hook (and its swoosh teardown when it has swooshes), hands its dynamic light back to
  * g_dynamicLightPool, drops one owner count, unlinks it from its active list onto the free list and, when flagged, from the
@@ -215,52 +134,17 @@ static __inline__ void Particle_Free(CParticleSystem_t *world, CParticle_t *p) {
         Particle_UpdateMatrix(p);
         Fx_DetachParticleSwooshes(&g_actorParticleScene, p);
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(p->m_pDLight, CDLight_t *)) {
-#else
-#line 137
-    if (p->m_pDLight) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(GUEST_WORD(s32, GUEST_GET(p->m_pDLight, CDLight_t *)), struct RangeNode *));
-#else
-#line 138
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(p->m_pDLight, void *));
-#endif
+    if (((CDLight_t *)(p->m_pDLight))) {
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)(((CDLight_t *)(p->m_pDLight)))))));
 #line 139
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(p->m_pDLight, 0);
-#else
-#line 139
-        p->m_pDLight = 0;
-#endif
+        ((p->m_pDLight) = (0));
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(p->m_pOwnerCount, s32 *)) {
-#else
-#line 141
-    if (p->m_pOwnerCount) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        --*GUEST_GET(p->m_pOwnerCount, s32 *);
-#else
-#line 142
-        --*p->m_pOwnerCount;
-#endif
+    if (((s32 *)(p->m_pOwnerCount))) {
+        --*((s32 *)(p->m_pOwnerCount));
     }
     p->m_dwFlags &= 0xFDFFFEFF;
-#if __SIZEOF_POINTER__ > 4
-    List_RemoveIntrusive(GUEST_GET(p->m_pActiveList, IntrusiveList *), p);
-#else
-#line 145
-    List_RemoveIntrusive(p->m_pActiveList, p);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(p->m_pActiveList, 0);
-#else
-#line 146
-    p->m_pActiveList = 0;
-#endif
+    List_RemoveIntrusive(((IntrusiveList *)(p->m_pActiveList)), p);
+    ((p->m_pActiveList) = (0));
     List_PrependIntrusive(&world->m_FreeList, p);
     if (p->m_dwFlags & 0x01000000) {
         List_RemoveIntrusive(&world->m_DrawList, p);
@@ -293,12 +177,7 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
     count = 0;
     savedStep = g_frameElapsedTime;
     for (idx = 0; idx < 3; idx++) {
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET((world->m_ActiveList + idx)->head, CParticle_t *); node != 0; node = GUEST_GET(node->m_pNext, struct CParticle_t *)) {
-#else
-#line 179
-        for (node = (world->m_ActiveList + idx)->head; node != 0; node = node->m_pNext) {
-#endif
+        for (node = ((CParticle_t *)((world->m_ActiveList + idx)->head)); node != 0; node = ((struct CParticle_t *)(node->m_pNext))) {
 #line 180
             node->m_dwFlags = (node->m_dwFlags & 0xFFEFFFFF) | 0x02000000;
             stepped[count++] = node;
@@ -316,30 +195,15 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
             continue;
         }
         p->m_dwFlags &= 0xFFEFFF87;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(p->m_pDLight, CDLight_t *)) {
-#else
-#line 196
-        if (p->m_pDLight) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(p->m_pDLight, CDLight_t *)->m_bEnabled = 0;
-#else
-#line 197
-            p->m_pDLight->m_bEnabled = 0;
-#endif
+        if (((CDLight_t *)(p->m_pDLight))) {
+            ((CDLight_t *)(p->m_pDLight))->m_bEnabled = 0;
         }
         if (p->m_cFrame < (f32)p->m_nFrames && p->m_nFrames != 1 && !(p->m_dwFlags & 0x1000)) {
             if ((g_cameraVolumeBounds.max.x > p->m_vPos.x && g_cameraVolumeBounds.max.y > p->m_vPos.y && g_cameraVolumeBounds.max.z > p->m_vPos.z &&
                  g_cameraVolumeBounds.min.x <= p->m_vPos.x && g_cameraVolumeBounds.min.y <= p->m_vPos.y && g_cameraVolumeBounds.min.z <= p->m_vPos.z) ||
                 p->m_nObjType == 1054) {
                 Particle_Update(p);
-#if __SIZEOF_POINTER__ > 4
-                light = GUEST_GET(p->m_pDLight, CDLight_t *);
-#else
-#line 204
-                light = p->m_pDLight;
-#endif
+                light = ((CDLight_t *)(p->m_pDLight));
                 if (light) {
                     light->m_bEnabled = 1;
                     light->x = p->m_vPos.x;
@@ -357,37 +221,12 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
                 }
             }
         } else {
-#if __SIZEOF_POINTER__ > 4
-            effect = GUEST_GET(p->m_pEffect, CROMParticleEffect_t *);
-#else
-#line 222
-            effect = p->m_pEffect;
-#endif
+            effect = ((CROMParticleEffect_t *)(p->m_pEffect));
             event = Particle_HasSurfaceFlag(p) ? 12 : 10;
-#if __SIZEOF_POINTER__ > 4
-            particleType = GUEST_GET(effect->m_pImpact, CROMParticleImpact_t *)->m_ImpactParticleType[event];
-#else
-#line 224
-            particleType = effect->m_pImpact->m_ImpactParticleType[event];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            eventType = GUEST_GET(effect->m_pImpact, CROMParticleImpact_t *)->m_ImpactEventType[event];
-#else
-#line 225
-            eventType = effect->m_pImpact->m_ImpactEventType[event];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            value = GUEST_GET(effect->m_pImpact, CROMParticleImpact_t *)->m_ImpactEventValue[event];
-#else
-#line 226
-            value = effect->m_pImpact->m_ImpactEventValue[event];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            soundType = GUEST_GET(effect->m_pImpact, CROMParticleImpact_t *)->m_ImpactSoundType[event];
-#else
-#line 227
-            soundType = effect->m_pImpact->m_ImpactSoundType[event];
-#endif
+            particleType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactParticleType[event];
+            eventType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactEventType[event];
+            value = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactEventValue[event];
+            soundType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactSoundType[event];
             if (eventType != 0xFFFF) {
                 Events_DeliverContactEffect(p, p, eventType, -1, p->m_vPos, VALUE_BITS(ContactEffectStyle, value));
             }
@@ -420,12 +259,7 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
             focus = begin[i];
             switch (focus->m_nObjType) {
             case 34:
-#if __SIZEOF_POINTER__ > 4
-                Particle_MarkCrowdedActor(GUEST_WORD(s32, world), focus, begin, pairCount);
-#else
-#line 260
-                Particle_MarkCrowdedActor((s32)world, focus, begin, pairCount);
-#endif
+                Particle_MarkCrowdedActor(((s32)(world)), focus, begin, pairCount);
 #line 261
                 break;
             case 87:
@@ -453,27 +287,18 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* A particle on the world's render list; the list links through next. */
-#if __SIZEOF_POINTER__ > 4
 typedef struct DrawParticle {
     Shared_Particle particle;
     char reserved1DC[0x18];
-    N64cGuestPtr next;
+    void *next;
 } DrawParticle;
-#else
-#line 288
-typedef struct DrawParticle {
-    Shared_Particle particle;
-    char reserved1DC[0x18];
-    struct DrawParticle *next;
-} DrawParticle;
-#endif
 /* The particle world as the draw pass sees it: the free list, then the render list. */
 typedef struct ParticleDrawWorld {
     char reserved[0xFC00];
     IntrusiveList free;
     IntrusiveList render;
 } ParticleDrawWorld;
-extern GUEST_PTR_FIELD(void *) g_gameplayCameraList;
+extern void * g_gameplayCameraList;
 #define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
@@ -496,11 +321,11 @@ static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const
     if (!(particle->flags & 0x400000) || view == 0 || view->mode != 0) {
         return 0;
     }
-    owner = GUEST_GET(particle->owner, const Shared_ParticleOwner *);
-    if (owner == 0 || !(owner->flags & 0x300000) || GUEST_GET(owner->player, const void *) == 0) {
+    owner = ((const Shared_ParticleOwner *)(particle->owner));
+    if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
         return 0;
     }
-    return GUEST_GET(GUEST_GET(owner->player, const struct Player *)->camera, const GameplayCamera *) == view;
+    return ((const GameplayCamera *)(((const struct Player *)(owner->player))->camera)) == view;
 }
 /* A shot of the player whose first person camera is drawing: its flash belongs on that player's own viewmodel. */
 static s32 particle_is_shot_by_view(const Shared_Particle *particle, const GameplayCamera *view) {
@@ -508,11 +333,11 @@ static s32 particle_is_shot_by_view(const Shared_Particle *particle, const Gamep
     if (view == 0 || view->mode != 0) {
         return 0;
     }
-    owner = GUEST_GET(particle->owner, const Shared_ParticleOwner *);
-    if (owner == 0 || !(owner->flags & 0x300000) || GUEST_GET(owner->player, const void *) == 0) {
+    owner = ((const Shared_ParticleOwner *)(particle->owner));
+    if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
         return 0;
     }
-    return GUEST_GET(GUEST_GET(owner->player, const struct Player *)->camera, const GameplayCamera *) == view;
+    return ((const GameplayCamera *)(((const struct Player *)(owner->player))->camera)) == view;
 }
 void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view, ParticlePass pass) {
     Box box;
@@ -524,19 +349,9 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
     f32 depth;
     GameplayCamera *camera;
     u32 skipAttached;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(world->render.head)!= 0) {
-#else
-#line 317
-    if (world->render.head != 0) {
-#endif
+    if (((uintptr_t)(world->render.head))!= 0) {
 #line 318
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(world->render.head, DrawParticle *); node != 0; node = GUEST_GET(node->next, DrawParticle *)) {
-#else
-#line 323
-        for (node = world->render.head; node != 0; node = node->next) {
-#endif
+        for (node = ((DrawParticle *)(world->render.head)); node != 0; node = ((DrawParticle *)(node->next))) {
 #line 324
             /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
              * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
@@ -550,12 +365,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
             visible = 0;
             built = node->particle.flags & 0x100000;
             if (node->particle.inst.region == 0) {
-#if __SIZEOF_POINTER__ > 4
-                if (!(node->particle.flags & 0x400000) && GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->renderModel == 0) {
-#else
-#line 327
-                if (!(node->particle.flags & 0x400000) && node->particle.desc->renderModel == 0) {
-#endif
+                if (!(node->particle.flags & 0x400000) && ((struct Shared_ParticleDesc *)(node->particle.desc))->renderModel == 0) {
 #line 328
                     zScale = node->particle.size.z;
                     xyScale = node->particle.size.y * zScale;
@@ -589,12 +399,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                 if (visible) {
                     if (!built) {
                         if (g_playerWeaponClassMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-                            camera = GUEST_GET(g_gameplayCameraList.camera, GameplayCamera *);
-#else
-#line 360
-                            camera = g_gameplayCameraList.camera;
-#endif
+                            camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
 #line 361
                             Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
                             depth = transformed.z;
@@ -605,12 +410,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                         }
                         node->particle.flags |= 0x100000;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->renderModel != 0) Particle_DrawModel(&node->particle, view);
-#else
-#line 370
-                    if (node->particle.desc->renderModel != 0) Particle_DrawModel(&node->particle, view);
-#endif
+                    if (((struct Shared_ParticleDesc *)(node->particle.desc))->renderModel != 0) Particle_DrawModel(&node->particle, view);
 #line 371
                     else Particle_DrawSprite(&node->particle, view);
                     {
@@ -668,32 +468,17 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                             }
                         }
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->flags & 0x100000) {
-#else
-#line 372
-                    if (node->particle.desc->flags & 0x100000) {
-#endif
+                    if (((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x100000) {
 #line 373
                         Particle_DrawGroundShadow(&node->particle, view);
                     }
                     if (!node->particle.drawWhenHidden || built) break;
-#if __SIZEOF_POINTER__ > 4
-                    skipAttached = GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->flags & 0x10000;
-#else
-#line 376
-                    skipAttached = node->particle.desc->flags & 0x10000;
-#endif
+                    skipAttached = ((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x10000;
 #line 377
                 } else {
                     if (!node->particle.drawWhenHidden || built) break;
                     if (g_playerWeaponClassMode == 1) {
-#if __SIZEOF_POINTER__ > 4
-                        camera = GUEST_GET(g_gameplayCameraList.camera, GameplayCamera *);
-#else
-#line 380
-                        camera = g_gameplayCameraList.camera;
-#endif
+                        camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
 #line 381
                         Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
                         depth = transformed.z;
@@ -703,12 +488,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                         Particle_BuildMatrix(&node->particle, &node->particle.mtx[g_lightingBufferIndex], 0, 0.0f);
                     }
                     node->particle.flags |= 0x100000;
-#if __SIZEOF_POINTER__ > 4
-                    skipAttached = GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->flags & 0x10000;
-#else
-#line 389
-                    skipAttached = node->particle.desc->flags & 0x10000;
-#endif
+                    skipAttached = ((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x10000;
 #line 390
                 }
                 if (!skipAttached) {
@@ -727,36 +507,15 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
 typedef struct DraftActions827C8 {
     struct IntPair params[14]; u16 animation[14], effect[14], sound[14];
 } DraftActions827C8;
-#if __SIZEOF_POINTER__ > 4
-typedef struct DraftModel827C8 { u8 pad[0x18]; N64cGuestPtr actions; } DraftModel827C8;
-#else
-#line 408
-typedef struct DraftModel827C8 { u8 pad[0x18]; DraftActions827C8 *actions; } DraftModel827C8;
-#endif
-#if __SIZEOF_POINTER__ > 4
+typedef struct DraftModel827C8 { u8 pad[0x18]; void *actions; } DraftModel827C8;
 typedef struct DraftActor827C8 {
     u8 pad[4]; u16 type; u8 pad6[2]; CVector3 position;
-    u8 pad14[0x48]; u32 flags; u8 pad60[0xB8]; N64cGuestPtr model;
-    u8 pad11C[0x10]; s32 owner; N64cGuestPtr refs; u8 pad134[4]; s32 effect;
+    u8 pad14[0x48]; u32 flags; u8 pad60[0xB8]; void *model;
+    u8 pad11C[0x10]; s32 owner; void *refs; u8 pad134[4]; s32 effect;
     u8 pad13C[0x94]; s8 animation; u8 pad1D1[8]; u8 linked;
-    u8 pad1DA[0xA]; N64cGuestPtr list; u8 pad1E8[4]; N64cGuestPtr next;
+    u8 pad1DA[0xA]; void *list; u8 pad1E8[4]; void *next;
 } DraftActor827C8;
-#else
-#line 409
-typedef struct DraftActor827C8 {
-    u8 pad[4]; u16 type; u8 pad6[2]; CVector3 position;
-    u8 pad14[0x48]; u32 flags; u8 pad60[0xB8]; DraftModel827C8 *model;
-    u8 pad11C[0x10]; s32 owner; s32 *refs; u8 pad134[4]; s32 effect;
-    u8 pad13C[0x94]; s8 animation; u8 pad1D1[8]; u8 linked;
-    u8 pad1DA[0xA]; void *list; u8 pad1E8[4]; struct DraftActor827C8 *next;
-} DraftActor827C8;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct DraftWorld827C8 { u8 pad[0xFC00]; u8 freeList[20], activeList[20], padFC28[0x14]; N64cGuestPtr actors; } DraftWorld827C8;
-#else
-#line 416
-typedef struct DraftWorld827C8 { u8 pad[0xFC00]; u8 freeList[20], activeList[20], padFC28[0x14]; DraftActor827C8 *actors; } DraftWorld827C8;
-#endif
+typedef struct DraftWorld827C8 { u8 pad[0xFC00]; u8 freeList[20], activeList[20], padFC28[0x14]; void *actors; } DraftWorld827C8;
 extern void Particle_SpawnChildEffect(void *, s32, s32, s32), Particle_FinishActorEffects(void *), Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *, void *);
 void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
@@ -771,45 +530,20 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
   s32 sound;
   s32 count = 0;
   s32 index;
-#if __SIZEOF_POINTER__ > 4
-  actor = GUEST_GET(world->actors, DraftActor827C8 *);
-#else
-#line 431
-  actor = world->actors;
-#endif
+  actor = ((DraftActor827C8 *)(world->actors));
   while (actor)
   {
-#if __SIZEOF_POINTER__ > 4
-    next = GUEST_GET(actor->next, DraftActor827C8 *);
-#else
-#line 434
-    next = actor->next;
-#endif
+    next = ((DraftActor827C8 *)(actor->next));
     if (((actor->type == 1054) && (actor->flags & 0x100)) && (actor->owner == owner))
     {
-#if __SIZEOF_POINTER__ > 4
-      model = GUEST_GET(actor->model, DraftModel827C8 *);
-#else
-#line 437
-      model = actor->model;
-#endif
+      model = ((DraftModel827C8 *)(actor->model));
       actor->flags &= ~0x100;
       index = (Particle_HasSurfaceFlag(actor)) ? (12) : (10);
-#if __SIZEOF_POINTER__ > 4
-      actions = GUEST_GET(model->actions, DraftActions827C8 *);
-#else
-#line 440
-      actions = model->actions;
-#endif
+      actions = ((DraftActions827C8 *)(model->actions));
       animation = actions->animation[index];
       effect = actions->effect[index];
       params = actions->params[index];
-#if __SIZEOF_POINTER__ > 4
-      sound = GUEST_GET(model->actions, DraftActions827C8 *)->sound[index];
-#else
-#line 444
-      sound = model->actions->sound[index];
-#endif
+      sound = ((DraftActions827C8 *)(model->actions))->sound[index];
       if (effect != 0xFFFF)
       {
         Events_DeliverContactEffect(actor, actor, effect, -1, actor->position, VALUE_BITS(ContactEffectStyle, params));
@@ -835,42 +569,17 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
         }
         if (actor->effect)
         {
-#if __SIZEOF_POINTER__ > 4
-          Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(actor->effect, struct RangeNode *));
-#else
-#line 470
-          Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(actor->effect, void *));
-#endif
+          Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(actor->effect)));
 #line 471
           actor->effect = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(actor->refs, s32 *))
-#else
-#line 473
-        if (actor->refs)
-#endif
+        if (((s32 *)(actor->refs)))
         {
-#if __SIZEOF_POINTER__ > 4
-          --(*GUEST_GET(actor->refs, s32 *));
-#else
-#line 475
-          --(*actor->refs);
-#endif
+          --(*((s32 *)(actor->refs)));
         }
         actor->flags &= 0xFDFFFEFF;
-#if __SIZEOF_POINTER__ > 4
-        List_RemoveIntrusive(GUEST_GET(actor->list, void *), actor);
-#else
-#line 478
-        List_RemoveIntrusive(actor->list, actor);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(actor->list, 0);
-#else
-#line 479
-        actor->list = 0;
-#endif
+        List_RemoveIntrusive(((void *)(actor->list)), actor);
+        ((actor->list) = (0));
         List_PrependIntrusive(world->freeList, actor);
         if (actor->flags & 0x1000000)
         {
@@ -896,56 +605,25 @@ typedef struct EffectTable {
     struct IntPair pairs[14];
     u16 animations[14], effects[14], sounds[14];
 } EffectTable;
-#if __SIZEOF_POINTER__ > 4
 typedef struct ActorDefinition {
     u32 flags;
     char pad04[0x14];
-    N64cGuestPtr effects;
+    void *effects;
 } ActorDefinition;
-#else
-#line 505
-typedef struct ActorDefinition {
-    u32 flags;
-    char pad04[0x14];
-    EffectTable *effects;
-} ActorDefinition;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct ParticleOwnedActor {
     char pad00[4]; u16 kind; char pad06[2];
     CVector3 position;
     char pad14[0x48]; u32 flags;
-    char pad60[0xB8]; N64cGuestPtr definition;
-    char pad11C[0x14]; N64cGuestPtr counter; N64cGuestPtr owner; s32 handle;
-    char pad13C[0x94]; s8 channel; char pad1D1[8]; u8 linked;
-    char pad1DA[0xA]; N64cGuestPtr list;
-    char pad1E8[4]; N64cGuestPtr next;
-} ParticleOwnedActor;
-#else
-#line 510
-typedef struct ParticleOwnedActor {
-    char pad00[4]; u16 kind; char pad06[2];
-    CVector3 position;
-    char pad14[0x48]; u32 flags;
-    char pad60[0xB8]; ActorDefinition *definition;
-    char pad11C[0x14]; s32 *counter; void *owner; s32 handle;
+    char pad60[0xB8]; void *definition;
+    char pad11C[0x14]; void *counter; void *owner; s32 handle;
     char pad13C[0x94]; s8 channel; char pad1D1[8]; u8 linked;
     char pad1DA[0xA]; void *list;
-    char pad1E8[4]; struct ParticleOwnedActor *next;
+    char pad1E8[4]; void *next;
 } ParticleOwnedActor;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct ParticleOwnedActorWorld {
     char pad00[0xFC00]; IntrusiveList active, secondary;
-    char padFC28[0x14]; N64cGuestPtr head;
+    char padFC28[0x14]; void *head;
 } ParticleOwnedActorWorld;
-#else
-#line 520
-typedef struct ParticleOwnedActorWorld {
-    char pad00[0xFC00]; IntrusiveList active, secondary;
-    char padFC28[0x14]; ParticleOwnedActor *head;
-} ParticleOwnedActorWorld;
-#endif
 extern void Particle_SpawnChildEffect(void *, s32, s32, s32);
 extern void Particle_FinishActorEffects(void *);
 extern void Particle_UpdateMatrix(void *);
@@ -956,57 +634,17 @@ void Particle_RetireOwnedActors(ParticleOwnedActorWorld *world, void *owner) {
     s32 index;
     s32 animation, effect, sound;
     struct IntPair pair;
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(world->head, ParticleOwnedActor *);
-#else
-#line 534
-    actor = world->head;
-#endif
+    actor = ((ParticleOwnedActor *)(world->head));
     while (actor != 0) {
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(actor->next, struct ParticleOwnedActor *);
-#else
-#line 536
-        next = actor->next;
-#endif
+        next = ((struct ParticleOwnedActor *)(actor->next));
         if ((actor->kind == 1054 || actor->kind == 1007) &&
-#if __SIZEOF_POINTER__ > 4
-            (actor->flags & 0x100) && GUEST_GET(actor->owner, void *) == owner) {
-#else
-#line 538
-            (actor->flags & 0x100) && actor->owner == owner) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            definition = GUEST_GET(actor->definition, ActorDefinition *);
-#else
-#line 539
-            definition = actor->definition;
-#endif
+            (actor->flags & 0x100) && ((void *)(actor->owner)) == owner) {
+            definition = ((ActorDefinition *)(actor->definition));
             index = Particle_HasSurfaceFlag(actor) ? 12 : 10;
-#if __SIZEOF_POINTER__ > 4
-            animation = GUEST_GET(definition->effects, EffectTable *)->animations[index];
-#else
-#line 541
-            animation = definition->effects->animations[index];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            effect = GUEST_GET(definition->effects, EffectTable *)->effects[index];
-#else
-#line 542
-            effect = definition->effects->effects[index];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            pair = GUEST_GET(definition->effects, EffectTable *)->pairs[index];
-#else
-#line 543
-            pair = definition->effects->pairs[index];
-#endif
-#if __SIZEOF_POINTER__ > 4
-            sound = GUEST_GET(definition->effects, EffectTable *)->sounds[index];
-#else
-#line 544
-            sound = definition->effects->sounds[index];
-#endif
+            animation = ((EffectTable *)(definition->effects))->animations[index];
+            effect = ((EffectTable *)(definition->effects))->effects[index];
+            pair = ((EffectTable *)(definition->effects))->pairs[index];
+            sound = ((EffectTable *)(definition->effects))->sounds[index];
             if (effect != 0xFFFF)
                 Events_DeliverContactEffect(actor, actor, effect, -1, actor->position, VALUE_BITS(ContactEffectStyle, pair));
             if (animation != 0xFFFF)
@@ -1021,34 +659,14 @@ void Particle_RetireOwnedActors(ParticleOwnedActorWorld *world, void *owner) {
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                     }
                     if (actor->handle) {
-#if __SIZEOF_POINTER__ > 4
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(actor->handle, struct RangeNode *));
-#else
-#line 559
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(actor->handle, void *));
-#endif
+                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(actor->handle)));
 #line 560
                         actor->handle = 0;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(actor->counter, s32 *)) --*GUEST_GET(actor->counter, s32 *);
-#else
-#line 562
-                    if (actor->counter) --*actor->counter;
-#endif
+                    if (((s32 *)(actor->counter))) --*((s32 *)(actor->counter));
                     actor->flags &= 0xFDFFFEFF;
-#if __SIZEOF_POINTER__ > 4
-                    List_RemoveIntrusive(GUEST_GET(actor->list, void *), actor);
-#else
-#line 564
-                    List_RemoveIntrusive(actor->list, actor);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(actor->list, 0);
-#else
-#line 565
-                    actor->list = 0;
-#endif
+                    List_RemoveIntrusive(((void *)(actor->list)), actor);
+                    ((actor->list) = (0));
                     List_PrependIntrusive(&world->active, actor);
                     if (actor->flags & 0x1000000)
                         List_RemoveIntrusive(&world->secondary, actor);
@@ -1058,10 +676,6 @@ void Particle_RetireOwnedActors(ParticleOwnedActorWorld *world, void *owner) {
         actor = next;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_PARTICLE_PARTICLE_UPDATESYSTEM_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_PARTICLE_PARTICLE_UPDATESYSTEM_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -28,191 +28,76 @@ void Menu_AdvanceTextRows(void) {
     s32 line;
     s32 index;
 
-#if __SIZEOF_POINTER__ > 4
-    line = GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->length;
-#else
-#line 31
-    line = g_extraOptionsScreen->length;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    index = GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->value;
-#else
-#line 32
-    index = g_extraOptionsScreen->value;
-#endif
+    line = ((struct NumberPadScreen *)(g_extraOptionsScreen))->length;
+    index = ((struct NumberPadScreen *)(g_extraOptionsScreen))->value;
     do {
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(GUEST_GET(CREDITS_LINES, N64cGuestPtr *)[index], char *);
-#else
-#line 35
-        text = CREDITS_LINES[index];
-#endif
+        text = ((char *)(((void **)(CREDITS_LINES))[index]));
 
         if (text != 0) {
             index++;
         }
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0);
-#else
-#line 39
-        item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0);
 #line 40
         switch (line) {
         case 0:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0);
-#else
-#line 42
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0);
 #line 43
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 1);
-#else
-#line 45
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 1);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 1);
 #line 46
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 2);
-#else
-#line 48
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 2);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 2);
 #line 49
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 3);
-#else
-#line 51
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 3);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 3);
 #line 52
             break;
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 4);
-#else
-#line 54
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 4);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 4);
 #line 55
             break;
         case 5:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 5);
-#else
-#line 57
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 5);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 5);
 #line 58
             break;
         case 6:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 6);
-#else
-#line 60
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 6);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 6);
 #line 61
             break;
         case 7:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 7);
-#else
-#line 63
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 7);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 7);
 #line 64
             break;
         case 8:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 8);
-#else
-#line 66
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 8);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 8);
 #line 67
             break;
         case 9:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_ROW0 + 9);
-#else
-#line 69
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_ROW0 + 9);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_ROW0 + 9);
 #line 70
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(item->text, text);
-#else
-#line 72
-        item->text = text;
-#endif
+        ((item->text) = (text));
 #line 73
         line++;
     } while (line < 10);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(GUEST_GET(CREDITS_LINES, N64cGuestPtr *)[GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->value]) != 0)
-#else
-#line 75
-        if (CREDITS_LINES[g_extraOptionsScreen->value] != 0)
-#endif
+        if (((uintptr_t)(((void **)(CREDITS_LINES))[((struct NumberPadScreen *)(g_extraOptionsScreen))->value])) != 0)
 
     {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->length == 0) {
-#else
-#line 78
-        if (g_extraOptionsScreen->length == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->value++;
-#else
-#line 79
-            g_extraOptionsScreen->value++;
-#endif
+        if (((struct NumberPadScreen *)(g_extraOptionsScreen))->length == 0) {
+            ((struct NumberPadScreen *)(g_extraOptionsScreen))->value++;
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->pad, SlotSelectionWidget *), 0);
-#else
-#line 82
-        Widget_SetWidgetFlag08(g_extraOptionsScreen->pad, 0);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->pad)), 0);
 #line 83
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->window, void *), ID_CLOSE), 1);
-#else
-#line 83
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, ID_CLOSE), 1);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct NumberPadScreen *)(g_extraOptionsScreen))->window)), ID_CLOSE), 1);
 #line 84
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->cursor = 1;
-#else
-#line 84
-        g_extraOptionsScreen->cursor = 1;
-#endif
+        ((struct NumberPadScreen *)(g_extraOptionsScreen))->cursor = 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->length > 0) {
-#else
-#line 86
-    if (g_extraOptionsScreen->length > 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->length--;
-#else
-#line 87
-        g_extraOptionsScreen->length--;
-#endif
+    if (((struct NumberPadScreen *)(g_extraOptionsScreen))->length > 0) {
+        ((struct NumberPadScreen *)(g_extraOptionsScreen))->length--;
     }
 }

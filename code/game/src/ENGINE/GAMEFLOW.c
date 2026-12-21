@@ -31,26 +31,14 @@ void InitFrameRing(RenderState *state) {
     u32 i, count, previous, next;
     CGameStatus *counters;
     Frame *view;
-#if __SIZEOF_POINTER__ > 4
-    osCreateMesgQueue(&g_gameSchedulerMessageQueue, GUEST_PTR(GUEST_WORD(s32, g_gameSchedulerMessages), void **), 4096);
+    osCreateMesgQueue(&g_gameSchedulerMessageQueue, g_gameSchedulerMessages, 4096);
     XPlus_FillMemory(g_schedulerThreadStack, 7, 0x2000);
-    Sched_InitializeSchedulerThread((void *)&g_systemScheduler, GUEST_WORD(s32, (g_schedulerThreadStack + 0x2000)), g_schedulerThreadPriority, 0, 1);
-#else
-#line 39
-    osCreateMesgQueue(&g_gameSchedulerMessageQueue, GUEST_PTR(g_gameSchedulerMessages, void *), 4096);
-    XPlus_FillMemory(g_schedulerThreadStack, 7, 0x2000);
-    Sched_InitializeSchedulerThread((void *)&g_systemScheduler, (s32)(g_schedulerThreadStack + 0x2000), g_schedulerThreadPriority, 0, 1);
-#endif
+    Sched_InitializeSchedulerThread((void *)&g_systemScheduler, ((s32)((g_schedulerThreadStack + 0x2000))), g_schedulerThreadPriority, 0, 1);
 #line 42
     osScAddClient(&g_systemScheduler, &g_gameSchedulerClient, &g_gameSchedulerMessageQueue);
     state->handle = -1;
     BeginSessionFadeIn(state);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_displayListCursor, 0);
-#else
-#line 45
-    g_displayListCursor = 0;
-#endif
+    ((g_displayListCursor) = (0));
     R_MtxIdent((void *)&g_skyEffectProjectionMatrix);
     if (g_systemBootMarkerComparison) {
         Control_ResetActorSnapshot();
@@ -75,18 +63,10 @@ void InitFrameRing(RenderState *state) {
         next = count + 1;
         next = (i + next) % count;
         view->done.type = 2;
-#if __SIZEOF_POINTER__ > 4
-        view->colorImage = GUEST_WORD(unsigned int, GUEST_GET(g_colorImageBuffers[i], void *));
-
-        view->previous = GUEST_WORD(unsigned int, &state->ring.views[previous]);
-        view->next = GUEST_WORD(unsigned int, &state->ring.views[next]);
-#else
-#line 73
-        view->colorImage = g_colorImageBuffers[i];
+        view->colorImage = ((void *)(g_colorImageBuffers[i]));
 
         view->previous = &state->ring.views[previous];
         view->next = &state->ring.views[next];
-#endif
 #line 77
         ClearFrameDirection(view++);
         ++i;
@@ -106,21 +86,16 @@ void InitFrameRing(RenderState *state) {
 #endif
 #include "COMMON/RECORDRECAT1C.H"
 extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameSchedulerMessage;
-#else
-#line 113
-extern s16 *g_gameSchedulerMessage;
-#endif
+extern void *g_gameSchedulerMessage;
 extern s32 g_schedulerRetracesSinceSwap;
 extern s32 g_schedulerSwapPending;
 extern s32 g_schedulerFrameQueueWriteIndex;
 extern s32 g_schedulerQueuedFrameCount;
 extern s32 g_schedulerFrameQueueReadIndex;
-extern s32 g_schedulerPendingFramebuffer;
+extern uintptr_t g_schedulerPendingFramebuffer, g_schedulerDisplayedFramebuffer;
 #if defined(VERSION_US_REV1)
-extern char addrLow_Tengine_QueryArtsendOverride[];
-extern void Libultra_SetDebugLinkCallback(void *segment);
+extern char Tengine_QueryArtsendOverride[];
+extern void native_dev_handler_set(void *segment);
 #endif
 extern void Boot_DisplayBlack(s32 active);
 extern void Pools_ResetPlayers(void *players);
@@ -148,16 +123,11 @@ void RunGameLoop(GameSession *session) {
     s16 *msg;
     if (!ready) {
     ready = 1;
-    Audiomgr_InitHeap();
+    rw_audio_init_game_heap();
     Boot_DisplayBlack(1);
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
-#if __SIZEOF_POINTER__ > 4
-    Boot_DisplaySwap(GUEST_WORD(s32, GUEST_GET(g_colorImageBuffers[0], void *)));
-#else
-#line 148
-    Boot_DisplaySwap((s32)g_colorImageBuffers[0]);
-#endif
+    Boot_DisplaySwap(g_colorImageBuffers[0]);
 #line 149
     Boot_DisplayBlack(0);
     if (CONSOLE_TV_TYPE == 0) {
@@ -165,12 +135,7 @@ void RunGameLoop(GameSession *session) {
     } else {
         g_displayedFramebufferAndRefreshRate[1] = 60.0f;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_gameSchedulerMessage, 0);
-#else
-#line 155
-    g_gameSchedulerMessage = 0;
-#endif
+    ((g_gameSchedulerMessage) = (0));
     g_gameModeTransitionFrames = 2;
     g_schedulerRetracesSinceSwap = 0;
     g_lastFrameRetraceCount = 0;
@@ -181,19 +146,14 @@ void RunGameLoop(GameSession *session) {
     g_schedulerFrameQueueWriteIndex = 0;
     g_schedulerQueuedFrameCount = 0;
     g_schedulerFrameQueueReadIndex = 0;
-    g_displayedFramebufferAndRefreshRate[0] = 0.0f;
+    g_schedulerDisplayedFramebuffer = 0;
     g_schedulerPendingFramebuffer = 0;
     InitFrameRing((RenderState *)session);
 #if defined(VERSION_US_REV1)
-    Libultra_SetDebugLinkCallback(addrLow_Tengine_QueryArtsendOverride);
+    native_dev_handler_set(Tengine_QueryArtsendOverride);
 #endif
     for (i = 0; i < g_renderFrameBufferCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        XPlus_FillMemory(GUEST_GET(g_colorImageBuffers[i], void *), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
-#else
-#line 174
-        XPlus_FillMemory(g_colorImageBuffers[i], 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
-#endif
+        XPlus_FillMemory(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
     }
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
@@ -222,18 +182,12 @@ void RunGameLoop(GameSession *session) {
     }
     {
         Shared_Game *game = currentGame();
-#if __SIZEOF_POINTER__ > 4
         {
             OSMesg schedMsg;
             if (osRecvMesg(&g_gameSchedulerMessageQueue, &schedMsg, 0) != 0) return;
-            msg = GUEST_PTR(schedMsg, s32 *);
-            GUEST_SET(g_gameSchedulerMessage, msg);
+            msg = ((s32 *)(uintptr_t)(schedMsg));
+            ((g_gameSchedulerMessage) = (msg));
         }
-#else
-#line 222
-        if (osRecvMesg(&g_gameSchedulerMessageQueue, (OSMesg *)&g_gameSchedulerMessage, 0) != 0) return;
-        msg = g_gameSchedulerMessage;
-#endif
 #line 224
         switch (*msg) {
         case 1:
@@ -241,26 +195,11 @@ void RunGameLoop(GameSession *session) {
             break;
         case 2:
             if (msg == &session->ring.frames[0].done.type) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_currentTaskFrame, &session->ring.frames[0]);
-#else
-#line 233
-                g_currentTaskFrame = &session->ring.frames[0];
-#endif
+                ((g_currentTaskFrame) = (&session->ring.frames[0]));
             } else if (msg == &session->ring.frames[1].done.type) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_currentTaskFrame, &session->ring.frames[1]);
-#else
-#line 235
-                g_currentTaskFrame = &session->ring.frames[1];
-#endif
+                ((g_currentTaskFrame) = (&session->ring.frames[1]));
             } else if (msg == &session->ring.frames[2].done.type) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(g_currentTaskFrame, &session->ring.frames[2]);
-#else
-#line 237
-                g_currentTaskFrame = &session->ring.frames[2];
-#endif
+                ((g_currentTaskFrame) = (&session->ring.frames[2]));
             }
             if (session->mode == 20) {
                 g_gameModeTransitionFrames++;
@@ -302,8 +241,8 @@ extern void R_CaptureViewport(const void *);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 void BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
-    Frame *root = GUEST_GET(g_gameSession.ring.current, Frame *);
-    GUEST_SET(g_displayListCursor, root);
+    Frame *root = ((Frame *)(g_gameSession.ring.current));
+    ((g_displayListCursor) = (root));
     R_QueueBegin(root);
     R_CaptureViewReset();
     R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
@@ -321,11 +260,7 @@ void BeginFrameDisplayList(void *world) {
 }
 
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
-#if __SIZEOF_POINTER__ > 4
 extern void Sched_SendSchedulerTask(void *, void *);
-#else
-extern void Sched_SendSchedulerTask(int, int);
-#endif
 /* The scheduler carries the frame identity. The native queue owns the draws. */
 void SubmitFrameTasks(Display *display, Frame *frame)
 {
@@ -333,36 +268,17 @@ void SubmitFrameTasks(Display *display, Frame *frame)
     task = &frame->task;
     task->list.type = 1;
     task->list.flags = 0;
-#if __SIZEOF_POINTER__ > 4
-    task->list.data_ptr = GUEST_WORD(unsigned int, frame);
-#else
     task->list.data_ptr = (u64 *)frame;
-#endif
     task->list.data_size = 0;
     frame->task.next = 0;
-#if __SIZEOF_POINTER__ > 4
-    task->msgQ = GUEST_WORD(unsigned int, &g_gameSchedulerMessageQueue);
-    task->msg = GUEST_WORD(unsigned int, &frame->done);
-#else
-#line 313
     task->msgQ = &g_gameSchedulerMessageQueue;
     task->msg = &frame->done;
-#endif
 #line 315
     task->framebuffer = frame->colorImage;
     task->flags = 0x23;
-#if __SIZEOF_POINTER__ > 4
     Sched_SendSchedulerTask(&g_systemScheduler, &frame->task);
-#else
-    Sched_SendSchedulerTask(GUEST_WORD(int, &g_systemScheduler), GUEST_WORD(int, &frame->task));
-#endif
     g_gameFrameCounter++;
     g_gameLoopFrameCount++;
     g_lightingBufferIndex ^= 1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(display->current, &display->frames[g_gameFrameCounter % g_renderFrameBufferCount]);
-#else
-#line 352
-    display->current = &display->frames[g_gameFrameCounter % g_renderFrameBufferCount];
-#endif
+    ((display->current) = (&display->frames[g_gameFrameCounter % g_renderFrameBufferCount]));
 }

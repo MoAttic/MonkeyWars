@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ALPARAM_S_H
 #define COMMON_ALPARAM_S_H
@@ -16,26 +16,11 @@ typedef struct ALFilter_s ALFilter_s;
 
 struct ALFilter_s;
 struct ALFilter_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 17
-    struct ALFilter_s *source;
-#endif
-#line 18
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
+    void *source;
 #line 18
     void *handler;
-#endif
 #line 19
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr setParam;
-#else
-#line 19
-    s32 (*setParam)(void *, s32, void *);
-#endif
+    void *setParam;
 #line 20
     s16 inp;
     s16 outp;
@@ -64,35 +49,20 @@ enum {
 };
 struct ALParam_s;
 struct ALParam_s {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 47
-    struct ALParam_s *next;
-#endif
+    void *next;
 #line 48
     s32 delta;
     s16 type;
     union {
         s32 i;
         f32 f;
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr p;
-#else
-#line 53
         void *p;
-#endif
 #line 54
     } data;
     union {
         s32 i;
         f32 f;
-#if __SIZEOF_POINTER__ > 4
-        N64cGuestPtr p;
-#else
-#line 58
         void *p;
-#endif
 #line 59
     } moredata;
 };
@@ -100,22 +70,12 @@ struct ALParam_s {
 struct ALStartParam;
 typedef struct ALStartParam ALStartParam;
 struct ALStartParam {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 65
-    struct ALParam_s *next;
-#endif
+    void *next;
 #line 66
     s32 delta;
     s16 type;
     s16 unity;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr wave;
-#else
-#line 69
     void *wave;
-#endif
 #line 70
 };
 /* AL_FILTER_FREE_VOICE update: the physical voice to return to the synth driver. */
@@ -123,21 +83,11 @@ struct PVoice_s;
 struct ALFreeParam;
 typedef struct ALFreeParam ALFreeParam;
 struct ALFreeParam {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 76
-    struct ALParam_s *next;
-#endif
+    void *next;
 #line 77
     s32 delta;
     s16 type;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pvoice;
-#else
-#line 79
-    struct PVoice_s *pvoice;
-#endif
+    void *pvoice;
 #line 80
 };
 
@@ -146,12 +96,7 @@ struct ALFilter_s;
 struct ALParam_s;
 struct ALEnvMixer {
     ALFilter_s filter;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 87
     void *state;
-#endif
 #line 88
     s16 pan;
     s16 volume;
@@ -168,26 +113,11 @@ struct ALEnvMixer {
     s32 delta;
     s32 segEnd;
     s32 first;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ctrlList;
-#else
-#line 103
-    struct ALParam_s *ctrlList;
-#endif
+    void *ctrlList;
 #line 104
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ctrlTail;
-#else
-#line 104
-    struct ALParam_s *ctrlTail;
-#endif
+    void *ctrlTail;
 #line 105
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sources;
-#else
-#line 105
-    struct ALFilter_s **sources;
-#endif
+    void *sources;
 #line 106
     s32 motion;
 };
@@ -198,25 +128,12 @@ struct AudioLowPassFilter;
 struct AudioLowPassFilter {
     s16 cutoff;
     s16 gain;
-#if __SIZEOF_POINTER__ > 4
     union __attribute__((packed, aligned(4))) {
         s16 taps[16];
         s64 alignment;
     } coefficients;
-#else
-#line 115
-    union {
-        s16 taps[16];
-        s64 alignment;
-    } coefficients;
-#endif
 #line 119
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 119
-    AudioPoleFilterState *state;
-#endif
+    void *state;
 #line 120
     s32 first;
 };
@@ -246,11 +163,7 @@ extern float g_audioEnvelopeFallbackRate;
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALPARAM_S_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALPARAM_S_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

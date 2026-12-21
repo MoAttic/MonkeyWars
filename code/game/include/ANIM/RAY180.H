@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef ANIM_RAY180_H
 #define ANIM_RAY180_H
@@ -21,12 +21,7 @@ struct Ray180 {
     f32 height; /* 0x1C */
     char pad20[0x1C];
     u32 flags; /* 0x3C */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 22
-    struct CCollisionInfo2_t *surface; /* 0x40 */
-#endif
+    void *surface;
 #line 23
     CVector3 start;
     CVector3 end;
@@ -46,12 +41,7 @@ struct ElementE8 {
     char pad0[0x68];
     MatrixF transform; /* 0x68 */
     u8 padA8[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 41
-    void **resource; /* 0xB4 */
-#endif
+    void *resource;
 #line 42
     Box box;
     char padD0[0x8];
@@ -64,12 +54,7 @@ typedef struct ElementE8 ElementE8;
 
 struct Hit8;
 struct Hit8 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr element;
-#else
-#line 53
-    ElementE8 *element;
-#endif
+    void *element;
 #line 54
     f32 t;
 };
@@ -88,33 +73,18 @@ typedef struct PlatformCollisionEntryOwner PlatformCollisionEntryOwner;
 struct PlatformCollisionEntryOwner;
 struct PlatformCollisionEntryOwner {
     u8 pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr entries;
-#else
-#line 71
-    u8 *entries;
-#endif
+    void *entries;
 #line 72
 };
 
 struct ActorCPlatformCollisionTraceShape;
 struct ActorCPlatformCollisionTraceShape {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 76
-    PlatformCollisionEntryOwner *owner;
-#endif
+    void *owner;
 #line 77
     u8 pad04[8];
     f32 radius;
     u8 pad10[0x30];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr collisionShape;
-#else
-#line 80
     void *collisionShape;
-#endif
 #line 81
     u8 pad44[0x18];
     f32 movementX;
@@ -140,19 +110,9 @@ typedef struct SurfaceHit SurfaceHit;
 
 struct EntryC;
 struct EntryC {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 105
-    void **resource;
-#endif
+    void *resource;
 #line 106
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rect;
-#else
-#line 106
-    CQuatern *rect;
-#endif
+    void *rect;
 #line 107
     s32 reservedWord;
 };
@@ -176,12 +136,7 @@ struct PlatformCollisionQuery {
     s32 wordC;
     s32 word10;
     u8 pad14[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 129
-    PlatformCollisionEntryOwner *owner;
-#endif
+    void *owner;
 #line 130
     s32 index;
     u8 pad5C[0x84];
@@ -218,20 +173,10 @@ struct ActorB0 {
     u8 pad0[0x1C];
     f32 height; /* 0x1C */
     u8 pad20[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr flags;
-#else
-#line 165
-    s32 *flags;
-#endif
+    void *flags;
 #line 166
     u8 pad44[0x68];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 167
-    u8 *data;
-#endif
+    void *data;
 #line 168
 };
 
@@ -292,12 +237,7 @@ struct SurfaceHit {
     CVector3 point; /* 0x18 */
     u8 pad24[0x24];
     CVector3 normal; /* 0x48 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr input;
-#else
-#line 227
     void *input;
-#endif
 #line 228
     s32 index;
     u8 pad5C[0x80];
@@ -329,47 +269,22 @@ typedef struct ActorB0 ActorB0;
 
 struct ContextB0;
 struct ContextB0 {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr ray;
-#else
-#line 258
-    void *ray; /* Ray shared by collision traversal callbacks. */
-#endif
+    void *ray;
 #line 259
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr start;
-#else
-#line 259
-    CVector3 *start;
-#endif
+    void *start;
 #line 260
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr end;
-#else
-#line 260
-    CVector3 *end;
-#endif
+    void *end;
 #line 261
     MatrixF matrix;
     f32 reach;
     s32 segments;
     f32 step;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr element;
-#else
-#line 265
-    ElementE8 *element;
-#endif
+    void *element;
 #line 266
     s32 kind;
     u32 flags; /* 0x60 */
     MatrixF transform; /* 0x64 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vertices;
-#else
-#line 269
-    void *vertices; /* 0xA4 */
-#endif
+    void *vertices;
 #line 270
     s32 isKind9;
     char padAC[0x4];
@@ -390,12 +305,7 @@ struct CollisionProbe {
     u8 pad14[0xC];
     f32 floor;
     u8 pad24[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 289
-    struct PlatformCollisionEntryOwner *owner;
-#endif
+    void *owner;
 #line 290
     s32 flags38;
     u8 pad3C[0xC4];
@@ -417,12 +327,7 @@ struct QueryE0 {
     s32 word14;
     CVector3 vectors[4];
     CVector3 result;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr input;
-#else
-#line 310
     void *input;
-#endif
 #line 311
     s32 index;
     u8 pad5C[0x84];
@@ -448,20 +353,10 @@ struct PlatformActivityPhaseView {
 
 struct ActorCPlatformCollisionProcessRiderMotion;
 struct ActorCPlatformCollisionProcessRiderMotion {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 335
-    PlatformCollisionEntryOwner *owner;
-#endif
+    void *owner;
 #line 336
     u8 pad04[0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr flags;
-#else
-#line 337
-    s32 *flags;
-#endif
+    void *flags;
 #line 338
     Triple previous;
     Triple position;
@@ -484,12 +379,7 @@ struct InputCPlatformCollisionLiftActorToSurface {
     u8 pad14[0xC];
     f32 floor;
     u8 pad24[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 359
     void *owner;
-#endif
 #line 360
     s32 flags38;
     u8 pad3C[0xC4];
@@ -523,26 +413,17 @@ typedef struct CollisionVertex {
     f32 x, y, z;
     char padC[0xC];
     u32 clipFlags; /* 0x18 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr position;
-#else
-#line 392
-    s16 *position; /* 0x1C */
-#endif
+    void *position;
 #line 393
 } CollisionVertex;
 
 
 extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
 
-extern void CPolyCollision_SwapSortedHits();
-extern void CPolyCollision_CompareSortedHits();
+extern void CPolyCollision_SwapHits();
+extern s32 CPolyCollision_CompareHitFractions();
 extern void Graphu64_ComputeViewMatrix(MatrixF *, CVector3 *, CVector3 *, CVector3 *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_ANIM_RAY180_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_ANIM_RAY180_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

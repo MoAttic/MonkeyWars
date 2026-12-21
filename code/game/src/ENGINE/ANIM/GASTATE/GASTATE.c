@@ -29,28 +29,18 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Gastate_IsAnimationResourceRetained(Anim *);
 
 
-static inline s32 load(Anim *anim, s32 table, s32 key, s32 id) {
+static inline s32 load(Anim *anim, uintptr_t table, s32 key, s32 id) {
     s32 size;
     s32 clip;
     void *header;
 
     if (id == -1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(anim->resource, 0);
-#else
-#line 36
-        anim->resource = 0;
-#endif
+        ((anim->resource) = (void *)(0));
 #line 37
         return 0;
     }
-    clip = LocatePackSection(GUEST_PTR(table, void *), key, id, &size);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(anim->resource, Cache_RequestResource(0, clip, clip, size, 4, GUEST_WORD(s32, anim), &Gastate_AnimationResourceCallbackEntry, &g_animationText, 0));
-#else
-#line 40
-    anim->resource = Cache_RequestResource(0, clip, clip, size, 4, GUEST_WORD(int, anim), &Gastate_AnimationResourceCallbackEntry, &g_animationText, 0);
-#endif
+    clip = LocatePackSection(((void *)(table)), key, id, &size);
+    ((anim->resource) = (Cache_RequestResource(0, clip, clip, size, 4, (uintptr_t)anim, &Polytrak2_RebuildExpandedAnimationResource, &g_animationText, 0)));
 #line 41
     if (Gastate_IsAnimationResourceRetained(anim) == 0) {
         return 0;
@@ -91,7 +81,7 @@ static __inline__ f32 wrapAngle(CGameAnimateState_t *anim,f32 time) {
     return Graphu64_InterpolateWrappedValue(time-(f32)first,(f32)keys[first]*g_rootMotionWrappedAngleScale,(f32)keys[last]*g_rootMotionWrappedAngleScale);
 }
 
-void Gastate_SwitchRequestedAnimation(Anim *anim, s32 table, s32 key, s32 blend, s32 *switched, Anim *previous) {
+void Gastate_SwitchRequestedAnimation(Anim *anim, uintptr_t table, s32 key, s32 blend, s32 *switched, Anim *previous) {
     s32 current;
     s32 next;
     Anim saved;

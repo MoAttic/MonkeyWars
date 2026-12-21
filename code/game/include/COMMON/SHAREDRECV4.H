@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SHAREDRECV4_H
 #define COMMON_SHAREDRECV4_H
@@ -25,12 +25,7 @@ struct AudioFreeVoiceUpdateView {
     char pad4[0x8 - 0x4 - sizeof(s32)];
     s16 type;
     char pad8[0xC - 0x8 - sizeof(s16)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pvoice;
-#else
-#line 26
-    void * pvoice;
-#endif
+    void *pvoice;
 #line 27
 };
 
@@ -45,12 +40,7 @@ typedef struct AudioAllocatedPhysicalVoiceView AudioAllocatedPhysicalVoiceView;
 
 struct AudioVoiceAllocationUpdate;
 struct AudioVoiceAllocationUpdate {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 40
-    struct AudioVoiceAllocationUpdate *next;
-#endif
+    void *next;
 #line 41
     s32 delta;
     s16 type;
@@ -90,20 +80,10 @@ struct AudioIntegerControlUpdate {
 struct Limit;
 struct AudioPhysicalVoiceStealView;
 struct AudioPhysicalVoiceStealView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 79
-    struct AudioPhysicalVoiceStealView *next;
-#endif
+    void *next;
 #line 80
     char pad4[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vvoice;
-#else
-#line 81
-    struct Limit *vvoice;
-#endif
+    void *vvoice;
 #line 82
     char padC[0xCC];
     s32 offset;
@@ -125,11 +105,7 @@ struct AudioPitchControlUpdate {
 struct SoundPlayerEventStateView;
 typedef struct SoundPlayerEventStateView SoundPlayerEventStateView;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDRECV4_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDRECV4_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

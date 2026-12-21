@@ -3,9 +3,8 @@
 /* The native animation clip (code/assets/anim_clip_guest.h) as the game's pose code uses it on a 64 bit host. The clip is
  * decoded once from the resource cache's guest copy and read through a 32 bit token the game keeps in AnimInfo, so no
  * pose code walks the resource with pointer arithmetic. Plain types only: the game does not take shim headers. */
-#if __SIZEOF_POINTER__ > 4
-extern unsigned int pack_anim_clip_for_resource(unsigned int nodeWord, unsigned int packWord);
-extern void pack_anim_clip_drop_node(unsigned int nodeWord);
+extern unsigned int pack_anim_clip_for_resource(const void *node, const void *pack);
+extern void pack_anim_clip_drop_node(const void *node);
 extern int pack_anim_token_bone(unsigned int token, unsigned int joint, short *translation, short *rotation);
 extern const float *pack_anim_token_initial_position(unsigned int token, unsigned int joint);
 extern const short *pack_anim_token_initial_rotation(unsigned int token, unsigned int joint);
@@ -13,7 +12,6 @@ extern const float *pack_anim_token_translation(unsigned int token, int channel,
 extern const float *pack_anim_token_rotation(unsigned int token, int channel, unsigned int frame);
 extern int pack_anim_token_frames(unsigned int token, float framePosition, int frameCount, int loopStart, float *blend,
                                   unsigned int frames[4]);
-extern int pack_anim_object_info_for_resource(unsigned int packWord, unsigned short info[2]);
-extern int pack_anim_locate_section(unsigned int packWord, int bankKey, int index, int *key, int *size);
-#endif
+extern int pack_anim_object_info_for_resource(const void *pack, unsigned short info[2]);
+extern int pack_anim_locate_section(const void *pack, int bankKey, int index, int *key, int *size);
 #endif

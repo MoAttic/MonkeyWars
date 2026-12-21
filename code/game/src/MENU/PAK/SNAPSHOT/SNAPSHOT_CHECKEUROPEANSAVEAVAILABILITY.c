@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "MENU/PAK_PROFILE_PROMPT_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -30,7 +31,7 @@ s32 Note_NeedsIdRepair(s32);
 void Note_DecodeNoteText(u8 *, u8 *, s32);
 u32 Note_BytesToPakPages(u32);
 s32 Snapshot_EvaluateSaveChannel(void *, s32, s32 *, s32 *);
-void * Menu_OpenDialog(void *, void *, s32, s32, s32);
+void *Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 extern s32 g_pakDialogPromptScannedChannel;
 extern s32 g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability;
 /* Per-version dialog scripts opened by Snapshot_CheckControllerPak. */
@@ -67,41 +68,19 @@ extern s32 D_0044FE74_eu_x, D_0044FEBC_eu_x, g_pakSnapshotCapacityPromptEu, D_00
 /* The game's two Controller Pak note names (PAL: per language). */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileGameNames[];
+extern void *g_pakProfileGameNames[];
+extern void *g_pakSnapshotGameNames[];
+#define PAK_NOTE_NAME_1 ((char *)(g_pakProfileGameNames[g_languageIndex]))
+#define PAK_NOTE_NAME_2 ((char *)(g_pakSnapshotGameNames[g_languageIndex]))
 #else
-#line 69
-extern char *g_pakProfileGameNames[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSnapshotGameNames[];
-#else
-#line 70
-extern char *g_pakSnapshotGameNames[];
-#endif
-#if __SIZEOF_POINTER__ > 4
-#define PAK_NOTE_NAME_1 GUEST_GET(g_pakProfileGameNames[g_languageIndex], char *)
-#define PAK_NOTE_NAME_2 GUEST_GET(g_pakSnapshotGameNames[g_languageIndex], char *)
-#else
-#line 71
-#define PAK_NOTE_NAME_1 g_pakProfileGameNames[g_languageIndex]
-#define PAK_NOTE_NAME_2 g_pakSnapshotGameNames[g_languageIndex]
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-#define PAK_NOTE_NAME_1 GUEST_GET(g_pakProfileGameNameFixed, char *)
-#define PAK_NOTE_NAME_2 GUEST_GET(g_pakSnapshotGameNameFixed, char *)
-#else
-#line 74
-#define PAK_NOTE_NAME_1 g_pakProfileGameNameFixed
-#define PAK_NOTE_NAME_2 g_pakSnapshotGameNameFixed
-#endif
+#define PAK_NOTE_NAME_1 ((char *)(g_pakProfileGameNameFixed))
+#define PAK_NOTE_NAME_2 ((char *)(g_pakSnapshotGameNameFixed))
 #endif
 extern s32 g_worldSnapshotNoteBytes;
 #include "COMMON/GAME_SESSION.H"
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, GUEST_FIELD(void *))
+extern void * g_matchEndingTeamWheelClose;
+#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 extern s32 g_pakUseScannedChannel;
 /* Timer_FindNextAvailableChannel's scan: from the channel after currentChannel (or 0), the first channel whose probe is not -2; -1 if none. */
 static inline s32 Pak_ScanNextChannel(s32 currentChannel) {
@@ -166,12 +145,7 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
     if (Control_AnyControllerConnected() == 0) {
         g_pakMenuPromptAccepted = 1;
         g_pakUsable = 0;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_CONTROLLER, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 144
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_CONTROLLER, (s32)menu->player, (s32) menu->slot, 0);
-#endif
+        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_CONTROLLER, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 145
         g_pakStartButtonLatched = 1;
         g_pakScanActive = 0;
@@ -182,12 +156,7 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
         if (g_introSelectedItem == -1) {
             g_pakMenuPromptAccepted = 1;
             g_pakUsable = 0;
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 154
-            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, (s32)menu->player, (s32) menu->slot, 0);
-#endif
+            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 155
             g_pakScanActive = 0;
             g_pakStartButtonLatched = 1;
@@ -196,19 +165,9 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
     }
     error = Note_NeedsIdRepair(g_introSelectedItem);
     if (error == 0) {
-#if __SIZEOF_POINTER__ > 4
-        CommitSessionInputs(GUEST_PTR(GUEST_WORD(s32, &g_gameSession), void *));
-#else
-#line 162
-        CommitSessionInputs(&g_gameSession);
-#endif
+        CommitSessionInputs(((void *)(((uintptr_t)(&g_gameSession)))));
 #line 163
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(menu->slot, PakMenuSlot *)->inputFlags & 0x1000) && (g_pakStartButtonLatched == 0)) {
-#else
-#line 163
-        if ((menu->slot->inputFlags & 0x1000) && (g_pakStartButtonLatched == 0)) {
-#endif
+        if ((((PakMenuSlot *)(menu->slot))->inputFlags & 0x1000) && (g_pakStartButtonLatched == 0)) {
 #line 164
             g_pakRequestLatched = 1;
             g_pakStartButtonLatched = 1;
@@ -219,12 +178,7 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
             if (Note_GetStatus(g_introSelectedItem) == -2) {
                 g_pakMenuPromptAccepted = 1;
                 g_pakUsable = 0;
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 173
-                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, (s32)menu->player, (s32) menu->slot, 0);
-#endif
+                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 174
                 g_pakScanActive = 0;
                 g_pakStartButtonLatched = 1;
@@ -251,12 +205,7 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
             if (Note_GetStatus(g_introSelectedItem) == -2) {
                 g_pakMenuPromptAccepted = 1;
                 g_pakUsable = 0;
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 199
-                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, (s32)menu->player, (s32) menu->slot, 0);
-#endif
+                Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_NO_PAK, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 200
                 g_pakScanActive = 0;
                 g_pakStartButtonLatched = 1;
@@ -276,33 +225,18 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
                         if (freeBytes >= (s32)minBytes && freeBytes < (s32)maxBytes) {
                             g_pakMenuPromptAccepted = 1;
                             g_pakRequestLatched = 1;
-#if __SIZEOF_POINTER__ > 4
-                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_LOW_SPACE, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), (s32)GUEST_SYMBOL_VALUE(g_pakDialogPromptScannedChannel));
-#else
-#line 218
-                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_LOW_SPACE, (s32)menu->player, (s32) menu->slot, (s32) &g_pakDialogPromptScannedChannel);
-#endif
+                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_LOW_SPACE, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), (intptr_t)((uintptr_t)&(g_pakDialogPromptScannedChannel)));
 #line 219
                         } else if (freeBytes < (s32)minBytes) {
                             g_pakMenuPromptAccepted = 1;
                             g_pakRequestLatched = 1;
-#if __SIZEOF_POINTER__ > 4
-                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), (s32)GUEST_SYMBOL_VALUE(g_pakDialogPromptScannedChannel));
-#else
-#line 222
-                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, (s32)menu->player, (s32) menu->slot, (s32) &g_pakDialogPromptScannedChannel);
-#endif
+                            Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), (intptr_t)((uintptr_t)&(g_pakDialogPromptScannedChannel)));
 #line 223
                         }
                     } else {
                         g_pakMenuPromptAccepted = 1;
                         g_pakRequestLatched = 1;
-#if __SIZEOF_POINTER__ > 4
-                        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), (s32)GUEST_SYMBOL_VALUE(g_pakDialogPromptScannedChannel));
-#else
-#line 227
-                        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, (s32)menu->player, (s32) menu->slot, (s32) &g_pakDialogPromptScannedChannel);
-#endif
+                        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &PAK_DIALOG_FULL, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), (intptr_t)((uintptr_t)&(g_pakDialogPromptScannedChannel)));
 #line 228
                     }
                 }
@@ -314,12 +248,7 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
     if (error != 0) {
         g_pakMenuPromptAccepted = 1;
         g_pakRequestLatched = 1;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), (s32)GUEST_SYMBOL_VALUE(g_pakDialogPromptScannedChannel));
-#else
-#line 238
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, (s32)menu->player, (s32) menu->slot, (s32) &g_pakDialogPromptScannedChannel);
-#endif
+        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), (intptr_t)((uintptr_t)&(g_pakDialogPromptScannedChannel)));
 #line 239
     }
 finish:
@@ -333,8 +262,8 @@ finish:
 #include "TYPES.H"
 extern s32 g_pakUseScannedChannel, g_pakPlayerMessagePending;
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, GUEST_FIELD(void *))
+extern void * g_matchEndingTeamWheelClose;
+#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 extern s32 g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, g_worldSnapshotNoteBytes;
 extern char g_pakDialogDamagedPak[];
 extern void Note_ProbeStatus(s32 ch);
@@ -343,41 +272,26 @@ extern s32 Note_IsChannelReady(s32 ch);
 extern s32 Note_NeedsIdRepair(s32 ch);
 extern void Snapshot_CreateSaveSnapshot(ActorOwnerView *);
 extern u32 Note_Crc32(void *data, u32 size, u32 seed);
-void *Menu_OpenDialog(void *, void *, s32, s32, s32);
+void *Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 /* The channel the pak menu works on: the scanned channel g_introSelectedItem while g_pakUseScannedChannel is set, else the slot's. */
 static __inline__ void pakGetChannel(Shared_PakMenu *menu, s32 *channel) {
     if (g_pakUseScannedChannel != 0) {
         *channel = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        *channel = GUEST_GET(menu->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 264
-        *channel = menu->owner->controllerPort;
-#endif
+        *channel = ((PakMenuSlot *)(menu->owner))->controllerPort;
 #line 265
     }
 }
 /* Timer_SetSaveTrailerValue's body: store the snapshot checksum after the g_worldSnapshotNoteBytes bytes of note data. */
 static __inline__ void pakSetChecksum(s32 offset, s32 value) {
-#if __SIZEOF_POINTER__ > 4
-    (GUEST_PTR((g_worldSnapshotNoteBytes + offset), struct PlayerPakTimerView *))->trailerValue = value;
-#else
-#line 269
-    ((struct PlayerPakTimerView *)(g_worldSnapshotNoteBytes + offset))->trailerValue = value;
-#endif
+    (((struct PlayerPakTimerView *)((g_worldSnapshotNoteBytes + offset))))->trailerValue = value;
 #line 270
 }
 /* Opens the pak menu for a snapshot save: unless a message is pending (g_pakPlayerMessagePending), probes the channel's
    Controller Pak; a ready pak gets the save snapshot with its checksum and the note list (Snapshot_MarkSaveNotes),
    otherwise the damaged-pak (g_pakDialogDamagedPak) or g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability prompt opens. Twin of Snapshot_BeginProfileSave. */
 void Snapshot_BeginSnapshotSave(Shared_PakMenu *menu) {
-#if __SIZEOF_POINTER__ > 4
-    ActorOwnerView *owner = GUEST_GET(menu->player, ActorOwnerView *);
-#else
-#line 275
-    ActorOwnerView *owner = menu->player;
-#endif
+    ActorOwnerView *owner = ((ActorOwnerView *)(menu->player));
 #line 276
     ActorOwnerView *player;
     s32 channel;
@@ -398,38 +312,21 @@ void Snapshot_BeginSnapshotSave(Shared_PakMenu *menu) {
     if (g_pakUseScannedChannel) {
         Note_ProbeStatus(g_introSelectedItem);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Note_ProbeStatus(GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort);
-#else
-#line 295
-        Note_ProbeStatus(menu->slot->controllerPort);
-#endif
+        Note_ProbeStatus(((PakMenuSlot *)(menu->slot))->controllerPort);
 #line 296
     }
     if (!Note_GetStatus(channel)) {
         Snapshot_CreateSaveSnapshot(player);
-#if __SIZEOF_POINTER__ > 4
-        pakSetChecksum(GUEST_WORD(s32, GUEST_GET(g_pakSaveSnapshot, SaveSnapshot *)), Note_Crc32(GUEST_GET(g_pakSaveSnapshot, SaveSnapshot *), g_worldSnapshotNoteBytes + 1548, 11));
-#else
-#line 299
-        pakSetChecksum((s32)g_pakSaveSnapshot, Note_Crc32(g_pakSaveSnapshot, g_worldSnapshotNoteBytes + 1548, 11));
-#endif
+        pakSetChecksum(((s32)(((SaveSnapshot *)(g_pakSaveSnapshot)))), Note_Crc32(((SaveSnapshot *)(g_pakSaveSnapshot)), g_worldSnapshotNoteBytes + 1548, 11));
 #line 300
         Snapshot_MarkSaveNotes(menu);
         return;
     }
     g_pakMenuPromptAccepted = 1;
     if (Note_IsChannelReady(channel)) {
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog((char *)&(GUEST_GET(player->owner, GameplayCamera *))->messageList, g_pakDialogDamagedPak, GUEST_WORD(s32, player), ((s32)GUEST_GET_WORD(player->controller)), 1);
+        Menu_OpenDialog((char *)&(((GameplayCamera *)(player->owner)))->messageList, g_pakDialogDamagedPak, ((intptr_t)(player)), ((intptr_t)((uintptr_t)(player->controller))), 1);
     } else if (Note_NeedsIdRepair(channel)) {
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, GUEST_WORD(s32, player), ((s32)GUEST_GET_WORD(player->controller)), (s32)GUEST_SYMBOL_VALUE(g_pakAlternateReadyDialogResource));
-#else
-#line 305
-        Menu_OpenDialog((char *)&((GameplayCamera *)player->owner)->messageList, g_pakDialogDamagedPak, (s32)player, (s32)player->controller, 1);
-    } else if (Note_NeedsIdRepair(channel)) {
-        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, (s32)player, (s32)player->controller, (s32)g_pakAlternateReadyDialogResource);
-#endif
+        Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability, ((intptr_t)(player)), ((intptr_t)((uintptr_t)(player->controller))), (intptr_t)((uintptr_t)&(g_pakAlternateReadyDialogResource)));
 #line 308
     }
 }

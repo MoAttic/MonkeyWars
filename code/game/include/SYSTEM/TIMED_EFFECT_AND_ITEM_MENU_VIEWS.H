@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef SYSTEM_TIMED_EFFECT_AND_ITEM_MENU_VIEWS_H
 #define SYSTEM_TIMED_EFFECT_AND_ITEM_MENU_VIEWS_H
@@ -34,12 +34,7 @@ struct TimedEffectCallbackView {
 };
 struct ToggleMenuPlayerInputView {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 35
-    struct View *view; /* 0x5DC: viewport owner used by the toggle-menu renderer */
-#endif
+    void *view;
 #line 36
     char pad5E0[0x6AC - 0x5E0];
     s32 held;
@@ -47,12 +42,7 @@ struct ToggleMenuPlayerInputView {
 };
 struct Sprite {
     s32 format;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 42
-    char *data;
-#endif
+    void *data;
 #line 43
     s32 primaryData;
     s32 secondaryData;
@@ -74,12 +64,7 @@ struct AttachedEffectPoolView {
     char pad0[0x7588];
     char attachedEffectLists;
     char pad7588[0x7594 - 0x7588 - sizeof(char)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr activeAttachedEffects;
-#else
-#line 63
-    void * activeAttachedEffects;
-#endif
+    void *activeAttachedEffects;
 #line 64
 };
 struct ItemMenuToggleStateView {
@@ -96,19 +81,8 @@ struct ItemMenuToggleStateView {
 };
 struct AttachedEffectTimerView {
     char pad0[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 79
-    void * next;
-#endif
+    void *next;
 #line 80
-#if __SIZEOF_POINTER__ > 4
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(N64cGuestPtr))];
-#else
-#line 80
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(void*))];
-#endif
 #line 81
     f32 remainingTime;
     char pad8[0xC - 0x8 - sizeof(f32)];
@@ -123,20 +97,10 @@ struct ItemMenuCursorState {
 };
 struct AttachedEffectDetachState {
     u8 pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 94
-    EffectBoneNode *node;
-#endif
+    void *node;
 #line 95
     u8 padC[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 96
     void *object;
-#endif
 #line 97
     u8 pad20[4];
     f32 value;
@@ -145,22 +109,13 @@ struct AttachedEffectDetachState {
 };
 struct EffectCallbackEntryView {
     unsigned char padding_0[24];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 104
-    void (*callback)(void *);
-#endif
+    void *callback;
 #line 105
 };
 extern void Fx_AccumulateEffectComponents(EffectColorContribution *contribution);
-extern void Fx_AddTimedCallback(s32 ownerAddress, s32 callback, s32 callbackData, s32 remainingCalls, f32 interval);
+extern void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 remainingCalls, f32 interval);
 extern void Fx_ClampScalarRange(f32 *scalarPointer);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_TIMED_EFFECT_AND_ITEM_MENU_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_TIMED_EFFECT_AND_ITEM_MENU_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -24,8 +24,8 @@ extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
  * submitted through Gobjinst_DrawModelWithProjection. */
 extern s32 InstHdr_CanActorCastShadow(void *);
 extern f32 InstHdr_GetActorGroundHeight(char *);
-extern int Map_ReserveEntries(void *, s32);
-extern f32 Gu_Sqrtf(f32);
+extern void *Map_ReserveEntries(s32);
+extern f32 R_Sqrtf(f32);
 extern void Gdynlight_AccumulateLightDirections(void *, CVector3, void *, void *);
 extern void Graphu64_BuildPlaneProjectionMatrix(f32 *, CVector3 *, f32);
 extern void TranslateMatrix(void *, f32, f32, f32);
@@ -56,12 +56,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
                            ((struct LevelActor *)(obj))->position0.z,
                            InstHdr_GetActorShadowRadius((Actor_u1 *)(obj)));
     if (((struct LevelActor *)(obj))->flags & 0x10000000) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(((struct LevelActor *)(obj))->shadow)== 0) {
-#else
-#line 48
-        if (((struct LevelActor *)(obj))->shadow == 0) {
-#endif
+        if (((uintptr_t)(((struct LevelActor *)(obj))->shadow))== 0) {
 #line 49
             ground = InstHdr_GetActorGroundHeight(obj);
             if (((struct LevelActor *)(obj))->position0.y < ground) {
@@ -69,12 +64,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
             }
             diff = ((struct LevelActor *)(obj))->position0.y - ground;
             height = (512.0f < diff) ? 512.0f : diff;
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_SET(((struct LevelActor *)(obj))->shadow, Map_ReserveEntries(&g_actorMatrixPool, 1))) == 0) {
-#else
-#line 55
-            if ((((struct LevelActor *)(obj))->shadow = GUEST_PTR(Map_ReserveEntries(&g_actorMatrixPool, 1), void *)) == 0) {
-#endif
+            if ((((((struct LevelActor *)(obj))->shadow) = (Map_ReserveEntries(1)))) == 0) {
 #line 56
                 return;
             }
@@ -82,7 +72,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
             dir.x = ((struct Shared_ParticleLighting *)(light))->direction[0] * 0.007874016f;
             dir.y = ((struct Shared_ParticleLighting *)(light))->direction[1] * 0.007874016f;
             dir.z = ((struct Shared_ParticleLighting *)(light))->direction[2] * 0.007874016f;
-            strength = Gu_Sqrtf((f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] +
+            strength = R_Sqrtf((f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1]) *
                        -0.00090497744f;
@@ -111,44 +101,19 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
             scale = height * 0.003f + 1.0f;
             Graphu64_ScaleMatrixWorld(projection, scale, scale, scale);
             MatrixFromQuaternion((f32 *)(&((LevelActor *)obj)->rotation), turn);
-#if __SIZEOF_POINTER__ > 4
-            Graphu64_MultiplyAffineMatrices(GUEST_GET(((struct LevelActor *)(obj))->shadow, void *), projection, turn);
-#else
-#line 91
-            Graphu64_MultiplyAffineMatrices(((struct LevelActor *)(obj))->shadow, projection, turn);
-#endif
+            Graphu64_MultiplyAffineMatrices(((void *)(((struct LevelActor *)(obj))->shadow)), projection, turn);
 #line 92
-#if __SIZEOF_POINTER__ > 4
-            TranslateMatrix(GUEST_GET(((struct LevelActor *)(obj))->shadow, void *), ((struct LevelActor *)(obj))->position0.x, ground, ((struct LevelActor *)(obj))->position0.z);
-#else
-#line 92
-            TranslateMatrix(((struct LevelActor *)(obj))->shadow, ((struct LevelActor *)(obj))->position0.x, ground, ((struct LevelActor *)(obj))->position0.z);
-#endif
+            TranslateMatrix(((void *)(((struct LevelActor *)(obj))->shadow)), ((struct LevelActor *)(obj))->position0.x, ground, ((struct LevelActor *)(obj))->position0.z);
 #line 93
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(((struct LevelActor *)(obj))->shadow)== 0) {
-#else
-#line 93
-            if (((struct LevelActor *)(obj))->shadow == 0) {
-#endif
+            if (((uintptr_t)(((struct LevelActor *)(obj))->shadow))== 0) {
 #line 94
                 return;
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        Gobjinst_DrawModelWithProjection(obj, info, GUEST_GET(((struct LevelActor *)(obj))->shadow, void *), ((struct LevelActor *)(obj))->shadowAlpha);
-#else
-#line 97
-        Gobjinst_DrawModelWithProjection(obj, info, ((struct LevelActor *)(obj))->shadow, ((struct LevelActor *)(obj))->shadowAlpha);
-#endif
+        Gobjinst_DrawModelWithProjection(obj, info, ((void *)(((struct LevelActor *)(obj))->shadow)), ((struct LevelActor *)(obj))->shadowAlpha);
 #line 98
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GameObject_DrawBlobShadow((struct LevelActor *)obj, GUEST_GET(((struct ActorRenderSettings *)(info))->shadowOffset, CVector3 *), 0);
-#else
-#line 99
-        GameObject_DrawBlobShadow((struct LevelActor *)obj, ((struct ActorRenderSettings *)(info))->shadowOffset, 0);
-#endif
+        GameObject_DrawBlobShadow((struct LevelActor *)obj, ((CVector3 *)(((struct ActorRenderSettings *)(info))->shadowOffset)), 0);
 #line 100
     }
 }
@@ -179,7 +144,7 @@ void GameObject_DrawBlobShadow(struct LevelActor *actor, CVector3 *offset, s32 r
     PackedMatrixWords *packed;
     u8 targetAlpha;
 
-    packed = GUEST_PTR(Map_ReserveEntries(&g_actorMatrixPool, 1), void *);
+    packed = ((void *)(Map_ReserveEntries(1)));
     if (packed != 0) {
         groundHeight = InstHdr_GetShadowGroundHeight(actor, 0);
         height = (actor->position0.y + actor->eyeHeight) - groundHeight;

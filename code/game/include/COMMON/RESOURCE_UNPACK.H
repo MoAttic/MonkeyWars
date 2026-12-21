@@ -3,6 +3,6 @@
 #define COMMON_RESOURCE_UNPACK_H
 #include "TYPES.H"
 /* Bound to the shim's hand-written RNC codecs by shim-bindings.txt. */
-void Rnc_UnpackMethod1(const void *packed, void *output, s32 packedSize, s32 outputSize);
-s32 Rnc_UnpackMethod2();
+void Pack_GuestRnc1Unpack(const void *packed, void *output, s32 packedSize, s32 outputSize);
+s32 Pack_GuestRnc2Unpack();
 #endif

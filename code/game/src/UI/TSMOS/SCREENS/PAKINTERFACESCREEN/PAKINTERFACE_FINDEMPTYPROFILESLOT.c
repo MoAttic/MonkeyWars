@@ -15,12 +15,7 @@ int PAKInterface_FindEmptyProfileSlot(int player) {
 
     result = -1;
     for (i = 0; i < 4 && result == -1; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].records[i].player == -1) {
-#else
-#line 18
-        if (g_pakProfileScreenState->players[player].records[i].player == -1) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->players[player].records[i].player == -1) {
             result = i;
         }
     }

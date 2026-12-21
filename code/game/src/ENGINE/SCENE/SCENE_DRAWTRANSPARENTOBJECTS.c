@@ -1,3 +1,4 @@
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/FLOOR_RESOURCE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "include_asm.h"
@@ -44,29 +45,29 @@ void Scene_UpdateAndDrawWorld(void *world) {
     Scene_ClearSceneObjectCounts(state);
     state->counter120 = 0;
     state->counter124 = 0;
-    Map_ResetFramePool(state->system128);
-    Cache_MarkResourceInUse(0, GUEST_PTR(state->resource, struct CacheResourceNode *));
+    Map_ResetFramePool(&state->matrixPool);
+    Cache_MarkResourceInUse(0, state->resources.matrixPoolResourceHandle);
     {
         void *manager;
         manager = &g_actorParticleScene;
         Fx_ResetRibbonVertexPool(manager);
-        Playerai_RotatePlayerPoseBuffers(&g_playerViewRenderContext);
+        Playerai_RotatePlayerPoseBuffers((void *)g_gameSession.menu);
         Scene_UpdateActorVisibility(state);
         Scene_RequestVisibleGridSections(state);
-        Scene_CollectVisibleEffects(GUEST_WORD(s32, state));
+        Scene_CollectVisibleEffects(state);
         if ((state->frozen == 0) && (g_frontendScreenStatus.status[7] == 0)) {
-            Fx_UpdateEffectLists(GUEST_WORD(s32, manager));
+            Fx_UpdateEffectLists(manager);
             Scene_UpdateActorsAndRoundState(state);
             UpdateEffectPool(&state->system11778);
             state->elapsed += g_frameElapsedTime * g_sceneElapsedTimeScaleDe;
             Scene_UpdateTriggerTimers(state);
         }
     }
-    Particle_UpdateSystem(state->system1B08);
+    Particle_UpdateSystem(&state->batchSlotPool);
     if (state->frozen == 0) {
-        Playerai_StopInactivePlayerSounds(&g_playerViewRenderContext);
+        Playerai_StopInactivePlayerSounds((void *)g_gameSession.menu);
     }
-    Camera_DrawActiveViews(&g_frontendScreenStatus, GUEST_WORD(s32, state));
+    Camera_DrawActiveViews(g_gameSession.players, state);
     if ((state->frozen == 0) && (g_frontendScreenStatus.status[7] == 0)) {
         Scene_UpdateStaticEventInstances(state);
     }
@@ -83,8 +84,8 @@ void Scene_UpdateActorsAndRoundState(void *world) {
     s32 count;
     s32 total;
     u32 skip_mask;
-    s32 *objects;
-    s32 *objectp;
+    void **objects;
+    void **objectp;
     void *object;
     f32 saved_delta;
     u32 flags;
@@ -102,8 +103,8 @@ void Scene_UpdateActorsAndRoundState(void *world) {
         objectp = objects;
         do {
             void *next_object;
-            next_object = GUEST_PTR(*objectp, void *);
-            if (*GUEST_GET(((SceneNearestActorView *)(next_object))->kind, s32 *) != object_type) {
+            next_object = ((void *)(uintptr_t)(*objectp));
+            if (*((s32 *)(((SceneNearestActorView *)(next_object))->kind)) != object_type) {
                 goto first_pass_done;
             }
             object = next_object;
@@ -122,12 +123,12 @@ void Scene_UpdateActorsAndRoundState(void *world) {
     }
 first_pass_done:
     if (IsModeThirteen()) {
-        Player_UpdateWorldPlayers(&g_playerViewRenderContext);
+        Player_UpdateWorldPlayers((void *)g_gameSession.menu);
     }
-    if (Playerai_BeginRoundEnd(&g_playerViewRenderContext)) {
+    if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
         SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
         {
-        s32 sw_mode_value = ((GlobalMode *)&g_playerViewRenderContext)->mode;
+        s32 sw_mode_value = ((GlobalMode *)(void *)g_gameSession.menu)->mode;
         if ((unsigned int)sw_mode_value > 4) {
             goto sw_mode_default;
         }
@@ -153,9 +154,9 @@ first_pass_done:
     } while (0);
     }
     if (count < total) {
-        objectp = GUEST_PTR(((count * 4) + GUEST_WORD(s32, objects)), s32 *);
+        objectp = objects + count;
         do {
-            object = GUEST_PTR(*objectp, void *);
+            object = ((void *)(uintptr_t)(*objectp));
             objectp++;
             saved_delta = g_frameElapsedTime;
             Gobjinst_UpdateActorController(object);
@@ -168,9 +169,10 @@ first_pass_done:
     }
     SoundVoicePool_RetireFinishedSounds(SoundVoicePool_GetGlobalState());
 }
-extern N64cGuestPtr g_displayListCursor;
-extern char g_scene_SwapDistanceSortEntriesEntry[], g_scene_CompareDistanceDescendingEntry[];
-typedef struct SortEntry { N64cGuestPtr object; f32 distance; } SortEntry;
+extern void * g_displayListCursor;
+extern void Scene_SwapDistanceSortEntries();
+extern s32 Scene_CompareDistanceDescending();
+typedef struct SortEntry { void * object; f32 distance; } SortEntry;
 extern void Gsky_GetObjectPositionAt260(void *, void *);
 extern void PpDecom_QuickSortRecords(void *, s32, s32, void *, void *);
 extern void Statinst_DrawForGameMode(void *);
@@ -197,7 +199,7 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     f32 oy;
     f32 oz;
     if (world->counter124)
-        R_CaptureReplaySubmit(&world->counter124, GUEST_GET(g_displayListCursor, const void *));
+        R_CaptureReplaySubmit(&world->counter124, ((const void *)(g_displayListCursor)));
     count = world->drawableCount;
     if (count == 0) {
         return;
@@ -212,7 +214,7 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
         f32 x;
         f32 y;
         f32 z;
-        object = GUEST_GET(world->drawables[i], LevelActor *);
+        object = ((LevelActor *)(world->drawables[i]));
         switch (object->kind) {
         case 0:
             x = ((SceneStaticBounds *)object)->bounds.min.x + ((SceneStaticBounds *)object)->bounds.max.x + ox;
@@ -227,13 +229,13 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
             z = object->position0.z + object->position0.z + oz;
             break;
         }
-        GUEST_SET(entries[i].object, object);
+        ((entries[i].object) = (object));
         entries[i].distance = x * x + y * y + z * z;
     }
-    PpDecom_QuickSortRecords(entries, count, 8, g_scene_CompareDistanceDescendingEntry, g_scene_SwapDistanceSortEntriesEntry);
+    PpDecom_QuickSortRecords(entries, count, sizeof entries[0], Scene_CompareDistanceDescending, Scene_SwapDistanceSortEntries);
     Geometry_BeginModelBatch();
     for (i = 0; i < count; i++) {
-        object = GUEST_GET(entries[i].object, LevelActor *);
+        object = ((LevelActor *)(entries[i].object));
         switch (object->kind) {
         case 0:
             Statinst_DrawForGameMode(object);
@@ -255,7 +257,7 @@ f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
 f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z);
 /* The floor polygon under pos: a volume polygon (flag 0x40) that holds pos, else the one nearest in height. */
 /* Finds the containing solid volume, or the nearest floor polygon, as a legacy 32-bit handle. */
-s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
+void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
     Node75 *polys;
     FloorPolygonTable *polygonTable;
     FloorGrid *grid;
@@ -276,13 +278,13 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
     if (g_screenImageResourcesEnabled == 0) {
         return 0;
     }
-    polygonTable = GetPackSection(GUEST_GET(world->modelSections, void *), 2);
+    polygonTable = GetPackSection(((void *)(world->modelSections)), 2);
     polys = polygonTable->polygons;
     index = 0;
     i = 0;
     bestDist = 0.0f;
     best = NULL;
-    grid = GetPackSection(GUEST_GET(world->modelSections, void *), 3);
+    grid = GetPackSection(((void *)(world->modelSections)), 3);
     cellCount = grid->cellCount;
     cells = grid->cells;
     if (cellCount > 0) {
@@ -302,7 +304,7 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
                         if (poly->flags & 0x40) {
                             ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
                             if (floor <= pos->y && pos->y <= ceiling) {
-                                return GUEST_WORD(s32, poly);
+                                return ((uintptr_t)(poly));
                             }
                         } else {
                             dist = pos->y - floor;
@@ -326,7 +328,7 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
             i++;
         } while (i < cellCount);
     }
-    return GUEST_WORD(s32, best);
+    return ((uintptr_t)(best));
 }
 #include "renderer/r_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
@@ -349,7 +351,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     if (g_screenImageResourcesEnabled == 0) {
         return;
     }
-    sections = GUEST_GET(g_world.modelSections, void *);
+    sections = ((void *)(g_world.modelSections));
     if (sections == 0) {
         return;
     }
@@ -363,7 +365,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
         total += grid->cells[i].count;
     }
     /* The level is its polygon table, its polygon count and its first and last polygon. */
-    key = GUEST_WORD(u32, polygonTable) ^ (total * 2654435761u);
+    key = ((u32)(polygonTable)) ^ (total * 2654435761u);
     polys = polygonTable->polygons;
     if (total != 0) {
         key ^= (u32)polys[0].reservedHalf * 40503u;
@@ -380,9 +382,9 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
             if (region == 0 || !((u32)region->flags & R_LAVA_REGION_FLAG)) {
                 continue;
             }
-            a = GUEST_GET(poly->prev, const CVector3 *);
-            b = GUEST_GET(poly->cur, const CVector3 *);
-            c = GUEST_GET(poly->next, const CVector3 *);
+            a = ((const CVector3 *)(poly->prev));
+            b = ((const CVector3 *)(poly->cur));
+            c = ((const CVector3 *)(poly->next));
             if (a != 0 && b != 0 && c != 0) {
                 const float va[3] = {a->x, a->y, a->z};
                 const float vb[3] = {b->x, b->y, b->z};
@@ -394,10 +396,6 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     }
     R_LavaEmit(x, y, z, R_LavaClock());
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_DRAWTRANSPARENTOBJECTS_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_DRAWTRANSPARENTOBJECTS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

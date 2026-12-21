@@ -29,48 +29,23 @@ s32 Frontend_SelectPakOperationTextTwo(struct PakActionLabelView *field) {
         case 4: goto case_4;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationTwoDefaultLabel);
-#else
-#line 32
-    field->text = g_pakOperationTwoDefaultLabel;
-#endif
+    ((field->text) = (g_pakOperationTwoDefaultLabel));
 #line 33
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationTwoStateOneLabel);
-#else
-#line 35
-    field->text = g_pakOperationTwoStateOneLabel;
-#endif
+    ((field->text) = (g_pakOperationTwoStateOneLabel));
 #line 36
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationTwoStateTwoLabel);
-#else
-#line 38
-    field->text = g_pakOperationTwoStateTwoLabel;
-#endif
+    ((field->text) = (g_pakOperationTwoStateTwoLabel));
 #line 39
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationTwoStateThreeLabel);
-#else
-#line 41
-    field->text = g_pakOperationTwoStateThreeLabel;
-#endif
+    ((field->text) = (g_pakOperationTwoStateThreeLabel));
 #line 42
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_pakOperationTwoStateFourLabel);
-#else
-#line 44
-    field->text = g_pakOperationTwoStateFourLabel;
-#endif
+    ((field->text) = (g_pakOperationTwoStateFourLabel));
 #line 45
 done:
     return 0;

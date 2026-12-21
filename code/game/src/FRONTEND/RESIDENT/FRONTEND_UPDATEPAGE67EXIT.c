@@ -37,32 +37,12 @@ extern void Stage_StartConfiguredMatch(void);
 s32 Frontend_UpdatePage67Exit(s32 unused0, s32 unused1, s32 event) {
     s32 *pause;
     if (event == 1) {
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_residentChoiceScreen, void *)) != 1) {
-#else
-#line 39
-        if (Frontend_GetMenuImageState(g_residentChoiceScreen) != 1) {
-#endif
+        if (Frontend_GetMenuImageState(((void *)(g_residentChoiceScreen))) != 1) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        Frontend_DrawMenuImage(GUEST_GET(g_residentChoiceScreen, void *));
-#else
-#line 42
-        Frontend_DrawMenuImage(g_residentChoiceScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_AdvanceMenuImageTransition(GUEST_GET(g_residentChoiceScreen, void *));
-#else
-#line 43
-        Frontend_AdvanceMenuImageTransition(g_residentChoiceScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (Frontend_GetMenuImageState(GUEST_GET(g_residentChoiceScreen, void *)) != 2) {
-#else
-#line 44
-        if (Frontend_GetMenuImageState(g_residentChoiceScreen) != 2) {
-#endif
+        Frontend_DrawMenuImage(((void *)(g_residentChoiceScreen)));
+        Frontend_AdvanceMenuImageTransition(((void *)(g_residentChoiceScreen)));
+        if (Frontend_GetMenuImageState(((void *)(g_residentChoiceScreen))) != 2) {
             return 0;
         }
         MarkMenuEventHandled();

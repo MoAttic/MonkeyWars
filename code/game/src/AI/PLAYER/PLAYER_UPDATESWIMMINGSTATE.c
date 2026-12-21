@@ -53,8 +53,8 @@ void Player_UpdateSwimmingState(SharedPlayer *player, SharedPlayer *body) {
         player->turnAccumulator = 0.0f;
         if (InstHdr_GetActorMotionState(body) == 0) {
             detachDistance = g_playerSwimConstants;
-            player->views5E8.view6E8_79.movementPosition.x -= Gu_Sinf(body->views1C.view6C_5.heading) * detachDistance;
-            player->views5E8.view6E8_79.movementPosition.z -= Math_Cosf(body->views1C.view6C_5.heading) * detachDistance;
+            player->views5E8.view6E8_79.movementPosition.x -= R_Sinf(body->views1C.view6C_5.heading) * detachDistance;
+            player->views5E8.view6E8_79.movementPosition.z -= R_Cosf(body->views1C.view6C_5.heading) * detachDistance;
         }
         Player_SetPlayerState(player, body, 5);
         return;
@@ -74,12 +74,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, SharedPlayer *body) {
         targetPitch = pitchLimit;
     }
     Graphu64_EaseValueToward(&player->views5E8.view724_72.pitch, targetPitch * g_playerClimbPitchScale, 0.0625f);
-#if __SIZEOF_POINTER__ > 4
-    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerClimbJumpDelayLimit) && !(body->views1C.view38_3.flags & 0xC0000) && (GUEST_GET(body->views18.view18_2.model, struct Model *)->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-#else
-#line 75
-    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerClimbJumpDelayLimit) && !(body->views1C.view38_3.flags & 0xC0000) && (body->views18.view18_2.model->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-#endif
+    if ((player->views5E8.view7E8_105.zoomed == 0) && !(player->views5E8.view6E4_61.jumpDelay > g_playerClimbJumpDelayLimit) && !(body->views1C.view38_3.flags & 0xC0000) && (((struct Model *)(body->views18.view18_2.model))->flags & 2) && (player->views5E8.view6B0_46.actionFlags & 0x10) && (player->views5E8.view11D8_147.jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
 #line 76
     if (jumpStarted != 0) {
         jumpedHeading = body->views1C.view6C_5.heading + player->views5E8.view728_73.kickPitch;
@@ -96,8 +91,8 @@ block_25:
         }
         movementHeading = body->views1C.view6C_5.heading;
         jumpHeadingOffset = g_playerClimbJumpHeadingOffset;
-        motionSine = Gu_Sinf(movementHeading + jumpHeadingOffset);
-        motionIntermediate = Math_Cosf(body->views1C.view6C_5.heading + jumpHeadingOffset);
+        motionSine = R_Sinf(movementHeading + jumpHeadingOffset);
+        motionIntermediate = R_Cosf(body->views1C.view6C_5.heading + jumpHeadingOffset);
         body->views1C.view1C_0.localDisplacement.x += motionSine * g_playerClimbJumpDisplacementScale;
         body->views1C.view1C_0.localDisplacement.z += motionIntermediate * g_playerClimbJumpDisplacementScale;
         releaseTurn = player->views5E8.view728_73.kickPitch;
@@ -110,7 +105,7 @@ block_25:
         player->turnAccumulator = 0.0f;
         return;
     }
-    strideRoll = player->views5E8.view6DC_60.strideSign * player->views5E8.view6C0_51.movementSpeed * Gu_Sinf(player->views5E8.view658_23.stride * g_playerClimbStrideFrequency);
+    strideRoll = player->views5E8.view6DC_60.strideSign * player->views5E8.view6C0_51.movementSpeed * R_Sinf(player->views5E8.view658_23.stride * g_playerClimbStrideFrequency);
     rollInput = player->views5E8.view6A8_44.lift;
     if (rollInput > 0.0f || rollInput < 0.0f)
         Graphu64_EaseValueToward(&player->views5E8.view72C_75.strideRoll, strideRoll, 0.25f);
@@ -155,12 +150,7 @@ block_25:
             player->views5E8.view6C0_51.movementSpeed *= g_playerClimbSpeedDamping;
             player->views5E8.view6C4_54.sideSpeed *= g_playerClimbSpeedDamping;
             game = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-            if ((game->local != 0) && ((GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote != 1) || (game->fragTagEnabled == 0))) {
-#else
-#line 150
-            if ((game->local != 0) && ((player->views5D8.view5D8_9.profile->remote != 1) || (game->fragTagEnabled == 0))) {
-#endif
+            if ((game->local != 0) && ((((struct Shared_Profile *)(player->views5D8.view5D8_9.profile))->remote != 1) || (game->fragTagEnabled == 0))) {
 #line 151
                 surfaceFlagsOrActorKind = player->views1C.view38_3.flags;
                 if (surfaceFlagsOrActorKind & 0x200) {
@@ -180,8 +170,8 @@ block_25:
     eyez = &player->views5E8.view6E8_79.movementPosition.z;
     movementHeading = body->views1C.view6C_5.heading;
     strafeHeadingOffset = g_playerClimbStrafeHeadingOffset;
-    motionSine = Gu_Sinf(movementHeading - strafeHeadingOffset);
-    motionIntermediate = Math_Cosf(body->views1C.view6C_5.heading - strafeHeadingOffset);
+    motionSine = R_Sinf(movementHeading - strafeHeadingOffset);
+    motionIntermediate = R_Cosf(body->views1C.view6C_5.heading - strafeHeadingOffset);
     {
     f32 horizontal = *eyex + motionSine * player->views5E8.view6C4_54.sideSpeed * player->views5E8.view66C_29.movementTimeScale;
     f32 coefficient = k_playerSwimmingVerticalMotionScale;
@@ -192,11 +182,6 @@ block_25:
     *eyey = motionIntermediate;
     actorKindOrAnimation = g_fragTagModelId;
     surfaceFlagsOrActorKind = player->views1C.viewE4_7.kind;
-#if __SIZEOF_POINTER__ > 4
-    if (surfaceFlagsOrActorKind != actorKindOrAnimation) { if (player->views5E8.view6C0_51.movementSpeed > 0.0f) { if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2630; else player->views5E8.view86C_125.animationId = 24104; } else { if (GUEST_GET(player->views13B4.view13B4_3.character, char *)!= &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2620; else player->views5E8.view86C_125.animationId = 24103; } } else { actorKindOrAnimation = 2630; player->views5E8.view86C_125.animationId = actorKindOrAnimation; }
-#else
-#line 181
-    if (surfaceFlagsOrActorKind != actorKindOrAnimation) { if (player->views5E8.view6C0_51.movementSpeed > 0.0f) { if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2630; else player->views5E8.view86C_125.animationId = 24104; } else { if (player->views13B4.view13B4_3.character != &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2620; else player->views5E8.view86C_125.animationId = 24103; } } else { actorKindOrAnimation = 2630; player->views5E8.view86C_125.animationId = actorKindOrAnimation; }
-#endif
+    if (surfaceFlagsOrActorKind != actorKindOrAnimation) { if (player->views5E8.view6C0_51.movementSpeed > 0.0f) { if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2630; else player->views5E8.view86C_125.animationId = 24104; } else { if (((char *)(player->views13B4.view13B4_3.character))!= &g_playerSpecialAnimationTable) player->views5E8.view86C_125.animationId = 2620; else player->views5E8.view86C_125.animationId = 24103; } } else { actorKindOrAnimation = 2630; player->views5E8.view86C_125.animationId = actorKindOrAnimation; }
 #line 182
 }}

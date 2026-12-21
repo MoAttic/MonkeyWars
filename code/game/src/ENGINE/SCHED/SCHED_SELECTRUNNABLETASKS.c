@@ -22,9 +22,7 @@
 #include "n64c_guest_os.h"
 #include "TYPES.H"
 #include "n64c_guest_os.h"
-extern s32 g_schedulerPendingFramebuffer;
-extern float g_displayedFramebufferAndRefreshRate[2];
-#define g_displayedFramebufferAndRefreshRate STORAGE_VIEW(g_displayedFramebufferAndRefreshRate, s32)
+extern uintptr_t g_schedulerPendingFramebuffer, g_schedulerDisplayedFramebuffer;
 /* Initialises a panel: marks it active, clears its counters, lays out its two eight-slot rows, binds text 0x29B to 0x29D and 0x29A with the given style byte to the first row, and builds its element list from the PanelElementTemplate template. */
 
 
@@ -50,47 +48,22 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
     s32 availableProcessors;
 
     availableProcessors = processorMask;
-#if __SIZEOF_POINTER__ > 4
-    gfxListHead = GUEST_GET(scheduler->gfxListHead, OSScTask_s *);
-#else
-#line 49
-    gfxListHead = scheduler->gfxListHead;
-#endif
+    gfxListHead = ((OSScTask_s *)(scheduler->gfxListHead));
 #line 50
-#if __SIZEOF_POINTER__ > 4
-    audioListHead = GUEST_GET(scheduler->audioListHead, OSScTask_s *);
-#else
-#line 50
-    audioListHead = scheduler->audioListHead;
-#endif
+    audioListHead = ((OSScTask_s *)(scheduler->audioListHead));
 #line 51
     initialProcessorMask = availableProcessors;
     if ((scheduler->doAudio != 0) && (availableProcessors & 2)) {
         if ((gfxListHead == 0) || !(gfxListHead->flags & 0x10)) {
             *rspTaskOut = audioListHead;
             scheduler->doAudio = 0;
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_PTR(GUEST_GET(scheduler->audioListHead, struct OSScTask_s *)->next, OSScTask_s *);
-#else
-#line 56
-            next = scheduler->audioListHead->next;
-#endif
+            next = ((OSScTask_s *)(((struct OSScTask_s *)(scheduler->audioListHead))->next));
 #line 57
             availableProcessors &= ~2;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(scheduler->audioListHead, next);
-#else
-#line 58
-            scheduler->audioListHead = next;
-#endif
+            ((scheduler->audioListHead) = (next));
 #line 59
             if (next == 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(scheduler->audioListTail, 0);
-#else
-#line 60
-                scheduler->audioListTail = 0;
-#endif
+                ((scheduler->audioListTail) = (void *)(0));
 #line 61
             }
         } else {
@@ -100,11 +73,11 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
     } else {
         if (gfxListHead == 0) {
             runnableGraphicsTask = 0;
-        } else if ((s32)gfxListHead->framebuffer == g_displayedFramebufferAndRefreshRate) {
+        } else if ((uintptr_t)gfxListHead->framebuffer == g_schedulerDisplayedFramebuffer) {
             runnableGraphicsTask = 0;
         } else if (gfxListHead->framebuffer == Boot_DisplayCurrent()) {
             runnableGraphicsTask = 0;
-        } else if ((s32)gfxListHead->framebuffer == g_schedulerPendingFramebuffer) {
+        } else if ((uintptr_t)gfxListHead->framebuffer == g_schedulerPendingFramebuffer) {
             runnableGraphicsTask = 0;
         } else {
             runnableGraphicsTask = gfxListHead;
@@ -125,53 +98,23 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
                             *rdpTaskOut = gfxListHead;
                             availableProcessors &= ~1;
                         }
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET(scheduler->gfxListHead, GUEST_PTR(GUEST_GET(scheduler->gfxListHead, struct OSScTask_s *)->next, struct OSScTask_s *));
-#else
-#line 94
-                        scheduler->gfxListHead = scheduler->gfxListHead->next;
-#endif
+                        ((scheduler->gfxListHead) = (((struct OSScTask_s *)(((struct OSScTask_s *)(scheduler->gfxListHead))->next))));
 #line 95
-#if __SIZEOF_POINTER__ > 4
-                        if (GUEST_GET_WORD(scheduler->gfxListHead)== 0) {
-#else
-#line 95
-                        if (scheduler->gfxListHead == 0) {
-#endif
+                        if (((uintptr_t)(scheduler->gfxListHead))== 0) {
 #line 96
-#if __SIZEOF_POINTER__ > 4
-                            GUEST_SET_WORD(scheduler->gfxListTail, 0);
-#else
-#line 96
-                            scheduler->gfxListTail = 0;
-#endif
+                            ((scheduler->gfxListTail) = (void *)(0));
 #line 97
                         }
                     }
                 } else if (availableProcessors == 3) {
                     *rdpTaskOut = gfxListHead;
                     *rspTaskOut = gfxListHead;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(scheduler->gfxListHead, GUEST_PTR(GUEST_GET(scheduler->gfxListHead, struct OSScTask_s *)->next, struct OSScTask_s *));
-#else
-#line 102
-                    scheduler->gfxListHead = scheduler->gfxListHead->next;
-#endif
+                    ((scheduler->gfxListHead) = (((struct OSScTask_s *)(((struct OSScTask_s *)(scheduler->gfxListHead))->next))));
 #line 103
                     availableProcessors = 0;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET_WORD(scheduler->gfxListHead)== 0) {
-#else
-#line 104
-                    if (scheduler->gfxListHead == 0) {
-#endif
+                    if (((uintptr_t)(scheduler->gfxListHead))== 0) {
 #line 105
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(scheduler->gfxListTail, 0);
-#else
-#line 105
-                        scheduler->gfxListTail = 0;
-#endif
+                        ((scheduler->gfxListTail) = (void *)(0));
 #line 106
                     }
                 }
@@ -187,27 +130,12 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
                     }
                 } else if ((state & 1) && (availableProcessors & 1)) {
                     *rdpTaskOut = gfxListHead;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(scheduler->gfxListHead, GUEST_PTR(GUEST_GET(scheduler->gfxListHead, struct OSScTask_s *)->next, struct OSScTask_s *));
-#else
-#line 120
-                    scheduler->gfxListHead = scheduler->gfxListHead->next;
-#endif
+                    ((scheduler->gfxListHead) = (((struct OSScTask_s *)(((struct OSScTask_s *)(scheduler->gfxListHead))->next))));
 #line 121
                     availableProcessors &= ~1;
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET_WORD(scheduler->gfxListHead)== 0) {
-#else
-#line 122
-                    if (scheduler->gfxListHead == 0) {
-#endif
+                    if (((uintptr_t)(scheduler->gfxListHead))== 0) {
 #line 123
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(scheduler->gfxListTail, 0);
-#else
-#line 123
-                        scheduler->gfxListTail = 0;
-#endif
+                        ((scheduler->gfxListTail) = (void *)(0));
 #line 124
                     }
                 }

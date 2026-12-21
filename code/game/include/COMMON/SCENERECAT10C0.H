@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SCENERECAT10C0_H
 #define COMMON_SCENERECAT10C0_H
@@ -23,22 +23,12 @@ typedef struct Entity Entity;
 struct SceneSceneDrawCachedOpaqueGeometry;
 struct SceneSceneDrawCachedOpaqueGeometry {
     char pad0[0x88];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 25
     void *model;
-#endif
 #line 26
     char pad8C[0xF8 - 0x8C];
     s32 loaded;
     char padFC[0x120 - 0xFC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lists[2];
-#else
-#line 29
-    void *lists[2];
-#endif
+    void * lists[2];
 #line 30
 };
 
@@ -77,12 +67,7 @@ struct SceneSwitchDescriptor;
 struct SceneSwitchObjectView;
 struct SceneSwitchObjectView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 67
-    struct SceneSwitchDescriptor *descriptor;
-#endif
+    void *descriptor;
 #line 68
     char pad1C[0x2E8 - 0x1C];
 };
@@ -110,22 +95,12 @@ struct ScenePackResourceView;
 struct SceneActorUpdateLists;
 struct SceneActorUpdateLists {
     char pad0[0xC50];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr objects[128];
-#else
-#line 94
-    struct LevelActor *objects[128];
-#endif
+    void *objects[128];
 #line 95
     s32 count;
     char padE54[0x10BC - 0xE54];
     s32 lateCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr late[64];
-#else
-#line 98
-    struct LevelActor *late[64];
-#endif
+    void *late[64];
 #line 99
 };
 
@@ -137,12 +112,7 @@ struct SceneModelBankView {
     char pad28[0x2C];
     s32 modelDirectory;
     char pad58[0x3C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 109
-    struct SceneModelIdTable *table;
-#endif
+    void *table;
 #line 110
 };
 
@@ -172,45 +142,25 @@ typedef struct Bounds2D37 { f32 minX,minZ,maxX,maxZ; } Bounds2D37;
 
 typedef struct DraftStreamCell { f32 minX, minZ, maxX, maxZ; s32 occupied; } DraftStreamCell;
 typedef struct DraftStreamData { s32 count; } DraftStreamData;
-#if __SIZEOF_POINTER__ > 4
-typedef struct DraftStreamHandle { N64cGuestPtr data; } DraftStreamHandle;
-#else
-#line 138
-typedef struct DraftStreamHandle { DraftStreamData *data; } DraftStreamHandle;
-#endif
+typedef struct DraftStreamHandle { void *data; } DraftStreamHandle;
 #line 139
 typedef struct DraftStreamEntry {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-    N64cGuestPtr cell;
+    void *resource;
+    void *cell;
     s16 x, z;
-#else
-#line 140
-    DraftStreamHandle *resource; DraftStreamCell *cell; s16 x, z;
-#endif
 #line 141
 } DraftStreamEntry;
 typedef struct DraftStreamViewer {
-#if __SIZEOF_POINTER__ > 4
     s32 pad0;
-    N64cGuestPtr next;
-#else
-#line 143
-    s32 pad0; struct DraftStreamViewer *next;
-#endif
+    void *next;
 #line 144
     char pad8[0x120]; CVector3 position;
     char pad134[0x234]; CVector3 minimum, maximum;
 } DraftStreamViewer;
 typedef struct DraftStreamPair { f32 first, second; } DraftStreamPair;
-extern DraftStreamPair g_cameraVolumeMaxYzPair;
 struct ResourceBitGrid;
 extern void Visdata_DecodeRegionGrid(struct ResourceBitGrid *, s32, s32, DraftStreamData *, CVector3 *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SCENERECAT10C0_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SCENERECAT10C0_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

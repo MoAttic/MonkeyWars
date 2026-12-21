@@ -80,19 +80,14 @@ static s32 *const arena_pointer_categories[] = {
 int Frontend_ArenaPointerIndex(const Element *element)
 {
     s32 category, i;
-#if __SIZEOF_POINTER__ > 4
-    const SetupScreen *screen = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 84
-    const SetupScreen *screen = g_setupScreen;
-#endif
+    const SetupScreen *screen = ((SetupScreen *)(g_setupScreen));
     if (!screen || screen->screenState != 3 || element->id < 0) return -1;
     /* The compact options cue is the widget the screen keeps and its C-Up image, a child of it. */
-    const void *compact = GUEST_GET(screen->widget30C, const void *);
-    if (compact && (element == compact || GUEST_GET(((const Widget *)(const void *)element)->parent, const void *) == compact))
+    const void *compact = ((const void *)(screen->widget30C));
+    if (compact && (element == compact || ((const void *)(((const Widget *)(const void *)element)->parent)) == compact))
         return ARENA_COMPACT_OPTIONS;
-    if (element == (const void *)GUEST_GET(screen->label, const void *) || element == (const void *)GUEST_GET(screen->widget30B, const void *) ||
-        element == (const void *)GUEST_GET(screen->widget30D, const void *))
+    if (element == (const void *)((const void *)(screen->label)) || element == (const void *)((const void *)(screen->widget30B)) ||
+        element == (const void *)((const void *)(screen->widget30D)))
         return ARENA_CONFIRM;
     for (category = 0; category < ARENA_CATEGORY_COUNT; ++category) {
         const s32 count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category));
@@ -108,27 +103,22 @@ int Frontend_ArenaPointerSelect(int index)
 {
     if (index == ARENA_COMPACT_OPTIONS) return 0;
     if (index == ARENA_CONFIRM) return MENU_CONFIRM;
-#if __SIZEOF_POINTER__ > 4
-    SetupScreen *screen = GUEST_GET(g_setupScreen, SetupScreen *);
-#else
-#line 105
-    SetupScreen *screen = g_setupScreen;
-#endif
+    SetupScreen *screen = ((SetupScreen *)(g_setupScreen));
     const s32 category = index / ARENA_CATALOGUE_SIZE;
     const s32 selection = index % ARENA_CATALOGUE_SIZE;
     if (screen->category != category || screen->selection != selection) {
-        GUEST_GET(screen->item, MenuWidget *)->alpha = 65;
+        ((MenuWidget *)(screen->item))->alpha = 65;
         screen->category = category;
         screen->selection = selection;
         ScenarioSetup_ResetSelectionIndicators();
         screen->pulsePhase = 0;
         screen->reservedWord1 = 0;
         ScenarioSetup_RefreshSelectedArenaLabel();
-        Widget_SetWidgetFlag08(GUEST_GET(screen->widget30B, void *), selection == 0);
-        Widget_SetWidgetFlag08(GUEST_GET(screen->widget30D, void *), selection != 0);
-        Widget_SetWidgetFlag08(GUEST_GET(screen->widget35D, void *), selection == 0);
+        Widget_SetWidgetFlag08(((void *)(screen->widget30B)), selection == 0);
+        Widget_SetWidgetFlag08(((void *)(screen->widget30D)), selection != 0);
+        Widget_SetWidgetFlag08(((void *)(screen->widget35D)), selection == 0);
         if (selection == 0) {
-            GUEST_GET(screen->widget35D, MenuWidget *)->x = category * 34 + 124;
+            ((MenuWidget *)(screen->widget35D))->x = category * 34 + 124;
             Model_SetPreviewModel(&screen->models[4], category + 3750);
         }
         SoundElement_PlayFlatSound(3709);
@@ -149,267 +139,97 @@ s32 CScenarioSetup_OpenScenarioSetupScreen(void *window) {
     s32 x;
     s32 id;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_setupScreen, Cache_AllocateMemory(sizeof(SetupScreen)));
-#else
-#line 82
-    g_setupScreen = Cache_AllocateMemory(sizeof(SetupScreen));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->window, window);
-#else
-#line 83
-    g_setupScreen->window = window;
-#endif
+    ((g_setupScreen) = (Cache_AllocateMemory(sizeof(SetupScreen))));
+    ((((SetupScreen *)(g_setupScreen))->window) = (window));
 #line 84
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->list, SmpOverlay_CreateOverlayNode(window, 4));
-#else
-#line 84
-    g_setupScreen->list = SmpOverlay_CreateOverlayNode(window, 4);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->list) = (SmpOverlay_CreateOverlayNode(window, 4)));
 #line 85
     SmpOverlay_ShowSlotById(window, 0, ID_2FF);
     SmpOverlay_ShowSlotById(window, 1, ID_2FF);
     SmpOverlay_ShowSlotById(window, 2, ID_2FF);
     SmpOverlay_ShowSlotById(window, 3, ID_2FF);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->screenState = 1;
-#else
-#line 89
-    g_setupScreen->screenState = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->pulsePhase = 0;
-#else
-#line 90
-    g_setupScreen->pulsePhase = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->stateCountdown = 4;
-#else
-#line 91
-    g_setupScreen->stateCountdown = 4;
-#endif
+    ((SetupScreen *)(g_setupScreen))->screenState = 1;
+    ((SetupScreen *)(g_setupScreen))->pulsePhase = 0;
+    ((SetupScreen *)(g_setupScreen))->stateCountdown = 4;
 
     item1 = Node_FindWidgetByResourceId(window, ID_306);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->left, item1);
-#else
-#line 94
-    g_setupScreen->left = item1;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->left) = (item1));
 #line 95
     item1->x -= item1->width;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->leftCount = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->left, ListScreenItem *)->width / 4;
-#else
-#line 96
-    g_setupScreen->leftCount = g_setupScreen->left->width / 4;
-#endif
+    ((SetupScreen *)(g_setupScreen))->leftCount = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->left))->width / 4;
 #line 97
-#if __SIZEOF_POINTER__ > 4
-    x = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->left, ListScreenItem *)->width - GUEST_GET(g_setupScreen, SetupScreen *)->leftCount * 4;
-#else
-#line 97
-    x = g_setupScreen->left->width - g_setupScreen->leftCount * 4;
-#endif
+    x = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->left))->width - ((SetupScreen *)(g_setupScreen))->leftCount * 4;
 #line 98
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->left, struct MenuMarker *)->x += x;
-#else
-#line 98
-    g_setupScreen->left->x += x;
-#endif
+    ((struct MenuMarker *)(((SetupScreen *)(g_setupScreen))->left))->x += x;
 #line 99
 
     item2 = Node_FindWidgetByResourceId(window, ID_30F);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->right, item2);
-#else
-#line 101
-    g_setupScreen->right = item2;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->right) = (item2));
 #line 102
     item2->x += item2->width;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->rightCount = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->right, ListScreenItem *)->width / 4;
-#else
-#line 103
-    g_setupScreen->rightCount = g_setupScreen->right->width / 4;
-#endif
+    ((SetupScreen *)(g_setupScreen))->rightCount = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->right))->width / 4;
 #line 104
-#if __SIZEOF_POINTER__ > 4
-    x = GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->right, ListScreenItem *)->width - GUEST_GET(g_setupScreen, SetupScreen *)->rightCount * 4;
-#else
-#line 104
-    x = g_setupScreen->right->width - g_setupScreen->rightCount * 4;
-#endif
+    x = ((ListScreenItem *)(((SetupScreen *)(g_setupScreen))->right))->width - ((SetupScreen *)(g_setupScreen))->rightCount * 4;
 #line 105
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->right, struct MenuMarker *)->x -= x;
-#else
-#line 105
-    g_setupScreen->right->x -= x;
-#endif
+    ((struct MenuMarker *)(((SetupScreen *)(g_setupScreen))->right))->x -= x;
 #line 106
 
     opacityItem = Node_FindWidgetByResourceId(window, ID_30A);
     opacityItem->alpha = 110;
     item3 = Node_FindWidgetByResourceId(window, ID_35D);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, item3);
-#else
-#line 110
-    g_setupScreen->widget35D = item3;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget35D) = (item3));
 #line 111
     item3->alpha = 65;
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget35D, SlotSelectionWidget *), 0);
-#else
-#line 112
-    Widget_SetWidgetFlag08(g_setupScreen->widget35D, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget35D)), 0);
 #line 113
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->text3E4, SmpFlicker_CreateFlickerWidget(ID_303, 110));
-#else
-#line 113
-    g_setupScreen->text3E4 = SmpFlicker_CreateFlickerWidget(ID_303, 110);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->text3E4) = (SmpFlicker_CreateFlickerWidget(ID_303, 110)));
 #line 114
     item4 = Node_FindWidgetByResourceId(window, ID_301);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget301, item4);
-#else
-#line 115
-    g_setupScreen->widget301 = item4;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget301) = (item4));
 #line 116
     Widget_SetWidgetFlag08(item4, 0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->label, Node_FindWidgetByResourceId(window, ID_30E));
-#else
-#line 117
-    g_setupScreen->label = Node_FindWidgetByResourceId(window, ID_30E);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->label) = (Node_FindWidgetByResourceId(window, ID_30E)));
 #line 118
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget310, Node_FindWidgetByResourceId(window, ID_310));
-#else
-#line 118
-    g_setupScreen->widget310 = Node_FindWidgetByResourceId(window, ID_310);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget310) = (Node_FindWidgetByResourceId(window, ID_310)));
 #line 119
     ScenarioSetup_HideSetupCatalogue();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->selection = 0;
-#else
-#line 120
-    g_setupScreen->selection = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->category = 0;
-#else
-#line 121
-    g_setupScreen->category = 0;
-#endif
+    ((SetupScreen *)(g_setupScreen))->selection = 0;
+    ((SetupScreen *)(g_setupScreen))->category = 0;
     ScenarioSetup_RefreshSelectedArenaLabel();
     ScenarioSetup_LoadSetupArenaLabel();
     g_selectionMessageReply.ready = 0;
     g_selectionMessageReply.value = -1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget308, Node_FindWidgetByResourceId(window, ID_308));
-#else
-#line 126
-    g_setupScreen->widget308 = Node_FindWidgetByResourceId(window, ID_308);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget308) = (Node_FindWidgetByResourceId(window, ID_308)));
 #line 127
     opacityItem = Node_FindWidgetByResourceId(window, ID_309);
     opacityItem->alpha = 110;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->reservedWord3 = 0;
-#else
-#line 129
-    g_setupScreen->reservedWord3 = 0;
-#endif
+    ((SetupScreen *)(g_setupScreen))->reservedWord3 = 0;
     item5 = Node_FindWidgetByResourceId(window, ID_30B);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, item5);
-#else
-#line 131
-    g_setupScreen->widget30B = item5;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget30B) = (item5));
 #line 132
     item5->alpha = 140;
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30B, SlotSelectionWidget *), 1);
-#else
-#line 133
-    Widget_SetWidgetFlag08(g_setupScreen->widget30B, 1);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30B)), 1);
 #line 134
     item6 = Node_FindWidgetByResourceId(window, ID_30D);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30D, item6);
-#else
-#line 135
-    g_setupScreen->widget30D = item6;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget30D) = (item6));
 #line 136
     item6->alpha = 140;
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30D, SlotSelectionWidget *), 0);
-#else
-#line 137
-    Widget_SetWidgetFlag08(g_setupScreen->widget30D, 0);
-#endif
+    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SetupScreen *)(g_setupScreen))->widget30D)), 0);
 #line 138
     item7 = Node_FindWidgetByResourceId(window, ID_30C);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget30C, item7);
-#else
-#line 139
-    g_setupScreen->widget30C = item7;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget30C) = (item7));
 #line 140
     item7->alpha = 0xFF;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget2FE, Node_FindWidgetByResourceId(window, ID_2FE));
-#else
-#line 141
-    g_setupScreen->widget2FE = Node_FindWidgetByResourceId(window, ID_2FE);
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget2FE) = (Node_FindWidgetByResourceId(window, ID_2FE)));
 #line 142
     item8 = Node_FindWidgetByResourceId(window, ID_300);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_setupScreen, SetupScreen *)->widget300, item8);
-#else
-#line 143
-    g_setupScreen->widget300 = item8;
-#endif
+    ((((SetupScreen *)(g_setupScreen))->widget300) = (item8));
 #line 144
     Widget_SetWidgetFlag08(item8, 1);
     Tsmos_DeactivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->controllerActivated = 0;
-#else
-#line 146
-    g_setupScreen->controllerActivated = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->reservedWord1 = 0;
-#else
-#line 147
-    g_setupScreen->reservedWord1 = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_setupScreen, SetupScreen *)->reservedWord2 = -1;
-#else
-#line 148
-    g_setupScreen->reservedWord2 = -1;
-#endif
+    ((SetupScreen *)(g_setupScreen))->controllerActivated = 0;
+    ((SetupScreen *)(g_setupScreen))->reservedWord1 = 0;
+    ((SetupScreen *)(g_setupScreen))->reservedWord2 = -1;
 
     for (i = 0; i < 8; i++) {
         record = &g_playerSettings[i];
@@ -454,24 +274,9 @@ s32 CScenarioSetup_OpenScenarioSetupScreen(void *window) {
         position.value.y = g_setupFirstPreviewY;
         z = g_setupPreviewDepth;
         position.value.z = z;
-#if __SIZEOF_POINTER__ > 4
-        Frontend_InitModelPreviewTransform(&GUEST_GET(g_setupScreen, SetupScreen *)->models[i].initial, id, scale.value, position.value);
-#else
-#line 193
-        Frontend_InitModelPreviewTransform(&g_setupScreen->models[i].initial, id, scale.value, position.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_SetPreviewRotation(&GUEST_GET(g_setupScreen, SetupScreen *)->models[i].rotation, rotation.value);
-#else
-#line 194
-        Frontend_SetPreviewRotation(&g_setupScreen->models[i].rotation, rotation.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Frontend_SetPreviewRotationSpeed(&GUEST_GET(g_setupScreen, SetupScreen *)->models[i].offset, offset.value);
-#else
-#line 195
-        Frontend_SetPreviewRotationSpeed(&g_setupScreen->models[i].offset, offset.value);
-#endif
+        Frontend_InitModelPreviewTransform(&((SetupScreen *)(g_setupScreen))->models[i].initial, id, scale.value, position.value);
+        Frontend_SetPreviewRotation(&((SetupScreen *)(g_setupScreen))->models[i].rotation, rotation.value);
+        Frontend_SetPreviewRotationSpeed(&((SetupScreen *)(g_setupScreen))->models[i].offset, offset.value);
     }
     scale.value.x = g_setupSecondPreviewScale;
     scale.value.y = g_setupSecondPreviewScale;
@@ -479,24 +284,9 @@ s32 CScenarioSetup_OpenScenarioSetupScreen(void *window) {
     position.value.z = z;
     position.value.x = g_setupSecondPreviewX;
     position.value.y = g_setupSecondPreviewY;
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitModelPreviewTransform(&GUEST_GET(g_setupScreen, SetupScreen *)->models[4].initial, 3750, scale.value, position.value);
-#else
-#line 203
-    Frontend_InitModelPreviewTransform(&g_setupScreen->models[4].initial, 3750, scale.value, position.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_SetPreviewRotation(&GUEST_GET(g_setupScreen, SetupScreen *)->models[4].rotation, rotation.value);
-#else
-#line 204
-    Frontend_SetPreviewRotation(&g_setupScreen->models[4].rotation, rotation.value);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_SetPreviewRotationSpeed(&GUEST_GET(g_setupScreen, SetupScreen *)->models[4].offset, offset.value);
-#else
-#line 205
-    Frontend_SetPreviewRotationSpeed(&g_setupScreen->models[4].offset, offset.value);
-#endif
+    Frontend_InitModelPreviewTransform(&((SetupScreen *)(g_setupScreen))->models[4].initial, 3750, scale.value, position.value);
+    Frontend_SetPreviewRotation(&((SetupScreen *)(g_setupScreen))->models[4].rotation, rotation.value);
+    Frontend_SetPreviewRotationSpeed(&((SetupScreen *)(g_setupScreen))->models[4].offset, offset.value);
     SoundElement_PlayFlatSound(3704);
     Menu_InitializeOptionsScene();
     return 0;

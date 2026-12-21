@@ -20,7 +20,7 @@
 
 extern s32 g_frontendTransitionCountdown;
 extern int g_frontendShutdownState;
-#define g_frontendShutdownState STORAGE_VIEW(g_frontendShutdownState, struct Triple)
+extern int g_frontendActiveState;
 extern s32 Cache_WaitForResourceLoads(s32 *);
 extern void Cache_DrainAndCompactResources(s32);
 extern void Node_OpenResourceArchive(char *);
@@ -34,12 +34,7 @@ void InitFrontendMenus(void) {
     Cache_DrainAndCompactResources(0);
     Gfx_InitializeFrontendServices();
     ESmem_InitializeFrameHeaps(FRONTEND_FRAME_HEAP_BYTES);
-#if __SIZEOF_POINTER__ > 4
-    SmSmngr_InitializeScreenManager(35, (s32)n64c_callback_register((void (*)(void))g_Level_GetScreenEventTableAddress));
-#else
-#line 35
-    SmSmngr_InitializeScreenManager(35, (s32)g_Level_GetScreenEventTableAddress);
-#endif
+    SmSmngr_InitializeScreenManager(35, Level_GetScreenEventTable);
 #line 36
     Node_OpenResourceArchive(s_frontendResourceArchiveNameEuX);
     SmpOverlay_RegisterOverlayClass();
@@ -53,9 +48,9 @@ void InitFrontendMenus(void) {
     g_frontendTransitionCountdown = 60;
     Tsmos_SetIdleTimer(0.0f);
     Tsmos_SetTimerState(1);
-    g_frontendShutdownState.z = 1;
+    g_frontendActiveState = 1;
     Tsmos_ActivateControllerState();
-    g_frontendShutdownState.x = 0;
+    g_frontendShutdownState = 0;
     Tsmos_SetModeOneFlag(2);
 #if defined(VERSION_DE)
     Node_LoadLanguageStringsIfAny(0);

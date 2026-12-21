@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MENU_OPTIONS_AND_RESULTS_H
 #define COMMON_MENU_OPTIONS_AND_RESULTS_H
@@ -22,14 +22,10 @@ typedef struct CompactOptionsCommitContext CompactOptionsCommitContext;
 
 struct StateFrontendHandlePlayModeShortcut;
 struct StateFrontendHandlePlayModeShortcut {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr first;
-#else
-#line 23
     void *first;
-#endif
 #line 24
-    char pad4[0x18 - 4];
+    void *prompt, *title;
+    s32 mode, reserved, state;
     s32 value;
 };
 
@@ -37,47 +33,17 @@ struct StateFrontendHandlePlayModeShortcut {
 
 struct OptionsCommitContext;
 struct OptionsCommitContext {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr menu;
-#else
-#line 32
     void *menu;
-#endif
-#line 33
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr title;
-#else
 #line 33
     void *title;
-#endif
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr gammaSlider;
-#else
-#line 34
-    void * gammaSlider;
-#endif
+    void *gammaSlider;
 #line 35
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bloodModeList;
-#else
-#line 35
-    void * bloodModeList;
-#endif
+    void *bloodModeList;
 #line 36
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr twoPlayerScreenList;
-#else
-#line 36
-    void * twoPlayerScreenList;
-#endif
+    void *twoPlayerScreenList;
 #line 37
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resolutionList;
-#else
-#line 37
-    void * resolutionList;
-#endif
+    void *resolutionList;
 #line 38
     s32 reserved18[2];
     s32 value;
@@ -94,20 +60,10 @@ struct ChoiceMenuCellView;
 struct MenuFrontendUpdatePlayModeMenu;
 struct StateFrontendUpdatePlayModeMenu;
 struct StateFrontendUpdatePlayModeMenu {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr menu;
-#else
-#line 53
-    struct MenuFrontendUpdatePlayModeMenu *menu;
-#endif
+    void *menu;
 #line 54
-    char pad4[0x8 - 0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr list;
-#else
-#line 55
-    struct ChoiceMenuCellView *list;
-#endif
+    void *prompt;
+    void *list;
 #line 56
     s32 opening;
     char pad10[0x14 - 0x10];
@@ -119,26 +75,11 @@ struct StateFrontendUpdatePlayModeMenu {
 struct TabOptionsCommitContext;
 struct TabOptionsCommitContext {
     char pad0[0x50];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr gammaSlider;
-#else
-#line 66
-    void * gammaSlider;
-#endif
+    void *gammaSlider;
 #line 67
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bloodModeList;
-#else
-#line 67
-    void * bloodModeList;
-#endif
+    void *bloodModeList;
 #line 68
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resolutionList;
-#else
-#line 68
-    void * resolutionList;
-#endif
+    void *resolutionList;
 #line 69
 };
 
@@ -153,20 +94,10 @@ struct MessageScreen {
     s32 mode;
     s32 next_mode;
     char pad38[0x44 - 0x38];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 82
     void *window;
-#endif
 #line 83
     char pad48[0x4C - 0x48];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr second_window;
-#else
-#line 84
     void *second_window;
-#endif
 #line 85
     char pad50[0x60 - 0x50];
     s32 timer;
@@ -175,26 +106,11 @@ struct MessageScreen {
 
 struct CompactOptionsCommitContext;
 struct CompactOptionsCommitContext {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr gammaSlider;
-#else
-#line 92
-    void * gammaSlider;
-#endif
+    void *gammaSlider;
 #line 93
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bloodModeList;
-#else
-#line 93
-    void * bloodModeList;
-#endif
+    void *bloodModeList;
 #line 94
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resolutionList;
-#else
-#line 94
-    void * resolutionList;
-#endif
+    void *resolutionList;
 #line 95
 };
 
@@ -232,11 +148,7 @@ extern void Random_ReplaceTextOccurrences(char *, char *, char *);
 
 
 extern s32 Control_IsControllerConnected(s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_OPTIONS_AND_RESULTS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENU_OPTIONS_AND_RESULTS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -42,7 +42,7 @@ s16 Channel_ComputeListenerRelativePan(CVector3 *position, GameplayCamera *liste
     forward.x = forward.y = local.y;
     forward.z = g_listenerPanCenterRadiusConstants[1];
     Graphu64_NormalizeVec3(&local.x);
-    pan = Gu_Sinf(Graphu64_ArcCos(local.x * forward.x + local.y * forward.y + local.z * forward.z));
+    pan = R_Sinf(Graphu64_ArcCos(local.x * forward.x + local.y * forward.y + local.z * forward.z));
     if (local.x == 0.0f) {
         return 64;
     }
@@ -83,12 +83,7 @@ void Channel_InitializeVoicePitchMotion(ChannelPitchMotionView *view, SoundDescr
     angles = &view->angles;
     motion->rate1 = motion->rate2 = 0.0f;
     if (controller->preset != -1) {
-#if __SIZEOF_POINTER__ > 4
-        *(struct Bytes12 *)angles = *Audio_GetMetadataSectionFourEntry(GUEST_PTR(view->presets, GameAudioContext *), controller->preset);
-#else
-#line 86
-        *(struct Bytes12 *)angles = *Audio_GetMetadataSectionFourEntry(GUEST_PTR(view->presets, void *), controller->preset);
-#endif
+        *(struct Bytes12 *)angles = *Audio_GetMetadataSectionFourEntry(((GameAudioContext *)(view->presets)), controller->preset);
 #line 87
     } else {
         angles->heading = Menu_GetFloatHighWord(controller->yaw);
@@ -174,12 +169,7 @@ void Channel_InitializeVoiceMix(Voice *voice, SoundDescriptor *control, s32 unus
     SoundEnvelope *preset;
 
     mix = (AudioVolumeMix *)voice->reserved10;
-#if __SIZEOF_POINTER__ > 4
-    gainRange = GUEST_GET(GUEST_GET(voice->context, struct GameAudioContext *)->selectedEntry, u8 *);
-#else
-#line 171
-    gainRange = voice->context->selectedEntry;
-#endif
+    gainRange = ((u8 *)(((struct GameAudioContext *)(voice->context))->selectedEntry));
 #line 172
     voice->volumeScale = g_voiceDefaultVolumeScale;
     if (voice->soundId < 256) {
@@ -195,23 +185,13 @@ void Channel_InitializeVoiceMix(Voice *voice, SoundDescriptor *control, s32 unus
     }
     envelope = (SoundEnvelopeControl *)voice->envelope;
     if (control->pitchPresetId != -1) {
-#if __SIZEOF_POINTER__ > 4
-        preset = Audio_GetMetadataSectionThreeEntry(GUEST_GET(voice->context, GameAudioContext *), control->pitchPresetId);
-#else
-#line 186
-        preset = Audio_GetMetadataSectionThreeEntry(voice->context, control->pitchPresetId);
-#endif
+        preset = Audio_GetMetadataSectionThreeEntry(((GameAudioContext *)(voice->context)), control->pitchPresetId);
 #line 187
         *(SoundEnvelope *)voice->envelope = *preset;
     } else {
         envelope->flags = Menu_GetFloatHighWord((f32)control->envelopeFlag);
     }
-#if __SIZEOF_POINTER__ > 4
-    if (!(control->flags & 0x800) && voice->fixedPosition != 1 && GUEST_GET_WORD(GUEST_GET(voice->context, struct GameAudioContext *)->listenerCamera)!= 0) {
-#else
-#line 191
-    if (!(control->flags & 0x800) && voice->fixedPosition != 1 && voice->context->listenerCamera != 0) {
-#endif
+    if (!(control->flags & 0x800) && voice->fixedPosition != 1 && ((uintptr_t)(((struct GameAudioContext *)(voice->context))->listenerCamera))!= 0) {
 #line 192
         minimumGain = (f32)gainRange[0] * g_voiceGainPercentScale;
         maximumGain = (f32)gainRange[1] * g_voiceGainPercentScale;
@@ -219,12 +199,7 @@ void Channel_InitializeVoiceMix(Voice *voice, SoundDescriptor *control, s32 unus
         else if (maximumGain == minimumGain) gain = minimumGain;
         else gain = minimumGain + Graphu64_RandomFloat(maximumGain - minimumGain);
         sourcePosition = &mix->position;
-#if __SIZEOF_POINTER__ > 4
-        listenerPosition = &GUEST_GET(GUEST_GET(voice->context, struct GameAudioContext *)->listenerCamera, struct GameplayCamera *)->position;
-#else
-#line 198
-        listenerPosition = &voice->context->listenerCamera->position;
-#endif
+        listenerPosition = &((struct GameplayCamera *)(((struct GameAudioContext *)(voice->context))->listenerCamera))->position;
 #line 199
         dx = sourcePosition->x - listenerPosition->x;
         dy = sourcePosition->y - listenerPosition->y;
@@ -274,10 +249,6 @@ void Channel_InitializeVoiceMix(Voice *voice, SoundDescriptor *control, s32 unus
         mix->right = mix->left;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_INITIALIZEVOICEMIX_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_CHANNEL_INITIALIZEVOICEMIX_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef ACHIEVE_ACHIEVE_ADVANCERESULTMODELPREVIEW_H
 #define ACHIEVE_ACHIEVE_ADVANCERESULTMODELPREVIEW_H
@@ -10,12 +10,7 @@
 struct SelectionMessageScreen {
     MenuRules rules;
     char pad20[0x24 - 0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 11
     void *item;
-#endif
 #line 12
     char pad28[0x90 - 0x28];
     s32 started;
@@ -29,11 +24,7 @@ struct SelectionMessageScreen {
     s32 busy;
 };
 extern void Achieve_AdvanceResultModelPreview(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_ACHIEVE_ACHIEVE_ADVANCERESULTMODELPREVIEW_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_ACHIEVE_ACHIEVE_ADVANCERESULTMODELPREVIEW_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

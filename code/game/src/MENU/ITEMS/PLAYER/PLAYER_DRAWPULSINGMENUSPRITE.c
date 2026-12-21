@@ -19,7 +19,7 @@ extern void *Menu_GetListContext(s8 *);
 extern f32 g_menuTextFontHeightPadding;
 extern f32 g_menuTextFontHeightScale;
 extern s32 g_screenImageResourcesEnabled;
-extern s32 Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
+extern void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_MarkResourceInUse(s32 unused0, void *resource);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
 extern const char *frontend_any_button_prompt(void);
@@ -77,23 +77,13 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 s32 Player_SetNestedItemFlag(void *unused, struct NestedPlayerMenuFlagContext *root) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(GUEST_GET(root->middle, struct Middle *)->leaf, struct Leaf *)->flag = 1;
-#else
-#line 61
-    root->middle->leaf->flag = 1;
-#endif
+    ((struct Leaf *)(((struct Middle *)(root->middle))->leaf))->flag = 1;
 #line 62
     return 1;
 }
 
 s32 Player_RespawnItemPlayer(void *unused0, PlayerRespawnMenuContext *menuState) {
-#if __SIZEOF_POINTER__ > 4
-    Player_PlacePlayerForRound(GUEST_GET(menuState->actor, void *));
-#else
-#line 66
-    Player_PlacePlayerForRound(menuState->actor);
-#endif
+    Player_PlacePlayerForRound(((void *)(menuState->actor)));
 #line 67
     return 1;
 }
@@ -125,13 +115,9 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
 #endif
         fontInfo = &g_menuFontStyles[styleIndex];
         if (g_screenImageResourcesEnabled != 0) {
-            s32 resourceHandle = Scene_StartWorldEffect(&g_world, spriteState->spriteResource, 0, 1);
+            void *resourceHandle = Scene_StartWorldEffect(&g_world, spriteState->spriteResource, 0, 1);
             if (resourceHandle != 0) {
-#if __SIZEOF_POINTER__ > 4
-                void *resource = GUEST_PTR(resourceHandle, void *);
-#else
-                void *resource = (void *)resourceHandle;
-#endif
+                void *resource = ((void *)(resourceHandle));
                 Cache_MarkResourceInUse(0, resource);
                 Cache_UnlockResource(0, resource);
             }
@@ -139,12 +125,8 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
         {
             /* The viewport of the player this menu belongs to: the camera behind the list context of the entry. */
             TextBoundsText *entry = (TextBoundsText *)spriteState;
-#if __SIZEOF_POINTER__ > 4
             TextBoundsData *view = (TextBoundsData *)Menu_GetListContext(
-                GUEST_GET(GUEST_GET(entry->descriptor, struct TextBoundsDescriptor *)->listContextKey, s8 *));
-#else
-            TextBoundsData *view = (TextBoundsData *)Menu_GetListContext(entry->descriptor->listContextKey);
-#endif
+                ((s8 *)(((struct TextBoundsDescriptor *)(entry->descriptor))->listContextKey)));
             f32 textHeight = Player_MeasureRespawnPromptHeight(fontInfo->kind, ((TextBoundsFont *)fontInfo)->height,
                                                                g_menuTextFontHeightPadding, g_menuTextFontHeightScale,
                                                                g_hudReferenceViewportHeight);
@@ -186,12 +168,7 @@ int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
     int team;
 
     if (sync->m_bFragTagOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-        team = GUEST_GET(GUEST_GET(player->actor, struct PlayerMenuResumeActor *)->info, FragTagProfileFlagView *)->fragTagEnabled;
-#else
-#line 99
-        team = player->actor->info->fragTagEnabled;
-#endif
+        team = ((FragTagProfileFlagView *)(((struct PlayerMenuResumeActor *)(player->actor))->info))->fragTagEnabled;
 #line 100
         if (team == 1) {
             sync->m_FragTagMode = team;
@@ -200,12 +177,7 @@ int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(player->actor, struct PlayerMenuResumeActor *)->waiting = 0;
-#else
-#line 107
-        player->actor->waiting = 0;
-#endif
+        ((struct PlayerMenuResumeActor *)(player->actor))->waiting = 0;
 #line 108
     }
     return 1;
@@ -216,23 +188,13 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
     s32 respawnFrames;
     s32 roundFinished;
     PlayerRespawnMenuActor *player;
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(menuState->actor, PlayerRespawnMenuActor *);
-#else
-#line 117
-    player = menuState->actor;
-#endif
+    player = ((PlayerRespawnMenuActor *)(menuState->actor));
 #line 118
     if ((player->computerControlled == 0) && (Playerai_IsPlayerInactive(player) != 0)) {
         respawnFrames = player->respawnDelayFrames + 1;
         player->respawnDelayFrames = respawnFrames;
         if (respawnFrames >= 76) {
-#if __SIZEOF_POINTER__ > 4
-            Player_PlacePlayerForRound(GUEST_GET(menuState->actor, void *));
-#else
-#line 122
-            Player_PlacePlayerForRound(menuState->actor);
-#endif
+            Player_PlacePlayerForRound(((void *)(menuState->actor)));
 #line 123
             return 1;
         }
@@ -242,26 +204,14 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
            once the panel is open. Any pad button, not only A, respawns that player. */
         struct RespawnMenuInputView {
             char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-            N64cGuestPtr input;
-#else
-            struct ControllerProfile *input;
-#endif
+            void *input;
             char pad24[4];
             s16 state;
         } *view = (struct RespawnMenuInputView *)menuState;
-#if __SIZEOF_POINTER__ > 4
-        struct ControllerProfile *profile = GUEST_GET(view->input, struct ControllerProfile *);
-#else
-        struct ControllerProfile *profile = view->input;
-#endif
+        struct ControllerProfile *profile = ((struct ControllerProfile *)(view->input));
         if (view->state == 2 && profile != 0 && player->computerControlled == 0 &&
             Player_IsAnyButtonPressed(profile->pressedButtons)) {
-#if __SIZEOF_POINTER__ > 4
-            Player_PlacePlayerForRound(GUEST_GET(menuState->actor, void *));
-#else
-            Player_PlacePlayerForRound(menuState->actor);
-#endif
+            Player_PlacePlayerForRound(((void *)(menuState->actor)));
             return 1;
         }
     }
@@ -273,20 +223,10 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
 
 s32 Player_SelectFragTagLabel(struct PakActionLabelView *field) {
     if (g_gameSettings.counters.m_bFragTagOn != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_fragTagOnLabelText);
-#else
-#line 134
-        field->text = g_fragTagOnLabelText;
-#endif
+        ((field->text) = (g_fragTagOnLabelText));
 #line 135
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_fragTagOffLabelText);
-#else
-#line 136
-        field->text = g_fragTagOffLabelText;
-#endif
+        ((field->text) = (g_fragTagOffLabelText));
 #line 137
     }
     return 0;

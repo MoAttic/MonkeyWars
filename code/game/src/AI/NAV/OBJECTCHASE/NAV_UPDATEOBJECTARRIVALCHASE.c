@@ -1,3 +1,5 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/ROUTE_CHASE_RECORDS.H"
@@ -22,24 +24,19 @@
 extern struct CNavData_t g_navigationGraph;
 #define g_navigationGraph STORAGE_VIEW(g_navigationGraph, RouteChaseGraph)
 
-extern void Scaled_SetBehaviourState(RouteChaseBot *bot, s32 mode);
-extern void Nav_RunBehaviorHandler(RouteChaseBot *bot);
-extern f32 Scaled_DistanceToNode(RouteChaseBot *bot, s32 node);
-extern void Nav_SteerAlongRoute(RouteChaseBot *bot);
-extern void Nav_UpdateTargetSteering(RouteChaseBot *bot);
+extern void Scaled_SetBehaviourState(AiController *bot, s32 mode);
+extern void Nav_RunBehaviorHandler(AiController *bot);
+extern f32 Scaled_DistanceToNode(AiController *bot, s32 node);
+extern void Nav_SteerAlongRoute(AiController *bot);
+extern void Nav_UpdateTargetSteering(AiController *bot);
 extern f32 Graphu64_GetPointDistance(CVector3 *a, CVector3 *b);
 extern s32 Portal_CollectDirectedNeighbors(RouteChaseGraph *graph, s32 from, s32 to, s32 *path, s32 flags);
-extern void Scaled_ClearNodeQueue(RouteChaseBot *bot);
+extern void Scaled_ClearNodeQueue(AiController *bot);
 
 void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
 {
     s32 path[64];
-#if __SIZEOF_POINTER__ > 4
-    RouteChaseBot *bot = GUEST_GET(GUEST_GET(actor->player, RouteChasePlayer *)->bot, RouteChaseBot *);
-#else
-#line 35
-    RouteChaseBot *bot = actor->player->bot;
-#endif
+    AiController *bot = ((Shared_ActorView *)actor)->owner;
 #line 36
     RouteChaseGraph *graph = &g_navigationGraph;
     f32 dist;
@@ -48,64 +45,44 @@ void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
     s32 start;
     s32 none;
 
-    if (bot->targetId == -1) {
+    if (bot->routeState == -1) {
         Scaled_SetBehaviourState(bot, 2);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(bot->target)== 0) {
-#else
-#line 47
-    if (bot->target == 0) {
-#endif
+    if (((uintptr_t)(bot->routeObject))== 0) {
 #line 48
         Nav_RunBehaviorHandler(bot);
         return;
     }
-    dist = Scaled_DistanceToNode(bot, bot->goal);
-    if (bot->node != bot->goal && g_objectChaseRouteDistanceLimit < dist) {
+    dist = Scaled_DistanceToNode(bot, bot->mode);
+    if (bot->current != bot->mode && g_objectChaseRouteDistanceLimit < dist) {
         Nav_SteerAlongRoute(bot);
     } else if (bot->arrived != 0) {
         Scaled_SetBehaviourState(bot, 8);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        bot->dest = GUEST_GET(bot->target, RouteChaseThing *)->pos;
-#else
-#line 57
-        bot->dest = bot->target->pos;
-#endif
+        bot->destination = ((RouteChaseThing *)(bot->routeObject))->pos;
 #line 58
     }
     Nav_RunBehaviorHandler(bot);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(bot->target)!= 0) {
-#else
-#line 60
-    if (bot->target != 0) {
-#endif
+    if (((uintptr_t)(bot->routeObject))!= 0) {
 #line 61
         Nav_UpdateTargetSteering(bot);
-#if __SIZEOF_POINTER__ > 4
-        if (Graphu64_GetPointDistance(&GUEST_GET(bot->self, RouteChaseThing *)->pos, &GUEST_GET(bot->target, RouteChaseThing *)->pos) < g_objectChaseArrivalDistance && bot->arrived == 0) {
-#else
-#line 62
-        if (Graphu64_GetPointDistance(&bot->self->pos, &bot->target->pos) < g_objectChaseArrivalDistance && bot->arrived == 0) {
-#endif
+        if (Graphu64_GetPointDistance(&((RouteChaseThing *)(bot->player))->pos, &((RouteChaseThing *)(bot->routeObject))->pos) < g_objectChaseArrivalDistance && bot->arrived == 0) {
 #line 63
             bot->arrived = 1;
             none = -1;
             for (i = 63; i >= 0; i--) {
                 path[i] = none;
             }
-            Portal_CollectDirectedNeighbors(graph, bot->goal, bot->goal, path, 0);
+            Portal_CollectDirectedNeighbors(graph, bot->mode, bot->mode, path, 0);
             start = path[0];
             none = -1;
             for (i = 63; i >= 0; i--) {
                 path[i] = none;
             }
-            len = Portal_CollectDirectedNeighbors(graph, start, bot->goal, path, 0);
+            len = Portal_CollectDirectedNeighbors(graph, start, bot->mode, path, 0);
             Scaled_ClearNodeQueue(bot);
-            bot->goal = path[len - 1];
+            if (len > 0) bot->mode = path[len - 1];
         }
     }
 }
@@ -114,16 +91,11 @@ void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
 /* 80212C90_9.CPP */
 void Nav_ResetObjectArrivalChase(void *actor) {
     void *brain;
-#if __SIZEOF_POINTER__ > 4
-    brain = GUEST_GET((((struct NavigationActorBrainView *) (GUEST_GET(((struct ActorPlayerControllerView *) ((s8 *) actor))->player, s8 *)))->brain), void *);
-#else
-#line 85
-    brain = (((struct NavigationActorBrainView *) ((s8 *) ((struct ActorPlayerControllerView *) ((s8 *) actor))->player))->brain);
-#endif
+    brain = ((Shared_ActorView *)actor)->owner;
 #line 86
-    (((struct NavigationChaseResetView *) ((s8 *) brain))->target) = 0;
-    (((struct NavigationChaseResetView *) ((s8 *) brain))->arrived) = 0;
-    (((struct NavigationChaseResetView *) ((s8 *) brain))->resetWord220) = 0;
+    ((AiController *)brain)->routeObject = NULL;
+    ((AiController *)brain)->arrived = 0;
+    ((AiController *)brain)->handlerIndex = 0;
     Scaled_ResetBehaviorState(brain);
 }
 

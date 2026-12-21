@@ -16,7 +16,7 @@ extern struct CacheResourceBlockView *Cache_AcquireResourceNodeWithEviction(s32,
 
 extern void Cache_InsertResourceByAddress(s32 unused, void *object);
 
-extern void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress);
+extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
 /** Read the global word at VRAM 0x8010517C. */
 
@@ -24,7 +24,7 @@ extern void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress);
 
 struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *handle, s32 total) {
     struct CacheResourceBlockView *node;
-    s32 result;
+    void *result;
     s32 counter;
     s32 counter2;
     u32 flags;
@@ -40,8 +40,8 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
     if (node != 0) {
         node->third++;
         node->fourth |= 0x100;
-        result = GUEST_WORD(s32, Cache_AllocateHeapWithEviction(0, total, (flags >> 5) & 1, flags));
-        node->first = result;
+        result = Cache_AllocateHeapWithEviction(0, total, (flags >> 5) & 1, flags);
+        node->data = result;
         if (result != 0) {
             node->second = total;
             node->fourth |= flags;
@@ -51,12 +51,7 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
             if (node->third == 0) {
                 node->fourth &= ~0x100;
             }
-#if __SIZEOF_POINTER__ > 4
-            Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-#line 58
-            Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+            Cache_ReleasePendingResourceEntry(0, node);
 #line 59
             node = 0;
         }
@@ -70,9 +65,9 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
     return node;
 }
 
-struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s32 unused1, s32 byteCount) {
+struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s32 byteCount) {
     struct CacheResourceBlockView *node;
-    s32 result;
+    void *result;
     s32 counter;
     s32 counter2;
 
@@ -86,8 +81,8 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
     if (node != 0) {
         node->third++;
         node->fourth |= 0x100;
-        result = GUEST_WORD(s32, Cache_AllocateHeapWithEviction(0, byteCount, 1, 34U));
-        node->first = result;
+        result = Cache_AllocateHeapWithEviction(0, byteCount, 1, 34U);
+        node->data = result;
         if (result != 0) {
             node->second = byteCount;
             node->fourth |= 0x22;
@@ -97,12 +92,7 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
             if (node->third == 0) {
                 node->fourth &= ~0x100;
             }
-#if __SIZEOF_POINTER__ > 4
-            Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-#line 106
-            Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+            Cache_ReleasePendingResourceEntry(0, node);
 #line 107
             node = 0;
         }
@@ -170,12 +160,7 @@ void Cache_FreeMemory(void *allocation) {
     s32 remainingLockUsers;
     void *resource;
 
-#if __SIZEOF_POINTER__ > 4
-    resource = GUEST_GET(((N64cGuestPtr *)allocation)[-4], void *);
-#else
-#line 186
-    resource = ((void **)allocation)[-4];
-#endif
+    resource = *(void **)((unsigned char *)allocation - 16);
     lockUsers = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockUsers;
     if (lockUsers != 1) {
@@ -193,14 +178,14 @@ void Cache_FreeMemory(void *allocation) {
 
 struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused, s32 byteCount, u32 allocationFlags) {
     struct CacheResourceBlockView *node;
-    s32 result;
+    void *result;
 
     node = Cache_AcquireResourceNodeWithEviction(0, allocationFlags);
     if (node != 0) {
         node->third++;
         node->fourth |= 0x100;
-        result = GUEST_WORD(s32, Cache_AllocateHeapWithEviction(0, byteCount, (allocationFlags >> 5) & 1, allocationFlags));
-        node->first = result;
+        result = Cache_AllocateHeapWithEviction(0, byteCount, (allocationFlags >> 5) & 1, allocationFlags);
+        node->data = result;
         if (result != 0) {
             node->second = byteCount;
             node->fourth |= allocationFlags;
@@ -211,12 +196,7 @@ struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused
         if (node->third == 0) {
             node->fourth &= ~0x100;
         }
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
-#else
-#line 216
-        Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
-#endif
+        Cache_ReleasePendingResourceEntry(0, node);
 #line 217
         node = 0;
     }

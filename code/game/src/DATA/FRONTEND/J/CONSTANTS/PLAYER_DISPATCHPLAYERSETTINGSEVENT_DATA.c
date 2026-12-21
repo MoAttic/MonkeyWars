@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "DATA/OVL1_J/PLAYER_DISPATCHPLAYERSETTINGSEVENT_DATA.H"
 
@@ -6,21 +7,21 @@
 extern char g_Frontend_DispatchResidentActorEventAddress[];
 extern char Player_FreeAlternatePlayerSettingsScreen_Address[];
 extern char g_Player_DispatchPlayerSettingsEventAddress[];
-unsigned int D_src_638b7747[58] = {
-    0xe07, 5, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 1812), 0xe08,
-    5, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 1820), 0xe06, 5,
-    (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 156), 0xe03, 5, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 1764),
-    10, 5, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 1944), 2,
-    5, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 2052), 1, 5,
-    (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 1952), 8, 92, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 2112),
-    7, 92, (unsigned int)(g_Frontend_DispatchResidentActorEventAddress + 2296), 0,
+uintptr_t D_src_638b7747[58] = {
+    0xe07, 5, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 1812), 0xe08,
+    5, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 1820), 0xe06, 5,
+    (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 156), 0xe03, 5, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 1764),
+    10, 5, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 1944), 2,
+    5, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 2052), 1, 5,
+    (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 1952), 8, 92, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 2112),
+    7, 92, (uintptr_t)(g_Frontend_DispatchResidentActorEventAddress + 2296), 0,
     0, 0, 0xe07, 12,
-    (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 48), 0xe08, 12, (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 56),
-    0xe06, 12, (unsigned int)(g_Player_DispatchPlayerSettingsEventAddress + 144), 0xe03,
-    12, (unsigned int)Player_FreeAlternatePlayerSettingsScreen_Address, 2, 12,
-    (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 176), 1, 12, (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 64),
-    8, 450, (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 248), 7,
-    450, (unsigned int)(Player_FreeAlternatePlayerSettingsScreen_Address + 424), 0, 0,
+    (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 48), 0xe08, 12, (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 56),
+    0xe06, 12, (uintptr_t)(g_Player_DispatchPlayerSettingsEventAddress + 144), 0xe03,
+    12, (uintptr_t)Player_FreeAlternatePlayerSettingsScreen_Address, 2, 12,
+    (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 176), 1, 12, (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 64),
+    8, 450, (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 248), 7,
+    450, (uintptr_t)(Player_FreeAlternatePlayerSettingsScreen_Address + 424), 0, 0,
     0, 9,
 };
 #endif
@@ -42,21 +43,21 @@ extern char g_Player_CancelAlternatePlayerSettingsEntryPackedAddress24[];
 extern char g_Player_ConfirmAlternatePlayerSettingsEntryPackedAddress24[];
 extern char g_Player_SelectNextAlternatePlayerSettingsEntryPackedAddress24[];
 extern char g_Player_SelectPreviousAlternatePlayerSettingsEntryPackedAddress24[];
-unsigned int D_src_638b7747[58] = {
-    0xe07, 5, (unsigned int)g_Player_PlayerSettingsEvent0E07HandlerPackedAddress24, 0xe08,
-    5, (unsigned int)g_Player_UpdatePlayerSettingsExitPackedAddress24, 0xe06, 5,
-    (unsigned int)g_Player_InitPlayerSettingsScreenPackedAddress24, 0xe03, 5, (unsigned int)g_Player_FreePlayerSettingsScreenPackedAddress24,
-    10, 5, (unsigned int)g_Player_PlayerSettingsEvent0AHandlerPackedAddress24, 2,
-    5, (unsigned int)g_Player_CancelPlayerSettingsEntryPackedAddress24, 1, 5,
-    (unsigned int)g_Player_ConfirmPlayerSettingsEntryPackedAddress24, 8, 94, (unsigned int)g_Player_SelectNextPlayerSettingsEntryPackedAddress24,
-    7, 94, (unsigned int)g_Player_SelectPreviousPlayerSettingsEntryPackedAddress24, 0,
+uintptr_t D_src_638b7747[58] = {
+    0xe07, 5, (uintptr_t)g_Player_PlayerSettingsEvent0E07HandlerPackedAddress24, 0xe08,
+    5, (uintptr_t)g_Player_UpdatePlayerSettingsExitPackedAddress24, 0xe06, 5,
+    (uintptr_t)g_Player_InitPlayerSettingsScreenPackedAddress24, 0xe03, 5, (uintptr_t)g_Player_FreePlayerSettingsScreenPackedAddress24,
+    10, 5, (uintptr_t)g_Player_PlayerSettingsEvent0AHandlerPackedAddress24, 2,
+    5, (uintptr_t)g_Player_CancelPlayerSettingsEntryPackedAddress24, 1, 5,
+    (uintptr_t)g_Player_ConfirmPlayerSettingsEntryPackedAddress24, 8, 94, (uintptr_t)g_Player_SelectNextPlayerSettingsEntryPackedAddress24,
+    7, 94, (uintptr_t)g_Player_SelectPreviousPlayerSettingsEntryPackedAddress24, 0,
     0, 0, 0xe07, 12,
-    (unsigned int)g_Player_AlternatePlayerSettingsEvent0E07HandlerPackedAddress24, 0xe08, 12, (unsigned int)g_Player_AlternatePlayerSettingsEvent0E08HandlerPackedAddress24,
-    0xe06, 12, (unsigned int)g_Player_OpenAlternatePlayerSettingsScreenPackedAddress24, 0xe03,
-    12, (unsigned int)g_Player_FreeAlternatePlayerSettingsScreenPackedAddress24, 2, 12,
-    (unsigned int)g_Player_CancelAlternatePlayerSettingsEntryPackedAddress24, 1, 12, (unsigned int)g_Player_ConfirmAlternatePlayerSettingsEntryPackedAddress24,
-    8, 454, (unsigned int)g_Player_SelectNextAlternatePlayerSettingsEntryPackedAddress24, 7,
-    454, (unsigned int)g_Player_SelectPreviousAlternatePlayerSettingsEntryPackedAddress24, 0, 0,
+    (uintptr_t)g_Player_AlternatePlayerSettingsEvent0E07HandlerPackedAddress24, 0xe08, 12, (uintptr_t)g_Player_AlternatePlayerSettingsEvent0E08HandlerPackedAddress24,
+    0xe06, 12, (uintptr_t)g_Player_OpenAlternatePlayerSettingsScreenPackedAddress24, 0xe03,
+    12, (uintptr_t)g_Player_FreeAlternatePlayerSettingsScreenPackedAddress24, 2, 12,
+    (uintptr_t)g_Player_CancelAlternatePlayerSettingsEntryPackedAddress24, 1, 12, (uintptr_t)g_Player_ConfirmAlternatePlayerSettingsEntryPackedAddress24,
+    8, 454, (uintptr_t)g_Player_SelectNextAlternatePlayerSettingsEntryPackedAddress24, 7,
+    454, (uintptr_t)g_Player_SelectPreviousAlternatePlayerSettingsEntryPackedAddress24, 0, 0,
     0, 0,
 };
 #endif
@@ -76,16 +77,10 @@ unsigned int D_src_638b7747[58] = {
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded us-rev1 data; explicit withholding in other holders. */
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_PlayerDispatchplayersettingseventPointerWords1, 4, 24)
-".long 0x00000E07,0x00000005,addrLow_Player_EmptySettingsEntryHook,0x00000E08,0x00000005,addrLow_Player_UpdatePlayerSettingsExit\n"
-N64C_ASM_DATA_END);
-#else
 #line 79
-unsigned int g_PlayerDispatchplayersettingseventPointerWords1[6] = {
-    0x00000E07, 0x00000005, (unsigned int)addrLow_Player_EmptySettingsEntryHook, 0x00000E08, 0x00000005, (unsigned int)addrLow_Player_UpdatePlayerSettingsExit,
+uintptr_t g_PlayerDispatchplayersettingseventPointerWords1[6] = {
+    0x00000E07, 0x00000005, (uintptr_t)Player_EmptySettingsEntryHook, 0x00000E08, 0x00000005, (uintptr_t)Player_UpdatePlayerSettingsExit,
 };
-#endif
 #line 82
 #endif
 

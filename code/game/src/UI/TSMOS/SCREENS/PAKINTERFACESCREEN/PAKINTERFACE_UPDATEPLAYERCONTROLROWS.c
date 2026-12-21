@@ -14,18 +14,18 @@ extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 extern struct Shared_Item *SmpOverlay_GetSlotValue(void *, s32);
 
 void PAKInterface_UpdatePlayerControlRows(s32 player) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     s32 row;
     for (row = 0; row < CONTROL_ROWS; row++) {
         struct Shared_Item *item = Node_FindWidgetByResourceId(
-            GUEST_GET(menu->window, void *), (u16)(FIRST_CONTROL_ROW_ID + CONTROL_ROW_ID_STEP * row));
+            ((void *)(menu->window)), (u16)(FIRST_CONTROL_ROW_ID + CONTROL_ROW_ID_STEP * row));
         struct WidgetLabelTextView *label;
         Widget_SetWidgetFlag100(item, Control_IsControllerConnected(row) == 1 ? 0 : 1);
-        label = GUEST_GET(item->label, struct WidgetLabelTextView *);
-        if (player != -1 && item == SmpOverlay_GetSlotValue(GUEST_GET(menu->list, void *), player)) {
-            GUEST_SET(label->text, menu->players[player].slots[menu->players[player].chosen]);
+        label = ((struct WidgetLabelTextView *)(item->label));
+        if (player != -1 && item == SmpOverlay_GetSlotValue(((void *)(menu->list)), player)) {
+            ((label->text) = (menu->players[player].slots[menu->players[player].chosen]));
         } else {
-            GUEST_SET_WORD(label->text, 0);
+            ((label->text) = (void *)(0));
         }
     }
 }

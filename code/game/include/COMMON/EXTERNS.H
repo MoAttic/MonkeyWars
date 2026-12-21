@@ -19,8 +19,8 @@ extern int Audio_IsSoundInstanceLimitReached(AudioInstanceLimitOwner *obj, int i
 extern void AudioWorld_RecyclePendingSoundsByKey(void *channelOwner, s32 matchingKey);
 extern void AudioWorld_RecyclePendingSoundsByTrack(struct AudioPendingSoundListOwner *, s32);
 
-extern void alSndpSetPriority(char *, short, unsigned char);
-extern void alSndpSetFXMix(char *, unsigned char);
+extern void rw_audio_snd_priority(char *, short, unsigned char);
+extern void rw_audio_snd_fx(char *, unsigned char);
 
 #include "COMMON/VECTOR4F.H"
 

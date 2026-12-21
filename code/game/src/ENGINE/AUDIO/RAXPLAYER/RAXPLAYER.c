@@ -1,3 +1,4 @@
+#include "COMMON/AUDIO_CONTEXT.H"
 #include "include_asm.h"
 #include "COMMON/EXTERNS.H"
 #include "COMMON/LLDIVRESULT.H"
@@ -25,12 +26,7 @@ static inline s32 pick(BankAudioStartDialogGroup *bank, s32 group) {
     s32 roll;
 
     total = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_FindSortedGroupRange(GUEST_PTR(bank->table, u32 *), bank->count, group, &first, &last) == 0) {
-#else
-#line 28
-    if (Defs_FindSortedGroupRange(GUEST_PTR(bank->table, void *), bank->count, group, &first, &last) == 0) {
-#endif
+    if (Defs_FindSortedGroupRange(((u32 *)(bank->table)), bank->count, group, &first, &last) == 0) {
 #line 29
         return -1;
     }
@@ -57,59 +53,34 @@ static inline void restart(DialogGroupPlayer *player) {
 
     if (player->state != 2 && player->state != 0) {
         player->state = 2;
-#if __SIZEOF_POINTER__ > 4
-        channel = Audio_GetSoundPlayer(GUEST_GET(player->bank, void *));
-#else
-#line 54
-        channel = Audio_GetSoundPlayer(player->bank);
-#endif
+        channel = Audio_GetSoundPlayer(((void *)(player->bank)));
 #line 55
-        alSndpSetSound(channel, player->id);
-        alSndpStop(channel);
+        rw_audio_snd_select(channel, player->id);
+        rw_audio_snd_stop(channel);
     }
 }
 
-/* Initialises a resource record with the resource, -1 at 4 and 0xC, zero at 8 and 0x14, 0x40 at 0x18, and at 0x1C the halfword alSndpAllocate returns for Audio_GetSoundPlayer's result on the stored resource and g_dialogDefaultSample_Raxplayer. Adapted from Device_RequestAndSetActiveState with the two calls replaced by field stores and a nested call pair whose first argument is read back from the record. */
+/* Initialises a resource record with the resource, -1 at 4 and 0xC, zero at 8 and 0x14, 0x40 at 0x18, and at 0x1C the halfword rw_audio_snd_alloc returns for Audio_GetSoundPlayer's result on the stored resource and g_dialogDefaultSample_Raxplayer. Adapted from Device_RequestAndSetActiveState with the two calls replaced by field stores and a nested call pair whose first argument is read back from the record. */
 
-extern s16 alSndpAllocate(void *, void *);
+extern s16 rw_audio_snd_alloc(void *, void *);
 
 s32 Audio_StartDialogGroup(DialogGroupPlayer *player, s32 group, f32 scale, int unused3) {
     s32 song;
     s32 request;
 
-#if __SIZEOF_POINTER__ > 4
-    song = pick(GUEST_GET(player->bank, BankAudioStartDialogGroup *), (s16)group);
-#else
-#line 68
-    song = pick(player->bank, (s16)group);
-#endif
+    song = pick(((BankAudioStartDialogGroup *)(player->bank)), (s16)group);
 #line 69
     if (song == -1) {
         return -1;
     }
-#if __SIZEOF_POINTER__ > 4
-    Audio_GetSoundPlayer(GUEST_GET(player->bank, void *));
-#else
-#line 72
-    Audio_GetSoundPlayer(player->bank);
-#endif
+    Audio_GetSoundPlayer(((void *)(player->bank)));
 #line 73
-#if __SIZEOF_POINTER__ > 4
-    Sound_AcquireContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 73
-    Sound_AcquireContextLock(player->bank);
-#endif
+    Sound_AcquireContextLock(((s32 *)(player->bank)));
 #line 74
     player->group = group;
     player->song = song;
     request = ++player->request;
-#if __SIZEOF_POINTER__ > 4
-    pick(GUEST_GET(player->bank, BankAudioStartDialogGroup *), (s16)player->group);
-#else
-#line 77
-    pick(player->bank, (s16)player->group);
-#endif
+    pick(((BankAudioStartDialogGroup *)(player->bank)), (s16)player->group);
 #line 78
     player->speed = scale * g_dialogPlaybackTimingConstants[1];
     player->volume = 64;
@@ -118,19 +89,14 @@ s32 Audio_StartDialogGroup(DialogGroupPlayer *player, s32 group, f32 scale, int 
     } else {
         player->state = 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    Sound_ReleaseContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 85
-    Sound_ReleaseContextLock(player->bank);
-#endif
+    Sound_ReleaseContextLock(((s32 *)(player->bank)));
 #line 86
     return request;
 }
 
-void Audio_InitializeDialogPlayer(struct DialogPlayerState *record, s32 resource) {
+void Audio_InitializeDialogPlayer(struct DialogGroupPlayer *record, void *resource) {
     extern char g_dialogDefaultSample[];
-    record->resource = resource;
+    record->bank = resource;
     record->request = -1;
     record->group = -1;
     record->state = 0;
@@ -138,12 +104,7 @@ void Audio_InitializeDialogPlayer(struct DialogPlayerState *record, s32 resource
     record->volume = 64;
     /* the decoder feeds this sample, no bank holds it: the native sound player is told so here */
     extern s16 rw_audio_snd_alloc_streamed(void *, void *);
-#if __SIZEOF_POINTER__ > 4
-    record->soundId = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer(GUEST_PTR(record->resource, void *)), g_dialogDefaultSample);
-#else
-#line 97
-    record->soundId = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer((void *)record->resource), g_dialogDefaultSample);
-#endif
+    record->id = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer(record->bank), g_dialogDefaultSample);
 #line 98
 }
 
@@ -153,32 +114,17 @@ void Audio_StopDialogPlayer(void *dialogPlayer) {
     void *soundPlayer;
     s32 state;
 
-#if __SIZEOF_POINTER__ > 4
-    Sound_AcquireContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 106
-    Sound_AcquireContextLock((s32 *)player->bank);
-#endif
+    Sound_AcquireContextLock(((s32 *)(player->bank)));
 #line 107
     state = player->state;
     if (state != 2 && state != 0) {
         player->state = 2;
-#if __SIZEOF_POINTER__ > 4
-        soundPlayer = Audio_GetSoundPlayer(GUEST_GET(player->bank, void *));
-#else
-#line 110
-        soundPlayer = Audio_GetSoundPlayer(player->bank);
-#endif
+        soundPlayer = Audio_GetSoundPlayer(((void *)(player->bank)));
 #line 111
-        alSndpSetSound(soundPlayer, player->id);
-        alSndpStop(soundPlayer);
+        rw_audio_snd_select(soundPlayer, player->id);
+        rw_audio_snd_stop(soundPlayer);
     }
-#if __SIZEOF_POINTER__ > 4
-    Sound_ReleaseContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 114
-    Sound_ReleaseContextLock((s32 *)player->bank);
-#endif
+    Sound_ReleaseContextLock(((s32 *)(player->bank)));
 #line 115
 }
 
@@ -188,21 +134,12 @@ s32 Audio_ChooseSequenceVariant(void **dialogPlayer, s16 id, s16 avoid) {
     s32 total;
     s32 entry;
     s32 draw;
-    AudioPlaybackContextView *table;
+    GameAudioContext *table;
     s32 result;
 
     total = 0;
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(*(N64cGuestPtr *)dialogPlayer, AudioPlaybackContextView *);
-#else
-    table = *dialogPlayer;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (Defs_FindSortedGroupRange(GUEST_PTR(table->resourceIndexTable, u32 *), table->resourceIndexCount, id, &first, &last) == 0) {
-#else
-#line 128
-    if (Defs_FindSortedGroupRange(GUEST_PTR(table->resourceIndexTable, void *), table->resourceIndexCount, id, &first, &last) == 0) {
-#endif
+    table = ((GameAudioContext *)(*(void **)dialogPlayer));
+    if (Defs_FindSortedGroupRange(((u32 *)(table->sequenceData)), table->sequenceCount, id, &first, &last) == 0) {
 #line 129
         return -1;
     }
@@ -237,12 +174,7 @@ void Audio_LoadDialogMetadata(void *dialogPlayer, s32 songIndex) {
     s32 tempo;
     SongHeader *song;
 
-#if __SIZEOF_POINTER__ > 4
-    song = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), songIndex * 2);
-#else
-#line 162
-    song = GetPackSection(player->bank->songs, songIndex * 2);
-#endif
+    song = GetPackSection(((void *)(((GameAudioContext *)player->bank)->sequenceIndex)), songIndex * 2);
 #line 163
     tempo = song->tempo;
     tempoValue = (f64) tempo;
@@ -251,12 +183,7 @@ void Audio_LoadDialogMetadata(void *dialogPlayer, s32 songIndex) {
     }
     player->tempoScale = (f32) tempoValue * g_dialogTempoScale;
     player->volume = (f32) song->volume;
-#if __SIZEOF_POINTER__ > 4
-    GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), (songIndex * 2) | 1);
-#else
-#line 170
-    GetPackSection(player->bank->songs, (songIndex * 2) | 1);
-#endif
+    GetPackSection(((void *)(((GameAudioContext *)player->bank)->sequenceIndex)), (songIndex * 2) | 1);
 #line 171
 }
 
@@ -269,15 +196,10 @@ void Audio_StopDialogPlayerUnlocked(void *dialogPlayer) {
     state = player->state;
     if (state != 2 && state != 0) {
         player->state = 2;
-#if __SIZEOF_POINTER__ > 4
-        soundPlayer = Audio_GetSoundPlayer(GUEST_GET(player->bank, void *));
-#else
-#line 182
-        soundPlayer = Audio_GetSoundPlayer(player->bank);
-#endif
+        soundPlayer = Audio_GetSoundPlayer(((void *)(player->bank)));
 #line 183
-        alSndpSetSound(soundPlayer, player->id);
-        alSndpStop(soundPlayer);
+        rw_audio_snd_select(soundPlayer, player->id);
+        rw_audio_snd_stop(soundPlayer);
     }
 }
 

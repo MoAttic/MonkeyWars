@@ -8,18 +8,8 @@
 
 #if defined(VERSION_DE)
 typedef struct { char pad0[0x80]; s8 choice; } CharacterPreviewChoiceView;
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad0[0x5D8]; N64cGuestPtr slot; s32 pad5DC; s32 style; } CharacterPreviewPlayerView;
-#else
-#line 11
-typedef struct { char pad0[0x5D8]; CharacterPreviewChoiceView *slot; s32 pad5DC; s32 style; } CharacterPreviewPlayerView;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad0[0x1C]; N64cGuestPtr rec; N64cGuestPtr player; } CharacterPreviewMenuContext;
-#else
-#line 12
-typedef struct { char pad0[0x1C]; CharacterPreviewPlayerView *rec; struct ControllerProfile *player; } CharacterPreviewMenuContext;
-#endif
+typedef struct { char pad0[0x5D8]; void *slot; s32 pad5DC; s32 style; } CharacterPreviewPlayerView;
+typedef struct { char pad0[0x1C]; void *rec; void *player; } CharacterPreviewMenuContext;
 extern s16 g_characterPreviewStyleSounds[][2];
 extern u8 g_characterPreviewLeftChoices[][4];
 extern u8 g_characterPreviewRightChoices[][4];

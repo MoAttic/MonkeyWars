@@ -14,12 +14,7 @@ extern int g_multiplayerNameEntryStates[];
 #define g_multiplayerNameEntryStates STORAGE_VIEW(g_multiplayerNameEntryStates, Spinner [])
 extern s32 Player_GetPlayerIndex(void *, void *);
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_defaultPlayerNameOne;
-#else
-#line 13
-extern u8 *g_defaultPlayerNameOne;
-#endif
+extern void *g_defaultPlayerNameOne;
 #endif
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -39,127 +34,47 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     u8 defaultChar;
     s32 remaining;
     s32 nameChar;
-    index = Player_GetPlayerIndex(g_playerViewRenderContext, GUEST_PTR(menu->id, void *));
+    index = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
     switch (index) {
         default:
         case 0:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[0].flags |= 0x1800000;
-#else
-#line 37
-            menu->model->part[0].flags |= 0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[0].flags |= 0x1800000;
 #line 38
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[1].flags &= ~0x1800000;
-#else
-#line 38
-            menu->model->part[1].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
 #line 39
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[2].flags &= ~0x1800000;
-#else
-#line 39
-            menu->model->part[2].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
 #line 40
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[3].flags &= ~0x1800000;
-#else
-#line 40
-            menu->model->part[3].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
 #line 41
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[1].flags |= 0x1800000;
-#else
-#line 43
-            menu->model->part[1].flags |= 0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[1].flags |= 0x1800000;
 #line 44
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[0].flags &= ~0x1800000;
-#else
-#line 44
-            menu->model->part[0].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[2].flags &= ~0x1800000;
-#else
-#line 45
-            menu->model->part[2].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
 #line 46
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[3].flags &= ~0x1800000;
-#else
-#line 46
-            menu->model->part[3].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
 #line 47
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[2].flags |= 0x1800000;
-#else
-#line 49
-            menu->model->part[2].flags |= 0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[2].flags |= 0x1800000;
 #line 50
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[0].flags &= ~0x1800000;
-#else
-#line 50
-            menu->model->part[0].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
 #line 51
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[1].flags &= ~0x1800000;
-#else
-#line 51
-            menu->model->part[1].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[3].flags &= ~0x1800000;
-#else
-#line 52
-            menu->model->part[3].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
 #line 53
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[3].flags |= 0x1800000;
-#else
-#line 55
-            menu->model->part[3].flags |= 0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[3].flags |= 0x1800000;
 #line 56
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[0].flags &= ~0x1800000;
-#else
-#line 56
-            menu->model->part[0].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
 #line 57
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[1].flags &= ~0x1800000;
-#else
-#line 57
-            menu->model->part[1].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
 #line 58
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(menu->model, NameSlotModel *)->part[2].flags &= ~0x1800000;
-#else
-#line 58
-            menu->model->part[2].flags &= ~0x1800000;
-#endif
+            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
 #line 59
             break;
     }
@@ -179,12 +94,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     defaultName = g_playerPartnerSuffixByLanguage[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-    defaultName = GUEST_GET(g_defaultPlayerNameOne, u8 *);
-#else
-#line 77
-    defaultName = g_defaultPlayerNameOne;
-#endif
+    defaultName = ((u8 *)(g_defaultPlayerNameOne));
 #endif
     remaining = 6;
     do {
@@ -225,17 +135,17 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, GUEST_PTR(menu->id, void *));
+    i = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= (15.0f)) {
         g_multiplayerNameEntryStates[i].timer = t - (15.0f);
     }
     if (menu->state == 1) {
-        if (Control_IsLeftPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
+        if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->input))) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
             g_multiplayerNameEntryStates[i].value--;
             g_multiplayerNameEntryStates[i].timer = 0.0f;
-        } else if (Control_IsRightPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0) {
+        } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
             if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].max) {
                 g_multiplayerNameEntryStates[i].value++;
                 g_multiplayerNameEntryStates[i].timer = 0.0f;
@@ -258,17 +168,17 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, GUEST_PTR(menu->id, void *));
+    i = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= g_multiplayerNameEntryTimingLimits) {
         g_multiplayerNameEntryStates[i].timer = t - g_multiplayerNameEntryTimingLimits;
     }
     if (menu->state == 1) {
-        if (Control_IsLeftPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
+        if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->input))) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
             g_multiplayerNameEntryStates[i].value--;
             g_multiplayerNameEntryStates[i].timer = 0;
-        } else if (Control_IsRightPressed(GUEST_PTR(menu->input, struct ControllerProfile *)) != 0) {
+        } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
             if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].max) {
                 g_multiplayerNameEntryStates[i].value++;
                 g_multiplayerNameEntryStates[i].timer = 0;

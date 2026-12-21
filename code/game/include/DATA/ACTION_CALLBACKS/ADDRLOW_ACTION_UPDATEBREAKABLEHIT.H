@@ -1,4 +1,4 @@
 #ifndef DATA_ACTION_CALLBACKS_ADDRLOW_ACTION_UPDATEBREAKABLEHIT_H
 #define DATA_ACTION_CALLBACKS_ADDRLOW_ACTION_UPDATEBREAKABLEHIT_H
-extern char addrLow_Action_UpdateBreakableHit[];
+extern char Action_UpdateBreakableHit[];
 #endif

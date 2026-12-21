@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* g_EventsDelivercontacteffectWords2_EventsDelivercontacteffectData.CPP */
@@ -32,70 +33,60 @@ unsigned int g_EventsDelivercontacteffectWords1[2] = {
     0x3F169CFB, 0x3F162965,
 };
 
-extern char g_Events_PlayClipEventPackedAddress24[];
-extern char g_Events_StopClipEventPackedAddress24[];
-extern char g_Events_SpawnActorEffectPackedAddress24[];
-extern char g_Events_ApplyDirectDamagePackedAddress24_us_rev1[];
-extern char g_Events_ApplyRadialDamagePackedAddress24[];
-extern char g_Events_ApplyRadialDamageWithKnockbackPackedAddress24_us_rev1[];
-extern char g_Events_PreserveEventArgumentPackedAddress24[];
-extern char g_Events_RunFirstNodeOperationPackedAddress24[];
-extern char g_Events_RunSecondNodeOperationPackedAddress24_us_rev1[];
-extern char g_Events_StartCameraFadeAtPointPackedAddress24[];
-extern char g_Events_ConsumeEventArgumentPackedAddress24[];
-extern char g_Events_RequestActorPositionPackedAddress24[];
-extern char g_Events_StartEnabledCameraEmitterPackedAddress24[];
-extern char g_Events_StartDisabledCameraEmitterPackedAddress24[];
-extern char g_Events_PostGameplayMessagePackedAddress24[];
-extern char g_Events_ApplyFlag100RadialDamagePackedAddress24[];
-extern char g_Events_ApplyFlag100RadialKnockbackPackedAddress24[];
-extern char g_Events_ApplyFlag200RadialDamagePackedAddress24[];
-extern char g_Events_ApplyFlag200RadialKnockbackPackedAddress24[];
-extern char g_Events_ApplyFlag400RadialDamagePackedAddress24[];
-extern char g_Events_ApplyFlag400RadialKnockbackPackedAddress24[];
-extern char g_Events_StartActorEmitterPackedAddress24[];
-extern char g_Events_IgnoreEventPackedAddress24[];
-extern char g_Events_PlayTeamClipPackedAddress24[];
-extern char g_Events_SpawnFilteredActorEffectPackedAddress24[];
-extern char g_Events_FireWithinHeightRangePackedAddress24[];
-extern char g_Events_SetActorEventBitPackedAddress24[];
-extern char g_Events_ClearActorEventBitPackedAddress24[];
-extern char g_Events_SpawnAttachedEffectPackedAddress24[];
-extern char g_Events_SpawnPositionedEffectPackedAddress24[];
-extern char g_Events_PlayTeamEffectPackedAddress24[];
-extern char g_Events_SetActorLoopingSoundPackedAddress24_us_rev1[];
-extern char g_Events_StopActorLoopingSoundPackedAddress24[];
-extern char g_Events_IncrementNearbyPlayerCounterPackedAddress24[];
-extern char g_Events_SetActorEffectModePackedAddress24[];
-extern char g_Events_DeactivateActorPackedAddress24[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_effectCallbackFlags, 4, 296)
-".long g_Events_PlayClipEventPackedAddress24,0x00000000,g_Events_SpawnActorEffectPackedAddress24,0x00000000,g_Events_ApplyDirectDamagePackedAddress24_us_rev1,0x00000004,g_Events_ApplyRadialDamagePackedAddress24,0x00000006\n"
-".long g_Events_ApplyRadialDamageWithKnockbackPackedAddress24_us_rev1,0x00000006,g_Events_PreserveEventArgumentPackedAddress24,0x0000000A,g_Events_RunFirstNodeOperationPackedAddress24,0x00000010,g_Events_RunSecondNodeOperationPackedAddress24_us_rev1,0x00000010\n"
-".long g_Events_SpawnActorEffectPackedAddress24,0x00000000,g_Events_StartCameraFadeAtPointPackedAddress24,0x00000000,g_Events_ConsumeEventArgumentPackedAddress24,0x00000000,g_Events_RequestActorPositionPackedAddress24,0x00000000\n"
-".long g_Events_StartEnabledCameraEmitterPackedAddress24,0x00000000,g_Events_StartDisabledCameraEmitterPackedAddress24,0x00000000,g_Events_PostGameplayMessagePackedAddress24,0x00000000,g_Events_ApplyFlag100RadialDamagePackedAddress24,0x00000006\n"
-".long g_Events_ApplyFlag100RadialKnockbackPackedAddress24,0x00000006,g_Events_ApplyFlag200RadialDamagePackedAddress24,0x00000007,g_Events_ApplyFlag200RadialKnockbackPackedAddress24,0x00000007,g_Events_ApplyFlag400RadialDamagePackedAddress24,0x00000006\n"
-".long g_Events_ApplyFlag400RadialKnockbackPackedAddress24,0x00000006,g_Events_StartActorEmitterPackedAddress24,0x00000000,g_Events_IgnoreEventPackedAddress24,0x00000000,g_Events_PlayTeamClipPackedAddress24,0x00000000\n"
-".long g_Events_SpawnFilteredActorEffectPackedAddress24,0x00000000,g_Events_FireWithinHeightRangePackedAddress24,0x00000007,g_Events_SetActorEventBitPackedAddress24,0x00000000,g_Events_ClearActorEventBitPackedAddress24,0x00000000\n"
-".long g_Events_SpawnAttachedEffectPackedAddress24,0x00000000,g_Events_PlayTeamEffectPackedAddress24,0x00000000,g_Events_StopClipEventPackedAddress24,0x00000000,g_Events_SetActorLoopingSoundPackedAddress24_us_rev1,0x00000000\n"
-".long g_Events_StopActorLoopingSoundPackedAddress24,0x00000000,g_Events_IncrementNearbyPlayerCounterPackedAddress24,0x00000002,g_Events_SpawnPositionedEffectPackedAddress24,0x00000000,g_Events_SetActorEffectModePackedAddress24,0x00000000\n"
-".long g_Events_DeactivateActorPackedAddress24,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
+extern void Events_PlayClipEvent();
+extern void Events_StopClipEvent();
+extern void Events_SpawnActorEffect();
+extern void Events_ApplyDirectDamage();
+extern void Events_ApplyRadialDamage();
+extern void Events_ApplyRadialDamageWithKnockback();
+extern void Events_PreserveEventArgument();
+extern void Events_RunFirstNodeOperation();
+extern void Events_RunSecondNodeOperation();
+extern void Events_StartCameraFadeAtPoint();
+extern void Events_ConsumeEventArgument();
+extern void Events_RequestActorPosition();
+extern void Events_StartEnabledCameraEmitter();
+extern void Events_StartDisabledCameraEmitter();
+extern void Events_PostGameplayMessage();
+extern void Events_ApplyFlag100RadialDamage();
+extern void Events_ApplyFlag100RadialKnockback();
+extern void Events_ApplyFlag200RadialDamage();
+extern void Events_ApplyFlag200RadialKnockback();
+extern void Events_ApplyFlag400RadialDamage();
+extern void Events_ApplyFlag400RadialKnockback();
+extern void Events_StartActorEmitter();
+extern void Events_IgnoreEvent();
+extern void Events_PlayTeamClip();
+extern void Events_SpawnFilteredActorEffect();
+extern void Events_FireWithinHeightRange();
+extern void Events_SetActorEventBit();
+extern void Events_ClearActorEventBit();
+extern void Events_SpawnAttachedEffect();
+extern s32 Events_SpawnPositionedEffect();
+extern void Events_PlayTeamEffect();
+extern void Events_SetActorLoopingSound();
+extern void Events_StopActorLoopingSound();
+extern void Events_IncrementNearbyPlayerCounter();
+extern void Events_SetActorEffectMode();
+extern void Events_DeactivateActor();
 #line 71
-unsigned int g_effectCallbackFlags[74] = {
-    (unsigned int)g_Events_PlayClipEventPackedAddress24, 0x00000000, (unsigned int)g_Events_SpawnActorEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_ApplyDirectDamagePackedAddress24_us_rev1, 0x00000004, (unsigned int)g_Events_ApplyRadialDamagePackedAddress24, 0x00000006,
-    (unsigned int)g_Events_ApplyRadialDamageWithKnockbackPackedAddress24_us_rev1, 0x00000006, (unsigned int)g_Events_PreserveEventArgumentPackedAddress24, 0x0000000A, (unsigned int)g_Events_RunFirstNodeOperationPackedAddress24, 0x00000010, (unsigned int)g_Events_RunSecondNodeOperationPackedAddress24_us_rev1, 0x00000010,
-    (unsigned int)g_Events_SpawnActorEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_StartCameraFadeAtPointPackedAddress24, 0x00000000, (unsigned int)g_Events_ConsumeEventArgumentPackedAddress24, 0x00000000, (unsigned int)g_Events_RequestActorPositionPackedAddress24, 0x00000000,
-    (unsigned int)g_Events_StartEnabledCameraEmitterPackedAddress24, 0x00000000, (unsigned int)g_Events_StartDisabledCameraEmitterPackedAddress24, 0x00000000, (unsigned int)g_Events_PostGameplayMessagePackedAddress24, 0x00000000, (unsigned int)g_Events_ApplyFlag100RadialDamagePackedAddress24, 0x00000006,
-    (unsigned int)g_Events_ApplyFlag100RadialKnockbackPackedAddress24, 0x00000006, (unsigned int)g_Events_ApplyFlag200RadialDamagePackedAddress24, 0x00000007, (unsigned int)g_Events_ApplyFlag200RadialKnockbackPackedAddress24, 0x00000007, (unsigned int)g_Events_ApplyFlag400RadialDamagePackedAddress24, 0x00000006,
-    (unsigned int)g_Events_ApplyFlag400RadialKnockbackPackedAddress24, 0x00000006, (unsigned int)g_Events_StartActorEmitterPackedAddress24, 0x00000000, (unsigned int)g_Events_IgnoreEventPackedAddress24, 0x00000000, (unsigned int)g_Events_PlayTeamClipPackedAddress24, 0x00000000,
-    (unsigned int)g_Events_SpawnFilteredActorEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_FireWithinHeightRangePackedAddress24, 0x00000007, (unsigned int)g_Events_SetActorEventBitPackedAddress24, 0x00000000, (unsigned int)g_Events_ClearActorEventBitPackedAddress24, 0x00000000,
-    (unsigned int)g_Events_SpawnAttachedEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_PlayTeamEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_StopClipEventPackedAddress24, 0x00000000, (unsigned int)g_Events_SetActorLoopingSoundPackedAddress24_us_rev1, 0x00000000,
-    (unsigned int)g_Events_StopActorLoopingSoundPackedAddress24, 0x00000000, (unsigned int)g_Events_IncrementNearbyPlayerCounterPackedAddress24, 0x00000002, (unsigned int)g_Events_SpawnPositionedEffectPackedAddress24, 0x00000000, (unsigned int)g_Events_SetActorEffectModePackedAddress24, 0x00000000,
-    (unsigned int)g_Events_DeactivateActorPackedAddress24, 0x00000000,
+/* A contact effect table row: the handler address and its delivery flags. */
+typedef struct EffectCallbackRow {
+    void *handler;
+    unsigned int flags;
+} EffectCallbackRow;
+EffectCallbackRow g_effectCallbackFlags[37] = {
+    (void *)Events_PlayClipEvent, 0x00000000, (void *)Events_SpawnActorEffect, 0x00000000, (void *)Events_ApplyDirectDamage, 0x00000004, (void *)Events_ApplyRadialDamage, 0x00000006,
+    (void *)Events_ApplyRadialDamageWithKnockback, 0x00000006, (void *)Events_PreserveEventArgument, 0x0000000A, (void *)Events_RunFirstNodeOperation, 0x00000010, (void *)Events_RunSecondNodeOperation, 0x00000010,
+    (void *)Events_SpawnActorEffect, 0x00000000, (void *)Events_StartCameraFadeAtPoint, 0x00000000, (void *)Events_ConsumeEventArgument, 0x00000000, (void *)Events_RequestActorPosition, 0x00000000,
+    (void *)Events_StartEnabledCameraEmitter, 0x00000000, (void *)Events_StartDisabledCameraEmitter, 0x00000000, (void *)Events_PostGameplayMessage, 0x00000000, (void *)Events_ApplyFlag100RadialDamage, 0x00000006,
+    (void *)Events_ApplyFlag100RadialKnockback, 0x00000006, (void *)Events_ApplyFlag200RadialDamage, 0x00000007, (void *)Events_ApplyFlag200RadialKnockback, 0x00000007, (void *)Events_ApplyFlag400RadialDamage, 0x00000006,
+    (void *)Events_ApplyFlag400RadialKnockback, 0x00000006, (void *)Events_StartActorEmitter, 0x00000000, (void *)Events_IgnoreEvent, 0x00000000, (void *)Events_PlayTeamClip, 0x00000000,
+    (void *)Events_SpawnFilteredActorEffect, 0x00000000, (void *)Events_FireWithinHeightRange, 0x00000007, (void *)Events_SetActorEventBit, 0x00000000, (void *)Events_ClearActorEventBit, 0x00000000,
+    (void *)Events_SpawnAttachedEffect, 0x00000000, (void *)Events_PlayTeamEffect, 0x00000000, (void *)Events_StopClipEvent, 0x00000000, (void *)Events_SetActorLoopingSound, 0x00000000,
+    (void *)Events_StopActorLoopingSound, 0x00000000, (void *)Events_IncrementNearbyPlayerCounter, 0x00000002, (void *)Events_SpawnPositionedEffect, 0x00000000, (void *)Events_SetActorEffectMode, 0x00000000,
+    (void *)Events_DeactivateActor, 0x00000000,
 };
-#endif
 #line 83
 #endif
 

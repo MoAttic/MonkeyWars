@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJRECAT18V6_H
 #define COMMON_OBJRECAT18V6_H
@@ -18,34 +18,14 @@ typedef struct EffectBoneNode EffectBoneNode;
 
 struct ItemMenuRenderNode;
 struct ItemMenuRenderNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 19
-    struct ItemMenuRenderNode *prev;
-#endif
+    void *prev;
 #line 20
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 20
-    struct ItemMenuRenderNode *next;
-#endif
+    void *next;
 #line 21
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr node;
-#else
-#line 21
-    EffectBoneNode *node;
-#endif
+    void *node;
 #line 22
     u8 padC[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 23
     void *object;
-#endif
 #line 24
     s32 contextId; /* 0x20: companion identifier used by inactive-list lookup */
     f32 value;
@@ -53,12 +33,7 @@ struct ItemMenuRenderNode {
     s32 renderMode; /* 0x34 */
     u8 pad38[4];
     u32 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vertices;
-#else
-#line 30
-    struct Node438C *vertices; /* 0x40 */
-#endif
+    void *vertices;
 #line 31
     u8 pad44[4];
     s32 vertexCount; /* 0x48 */
@@ -67,19 +42,9 @@ struct ItemMenuRenderNode {
 struct RibbonNodeList;
 struct ItemMenuRenderNode;
 struct RibbonNodeList {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 38
-    struct ItemMenuRenderNode *head;
-#endif
+    void *head;
 #line 39
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
-#line 39
-    struct ItemMenuRenderNode *tail;
-#endif
+    void *tail;
 #line 40
     s32 count;
 };
@@ -103,12 +68,7 @@ struct TimedEffectCallbackView;
 struct Bar;
 struct Bar {
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr script;
-#else
-#line 62
-    s32 *script;
-#endif
+    void *script;
 #line 63
     s32 state;
     s32 wait;
@@ -116,12 +76,7 @@ struct Bar {
     f32 y;
     char pad18[0x20];
     s32 fill;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr label;
-#else
-#line 69
     void *label;
-#endif
 #line 70
     s32 enabled; /* 0x40 */
     s32 target;
@@ -146,9 +101,25 @@ struct RibbonNodeLists;
 typedef struct RibbonNodeLists RibbonNodeLists;
 
 struct RibbonWorld;
+typedef struct TimedEffect {
+    void *prev, *next;
+    f32 remainingTime, interval;
+    s32 remainingCalls;
+    void *data;
+    void (*callback)(void *);
+} TimedEffect;
 struct RibbonWorld {
-    u8 pad0[0x751C];
+    s32 mode;
+    u8 reserved[0x2588 - 4];
+    s32 cursor;
+    u64 actors[96][23];
+    RibbonNodeList actorList;
+    struct ItemMenuRenderNode shapes[32];
     RibbonNodeLists lists;
+    TimedEffect timers[3];
+    RibbonNodeLists timerLists;
+    u64 records[100][(2 * sizeof(void *) + 64 + 8) / 8];
+    IntrusiveList cells[10], recordList;
 };
 
 
@@ -229,19 +200,9 @@ struct MenuItem {
     s32 extra;
     f32 restoreValue;
     s32 restoreExtra;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr select;
-#else
-#line 176
-    s32 (*select)(void *input, struct MenuItem *item);
-#endif
+    void *select;
 #line 177
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr update;
-#else
-#line 177
-    s32 (*update)(void *input, struct MenuItem *item);
-#endif
+    void *update;
 #line 178
 };
 
@@ -332,11 +293,7 @@ typedef struct ItemMenuCursorState ItemMenuCursorState;
 
 struct ToggleMenuPlayerInputView;
 typedef struct ToggleMenuPlayerInputView ToggleMenuPlayerInputView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT18V6_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJRECAT18V6_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

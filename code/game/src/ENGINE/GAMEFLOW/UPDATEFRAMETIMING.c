@@ -29,10 +29,10 @@ static inline u32 averageFour(void) {
  if((u32)maximum<g_lastFrameRetraceCount)maximum=g_lastFrameRetraceCount;
  { s32 adjusted=maximum-2; return ((u32)sum-(u32)adjusted)/3; }
 }
-static inline s32 idlePause(TimingWorld *world) {
+static inline s32 idlePause(GameSession *world) {
  if(Menu_CountLiveNodes(&g_matchEndingTeamWheelClose)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
  if(g_gameSettings.counters.first==0) {
- if(world->menuNodeCount==0) { g_gameSettings.counters.first=1;Track_RequestCameraRefresh(); }
+ if(world->clockPaused==0) { g_gameSettings.counters.first=1;Track_RequestCameraRefresh(); }
  goto checkFlag;
  }
  goto active;
@@ -45,7 +45,7 @@ static inline s32 idlePause(TimingWorld *world) {
  return 0;
 }
 /* Update the frame timestep, render the frame, and advance the session mode. */
-void UpdateFrameTiming(TimingWorld *world) {
+void UpdateFrameTiming(GameSession *world) {
     f32 scaledFrameTime;
     f32 unusedTimingFloat1;
     s32 unusedTimingWord2;
@@ -81,27 +81,27 @@ void UpdateFrameTiming(TimingWorld *world) {
     g_previousFrameSystemTime = nowTicks;
     if (Tsmos_IsFrontendActive() == 0) {
         if (IsModeThirteen() == 0) {
-            world->menuNodeCount = 0;
+            world->clockPaused = 0;
         } else {
-            world->menuNodeCount = Menu_CountLiveNodes(&world->viewport.self.messageList.head);
+            world->clockPaused = Menu_CountLiveNodes(&world->players->rendering.messageList.head);
         }
     }
     if (g_initialMatchStartPending != 0) {
-        sessionMode = world->currentMode;
+        sessionMode = world->mode;
         if (sessionMode == 11) {
-            world->menuNodeCount = 1;
+            world->clockPaused = 1;
             goto block_10;
         }
     } else {
 block_10:
-        sessionMode = world->currentMode;
+        sessionMode = world->mode;
     }
  switch(sessionMode) { case 1: case 3: case 4: {
  g_frameTimingTicks=averageFour()>1 ? averageFour():2;
  break; } default: {
  g_frameTimingTicks=averageFour()>1 ? averageFour():2;
  if(Cinema_IsSequenceInWindow()!=0) {
- if((u32)(world->currentMode-16)<2 && g_hudReferenceViewportHeight<223) {
+ if((u32)(world->mode-16)<2 && g_hudReferenceViewportHeight<223) {
  g_frameTimingTicks=averageFour()>1 ? averageFour():2;
  } else {
  g_frameTimingTicks=n64c_cinema_frame_ticks(averageFour());
@@ -120,19 +120,14 @@ block_10:
     }
 #endif
     Cache_RunCompactionPasses(0);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_currentTaskFrame, GUEST_GET(g_gameSession.ring.current, Frame *));
-#else
-#line 120
-    g_currentTaskFrame = g_gameSession.ring.current;
-#endif
+    ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 121
     BuildAndSubmitSessionFrame(world);
-    world->elapsedTime = world->elapsedTime + g_frameElapsedTime;
+    world->transitionTime = world->transitionTime + g_frameElapsedTime;
     AdvanceGameClock(world);
     idle=idlePause(world);
-    if ((idle != 0) && (world->currentMode != 16) && (world->pendingMode != 16)) {
-        world->fadeMode = 2;
-        world->pendingMode = 16;
+    if ((idle != 0) && (world->mode != 16) && (world->target != 16)) {
+        world->phase = 2;
+        world->target = 16;
     }
 }

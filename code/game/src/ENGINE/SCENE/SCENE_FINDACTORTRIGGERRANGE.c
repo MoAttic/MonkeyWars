@@ -32,12 +32,7 @@ void Scene_SpawnUnrotatedEffect(s32 worldAddress, s32 ownerId, Triple position, 
     zero.x = 0;
     zero.y = 0;
     zero.z = 0;
-#if __SIZEOF_POINTER__ > 4
-    SpawnModelEffect(&(GUEST_PTR(worldAddress, Shared_World *))->system11778, 0, modelId, zero, position, ownerId, lifetime);
-#else
-#line 31
-    SpawnModelEffect(&((Shared_World *)worldAddress)->system11778, 0, modelId, zero, position, ownerId, lifetime);
-#endif
+    SpawnModelEffect(&(((Shared_World *)(worldAddress)))->system11778, 0, modelId, zero, position, ownerId, lifetime);
 #line 32
 }
 
@@ -61,7 +56,7 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
             return triangle;
         }
     }
-    return GUEST_PTR(Scene_FindFloorPolygon(&g_world, position), void *);
+    return ((void *)(Scene_FindFloorPolygon(&g_world, position)));
 #line 55
 }
 
@@ -78,19 +73,9 @@ SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
     SceneDefinitionActorView *found = 0;
 
     for (i = 0; i < world->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(GUEST_GET(world->list[i], struct SceneDefinitionActorView *)->def, MenuActorInputView *)->input == id) {
-#else
-#line 70
-        if (world->list[i]->def->input == id) {
-#endif
+        if (((MenuActorInputView *)(((struct SceneDefinitionActorView *)(world->list[i]))->def))->input == id) {
 #line 71
-#if __SIZEOF_POINTER__ > 4
-            found = GUEST_GET(world->list[i], SceneDefinitionActorView *);
-#else
-#line 71
-            found = world->list[i];
-#endif
+            found = ((SceneDefinitionActorView *)(world->list[i]));
 #line 72
             break;
         }
@@ -99,17 +84,13 @@ SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
 }
 
 void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *resourceAddressOutput, s32 *sectionSizeOut) {
-    *resourceAddressOutput = LocatePackSection(GUEST_PTR((((struct SceneCounterPairView *) ((s8 *) world))->packDirectory), void *), (((struct SceneCounterPairView *) ((s8 *) world))->packBankOffset), sectionIndex, sectionSizeOut);
+    Shared_World *scene = world;
+    *resourceAddressOutput = LocatePackSection(scene->textureDirectory, scene->textureBank, sectionIndex, sectionSizeOut);
 #line 80
 }
 
 s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
-#if __SIZEOF_POINTER__ > 4
-    s32 *directory = GUEST_GET(world->indexedDirectory, s32 *);
-#else
-#line 83
-    s32 *directory = world->indexedDirectory;
-#endif
+    s32 *directory = ((s32 *)(world->indexedDirectory));
 #line 84
 
     if (type < *directory) {
@@ -118,29 +99,19 @@ s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
     return 0;
 }
 
-s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, s32 *firstIndex, s32 *lastIndex) {
+s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr_t *firstIndex, s32 *lastIndex) {
     s32 groupFirst;
     s32 groupLast;
     s32 matchCount;
-    s32 alternateRecordIndex;
+    uintptr_t alternateRecordIndex;
     s32 alternateRecordCount;
 
-#if __SIZEOF_POINTER__ > 4
-    alternateRecordIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->alternateRecordIndex));
+    alternateRecordIndex = ((uintptr_t)((Shared_World *)world)->alternateRecordIndex);
     alternateRecordCount = ((Shared_World *)world)->alternateRecordCount;
-    matchCount = Defs_FindSortedGroupRange(GUEST_PTR(alternateRecordIndex, u32 *), alternateRecordCount, *triggerIds,
+    matchCount = Defs_FindSortedGroupRange(((u32 *)(alternateRecordIndex)), alternateRecordCount, *triggerIds,
         &groupFirst, &groupLast);
     if (matchCount != 0) {
-        *firstIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->alternateRecordArray)) + (groupFirst * 20);
-#else
-#line 98
-    alternateRecordIndex = (s32)((Shared_World *)world)->alternateRecordIndex;
-    alternateRecordCount = ((Shared_World *)world)->alternateRecordCount;
-    matchCount = Defs_FindSortedGroupRange(GUEST_PTR(alternateRecordIndex, void *), alternateRecordCount, *triggerIds,
-        &groupFirst, &groupLast);
-    if (matchCount != 0) {
-        *firstIndex = (s32)((Shared_World *)world)->alternateRecordArray + (groupFirst * 20);
-#endif
+        *firstIndex = ((uintptr_t)((Shared_World *)world)->alternateRecordArray) + (groupFirst * sizeof(Record14));
 #line 103
         matchCount = (groupLast - groupFirst) + 1;
         *lastIndex = matchCount;
@@ -151,35 +122,24 @@ s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, s32 *firstInde
     return matchCount;
 }
 
-void Scene_FindActorTriggerRange(char *world, void *levelActor, s32 *firstIndex, s32 *lastIndex) {
+void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *firstIndex, s32 *lastIndex) {
     s32 groupFirst;
     s32 last;
     s32 index;
-    u32 first;
+    uintptr_t first;
     s32 lastOffset;
     s32 sortedGroupRangeResult;
-    s32 recordIndex;
+    uintptr_t recordIndex;
     s32 recordCount;
 
     if (!(((LevelActor *)levelActor)->flags & 0x80000)) {
-#if __SIZEOF_POINTER__ > 4
-        first = ((u32)GUEST_GET_WORD(((Shared_World *)world)->actors));
+        first = ((uintptr_t)((Shared_World *)world)->actors);
         index = -1;
-        if (GUEST_WORD(u32, levelActor) >= first) {
-            lastOffset = ((Shared_World *)world)->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= GUEST_WORD(u32, levelActor)) {
-                index = (GUEST_WORD(u32, levelActor) - first) / 744;
-#else
-#line 123
-        first = (u32)((Shared_World *)world)->actors;
-        index = -1;
-        if ((u32)levelActor >= first) {
-            lastOffset = ((Shared_World *)world)->actorCount * 744;
-            lastOffset -= 744;
-            if (first + lastOffset >= (u32)levelActor) {
-                index = ((u32)levelActor - first) / 744;
-#endif
+        if (((uintptr_t)(levelActor)) >= first) {
+            lastOffset = ((Shared_World *)world)->actorCount * sizeof(LevelActor);
+            lastOffset -= sizeof(LevelActor);
+            if (first + lastOffset >= ((uintptr_t)(levelActor))) {
+                index = (((uintptr_t)(levelActor)) - first) / sizeof(LevelActor);
 #line 130
             }
         }
@@ -190,22 +150,12 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, s32 *firstIndex,
         *lastIndex = 0;
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    recordIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->recordIndex));
+    recordIndex = ((uintptr_t)((Shared_World *)world)->recordIndex);
     recordCount = ((Shared_World *)world)->recordCount;
-    sortedGroupRangeResult = Defs_FindSortedGroupRange(GUEST_PTR(recordIndex, u32 *), recordCount, index,
+    sortedGroupRangeResult = Defs_FindSortedGroupRange(((u32 *)(recordIndex)), recordCount, index,
         &groupFirst, &last);
     if (sortedGroupRangeResult != 0) {
-        *firstIndex = ((s32)GUEST_GET_WORD(((Shared_World *)world)->recordArray)) + (groupFirst * 20);
-#else
-#line 139
-    recordIndex = (s32)((Shared_World *)world)->recordIndex;
-    recordCount = ((Shared_World *)world)->recordCount;
-    sortedGroupRangeResult = Defs_FindSortedGroupRange(GUEST_PTR(recordIndex, void *), recordCount, index,
-        &groupFirst, &last);
-    if (sortedGroupRangeResult != 0) {
-        *firstIndex = (s32)((Shared_World *)world)->recordArray + (groupFirst * 20);
-#endif
+        *firstIndex = ((uintptr_t)((Shared_World *)world)->recordArray) + (groupFirst * sizeof(Record14));
 #line 144
         *lastIndex = (last - groupFirst) + 1;
     } else {
@@ -221,12 +171,7 @@ void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind) {
     Record14 *alternateTrigger;
 
     primaryRemaining = world->recordCount;
-#if __SIZEOF_POINTER__ > 4
-    trigger = GUEST_GET(world->recordArray, Record14 *);
-#else
-#line 158
-    trigger = world->recordArray;
-#endif
+    trigger = ((Record14 *)(world->recordArray));
 #line 159
     primaryRemaining -= 1;
     if (primaryRemaining != -1) {
@@ -238,12 +183,7 @@ void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind) {
             trigger = trigger + 1;
         } while (primaryRemaining != -1);
     }
-#if __SIZEOF_POINTER__ > 4
-    alternateTrigger = GUEST_GET(world->alternateRecordArray, Record14 *);
-#else
-#line 169
-    alternateTrigger = world->alternateRecordArray;
-#endif
+    alternateTrigger = ((Record14 *)(world->alternateRecordArray));
 #line 170
     alternateRemaining = world->alternateRecordCount;
     alternateRemaining -= 1;
@@ -264,12 +204,7 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
     u8 *flags;
 
     index = ((Shared_World *)object)->recordCount;
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(((Shared_World *)object)->recordArray, Record14 *);
-#else
-#line 189
-    record = ((Shared_World *)object)->recordArray;
-#endif
+    record = ((Record14 *)(((Shared_World *)object)->recordArray));
 #line 190
     index--;
     if (index != -1) {
@@ -285,12 +220,7 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
     }
 
     index = ((Shared_World *)object)->alternateRecordCount;
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(((Shared_World *)object)->alternateRecordArray, Record14 *);
-#else
-#line 204
-    record = ((Shared_World *)object)->alternateRecordArray;
-#endif
+    record = ((Record14 *)(((Shared_World *)object)->alternateRecordArray));
 #line 205
     index--;
     if (index != -1) {

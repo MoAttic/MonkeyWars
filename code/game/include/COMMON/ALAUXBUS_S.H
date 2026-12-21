@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ALAUXBUS_S_H
 #define COMMON_ALAUXBUS_S_H
@@ -13,12 +13,7 @@ typedef struct ALLoadFilter ALLoadFilter;
 
 struct ALParam_s1C;
 struct ALParam_s1C {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 14
-    struct ALParam_s1C *next;
-#endif
+    void *next;
 #line 15
     s32 delta;
     s16 type;
@@ -43,26 +38,11 @@ struct ALLoadFilter {
 
 struct ALFilter_sC;
 struct ALFilter_sC {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 38
-    struct ALFilter_sC *source;
-#endif
+    void *source;
 #line 39
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
-#line 39
-    ALCmdHandler handler;
-#endif
+    void *handler;
 #line 40
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr setParam;
-#else
-#line 40
-    ALSetParam setParam;
-#endif
+    void *setParam;
 #line 41
 };
 
@@ -71,59 +51,24 @@ typedef struct ALFilter_sC ALFilter_sC;
 
 struct ALSynth4C;
 struct ALSynth4C {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 48
-    ALPlayer_s14 *head;
-#endif
+    void *head;
 #line 49
     ListLink pFreeList;
     ListLink pAllocList;
     ListLink pLameList;
     s32 paramSamples;
     s32 curSamples;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr dma;
-#else
-#line 54
     void *dma;
-#endif
-#line 55
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr heap;
-#else
 #line 55
     void *heap;
-#endif
-#line 56
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr paramList;
-#else
 #line 56
     void *paramList;
-#endif
-#line 57
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr mainBus;
-#else
 #line 57
     void *mainBus;
-#endif
-#line 58
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr auxBus;
-#else
 #line 58
     void *auxBus;
-#endif
 #line 59
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr outputFilter;
-#else
-#line 59
-    ALFilter_sC *outputFilter;
-#endif
+    void *outputFilter;
 #line 60
     s32 numPVoices;
     s32 maxAuxBusses;
@@ -143,12 +88,7 @@ struct ALAuxBus_s {
     ALFilter_s14 filter;
     s32 sourceCount;
     s32 maxSources;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sources;
-#else
-#line 78
-    ALFilter_s14 **sources;
-#endif
+    void *sources;
 #line 79
     char fx[0x4C - 0x20];
 };
@@ -171,12 +111,7 @@ struct ALMainBus_s {
     ALFilter_s14 filter;
     s32 sourceCount;
     s32 maxSources;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sources;
-#else
-#line 100
-    ALFilter_s14 **sources;
-#endif
+    void *sources;
 #line 101
 };
 
@@ -190,28 +125,13 @@ struct ALSynConfig {
     s32 maxPVoices;
     s32 maxUpdates;
     s32 maxFXbusses;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr dmaproc;
-#else
-#line 113
     void *dmaproc;
-#endif
 #line 114
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr heap;
-#else
-#line 114
-    ALHeap *heap;
-#endif
+    void *heap;
 #line 115
     s32 outputRate;
     u8 fxType;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr params;
-#else
-#line 117
-    s32 *params;
-#endif
+    void *params;
 #line 118
 };
 
@@ -256,11 +176,7 @@ struct ALSave {
     s32 dramout;
     s32 first;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALAUXBUS_S_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ALAUXBUS_S_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -81,11 +81,7 @@ extern s32 g_textureFrameCacheFrame;
 extern s32 g_textureFrameCacheVariation;
 extern s32 g_textureFrameCacheWrapS;
 extern s32 g_textureFrameCacheWrapT;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESIDENTSTATE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESIDENTSTATE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

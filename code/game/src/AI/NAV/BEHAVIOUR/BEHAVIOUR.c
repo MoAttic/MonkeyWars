@@ -4,23 +4,60 @@
 #include "TYPES.H"
 #include "include_asm.h"
 
-typedef s32 (*Handler)(void *aiController);
+struct Selection;
+extern int Nav_AdvancePickupRouteSelection(struct Selection *);
+static int runAdvancePickupRouteSelection(void *controller) { return Nav_AdvancePickupRouteSelection(controller); }
+struct Brain;
+extern int Nav_CheckCloseAttackRoute(struct Brain *);
+static int runCheckCloseAttackRoute(void *controller) { return Nav_CheckCloseAttackRoute(controller); }
+struct Chaser;
+extern int Nav_CollectEnemyTargets(struct Chaser *);
+static int runCollectEnemyTargets(void *controller) { return Nav_CollectEnemyTargets(controller); }
+extern int Nav_RebuildRequestedGoalRoute(void *);
+extern int Nav_RefineBallisticAim(AiController *);
+static int runRefineBallisticAim(void *controller) { return Nav_RefineBallisticAim(controller); }
+extern int Nav_SelectChaseObjectGoal(void *);
+static int runSelectCloseAttackPickupGoal(void *controller) { return Nav_SelectCloseAttackPickupGoal(controller); }
+struct PickupGoalControllerView;
+extern int Nav_SelectPickupGoal(struct PickupGoalControllerView *);
+static int runSelectPickupGoal(void *controller) { return Nav_SelectPickupGoal(controller); }
+struct AiController;
+extern int Nav_SelectPlayerState(struct AiController *);
+static int runSelectPlayerState(void *controller) { return Nav_SelectPlayerState(controller); }
+extern int Nav_SelectSecondAmmoGroupVariantOne(void *);
+extern int Nav_SelectSecondAmmoGroupVariantTwo(void *);
+static int runSelectStationaryObjectGoal(void *controller) { return Nav_SelectStationaryObjectGoal(controller); }
+extern int Nav_SelectWeaponFromFirstAmmoGroup(void *);
+extern int Nav_SelectWeaponFromSecondAmmoGroup(void *);
+extern int Nav_SelectWeaponFromThirdAmmoGroup(void *);
+struct AiController;
+extern int Nav_UpdateRouteIntermediateGoal(struct AiController *);
+static int runUpdateRouteIntermediateGoal(void *controller) { return Nav_UpdateRouteIntermediateGoal(controller); }
+extern int Target_UpdateTargetSelection(void *);
+extern int UpdateCloseAttack(void *);
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_aiCharacterBehaviorTables[];
-#else
-#line 9
-extern Handler *g_aiCharacterBehaviorTables[];
-#endif
-
-
-
+typedef int (*Handler)(void *);
+static Handler const characterHandlers[14][20] = {
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, runSelectPlayerState},
+    {runUpdateRouteIntermediateGoal, Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, runCheckCloseAttackRoute, runRefineBallisticAim, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, UpdateCloseAttack, runAdvancePickupRouteSelection, Nav_SelectWeaponFromThirdAmmoGroup, runRefineBallisticAim, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, UpdateCloseAttack, runAdvancePickupRouteSelection, Nav_SelectWeaponFromSecondAmmoGroup, runRefineBallisticAim, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, UpdateCloseAttack, Nav_SelectWeaponFromFirstAmmoGroup, runRefineBallisticAim, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, Nav_SelectSecondAmmoGroupVariantOne, runRefineBallisticAim, runSelectPlayerState},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, Nav_SelectSecondAmmoGroupVariantTwo, runRefineBallisticAim, runSelectPlayerState},
+    {runSelectPickupGoal, Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, Nav_SelectSecondAmmoGroupVariantTwo, runRefineBallisticAim, runSelectPlayerState},
+    {runSelectCloseAttackPickupGoal, Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, runSelectPlayerState, Nav_SelectWeaponFromSecondAmmoGroup, runRefineBallisticAim},
+    {Nav_SelectChaseObjectGoal, Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, Nav_SelectWeaponFromSecondAmmoGroup, runRefineBallisticAim},
+    {runSelectStationaryObjectGoal, Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets},
+    {Nav_RebuildRequestedGoalRoute},
+    {Nav_RebuildRequestedGoalRoute, runCollectEnemyTargets, Target_UpdateTargetSelection, Nav_SelectWeaponFromThirdAmmoGroup, runRefineBallisticAim, runSelectPlayerState},
+};
 
 void Nav_RunBehaviorHandler(void *aiController) {
     s32 origIdx;
     s32 idx;
     s32 idx2;
-    Handler *table;
     Handler fn;
     s32 result;
 
@@ -29,15 +66,14 @@ void Nav_RunBehaviorHandler(void *aiController) {
         ((AiController *)aiController)->state = 0;
     }
     idx = ((AiController *)aiController)->state;
-#if __SIZEOF_POINTER__ > 4
     {
-        N64cGuestPtr *gtable = GUEST_GET(g_aiCharacterBehaviorTables[idx], N64cGuestPtr *);
+        Handler const *gtable = characterHandlers[idx];
         if (gtable != 0) {
             idx2 = ((AiController *)aiController)->handlerIndex;
-            fn = GUEST_GET_CB(gtable[idx2], Handler);
+            fn = gtable[idx2];
             if (fn == 0) {
                 ((AiController *)aiController)->handlerIndex = 0;
-                fn = GUEST_GET_CB(gtable[0], Handler);
+                fn = gtable[0];
             }
             if (fn != 0) {
                 result = fn(aiController);
@@ -50,27 +86,6 @@ void Nav_RunBehaviorHandler(void *aiController) {
             }
         }
     }
-#else
-#line 27
-    table = g_aiCharacterBehaviorTables[idx];
-    if (table != 0) {
-        idx2 = ((AiController *)aiController)->handlerIndex;
-        fn = table[idx2];
-        if (fn == 0) {
-            ((AiController *)aiController)->handlerIndex = 0;
-            fn = table[0];
-        }
-        if (fn != 0) {
-            result = fn(aiController);
-            if (result != 0) {
-                ((AiController *)aiController)->handlerIndex = ((AiController *)aiController)->handlerIndex + 1;
-            }
-            if (((AiController *)aiController)->state != origIdx) {
-                ((AiController *)aiController)->handlerIndex = 0;
-            }
-        }
-    }
-#endif
 }
 
 /* Resets a player's eight pairs of levels at offsets 0x1D0 and 0x1F0 to g_behaviorInitialPlayerDistance, clears the word

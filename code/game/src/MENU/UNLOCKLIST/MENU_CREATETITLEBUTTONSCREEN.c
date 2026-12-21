@@ -5,12 +5,7 @@
 #include "COMMON/MENUSELECTIONMESSAGE.H"
 
 /* 804366D0_11.CPP */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_titleButtonScreen;
-#else
-#line 8
-extern struct MenuMenuCreateTitleButtonScreen *g_titleButtonScreen;
-#endif
+extern void *g_titleButtonScreen;
 
 /* Builds a three-item menu: allocates 0x14 bytes into g_titleButtonScreen through Cache_AllocateMemory, creates the
    title 0x3CC/0x3CD through SmpFade_CreateFadeWidget and the button 0x3CF through SmpFlicker_CreateFlickerWidget with 0x6E,
@@ -29,79 +24,32 @@ extern struct ResourceSmpFlickerCreateFlickerWidget *Node_FindWidgetByResourceId
 
 s32 Menu_CreateTitleButtonScreen(void *list) {
     struct ResourceSmpFlickerCreateFlickerWidget *item;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_titleButtonScreen, Cache_AllocateMemory(20));
-#else
-#line 27
-    g_titleButtonScreen = Cache_AllocateMemory(20);
-#endif
-#if __SIZEOF_POINTER__ > 4
+    ((g_titleButtonScreen) = (Cache_AllocateMemory(20)));
 #if defined(VERSION_DE)
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->title, SmpFade_CreateFadeWidget(966, 966 + 1));
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->button, SmpFlicker_CreateFlickerWidget(966 + 3, 110));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->title) = (SmpFade_CreateFadeWidget(966, 966 + 1)));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->button) = (SmpFlicker_CreateFlickerWidget(966 + 3, 110)));
     item = Node_FindWidgetByResourceId(list, 966 + 2);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->title, SmpFade_CreateFadeWidget(972, 972 + 1));
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->button, SmpFlicker_CreateFlickerWidget(972 + 3, 110));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->title) = (SmpFade_CreateFadeWidget(972, 972 + 1)));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->button) = (SmpFlicker_CreateFlickerWidget(972 + 3, 110)));
     item = Node_FindWidgetByResourceId(list, 972 + 2);
 #elif defined(VERSION_EU_X)
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->title, SmpFade_CreateFadeWidget(976, 976 + 1));
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->button, SmpFlicker_CreateFlickerWidget(976 + 3, 110));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->title) = (SmpFade_CreateFadeWidget(976, 976 + 1)));
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->button) = (SmpFlicker_CreateFlickerWidget(976 + 3, 110)));
     item = Node_FindWidgetByResourceId(list, 976 + 2);
 #endif
-#else
-#line 28
-#if defined(VERSION_DE)
-    g_titleButtonScreen->title = SmpFade_CreateFadeWidget(966, 966 + 1);
-    g_titleButtonScreen->button = SmpFlicker_CreateFlickerWidget(966 + 3, 110);
-    item = Node_FindWidgetByResourceId(list, 966 + 2);
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    g_titleButtonScreen->title = SmpFade_CreateFadeWidget(972, 972 + 1);
-    g_titleButtonScreen->button = SmpFlicker_CreateFlickerWidget(972 + 3, 110);
-    item = Node_FindWidgetByResourceId(list, 972 + 2);
-#elif defined(VERSION_EU_X)
-    g_titleButtonScreen->title = SmpFade_CreateFadeWidget(976, 976 + 1);
-    g_titleButtonScreen->button = SmpFlicker_CreateFlickerWidget(976 + 3, 110);
-    item = Node_FindWidgetByResourceId(list, 976 + 2);
-#endif
-#endif
 #line 41
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->item, item);
-#else
-#line 41
-    g_titleButtonScreen->item = item;
-#endif
+    ((((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->item) = (item));
 #line 42
     item->value = 15;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->count = 3;
-#else
-#line 43
-    g_titleButtonScreen->count = 3;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *)->selection = -1;
-#else
-#line 44
-    g_titleButtonScreen->selection = -1;
-#endif
+    ((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->count = 3;
+    ((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen))->selection = -1;
     return 0;
 }
 
 s32 Menu_FreeTitleButtonScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_titleButtonScreen, struct MenuMenuCreateTitleButtonScreen *));
-#else
-#line 49
-    Cache_FreeMemory(g_titleButtonScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_titleButtonScreen, 0);
-#else
-#line 50
-    g_titleButtonScreen = 0;
-#endif
+    Cache_FreeMemory(((struct MenuMenuCreateTitleButtonScreen *)(g_titleButtonScreen)));
+    ((g_titleButtonScreen) = (0));
     return 0;
 }
 

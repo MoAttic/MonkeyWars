@@ -28,7 +28,7 @@ extern void Graphu64_GetMatrixScale(void *matrix, f32 *scaleOut);
 
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
 
-extern f32 Gu_Sqrtf(f32);
+extern f32 R_Sqrtf(f32);
 
 /* Interpolates morph vertex positions and shades between two key frames. */
 
@@ -72,22 +72,12 @@ void *Linked_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) 
     char *segment;
     char *ribbonSegmentResult;
 
-#if __SIZEOF_POINTER__ > 4
-    ribbonSegmentResult = GUEST_PTR(Fx_AllocateRibbonSegment(effectSystem, GUEST_WORD(s32, ribbon)), char *);
-#else
-#line 112
-    ribbonSegmentResult = GUEST_PTR(Fx_AllocateRibbonSegment(effectSystem, (s32)ribbon), void *);
-#endif
+    ribbonSegmentResult = ((char *)(Fx_AllocateRibbonSegment(effectSystem, ((s32)(ribbon)))));
 #line 113
     segment = ribbonSegmentResult;
     if (ribbonSegmentResult != 0) {
         ((TexturedRibbonOwnerView *)(ribbon))->clearedWord = 0;
-#if __SIZEOF_POINTER__ > 4
-        ((TexturedRibbonStateView *)(segment))->value = (GUEST_GET(((TexturedRibbonOwnerView *) ribbon)->track, struct TexturedRibbonResourceView *))->total;
-#else
-#line 116
-        ((TexturedRibbonStateView *)(segment))->value = ((struct TexturedRibbonResourceView *) ((TexturedRibbonOwnerView *) ribbon)->track)->total;
-#endif
+        ((TexturedRibbonStateView *)(segment))->value = (((struct TexturedRibbonResourceView *)(((TexturedRibbonOwnerView *) ribbon)->track)))->total;
 #line 117
         ((TexturedRibbonStateView *)(segment))->clearedWord = 0;
         Graphu64_GetMatrixTranslation(local, &((TexturedRibbonStateView *)(segment))->position.v0);
@@ -97,46 +87,26 @@ void *Linked_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) 
             Graphu64_ConvertMatrixToFixed(local, &((TexturedRibbonStateView *)(segment))->fixedMatrixFirst);
             Graphu64_ConvertMatrixToFixed(local, &((TexturedRibbonStateView *)(segment))->fixedMatrixSecond);
         }
-#if __SIZEOF_POINTER__ > 4
-        previousSegment = GUEST_GET(*(N64cGuestPtr *)segment, void *);
-#else
-#line 125
-        previousSegment = *(void **)segment;
-#endif
+        previousSegment = ((void *)(*(void **)segment));
         ((TexturedRibbonStateView *)(segment))->segmentLength.v0 = 0;
         ((TexturedRibbonStateView *)(segment))->phase = 0.0f;
         if (previousSegment != 0) {
             Graphu64_SubtractVectors(&segmentDelta, &((TexturedRibbonStateView *)(segment))->position.v1, &((TexturedRibbonSegmentView *)(previousSegment))->position);
-            segmentDistance = Gu_Sqrtf((segmentDelta.x * segmentDelta.x) + (segmentDelta.y * segmentDelta.y) + (segmentDelta.z * segmentDelta.z));
+            segmentDistance = R_Sqrtf((segmentDelta.x * segmentDelta.x) + (segmentDelta.y * segmentDelta.y) + (segmentDelta.z * segmentDelta.z));
             ((TexturedRibbonSegmentView *)(previousSegment))->segmentLength = segmentDistance;
             ((TexturedRibbonOwnerView *)(ribbon))->length += segmentDistance;
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(((TexturedRibbonOwnerView *) ribbon)->track, struct TexturedRibbonResourceView *))->kind == 0) {
-#else
-#line 134
-        if (((struct TexturedRibbonResourceView *) ((TexturedRibbonOwnerView *) ribbon)->track)->kind == 0) {
-#endif
+        if ((((struct TexturedRibbonResourceView *)(((TexturedRibbonOwnerView *) ribbon)->track)))->kind == 0) {
 #line 135
             if (((TexturedRibbonOwnerView *)(ribbon))->length > 0.0f) {
                 accumulatedDistance = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-                segment = GUEST_GET(((TexturedRibbonOwnerView *)(ribbon))->firstSegment, char *);
-#else
-#line 137
-                segment = ((TexturedRibbonOwnerView *)(ribbon))->firstSegment;
-#endif
+                segment = ((char *)(((TexturedRibbonOwnerView *)(ribbon))->firstSegment));
 #line 138
                 if (segment != 0) {
                     do {
                         ((TexturedRibbonStateView *)(segment))->phase = accumulatedDistance / ((TexturedRibbonOwnerView *)(ribbon))->length;
                         previousSegmentDistance = ((TexturedRibbonStateView *)(segment))->segmentLength.v1;
-#if __SIZEOF_POINTER__ > 4
-                        segment = GUEST_GET(((TexturedRibbonStateView *)(segment))->next, char *);
-#else
-#line 142
-                        segment = ((TexturedRibbonStateView *)(segment))->next;
-#endif
+                        segment = ((char *)(((TexturedRibbonStateView *)(segment))->next));
 #line 143
                         accumulatedDistance += previousSegmentDistance;
                     } while (segment != 0);
@@ -166,51 +136,21 @@ void Linked_BuildColoredRibbonVertices(RibbonActor *actor, RibbonClockNode *cloc
     s32 green;
     s32 blue;
 
-#if __SIZEOF_POINTER__ > 4
-    weight = 0.5f - Math_Cosf(clock->time / GUEST_GET(actor->track, struct CROMSwoosh_t *)->total * 3.1415927f) * 0.5f;
-#else
-#line 171
-    weight = 0.5f - Math_Cosf(clock->time / actor->track->total * 3.1415927f) * 0.5f;
-#endif
+    weight = 0.5f - R_Cosf(clock->time / ((struct CROMSwoosh_t *)(actor->track))->total * 3.1415927f) * 0.5f;
 #line 172
-#if __SIZEOF_POINTER__ > 4
-    if (actor->time <= GUEST_GET(actor->track, struct CROMSwoosh_t *)->span) {
-#else
-#line 172
-    if (actor->time <= actor->track->span) {
-#endif
+    if (actor->time <= ((struct CROMSwoosh_t *)(actor->track))->span) {
 #line 173
-#if __SIZEOF_POINTER__ > 4
-        weight = weight * (0.5f - Math_Cosf(actor->time / GUEST_GET(actor->track, struct CROMSwoosh_t *)->span * 3.1415927f) * 0.5f);
-#else
-#line 173
-        weight = weight * (0.5f - Math_Cosf(actor->time / actor->track->span * 3.1415927f) * 0.5f);
-#endif
+        weight = weight * (0.5f - R_Cosf(actor->time / ((struct CROMSwoosh_t *)(actor->track))->span * 3.1415927f) * 0.5f);
 #line 174
     }
     count = morph->count;
-#if __SIZEOF_POINTER__ > 4
-    blend = GUEST_GET(morph->blends, Blend *);
-#else
-#line 176
-    blend = morph->blends;
-#endif
+    blend = ((Blend *)(morph->blends));
 #line 177
     t = 1.0f - weight;
     while (--count != -1) {
-#if __SIZEOF_POINTER__ > 4
-        key = &GUEST_GET(morph->second, struct Key *)[blend->second];
-#else
-#line 179
-        key = &morph->second[blend->second];
-#endif
+        key = &((struct Key *)(morph->second))[blend->second];
 #line 180
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_ScaleVector(a, &GUEST_GET(morph->first, struct Key *)[blend->first], morph->firstFrame);
-#else
-#line 180
-        Graphu64_ScaleVector(a, &morph->first[blend->first], morph->firstFrame);
-#endif
+        Graphu64_ScaleVector(a, &((struct Key *)(morph->first))[blend->first], morph->firstFrame);
 #line 181
         Graphu64_ScaleVector(b, key, morph->secondFrame);
         out->x = (s16) (a[0] + t * (b[0] - a[0]));
@@ -253,52 +193,22 @@ void Linked_BuildTexturedRibbonVertices(RibbonActor *actor, RibbonClockNode *clo
     s32 green;
     s32 blue;
 
-#if __SIZEOF_POINTER__ > 4
-    weight = 0.5f - Math_Cosf(clock->time / GUEST_GET(actor->track, struct CROMSwoosh_t *)->total * 3.1415927f) * 0.5f;
-#else
-#line 222
-    weight = 0.5f - Math_Cosf(clock->time / actor->track->total * 3.1415927f) * 0.5f;
-#endif
+    weight = 0.5f - R_Cosf(clock->time / ((struct CROMSwoosh_t *)(actor->track))->total * 3.1415927f) * 0.5f;
 #line 223
-#if __SIZEOF_POINTER__ > 4
-    if (actor->time <= GUEST_GET(actor->track, struct CROMSwoosh_t *)->span) {
-#else
-#line 223
-    if (actor->time <= actor->track->span) {
-#endif
+    if (actor->time <= ((struct CROMSwoosh_t *)(actor->track))->span) {
 #line 224
-#if __SIZEOF_POINTER__ > 4
-        weight = weight * (0.5f - Math_Cosf(actor->time / GUEST_GET(actor->track, struct CROMSwoosh_t *)->span * 3.1415927f) * 0.5f);
-#else
-#line 224
-        weight = weight * (0.5f - Math_Cosf(actor->time / actor->track->span * 3.1415927f) * 0.5f);
-#endif
+        weight = weight * (0.5f - R_Cosf(actor->time / ((struct CROMSwoosh_t *)(actor->track))->span * 3.1415927f) * 0.5f);
 #line 225
     }
     fade = 0.0f;
     count = morph->count;
-#if __SIZEOF_POINTER__ > 4
-    blend = GUEST_GET(morph->blends, Blend *);
-#else
-#line 228
-    blend = morph->blends;
-#endif
+    blend = ((Blend *)(morph->blends));
 #line 229
     t = 1.0f - weight;
     while (--count != -1) {
-#if __SIZEOF_POINTER__ > 4
-        key = &GUEST_GET(morph->second, struct Key *)[blend->second];
-#else
-#line 231
-        key = &morph->second[blend->second];
-#endif
+        key = &((struct Key *)(morph->second))[blend->second];
 #line 232
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_ScaleVector(a, &GUEST_GET(morph->first, struct Key *)[blend->first], morph->firstFrame);
-#else
-#line 232
-        Graphu64_ScaleVector(a, &morph->first[blend->first], morph->firstFrame);
-#endif
+        Graphu64_ScaleVector(a, &((struct Key *)(morph->first))[blend->first], morph->firstFrame);
 #line 233
         Graphu64_ScaleVector(b, key, morph->secondFrame);
         out->x = (s16) (a[0] + t * (b[0] - a[0]));
@@ -329,7 +239,7 @@ void Linked_BuildTexturedRibbonVertices(RibbonActor *actor, RibbonClockNode *clo
     }
 }
 
-s32 Linked_UpdateRibbonLifetime(s32 owner, StateSmpUpdateRibbonLifetime *state) {
+s32 Linked_UpdateRibbonLifetime(void *owner, StateSmpUpdateRibbonLifetime *state) {
     LevelActor *object;
     Nodes *node;
     Nodes *next;
@@ -350,12 +260,7 @@ s32 Linked_UpdateRibbonLifetime(s32 owner, StateSmpUpdateRibbonLifetime *state) 
     if (state->flags & 8) {
         state->retries++;
         if (state->retries >= 3) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(state->object, 0);
-#else
-#line 283
-            state->object = 0;
-#endif
+            ((state->object) = (void *)(0));
 #line 284
         }
     }
@@ -368,24 +273,14 @@ s32 Linked_UpdateRibbonLifetime(s32 owner, StateSmpUpdateRibbonLifetime *state) 
         state->timer = 0.0f;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(state->nodes, Nodes *);
-#else
-#line 295
-    node = state->nodes;
-#endif
+    node = ((Nodes *)(state->nodes));
 #line 296
     if (node != 0) {
         zero = 0.0f;
         decay = g_ribbonNodeTransformDecayConstants[1];
         cutoff = g_ribbonNodeTransformCutoffConstants[0];
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(node->next, Nodes *);
-#else
-#line 301
-            next = node->next;
-#endif
+            next = ((Nodes *)(node->next));
 #line 302
             if (state->timer <= zero && node->value > zero) {
                 node->value = zero;
@@ -408,19 +303,9 @@ s32 Linked_UpdateRibbonLifetime(s32 owner, StateSmpUpdateRibbonLifetime *state) 
         } while (node != 0);
     }
 
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(state->object, LevelActor *);
-#else
-#line 323
-    object = state->object;
-#endif
+    object = ((LevelActor *)(state->object));
 #line 324
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(state->object)!= 0 && (state->flags & 1) &&
-#else
-#line 324
-    if (state->object != 0 && (state->flags & 1) &&
-#endif
+    if (((uintptr_t)(state->object))!= 0 && (state->flags & 1) &&
 #line 325
         !(object->flags & 0x200)) {
         Fx_DetachEffectObject(state);
@@ -429,12 +314,7 @@ s32 Linked_UpdateRibbonLifetime(s32 owner, StateSmpUpdateRibbonLifetime *state) 
 
     if (state->active == 0) {
         if (state->timer != 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(state->object)== 0) {
-#else
-#line 332
-            if (state->object == 0) {
-#endif
+            if (((uintptr_t)(state->object))== 0) {
 #line 333
                 return 0;
             }
@@ -501,19 +381,9 @@ void Linked_UpdateRibbonMatrices(void *ribbon, void *camera) {
         return;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(state->vertices, Node438C *);
-#else
-#line 398
-    first = state->vertices;
-#endif
+    first = ((Node438C *)(state->vertices));
 #line 399
-#if __SIZEOF_POINTER__ > 4
-    next = GUEST_GET(first->next, Node438C *);
-#else
-#line 399
-    next = first->next;
-#endif
+    next = ((Node438C *)(first->next));
 #line 400
     if (first != 0) {
         Graphu64_BuildScaleMatrix(matrix, first->a, first->b, first->c);
@@ -541,12 +411,7 @@ z_test:
             goto boundary;
         }
         a = b;
-#if __SIZEOF_POINTER__ > 4
-        b = GUEST_GET(b->next, Node438C *);
-#else
-#line 426
-        b = b->next;
-#endif
+        b = ((Node438C *)(b->next));
 #line 427
         if (a == 0) {
             goto no_pair;
@@ -569,12 +434,7 @@ no_pair:
 apply:
         Graphu64_ConvertMatrixToFixed(matrix, first->matrices[g_lightingBufferIndex]);
         first = next;
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(first->next, Node438C *);
-#else
-#line 448
-        next = first->next;
-#endif
+        next = ((Node438C *)(first->next));
 #line 449
     }
 
@@ -588,57 +448,26 @@ extern f32 g_ribbonPositiveLayerScale, g_ribbonNegativeLayerScale;
 extern void Graphu64_ConvertMatrixToFloat(void *, void *);
 extern void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ClampMatrixToFixedRange(void *);
-#if __SIZEOF_POINTER__ > 4
 typedef struct LinkNode802A {
-    N64cGuestPtr parent; N64cGuestPtr next;   /* 0x04 */
+    void *parent; void *next;   /* 0x04 */
     f32 value;                   /* 0x08 */
     char padC[4];
     CVector3 pos;                /* 0x10 */
     CVector3 scale; /* 0x1C: Graphu64_GetMatrixScale output */
     Matrix matrices[2];         /* 0x28, double buffered */
     char pad_A8[4];
-    f32 length;                  N64cGuestPtr source;                /* 0xB0: -1 = copy the other buffer, else the node to follow */
+    f32 length;                  void *source;                /* 0xB0: -1 = copy the other buffer, else the node to follow */
 } LinkNode802A;
-#else
-#line 461
-typedef struct LinkNode802A {
-    struct LinkNode802A *parent; /* 0x00 */
-    struct LinkNode802A *next;   /* 0x04 */
-    f32 value;                   /* 0x08 */
-    char padC[4];
-    CVector3 pos;                /* 0x10 */
-    CVector3 scale; /* 0x1C: Graphu64_GetMatrixScale output */
-    Matrix matrices[2];         /* 0x28, double buffered */
-    char pad_A8[4];
-    f32 length;                  /* 0xAC */
-    void *source;                /* 0xB0: -1 = copy the other buffer, else the node to follow */
-} LinkNode802A;
-#endif
-#if __SIZEOF_POINTER__ > 4
 typedef struct LinkOwner802A {
     char pad0[8];
-    N64cGuestPtr range;      /* 0x08 */
+    void *range;      /* 0x08 */
     char pad0C[0x18];
     f32 unk24; /* set to range[0] when a source transform changes */
     char pad28[0x14];
-    u32 flags;        N64cGuestPtr head; /* 0x40 */
+    u32 flags;        void *head; /* 0x40 */
     char pad44[8];
     f32 totalLength;  /* 0x4C */
 } LinkOwner802A;
-#else
-#line 473
-typedef struct LinkOwner802A {
-    char pad0[8];
-    f32 *range;      /* 0x08 */
-    char pad0C[0x18];
-    f32 unk24; /* set to range[0] when a source transform changes */
-    char pad28[0x14];
-    u32 flags;        /* 0x3C */
-    LinkNode802A *head; /* 0x40 */
-    char pad44[8];
-    f32 totalLength;  /* 0x4C */
-} LinkOwner802A;
-#endif
 /* Updates a chain of linked nodes: nodes following a source take its matrix (scaled by a size flag) or copy the
  * other matrix buffer, then each node's distance to its parent is measured and summed into the owner's total. */
 static inline void Render_UpdateLinkedSource(LinkOwner802A *owner, LinkNode802A *node, struct EffectActor *source) {
@@ -646,12 +475,7 @@ static inline void Render_UpdateLinkedSource(LinkOwner802A *owner, LinkNode802A 
     f32 scale;
     Graphu64_ConvertMatrixToFloat(matrix, &source->u60.matrices[g_lightingBufferIndex]);
     scale = g_ribbonPositiveLayerScale;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(source->model, struct EffectActorModel *)->scaleModeFlag != 0) {
-#else
-#line 491
-    if (source->model->scaleModeFlag != 0) {
-#endif
+    if (((struct EffectActorModel *)(source->model))->scaleModeFlag != 0) {
 #line 492
         scale = g_ribbonNegativeLayerScale;
     }
@@ -671,66 +495,35 @@ void Linked_UpdateLinkedNodeTransforms(LinkOwner802A *owner) {
     s32 changed = 0;
     f32 delta[3];
     owner->totalLength = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-    for (node = GUEST_GET(owner->head, LinkNode802A *); node != 0; node = GUEST_GET(node->next, struct LinkNode802A *)) {
-#else
-#line 510
-    for (node = owner->head; node != 0; node = node->next) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        source = GUEST_GET(node->source, void *);
-#else
-#line 511
-        source = node->source;
-#endif
+    for (node = ((LinkNode802A *)(owner->head)); node != 0; node = ((struct LinkNode802A *)(node->next))) {
+        source = ((void *)(node->source));
         if (source != 0) {
             if (source == (void *)-1) {
                 node->matrices[g_lightingBufferIndex] = node->matrices[g_lightingBufferIndex ^ 1];
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(node->source, 0);
-#else
-#line 515
-                node->source = 0;
-#endif
+                ((node->source) = (0));
             } else {
                 Render_UpdateLinkedSource(owner, node, source);
             }
             changed = 1;
-#if __SIZEOF_POINTER__ > 4
-            node->value = GUEST_GET(owner->range, f32 *)[2];
-#else
-#line 520
-            node->value = owner->range[2];
-#endif
+            node->value = ((f32 *)(owner->range))[2];
         }
-#if __SIZEOF_POINTER__ > 4
-        parent = GUEST_GET(node->parent, struct LinkNode802A *);
-#else
-#line 522
-        parent = node->parent;
-#endif
+        parent = ((struct LinkNode802A *)(node->parent));
         if (parent != 0) {
             f32 length;
             Graphu64_SubtractVectors((CVector3 *)delta, &node->pos, &parent->pos);
-            length = Gu_Sqrtf(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
+            length = R_Sqrtf(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
             parent->length = length;
             owner->totalLength += length;
         }
     }
     if (changed) {
-#if __SIZEOF_POINTER__ > 4
-        owner->unk24 = GUEST_GET(owner->range, f32 *)[0];
-#else
-#line 532
-        owner->unk24 = owner->range[0];
-#endif
+        owner->unk24 = ((f32 *)(owner->range))[0];
     }
 }
 
 extern float g_texturedRibbonTextureCoordinateScale, g_ribbonTextureCoordinateOffset, g_ribbonInterpolationUnit, g_ribbonTexturePeriod;
 
 void *Textload_RequestTextureVariation(s32 *, s32);
-void Textload_ReadTextureAnimationInfo(void *, struct Shared_AnimInfo *);
 void Cache_UnlockResource(void *, void *);
 s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition *definition, s32 *frame_count);
 /* Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the
@@ -749,22 +542,12 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     u32 grey;
     s32 count, used, frame;
 
-#if __SIZEOF_POINTER__ > 4
-    track = GUEST_GET(actor->track, struct CROMSwoosh_t *);
-#else
-#line 563
-    track = actor->track;
-#endif
+    track = ((struct CROMSwoosh_t *)(actor->track));
 #line 564
     used = 0;
     if (track->kind == 2 && 0.0f < actor->length) {
         offset = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(actor->tail, RibbonClockNode *); node != 0; node = GUEST_GET(node->prev, RibbonClockNode *)) {
-#else
-#line 567
-        for (node = actor->tail; node != 0; node = node->prev) {
-#endif
+        for (node = ((RibbonClockNode *)(actor->tail)); node != 0; node = ((RibbonClockNode *)(node->prev))) {
 #line 568
             node->offset = offset / actor->length;
             offset += node->length;
@@ -774,68 +557,28 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     if (model == 0) return;
     Textload_ReadTextureAnimationInfo(model, &info);
     anim = &info;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(storage.blends, GUEST_GET(actor->track, struct CROMSwoosh_t *)->blends);
-#else
-#line 576
-    storage.blends = actor->track->blends;
-#endif
+    ((storage.blends) = (((struct CROMSwoosh_t *)(actor->track))->blends));
 #line 577
-#if __SIZEOF_POINTER__ > 4
-    storage.count = GUEST_GET(actor->track, struct CROMSwoosh_t *)->count;
-#else
-#line 577
-    storage.count = actor->track->count;
-#endif
+    storage.count = ((struct CROMSwoosh_t *)(actor->track))->count;
 #line 578
     if (actor->flags & 2) { storage.first = actor->first; storage.second = actor->second; }
     else { storage.first = actor->first; storage.second = actor->first; }
-#if __SIZEOF_POINTER__ > 4
-    storage.scaleS = GUEST_GET(actor->track, struct CROMSwoosh_t *)->scaleS * g_texturedRibbonTextureCoordinateScale;
-#else
-#line 580
-    storage.scaleS = actor->track->scaleS * g_texturedRibbonTextureCoordinateScale;
-#endif
+    storage.scaleS = ((struct CROMSwoosh_t *)(actor->track))->scaleS * g_texturedRibbonTextureCoordinateScale;
 #line 581
-#if __SIZEOF_POINTER__ > 4
-    storage.scaleT = GUEST_GET(actor->track, struct CROMSwoosh_t *)->scaleT * g_texturedRibbonTextureCoordinateScale;
-#else
-#line 581
-    storage.scaleT = actor->track->scaleT * g_texturedRibbonTextureCoordinateScale;
-#endif
+    storage.scaleT = ((struct CROMSwoosh_t *)(actor->track))->scaleT * g_texturedRibbonTextureCoordinateScale;
 #line 582
     if (anim != 0) {
-#if __SIZEOF_POINTER__ > 4
-        storage.textureScaleS = 1 << (GUEST_GET(anim->frame, struct Shared_AnimFrame *)->shiftS + 5);
-#else
-#line 583
-        storage.textureScaleS = 1 << (anim->frame->shiftS + 5);
-#endif
+        storage.textureScaleS = 1 << (((struct Shared_AnimFrame *)(anim->frame))->shiftS + 5);
 #line 584
-#if __SIZEOF_POINTER__ > 4
-        storage.textureScaleS = storage.textureScaleS * GUEST_GET(actor->track, struct CROMSwoosh_t *)->textureScale - g_ribbonTextureCoordinateOffset;
-#else
-#line 584
-        storage.textureScaleS = storage.textureScaleS * actor->track->textureScale - g_ribbonTextureCoordinateOffset;
-#endif
+        storage.textureScaleS = storage.textureScaleS * ((struct CROMSwoosh_t *)(actor->track))->textureScale - g_ribbonTextureCoordinateOffset;
 #line 585
-#if __SIZEOF_POINTER__ > 4
-        storage.textureScaleT = 1 << (GUEST_GET(anim->frame, struct Shared_AnimFrame *)->shiftT + 5);
-#else
-#line 585
-        storage.textureScaleT = 1 << (anim->frame->shiftT + 5);
-#endif
+        storage.textureScaleT = 1 << (((struct Shared_AnimFrame *)(anim->frame))->shiftT + 5);
 #line 586
         storage.step = g_ribbonInterpolationUnit / (storage.count - g_ribbonInterpolationUnit);
     }
     period = g_ribbonTexturePeriod;
     while (actor->phase >= period) actor->phase -= period;
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->kind) {
-#else
-#line 591
-    switch (info.frame->kind) {
-#endif
+    switch (((struct Shared_AnimFrame *)(info.frame))->kind) {
 #line 592
     case 3:
         R_CaptureMaterialCombine(41);
@@ -857,20 +600,10 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
         abort();
     }
     R_CaptureMaterialRender(0x00504B50, 0);
-#if __SIZEOF_POINTER__ > 4
-    clock = GUEST_GET(actor->clock, RibbonClockNode *);
-#else
-#line 610
-    clock = actor->clock;
-#endif
+    clock = ((RibbonClockNode *)(actor->clock));
 #line 611
     count = track->count;
-#if __SIZEOF_POINTER__ > 4
-    next = GUEST_GET(clock->next, RibbonClockNode *);
-#else
-#line 612
-    next = clock->next;
-#endif
+    next = ((RibbonClockNode *)(clock->next));
 #line 613
     frame = Fx_SelectAnimationFrame((AnimationFrameState *)actor, (AnimationFrameDefinition *)track, &info.count);
     Textload_BindEffectFrame(model, frame, 0xFFFF, 0xFFFF, 0);
@@ -879,12 +612,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
                                     &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
     while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time && used + count * 2 < 32) {
         f32 scale;
-#if __SIZEOF_POINTER__ > 4
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
-#else
-#line 623
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), void *);
-#endif
+        vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
 #line 624
         if (vertices == 0) break;
         Linked_BuildTexturedRibbonVertices(actor, clock, vertices, clock->offset, &storage);
@@ -893,37 +621,23 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
                                         (uintptr_t)&next->matrix[g_lightingBufferIndex],
                                         &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
-#else
-#line 629
-        vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), void *);
-#endif
+        vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
 #line 630
         if (vertices == 0) break;
         scale = next->offset;
         while (clock->offset < scale) scale -= period;
         Linked_BuildTexturedRibbonVertices(actor, next, vertices, scale, &storage);
         used += count;
-        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+        SubmitEffect(((const void *)(g_displayListCursor)),
                      R_CaptureRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
                                      &next->matrix[g_lightingBufferIndex], count,
-                                     GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed));
+                                     ((struct CROMSwoosh_t *)(actor->track))->closed));
         clock = next;
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(clock->next, RibbonClockNode *);
-#else
-#line 647
-        next = clock->next;
-#endif
+        next = ((RibbonClockNode *)(clock->next));
 #line 648
     }
     Cache_UnlockResource(0, model);
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SMP_LINKED_LINKED_DRAWTEXTUREDRIBBON_C.H")
-#include "../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SMP_LINKED_LINKED_DRAWTEXTUREDRIBBON_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_AIPROFILE_H
 #define COMMON_AIPROFILE_H
@@ -36,12 +36,7 @@ struct Player {
     u8 pad4[4];
     CVector3 pos; /* 0x8 */
     u8 pad14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 38
-    void * definition; /* 0x18 */
-#endif
+    void *definition;
 #line 39
     u8 pad1C[0x1C];
     s32 movementFlags; /* 0x38 */
@@ -62,12 +57,7 @@ struct Player {
     u8 pad2E0[8];
     struct ObjectSceneChangeInstanceModel weaponModel; /* 0x2E8 */
     u8 pad3CE[0xB6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr weaponAnimationTable;
-#else
-#line 58
-    struct AiBehaviourTable *weaponAnimationTable; /* 0x484 */
-#endif
+    void *weaponAnimationTable;
 #line 59
     u8 pad488[0xF0];
     s32 weaponAnimationCount; /* 0x578 */
@@ -78,19 +68,9 @@ struct Player {
     s32 gear; /* 0x594 */
     u8 pad598[0x3C];
     s32 slot; /* 0x5D4 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 68
-    AiProfile * profile; /* 0x5D8 */
-#endif
+    void *profile;
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr camera;
-#else
-#line 69
-    struct GameplayCamera *camera; /* 0x5DC: the camera following this player */
-#endif
+    void *camera;
 #line 70
     s32 state; /* 0x5E0 */
     s32 health; /* 0x5E4 */
@@ -112,20 +92,10 @@ struct Player {
     f32 damageCooldown; /* 0x670 */
     f32 unk674; /* Pickup_ApplySpecialPickup: second timed effect */
     f32 rangeTimer; /* 0x678: Player_UpdatePlayerEffectLights */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rangeNodes[3];
-#else
-#line 90
-    struct RangeNode *rangeNodes[3]; /* 0x67C: created by Gdynlight_AllocateLightNode */
-#endif
+    void *rangeNodes[3];
 #line 91
     u8 tuning[16]; /* 0x688 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr weaponAnimation;
-#else
-#line 92
-    void *weaponAnimation; /* 0x698 */
-#endif
+    void *weaponAnimation;
 #line 93
     f32 steer; /* 0x69C */
     f32 pitch; /* 0x6A0 */
@@ -190,19 +160,9 @@ struct Player {
     u8 padCC4[0x4F0];
     s32 locked; /* 0x11B4 */
     s32 lockState; /* 0x11B8 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr firstHandle;
-#else
-#line 156
-    void *firstHandle; /* 0x11BC */
-#endif
+    void *firstHandle;
 #line 157
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr secondHandle;
-#else
-#line 157
-    void *secondHandle; /* 0x11C0 */
-#endif
+    void *secondHandle;
 #line 158
     u8 pad11C4[0x14];
     f32 cooldown; /* 0x11D8 */
@@ -227,32 +187,17 @@ struct Player {
     s32 countdown; /* 0x133C: Player_UpdateRunEndPlayer */
     s32 resetState; /* 0x1340 */
     u8 pad1344[0x70];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animationTable;
-#else
-#line 181
-    void *animationTable; /* 0x13B4 */
-#endif
+    void *animationTable;
 #line 182
     u8 pad13B8[0x10];
     s32 overkill; /* 0x13C8: Player_ApplyPlayerDamage, Player_DrawPlayerBodyAndWeapon */
     u8 pad13CC[8];
     s32 toggle; /* 0x13D4 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr reactionOwner;
-#else
-#line 186
-    void *reactionOwner; /* 0x13D8 */
-#endif
+    void *reactionOwner;
 #line 187
     u8 pad13DC[0x74];
     s32 computer; /* 0x1450 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 189
-    struct AiController * controller; /* 0x1454 */
-#endif
+    void *controller;
 #line 190
 };
 
@@ -265,12 +210,7 @@ struct MenuValueStepView;
 
 struct ScreenMessageTextView;
 struct ScreenMessageTextView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 201
-    u8 * text;
-#endif
+    void *text;
 #line 202
 };
 
@@ -294,26 +234,16 @@ typedef struct MenuActorInputView MenuActorInputView;
 
 struct MenuActorInputView;
 struct MenuActorInputView {
-    char pad0[0xC];
+    void *parent, *next, *child;
     s16 input;
 };
 
 
 struct CCameraText_t;
 struct CCameraText_t {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 231
-    struct CCameraText_t *prev; /* 0x00 */
-#endif
+    void *prev;
 #line 232
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 232
-    struct CCameraText_t *next; /* 0x04: traversal from the message pool head */
-#endif
+    void *next;
 #line 233
     f32 m_Time; /* 0x08 */
     f32 m_DisplayTime;
@@ -322,12 +252,7 @@ struct CCameraText_t {
     s32 m_nAlpha;
     s32 target;
     s32 pad20;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr text;
-#else
-#line 240
-    u8 *text;
-#endif
+    void *text;
 #line 241
     f32 m_ModeTime;
     s32 pad2C;
@@ -367,12 +292,7 @@ struct View;
 struct ActorDefinitionPointerView;
 struct ActorDefinitionPointerView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 279
-    void * definition;
-#endif
+    void *definition;
 #line 280
 };
 
@@ -397,12 +317,7 @@ typedef struct PlayerNameProfileView PlayerNameProfileView;
 struct PlayerNameProfileView;
 struct PlayerNameProfileView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 303
-    void * profile;
-#endif
+    void *profile;
 #line 304
 };
 
@@ -432,12 +347,7 @@ struct ModelBlend {
 struct GamePlayerListView;
 struct GamePlayerListView {
     char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 332
-    char * players;
-#endif
+    void *players;
 #line 333
 };
 
@@ -469,19 +379,9 @@ typedef struct Course Course;
 struct PlayerCameraMotionView;
 struct PlayerCameraMotionView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 363
-    char * definition;
-#endif
+    void *definition;
 #line 364
-#if __SIZEOF_POINTER__ > 4
-    char pad18[0x38 - 0x18 - sizeof(N64cGuestPtr)];
-#else
-#line 364
-    char pad18[0x38 - 0x18 - sizeof(char*)];
-#endif
+    char pad18[0x38 - 0x18 - sizeof(void *)];
 #line 365
     s32 flags;
 };
@@ -497,12 +397,7 @@ struct ActorModelIndexView {
 struct ActionTargetPlayerView;
 struct ActionTargetPlayerView {
     char pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 379
-    char * player;
-#endif
+    void *player;
 #line 380
 };
 
@@ -518,12 +413,7 @@ struct ResourceKeyView {
 struct WorldPlayerHeadView;
 struct WorldPlayerHeadView {
     char pad0[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr players;
-#else
-#line 394
-    void * players;
-#endif
+    void *players;
 #line 395
 };
 
@@ -556,11 +446,7 @@ typedef struct ResourceKeyView ResourceKeyView;
 struct WorldPlayerHeadView;
 typedef struct WorldPlayerHeadView WorldPlayerHeadView;
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_AIPROFILE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_AIPROFILE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "COMMON/OSVISCALE.H"
 #include "TYPES.H"
 
@@ -13,34 +14,21 @@ unsigned int g_VimgrWords2[2] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E4604_unclaimed_E5210_unclaimed_E5218 */
 extern char g_Frontend_InitPlayModeMenuPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_VimgrPointerWords1, 4, 4)
-".long g_Frontend_InitPlayModeMenuPackedAddress242\n"
-N64C_ASM_DATA_END);
-#else
 #line 16
-unsigned int g_VimgrPointerWords1[1] = {
-    (unsigned int)g_Frontend_InitPlayModeMenuPackedAddress242,
+uintptr_t g_VimgrPointerWords1[1] = {
+    (uintptr_t)g_Frontend_InitPlayModeMenuPackedAddress242,
 };
-#endif
 #line 19
 
 extern char g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24[];
 extern char g_Frontend_DestroyPlayModeMenuPackedAddress242[];
 extern char g_Frontend_HandlePlayModeShortcutPackedAddress242[];
 extern char g_Frontend_ConsumePlayModeEventPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_MenuEventHandlersPointerWords7, 4, 60)
-".long 0x00000E03,0x00000003,g_Frontend_DestroyPlayModeMenuPackedAddress242,0x00000002,0x00000003,g_Frontend_ConsumePlayModeEventPackedAddress242,0x00000001,0x00000003\n"
-".long g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24,0x0000000A,0x00000003,g_Frontend_HandlePlayModeShortcutPackedAddress242,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 24
-unsigned int g_MenuEventHandlersPointerWords7[15] = {
-    0x00000E03, 0x00000003, (unsigned int)g_Frontend_DestroyPlayModeMenuPackedAddress242, 0x00000002, 0x00000003, (unsigned int)g_Frontend_ConsumePlayModeEventPackedAddress242, 0x00000001, 0x00000003,
-    (unsigned int)g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24, 0x0000000A, 0x00000003, (unsigned int)g_Frontend_HandlePlayModeShortcutPackedAddress242, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_MenuEventHandlersPointerWords7[15] = {
+    0x00000E03, 0x00000003, (uintptr_t)g_Frontend_DestroyPlayModeMenuPackedAddress242, 0x00000002, 0x00000003, (uintptr_t)g_Frontend_ConsumePlayModeEventPackedAddress242, 0x00000001, 0x00000003,
+    (uintptr_t)g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24, 0x0000000A, 0x00000003, (uintptr_t)g_Frontend_HandlePlayModeShortcutPackedAddress242, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 28
 #endif
 

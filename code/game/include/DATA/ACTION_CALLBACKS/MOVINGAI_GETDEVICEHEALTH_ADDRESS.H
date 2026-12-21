@@ -1,4 +1,4 @@
 #ifndef DATA_ACTION_CALLBACKS_MOVINGAI_GETDEVICEHEALTH_ADDRESS_H
 #define DATA_ACTION_CALLBACKS_MOVINGAI_GETDEVICEHEALTH_ADDRESS_H
-extern char addrLow_MovingAI_GetDeviceHealth[];
+extern char MovingAI_GetDeviceHealth[];
 #endif

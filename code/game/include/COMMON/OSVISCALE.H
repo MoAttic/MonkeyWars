@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OSVISCALE_H
 #define COMMON_OSVISCALE_H
@@ -11,47 +11,17 @@ struct OSPiHandle_s;
 typedef struct OSDevMgr OSDevMgr;
 struct OSDevMgr {
     s32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr thread;
-#else
-#line 12
-    struct OSThread_s *thread;
-#endif
+    void *thread;
 #line 13
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cmdQueue;
-#else
-#line 13
-    OSMesgQueue *cmdQueue;
-#endif
+    void *cmdQueue;
 #line 14
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr evtQueue;
-#else
-#line 14
-    OSMesgQueue *evtQueue;
-#endif
+    void *evtQueue;
 #line 15
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr acsQueue;
-#else
-#line 15
-    OSMesgQueue *acsQueue;
-#endif
+    void *acsQueue;
 #line 16
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr dma;
-#else
-#line 16
-    s32 (*dma)(s32, u32, void *, u32);
-#endif
+    void *dma;
 #line 17
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr edma;
-#else
-#line 17
-    s32 (*edma)(struct OSPiHandle_s *, s32, u32, void *, u32);
-#endif
+    void *edma;
 #line 18
 };
 
@@ -75,47 +45,17 @@ struct OSMesgQueue;
 struct OSThread;
 struct VideoDeviceManager {
     u32 active;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr thread;
-#else
-#line 40
-    struct OSThread *thread;
-#endif
+    void *thread;
 #line 41
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr cmdQueue;
-#else
-#line 41
-    struct OSMesgQueue *cmdQueue;
-#endif
+    void *cmdQueue;
 #line 42
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr evtQueue;
-#else
-#line 42
-    struct OSMesgQueue *evtQueue;
-#endif
+    void *evtQueue;
 #line 43
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr acsQueue;
-#else
-#line 43
-    struct OSMesgQueue *acsQueue;
-#endif
+    void *acsQueue;
 #line 44
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr dma;
-#else
-#line 44
-    s32 (*dma)(s32, u32, void *, u32);
-#endif
+    void *dma;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr edma;
-#else
-#line 45
-    s32 (*edma)(void *, s32, u32, void *, u32);
-#endif
+    void *edma;
 #line 46
 };
 
@@ -159,19 +99,9 @@ struct ViModeContextView;
 struct ViModeContextView {
     u16 state;
     u16 retraceCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr framep;
-#else
-#line 88
     void *framep;
-#endif
 #line 89
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr modep;
-#else
-#line 89
-    struct OSViMode *modep;
-#endif
+    void *modep;
 #line 90
     u32 control;
 };
@@ -212,34 +142,14 @@ struct ViSwapContextView;
 struct ViSwapContextView {
     u16 state;
     u16 retraceCount;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr framep;
-#else
-#line 129
     void *framep;
-#endif
 #line 130
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr modep;
-#else
-#line 130
-    struct OSViMode *modep;
-#endif
+    void *modep;
 #line 131
     u32 control;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr msgq;
-#else
-#line 132
     void *msgq;
-#endif
-#line 133
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr msg;
-#else
 #line 133
     void *msg;
-#endif
 #line 134
     __OSViScale x;
     __OSViScale y;
@@ -253,12 +163,7 @@ struct StateosViSetSpecialFeatures {
     u16 status;
     u16 pad2;
     u32 word4;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr inner;
-#else
-#line 146
-    Awords *inner;
-#endif
+    void *inner;
 #line 147
     u32 flags;
 };
@@ -268,11 +173,7 @@ typedef struct VideoDeviceManager VideoDeviceManager;
 
 struct ViSwapContextView;
 typedef struct ViSwapContextView ViSwapContextView;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OSVISCALE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OSVISCALE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

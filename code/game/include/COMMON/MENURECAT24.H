@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MENURECAT24_H
 #define COMMON_MENURECAT24_H
@@ -27,12 +27,7 @@ struct Messages;
 struct PlayerMessageMenuView;
 struct PlayerMessageMenuView {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr messages;
-#else
-#line 28
-    struct Messages *messages;
-#endif
+    void *messages;
 #line 29
     char pad5E0[0xC];
     s32 menu;
@@ -58,12 +53,7 @@ typedef struct PakNoteTextEntry PakNoteTextEntry;
 
 struct PakNoteBrowserContext;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSnapshotGameNameFixed;
-#else
-#line 61
-extern char *g_pakSnapshotGameNameFixed;
-#endif
+extern void *g_pakSnapshotGameNameFixed;
 
 struct PakPromptContext;
 
@@ -121,12 +111,7 @@ extern int g_pakScoreBelow9999Title;
 
 struct PakNoteTextEntry;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakProfileGameNameFixed;
-#else
-#line 119
-extern char *g_pakProfileGameNameFixed;
-#endif
+extern void *g_pakProfileGameNameFixed;
 
 extern int g_pakScoreBelow4500Title;
 
@@ -138,11 +123,7 @@ struct PlayerSavedProfileOwner;
 
 struct PakStatusPakSaveMenu;
 struct PakNotesMenu;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENURECAT24_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MENURECAT24_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -10,11 +10,7 @@ struct ScenePackedResourceTableView {
     char pad9[0x3];
 };
 typedef char ScenePackedResourceTableSizeCheck[(sizeof(ScenePackedResourceTableView) == 0xC) ? 1 : -1];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SCENE_SHAREDRECAT8V1_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SCENE_SHAREDRECAT8V1_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

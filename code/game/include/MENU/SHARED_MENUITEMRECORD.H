@@ -18,11 +18,7 @@ struct Shared_MenuItemList {
 };
 
 extern f32 g_teamWheelInitialSlotScale;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_SHARED_MENUITEMRECORD_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_SHARED_MENUITEMRECORD_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

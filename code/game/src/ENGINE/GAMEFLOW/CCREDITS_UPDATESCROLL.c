@@ -48,12 +48,7 @@ block_6:
             nextLine = g_creditsCurrentLine + 1;
             g_creditsCurrentLine = nextLine;
             g_creditsScrollPosition += scrollBoundary;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(GUEST_GET(g_creditsLocalizedLines[0], N64cGuestPtr *)[nextLine]) == 0) {
-#else
-#line 51
-            if (g_creditsLocalizedLines[0][nextLine] == 0) {
-#endif
+            if (((uintptr_t)(((void **)(g_creditsLocalizedLines[0]))[nextLine])) == 0) {
                 g_creditsSkipRequested = 1;
                 g_creditsLineTimer = g_creditsNextLineDelay;
             }

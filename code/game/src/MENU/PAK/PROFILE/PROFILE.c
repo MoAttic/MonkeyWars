@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RECORDRECATCV1.H"
 #include "COMMON/LONE/g_pakProfileActionDialogResource.H"
@@ -35,11 +36,11 @@ extern s32 Menu_CountLineChars(LayeredText *);
 
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 
 
-extern void Menu_OpenDialog(char *, char *, int, int, int);
+extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 
 /* Clears the word held in g_controllerPakPromptKind. */
 
@@ -168,12 +169,7 @@ static inline s32 Pak_GetMenuChannel(struct Shared_PakMenu *record) {
     if (g_pakUseScannedChannel != 0) {
         return g_introSelectedItem;
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(record->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 168
-    return record->owner->controllerPort;
-#endif
+    return ((PakMenuSlot *)(record->owner))->controllerPort;
 #line 169
 }
 
@@ -185,12 +181,7 @@ s32 Pak_FormatPreviewFourDigitValue(LayeredText *field) {
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_pakFourDigitValueFormat, value);
 #else
     s32 value = g_pakLoadedProfile.values[2];
-#if __SIZEOF_POINTER__ > 4
-    char *text = GUEST_GET(*GUEST_GET(field->text, N64cGuestPtr *), char *);
-#else
-#line 179
-    char *text = (char *)*field->text;
-#endif
+    char *text = ((char *)(*((void **)(field->text))));
 #line 180
 
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_pakFormatInt04, value);
@@ -205,28 +196,13 @@ s32 Pak_FormatPreviewFourDigitValue(LayeredText *field) {
 
 s32 Pak_UpdateProfileActionLabel(struct PakActionLabelView *field) {
     if (g_pakProfileLoaded != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternateActionLabel);
-#else
-#line 193
-        field->text = g_pakAlternateActionLabel;
-#endif
+        ((field->text) = (g_pakAlternateActionLabel));
 #line 194
     } else if (g_pakUseDefaultPreviewLabels != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakDefaultPreviewActionLabel);
-#else
-#line 195
-        field->text = g_pakDefaultPreviewActionLabel;
-#endif
+        ((field->text) = (g_pakDefaultPreviewActionLabel));
 #line 196
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakActionLabel);
-#else
-#line 197
-        field->text = g_pakActionLabel;
-#endif
+        ((field->text) = (g_pakActionLabel));
 #line 198
     }
     return 0;
@@ -236,12 +212,7 @@ int Pak_OpenProfileActionPrompt(int unused, PakActionPromptItemView *item) {
     if (g_pakProfileLoaded != 0) {
         Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakProfileActionDialogResource, item->x, item->y, 0);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(item->label, char *), item->x, item->y, 0);
-#else
-#line 206
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, item->label, item->x, item->y, 0);
-#endif
+        Menu_OpenDialog(g_matchEndingTeamWheelClose, ((char *)(item->label)), item->x, item->y, 0);
 #line 207
     }
     return 1;
@@ -280,20 +251,10 @@ void Pak_SelectPromptKindSeven(void) {
 }
 
 void Pak_SelectPromptKindEight(struct MenuPromptKindView *record) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(record->target, struct TargetPakSelectPromptKindEight *)->flags &= ~0x04000000;
-#else
-#line 244
-    record->target->flags &= ~0x04000000;
-#endif
+    ((struct TargetPakSelectPromptKindEight *)(record->target))->flags &= ~0x04000000;
 #line 245
     g_controllerPakPromptKind = 8;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(record->target, struct TargetPakSelectPromptKindEight *)->flags |= 8;
-#else
-#line 246
-    record->target->flags |= 8;
-#endif
+    ((struct TargetPakSelectPromptKindEight *)(record->target))->flags |= 8;
 #line 247
     Control_ClearMenuControlFlag();
 }
@@ -357,21 +318,11 @@ s32 Pak_SelectPromptActionHeading(struct PakActionLabelView *field) {
         case 15: goto case_1;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptActionHeadingStateOtherText);
-#else
-#line 309
-    field->text = g_SelectPromptActionHeadingStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptActionHeadingStateOtherText));
 #line 310
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptActionHeadingCase1Text);
-#else
-#line 312
-    field->text = g_SelectPromptActionHeadingCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptActionHeadingCase1Text));
 #line 313
 done:
     return 0;
@@ -402,147 +353,67 @@ s32 Pak_SelectPromptTextGroupOne(struct PakActionLabelView *field) {
         case 15: goto case_15;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneStateOtherText);
-#else
-#line 342
-    field->text = g_SelectPromptTextGroupOneStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneStateOtherText));
 #line 343
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase1Text);
-#else
-#line 345
-    field->text = g_SelectPromptTextGroupOneCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase1Text));
 #line 346
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase2Text);
-#else
-#line 348
-    field->text = g_SelectPromptTextGroupOneCase2Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase2Text));
 #line 349
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase3Text);
-#else
-#line 351
-    field->text = g_SelectPromptTextGroupOneCase3Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase3Text));
 #line 352
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase4Text);
-#else
-#line 354
-    field->text = g_SelectPromptTextGroupOneCase4Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase4Text));
 #line 355
     goto done;
 case_5:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase5Text);
-#else
-#line 357
-    field->text = g_SelectPromptTextGroupOneCase5Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase5Text));
 #line 358
     goto done;
 case_6:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase6Text);
-#else
-#line 360
-    field->text = g_SelectPromptTextGroupOneCase6Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase6Text));
 #line 361
     goto done;
 case_7:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase7Text);
-#else
-#line 363
-    field->text = g_SelectPromptTextGroupOneCase7Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase7Text));
 #line 364
     goto done;
 case_8:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase8Text);
-#else
-#line 366
-    field->text = g_SelectPromptTextGroupOneCase8Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase8Text));
 #line 367
     goto done;
 case_9:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase9Text);
-#else
-#line 369
-    field->text = g_SelectPromptTextGroupOneCase9Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase9Text));
 #line 370
     goto done;
 case_10:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase10Text);
-#else
-#line 372
-    field->text = g_SelectPromptTextGroupOneCase10Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase10Text));
 #line 373
     goto done;
 case_11:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase11Text);
-#else
-#line 375
-    field->text = g_SelectPromptTextGroupOneCase11Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase11Text));
 #line 376
     goto done;
 case_12:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase12Text);
-#else
-#line 378
-    field->text = g_SelectPromptTextGroupOneCase12Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase12Text));
 #line 379
     goto done;
 case_13:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase13Text);
-#else
-#line 381
-    field->text = g_SelectPromptTextGroupOneCase13Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase13Text));
 #line 382
     goto done;
 case_14:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase14Text);
-#else
-#line 384
-    field->text = g_SelectPromptTextGroupOneCase14Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase14Text));
 #line 385
     goto done;
 case_15:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupOneCase15Text);
-#else
-#line 387
-    field->text = g_SelectPromptTextGroupOneCase15Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupOneCase15Text));
 #line 388
 done:
     return 0;
@@ -573,147 +444,67 @@ s32 Pak_SelectPromptTextGroupTwo(struct PakActionLabelView *field) {
         case 15: goto case_15;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoStateOtherText);
-#else
-#line 417
-    field->text = g_SelectPromptTextGroupTwoStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoStateOtherText));
 #line 418
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase1Text);
-#else
-#line 420
-    field->text = g_SelectPromptTextGroupTwoCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase1Text));
 #line 421
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase2Text);
-#else
-#line 423
-    field->text = g_SelectPromptTextGroupTwoCase2Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase2Text));
 #line 424
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase3Text);
-#else
-#line 426
-    field->text = g_SelectPromptTextGroupTwoCase3Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase3Text));
 #line 427
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase4Text);
-#else
-#line 429
-    field->text = g_SelectPromptTextGroupTwoCase4Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase4Text));
 #line 430
     goto done;
 case_5:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase5Text);
-#else
-#line 432
-    field->text = g_SelectPromptTextGroupTwoCase5Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase5Text));
 #line 433
     goto done;
 case_6:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase6Text);
-#else
-#line 435
-    field->text = g_SelectPromptTextGroupTwoCase6Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase6Text));
 #line 436
     goto done;
 case_7:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase7Text);
-#else
-#line 438
-    field->text = g_SelectPromptTextGroupTwoCase7Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase7Text));
 #line 439
     goto done;
 case_8:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase8Text);
-#else
-#line 441
-    field->text = g_SelectPromptTextGroupTwoCase8Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase8Text));
 #line 442
     goto done;
 case_9:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase9Text);
-#else
-#line 444
-    field->text = g_SelectPromptTextGroupTwoCase9Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase9Text));
 #line 445
     goto done;
 case_10:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase10Text);
-#else
-#line 447
-    field->text = g_SelectPromptTextGroupTwoCase10Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase10Text));
 #line 448
     goto done;
 case_11:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase11Text);
-#else
-#line 450
-    field->text = g_SelectPromptTextGroupTwoCase11Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase11Text));
 #line 451
     goto done;
 case_12:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase12Text);
-#else
-#line 453
-    field->text = g_SelectPromptTextGroupTwoCase12Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase12Text));
 #line 454
     goto done;
 case_13:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase13Text);
-#else
-#line 456
-    field->text = g_SelectPromptTextGroupTwoCase13Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase13Text));
 #line 457
     goto done;
 case_14:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase14Text);
-#else
-#line 459
-    field->text = g_SelectPromptTextGroupTwoCase14Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase14Text));
 #line 460
     goto done;
 case_15:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupTwoCase15Text);
-#else
-#line 462
-    field->text = g_SelectPromptTextGroupTwoCase15Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupTwoCase15Text));
 #line 463
 done:
     return 0;
@@ -744,147 +535,67 @@ s32 Pak_SelectPromptTextGroupThree(struct PakActionLabelView *field) {
         case 15: goto case_15;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeStateOtherText);
-#else
-#line 492
-    field->text = g_SelectPromptTextGroupThreeStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeStateOtherText));
 #line 493
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase1Text);
-#else
-#line 495
-    field->text = g_SelectPromptTextGroupThreeCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase1Text));
 #line 496
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase2Text);
-#else
-#line 498
-    field->text = g_SelectPromptTextGroupThreeCase2Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase2Text));
 #line 499
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase3Text);
-#else
-#line 501
-    field->text = g_SelectPromptTextGroupThreeCase3Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase3Text));
 #line 502
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase4Text);
-#else
-#line 504
-    field->text = g_SelectPromptTextGroupThreeCase4Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase4Text));
 #line 505
     goto done;
 case_5:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase5Text);
-#else
-#line 507
-    field->text = g_SelectPromptTextGroupThreeCase5Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase5Text));
 #line 508
     goto done;
 case_6:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase6Text);
-#else
-#line 510
-    field->text = g_SelectPromptTextGroupThreeCase6Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase6Text));
 #line 511
     goto done;
 case_7:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase7Text);
-#else
-#line 513
-    field->text = g_SelectPromptTextGroupThreeCase7Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase7Text));
 #line 514
     goto done;
 case_8:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase8Text);
-#else
-#line 516
-    field->text = g_SelectPromptTextGroupThreeCase8Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase8Text));
 #line 517
     goto done;
 case_9:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase9Text);
-#else
-#line 519
-    field->text = g_SelectPromptTextGroupThreeCase9Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase9Text));
 #line 520
     goto done;
 case_10:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase10Text);
-#else
-#line 522
-    field->text = g_SelectPromptTextGroupThreeCase10Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase10Text));
 #line 523
     goto done;
 case_11:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase11Text);
-#else
-#line 525
-    field->text = g_SelectPromptTextGroupThreeCase11Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase11Text));
 #line 526
     goto done;
 case_12:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase12Text);
-#else
-#line 528
-    field->text = g_SelectPromptTextGroupThreeCase12Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase12Text));
 #line 529
     goto done;
 case_13:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase13Text);
-#else
-#line 531
-    field->text = g_SelectPromptTextGroupThreeCase13Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase13Text));
 #line 532
     goto done;
 case_14:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase14Text);
-#else
-#line 534
-    field->text = g_SelectPromptTextGroupThreeCase14Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase14Text));
 #line 535
     goto done;
 case_15:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupThreeCase15Text);
-#else
-#line 537
-    field->text = g_SelectPromptTextGroupThreeCase15Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupThreeCase15Text));
 #line 538
 done:
     return 0;
@@ -915,147 +626,67 @@ s32 Pak_SelectPromptTextGroupFour(struct PakActionLabelView *field) {
         case 15: goto case_15;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourStateOtherText);
-#else
-#line 567
-    field->text = g_SelectPromptTextGroupFourStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourStateOtherText));
 #line 568
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase1Text);
-#else
-#line 570
-    field->text = g_SelectPromptTextGroupFourCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase1Text));
 #line 571
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase2Text);
-#else
-#line 573
-    field->text = g_SelectPromptTextGroupFourCase2Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase2Text));
 #line 574
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase3Text);
-#else
-#line 576
-    field->text = g_SelectPromptTextGroupFourCase3Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase3Text));
 #line 577
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase4Text);
-#else
-#line 579
-    field->text = g_SelectPromptTextGroupFourCase4Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase4Text));
 #line 580
     goto done;
 case_5:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase5Text);
-#else
-#line 582
-    field->text = g_SelectPromptTextGroupFourCase5Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase5Text));
 #line 583
     goto done;
 case_6:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase6Text);
-#else
-#line 585
-    field->text = g_SelectPromptTextGroupFourCase6Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase6Text));
 #line 586
     goto done;
 case_7:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase7Text);
-#else
-#line 588
-    field->text = g_SelectPromptTextGroupFourCase7Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase7Text));
 #line 589
     goto done;
 case_8:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase8Text);
-#else
-#line 591
-    field->text = g_SelectPromptTextGroupFourCase8Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase8Text));
 #line 592
     goto done;
 case_9:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase9Text);
-#else
-#line 594
-    field->text = g_SelectPromptTextGroupFourCase9Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase9Text));
 #line 595
     goto done;
 case_10:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase10Text);
-#else
-#line 597
-    field->text = g_SelectPromptTextGroupFourCase10Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase10Text));
 #line 598
     goto done;
 case_11:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase11Text);
-#else
-#line 600
-    field->text = g_SelectPromptTextGroupFourCase11Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase11Text));
 #line 601
     goto done;
 case_12:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase12Text);
-#else
-#line 603
-    field->text = g_SelectPromptTextGroupFourCase12Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase12Text));
 #line 604
     goto done;
 case_13:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase13Text);
-#else
-#line 606
-    field->text = g_SelectPromptTextGroupFourCase13Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase13Text));
 #line 607
     goto done;
 case_14:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase14Text);
-#else
-#line 609
-    field->text = g_SelectPromptTextGroupFourCase14Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase14Text));
 #line 610
     goto done;
 case_15:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFourCase15Text);
-#else
-#line 612
-    field->text = g_SelectPromptTextGroupFourCase15Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFourCase15Text));
 #line 613
 done:
     return 0;
@@ -1086,147 +717,67 @@ s32 Pak_SelectPromptTextGroupFive(struct PakActionLabelView *field) {
         case 15: goto case_15;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveStateOtherText);
-#else
-#line 642
-    field->text = g_SelectPromptTextGroupFiveStateOtherText;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveStateOtherText));
 #line 643
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase1Text);
-#else
-#line 645
-    field->text = g_SelectPromptTextGroupFiveCase1Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase1Text));
 #line 646
     goto done;
 case_2:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase2Text);
-#else
-#line 648
-    field->text = g_SelectPromptTextGroupFiveCase2Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase2Text));
 #line 649
     goto done;
 case_3:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase3Text);
-#else
-#line 651
-    field->text = g_SelectPromptTextGroupFiveCase3Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase3Text));
 #line 652
     goto done;
 case_4:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase4Text);
-#else
-#line 654
-    field->text = g_SelectPromptTextGroupFiveCase4Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase4Text));
 #line 655
     goto done;
 case_5:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase5Text);
-#else
-#line 657
-    field->text = g_SelectPromptTextGroupFiveCase5Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase5Text));
 #line 658
     goto done;
 case_6:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase6Text);
-#else
-#line 660
-    field->text = g_SelectPromptTextGroupFiveCase6Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase6Text));
 #line 661
     goto done;
 case_7:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase7Text);
-#else
-#line 663
-    field->text = g_SelectPromptTextGroupFiveCase7Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase7Text));
 #line 664
     goto done;
 case_8:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase8Text);
-#else
-#line 666
-    field->text = g_SelectPromptTextGroupFiveCase8Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase8Text));
 #line 667
     goto done;
 case_9:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase9Text);
-#else
-#line 669
-    field->text = g_SelectPromptTextGroupFiveCase9Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase9Text));
 #line 670
     goto done;
 case_10:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase10Text);
-#else
-#line 672
-    field->text = g_SelectPromptTextGroupFiveCase10Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase10Text));
 #line 673
     goto done;
 case_11:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase11Text);
-#else
-#line 675
-    field->text = g_SelectPromptTextGroupFiveCase11Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase11Text));
 #line 676
     goto done;
 case_12:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase12Text);
-#else
-#line 678
-    field->text = g_SelectPromptTextGroupFiveCase12Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase12Text));
 #line 679
     goto done;
 case_13:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase13Text);
-#else
-#line 681
-    field->text = g_SelectPromptTextGroupFiveCase13Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase13Text));
 #line 682
     goto done;
 case_14:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase14Text);
-#else
-#line 684
-    field->text = g_SelectPromptTextGroupFiveCase14Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase14Text));
 #line 685
     goto done;
 case_15:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectPromptTextGroupFiveCase15Text);
-#else
-#line 687
-    field->text = g_SelectPromptTextGroupFiveCase15Text;
-#endif
+    ((field->text) = (g_SelectPromptTextGroupFiveCase15Text));
 #line 688
 done:
     return 0;
@@ -1257,21 +808,11 @@ s32 Pak_SelectModalPromptLabel(struct PakActionLabelView *field) {
         case 15: goto state_other;
         }
 state_other:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectModalPromptLabelStateOtherText);
-#else
-#line 717
-    field->text = g_SelectModalPromptLabelStateOtherText;
-#endif
+    ((field->text) = (g_SelectModalPromptLabelStateOtherText));
 #line 718
     goto done;
 case_1:
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(field->text, g_SelectModalPromptLabelCase1Text);
-#else
-#line 720
-    field->text = g_SelectModalPromptLabelCase1Text;
-#endif
+    ((field->text) = (g_SelectModalPromptLabelCase1Text));
 #line 721
 done:
     return 0;
@@ -1311,20 +852,10 @@ void Pak_DisableOperationHeading(void) {
 
 s32 Pak_SelectOperationHeading(struct PakActionLabelView *field) {
     if (g_pakAlternateNameSelected != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternateOperationHeadingLabel);
-#else
-#line 759
-        field->text = g_pakAlternateOperationHeadingLabel;
-#endif
+        ((field->text) = (g_pakAlternateOperationHeadingLabel));
 #line 760
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakOperationHeadingLabel);
-#else
-#line 761
-        field->text = g_pakOperationHeadingLabel;
-#endif
+        ((field->text) = (g_pakOperationHeadingLabel));
 #line 762
     }
     return 0;
@@ -1337,20 +868,10 @@ s32 Pak_SelectOperationHeading(struct PakActionLabelView *field) {
 
 s32 Pak_SelectOperationDescription(struct PakActionLabelView *field) {
     if (g_pakAlternateNameSelected != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternateOperationDescriptionLabel);
-#else
-#line 773
-        field->text = g_pakAlternateOperationDescriptionLabel;
-#endif
+        ((field->text) = (g_pakAlternateOperationDescriptionLabel));
 #line 774
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakOperationDescriptionLabel);
-#else
-#line 775
-        field->text = g_pakOperationDescriptionLabel;
-#endif
+        ((field->text) = (g_pakOperationDescriptionLabel));
 #line 776
     }
     return 0;
@@ -1365,12 +886,7 @@ s32 Pak_SelectOperationDescription(struct PakActionLabelView *field) {
 INCLUDE_RODATA("game_data", k_statusUpdateStatusTextJumpTableTrailingZeroWord);
 #endif
 extern char g_pakTwoDigitValueFormat[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakAlternateChannelLabelTexts[];
-#else
-#line 1365
-extern char *g_pakAlternateChannelLabelTexts[];
-#endif
+extern void *g_pakAlternateChannelLabelTexts[];
 
 s32 Pak_FormatOperationChannelLabel(struct Field *field, Shared_PakMenu *pThis) {
     char *text;
@@ -1401,12 +917,7 @@ s32 Pak_FormatOperationChannelLabel(struct Field *field, Shared_PakMenu *pThis) 
    Adapted from Timer_UpdateOwnerChannelLabel with the value source chosen by g_pakUseScannedChannel, the text chosen by g_pakAlternateNameSelected, the offset two bytes, and the texts and format changed. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakAlternateChannelLabelTexts[];
-#else
-#line 1396
-extern u8 *g_pakAlternateChannelLabelTexts[];
-#endif
+extern void *g_pakAlternateChannelLabelTexts[];
 
 extern char g_digitDotFormat[];
 
@@ -1423,21 +934,11 @@ s32 Pak_FormatOperationChannelLabel(LayeredText *field, struct Shared_PakMenu *h
     if (g_pakUseScannedChannel != 0) {
         value = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(holder->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 837
-        value = holder->owner->controllerPort;
-#endif
+        value = ((PakMenuSlot *)(holder->owner))->controllerPort;
 #line 838
     }
     if (g_pakAlternateNameSelected != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_pakAlternateChannelLabelTexts);
-#else
-#line 840
-        field->text = g_pakAlternateChannelLabelTexts;
-#endif
+        ((field->text) = (g_pakAlternateChannelLabelTexts));
 #line 841
     } else {
 
@@ -1446,18 +947,8 @@ s32 Pak_FormatOperationChannelLabel(LayeredText *field, struct Shared_PakMenu *h
         field->text = table;
         text = (char *)table[g_languageIndex];
 #else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, ((u8 **)(void *)&g_pakChannelLabelTexts));
-#else
-#line 848
-        field->text = ((u8 **)(void *)&g_pakChannelLabelTexts);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_PTR((u32)g_pakChannelLabelTexts, char *);
-#else
-#line 849
-        text = ((char **)(void *)&g_pakChannelLabelTexts)[0];
-#endif
+        ((field->text) = (((u8 **)(void *)&g_pakChannelLabelTexts)));
+        text = ((char *)((u32)g_pakChannelLabelTexts));
 #endif
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

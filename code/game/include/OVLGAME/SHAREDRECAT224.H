@@ -30,11 +30,7 @@ struct ConfirmingControllerSettingsView {
 };
 
 extern void Player_PlacePlayerForRound(SharedPlayer *player);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_SHAREDRECAT224_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_OVLGAME_SHAREDRECAT224_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

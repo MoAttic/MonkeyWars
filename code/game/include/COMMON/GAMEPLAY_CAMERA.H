@@ -1,9 +1,10 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_CAMERA_H
 #define COMMON_GAMEPLAY_CAMERA_H
 #include "TYPES.H"
 #include "COMMON/VIEWFLAGS.H"
+#include "COMMON/SCENE_EFFECT_POOL.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 /* Complete camera records and callback ABI from origin/legacy Camera_UpdateViewProjectionAndEffects_GameplayCamera.c. */
@@ -51,12 +52,7 @@ struct SharedCameraOwnerView {
     char pad668[0x60];
     f32 bobSpeed; /* +0x6C8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     char pad6CC[0x1014];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nextActor;
-#else
-#line 52
-    void * nextActor; /* +0x16E0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-#endif
+    void *nextActor;
 #line 53
 };
 
@@ -64,12 +60,7 @@ struct SharedCameraOwnerView {
 typedef struct GameplayCamera GameplayCamera;
 struct GameplayCamera {
     char pad0[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 59
-    GameplayCamera *next; /* 0x04: camera list link */
-#endif
+    void *next;
 #line 60
     s32 index; /* 0x08: which of the split-screen views this is (CCamera_t m_Index) */
     f32 pixelXScale; /* 0x0C */
@@ -90,12 +81,7 @@ struct GameplayCamera {
     f32 floorSampleZ; /* +0x40: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 floorHeightOffset; /* +0x44: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     Shared_Quad floorSampleData;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr floorPoly;
-#else
-#line 79
-    struct CameraFloorSurfaceView *floorPoly; /* +0x58: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-#endif
+    void *floorPoly;
 #line 80
     f32 zoomBlend; /* +0x5C: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 zoomFov; /* +0x60: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
@@ -159,23 +145,16 @@ struct GameplayCamera {
     char pad442[0x6];
     char hudProjection[3][64]; /* +0x448: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     char pad508[0x10];
-    s32 reservedWord;
-    f32 reservedFloat;
-    u8 reservedByteA;
-    u8 reservedByteB;
-    u8 reservedByteC;
-    u8 reservedByteD;
-    u8 reservedByteE;
-    u8 reservedByteF;
-    u8 reservedByteG;
-    u8 reservedByteH;
+    s32 lastKey;
+    f32 blendTime;
+    u8 color[4], secondaryColor[4];
     f32 farPlane; /* +0x528: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    f32 reservedFloatB;
+    f32 previousFarPlane;
     f32 verticalFieldOfView;
-    f32 reservedFloatC;
+    f32 previousFieldOfView;
     s32 fadeCounter; /* 0x538 */
     s32 fogNear; /* 0x53C */
-    s32 reservedWordB;
+    s32 previousFogNear;
     s32 fadeEnabled; /* 0x544 */
     u8 reservedByteI;
     u8 pad549;
@@ -185,8 +164,7 @@ struct GameplayCamera {
     u8 pad552[2];
     MessageList messageList; /* 0x554 */
     u8 pad56C[4];
-    s8 sceneEffects; /* +0x570: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad571[0xE40 - 0x571];
+    struct Scene sceneEffects;
     IntrusiveList objects;
     f32 faceScreen[16]; /* 0xE54: billboard rotation facing the screen (m_mfFaceScreen) */
     f32 faceScreenUpright[16]; /* 0xE94: billboard rotation about Y only, keeping Y up (m_mfFaceScreenYAxisUp) */
@@ -219,12 +197,7 @@ struct CameraFloorSurfaceView {
 
 typedef struct Shared_CameraModeCallback Shared_CameraModeCallback;
 struct Shared_CameraModeCallback {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr fn;
-#else
-#line 202
-    s32 (*fn)(s8 *); /* +0x0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-#endif
+    void *fn;
 #line 203
     s32 pad; /* +0x4: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
 };
@@ -238,11 +211,7 @@ typedef struct RaceViewportState {
     IntrusiveList freeEffects;
     IntrusiveList activeEffects;
 } RaceViewportState;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_CAMERA_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_CAMERA_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

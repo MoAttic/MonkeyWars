@@ -60,12 +60,7 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
             game = &g_gameSettings;
             XPlus_CopyString(name, ((char **)g_rewardItemTiers[tier][pick].second)[game->language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(g_joinRequestEntries[i].name, GUEST_GET(*GUEST_GET(g_rewardItemTiers[tier][pick].second, N64cGuestPtr *), char *));
-#else
-#line 62
-            XPlus_CopyString(g_joinRequestEntries[i].name, *(char **)g_rewardItemTiers[tier][pick].second);
-#endif
+            XPlus_CopyString(g_joinRequestEntries[i].name, ((char *)(*((void **)(g_rewardItemTiers[tier][pick].second)))));
 #endif
         } while (g_joinRequestEntries[i].id == -1);
     }
@@ -80,18 +75,10 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
    g_rewardItemTiers, copying the item's name, until it gets one that exists. */
 #include "TYPES.H"
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct {
     s32 id;
-    N64cGuestPtr name;
+    void *name;
 } Prize;
-#else
-#line 77
-typedef struct {
-    s32 id;
-    char **name;
-} Prize;
-#endif
 
 typedef struct {
     s32 id;
@@ -156,20 +143,11 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         do {
             pick = Graphu64_NextRandom() % 17;
             g_joinRequestEntries[i].id = g_rewardItemTiers[tier][pick].id;
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyString(g_joinRequestEntries[i].name, GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_rewardItemTiers[tier][pick].name, void *), char *));
-#else
-#line 151
-            XPlus_CopyString(g_joinRequestEntries[i].name, *g_rewardItemTiers[tier][pick].name);
-#endif
+            XPlus_CopyString(g_joinRequestEntries[i].name, ((char *)(*(void **)((void *)(g_rewardItemTiers[tier][pick].name)))));
         } while (g_joinRequestEntries[i].id == -1);
     }
 }
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_JOIN_JOIN_RANDOMIZEJOINREQUESTENTRIES_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_JOIN_JOIN_RANDOMIZEJOINREQUESTENTRIES_C.H"
-#endif
 #endif
 /* end of guest layout checks */

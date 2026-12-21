@@ -16,7 +16,10 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *, s32, s32);
 
-extern u8 g_matchAchievementQualificationFlagA; /* MIXED Frontend_AwardMatchAchievements */
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_matchAchievementQualificationFlagA (*((u8 *)(SettingsStorage() + 0x24)))
+ /* MIXED Frontend_AwardMatchAchievements */
 void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     SlotSelectionPlayerConfig *status;
     Shared_Game *globals;

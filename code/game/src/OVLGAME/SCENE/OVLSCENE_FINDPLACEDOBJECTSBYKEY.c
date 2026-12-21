@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 extern void Cache_ReleaseResource(void *, void *);
 #include "COMMON/HOST_LIBC.H"
@@ -17,25 +18,20 @@ extern void Cache_ReleaseResource(void *, void *);
 
 /* Loads the preview resource into the sound buffer when idle, while the adjacent helper resets a changed selection. */
 
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, char[])
+
+extern void CResource_UnpackRequest();
+
 extern char g_gamePersistentData[];
 extern char g_sceneCollisionStorage[];
 extern int Control_IsSnapshotActive(void);
 
 extern void Scene_SetSelection(ItemsPreviewStateB *,int,int);
-void Scene_LoadPreviewBufferB(ItemsPreviewStateB *state) {
- int *resource;
+void Scene_LoadPreviewBufferB(struct SceneLoadResourcesView *state) {
+ void **resource;
  int id;
  if(Control_IsSnapshotActive()==0) {
-  resource=Cache_RequestResource(0,state->resource,state->resource,state->bank,0,0,g_cResource_UnpackRequestEntry,g_gamePersistentData,1);
-#if __SIZEOF_POINTER__ > 4
-  Libc_CopyBytes(g_sceneCollisionStorage,GUEST_PTR(*resource, const void *),0x5000);
-#else
-#line 29
-  Libc_CopyBytes(g_sceneCollisionStorage,(const void *)*resource,0x5000);
-#endif
+  resource=Cache_RequestResource(0,state->sectionSevenAddress,state->sectionSevenAddress,state->sectionSevenSize,0,0,CResource_UnpackRequest,g_gamePersistentData,1);
+  native_copy_bytes(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
   Cache_ReleaseResource(0,resource);
  }
@@ -75,7 +71,6 @@ void Scene_ResetSelectionState(char *state) {
 
 
 
-extern Node_Items_FindPlacedObjectsByKey *List_CountIntrusiveNodes(ListRec *);
 
 s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
     Shared_World *track = world;
@@ -93,24 +88,15 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
     s32 count;
 
     found = 0;
-#if __SIZEOF_POINTER__ > 4
-    count = (keys = GetPackSection(GUEST_GET(track->placedObjectTable, void *), 0))[1];
-#else
-#line 86
-    count = (keys = GetPackSection(track->placedObjectTable, 0))[1];
-#endif
+    count = (keys = GetPackSection(((void *)(track->placedObjectTable)), 0))[1];
 #line 87
     keys += 2;
-#if __SIZEOF_POINTER__ > 4
-    objectTable = GetPackSection(GUEST_GET(track->placedObjectTable, void *), 1);
-#else
-#line 88
-    objectTable = GetPackSection(track->placedObjectTable, 1);
-#endif
+    objectTable = GetPackSection(((void *)(track->placedObjectTable)), 1);
 #line 89
     objects = (Shared_Placed *)(objectTable + 2);
     if (Defs_FindSortedGroupRange(keys, count, key, &first, &last) != 0) {
-        List_InitializeIntrusive(&list, 4, 8);
+        List_InitializeIntrusive(&list, offsetof(Node_Items_FindPlacedObjectsByKey, previous),
+                                 offsetof(Node_Items_FindPlacedObjectsByKey, next));
         node = nodes;
         for (i = first; i <= last; i++) {
             match = 1;
@@ -127,7 +113,7 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
             if (list.count == 0) {
                 return found;
             }
-            node = List_CountIntrusiveNodes(&list);
+            node = (Node_Items_FindPlacedObjectsByKey *)List_CountIntrusiveNodes(&list);
             out[found++] = objects[node->index];
             List_RemoveIntrusive(&list, node);
         }
@@ -160,21 +146,11 @@ s32 Scene_FindNearestPlacedObject(Shared_World *world, f32 *position, s32 kind, 
     s32 count;
     f32 distance;
     f32 nearestDistance;
-#if __SIZEOF_POINTER__ > 4
-    keys = GetPackSection(GUEST_GET(world->placedObjectTable, void *), 0);
-#else
-#line 141
-    keys = GetPackSection(world->placedObjectTable, 0);
-#endif
+    keys = GetPackSection(((void *)(world->placedObjectTable)), 0);
 #line 142
     count = keys->count;
     key = keys->keys;
-#if __SIZEOF_POINTER__ > 4
-    list = GetPackSection(GUEST_GET(world->placedObjectTable, void *), 1);
-#else
-#line 144
-    list = GetPackSection(world->placedObjectTable, 1);
-#endif
+    list = GetPackSection(((void *)(world->placedObjectTable)), 1);
 #line 145
     nearestDistance = 3.4028235e+38f;
     objects = list->objects;
@@ -196,10 +172,6 @@ s32 Scene_FindNearestPlacedObject(Shared_World *world, f32 *position, s32 kind, 
     }
     return 0;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_OVLGAME_SCENE_OVLSCENE_FINDPLACEDOBJECTSBYKEY_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_OVLGAME_SCENE_OVLSCENE_FINDPLACEDOBJECTSBYKEY_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -22,15 +22,10 @@
 
 
 
-extern GUEST_PTR_FIELD(void *) g_screenMessageSubstitutionReplacement;
+extern void * g_screenMessageSubstitutionReplacement;
 #define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_screenMessageSubstitutionSource;
-#else
-#line 26
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-#endif
+extern void *g_screenMessageSubstitutionSource;
 
 extern s32 g_hudReferenceViewportWidth;
 
@@ -38,12 +33,7 @@ extern s32 g_hudReferenceViewportWidth;
 static inline CCameraText *recycle(void *owner, void *pool) {
     CCameraText *oldest;
 
-#if __SIZEOF_POINTER__ > 4
-    oldest = GUEST_GET(((struct ScreenMessageOwner *)owner)->activeMessages.head, CCameraText *);
-#else
-#line 34
-    oldest = ((struct ScreenMessageOwner *)owner)->activeMessages.head;
-#endif
+    oldest = ((CCameraText *)(((struct ScreenMessageOwner *)owner)->activeMessages.head));
 #line 35
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
@@ -64,12 +54,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(g_screenMessageSubstitutionReplacement.text, u8 *);
-#else
-#line 54
-        text = g_screenMessageSubstitutionReplacement.text;
-#endif
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
 #line 55
     }
     p = text;
@@ -81,12 +66,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
                 message = recycle(owner, pool);
                 if (message != 0) {
                     message->kind = kind;
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET(message->text, line);
-#else
-#line 65
-                    message->text = line;
-#endif
+                    ((message->text) = (line));
 #line 66
                     message->m_nAlpha = 0;
                     message->alpha = 1.0f;
@@ -108,12 +88,6 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
     return message;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_gameplayCameraList;
-#else
-#line 104
-extern void *g_gameplayCameraList;
-#endif
 
 extern void Pool_InitEntryPool(void *a);
 
@@ -126,19 +100,9 @@ CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, s
     if (pool == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    for (pending = GUEST_GET(((struct ScreenMessagePool *)pool)->freeMessages.head, CCameraText *); pending != 0; pending = next) {
-#else
-#line 99
-    for (pending = ((struct ScreenMessagePool *)pool)->freeMessages.head; pending != 0; pending = next) {
-#endif
+    for (pending = ((CCameraText *)(((struct ScreenMessagePool *)pool)->freeMessages.head)); pending != 0; pending = next) {
 #line 100
-#if __SIZEOF_POINTER__ > 4
-        next = GUEST_GET(pending->next, CCameraText *);
-#else
-#line 100
-        next = pending->next;
-#endif
+        next = ((CCameraText *)(pending->next));
 #line 101
         if (pending->target == target) {
             List_RemoveIntrusive(&((struct ScreenMessagePool *)pool)->freeMessages, pending);
@@ -155,22 +119,12 @@ void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct ScreenMes
     void *freeList;
 
     if (pool != 0) {
-#if __SIZEOF_POINTER__ > 4
-        message = GUEST_GET(pool->freeMessages.tail, NodeGskyActivateMessagePool *);
-#else
-#line 116
-        message = pool->freeMessages.tail;
-#endif
+        message = ((NodeGskyActivateMessagePool *)(pool->freeMessages.tail));
 #line 117
         freeList = &pool->freeMessages;
         if (message != 0) {
             do {
-#if __SIZEOF_POINTER__ > 4
-                nextMessage = GUEST_GET(message->next, NodeGskyActivateMessagePool *);
-#else
-#line 120
-                nextMessage = message->next;
-#endif
+                nextMessage = ((NodeGskyActivateMessagePool *)(message->next));
 #line 121
                 List_RemoveIntrusive(freeList, message);
                 List_PrependIntrusive(&owner->activeMessages, message);
@@ -181,94 +135,10 @@ void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct ScreenMes
     }
 }
 
-void Gsky_ActivateAllMessagePools(s32 messageOwner) {
-    NodeGskyActivateMessagePool *next;
-    NodeGskyActivateMessagePool *nextPooledMessage;
-    NodeGskyActivateMessagePool *embeddedMessage;
-    NodeGskyActivateMessagePool *pooledMessage;
-    void *embeddedPool;
-    void *poolCursor;
-
-#if __SIZEOF_POINTER__ > 4
-    embeddedPool = GUEST_PTR((messageOwner + 64), void *);
-#else
-#line 138
-    embeddedPool = (void *)(messageOwner + 64);
-#endif
-#line 139
-    if (embeddedPool != 0) {
-#if __SIZEOF_POINTER__ > 4
-        embeddedMessage = GUEST_GET(((struct ScreenMessagePool *)embeddedPool)->freeMessages.tail, NodeGskyActivateMessagePool *);
-#else
-#line 140
-        embeddedMessage = ((struct ScreenMessagePool *)embeddedPool)->freeMessages.tail;
-#endif
-#line 141
-        if (embeddedMessage != 0) {
-            do {
-#if __SIZEOF_POINTER__ > 4
-                next = GUEST_GET(embeddedMessage->next, NodeGskyActivateMessagePool *);
-#else
-#line 143
-                next = embeddedMessage->next;
-#endif
-#line 144
-                List_RemoveIntrusive(&((struct ScreenMessagePool *)embeddedPool)->freeMessages, embeddedMessage);
-#if __SIZEOF_POINTER__ > 4
-                List_PrependIntrusive(&(GUEST_PTR(messageOwner, struct ScreenMessageOwner *))->activeMessages, embeddedMessage);
-#else
-#line 145
-                List_PrependIntrusive(&((struct ScreenMessageOwner *)messageOwner)->activeMessages, embeddedMessage);
-#endif
-#line 146
-                embeddedMessage = next;
-            } while (embeddedMessage != 0);
-        }
-    }
-
-#if __SIZEOF_POINTER__ > 4
-    poolCursor = GUEST_GET(g_gameplayCameraList, void *);
-#else
-#line 151
-    poolCursor = g_gameplayCameraList;
-#endif
-    if (poolCursor != 0) {
-        do {
-#if __SIZEOF_POINTER__ > 4
-            pooledMessage = GUEST_GET(((struct ScreenMessagePool *)poolCursor)->freeMessages.tail, NodeGskyActivateMessagePool *);
-#else
-#line 154
-            pooledMessage = ((struct ScreenMessagePool *)poolCursor)->freeMessages.tail;
-#endif
-#line 155
-            if (pooledMessage != 0) {
-                do {
-#if __SIZEOF_POINTER__ > 4
-                    nextPooledMessage = GUEST_GET(pooledMessage->next, NodeGskyActivateMessagePool *);
-#else
-#line 157
-                    nextPooledMessage = pooledMessage->next;
-#endif
-#line 158
-                    List_RemoveIntrusive(&((struct ScreenMessagePool *)poolCursor)->freeMessages, pooledMessage);
-#if __SIZEOF_POINTER__ > 4
-                    List_PrependIntrusive(&(GUEST_PTR(messageOwner, struct ScreenMessageOwner *))->activeMessages, pooledMessage);
-#else
-#line 159
-                    List_PrependIntrusive(&((struct ScreenMessageOwner *)messageOwner)->activeMessages, pooledMessage);
-#endif
-#line 160
-                    pooledMessage = nextPooledMessage;
-                } while (pooledMessage != 0);
-            }
-#if __SIZEOF_POINTER__ > 4
-            poolCursor = GUEST_GET(((struct ScreenMessagePool *)poolCursor)->next, void *);
-#else
-#line 163
-            poolCursor = ((struct ScreenMessagePool *)poolCursor)->next;
-#endif
-#line 164
-        } while (poolCursor != 0);
+void Gsky_ActivateAllMessagePools(struct ScreenMessageOwner *owner) {
+    Gsky_ActivateMessagePool(owner, (struct ScreenMessagePool *)&owner->rendering);
+    for (GameplayCamera *camera = owner->active.head; camera; camera = camera->next) {
+        Gsky_ActivateMessagePool(owner, (struct ScreenMessagePool *)camera);
     }
 }
 
@@ -282,12 +152,7 @@ void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, struct ScreenMess
     struct ScreenMessagePool *pool = screenMessagePool;
     void *message;
 
-#if __SIZEOF_POINTER__ > 4
-    message = GUEST_GET(owner->activeMessages.head, void *);
-#else
-#line 178
-    message = owner->activeMessages.head;
-#endif
+    message = ((void *)(owner->activeMessages.head));
 #line 179
     if (message != 0) {
         Gsky_ClearScreenMessage(message);
@@ -298,14 +163,8 @@ void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, struct ScreenMess
 }
 
 void Gsky_ActivateScreenMessage(s32 destinationOwner, s32 sourcePool, s32 messageNode) {
-#if __SIZEOF_POINTER__ > 4
-    List_RemoveIntrusive(GUEST_PTR(sourcePool + 3648, void *), GUEST_PTR(messageNode, void *));
-    List_PrependIntrusive(GUEST_PTR(destinationOwner + 3876, void *), GUEST_PTR(messageNode, void *));
-#else
-#line 188
-    List_RemoveIntrusive(GUEST_PTR(sourcePool + 3648, void *), GUEST_PTR(messageNode, void *));
-    List_PrependIntrusive(GUEST_PTR(destinationOwner + 3876, void *), GUEST_PTR(messageNode, void *));
-#endif
+    List_RemoveIntrusive(((void *)(sourcePool + 3648)), ((void *)(messageNode)));
+    List_PrependIntrusive(((void *)(destinationOwner + 3876)), ((void *)(messageNode)));
 #line 190
 }
 
@@ -346,7 +205,7 @@ void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int waveMod
 f32 Gsky_SampleShakeWave(struct Wave *wave) {
     switch (wave->kind) {
     case 1:
-        return Gu_Sinf(wave->phase * k_screenMessageWavePhaseScale) * wave->amplitude;
+        return R_Sinf(wave->phase * k_screenMessageWavePhaseScale) * wave->amplitude;
     case 0:
         return Graphu64_RandomBetween(-wave->amplitude, wave->amplitude);
     }
@@ -412,9 +271,9 @@ s32 Gsky_UpdateShakeRecord(s32 waveRecord) {
     u32 firstChannelDone;
     u32 thirdChannelDone;
 
-    firstChannelDone = Weapon_UpdateShakeAxis(GUEST_PTR(waveRecord + 24, void *));
-    secondChannelDone = Weapon_UpdateShakeAxis(GUEST_PTR(waveRecord + 44, void *));
-    thirdChannelDone = Weapon_UpdateShakeAxis(GUEST_PTR(waveRecord + 64, void *));
+    firstChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 24)));
+    secondChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 44)));
+    thirdChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 64)));
     result = 0;
     if ((firstChannelDone != 0) && (secondChannelDone != 0)) {
         result = thirdChannelDone > 0U;

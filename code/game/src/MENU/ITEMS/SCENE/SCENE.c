@@ -28,24 +28,13 @@ void Scene_CopySimpleModelHeader(void *level, void *buffer, s32 name) {
         size = Scene_GetIndexedModelResource(level, index);
         header = Cache_RequestResource(0, size, size, 24, 0, 0, 0, g_constructMapObjectIndex, 1);
         if (header != 0) {
-#if __SIZEOF_POINTER__ > 4
-            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)header, s32 *), size, 1);
+            key = GetDirectoryEntry(((s32 *)(*(void **)header)), size, 1);
             resource = Cache_RequestWordCountedResource(0, &table, key, g_constructMapSimpModelsIndex, 1);
             if (resource != 0) {
                 shapeKey = LocatePackSection(table, key, 0, &bytes);
-                shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &g_simpleModelResourceCallbackAddress, g_constructMapSimpleModel, 1);
+                shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &Geometry_ExpandModelWithSentinel, g_constructMapSimpleModel, 1);
                 if (shape != 0) {
-                    first = GetPackSection(GUEST_GET(*(N64cGuestPtr *)shape, void *), 2);
-#else
-#line 31
-            key = GetDirectoryEntry(*header, size, 1);
-            resource = Cache_RequestWordCountedResource(0, &table, key, g_constructMapSimpModelsIndex, 1);
-            if (resource != 0) {
-                shapeKey = LocatePackSection(table, key, 0, &bytes);
-                shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &g_simpleModelResourceCallbackAddress, g_constructMapSimpleModel, 1);
-                if (shape != 0) {
-                    first = GetPackSection(*shape, 2);
-#endif
+                    first = GetPackSection(((void *)(*(void **)shape)), 2);
 #line 38
                     first = GetPackSection(first, 0);
                     source = GetPackSection(first, 0);
@@ -58,10 +47,6 @@ void Scene_CopySimpleModelHeader(void *level, void *buffer, s32 name) {
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_SCENE_SCENE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_MENU_ITEMS_SCENE_SCENE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

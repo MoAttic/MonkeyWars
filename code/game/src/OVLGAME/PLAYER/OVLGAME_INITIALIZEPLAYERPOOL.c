@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -35,8 +36,7 @@ extern void Cache_DrainAndCompactResources(s32);
 
 
 extern void Player_AllocPlayerList(CPlayerPool *, s32);
-extern unsigned char g_playerActionStateHandlers[];
-#define g_playerActionStateHandlers STORAGE_VIEW(g_playerActionStateHandlers, s32 [])
+#include "COMMON/PLAYER_ACTION_STATE.H"
 extern void Player_ResetPlayerForRound(void *actor, s32 character);
 
 
@@ -78,7 +78,6 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     extern void ItemMenu_ResetEntries(CItemMenu *);
     s32 i;
     s32 j;
-    s32 entry_offset;
     s32 attribute_offset;
     s32 player_index;
     s32 object_offset;
@@ -90,39 +89,19 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     char *global;
     char *state;
 
-    List_InitializeIntrusive(&pool->m_FreeList, 5852, 5856);
-    List_InitializeIntrusive(&pool->m_ActiveList, 5852, 5856);
+    List_InitializeIntrusive(&pool->m_FreeList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
+    List_InitializeIntrusive(&pool->m_ActiveList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
     Control_SetControllerMode(0);
     Cache_DrainAndCompactResources(0);
     global = (char *)&g_gameSettings;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(pool->m_pmePlayers)!= 0) {
-#else
-#line 95
-    if (pool->m_pmePlayers != 0) {
-#endif
+    if (((uintptr_t)(pool->m_pmePlayers))!= 0) {
 #line 96
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleaseResource(0, GUEST_GET(pool->m_pmePlayers, void *));
-#else
-#line 96
-        Cache_ReleaseResource(0, pool->m_pmePlayers);
-#endif
+        Cache_ReleaseResource(0, ((void *)(pool->m_pmePlayers)));
 #line 97
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(pool->m_pmePlayers, 0);
-#else
-#line 97
-        pool->m_pmePlayers = 0;
-#endif
+        ((pool->m_pmePlayers) = (void *)(0));
 #line 98
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(pool->m_Players, 0);
-#else
-#line 98
-        pool->m_Players = 0;
-#endif
+        ((pool->m_Players) = (void *)(0));
 #line 99
         pool->count = 0;
     }
@@ -133,12 +112,7 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
 
     Player_AllocPlayerList(pool, count);
     for (i = 0; i < pool->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        List_AppendIntrusive(&pool->m_FreeList, GUEST_GET(pool->m_Players, char *)+ i * sizeof(SharedPlayer));
-#else
-#line 108
-        List_AppendIntrusive(&pool->m_FreeList, pool->m_Players + i * sizeof(SharedPlayer));
-#endif
+        List_AppendIntrusive(&pool->m_FreeList, ((char *)(pool->m_Players))+ i * sizeof(Shared_ActorView));
 #line 109
     }
 
@@ -157,48 +131,24 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
         i = 0;
         player_index = i;
         attribute_offset = i;
-        entry_offset = 208;
         object_offset = i;
 initialize_object:
-            entry = global + entry_offset;
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(pool->m_Players, char *)+ object_offset;
-#else
-#line 130
-            object = pool->m_Players + object_offset;
-#endif
+            entry = (char *)&g_gameSettings.playerSettings[i];
+            object = ((char *)(pool->m_Players))+ object_offset;
 #line 131
             ((struct Shared_ActorView *)(object))->remote = ((CPlayerOptions *)(entry))->isBot;
             ((struct Shared_ActorView *)(object))->actorState = 0;
             if (((struct Shared_ActorView *)(object))->remote != 0) {
-#if __SIZEOF_POINTER__ > 4
-                ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(s32, g_botControllerProfile));
+                ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_botControllerProfile);
                 ((struct Shared_ActorView *)(object))->mode = ((CPlayerOptions *)(entry))->controller;
             } else {
-                ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(s32, g_controllerProfiles + attribute_offset));
-#else
-#line 134
-                ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(int, g_botControllerProfile));
-                ((struct Shared_ActorView *)(object))->mode = ((CPlayerOptions *)(entry))->controller;
-            } else {
-                ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(int, g_controllerProfiles + attribute_offset));
-#endif
+                ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_controllerProfiles + attribute_offset);
 #line 138
                 ((struct Shared_ActorView *)(object))->mode = i;
             }
-#if __SIZEOF_POINTER__ > 4
-            owner = GUEST_GET(((struct Shared_ActorView *)(object))->owner, void *);
-#else
-#line 140
-            owner = ((struct Shared_ActorView *)(object))->owner;
-#endif
+            owner = ((void *)(((struct Shared_ActorView *)(object))->owner));
 #line 141
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(((struct Shared_ActorView *)(object))->controls, (Shared_ControlView *)entry);
-#else
-#line 141
-            ((struct Shared_ActorView *)(object))->controls = (Shared_ControlView *)entry;
-#endif
+            ((((struct Shared_ActorView *)(object))->controls) = ((Shared_ControlView *)entry));
 #line 142
             object_id = ((CPlayerOptions *)(entry))->characterSkin;
             ((struct Shared_ActorView *)(object))->weaponSoundHandle = 0;
@@ -207,15 +157,10 @@ initialize_object:
             ((struct Shared_ActorView *)(object))->reservedWord5F0 = 0;
             ((struct Shared_ActorView *)(object))->reservedWord864 = 0;
             ((struct Shared_ActorView *)(object))->reservedWord868 = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(((struct Shared_ActorView *)(object))->self, object);
-#else
-#line 149
-            ((struct Shared_ActorView *)(object))->self = object;
-#endif
+            ((((struct Shared_ActorView *)(object))->self) = (object));
 #line 150
             ((struct Shared_ActorView *)(object))->id = object_id;
-            Scaled_InitPlayerState(owner, GUEST_WORD(int, object));
+            Scaled_InitPlayerState(owner, object);
 #line 152
             ((struct Shared_ActorView *)(object))->special = 0;
             ((struct Shared_ActorView *)(object))->projectileBase = player_index;
@@ -231,12 +176,7 @@ initialize_object:
             ((struct Shared_ActorView *)(object))->reservedWord12C4 = 0;
             ((struct Shared_ActorView *)(object))->reservedWord12C8 = 0;
             ((struct Shared_ActorView *)(object))->reservedWord1334 = 0;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(((struct Shared_ActorView *)(object))->animationStateTable, g_playerActionStateHandlers);
-#else
-#line 166
-            ((struct Shared_ActorView *)(object))->animationStateTable = g_playerActionStateHandlers;
-#endif
+            ((((struct Shared_ActorView *)(object))->animationStateTable) = (g_playerActionStateHandlers));
 #line 167
             ((struct Shared_ActorView *)(object))->reservedWord11E8 = 0;
             Playerai_InitializeMovementAndAim(object);
@@ -249,52 +189,28 @@ initialize_object:
                 List_PrependIntrusive(&pool->m_ActiveList, object);
             }
             player_index += 2;
-            attribute_offset += 548;
-            entry_offset += 150;
-            object_offset += 5864;
+            attribute_offset += sizeof(ControllerProfile);
+            object_offset += sizeof(Shared_ActorView);
             if (++i < pool->count) {
                 goto initialize_object;
             }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        object = GUEST_GET(pool->m_Players, char *);
-#else
-#line 185
-        object = pool->m_Players;
-#endif
+        object = ((char *)(pool->m_Players));
 #line 186
         roster_index = ((CPlayerOptions *)(entry))->controller;
         ((struct Shared_ActorView *)(object))->remote = ((CPlayerOptions *)(entry))->isBot;
         ((struct Shared_ActorView *)(object))->actorState = 0;
         if (((struct Shared_ActorView *)(object))->remote != 0) {
-#if __SIZEOF_POINTER__ > 4
-            ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(s32, g_botControllerProfile));
+            ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_botControllerProfile);
             ((struct Shared_ActorView *)(object))->mode = ((CPlayerOptions *)(entry))->controller;
         } else {
-            ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(s32, g_controllerProfiles + roster_index * sizeof(ControllerProfile)));
-#else
-#line 190
-            ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(int, g_botControllerProfile));
-            ((struct Shared_ActorView *)(object))->mode = ((CPlayerOptions *)(entry))->controller;
-        } else {
-            ContPad_InitControllerInput((char *)&((SharedPlayer *)object)->views5E8.view688_33.body, GUEST_WORD(int, g_controllerProfiles + roster_index * sizeof(ControllerProfile)));
-#endif
+            ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_controllerProfiles + roster_index * sizeof(ControllerProfile));
 #line 194
             ((struct Shared_ActorView *)(object))->mode = roster_index;
         }
-#if __SIZEOF_POINTER__ > 4
-        owner = GUEST_GET(((struct Shared_ActorView *)(object))->owner, void *);
-#else
-#line 196
-        owner = ((struct Shared_ActorView *)(object))->owner;
-#endif
+        owner = ((void *)(((struct Shared_ActorView *)(object))->owner));
 #line 197
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((struct Shared_ActorView *)(object))->controls, (Shared_ControlView *)entry);
-#else
-#line 197
-        ((struct Shared_ActorView *)(object))->controls = (Shared_ControlView *)entry;
-#endif
+        ((((struct Shared_ActorView *)(object))->controls) = ((Shared_ControlView *)entry));
 #line 198
         object_id = ((CPlayerOptions *)(entry))->characterSkin;
         ((struct Shared_ActorView *)(object))->weaponSoundHandle = 0;
@@ -303,15 +219,10 @@ initialize_object:
         ((struct Shared_ActorView *)(object))->reservedWord5F0 = 0;
         ((struct Shared_ActorView *)(object))->reservedWord864 = 0;
         ((struct Shared_ActorView *)(object))->reservedWord868 = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((struct Shared_ActorView *)(object))->self, object);
-#else
-#line 205
-        ((struct Shared_ActorView *)(object))->self = object;
-#endif
+        ((((struct Shared_ActorView *)(object))->self) = (object));
 #line 206
         ((struct Shared_ActorView *)(object))->id = object_id;
-        Scaled_InitPlayerState(owner, GUEST_WORD(int, object));
+        Scaled_InitPlayerState(owner, object);
 #line 208
         ((struct Shared_ActorView *)(object))->special = 0;
         ((struct Shared_ActorView *)(object))->projectileBase = roster_index * 2;
@@ -327,12 +238,7 @@ initialize_object:
         ((struct Shared_ActorView *)(object))->reservedWord12C4 = 0;
         ((struct Shared_ActorView *)(object))->reservedWord12C8 = 0;
         ((struct Shared_ActorView *)(object))->reservedWord1334 = 0;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((struct Shared_ActorView *)(object))->animationStateTable, g_playerActionStateHandlers);
-#else
-#line 222
-        ((struct Shared_ActorView *)(object))->animationStateTable = g_playerActionStateHandlers;
-#endif
+        ((((struct Shared_ActorView *)(object))->animationStateTable) = (g_playerActionStateHandlers));
 #line 223
         ((struct Shared_ActorView *)(object))->reservedWord11E8 = 0;
         Playerai_InitializeMovementAndAim(object);
@@ -352,8 +258,8 @@ initialized:
 
 void Player_ResetMenuPool(struct MenuPlayerPoolRecord *record) {
     XPlus_FillMemory(record, 0, 68);
-    List_InitializeIntrusive(&record->m_FreeList, 5852, 5856);
-    List_InitializeIntrusive(&record->m_ActiveList, 5852, 5856);
+    List_InitializeIntrusive(&record->m_FreeList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
+    List_InitializeIntrusive(&record->m_ActiveList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
     record->m_pmePlayers = 0;
     record->m_Players = 0;
     record->word8 = 0;
@@ -367,7 +273,7 @@ void Player_ResetMenuPool(struct MenuPlayerPoolRecord *record) {
 
 void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
     void *message;
-    s32 floorPolygonResult;
+    void *floorPolygonResult;
     struct IntPair *model;
     struct IntPair *modelValue;
     Shared_ActorView *actor;
@@ -375,12 +281,7 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
         Control_RestoreActorSnapshot();
         Control_DeactivateActorSnapshot();
     }
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(pool->m_ActiveList.head, Shared_ActorView *);
-#else
-#line 264
-    actor = pool->m_ActiveList.head;
-#endif
+    actor = ((Shared_ActorView *)(pool->m_ActiveList.head));
 #line 265
     if (actor != 0) {
         do {
@@ -389,38 +290,18 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
             actor->weapon.model = floorPolygonResult;
             actor->modelId = floorPolygonResult;
             Player_UpdatePlayerCamera(actor, actor);
-#if __SIZEOF_POINTER__ > 4
-            message = GUEST_GET(actor->message, void *);
-#else
-#line 272
-            message = actor->message;
-#endif
+            message = ((void *)(actor->message));
 #line 273
             if (message != 0) {
                 Cinema_UpdateSequenceTrack(message);
             }
-#if __SIZEOF_POINTER__ > 4
-            model = GUEST_GET(actor->model, struct IntPair *);
-#else
-#line 276
-            model = actor->model;
-#endif
+            model = ((struct IntPair *)(actor->model));
 #line 277
             model->second = model->second & ~4;
-#if __SIZEOF_POINTER__ > 4
-            modelValue = GUEST_GET(actor->model, struct IntPair *);
-#else
-#line 278
-            modelValue = actor->model;
-#endif
+            modelValue = ((struct IntPair *)(actor->model));
 #line 279
             modelValue->second = modelValue->second & ~4;
-#if __SIZEOF_POINTER__ > 4
-            actor = GUEST_GET(actor->next, Shared_ActorView *);
-#else
-#line 280
-            actor = actor->next;
-#endif
+            actor = ((Shared_ActorView *)actor)->next;
 #line 281
         } while (actor != 0);
     }
@@ -435,27 +316,14 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
     ((Shared_ActorView *)player)->actorState = 0;
     ((Shared_ActorView *)player)->remote = computer;
     if (computer != 0) {
-#if __SIZEOF_POINTER__ > 4
-        ContPad_InitControllerInput((char *)&((SharedPlayer *)player)->views5E8.view688_33.body, GUEST_WORD(s32, g_botControllerProfile));
+        ContPad_InitControllerInput(((Shared_ActorView *)player)->profile, g_botControllerProfile);
         ((Shared_ActorView *)player)->mode = record->slot;
     } else {
-        ContPad_InitControllerInput((char *)&((SharedPlayer *)player)->views5E8.view688_33.body, GUEST_WORD(s32, g_controllerProfiles + slot * sizeof(ControllerProfile)));
-#else
-#line 294
-        ContPad_InitControllerInput((char *)&((SharedPlayer *)player)->views5E8.view688_33.body, GUEST_WORD(int, g_botControllerProfile));
-        ((Shared_ActorView *)player)->mode = record->slot;
-    } else {
-        ContPad_InitControllerInput((char *)&((SharedPlayer *)player)->views5E8.view688_33.body, GUEST_WORD(int, g_controllerProfiles + slot * sizeof(ControllerProfile)));
-#endif
+        ContPad_InitControllerInput(((Shared_ActorView *)player)->profile, g_controllerProfiles + slot * sizeof(ControllerProfile));
 #line 298
         ((Shared_ActorView *)player)->mode = slot;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Shared_ActorView *)player)->controls, (void *)record);
-#else
-#line 300
-    ((Shared_ActorView *)player)->controls = (void *)record;
-#endif
+    ((((Shared_ActorView *)player)->controls) = ((void *)record));
 #line 301
     team = record->team;
     ((Shared_ActorView *)player)->weaponSoundHandle = 0;
@@ -464,20 +332,10 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
     ((Shared_ActorView *)player)->reservedWord5F0 = 0;
     ((Shared_ActorView *)player)->reservedWord864 = 0;
     ((Shared_ActorView *)player)->reservedWord868 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Shared_ActorView *)player)->self, player);
-#else
-#line 308
-    ((Shared_ActorView *)player)->self = player;
-#endif
+    ((((Shared_ActorView *)player)->self) = (player));
 #line 309
     player[3] = team;
-#if __SIZEOF_POINTER__ > 4
-    Scaled_InitPlayerState(GUEST_PTR(((s32)GUEST_GET_WORD(((Shared_ActorView *)player)->owner)), int *), GUEST_WORD(int, player));
-#else
-#line 310
-    Scaled_InitPlayerState(GUEST_PTR(((Shared_ActorView *)player)->owner, void *), GUEST_WORD(int, player));
-#endif
+    Scaled_InitPlayerState(((Shared_ActorView *)player)->owner, player);
 #line 311
     ((Shared_ActorView *)player)->special = 0;
     ((Shared_ActorView *)player)->projectileBase = slot * 2;
@@ -493,12 +351,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
     ((Shared_ActorView *)player)->reservedWord12C4 = 0;
     ((Shared_ActorView *)player)->reservedWord12C8 = 0;
     ((Shared_ActorView *)player)->reservedWord1334 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Shared_ActorView *)player)->animationStateTable, g_playerActionStateHandlers);
-#else
-#line 325
-    ((Shared_ActorView *)player)->animationStateTable = g_playerActionStateHandlers;
-#endif
+    ((((Shared_ActorView *)player)->animationStateTable) = (g_playerActionStateHandlers));
 #line 326
     ((Shared_ActorView *)player)->reservedWord11E8 = 0;
     Playerai_InitializeMovementAndAim(player);
@@ -508,12 +361,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
 }
 
 void Player_ActivatePlayerAtSpawn(struct PlayerSpawnActivationActor *actor, s32 character) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(actor->part, struct Part *)->active = 1;
-#else
-#line 334
-    actor->part->active = 1;
-#endif
+    ((struct Part *)(actor->part))->active = 1;
 #line 335
     Player_ResetPlayerForRound(actor, character);
     Actor_RequestActorState(&actor->firstEffect, &actor->secondEffect, 2);

@@ -27,12 +27,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
     if (((Shared_MatchRules *)base)->squads == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(GUEST_GET(*(N64cGuestPtr *)controller, Shared_ActorView *)->controls, struct Shared_ControlView *)->transientFlag != 0) {
-#else
-#line 29
-    if (((Shared_ActorView *)*controller)->controls->transientFlag != 0) {
-#endif
+    if (((struct Shared_ControlView *)(((Shared_ActorView *)(*(void **)controller))->controls))->transientFlag != 0) {
 #line 30
         return 0;
     }
@@ -73,8 +68,8 @@ void *k_TeammarkerEncodedWordsBlock2[1] = {
 #endif
 
 #if defined(VERSION_DE)
-extern char addrLow_Nav_RebuildRequestedGoalRoute[];
+extern char Nav_RebuildRequestedGoalRoute[];
 void *k_TeammarkerEncodedWordsBlock1[1] = {
-    (void *)(addrLow_Nav_RebuildRequestedGoalRoute + 544),
+    (void *)(Nav_RebuildRequestedGoalRoute + 544),
 };
 #endif

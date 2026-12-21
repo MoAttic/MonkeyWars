@@ -6,26 +6,17 @@
 extern s32 g_texturePaletteOverrideEnabled;
 
 extern s32 Ppdecom_UnpackResource(void *, s32);
-extern s32 GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
+extern void *GetSizedPackSection(void * packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 extern s32 **Cache_AllocResourceBlock(s32, void *, s32);
 extern void Cache_ReplaceResourceBlock(s32, void *, s32 **);
 
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct {
-    N64cGuestPtr handle;
+    void *handle;
     s32 reservedWord;
     u32 flags;
 } Resource;
-#else
-#line 15
-typedef struct {
-    s32 **handle;
-    s32 reservedWord;
-    u32 flags;
-} Resource;
-#endif
 
 /* Recolours the RGBA5551 frames of a resource by the global or per-resource colour mode, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
 void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
@@ -54,12 +45,7 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
     if (Ppdecom_UnpackResource(handle, textureResource >= 0) == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    obj = GUEST_GET(*(N64cGuestPtr *)GUEST_GET(handle->handle, void *), s32 *);
-#else
-#line 57
-    obj = *handle->handle;
-#endif
+    obj = ((s32 *)(*(void **)((void *)(handle->handle))));
     if (*obj == 0) {
         return;
     }
@@ -81,12 +67,7 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
         kind = *(u8 *)GetPackSection(obj, 0);
         if (kind < 2) if (kind >= 0) {
             for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-                u16 *data = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, list2), i, &size), u16 *);
-#else
-#line 70
-                u16 *data = GUEST_PTR(GetSizedPackSection(GUEST_WORD(int, list2), i, &size), void *);
-#endif
+                u16 *data = ((u16 *)(GetSizedPackSection(list2, i, &size)));
 #line 71
                 n = size >> 1;
                 for (j = 0; j < n; j++) {
@@ -129,28 +110,27 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
     total += (len2 + 7) & ~7;
     res = Cache_AllocResourceBlock(0, handle, total);
     if (res != 0) {
-#if __SIZEOF_POINTER__ > 4
-        hdr = GUEST_GET(*(N64cGuestPtr *)res, s32 *);
-#else
-#line 112
-        hdr = *res;
-#endif
+        hdr = ((s32 *)(*(void **)res));
         hdr[0] = 3;
         hdr[1] = 24;
         hdr[2] = off1;
         hdr[3] = off2;
-        Libc_CopyBytes(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
+        hdr[4] = total;
+        native_copy_bytes(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
         entry = GetPackSection(hdr, 1);
         entry[0] = 1;
         entry[1] = 16;
-        Libc_CopyBytes(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
+        entry[2] = len1;
+        native_copy_bytes(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
         entry = GetPackSection(hdr, 2);
         if (count != 0) {
             entry[0] = 1;
             entry[1] = 16;
-            Libc_CopyBytes(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
+            entry[2] = len2;
+            native_copy_bytes(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
         } else {
             entry[0] = 0;
+            entry[1] = len2;
         }
     }
     Cache_ReplaceResourceBlock(0, handle, res);
@@ -158,8 +138,5 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
 
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_TEXTLOAD_TEXTLOAD_LOADTEXTUREFRAME_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_TEXTLOAD_TEXTLOAD_LOADTEXTUREFRAME_C.H"
-#endif
 #endif
 /* end of guest layout checks */

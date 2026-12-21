@@ -19,13 +19,7 @@ extern int Geometry_SetModePreset(int);
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_equipmentAndResultsScreen;
-#else
-#line 19
-extern GUEST_PTR_FIELD(void *) g_equipmentAndResultsScreen;
-#define g_equipmentAndResultsScreen STORAGE_VIEW(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)
-#endif
+extern void *g_equipmentAndResultsScreen;
 
 /* Clears the 22 owned bytes at 0x4C of each of the 4 player records (150 bytes apart) in
    g_playerSettings_Achieve; for each active player (byte 0x78 == 1) it looks up the player's model kind (byte
@@ -163,12 +157,7 @@ s32 Frontend_CountActiveEquipmentPanels(void) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[i].state == 1) {
-#else
-#line 157
-        if (g_equipmentAndResultsScreen->panels[i].state == 1) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[i].state == 1) {
             count++;
         }
     }
@@ -179,51 +168,21 @@ void Frontend_SelectEquipmentColumn(s32 player, s32 column) {
     struct ResourceSmpFlickerCreateFlickerWidget *item;
 
     if (column != 5) {
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentPrimaryWidgetIds[player * 19 + column].value);
-#else
-#line 168
-        item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentPrimaryWidgetIds[player * 19 + column].value);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentPrimaryWidgetIds[player * 19 + column].value);
 #line 169
         Widget_SetWidgetFlag08(item, 1);
     }
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][column].value);
-#else
-#line 171
-    item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][column].value);
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][column].value);
 #line 172
     Widget_SetWidgetFlag40(item, 1);
     item->value = 150;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].selection = column;
-#else
-#line 174
-    g_equipmentAndResultsScreen->panels[player].selection = column;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Equip_ShowEquipChoice(player, column, GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[column]);
-#else
-#line 175
-    Equip_ShowEquipChoice(player, column, g_equipmentAndResultsScreen->panels[player].values[column]);
-#endif
+    ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].selection = column;
+    Equip_ShowEquipChoice(player, column, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[column]);
 }
 
 s32 Frontend_FreeEquipmentScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *));
-#else
-#line 179
-    Cache_FreeMemory(g_equipmentAndResultsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_equipmentAndResultsScreen, 0);
-#else
-#line 180
-    g_equipmentAndResultsScreen = 0;
-#endif
+    Cache_FreeMemory(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen)));
+    ((g_equipmentAndResultsScreen) = (0));
     Tsmos_ActivateControllerState();
     Tsmos_SetModeOneFlag(2);
     return 0;
@@ -234,12 +193,7 @@ s32 Frontend_RestoreEquipmentSelections(void *first, void *second, u32 event, s3
     s32 i;
 
     index = event & 0xFFFF;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].state != 1) {
-#else
-#line 191
-    if (g_equipmentAndResultsScreen->panels[index].state != 1) {
-#endif
+    if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state != 1) {
         return 0;
     }
     if ((event >> 16) != 3) {
@@ -251,21 +205,10 @@ s32 Frontend_RestoreEquipmentSelections(void *first, void *second, u32 event, s3
     MarkMenuEventHandled();
     Equip_LoadEquipmentSelections(index);
     for (i = 0; i < 6; i++) {
-#if __SIZEOF_POINTER__ > 4
-        Equip_ShowEquipChoice(index, i, GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].values[i]);
-#else
-#line 203
-        Equip_ShowEquipChoice(index, i, g_equipmentAndResultsScreen->panels[index].values[i]);
-#endif
+        Equip_ShowEquipChoice(index, i, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].values[i]);
     }
-#if __SIZEOF_POINTER__ > 4
-    Equip_ShowEquipChoice(index, GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].selection,
-                  GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].values[GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].selection]);
-#else
-#line 205
-    Equip_ShowEquipChoice(index, g_equipmentAndResultsScreen->panels[index].selection,
-                  g_equipmentAndResultsScreen->panels[index].values[g_equipmentAndResultsScreen->panels[index].selection]);
-#endif
+    Equip_ShowEquipChoice(index, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].selection,
+                  ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].values[((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].selection]);
     SoundElement_PlayFlatSound(3708);
     return 0;
 }
@@ -276,12 +219,7 @@ s32 Frontend_SelectPreviousEquipmentColumn(void *first, void *second, s32 slot, 
     MarkMenuEventHandled();
     if (active == 1) {
         index = slot;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].mode != 0 && GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].state == active) {
-#else
-#line 217
-        if (g_equipmentAndResultsScreen->panels[index].mode != 0 && g_equipmentAndResultsScreen->panels[index].state == active) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode != 0 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
             SoundElement_PlayFlatSound(3707);
             Equip_MoveEquipmentColumn(index, 1);
             return 0;
@@ -296,12 +234,7 @@ s32 Frontend_SelectNextEquipmentColumn(void *first, void *second, s32 slot, s32 
     MarkMenuEventHandled();
     if (active == 1) {
         index = slot;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].mode != 0 && GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].state == active) {
-#else
-#line 232
-        if (g_equipmentAndResultsScreen->panels[index].mode != 0 && g_equipmentAndResultsScreen->panels[index].state == active) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode != 0 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
             SoundElement_PlayFlatSound(3707);
             Equip_MoveEquipmentColumn(index, -1);
             return 0;
@@ -316,12 +249,7 @@ s32 Frontend_SelectPreviousEquipmentChoice(void *first, void *second, s32 slot, 
     MarkMenuEventHandled();
     if (active == 1) {
         index = slot;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].mode == 2 && GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].state == active) {
-#else
-#line 247
-        if (g_equipmentAndResultsScreen->panels[index].mode == 2 && g_equipmentAndResultsScreen->panels[index].state == active) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode == 2 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
             SoundElement_PlayFlatSound(3707);
             Equip_CycleEquipmentChoice(index, -1);
             return 0;
@@ -336,12 +264,7 @@ s32 Frontend_SelectNextEquipmentChoice(void *first, void *second, s32 slot, s32 
     MarkMenuEventHandled();
     if (active == 1) {
         index = slot;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].mode == 2 && GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[index].state == active) {
-#else
-#line 262
-        if (g_equipmentAndResultsScreen->panels[index].mode == 2 && g_equipmentAndResultsScreen->panels[index].state == active) {
-#endif
+        if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode == 2 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
             SoundElement_PlayFlatSound(3707);
             Equip_CycleEquipmentChoice(index, 1);
             return 0;
@@ -352,24 +275,9 @@ s32 Frontend_SelectNextEquipmentChoice(void *first, void *second, s32 slot, s32 
 
 int Frontend_CancelEquipmentSelection(int a,int b,unsigned int player) {
  MarkMenuEventHandled();player &= 0xFFFF;
-#if __SIZEOF_POINTER__ > 4
- switch(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].state) {
-#else
-#line 273
- switch(g_equipmentAndResultsScreen->panels[player].state) {
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 1:GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->state=5;GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->timer=4;GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->next=7;break;
-#else
-#line 274
- case 1:g_equipmentAndResultsScreen->state=5;g_equipmentAndResultsScreen->timer=4;g_equipmentAndResultsScreen->next=7;break;
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 2:GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].state=0;SmpOverlay_SetSlotValue(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->menu, void *),player,0);Preview_SetPreviewTransformUpdate(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].pad0,1);Equip_ActivateEquipmentPanel(player);break;
-#else
-#line 275
- case 2:g_equipmentAndResultsScreen->panels[player].state=0;SmpOverlay_SetSlotValue(g_equipmentAndResultsScreen->menu,player,0);Preview_SetPreviewTransformUpdate(g_equipmentAndResultsScreen->panels[player].pad0,1);Equip_ActivateEquipmentPanel(player);break;
-#endif
+ switch(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state) {
+ case 1:((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->state=5;((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->timer=4;((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->next=7;break;
+ case 2:((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state=0;SmpOverlay_SetSlotValue(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->menu)),player,0);Preview_SetPreviewTransformUpdate(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].pad0,1);Equip_ActivateEquipmentPanel(player);break;
 #line 276
  }
  return 0;
@@ -380,34 +288,19 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_equipmentEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 285
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 286
         do {
             if (row->event == eventId) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#else
-#line 291
-                    return row->handler(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, eventId, eventCode, eventValue, repeatCount);
 #line 292
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 295
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 296
     }
     return 0;
@@ -456,11 +349,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             const u32 solid = 0xFF000000u | (((u32)(u8)menu->red) << 16u) | (((u32)(u8)menu->green) << 8u) |
                               (u32)(u8)menu->blue;
             s32 clipLeft = 0, clipTop = 0, clipRight = width - 1, clipBottom = height - 1;
-#if __SIZEOF_POINTER__ > 4
-            const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);
-#else
-            const void *wideBegin = g_displayListCursor;
-#endif
+            const void *wideBegin = ((const void *)(g_displayListCursor));
             ENG_GetClipBounds(&clipLeft, &clipTop, &clipRight, &clipBottom);
             ENG_SetClipBounds(0, 0, (u32)(width - 1), (u32)(height - 1));
             if (g_widgetTextBatchMode != 0x53533 || g_frontendRenderStateInitialized == 0) {
@@ -472,17 +361,10 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             Rect_DrawGradientRectangle(0.0f, 0.0f, 0, (f32)width, (f32)height, (s32)solid, (s32)solid, (s32)solid,
                                        (s32)solid);
             ENG_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
-                                         wideBegin, GUEST_GET(g_displayListCursor, const void *));
+            if (((uintptr_t)(g_currentTaskFrame))) {
+                R_MarkFullWideRange(((Frame *)(g_currentTaskFrame)),
+                                         wideBegin, ((const void *)(g_displayListCursor)));
             }
-#else
-            if (g_currentTaskFrame) {
-                R_MarkFullWideRange(g_currentTaskFrame,
-                                         wideBegin, g_displayListCursor);
-            }
-#endif
             return;
         }
         screen = g_fallbackScreenMessageEmitter;
@@ -508,23 +390,13 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
         const u32 tint =
             ((u32)(u8)menu->red << 24u) | ((u32)(u8)menu->green << 16u) | ((u32)(u8)menu->blue << 8u) | 255u;
         {
-#if __SIZEOF_POINTER__ > 4
-            const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);
+            const void *wideBegin = ((const void *)(g_displayListCursor));
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
                              a * 9.0f, b * 4.0f, 1, tint);
-            if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
-                                         wideBegin, GUEST_GET(g_displayListCursor, const void *));
+            if (((uintptr_t)(g_currentTaskFrame))) {
+                R_MarkFullWideRange(((Frame *)(g_currentTaskFrame)),
+                                         wideBegin, ((const void *)(g_displayListCursor)));
             }
-#else
-            const void *wideBegin = g_displayListCursor;
-            OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1, tint);
-            if (g_currentTaskFrame) {
-                R_MarkFullWideRange(g_currentTaskFrame,
-                                         wideBegin, g_displayListCursor);
-            }
-#endif
         }
     }
 }
@@ -540,10 +412,6 @@ unsigned int k_MenuImageEncodedWords[3] = {
     0x3FD85689, 0x3FCF914C, 0x3FD85689,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_MENU_IMAGE_MENU_IMAGE_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_MENU_IMAGE_MENU_IMAGE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

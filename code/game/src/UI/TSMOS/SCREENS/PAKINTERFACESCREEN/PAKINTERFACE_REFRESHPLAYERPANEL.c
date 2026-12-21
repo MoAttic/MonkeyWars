@@ -15,93 +15,42 @@ typedef struct SetupRosterSlot SetupRosterSlot;
 typedef struct SetupCharacterState SetupCharacterState;
 typedef struct SetupLinkedLabel SetupLinkedLabel;
 typedef struct SetupRosterRecord SetupRosterRecord;
-#if __SIZEOF_POINTER__ > 4
 struct SetupTextNode {
     char pad0[0x34];
     s32 stringTableIndex;
-    N64cGuestPtr nameText;
+    void *nameText;
 };
-#else
-#line 18
-struct SetupTextNode {
-    char pad0[0x34];
-    s32 stringTableIndex;
-    void* nameText;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct SetupRosterChoice {
     char pad0[0x64];
-    N64cGuestPtr reservedPointer;
+    void *reservedPointer;
     char pad64[0xADC];
     s32 selectedChoice;
 };
-#else
-#line 23
-struct SetupRosterChoice {
-    char pad0[0x64];
-    void* reservedPointer;
-    char pad64[0xADC];
-    s32 selectedChoice;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct SetupRosterSlot {
     char pad0[0x64];
-    N64cGuestPtr reservedPointer1;
+    void *reservedPointer1;
     char pad64[0xAC8];
     s32 selectedRosterIndex;
 };
-#else
-#line 29
-struct SetupRosterSlot {
-    char pad0[0x64];
-    void* reservedPointer1;
-    char pad64[0xAC8];
-    s32 selectedRosterIndex;
-};
-#endif
 struct SetupCharacterState {
     char pad0[0xBA0];
     s32 animationState;
     s32 animationFrame;
 };
-#if __SIZEOF_POINTER__ > 4
 struct SetupLinkedLabel {
     char pad0[0x8];
-    N64cGuestPtr textNode;
+    void *textNode;
     char pad8[0x4];
     u8 alpha;
     char pad10[0x27];
-    N64cGuestPtr nextLabel;
+    void *nextLabel;
 };
-#else
-#line 40
-struct SetupLinkedLabel {
-    char pad0[0x8];
-    MenuWidget * textNode;
-    char pad8[0x4];
-    u8 alpha;
-    char pad10[0x27];
-    void* nextLabel;
-};
-#endif
-#if __SIZEOF_POINTER__ > 4
 struct SetupRosterRecord {
     char pad0[0x64];
-    N64cGuestPtr reservedPointer2;
+    void *reservedPointer2;
     char pad64[0xB1C];
     s32 rosterRecord;
 };
-#else
-#line 48
-struct SetupRosterRecord {
-    char pad0[0x64];
-    void* reservedPointer2;
-    char pad64[0xB1C];
-    s32 rosterRecord;
-};
-#endif
 
 
 
@@ -210,270 +159,117 @@ void PAKInterface_RefreshPlayerPanel(s32 playerIndex) {
     void *panelWidget;
     PakMenuController *linkScan;
 
-#if __SIZEOF_POINTER__ > 4
-    previousPanel = GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, MenuWidget *);
-#else
-#line 162
-    previousPanel = g_pakProfileScreenState->players[playerIndex].menuWidget;
-#endif
+    previousPanel = ((MenuWidget *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget));
     if (previousPanel != 0) {
         Widget_SetWidgetFlag08((SlotSelectionWidget *) previousPanel, 0);
     }
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag40(GUEST_PTR(SmpOverlay_GetSlotValue(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex), void *), 0);
+    Widget_SetWidgetFlag40(((void *)(SmpOverlay_GetSlotValue(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex))), 0);
     /* the published B6E8 takes the controller handle as a plain scalar */
-    SmpOverlay_ShowSlotById(GUEST_PTR((s32) GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->windowAddress, MenuMultiUserOwnerView *), playerIndex, SETUP_LABEL_ID);
-#else
-#line 166
-    Widget_SetWidgetFlag40(SmpOverlay_GetSlotValue(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex), 0);
-    /* the published B6E8 takes the controller handle as a plain scalar */
-    SmpOverlay_ShowSlotById(GUEST_PTR(g_pakProfileScreenState->windowAddress, void *), playerIndex, SETUP_LABEL_ID);
-#endif
+    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)((s32) ((struct PakMenuController *)(g_pakProfileScreenState))->windowAddress)), playerIndex, SETUP_LABEL_ID);
 #line 169
-#if __SIZEOF_POINTER__ > 4
-    panelState = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].state;
-#else
-#line 169
-    panelState = g_pakProfileScreenState->players[playerIndex].state;
-#endif
+    panelState = ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].state;
     switch (panelState) {                              /* switch 1 */
     case 0:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        idlePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), PANEL_ROOT_ID);
-#else
-#line 173
-        idlePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, PANEL_ROOT_ID);
-#endif
+        idlePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), PANEL_ROOT_ID);
 #line 174
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, idlePanel);
-#else
-#line 174
-        g_pakProfileScreenState->players[playerIndex].menuWidget = idlePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (idlePanel));
         Widget_SetWidgetFlag08(idlePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        text_node = GUEST_WORD(s32, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), PANEL_TEXT_ID));
-        GUEST_SET((GUEST_PTR(text_node, SetupTextNode *))->nameText, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].nameText);
-#else
-#line 176
-        text_node = (s32)Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, PANEL_TEXT_ID);
-        ((SetupTextNode *)text_node)->nameText = g_pakProfileScreenState->players[playerIndex].nameText;
-#endif
+        text_node = ((s32)(Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), PANEL_TEXT_ID)));
+        (((((SetupTextNode *)(text_node)))->nameText) = (((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].nameText));
 #line 178
-#if __SIZEOF_POINTER__ > 4
-        screenPhase = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->phase;
-#else
-#line 178
-        screenPhase = g_pakProfileScreenState->phase;
-#endif
+        screenPhase = ((struct PakMenuController *)(g_pakProfileScreenState))->phase;
 
         switch (screenPhase) {                        /* switch 2 */
         case 1:                                     /* switch 2 */
         case 7:                                     /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_17_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 184
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 185
             break;
         case 2:                                     /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_2_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 188
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 189
             break;
         case 3:                                     /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_3_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 192
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 193
             break;
         case 4:                                     /* switch 2 */
         case 6:                                     /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_46_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 197
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 198
             break;
         case 5:                                     /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_5_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 201
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 202
             break;
         case 0:                                     /* switch 2 */
         default:                                    /* switch 2 */
             replacement = Node_GetStringByIndex(MODE_DEFAULT_ID);
-#if __SIZEOF_POINTER__ > 4
-            panelTemplate = Node_GetStringByIndex((GUEST_PTR(text_node, SetupTextNode *))->stringTableIndex);
-#else
-#line 206
-            panelTemplate = Node_GetStringByIndex(((SetupTextNode *)text_node)->stringTableIndex);
-#endif
+            panelTemplate = Node_GetStringByIndex((((SetupTextNode *)(text_node)))->stringTableIndex);
 #line 207
             break;
         }
 
 
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString((&GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex])->nameText, panelTemplate);
-#else
-#line 211
-        XPlus_CopyString((&g_pakProfileScreenState->players[playerIndex])->nameText, panelTemplate);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Random_ReplaceTextOccurrences((&GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex])->nameText, g_modeToken, replacement);
-#else
-#line 212
-        Random_ReplaceTextOccurrences((&g_pakProfileScreenState->players[playerIndex])->nameText, g_modeToken, replacement);
-#endif
+        XPlus_CopyString((&((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex])->nameText, panelTemplate);
+        Random_ReplaceTextOccurrences((&((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex])->nameText, g_modeToken, replacement);
         playerLinkOffset = playerIndex * 8;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->phase == 6) {
-#else
-#line 214
-        if (g_pakProfileScreenState->phase == 6) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), MODE_HIDE_ID), 0);
-#else
-#line 215
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, MODE_HIDE_ID), 0);
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->phase == 6) {
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), MODE_HIDE_ID), 0);
             playerLinkOffset = playerIndex * 8;
         }
         break;
     case 1:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        pakErrorPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_1_2EC);
-#else
-#line 221
-        pakErrorPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_1_2EC);
-#endif
+        pakErrorPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_1_2EC);
 #line 222
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, pakErrorPanel);
-#else
-#line 222
-        g_pakProfileScreenState->players[playerIndex].menuWidget = pakErrorPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (pakErrorPanel));
         Widget_SetWidgetFlag08(pakErrorPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_1_2EE));
-#else
-#line 224
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_1_2EE));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_1_2EE));
 #line 225
         playerLinkOffset = playerIndex * 8;
         break;
     case 2:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        panelSprite = GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *);
-#else
-#line 229
-        panelSprite = g_pakProfileScreenState->players[playerIndex].sprite;
-#endif
+        panelSprite = ((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite));
 #line 230
         statusPanelResourceId = UI_CASE_2_2D4;
 block_36:
         statusPanel = Node_FindWidgetByResourceId(panelSprite, statusPanelResourceId);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, statusPanel);
-#else
-#line 233
-        g_pakProfileScreenState->players[playerIndex].menuWidget = statusPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (statusPanel));
         Widget_SetWidgetFlag08(statusPanel, 1);
         playerLinkOffset = playerIndex * 8;
         break;
     case 3:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        pakUnavailablePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_3_2BB);
-#else
-#line 239
-        pakUnavailablePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_3_2BB);
-#endif
+        pakUnavailablePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_3_2BB);
 #line 240
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, pakUnavailablePanel);
-#else
-#line 240
-        g_pakProfileScreenState->players[playerIndex].menuWidget = pakUnavailablePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (pakUnavailablePanel));
         Widget_SetWidgetFlag08(pakUnavailablePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_3_2BC));
-#else
-#line 242
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_3_2BC));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_3_2BC));
 #line 243
         break;
     case 4:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        noteListPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_4_2D5);
-#else
-#line 246
-        noteListPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_4_2D5);
-#endif
+        noteListPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_4_2D5);
 #line 247
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, noteListPanel);
-#else
-#line 247
-        g_pakProfileScreenState->players[playerIndex].menuWidget = noteListPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (noteListPanel));
         Widget_SetWidgetFlag08(noteListPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_4_2DA));
-#else
-#line 249
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_4_2DA));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_4_2DA));
 #line 250
         PAKInterface_LoadNoteList(playerIndex);
         playerLinkOffset = playerIndex * 8;
         break;
     case 22:                                        /* switch 1 */
         /* the panel slot is untyped storage; the hub types the E8D8 argument as the item */
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08((SlotSelectionWidget *) GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), 1);
-#else
-#line 255
-        Widget_SetWidgetFlag08((SlotSelectionWidget *) g_pakProfileScreenState->players[playerIndex].menuWidget, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        linkScan = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
-#else
-#line 256
-        linkScan = g_pakProfileScreenState;
-#endif
+        Widget_SetWidgetFlag08((SlotSelectionWidget *) ((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), 1);
+        linkScan = ((struct PakMenuController *)(g_pakProfileScreenState));
         selectionOrLabel = 0;
         if (linkScan->links[0].state == 0) {
             do {
@@ -512,292 +308,113 @@ case22_two:
 case22_three:
         slotLabelId = SLOT_3_ID;
 case22_selected:
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotById(GUEST_PTR((s32) GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->windowAddress, MenuMultiUserOwnerView *), playerIndex, slotLabelId);
-#else
-#line 295
-        SmpOverlay_ShowSlotById(GUEST_PTR(g_pakProfileScreenState->windowAddress, void *), playerIndex, slotLabelId);
-#endif
+        SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)((s32) ((struct PakMenuController *)(g_pakProfileScreenState))->windowAddress)), playerIndex, slotLabelId);
 #line 296
         PAKInterface_RelabelSlotRows(playerIndex);
         playerLinkOffset = playerIndex * 8;
         break;
     case 6:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        activeProfilesPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_6_2E4);
-#else
-#line 301
-        activeProfilesPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_6_2E4);
-#endif
+        activeProfilesPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_6_2E4);
 #line 302
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, activeProfilesPanel);
-#else
-#line 302
-        g_pakProfileScreenState->players[playerIndex].menuWidget = activeProfilesPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (activeProfilesPanel));
         Widget_SetWidgetFlag08(activeProfilesPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_6_2E8));
-#else
-#line 304
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_6_2E8));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_6_2E8));
 #line 305
         PAKInterface_LabelActiveProfileRows(playerIndex);
         playerLinkOffset = playerIndex * 8;
         break;
     case 7:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        chosenProfilePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_7_2CA);
-#else
-#line 310
-        chosenProfilePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_7_2CA);
-#endif
+        chosenProfilePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_7_2CA);
 #line 311
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, chosenProfilePanel);
-#else
-#line 311
-        g_pakProfileScreenState->players[playerIndex].menuWidget = chosenProfilePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (chosenProfilePanel));
         Widget_SetWidgetFlag08(chosenProfilePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_7_2CC));
-#else
-#line 313
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_7_2CC));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_7_2CC));
 #line 314
 
-#if __SIZEOF_POINTER__ > 4
-        panelWidget = GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, MenuWidget *);
-#else
-#line 315
-        panelWidget = g_pakProfileScreenState->players[playerIndex].menuWidget;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        selectionOrLabel = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].chosen;
-#else
-#line 316
-        selectionOrLabel = g_pakProfileScreenState->players[playerIndex].chosen;
-#endif
+        panelWidget = ((MenuWidget *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget));
+        selectionOrLabel = ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].chosen;
         slotLabelResourceId = UI_CASE_7_2CB;
 
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text, (&GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex])->slots[selectionOrLabel]);
-#else
-#line 319
-        (((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text) = (&g_pakProfileScreenState->players[playerIndex])->slots[selectionOrLabel];
-#endif
+        ((((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text) = ((&((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex])->slots[selectionOrLabel]));
 #line 320
         goto block_84;
     case 8:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        notePanelOrLabel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_8_2CE);
-#else
-#line 323
-        notePanelOrLabel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_8_2CE);
-#endif
+        notePanelOrLabel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_8_2CE);
 #line 324
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, notePanelOrLabel);
-#else
-#line 324
-        g_pakProfileScreenState->players[playerIndex].menuWidget = notePanelOrLabel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (notePanelOrLabel));
         Widget_SetWidgetFlag08(notePanelOrLabel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_8_2CF));
-#else
-#line 326
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_8_2CF));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_8_2CF));
 #line 327
 
-#if __SIZEOF_POINTER__ > 4
-        selectionOrLabel = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].slot;
-#else
-#line 328
-        selectionOrLabel = g_pakProfileScreenState->players[playerIndex].slot;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        notePanelOrLabel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_8_2CB);
-#else
-#line 329
-        notePanelOrLabel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_8_2CB);
-#endif
+        selectionOrLabel = ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].slot;
+        notePanelOrLabel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_8_2CB);
 
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((MenuWidget *)notePanelOrLabel)->text, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].names[selectionOrLabel].code);
-#else
-#line 331
-        ((MenuWidget *)notePanelOrLabel)->text = g_pakProfileScreenState->players[playerIndex].names[selectionOrLabel].code;
-#endif
+        ((((MenuWidget *)notePanelOrLabel)->text) = (((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].names[selectionOrLabel].code));
 #line 332
         goto block_84;
     case 9:                                         /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        linkedProfilePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_9_2C6);
-#else
-#line 335
-        linkedProfilePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_9_2C6);
-#endif
+        linkedProfilePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_9_2C6);
 #line 336
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, linkedProfilePanel);
-#else
-#line 336
-        g_pakProfileScreenState->players[playerIndex].menuWidget = linkedProfilePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (linkedProfilePanel));
         Widget_SetWidgetFlag08(linkedProfilePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_9_2C8));
-#else
-#line 338
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_9_2C8));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_9_2C8));
 #line 339
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((MenuWidget *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_9_2C7))->text, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[0].player].slots[GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[0].entry]);
-#else
-#line 339
-        ((MenuWidget *)Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_9_2C7))->text = g_pakProfileScreenState->players[g_pakProfileScreenState->links[0].player].slots[g_pakProfileScreenState->links[0].entry];
-#endif
+        ((((MenuWidget *)Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_9_2C7))->text) = (((struct PakMenuController *)(g_pakProfileScreenState))->players[((struct PakMenuController *)(g_pakProfileScreenState))->links[0].player].slots[((struct PakMenuController *)(g_pakProfileScreenState))->links[0].entry]));
 #line 340
         goto block_84;
     case 10:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        statusPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_10_2A4);
-#else
-#line 343
-        statusPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_10_2A4);
-#endif
+        statusPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_10_2A4);
 #line 344
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, statusPanel);
-#else
-#line 344
-        g_pakProfileScreenState->players[playerIndex].menuWidget = statusPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (statusPanel));
         Widget_SetWidgetFlag08(statusPanel, 1);
         playerLinkOffset = playerIndex * 8;
         break;
     case 11:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        stateElevenPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_11_2D1);
-#else
-#line 350
-        stateElevenPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_11_2D1);
-#endif
+        stateElevenPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_11_2D1);
 #line 351
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, stateElevenPanel);
-#else
-#line 351
-        g_pakProfileScreenState->players[playerIndex].menuWidget = stateElevenPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (stateElevenPanel));
         Widget_SetWidgetFlag08(stateElevenPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_11_2D2));
-#else
-#line 353
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_11_2D2));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_11_2D2));
 #line 354
         break;
     case 12:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        nameEntryPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_12_2F2);
-#else
-#line 357
-        nameEntryPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_12_2F2);
-#endif
+        nameEntryPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_12_2F2);
 #line 358
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, nameEntryPanel);
-#else
-#line 358
-        g_pakProfileScreenState->players[playerIndex].menuWidget = nameEntryPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (nameEntryPanel));
         Widget_SetWidgetFlag08(nameEntryPanel, 1);
         itemIndex = 0;
-#if __SIZEOF_POINTER__ > 4
-        selectionOrLabel = GUEST_WORD(s32, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_12_2F3));
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, GUEST_PTR(selectionOrLabel, void *));
-#else
-#line 361
-        selectionOrLabel = (s32)Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_12_2F3);
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, (void *)selectionOrLabel);
-#endif
+        selectionOrLabel = ((s32)(Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_12_2F3)));
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, ((void *)(selectionOrLabel)));
 #line 363
 
 
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].nameCursor = 0;
-#else
-#line 365
-        g_pakProfileScreenState->players[playerIndex].nameCursor = 0;
-#endif
+        ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].nameCursor = 0;
 
         do {
             if (itemIndex == 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].name[itemIndex].available = 65;
-#else
-#line 369
-                g_pakProfileScreenState->players[playerIndex].name[itemIndex].available = 65;
-#endif
+                ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].name[itemIndex].available = 65;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].name[itemIndex].available = 0;
-#else
-#line 371
-                g_pakProfileScreenState->players[playerIndex].name[itemIndex].available = 0;
-#endif
+                ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].name[itemIndex].available = 0;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].name[itemIndex].slot = 0;
-#else
-#line 373
-            g_pakProfileScreenState->players[playerIndex].name[itemIndex].slot = 0;
-#endif
+            ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].name[itemIndex].slot = 0;
             itemIndex++;
         } while (itemIndex < 7);
 
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].nameTimer = 0;
-#else
-#line 377
-        g_pakProfileScreenState->players[playerIndex].nameTimer = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].namePhase = 2;
-#else
-#line 378
-        g_pakProfileScreenState->players[playerIndex].namePhase = 2;
-#endif
+        ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].nameTimer = 0;
+        ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].namePhase = 2;
         characterIndex = 0;
         do {
-#if __SIZEOF_POINTER__ > 4
-            (GUEST_PTR(selectionOrLabel, SetupLinkedLabel *))->alpha = 0xFF;
-            text_node = GUEST_WORD(s32, GUEST_GET((GUEST_PTR(selectionOrLabel, SetupLinkedLabel *))->textNode, MenuWidget *));
-            GUEST_SET((GUEST_PTR(text_node, MenuWidget *))->text, &GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].name[characterIndex].available);
-            selectionOrLabel = GUEST_WORD(s32, GUEST_GET((GUEST_PTR(selectionOrLabel, SetupLinkedLabel *))->nextLabel, void *));
-#else
-#line 381
-            ((SetupLinkedLabel *)selectionOrLabel)->alpha = 0xFF;
-            text_node = (s32)((SetupLinkedLabel *)selectionOrLabel)->textNode;
-            ((MenuWidget *)text_node)->text = &g_pakProfileScreenState->players[playerIndex].name[characterIndex].available;
-            selectionOrLabel = (s32)((SetupLinkedLabel *)selectionOrLabel)->nextLabel;
-#endif
+            (((SetupLinkedLabel *)(selectionOrLabel)))->alpha = 0xFF;
+            text_node = ((s32)(((MenuWidget *)((((SetupLinkedLabel *)(selectionOrLabel)))->textNode))));
+            (((((MenuWidget *)(text_node)))->text) = (&((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].name[characterIndex].available));
+            selectionOrLabel = ((s32)(((void *)((((SetupLinkedLabel *)(selectionOrLabel)))->nextLabel))));
 #line 385
             characterIndex += 1;
         } while (selectionOrLabel != 0);
@@ -805,63 +422,27 @@ case22_selected:
         break;
     case 13:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        profileListPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_13_2AF);
-#else
-#line 391
-        profileListPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_13_2AF);
-#endif
+        profileListPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_13_2AF);
 #line 392
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, profileListPanel);
-#else
-#line 392
-        g_pakProfileScreenState->players[playerIndex].menuWidget = profileListPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (profileListPanel));
         Widget_SetWidgetFlag08(profileListPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_13_2B6));
-#else
-#line 394
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_13_2B6));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_13_2B6));
 #line 395
         PAKInterface_BuildProfileSlotList(playerIndex);
         playerLinkOffset = playerIndex * 8;
         break;
     case 14:                                        /* switch 1 */
     case 17:                                        /* switch 1 */
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotById(GUEST_PTR((s32) GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->windowAddress, MenuMultiUserOwnerView *), playerIndex, SETUP_LABEL_ID);
-        SmpOverlay_SetSlotValue(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, 1);
-#else
-#line 400
-        SmpOverlay_ShowSlotById(GUEST_PTR(g_pakProfileScreenState->windowAddress, void *), playerIndex, SETUP_LABEL_ID);
-        SmpOverlay_SetSlotValue(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, 1);
-#endif
+        SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)((s32) ((struct PakMenuController *)(g_pakProfileScreenState))->windowAddress)), playerIndex, SETUP_LABEL_ID);
+        SmpOverlay_SetSlotValue(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, 1);
 #line 402
 
-#if __SIZEOF_POINTER__ > 4
-        readyPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_17_2A5);
-#else
-#line 403
-        readyPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_17_2A5);
-#endif
+        readyPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_17_2A5);
 #line 404
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, readyPanel);
-#else
-#line 404
-        g_pakProfileScreenState->players[playerIndex].menuWidget = readyPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (readyPanel));
         Widget_SetWidgetFlag08(readyPanel, 1);
         if (PAKInterface_CountPendingPlayerPanels() == 0) {
-#if __SIZEOF_POINTER__ > 4
-            exitPhase = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->phase;
-#else
-#line 407
-            exitPhase = g_pakProfileScreenState->phase;
-#endif
+            exitPhase = ((struct PakMenuController *)(g_pakProfileScreenState))->phase;
             if (exitPhase == 4) {
                 goto mode_default;
             }
@@ -877,12 +458,7 @@ case22_selected:
             goto mode_default;
 mode_five:
             Tsmos_DeactivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-            Frontend_StartMenuImageTransition(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->menu);
-#else
-#line 423
-            Frontend_StartMenuImageTransition(g_pakProfileScreenState->menu);
-#endif
+            Frontend_StartMenuImageTransition(((struct PakMenuController *)(g_pakProfileScreenState))->menu);
             goto mode_end;
 mode_six:
             {
@@ -903,216 +479,83 @@ mode_end:;
         break;
     case 15:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        createProfilePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_15_2EF);
-#else
-#line 444
-        createProfilePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_15_2EF);
-#endif
+        createProfilePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_15_2EF);
 #line 445
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, createProfilePanel);
-#else
-#line 445
-        g_pakProfileScreenState->players[playerIndex].menuWidget = createProfilePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (createProfilePanel));
         Widget_SetWidgetFlag08(createProfilePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_15_2F1));
-#else
-#line 447
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_15_2F1));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_15_2F1));
 #line 448
         break;
     case 16:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        recordPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_16_2B7);
-#else
-#line 451
-        recordPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_16_2B7);
-#endif
+        recordPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_16_2B7);
 #line 452
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, recordPanel);
-#else
-#line 452
-        g_pakProfileScreenState->players[playerIndex].menuWidget = recordPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (recordPanel));
         Widget_SetWidgetFlag08(recordPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_16_2B9));
-#else
-#line 454
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_16_2B9));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_16_2B9));
 #line 455
         slotLabelResourceId = UI_CASE_16_2BA;
 
-#if __SIZEOF_POINTER__ > 4
-        panelWidget = GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, MenuWidget *);
-#else
-#line 457
-        panelWidget = g_pakProfileScreenState->players[playerIndex].menuWidget;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        selectionOrLabel = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].record;
-#else
-#line 458
-        selectionOrLabel = g_pakProfileScreenState->players[playerIndex].record;
-#endif
+        panelWidget = ((MenuWidget *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget));
+        selectionOrLabel = ((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].record;
 block_61:
 
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text, (&GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex])->slots[selectionOrLabel]);
-#else
-#line 461
-        (((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text) = (&g_pakProfileScreenState->players[playerIndex])->slots[selectionOrLabel];
-#endif
+        ((((MenuWidget *)(Node_FindWidgetByResourceId(panelWidget, slotLabelResourceId)))->text) = ((&((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex])->slots[selectionOrLabel]));
 #line 462
         goto block_84;
     case 21:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        missingSavePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_21_2E1);
-#else
-#line 465
-        missingSavePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_21_2E1);
-#endif
+        missingSavePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_21_2E1);
 #line 466
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, missingSavePanel);
-#else
-#line 466
-        g_pakProfileScreenState->players[playerIndex].menuWidget = missingSavePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (missingSavePanel));
         Widget_SetWidgetFlag08(missingSavePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_21_2E2));
-#else
-#line 468
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_21_2E2));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_21_2E2));
 #line 469
         break;
     case 23:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        stateTwentyThreePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_23_2AC);
-#else
-#line 472
-        stateTwentyThreePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_23_2AC);
-#endif
+        stateTwentyThreePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_23_2AC);
 #line 473
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, stateTwentyThreePanel);
-#else
-#line 473
-        g_pakProfileScreenState->players[playerIndex].menuWidget = stateTwentyThreePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (stateTwentyThreePanel));
         Widget_SetWidgetFlag08(stateTwentyThreePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_23_2AE));
-#else
-#line 475
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_23_2AE));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_23_2AE));
 #line 476
         break;
     case 24:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        fullProfilesPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_24_2A9);
-#else
-#line 479
-        fullProfilesPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_24_2A9);
-#endif
+        fullProfilesPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_24_2A9);
 #line 480
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, fullProfilesPanel);
-#else
-#line 480
-        g_pakProfileScreenState->players[playerIndex].menuWidget = fullProfilesPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (fullProfilesPanel));
         Widget_SetWidgetFlag08(fullProfilesPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_24_2AA));
-#else
-#line 482
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_24_2AA));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_24_2AA));
 #line 483
         break;
     case 25:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        unavailableProfilesPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_25_2EA);
-#else
-#line 486
-        unavailableProfilesPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_25_2EA);
-#endif
+        unavailableProfilesPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_25_2EA);
 #line 487
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, unavailableProfilesPanel);
-#else
-#line 487
-        g_pakProfileScreenState->players[playerIndex].menuWidget = unavailableProfilesPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (unavailableProfilesPanel));
         Widget_SetWidgetFlag08(unavailableProfilesPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_25_2EB));
-#else
-#line 489
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_25_2EB));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_25_2EB));
 #line 490
         break;
     case 26:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        stateTwentySixPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_26_2A6);
-#else
-#line 493
-        stateTwentySixPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_26_2A6);
-#endif
+        stateTwentySixPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_26_2A6);
 #line 494
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, stateTwentySixPanel);
-#else
-#line 494
-        g_pakProfileScreenState->players[playerIndex].menuWidget = stateTwentySixPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (stateTwentySixPanel));
         Widget_SetWidgetFlag08(stateTwentySixPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_26_2A7));
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_26_2A7));
         break;
 case27_found:
-        SmpOverlay_ShowSlotById(GUEST_PTR((s32) GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->windowAddress, MenuMultiUserOwnerView *), playerIndex, slotLabelId);
-#else
-#line 496
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_26_2A7));
-        break;
-case27_found:
-        SmpOverlay_ShowSlotById(GUEST_PTR(g_pakProfileScreenState->windowAddress, void *), playerIndex, slotLabelId);
-#endif
+        SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)((s32) ((struct PakMenuController *)(g_pakProfileScreenState))->windowAddress)), playerIndex, slotLabelId);
 #line 500
         goto case27_done;
     case 27:                                        /* switch 1 */
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08((SlotSelectionWidget *) GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), 1);
-#else
-#line 502
-        Widget_SetWidgetFlag08((SlotSelectionWidget *) g_pakProfileScreenState->players[playerIndex].menuWidget, 1);
-#endif
+        Widget_SetWidgetFlag08((SlotSelectionWidget *) ((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), 1);
         itemIndex = 0;
 
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotById(GUEST_PTR((s32) GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->windowAddress, MenuMultiUserOwnerView *), playerIndex, CHECK_0_ID);
-#else
-#line 505
-        SmpOverlay_ShowSlotById(GUEST_PTR(g_pakProfileScreenState->windowAddress, void *), playerIndex, CHECK_0_ID);
-#endif
+        SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)((s32) ((struct PakMenuController *)(g_pakProfileScreenState))->windowAddress)), playerIndex, CHECK_0_ID);
 #line 506
         do {
 loop_69:
@@ -1154,50 +597,20 @@ case27_done:
         break;
     case 28:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        stateTwentyEightPanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_28_2DE);
-#else
-#line 546
-        stateTwentyEightPanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_28_2DE);
-#endif
+        stateTwentyEightPanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_28_2DE);
 #line 547
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, stateTwentyEightPanel);
-#else
-#line 547
-        g_pakProfileScreenState->players[playerIndex].menuWidget = stateTwentyEightPanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (stateTwentyEightPanel));
         Widget_SetWidgetFlag08(stateTwentyEightPanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_28_2DF));
-#else
-#line 549
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_28_2DF));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_28_2DF));
 #line 550
         break;
     case 29:                                        /* switch 1 */
 
-#if __SIZEOF_POINTER__ > 4
-        stateTwentyNinePanel = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].sprite, void *), UI_CASE_29_2BF);
-#else
-#line 553
-        stateTwentyNinePanel = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].sprite, UI_CASE_29_2BF);
-#endif
+        stateTwentyNinePanel = Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].sprite)), UI_CASE_29_2BF);
 #line 554
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, stateTwentyNinePanel);
-#else
-#line 554
-        g_pakProfileScreenState->players[playerIndex].menuWidget = stateTwentyNinePanel;
-#endif
+        ((((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget) = (stateTwentyNinePanel));
         Widget_SetWidgetFlag08(stateTwentyNinePanel, 1);
-#if __SIZEOF_POINTER__ > 4
-        SmpOverlay_ShowSlotNode(GUEST_PTR(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->root, void *), playerIndex, Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *), UI_CASE_29_2C0));
-#else
-#line 556
-        SmpOverlay_ShowSlotNode(GUEST_PTR(g_pakProfileScreenState->root, void *), playerIndex, Node_FindWidgetByResourceId(g_pakProfileScreenState->players[playerIndex].menuWidget, UI_CASE_29_2C0));
-#endif
+        SmpOverlay_ShowSlotNode(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->root)), playerIndex, Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)), UI_CASE_29_2C0));
 #line 557
         playerLinkOffset = playerIndex * 8;
         break;
@@ -1206,17 +619,8 @@ block_84:
         playerLinkOffset = playerIndex * 8;
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    ((SetupLinkedLabel *)GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[playerIndex].menuWidget, void *))->alpha = 150;
-#else
-#line 564
-    ((SetupLinkedLabel *)g_pakProfileScreenState->players[playerIndex].menuWidget)->alpha = 150;
-#endif
+    ((SetupLinkedLabel *)((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[playerIndex].menuWidget)))->alpha = 150;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SCREENS_PAKINTERFACESCREEN_PAKINTERFACE_REFRESHPLAYERPANEL_C.H")
-#include "../../../../../include/PORT/GUEST_CHECKS/SRC_UI_TSMOS_SCREENS_PAKINTERFACESCREEN_PAKINTERFACE_REFRESHPLAYERPANEL_C.H"
-#endif
 #endif
 /* end of guest layout checks */

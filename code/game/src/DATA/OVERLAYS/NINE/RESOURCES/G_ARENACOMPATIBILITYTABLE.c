@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "DATA/SCENARIO_SETUP/G_ARENACOMPATIBILITYTABLE.H"
 
 /* 800E4A84.CPP */
@@ -44,24 +45,14 @@ extern char g_CTrialCatalogue_SelectNeighborOnePackedAddress242[];
 extern char g_CTrialCatalogue_SelectNeighborZeroPackedAddress242[];
 extern char g_CTrialCatalogue_ExitTrialCataloguePackedAddress242[];
 extern char g_CTrialCatalogue_ConfirmTrialStagePackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_MenuEventHandlersPointerWords4, 4, 156)
-".long 0x00000E07,0x0000000A,g_Results_ShowResultsPlayerModelsPackedAddress242,0x00000E08,0x0000000A,g_Results_AnimateResultsOptionsScreenPackedAddress242,0x0000000A,0x0000000A\n"
-".long g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242,0x00000E0A,0x0000000A,g_Results_RenderResultsOptionsPreviewPackedAddress242,0x00000E06,0x0000000A,g_Results_CreateResultsOptionsScreenPackedAddress242,0x00000E03\n"
-".long 0x0000000A,g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242,0x00000002,0x0000000A,g_CTrialCatalogue_ExitTrialCataloguePackedAddress242,0x00000001,0x0000000A,g_CTrialCatalogue_ConfirmTrialStagePackedAddress242\n"
-".long 0x00000005,0x0000000A,g_CTrialCatalogue_SelectNeighborTwoPackedAddress242,0x00000006,0x0000000A,g_CTrialCatalogue_SelectNeighborThreePackedAddress242,0x00000008,0x0000000A\n"
-".long g_CTrialCatalogue_SelectNeighborZeroPackedAddress242,0x00000007,0x0000000A,g_CTrialCatalogue_SelectNeighborOnePackedAddress242,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 47
-unsigned int g_MenuEventHandlersPointerWords4[39] = {
-    0x00000E07, 0x0000000A, (unsigned int)g_Results_ShowResultsPlayerModelsPackedAddress242, 0x00000E08, 0x0000000A, (unsigned int)g_Results_AnimateResultsOptionsScreenPackedAddress242, 0x0000000A, 0x0000000A,
-    (unsigned int)g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242, 0x00000E0A, 0x0000000A, (unsigned int)g_Results_RenderResultsOptionsPreviewPackedAddress242, 0x00000E06, 0x0000000A, (unsigned int)g_Results_CreateResultsOptionsScreenPackedAddress242, 0x00000E03,
-    0x0000000A, (unsigned int)g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242, 0x00000002, 0x0000000A, (unsigned int)g_CTrialCatalogue_ExitTrialCataloguePackedAddress242, 0x00000001, 0x0000000A, (unsigned int)g_CTrialCatalogue_ConfirmTrialStagePackedAddress242,
-    0x00000005, 0x0000000A, (unsigned int)g_CTrialCatalogue_SelectNeighborTwoPackedAddress242, 0x00000006, 0x0000000A, (unsigned int)g_CTrialCatalogue_SelectNeighborThreePackedAddress242, 0x00000008, 0x0000000A,
-    (unsigned int)g_CTrialCatalogue_SelectNeighborZeroPackedAddress242, 0x00000007, 0x0000000A, (unsigned int)g_CTrialCatalogue_SelectNeighborOnePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_MenuEventHandlersPointerWords4[39] = {
+    0x00000E07, 0x0000000A, (uintptr_t)g_Results_ShowResultsPlayerModelsPackedAddress242, 0x00000E08, 0x0000000A, (uintptr_t)g_Results_AnimateResultsOptionsScreenPackedAddress242, 0x0000000A, 0x0000000A,
+    (uintptr_t)g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242, 0x00000E0A, 0x0000000A, (uintptr_t)g_Results_RenderResultsOptionsPreviewPackedAddress242, 0x00000E06, 0x0000000A, (uintptr_t)g_Results_CreateResultsOptionsScreenPackedAddress242, 0x00000E03,
+    0x0000000A, (uintptr_t)g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242, 0x00000002, 0x0000000A, (uintptr_t)g_CTrialCatalogue_ExitTrialCataloguePackedAddress242, 0x00000001, 0x0000000A, (uintptr_t)g_CTrialCatalogue_ConfirmTrialStagePackedAddress242,
+    0x00000005, 0x0000000A, (uintptr_t)g_CTrialCatalogue_SelectNeighborTwoPackedAddress242, 0x00000006, 0x0000000A, (uintptr_t)g_CTrialCatalogue_SelectNeighborThreePackedAddress242, 0x00000008, 0x0000000A,
+    (uintptr_t)g_CTrialCatalogue_SelectNeighborZeroPackedAddress242, 0x00000007, 0x0000000A, (uintptr_t)g_CTrialCatalogue_SelectNeighborOnePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 54
 #endif
 
@@ -79,40 +70,23 @@ extern char g_CTrialCatalogue_SelectNeighborOnePackedAddress242[];
 extern char g_CTrialCatalogue_SelectNeighborZeroPackedAddress242[];
 extern char g_CTrialCatalogue_ExitTrialCataloguePackedAddress242[];
 extern char g_CTrialCatalogue_ConfirmTrialStagePackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_MenuEventHandlersPointerWords5, 4, 156)
-".long 0x00000E07,0x0000000F,g_Results_ShowResultsPlayerModelsPackedAddress242,0x00000E08,0x0000000F,g_Results_AnimateResultsOptionsScreenPackedAddress242,0x0000000A,0x0000000F\n"
-".long g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242,0x00000E0A,0x0000000F,g_Results_RenderResultsOptionsPreviewPackedAddress242,0x00000E06,0x0000000F,g_Results_CreateResultsOptionsScreenPackedAddress242,0x00000E03\n"
-".long 0x0000000F,g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242,0x00000002,0x0000000F,g_CTrialCatalogue_ExitTrialCataloguePackedAddress242,0x00000001,0x0000000F,g_CTrialCatalogue_ConfirmTrialStagePackedAddress242\n"
-".long 0x00000005,0x0000000F,g_CTrialCatalogue_SelectNeighborTwoPackedAddress242,0x00000006,0x0000000F,g_CTrialCatalogue_SelectNeighborThreePackedAddress242,0x00000008,0x0000000F\n"
-".long g_CTrialCatalogue_SelectNeighborZeroPackedAddress242,0x00000007,0x0000000F,g_CTrialCatalogue_SelectNeighborOnePackedAddress242,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 70
-unsigned int g_MenuEventHandlersPointerWords5[39] = {
-    0x00000E07, 0x0000000F, (unsigned int)g_Results_ShowResultsPlayerModelsPackedAddress242, 0x00000E08, 0x0000000F, (unsigned int)g_Results_AnimateResultsOptionsScreenPackedAddress242, 0x0000000A, 0x0000000F,
-    (unsigned int)g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242, 0x00000E0A, 0x0000000F, (unsigned int)g_Results_RenderResultsOptionsPreviewPackedAddress242, 0x00000E06, 0x0000000F, (unsigned int)g_Results_CreateResultsOptionsScreenPackedAddress242, 0x00000E03,
-    0x0000000F, (unsigned int)g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242, 0x00000002, 0x0000000F, (unsigned int)g_CTrialCatalogue_ExitTrialCataloguePackedAddress242, 0x00000001, 0x0000000F, (unsigned int)g_CTrialCatalogue_ConfirmTrialStagePackedAddress242,
-    0x00000005, 0x0000000F, (unsigned int)g_CTrialCatalogue_SelectNeighborTwoPackedAddress242, 0x00000006, 0x0000000F, (unsigned int)g_CTrialCatalogue_SelectNeighborThreePackedAddress242, 0x00000008, 0x0000000F,
-    (unsigned int)g_CTrialCatalogue_SelectNeighborZeroPackedAddress242, 0x00000007, 0x0000000F, (unsigned int)g_CTrialCatalogue_SelectNeighborOnePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_MenuEventHandlersPointerWords5[39] = {
+    0x00000E07, 0x0000000F, (uintptr_t)g_Results_ShowResultsPlayerModelsPackedAddress242, 0x00000E08, 0x0000000F, (uintptr_t)g_Results_AnimateResultsOptionsScreenPackedAddress242, 0x0000000A, 0x0000000F,
+    (uintptr_t)g_CTrialCatalogue_HandleTrialOptionReleasePackedAddress242, 0x00000E0A, 0x0000000F, (uintptr_t)g_Results_RenderResultsOptionsPreviewPackedAddress242, 0x00000E06, 0x0000000F, (uintptr_t)g_Results_CreateResultsOptionsScreenPackedAddress242, 0x00000E03,
+    0x0000000F, (uintptr_t)g_CTrialCatalogue_CloseTrialOptionsScreenPackedAddress242, 0x00000002, 0x0000000F, (uintptr_t)g_CTrialCatalogue_ExitTrialCataloguePackedAddress242, 0x00000001, 0x0000000F, (uintptr_t)g_CTrialCatalogue_ConfirmTrialStagePackedAddress242,
+    0x00000005, 0x0000000F, (uintptr_t)g_CTrialCatalogue_SelectNeighborTwoPackedAddress242, 0x00000006, 0x0000000F, (uintptr_t)g_CTrialCatalogue_SelectNeighborThreePackedAddress242, 0x00000008, 0x0000000F,
+    (uintptr_t)g_CTrialCatalogue_SelectNeighborZeroPackedAddress242, 0x00000007, 0x0000000F, (uintptr_t)g_CTrialCatalogue_SelectNeighborOnePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 77
 #endif
 
 /* 800E4EBC.CPP */
 #if defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_GArenacompatibilitytablePointerWords1, 4, 52)
-".long 0x3F19999A,0x00000E06,0x0000000E,g_Frontend_ClearLoadingHintsPackedAddress242,0x00000002,0x0000000E,g_Frontend_CloseMatchMenuPackedAddress242,0x00000001\n"
-".long 0x0000000E,g_Frontend_HandleMatchMenuMessagePackedAddress242,0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 81
-unsigned int g_GArenacompatibilitytablePointerWords1[13] = {
-    0x3F19999A, 0x00000E06, 0x0000000E, (unsigned int)g_Frontend_ClearLoadingHintsPackedAddress242, 0x00000002, 0x0000000E, (unsigned int)g_Frontend_CloseMatchMenuPackedAddress242, 0x00000001,
-    0x0000000E, (unsigned int)g_Frontend_HandleMatchMenuMessagePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
+uintptr_t g_GArenacompatibilitytablePointerWords1[13] = {
+    0x3F19999A, 0x00000E06, 0x0000000E, (uintptr_t)g_Frontend_ClearLoadingHintsPackedAddress242, 0x00000002, 0x0000000E, (uintptr_t)g_Frontend_CloseMatchMenuPackedAddress242, 0x00000001,
+    0x0000000E, (uintptr_t)g_Frontend_HandleMatchMenuMessagePackedAddress242, 0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 85
 #endif

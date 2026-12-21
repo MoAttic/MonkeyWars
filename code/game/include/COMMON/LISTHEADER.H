@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LISTHEADER_H
 #define COMMON_LISTHEADER_H
@@ -9,28 +9,13 @@ struct Shared_Actor;
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 struct NavigationPlatform;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_navigationPlatformActors;
-#else
-#line 12
-extern struct NavigationPlatform *g_navigationPlatformActors;
-#endif
+extern void *g_navigationPlatformActors;
 
 struct ListLinkHeader;
 struct ListLinkHeader {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 14
-    ListLink *head;
-#endif
+    void *head;
 #line 15
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
-#line 15
-    ListLink *tail;
-#endif
+    void *tail;
 #line 16
     int count;
 };
@@ -40,19 +25,9 @@ typedef struct ListHeader ListHeader;
 
 struct ListHeader;
 struct ListHeader {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 24
     void *head;
-#endif
-#line 25
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tail;
-#else
 #line 25
     void *tail;
-#endif
 #line 26
     s32 count;
 };
@@ -111,33 +86,13 @@ struct ParticleOwnerActorView {
     char pad0[0x4];
     u16 kindId;
     char pad4[0x118 - 0x4 - sizeof(u16)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr def;
-#else
-#line 83
-    char * def;
-#endif
+    void *def;
 #line 84
-#if __SIZEOF_POINTER__ > 4
-    char pad118[0x12C - 0x118 - sizeof(N64cGuestPtr)];
-#else
-#line 84
-    char pad118[0x12C - 0x118 - sizeof(char*)];
-#endif
+    char pad118[0x12C - 0x118 - sizeof(void *)];
 #line 85
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 85
-    char * owner;
-#endif
+    void *owner;
 #line 86
-#if __SIZEOF_POINTER__ > 4
-    char pad12C[0x1B8 - 0x12C - sizeof(N64cGuestPtr)];
-#else
-#line 86
-    char pad12C[0x1B8 - 0x12C - sizeof(char*)];
-#endif
+    char pad12C[0x1B8 - 0x12C - sizeof(void *)];
 #line 87
     s8 stateByte2;
     char pad1B8[0x1B9 - 0x1B8 - sizeof(s8)];
@@ -158,20 +113,10 @@ struct ParticleChildEffectActorView {
     char pad28[0x34];
     s32 flags;
     char pad60[0xB8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr def;
-#else
-#line 106
-    ActorDefinitionFlagsView *def;
-#endif
+    void *def;
 #line 107
     char pad11C[0x10];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 108
     void *owner;
-#endif
 #line 109
     s32 effectEntries;
     s32 effectEntryCount;
@@ -243,11 +188,7 @@ extern void SoundElement_StopAudioBySecondaryValue(s32);
 extern CVector3 g_particleZeroVector;
 
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_LISTHEADER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_LISTHEADER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

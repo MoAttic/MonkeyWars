@@ -1,5 +1,5 @@
+#include "COMMON/BRAIN.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include <stddef.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "include_asm.h"
@@ -18,7 +18,7 @@
    committed. Always returns 1. Written from its own assembly with early returns. */
 
 extern CNavData g_navigationGraph; /* the navigation graph header (NAVIGATION_GRAPH.H) */
-extern s32 Portal_FindLinkIndex(s32 *, s32, s32);
+extern s32 Portal_FindLinkIndex(CNavData *, s32, s32);
 extern void Portal_ResetSearchState(s32 *);
 extern void Nav_SetLinkedActorNodeCosts(void *);
 extern void Nav_AccumulateNodeTickCosts(void);
@@ -38,44 +38,44 @@ s32 Nav_RebuildRequestedGoalRoute(void *controller) {
     if (base == 0) {
         return 1;
     }
-    requested = ((NavigationRouteControllerView *)controller)->requestedGoalNode;
+    requested = ((AiController *)controller)->mode;
     if (requested == -1) {
         return 1;
     }
-    current = ((NavigationRouteControllerView *)controller)->currentNode;
+    current = ((AiController *)controller)->current;
     if (current == requested) {
         return 1;
     }
-    if (((NavigationRouteControllerView *)controller)->committed == requested) {
-        link = ((NavigationRouteControllerView *)controller)->links[0];
-        if (link != -1 && ((NavigationRouteControllerView *)controller)->links[1] != -1) {
+    if (((AiController *)controller)->routeGoal == requested) {
+        link = ((AiController *)controller)->queue[0];
+        if (link != -1 && ((AiController *)controller)->queue[1] != -1) {
             if (current == link) {
                 return 1;
             }
-            if (Portal_FindLinkIndex(base, current, link) != -1) {
+            if (Portal_FindLinkIndex(&g_navigationGraph, current, link) != -1) {
                 return 1;
             }
         }
     }
     Portal_ResetSearchState(base);
-    if (((NavigationRouteControllerView *)controller)->releaseFlags[0] != 0) {
+    if (((AiController *)controller)->behaviorStateWordA != 0) {
         Nav_SetLinkedActorNodeCosts(controller);
     }
-    if (((NavigationRouteControllerView *)controller)->releaseFlags[1] != 0) {
+    if (((AiController *)controller)->behaviorStateWordB != 0) {
         Nav_AccumulateNodeTickCosts();
     }
-    if (((NavigationRouteControllerView *)controller)->releaseFlags[2] != 0) {
+    if (((AiController *)controller)->behaviorResetFlag != 0) {
         Nav_AddPickupCategoryCosts();
     }
     Nav_SetPickupGoalWeights(controller);
     Route_ClearGoalList(base);
-    Nav_AddGoalNode(base, ((NavigationRouteControllerView *)controller)->requestedGoalNode);
-    base[6] = -1;
-    Route_SearchPathByKey(base, ((NavigationRouteControllerView *)controller)->currentNode);
-    Route_ReconstructSearchPath(base, &((NavigationRouteControllerView *)controller)->links[0], 4);
-    ((NavigationRouteControllerView *)controller)->linkState = 0;
-    ((NavigationRouteControllerView *)controller)->selection = -1;
-    ((NavigationRouteControllerView *)controller)->committed = ((NavigationRouteControllerView *)controller)->requestedGoalNode;
+    Nav_AddGoalNode(base, ((AiController *)controller)->mode);
+    g_navigationGraph.result = -1;
+    Route_SearchPathByKey(base, ((AiController *)controller)->current);
+    Route_ReconstructSearchPath(base, &((AiController *)controller)->queue[0], 4);
+    ((Brain *)controller)->unk1BC = 0;
+    __builtin_memset(&((AiController *)controller)->pad1BC[4], 0xff, sizeof(s32));
+    ((AiController *)controller)->routeGoal = ((AiController *)controller)->mode;
     return 1;
 }
 
@@ -95,28 +95,13 @@ void Nav_SetPickupGoalWeights(void *arg) {
         return;
     }
     for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(((IntrusiveList *)(tbl + ((ptrdiff_t)offsetof(struct EffectSystem, lists)) + i * sizeof(IntrusiveList)))->head, u8 *); node != 0; node = GUEST_GET(((struct ParticleEffect *)node)->next, u8 *)) {
-#else
-#line 97
-        for (node = (u8 *)((IntrusiveList *)(tbl + ((ptrdiff_t)offsetof(struct EffectSystem, lists)) + i * sizeof(IntrusiveList)))->head; node != 0; node = (u8 *)((struct ParticleEffect *)node)->next) {
-#endif
+        for (node = ((u8 *)(((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head)); node != 0; node = ((u8 *)(((struct ParticleEffect *)node)->next))) {
 #line 98
             switch (*(u16 *)(node + 4)) {
             case 1054:
-#if __SIZEOF_POINTER__ > 4
-                link = GUEST_GET(((struct ParticleEffect *)node)->owner, u8 *);
-#else
-#line 100
-                link = (u8 *)((struct ParticleEffect *)node)->owner;
-#endif
+                link = ((u8 *)(((struct ParticleEffect *)node)->owner));
 #line 101
-#if __SIZEOF_POINTER__ > 4
-                if (link == 0 || *link != 1 || !(((LevelActor *)link)->flags & 0x300000) || link == GUEST_GET(*(N64cGuestPtr *)arg, u8 *)) {
-#else
-#line 101
-                if (link == 0 || *link != 1 || !(((LevelActor *)link)->flags & 0x300000) || link == (u8 *)*(s32 **)arg) {
-#endif
+                if (link == 0 || *link != 1 || !(((LevelActor *)link)->flags & 0x300000) || link == ((u8 *)(*(void **)arg))) {
                     break;
                 }
             case 1026:

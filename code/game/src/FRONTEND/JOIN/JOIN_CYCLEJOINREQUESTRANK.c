@@ -60,18 +60,12 @@ enum { MENU_RESOURCE = 914 };
 
 /* Cycles a menu selection and updates the associated character setting. */
 
-extern s32 g_joinRequestRanks[];
 
-extern unsigned char g_joinRequestRankBytes[];
+
+
 
 extern void MarkMenuEventHandled(void);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_courseOptionsScreen;
-#else
-#line 73
-extern GUEST_PTR_FIELD(void *) g_courseOptionsScreen;
-#define g_courseOptionsScreen STORAGE_VIEW(g_courseOptionsScreen, struct CourseOptionsScreen *)
-#endif
+extern void *g_courseOptionsScreen;
 extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 
 void Join_ResetJoinRequestEntries(void) {
@@ -172,58 +166,23 @@ s32 Join_FindJoinModelIndex(s32 row, s32 id) {
 }
 
 s32 Join_DestroyJoinOptionsMenu(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *));
-#else
-#line 174
-    Cache_FreeMemory(g_courseOptionsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_courseOptionsScreen, 0);
-#else
-#line 175
-    g_courseOptionsScreen = 0;
-#endif
+    Cache_FreeMemory(((struct CourseOptionsScreen *)(g_courseOptionsScreen)));
+    ((g_courseOptionsScreen) = (0));
     return 0;
 }
 
 s32 Join_PulseJoinSelectionHighlight(void *unused0, void *unused1, s32 delta) {
     MenuWidget *node;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->timer += delta;
-#else
-#line 181
-    g_courseOptionsScreen->timer += delta;
-#endif
+    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer += delta;
 #if defined(VERSION_DE)
-#if __SIZEOF_POINTER__ > 4
-    node = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection], 908);
-#else
-#line 183
-    node = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[g_courseOptionsScreen->selection], 908);
-#endif
+    node = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection], 908);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-    node = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection], void *), 914);
-#else
-#line 176
-    node = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[g_courseOptionsScreen->selection], 914);
-#endif
+    node = Node_FindWidgetByResourceId(((void *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection])), 914);
 #line 177
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-    node = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection], 918);
-#else
-#line 178
-    node = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[g_courseOptionsScreen->selection], 918);
+    node = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection], 918);
 #endif
-#endif
-#if __SIZEOF_POINTER__ > 4
-    node->alpha = (u32)(Math_Cosf(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->timer * 0.0033333334f) * 100.0f + 150.0f);
-#else
-#line 180
-    node->alpha = (u32)(Math_Cosf(g_courseOptionsScreen->timer * 0.0033333334f) * 100.0f + 150.0f);
-#endif
+    node->alpha = (u32)(R_Cosf(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer * 0.0033333334f) * 100.0f + 150.0f);
     return 0;
 }
 
@@ -248,94 +207,34 @@ s32 Join_SelectPreviousJoinRow(s32 unused0, s32 unused1, s32 unused2, s32 eventV
     MenuWidget *newItem;
     if (eventValue == 1) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        idx = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection;
-#else
-#line 205
-        idx = g_courseOptionsScreen->selection;
-#endif
+        idx = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection;
 #if defined(VERSION_DE)
-#if __SIZEOF_POINTER__ > 4
-        oldItem = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], 908);
-#else
-#line 207
-        oldItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 908);
-#endif
+        oldItem = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx], 908);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        oldItem = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], void *), 914);
-#else
-#line 209
-        oldItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 914);
-#endif
+        oldItem = Node_FindWidgetByResourceId(((void *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx])), 914);
 #line 210
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        oldItem = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], 918);
-#else
-#line 211
-        oldItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 918);
-#endif
+        oldItem = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx], 918);
 #endif
         oldItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(oldItem, 0);
-#if __SIZEOF_POINTER__ > 4
-        prevSelection = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection - 1;
-#else
-#line 215
-        prevSelection = g_courseOptionsScreen->selection - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection = prevSelection;
-#else
-#line 216
-        g_courseOptionsScreen->selection = prevSelection;
-#endif
+        prevSelection = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection - 1;
+        ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection = prevSelection;
         if (prevSelection < 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->step - 1;
-#else
-#line 218
-            g_courseOptionsScreen->selection = g_courseOptionsScreen->step - 1;
-#endif
+            ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->step - 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        idx = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection;
-#else
-#line 220
-        idx = g_courseOptionsScreen->selection;
-#endif
+        idx = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection;
 #if defined(VERSION_DE)
-#if __SIZEOF_POINTER__ > 4
-        newItem = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], 908);
-#else
-#line 222
-        newItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 908);
-#endif
+        newItem = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx], 908);
 #elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if __SIZEOF_POINTER__ > 4
-        newItem = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], void *), 914);
-#else
-#line 224
-        newItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 914);
-#endif
+        newItem = Node_FindWidgetByResourceId(((void *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx])), 914);
 #line 225
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        newItem = Node_FindWidgetByResourceId(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[idx], 918);
-#else
-#line 226
-        newItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[idx], 918);
-#endif
+        newItem = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[idx], 918);
 #endif
         newItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(newItem, 1);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->timer = 0;
-#else
-#line 230
-        g_courseOptionsScreen->timer = 0;
-#endif
+        ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer = 0;
         SoundElement_PlayFlatSound(3712);
         return 0;
     }
@@ -351,49 +250,19 @@ s32 Join_SelectNextJoinRow(s32 unusedObject, s32 unusedEvent, s32 unusedEventDat
 
     if (eventValue == 1) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        oldItem = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection], void *), MENU_RESOURCE);
-#else
-#line 246
-        oldItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[g_courseOptionsScreen->selection], MENU_RESOURCE);
-#endif
+        oldItem = Node_FindWidgetByResourceId(((void *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection])), MENU_RESOURCE);
 #line 247
         oldItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(oldItem, 0);
-#if __SIZEOF_POINTER__ > 4
-        rowCount = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->step;
-#else
-#line 249
-        rowCount = g_courseOptionsScreen->step;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        followingRow = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection + 1;
-#else
-#line 250
-        followingRow = g_courseOptionsScreen->selection + 1;
-#endif
+        rowCount = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->step;
+        followingRow = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection + 1;
         nextSelection = followingRow % rowCount;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection = nextSelection;
-#else
-#line 252
-        g_courseOptionsScreen->selection = nextSelection;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        newItem = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[nextSelection], void *), MENU_RESOURCE);
-#else
-#line 253
-        newItem = Node_FindWidgetByResourceId(g_courseOptionsScreen->rows[nextSelection], MENU_RESOURCE);
-#endif
+        ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection = nextSelection;
+        newItem = Node_FindWidgetByResourceId(((void *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[nextSelection])), MENU_RESOURCE);
 #line 254
         newItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(newItem, 1);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->timer = 0;
-#else
-#line 256
-        g_courseOptionsScreen->timer = 0;
-#endif
+        ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer = 0;
         SoundElement_PlayFlatSound(3712);
         return 0;
     }
@@ -406,47 +275,27 @@ static const MenuPointerIds k_pointer_ids = MENU_POINTER_IDS_RUNNING;
 int Frontend_BotPointerIndex(const Element *element, int *rank)
 {
     s32 i;
-#if __SIZEOF_POINTER__ > 4
-    if (!GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)) return -1;
-#else
-#line 268
-    if (!g_courseOptionsScreen) return -1;
-#endif
+    if (!((struct CourseOptionsScreen *)(g_courseOptionsScreen))) return -1;
     const Widget *widget = (const void *)element;
     /* Two repeated archive images display the current bot rank. */
     *rank = element->id == k_pointer_ids.rank_image || element->id == k_pointer_ids.rank_frame;
-    if (*rank) widget = GUEST_GET(widget->parent, const Widget *);
-#if __SIZEOF_POINTER__ > 4
-    for (i = 0; i < GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->step; ++i) {
-#else
-#line 273
-    for (i = 0; i < g_courseOptionsScreen->step; ++i) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (widget && widget == GUEST_GET(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->rows[i], const Widget *)) return i;
-#else
-#line 274
-        if (widget && widget == GUEST_GET(g_courseOptionsScreen->rows[i], const Widget *)) return i;
-#endif
+    if (*rank) widget = ((const Widget *)(widget->parent));
+    for (i = 0; i < ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->step; ++i) {
+        if (widget && widget == ((const Widget *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[i]))) return i;
     }
     return -1;
 }
 
 void Frontend_BotPointerSelect(int row)
 {
-#if __SIZEOF_POINTER__ > 4
-    struct CourseOptionsScreen *screen = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *);
-#else
-#line 282
-    struct CourseOptionsScreen *screen = g_courseOptionsScreen;
-#endif
+    struct CourseOptionsScreen *screen = ((struct CourseOptionsScreen *)(g_courseOptionsScreen));
     if (screen->selection == row) return;
     /* The same highlight and state as keyboard navigation, set on the row itself. */
-    MenuWidget *oldItem = Node_FindWidgetByResourceId(GUEST_GET(screen->rows[screen->selection], void *), MENU_RESOURCE);
+    MenuWidget *oldItem = Node_FindWidgetByResourceId(((void *)(screen->rows[screen->selection])), MENU_RESOURCE);
     oldItem->alpha = 0xFF;
     Widget_SetWidgetFlag08(oldItem, 0);
     screen->selection = row;
-    MenuWidget *newItem = Node_FindWidgetByResourceId(GUEST_GET(screen->rows[row], void *), MENU_RESOURCE);
+    MenuWidget *newItem = Node_FindWidgetByResourceId(((void *)(screen->rows[row])), MENU_RESOURCE);
     newItem->alpha = 0xFF;
     Widget_SetWidgetFlag08(newItem, 1);
     screen->timer = 0;
@@ -454,34 +303,19 @@ void Frontend_BotPointerSelect(int row)
 }
 
 s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue) {
-    s32 rowByteOffset;
+    s32 rowIndex;
     s32 selectedRow;
     u32 eventKind;
 
     eventKind = eventData >> 16;
     if ((eventKind == 3) && (eventValue == 0)) {
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        rowByteOffset = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection * 28;
-#else
-#line 271
-        rowByteOffset = g_courseOptionsScreen->selection * 28;
-#endif
-        *(s32 *)((char *)g_joinRequestRanks + rowByteOffset) = (*(s32 *)((char *)g_joinRequestRanks + rowByteOffset) + 1) % 5;
-#if __SIZEOF_POINTER__ > 4
-        Join_UpdateJoinRequestDisplay(GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection);
-#else
-#line 273
-        Join_UpdateJoinRequestDisplay(g_courseOptionsScreen->selection);
-#endif
+        rowIndex = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection;
+        g_joinRequestEntries[rowIndex].word8 = (g_joinRequestEntries[rowIndex].word8 + 1) % 5;
+        Join_UpdateJoinRequestDisplay(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection);
         if (FromTabBotOptions(Menu_GetPreviousScreenOwner(0))) {
-#if __SIZEOF_POINTER__ > 4
-            selectedRow = GUEST_GET(g_courseOptionsScreen, struct CourseOptionsScreen *)->selection;
-#else
-#line 275
-            selectedRow = g_courseOptionsScreen->selection;
-#endif
-            g_gameSettings.playerSettings[7 - selectedRow].rank = *(g_joinRequestRankBytes + (selectedRow * sizeof(struct PlayerJoinRequestEntry)));
+            selectedRow = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection;
+            g_gameSettings.playerSettings[7 - selectedRow].rank = g_joinRequestEntries[selectedRow].word8;
         }
     }
     return 0;
@@ -499,21 +333,11 @@ extern ResidentEventHandlerEntry g_joinOptionsEventHandlers[];
 
 s32 Join_DispatchJoinOptionsEvent(MenuWidget *object, s32 event, s32 eventData, s32 eventValue, s32 eventContext) {
     s32 i = 0;
-#if __SIZEOF_POINTER__ > 4
-    while (GUEST_GET_WORD(g_joinOptionsEventHandlers[i].handler) != 0) {
-#else
-#line 294
-    while (g_joinOptionsEventHandlers[i].handler != 0) {
-#endif
+    while (((uintptr_t)(g_joinOptionsEventHandlers[i].handler)) != 0) {
 #line 295
         if (g_joinOptionsEventHandlers[i].event == event &&
             (g_joinOptionsEventHandlers[i].actorKind == object->resource || g_joinOptionsEventHandlers[i].actorKind == 30000)) {
-#if __SIZEOF_POINTER__ > 4
-            return GUEST_GET_CB(g_joinOptionsEventHandlers[i].handler, s32 (*)(MenuWidget *, s32, s32, s32, s32))(object, event, eventData, eventValue, eventContext);
-#else
-#line 297
-            return g_joinOptionsEventHandlers[i].handler(object, event, eventData, eventValue, eventContext);
-#endif
+            return ((s32 (*)(MenuWidget *, s32, s32, s32, s32))(g_joinOptionsEventHandlers[i].handler))(object, event, eventData, eventValue, eventContext);
 #line 298
         }
         i++;

@@ -1,3 +1,5 @@
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/ANIMATION.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/FRUSTUM.H"
@@ -66,7 +68,7 @@ extern void Node_ReplaceNodeRefs(void *node, MenuSliderWidget *from, MenuSliderW
 
 
 
-extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, Args *);
 
 extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
@@ -85,7 +87,7 @@ extern void MarkMenuEventHandled(void);
 extern void SmpSlider_IncrementSliderItem(struct Scroll *);
 
 void SmpSlider_SetTransitionMode(struct SliderTransitionView *object, s32 mode) {
-    object->modeState = mode;
+    ((MenuFadeWidget *)object)->phase = mode;
     switch (mode) {
     case 1:
         SoundElement_PlayFlatSound(3703);
@@ -98,14 +100,14 @@ void SmpSlider_SetTransitionMode(struct SliderTransitionView *object, s32 mode) 
 
 /* Returns the word at offset 0x58 of a record. */
 s32 SmpSlider_GetTransitionMode(s32 *record) {
-    return ((SliderTransitionView *)record)->modeState;
+    return ((MenuFadeWidget *)record)->phase;
 }
 
 /* Sets the flag word at offset 0x5C that SmpSlider_DisableTransition clears. */
 
 
 void SmpSlider_EnableTransition(struct Access_s32_5C *object) {
-    object->field = 1;
+    ((MenuFadeWidget *)object)->running = 1;
 }
 
 /* Clears the flag word at offset 0x5C that SmpSlider_EnableTransition sets to one. Frontend_InitPlayModeMenu calls it on
@@ -113,40 +115,25 @@ void SmpSlider_EnableTransition(struct Access_s32_5C *object) {
 
 
 void SmpSlider_DisableTransition(struct Access_s32_5C *object) {
-    object->field = 0;
+    ((MenuFadeWidget *)object)->running = 0;
 }
 
 s32 SmpSlider_DispatchTransitionEvent(void *widget, s32 eventId, s32 eventData0, s32 eventData1, s32 eventData2) {
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_sliderTransitionEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 119
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 120
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 124
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 125
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 128
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 129
     }
     return 0;
@@ -171,41 +158,25 @@ s32 SmpSlider_DestroyController(void *allocation) {
 }
 
 void SmpSlider_RegisterSliderClass(void) {
-    SmSmngr_RegisterElementHandlers(2915, g_SmpSlider_DispatchSliderEventAddress, g_SmpSlider_DrawSliderWidgetAddress, 3);
+    SmSmngr_RegisterElementHandlers(2915, SmpSlider_DispatchSliderEvent, SmpSlider_DrawSliderWidget, 3);
 }
 
 MenuSliderWidget *SmpSlider_CreateSliderWidget(s32 sliderWidgetId, s32 childWidgetId, s32 initialTransition) {
     MenuSliderWidget *source;
-    s32 context;
+    void *context;
     MenuSliderWidget *result;
     MenuSliderWidget *child;
 
     source = Node_FindWidgetByResourceId(Node_GetScreenData(GetMenuScreenOwner()), sliderWidgetId & 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_WORD(s32, Node_GetScreenData(GetMenuScreenOwner()));
-#else
-#line 162
-    context = GUEST_WORD(int, Node_GetScreenData(GetMenuScreenOwner()));
-#endif
+    context = ((void *)(Node_GetScreenData(GetMenuScreenOwner())));
 #line 163
-    result = Cache_AllocateMemory(88);
-    XPlus_FillBytes(result, 0, 88);
-    *(Header44 *)result = *(Header44 *)source;
+    result = Cache_AllocateMemory(sizeof *result);
+    XPlus_FillBytes(result, 0, sizeof *result);
+    __builtin_memcpy(result, source, __builtin_offsetof(__typeof__(*result), handler));
     result->widgetKind = 2915;
-    *(InstanceHdr *)&result->fields_2C = *(InstanceHdr *)&source->fields_2C;
-#if __SIZEOF_POINTER__ > 4
-    child = Node_FindWidgetByResourceId(GUEST_PTR(context, void*), childWidgetId & 0xFFFF);
-#else
-#line 168
-    child = Node_FindWidgetByResourceId((void*)context, childWidgetId & 0xFFFF);
-#endif
+    child = Node_FindWidgetByResourceId(((void*)(context)), childWidgetId & 0xFFFF);
 #line 169
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(result->bar, child);
-#else
-#line 169
-    result->bar = child;
-#endif
+    ((result->bar) = (child));
 #line 170
     result->length = child->itemExtent;
     result->count = initialTransition;
@@ -213,7 +184,7 @@ MenuSliderWidget *SmpSlider_CreateSliderWidget(s32 sliderWidgetId, s32 childWidg
     result->mode = 2;
     Node_WrapNodeInParent(source, result);
     source->activeKind = -1;
-    Node_ReplaceNodeRefs(GUEST_PTR(context, void *), source, result);
+    Node_ReplaceNodeRefs(((void *)(context)), source, result);
     return result;
 }
 
@@ -231,12 +202,7 @@ s32 SmpSlider_GetSliderItem(s32 *record) {
 
 void SmpSlider_SetSliderItem(struct Scroll *scroll, s32 item) {
     scroll->item = item;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(scroll->bar, struct SequenceTicksPerQuarterView *)->ticksPerQuarter = (f32) item / (f32) scroll->count * (f32) scroll->length;
-#else
-#line 194
-    scroll->bar->ticksPerQuarter = (f32) item / (f32) scroll->count * (f32) scroll->length;
-#endif
+    ((struct SequenceTicksPerQuarterView *)(scroll->bar))->ticksPerQuarter = (f32) item / (f32) scroll->count * (f32) scroll->length;
 #line 195
 }
 
@@ -252,65 +218,45 @@ s32 SmpSlider_DispatchSliderEvent(void *widget, s32 eventId, s32 eventData0, s32
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 201
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 202
         do {
             if (row->event == eventId) {
                 actor_kind = ((struct MenuActorInputView *) ((char *) widget))->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(widget, eventId, eventData0, eventData1, eventData2);
-#else
-#line 206
-                    return row->handler(widget, eventId, eventData0, eventData1, eventData2);
-#endif
+                    return ((MenuElementHandler)(row->handler))(widget, eventId, eventData0, eventData1, eventData2);
 #line 207
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 210
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 211
     }
     return 0;
 }
 
 void SmpSlider_DrawSliderWidget(void *widget, Args args) {
-    QuadENGDrawNumericWidgetChildren first;
-    QuadENGDrawNumericWidgetChildren basis;
-    QuadENGDrawNumericWidgetChildren value;
-    QuadENGDrawNumericWidgetChildren transformed;
+    struct CacheResourceBlockView first;
+    struct CacheResourceBlockView basis;
+    struct CacheResourceBlockView value;
+    struct CacheResourceBlockView transformed;
     s32 changed;
     UiWidget *window = widget;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((window->flags & 0x200) != 0) {
-            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            ENG_SetClipBounds(transformed.x, transformed.z,
-                          transformed.y, transformed.w);
+            ENG_SetClipBounds(transformed.first, transformed.third,
+                          transformed.second, transformed.fourth);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(n64c_guest_to_host(window->children, UI_WIDGET_HEADER_BYTES), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 233
         Widget_DrawVisibleSiblings(window->children, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
 #line 234
         if (changed != 0) {
-            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }
@@ -337,12 +283,7 @@ s32 SmpSlider_DimSliderItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
     menu->state = 2;
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 262
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 263
         if (item->kind != 8) {
             item->alpha = 100;
@@ -361,12 +302,7 @@ s32 SmpSlider_HighlightSliderItems(struct SmpControlItemListView *menu) {
     struct SmpControlItemView *item;
 
     menu->state = 2;
-#if __SIZEOF_POINTER__ > 4
-    for (item = GUEST_GET(menu->items, struct SmpControlItemView *); item != 0; item = GUEST_GET(item->next, struct SmpControlItemView *)) {
-#else
-#line 280
-    for (item = menu->items; item != 0; item = item->next) {
-#endif
+    for (item = ((struct SmpControlItemView *)(menu->items)); item != 0; item = ((struct SmpControlItemView *)(item->next))) {
 #line 281
         if (item->kind != 8) {
             item->alpha = 200;

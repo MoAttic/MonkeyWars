@@ -9,11 +9,7 @@ typedef struct MenuBoxCorner {
 /* The eight corners (front face z 0, back face z -2) Menu_InitializeMenu copies into both vertex
    banks of a new menu. */
 extern MenuBoxCorner g_menuBoxCorners[8];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_MENU_BOX_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_MENU_BOX_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

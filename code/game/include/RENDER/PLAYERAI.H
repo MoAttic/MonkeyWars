@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_PLAYERAI_H
 #define RENDER_PLAYERAI_H
@@ -15,20 +15,10 @@ struct Shared_ReactionSource {
     char pad10[0xEC];
     s32 flags;
     char pad100[0x28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr projectileOwner;
-#else
-#line 16
-    Shared_ReactionPlayer *projectileOwner;
-#endif
+    void *projectileOwner;
 #line 17
     char pad12C[0xA8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 18
-    Shared_ReactionPlayer *player;
-#endif
+    void *player;
 #line 19
 };
 struct Shared_ReactionAttribution {
@@ -38,12 +28,7 @@ struct Shared_ReactionAttribution {
     char pad4[0xFA];
     s32 flags;
     char pad100[0xD4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr creditedPlayer;
-#else
-#line 27
-    Shared_ReactionPlayerIndex * creditedPlayer;
-#endif
+    void *creditedPlayer;
 #line 28
 };
 struct Shared_ReactionMatchState {
@@ -55,11 +40,7 @@ struct Shared_ReactionObjectStatistics {
     s32 primaryReactionCount;
     s32 secondaryReactionCount;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_PLAYERAI_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_PLAYERAI_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

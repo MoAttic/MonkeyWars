@@ -21,7 +21,7 @@ enum {
    and the texts of the display names from the scroll position, and item PAK_LIST_FIELD of the player's window gets the
    code of the entry under the cursor. */
 void PAKInterface_ScrollNoteList(s32 player, s32 direction) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     struct PakProfilePanelState *panel = &menu->players[player];
     /* The union behind displayNames holds 16 entries (noteTexts), one more than displayNames, and slot 15 reads the last. */
     PakDisplayName *names = (PakDisplayName *)(void *)panel->noteTexts;
@@ -45,12 +45,11 @@ void PAKInterface_ScrollNoteList(s32 player, s32 direction) {
         }
     }
     for (i = 0; i < NOTE_VISIBLE_ROWS; i++) {
-        MenuWidget *label = GUEST_GET(panel->labels[i], MenuWidget *);
+        MenuWidget *label = ((MenuWidget *)(panel->labels[i]));
         label->alpha = LABEL_ALPHA;
-        GUEST_SET(label->text, names[panel->scroll + i].text);
+        ((label->text) = (names[panel->scroll + i].text));
     }
-    GUEST_SET(Node_FindWidgetByResourceId(GUEST_GET(panel->menuWidget, void *), PAK_LIST_FIELD)->text,
-              names[panel->slot].code);
+    ((Node_FindWidgetByResourceId(((void *)(panel->menuWidget)), PAK_LIST_FIELD)->text) = (names[panel->slot].code));
 }
 
 #include "COMMON/NAME.H"
@@ -75,7 +74,7 @@ enum { RECORDS_BYTES = 1600, RECORDS_NOTE_BYTES = 1608, NAME_BYTES = 16, FAILED_
    It returns 1 when the note was saved. */
 s32 PAKInterface_SavePlayerRecords(s32 channel)
 {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     struct PakProfilePanelState *panel = &menu->players[channel];
     char extension[8];
     char name[NAME_BYTES] = {0};

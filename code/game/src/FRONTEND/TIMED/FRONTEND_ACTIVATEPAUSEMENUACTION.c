@@ -65,34 +65,19 @@ s32 Frontend_DispatchPauseMenuEvent(void *eventTarget, s32 eventId, s32 eventCod
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_pauseMenuEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 67
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 68
         do {
             if (row->event == eventId) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#else
-#line 73
-                    return row->handler(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, eventId, eventCode, eventValue, repeatCount);
 #line 74
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 77
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 78
     }
     return 0;
@@ -104,12 +89,7 @@ s32 Frontend_DispatchPauseMenuEvent(void *eventTarget, s32 eventId, s32 eventCod
    Frontend_InitMenuImage; then places the given window at 0x62, 0x45 in mode 1 of Frontend_GetCurrentVideoModeIndex_de, or at x
    0x69 in mode 2. Returns zero. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pauseTimedMenu;
-#else
-#line 106
-extern struct MenuRules *g_pauseTimedMenu;
-#endif
+extern void *g_pauseTimedMenu;
 extern void *Cache_AllocateMemory(s32 size);
 extern void Tsmos_ActivateControllerState(void);
 extern void Frontend_InitMenuImage(struct MenuRules *, s32, s32, s32, s32);
@@ -124,25 +104,10 @@ enum { PAUSE_QUIT_PANEL_ID = 978 };
 #endif
 
 s32 Frontend_CreatePauseConfirmation(struct Pair14 *window) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_pauseTimedMenu, Cache_AllocateMemory(32));
-#else
-#line 113
-    g_pauseTimedMenu = Cache_AllocateMemory(32);
-#endif
+    ((g_pauseTimedMenu) = (Cache_AllocateMemory(sizeof(struct MenuRules))));
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pauseTimedMenu, struct MenuRules *)->locked = -1;
-#else
-#line 115
-    g_pauseTimedMenu->locked = -1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Frontend_InitMenuImage(GUEST_GET(g_pauseTimedMenu, struct MenuRules *), 103, 0, 0, 0);
-#else
-#line 116
-    Frontend_InitMenuImage(g_pauseTimedMenu, 103, 0, 0, 0);
-#endif
+    ((struct MenuRules *)(g_pauseTimedMenu))->locked = -1;
+    Frontend_InitMenuImage(((struct MenuRules *)(g_pauseTimedMenu)), 103, 0, 0, 0);
     if (Frontend_GetScreenMode() == 1) {
         window->first = 98;
         window->second = 69;

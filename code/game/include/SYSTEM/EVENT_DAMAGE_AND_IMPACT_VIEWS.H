@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef SYSTEM_EVENT_DAMAGE_AND_IMPACT_VIEWS_H
 #define SYSTEM_EVENT_DAMAGE_AND_IMPACT_VIEWS_H
@@ -7,21 +7,11 @@
 #include "COMMON/ITEMRECAT20V1.H"
 struct ActorEventsSpawnRiderImpactEffect {
     char pad0[0x1D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 8
-    SharedPlayer *player;
-#endif
+    void *player;
 #line 9
 };
 struct Carrier {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 11
-    struct ActorEventsComputeDamageScale *owner;
-#endif
+    void *owner;
 #line 12
     char pad4[0x10];
     s32 slot;
@@ -42,11 +32,7 @@ struct s_CEventValueFormat7a {
     u8 f;
     u8 m_u8_Value7;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_EVENT_DAMAGE_AND_IMPACT_VIEWS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_EVENT_DAMAGE_AND_IMPACT_VIEWS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

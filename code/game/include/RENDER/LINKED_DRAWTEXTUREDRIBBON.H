@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef RENDER_LINKED_DRAWTEXTUREDRIBBON_H
 #define RENDER_LINKED_DRAWTEXTUREDRIBBON_H
@@ -7,37 +7,17 @@
 #include "COMMON/ITEMRECAT20V1.H"
 struct TexturedRibbonOwnerView {
     char pad0[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr track;
-#else
-#line 8
-    char * track;
-#endif
+    void *track;
 #line 9
-#if __SIZEOF_POINTER__ > 4
-    char pad8[0x28 - 0x8 - sizeof(N64cGuestPtr)];
-#else
-#line 9
-    char pad8[0x28 - 0x8 - sizeof(char*)];
-#endif
+    char pad8[0x28 - 0x8 - sizeof(void *)];
 #line 10
     f32 phase;
     char pad28[0x3C - 0x28 - sizeof(f32)];
     s32 flags;
     char pad3C[0x40 - 0x3C - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr firstSegment;
-#else
-#line 14
-    char * firstSegment;
-#endif
+    void *firstSegment;
 #line 15
-#if __SIZEOF_POINTER__ > 4
-    char pad40[0x4C - 0x40 - sizeof(N64cGuestPtr)];
-#else
-#line 15
-    char pad40[0x4C - 0x40 - sizeof(char*)];
-#endif
+    char pad40[0x4C - 0x40 - sizeof(void *)];
 #line 16
     f32 length;
     char pad4C[0x50 - 0x4C - sizeof(f32)];
@@ -51,19 +31,8 @@ struct TexturedRibbonSegmentView {
 };
 struct TexturedRibbonStateView {
     char pad0[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 28
-    char * next;
-#endif
+    void *next;
 #line 29
-#if __SIZEOF_POINTER__ > 4
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(N64cGuestPtr))];
-#else
-#line 29
-    char pad4[GUEST_PAD(0x8 - 0x4 - sizeof(char*))];
-#endif
 #line 30
     f32 value;
     char pad8[0x10 - 0x8 - sizeof(f32)];
@@ -87,11 +56,7 @@ struct TexturedRibbonResourceView {
     unsigned char padding_C[16];
     u8 kind;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_LINKED_DRAWTEXTUREDRIBBON_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_LINKED_DRAWTEXTUREDRIBBON_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

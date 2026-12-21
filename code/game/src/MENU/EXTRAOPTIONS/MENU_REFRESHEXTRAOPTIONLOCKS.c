@@ -5,13 +5,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
 #include "MENU/MENU_REFRESHEXTRAOPTIONLOCKS.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_extraOptionsScreen;
-#else
-#line 7
-extern GUEST_PTR_FIELD(void *) g_extraOptionsScreen;
-#define g_extraOptionsScreen STORAGE_VIEW(g_extraOptionsScreen, NumberPadScreen *)
-#endif
+extern void *g_extraOptionsScreen;
 
 /* Copies the four checkboxes at 0xC to 0x18 of the screen g_extraOptionsScreen into the game flags word
    g_gameSettings, setting or clearing bits 0x08000000, 0x10000000, 0x8 and 0x20000000 as
@@ -34,7 +28,8 @@ extern s32 SmpButton_GetListSelection(void *);
 
 
 
-extern s8 g_profileSlotIndices[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
 
 extern s32 Achieve_CountEarnedAchievements(s32);
 
@@ -70,45 +65,25 @@ enum { k_keypadHiddenWidget = 939, k_keypadKeyWidgetDigit0 = 952, k_keypadKeyWid
 #endif
 
 void Menu_ApplyExtraOptionFlags(void) {
-#if __SIZEOF_POINTER__ > 4
-    if (SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->buttons[0], void *)) == 0) {
-#else
-#line 63
-    if (SmpButton_GetListSelection(g_extraOptionsScreen->buttons[0]) == 0) {
-#endif
+    if (SmpButton_GetListSelection(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->buttons[0]))) == 0) {
 #line 64
         g_gameSettings.value &= ~0x08000000;
     } else {
         g_gameSettings.value |= 0x08000000;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->buttons[1], void *)) == 0) {
-#else
-#line 68
-    if (SmpButton_GetListSelection(g_extraOptionsScreen->buttons[1]) == 0) {
-#endif
+    if (SmpButton_GetListSelection(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->buttons[1]))) == 0) {
 #line 69
         g_gameSettings.value &= ~0x10000000;
     } else {
         g_gameSettings.value |= 0x10000000;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->buttons[2], void *)) == 0) {
-#else
-#line 73
-    if (SmpButton_GetListSelection(g_extraOptionsScreen->buttons[2]) == 0) {
-#endif
+    if (SmpButton_GetListSelection(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->buttons[2]))) == 0) {
 #line 74
         g_gameSettings.value &= ~0x8;
     } else {
         g_gameSettings.value |= 0x8;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->buttons[3], void *)) == 0) {
-#else
-#line 78
-    if (SmpButton_GetListSelection(g_extraOptionsScreen->buttons[3]) == 0) {
-#endif
+    if (SmpButton_GetListSelection(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->buttons[3]))) == 0) {
 #line 79
         g_gameSettings.value &= ~0x20000000;
     } else {
@@ -126,79 +101,34 @@ void Menu_RefreshExtraOptionLocks(void) {
             total += Achieve_CountEarnedAchievements(i);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->full == 1) {
-#else
-#line 95
-    if (g_extraOptionsScreen->full == 1) {
-#endif
+    if (((NumberPadScreen *)(g_extraOptionsScreen))->full == 1) {
         total = 40;
     }
     if (mwui_enable_all_cheats()) {
         total = 40;
     }
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal6), 1);
-#else
-#line 98
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal6), 1);
-#endif
+    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal6), 1);
 #line 99
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal10), 1);
-#else
-#line 99
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal10), 1);
-#endif
+    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal10), 1);
 #line 100
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal12), 1);
-#else
-#line 100
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal12), 1);
-#endif
+    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal12), 1);
 #line 101
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal14), 1);
-#else
-#line 101
-    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal14), 1);
-#endif
+    Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal14), 1);
 #line 102
     if (total >= 10) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal10), 0);
-#else
-#line 103
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal10), 0);
-#endif
+        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal10), 0);
 #line 104
     }
     if (total >= 6) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal6), 0);
-#else
-#line 106
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal6), 0);
-#endif
+        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal6), 0);
 #line 107
     }
     if (total >= 12) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal12), 0);
-#else
-#line 109
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal12), 0);
-#endif
+        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal12), 0);
 #line 110
     }
     if (total >= 14) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_extraOptionLockAtTotal14), 0);
-#else
-#line 112
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_extraOptionLockAtTotal14), 0);
-#endif
+        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_extraOptionLockAtTotal14), 0);
 #line 113
     }
 }
@@ -207,135 +137,55 @@ void Menu_OpenOptionsKeypad(void) {
     MenuWidget *item;
     s32 key;
 
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->pad, void *), 1);
-#else
-#line 120
-    Widget_SetWidgetFlag08(g_extraOptionsScreen->pad, 1);
-#endif
+    Widget_SetWidgetFlag08(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->pad)), 1);
 #line 121
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadHiddenWidget), 0);
-#else
-#line 121
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadHiddenWidget), 0);
-#endif
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadHiddenWidget), 0);
 #line 122
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->mode = 1;
-#else
-#line 122
-    g_extraOptionsScreen->mode = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->length = 8;
-#else
-#line 123
-    g_extraOptionsScreen->length = 8;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->value = 0;
-#else
-#line 124
-    g_extraOptionsScreen->value = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->cursor = 0;
-#else
-#line 125
-    g_extraOptionsScreen->cursor = 0;
-#endif
+    ((NumberPadScreen *)(g_extraOptionsScreen))->mode = 1;
+    ((NumberPadScreen *)(g_extraOptionsScreen))->length = 8;
+    ((NumberPadScreen *)(g_extraOptionsScreen))->value = 0;
+    ((NumberPadScreen *)(g_extraOptionsScreen))->cursor = 0;
     for (key = 0; key < 10; key++) {
         switch (key) {
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit1);
-#else
-#line 129
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit1);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit1);
 #line 130
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit2);
-#else
-#line 132
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit2);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit2);
 #line 133
             break;
         case 3:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit3);
-#else
-#line 135
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit3);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit3);
 #line 136
             break;
         case 4:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit4);
-#else
-#line 138
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit4);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit4);
 #line 139
             break;
         case 5:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit5);
-#else
-#line 141
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit5);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit5);
 #line 142
             break;
         case 6:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit6);
-#else
-#line 144
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit6);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit6);
 #line 145
             break;
         case 7:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit7);
-#else
-#line 147
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit7);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit7);
 #line 148
             break;
         case 8:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit8);
-#else
-#line 150
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit8);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit8);
 #line 151
             break;
         case 9:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit9);
-#else
-#line 153
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit9);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit9);
 #line 154
             break;
         case 0:
         default:
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_extraOptionsScreen, NumberPadScreen *)->window, void *), k_keypadKeyWidgetDigit0);
-#else
-#line 157
-            item = Node_FindWidgetByResourceId(g_extraOptionsScreen->window, k_keypadKeyWidgetDigit0);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((NumberPadScreen *)(g_extraOptionsScreen))->window)), k_keypadKeyWidgetDigit0);
 #line 158
             break;
         }

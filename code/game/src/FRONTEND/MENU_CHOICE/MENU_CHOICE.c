@@ -21,13 +21,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_playModeMenuState;
-#else
-#line 22
-extern GUEST_PTR_FIELD(void *) g_playModeMenuState;
-#define g_playModeMenuState STORAGE_VIEW(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)
-#endif
+extern void *g_playModeMenuState;
 extern void Tsmos_DeactivateControllerState(void);
 extern s32 SmpSlider_GetTransitionMode(struct MenuFrontendUpdatePlayModeMenu *);
 extern void SmpSlider_EnableTransition(struct MenuFrontendUpdatePlayModeMenu *);
@@ -43,81 +37,31 @@ s32 Frontend_UpdatePlayModeMenu(void) {
         return 0;
     }
     Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->opening > 0) {
-#else
-#line 35
-    if (g_playModeMenuState->opening > 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->opening == 0) {
-#else
-#line 36
-        if (--g_playModeMenuState->opening == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            SmpSlider_EnableTransition(GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->menu, struct MenuFrontendUpdatePlayModeMenu *));
-#else
-#line 37
-            SmpSlider_EnableTransition(g_playModeMenuState->menu);
-#endif
+    if (((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->opening > 0) {
+        if (--((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->opening == 0) {
+            SmpSlider_EnableTransition(((struct MenuFrontendUpdatePlayModeMenu *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->menu)));
 #line 38
             return 0;
         }
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (result = SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->menu, struct MenuFrontendUpdatePlayModeMenu *))) {
-#else
-#line 42
-    switch (result = SmpSlider_GetTransitionMode(g_playModeMenuState->menu)) {
-#endif
+    switch (result = SmpSlider_GetTransitionMode(((struct MenuFrontendUpdatePlayModeMenu *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->menu)))) {
 #line 43
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->delay <= 0) {
-#else
-#line 44
-        if (--g_playModeMenuState->delay <= 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionTimer--;
-#else
-#line 45
-            g_playModeMenuState->list->transitionTimer--;
-#endif
+        if (--((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->delay <= 0) {
+            ((struct ChoiceMenuCellView *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->list))->transitionTimer--;
 #line 46
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionTimer + GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionDuration < 0) {
-#else
-#line 46
-            if (g_playModeMenuState->list->transitionTimer + g_playModeMenuState->list->transitionDuration < 0) {
-#endif
+            if (((struct ChoiceMenuCellView *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->list))->transitionTimer + ((struct ChoiceMenuCellView *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->list))->transitionDuration < 0) {
 #line 47
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionTimer = GUEST_GET(GUEST_GET(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->menu, struct MenuFrontendUpdatePlayModeMenu *)->list, struct ChoiceMenuCellView *)->transitionDuration;
-#else
-#line 47
-                g_playModeMenuState->list->transitionTimer = g_playModeMenuState->menu->list->transitionDuration;
-#endif
+                ((struct ChoiceMenuCellView *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->list))->transitionTimer = ((struct ChoiceMenuCellView *)(((struct MenuFrontendUpdatePlayModeMenu *)(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->menu))->list))->transitionDuration;
 #line 48
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->delay = result;
-#else
-#line 49
-            g_playModeMenuState->delay = result;
-#endif
+            ((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->delay = result;
         }
         break;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        SmXlate_SwitchScreen(GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->target);
-#else
-#line 54
-        SmXlate_SwitchScreen(g_playModeMenuState->target);
-#endif
+        SmXlate_SwitchScreen(((struct StateFrontendUpdatePlayModeMenu *)(g_playModeMenuState))->target);
         break;
     default:
         return 0;

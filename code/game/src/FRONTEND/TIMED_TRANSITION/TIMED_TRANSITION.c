@@ -88,33 +88,18 @@ s32 Frontend_DispatchNodePairMenuEvent(struct Tree *eventTarget, s32 eventId, s3
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_nodePairMenuEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 90
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 91
         do {
             if (row->event == eventId) {
                 actor_kind = eventTarget->id;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#else
-#line 95
-                    return row->handler(eventTarget, eventId, eventCode, eventValue, repeatCount);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, eventId, eventCode, eventValue, repeatCount);
 #line 96
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 99
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 100
     }
     return 0;

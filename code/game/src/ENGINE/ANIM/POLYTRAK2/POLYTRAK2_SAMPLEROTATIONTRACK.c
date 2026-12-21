@@ -40,12 +40,7 @@ void Polytrak2_SampleVectorTrack(AnimRef *anim, s32 index, f32 time, CVector3 *o
     u32 span;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    root = GUEST_GET(*GUEST_GET(anim->data, N64cGuestPtr *), void *);
-#else
-#line 43
-    root = *anim->data;
-#endif
+    root = ((void *)(*((void **)(anim->data))));
 #line 44
     tracks = GetPackSection(root, 5);
     track = GetPackSection(tracks, 0);
@@ -122,12 +117,7 @@ void Polytrak2_SampleRotationTrack(AnimRef *anim, s32 index, f32 time, CQuatern 
     s32 base;
     PoseTable *pose;
 
-#if __SIZEOF_POINTER__ > 4
-    root = GUEST_GET(*GUEST_GET(anim->data, N64cGuestPtr *), void *);
-#else
-#line 118
-    root = *anim->data;
-#endif
+    root = ((void *)(*((void **)(anim->data))));
 #line 119
     tracks = GetPackSection((s32 *)root, 5);
     track = (AnimTrack *)GetPackSection((s32 *)tracks, 0);
@@ -269,10 +259,8 @@ s32 Polytrak2_DecodeAndSmoothSampleTracks(s32 source, AnimationSampleTable *buff
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
     stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-#if __SIZEOF_POINTER__ > 4
     /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
     stream[1] = 0;
-#endif
     i = 0;
     if (tracks > 0) {
         cursor = stream;
@@ -364,10 +352,8 @@ s32 Polytrak2_DecodeTrackSectionsEuX(s32 source, AnimationSampleTable *buffer, s
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
     stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-#if __SIZEOF_POINTER__ > 4
     /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
     stream[1] = 0;
-#endif
     i = 0;
     if (tracks > 0) {
         cursor = stream;
@@ -459,10 +445,8 @@ s32 Polytrak2_DecodeTrackSectionsEu(s32 source, AnimationSampleTable *buffer, s3
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
     stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-#if __SIZEOF_POINTER__ > 4
     /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
     stream[1] = 0;
-#endif
     i = 0;
     if (tracks > 0) {
         cursor = stream;
@@ -554,10 +538,8 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
     stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-#if __SIZEOF_POINTER__ > 4
     /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
     stream[1] = 0;
-#endif
     i = 0;
     if (tracks > 0) {
         cursor = stream;
@@ -620,7 +602,9 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
-extern char Bitarray_ExpandCurveSamples_AddressUsRev1[], Polytrak2_DecodeScalarSamples_AddressUsRev1[], Bitarray_ReadStridedFloatSamples_AddressUsRev1[];
+extern void Bitarray_ExpandCurveSamples();
+extern void Polytrak2_DecodeScalarSamples();
+extern void Bitarray_ReadStridedFloatSamples();
 typedef struct {
     s32 count;
     s32 offsets[1];
@@ -635,13 +619,13 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
     f32 total, weight;
     switch (encoding) {
     case 0:
-        decode = (void (*)(void *, void *, s32))Bitarray_ExpandCurveSamples_AddressUsRev1;
+        decode = (void (*)(void *, void *, s32))Bitarray_ExpandCurveSamples;
         break;
     case 1:
-        decode = (void (*)(void *, void *, s32))Polytrak2_DecodeScalarSamples_AddressUsRev1;
+        decode = (void (*)(void *, void *, s32))Polytrak2_DecodeScalarSamples;
         break;
     case 2:
-        decode = (void (*)(void *, void *, s32))Bitarray_ReadStridedFloatSamples_AddressUsRev1;
+        decode = (void (*)(void *, void *, s32))Bitarray_ReadStridedFloatSamples;
         break;
     }
     buffer->count = tracks;
@@ -656,10 +640,8 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
     stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-#if __SIZEOF_POINTER__ > 4
     /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
     stream[1] = 0;
-#endif
     i = 0;
     if (tracks > 0) {
         cursor = stream;
@@ -713,10 +695,6 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
     return 1;
 }
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_ANIM_POLYTRAK2_POLYTRAK2_SAMPLEROTATIONTRACK_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_ANIM_POLYTRAK2_POLYTRAK2_SAMPLEROTATIONTRACK_C.H"
-#endif
 #endif
 /* end of guest layout checks */

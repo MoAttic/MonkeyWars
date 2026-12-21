@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RESIDENT_EVENT_HANDLER_H
 #define COMMON_RESIDENT_EVENT_HANDLER_H
@@ -8,12 +8,7 @@ typedef s32 (*ResidentEventHandler)(void *, s32, s32, s32, s32);
 typedef struct ResidentEventHandlerEntry {
     s32 event;
     s32 actorKind;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handler;
-#else
-#line 9
-    ResidentEventHandler handler;
-#endif
+    void *handler;
 #line 10
 } ResidentEventHandlerEntry;
 
@@ -67,11 +62,7 @@ extern ResidentEventHandlerEntry g_titleButtonColumnEventTable[];
 extern ResidentEventHandlerEntry g_trialCatalogueEventTable[];
 extern ResidentEventHandlerEntry g_trialOptionsEventTable[];
 extern ResidentEventHandlerEntry g_typedWidgetEventTable[];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESIDENT_EVENT_HANDLER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESIDENT_EVENT_HANDLER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MULTIPLAYEROPTIONS_H
 #define COMMON_MULTIPLAYEROPTIONS_H
@@ -30,12 +30,7 @@ struct BodyPlayerUpdateStandingState {
     s32 y;
     s32 z;
     char pad14[0x18 - 0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 31
-    LinkedWorldFlagsView *surface;
-#endif
+    void *surface;
 #line 32
     char pad1C[0x20 - 0x1C];
     s32 stroke;
@@ -48,19 +43,9 @@ struct BodyPlayerUpdateStandingState {
 struct PlayerSequenceActorView;
 struct PlayerSequenceActorView {
     char pad0[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr modelRecordIndexPointer;
-#else
-#line 43
-    u16 * modelRecordIndexPointer;
-#endif
+    void *modelRecordIndexPointer;
 #line 44
-#if __SIZEOF_POINTER__ > 4
-    char pad14[0x50 - 0x14 - sizeof(N64cGuestPtr)];
-#else
-#line 44
-    char pad14[0x50 - 0x14 - sizeof(u16*)];
-#endif
+    char pad14[0x50 - 0x14 - sizeof(void *)];
 #line 45
     f32 scaleX;
     char pad50[0x54 - 0x50 - sizeof(f32)];
@@ -68,19 +53,9 @@ struct PlayerSequenceActorView {
     char pad54[0x58 - 0x54 - sizeof(f32)];
     f32 scaleZ;
     char pad58[0x5DC - 0x58 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 51
-    void * view;
-#endif
+    void *view;
 #line 52
-#if __SIZEOF_POINTER__ > 4
-    char pad5DC[0x664 - 0x5DC - sizeof(N64cGuestPtr)];
-#else
-#line 52
-    char pad5DC[0x664 - 0x5DC - sizeof(void*)];
-#endif
+    char pad5DC[0x664 - 0x5DC - sizeof(void *)];
 #line 53
     u32 stateFlags;
     char pad664[0x850 - 0x664 - sizeof(u32)];
@@ -94,12 +69,7 @@ struct BodyPlayerUpdateWadingState {
     s32 y;
     s32 z;
     char pad14[0x18 - 0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 65
-    LinkedWorldFlagsView *surface;
-#endif
+    void *surface;
 #line 66
     char pad1C[0x20 - 0x1C];
     s32 stroke;
@@ -303,12 +273,7 @@ struct PlayerWeaponsUpdatePlayerCamera {
     char pad0[0x5D0];
     s32 cameraMode;
     char pad5D4[0x5DC - 0x5D4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 268
     void *view;
-#endif
 #line 269
     char pad5E0[0x6AC - 0x5E0];
     s32 input;
@@ -453,12 +418,7 @@ struct Shared_HudPlayer {
     char pad0[0xE4];
     u16 kind;
     char padE6[0x4F2];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 412
-    struct Shared_HudOwner *owner;
-#endif
+    void *owner;
 #line 413
     char pad5DC[0x8];
     s32 health;
@@ -544,12 +504,7 @@ struct Shared_HudPlayer {
     char pad123C[0x84];
     f32 zoom;
     char pad12C4[0x8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr names[8];
-#else
-#line 497
-    struct Shared_HudPlayer *names[8];
-#endif
+    void *names[8];
 #line 498
     char pad12EC[0x8];
     s32 nameFades[8];
@@ -669,22 +624,12 @@ struct View;
 struct PlayerFlyModeView;
 struct PlayerFlyModeView {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 616
     void *view;
-#endif
 #line 617
     char pad5E0[0x650 - 0x5E0];
     s16 action;
     char pad652[0x698 - 0x652];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 620
     void *controller;
-#endif
 #line 621
     char pad69C[0x6A4 - 0x69C];
     f32 forwardInput;
@@ -709,12 +654,7 @@ struct TargetLockTargetView;
 struct ActorDefinitionFlagsView;
 struct TargetLockTargetView {
     char pad0[0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr definition;
-#else
-#line 644
-    struct ActorDefinitionFlagsView * definition;
-#endif
+    void *definition;
 #line 645
     char pad18[0xE4];
     s32 renderFlags;
@@ -723,12 +663,7 @@ struct TargetLockTargetView {
     char pad174[0x2C];
     s8 targetLockState;
     char pad1A4[0x437];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr view;
-#else
-#line 652
-    void * view;
-#endif
+    void *view;
 #line 653
 };
 
@@ -788,57 +723,32 @@ typedef struct DraftAimPlayer {
     char pad14[0x5C]; f32 height;
     char pad74[0x1D4]; CVector3 specialAim;
     char pad254[0x3DA]; s16 weapon;
-#if __SIZEOF_POINTER__ > 4
     char pad630[0x10B0];
-    N64cGuestPtr next;
-#else
-#line 711
-    char pad630[0x10B0]; struct DraftAimPlayer *next;
-#endif
+    void *next;
 #line 712
 } DraftAimPlayer;
 typedef struct DraftAimWeapon { char pad0[0x1C]; f32 angle; } DraftAimWeapon;
-#if __SIZEOF_POINTER__ > 4
-typedef struct AimGlobals { N64cGuestPtr head; char pad4[0x1281]; u8 enabled; } AimGlobals;
-#else
-#line 714
 typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlobals;
-#endif
 #line 715
 extern f32 Playerai_GetObjectOwnerHeight(void *);
 
 typedef struct ThrowDefinition { s32 kind; } ThrowDefinition;
 typedef struct ThrowState { u32 flags; s32 active; char pad08[0x2C]; s8 kind, timer; } ThrowState;
 typedef struct ThrowActor {
-#if __SIZEOF_POINTER__ > 4
     u8 category;
     char pad01[0x17];
-    N64cGuestPtr definition;
-#else
-#line 720
-    u8 category; char pad01[0x17]; ThrowDefinition *definition;
-#endif
+    void *definition;
 #line 721
     f32 vx, vy, vz; char pad28[0x148]; ThrowState state;
 } ThrowActor;
 typedef struct ThrowPlayer {
-#if __SIZEOF_POINTER__ > 4
     char pad00[0x5DC];
-    N64cGuestPtr effect;
-#else
-#line 724
-    char pad00[0x5DC]; void *effect;
-#endif
+    void *effect;
 #line 725
     char pad5E0[0x84]; u32 flags;
     char pad668[0x58]; f32 speed;
-#if __SIZEOF_POINTER__ > 4
     char pad6C4[0x148];
-    N64cGuestPtr selected;
-#else
-#line 727
-    char pad6C4[0x148]; ThrowActor *selected;
-#endif
+    void *selected;
 #line 728
 } ThrowPlayer;
 typedef struct ThrowPosition {
@@ -849,14 +759,9 @@ extern f32 g_playerLightThrowShakeStrength;
 extern void Gsky_StartScaledShake(char *, f32, f32, f32, f32, s32, CVector3);
 
 typedef struct PowerHudAnimation {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
+    void *object;
     s32 pad4, state;
     f32 padC, x, y;
-#else
-#line 737
-    void *object; s32 pad4, state; f32 padC, x, y;
-#endif
 #line 738
     char pad18[0x20]; s32 last;
 } PowerHudAnimation;
@@ -874,11 +779,7 @@ extern s32 g_playerAmmoFirstMoverScript[];
 extern s32 g_playerAmmoSecondMoverScript[];
 extern s32 g_playerAmmoThirdMoverScriptStandard[];
 extern s32 g_playerAmmoThirdMoverScriptAlternate[];
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MULTIPLAYEROPTIONS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MULTIPLAYEROPTIONS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

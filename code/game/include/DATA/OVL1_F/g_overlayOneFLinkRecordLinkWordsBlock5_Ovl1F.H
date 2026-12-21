@@ -1,4 +1,4 @@
 #ifndef DATA_OVL1_F_G_OVERLAYONEFLINKRECORDLINKWORDSBLOCK5_OVL1F_H
 #define DATA_OVL1_F_G_OVERLAYONEFLINKRECORDLINKWORDSBLOCK5_OVL1F_H
-extern char addrLow_Weaponai_UpdateAnimatedFiringMode[];
+extern char Weaponai_UpdateAnimatedFiringMode[];
 #endif

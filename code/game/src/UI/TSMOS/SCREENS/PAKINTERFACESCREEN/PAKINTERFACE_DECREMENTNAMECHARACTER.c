@@ -9,13 +9,13 @@ enum { NAME_FIRST_CHARACTER = 32, NAME_LAST_CHARACTER = 90, NAME_DEFAULT_CHARACT
 /* Steps the selected name character back by one, wrapping below the printable range to 'Z'. An empty character starts
    from A. */
 void PAKInterface_DecrementNameCharacter(s32 player) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     struct PakProfilePanelState *panel = &menu->players[player];
     __typeof__(panel->name[0].available) *character = &panel->name[panel->nameCursor].available;
     u8 value;
 
     menu->selected[player] = 0;
-    SmpOverlay_GetSlotValue(GUEST_PTR(menu->root, void *), player);
+    SmpOverlay_GetSlotValue(((void *)(menu->root)), player);
     if (*character == 0) {
         *character = NAME_DEFAULT_CHARACTER;
     }

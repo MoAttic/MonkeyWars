@@ -31,31 +31,15 @@
 extern struct StateFlags g_equipmentPrimaryWidgetIds[][19];
 
 extern void Widget_SetWidgetFlag08(void *, s32);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_equipmentAndResultsScreen;
-#else
-#line 33
-extern GUEST_PTR_FIELD(void *) g_equipmentAndResultsScreen;
-#define g_equipmentAndResultsScreen STORAGE_VIEW(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)
-#endif
+extern void *g_equipmentAndResultsScreen;
 
 
-#if __SIZEOF_POINTER__ > 4
 typedef struct EquipEntry {
     s32 item;
     s32 resource;
     s32 kind;
-    N64cGuestPtr label;
+    void *label;
 } EquipEntry;
-#else
-#line 36
-typedef struct EquipEntry {
-    s32 item;
-    s32 resource;
-    s32 kind;
-    s32 *label;
-} EquipEntry;
-#endif
 extern unsigned int g_loadoutWeaponItems[32];
 #define g_loadoutWeaponItems STORAGE_VIEW(g_loadoutWeaponItems, EquipEntry [])
 
@@ -88,28 +72,13 @@ void Equip_MoveEquipmentColumn(s32 player, s32 direction) {
     MenuWidget *item;
     s32 column;
 
-#if __SIZEOF_POINTER__ > 4
-    column = GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].selection;
-#else
-#line 72
-    column = g_equipmentAndResultsScreen->panels[player].selection;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][column].value);
-#else
-#line 73
-    item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][column].value);
-#endif
+    column = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].selection;
+    item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][column].value);
 #line 74
     Widget_SetWidgetFlag40(item, 0);
     item->alpha = 35;
     if (column != 5) {
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentPrimaryWidgetIds[player][column].value), 0);
-#else
-#line 77
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentPrimaryWidgetIds[player][column].value), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentPrimaryWidgetIds[player][column].value), 0);
 #line 78
     }
     if (direction == 1) {
@@ -117,12 +86,7 @@ void Equip_MoveEquipmentColumn(s32 player, s32 direction) {
             column = 5;
         } else {
             column--;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode == 1 && column >= 3) {
-#else
-#line 84
-            if (g_equipmentAndResultsScreen->panels[player].mode == 1 && column >= 3) {
-#endif
+            if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 1 && column >= 3) {
                 column = 2;
             }
         }
@@ -131,12 +95,7 @@ void Equip_MoveEquipmentColumn(s32 player, s32 direction) {
             column = 0;
         } else {
             column++;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode == 1 && column >= 3) {
-#else
-#line 93
-            if (g_equipmentAndResultsScreen->panels[player].mode == 1 && column >= 3) {
-#endif
+            if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 1 && column >= 3) {
                 column = 5;
             }
         }
@@ -146,13 +105,8 @@ void Equip_MoveEquipmentColumn(s32 player, s32 direction) {
 /* Puts player p's column cursor on the given column in one step, as the pointer asks. It leaves the current column the
    way Equip_MoveEquipmentColumn does and selects the target through Frontend_SelectEquipmentColumn. */
 void Equip_SelectEquipmentColumn(s32 player, s32 column) {
-#if __SIZEOF_POINTER__ > 4
-    FourPlayerResultsScreen *screen = GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *);
-    void *window = GUEST_GET(screen->window, void *);
-#else
-    FourPlayerResultsScreen *screen = g_equipmentAndResultsScreen;
-    void *window = screen->window;
-#endif
+    FourPlayerResultsScreen *screen = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen));
+    void *window = ((void *)(screen->window));
     const s32 current = screen->panels[player].selection;
     MenuWidget *item = Node_FindWidgetByResourceId(window, g_equipmentSecondaryWidgetIds[player][current].value);
     Widget_SetWidgetFlag40(item, 0);
@@ -173,21 +127,11 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     s32 valid;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode == 2) {
-#else
-#line 111
-    if (g_equipmentAndResultsScreen->panels[player].mode == 2) {
-#endif
+    if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 2) {
         count = 0;
         low = 0;
         high = 0;
-#if __SIZEOF_POINTER__ > 4
-        category = GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].selection;
-#else
-#line 115
-        category = g_equipmentAndResultsScreen->panels[player].selection;
-#endif
+        category = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].selection;
         switch (category) {
         case 0:
         case 1:
@@ -209,12 +153,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         case 5:
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[category];
-#else
-#line 137
-        value = g_equipmentAndResultsScreen->panels[player].values[category];
-#endif
+        value = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[category];
         value += step;
         do {
             if (value >= count) {
@@ -228,12 +167,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
                 if (valid != 1) {
                     break;
                 }
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[i] == value) {
-#else
-#line 151
-                if (g_equipmentAndResultsScreen->panels[player].values[i] == value) {
-#endif
+                if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[i] == value) {
                     value += step;
                     valid = 0;
                 }
@@ -241,24 +175,14 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
             if (valid == 1 && (category == 2 || category == 3) &&
                 g_loadoutWeaponItems[value].kind == 15 &&
                 !(g_gameSettings.flags & 0x10000000) &&
-#if __SIZEOF_POINTER__ > 4
-                !Player_HasProfileUnlockFlag(GUEST_PTR(GUEST_WORD(s32, &g_localPlayerProfiles[player]), u8 *), 15)) {
-#else
-#line 159
-                !Player_HasProfileUnlockFlag(&g_localPlayerProfiles[player], 15)) {
-#endif
+                !Player_HasProfileUnlockFlag(((u8 *)(((uintptr_t)(&g_localPlayerProfiles[player])))), 15)) {
 #line 160
                 value += step;
                 valid = 0;
             }
         } while (!valid);
         Equip_ShowEquipChoice(player, category, value);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[category] = value;
-#else
-#line 165
-        g_equipmentAndResultsScreen->panels[player].values[category] = value;
-#endif
+        ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[category] = value;
     }
 }
 
@@ -266,144 +190,59 @@ void Equip_ActivateEquipmentPanel(s32 player) {
     MenuWidget *item;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].state = 1;
-#else
-#line 173
-    g_equipmentAndResultsScreen->panels[player].state = 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentPanelWidgetIds[player][0].value), 0);
-#else
-#line 174
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentPanelWidgetIds[player][0].value), 0);
-#endif
+    ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state = 1;
+    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentPanelWidgetIds[player][0].value), 0);
 #line 175
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode) {
-#else
-#line 175
-    switch (g_equipmentAndResultsScreen->panels[player].mode) {
-#endif
+    switch (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode) {
     case 0:
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentOptionWidgetIds[player][5].value), 0);
-#else
-#line 177
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentOptionWidgetIds[player][5].value), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentOptionWidgetIds[player][5].value), 0);
 #line 178
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][5].value);
-#else
-#line 178
-        item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][5].value);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][5].value);
 #line 179
         Widget_SetWidgetFlag08(item, 1);
         item->alpha = 35;
         break;
     case 1:
         for (i = 0; i < 3; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentOptionWidgetIds[player][i].value), 0);
-#else
-#line 184
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentOptionWidgetIds[player][i].value), 0);
-#endif
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentOptionWidgetIds[player][i].value), 0);
 #line 185
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][i].value);
-#else
-#line 185
-            item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][i].value);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][i].value);
 #line 186
             Widget_SetWidgetFlag08(item, 1);
             item->alpha = 35;
-#if __SIZEOF_POINTER__ > 4
-            Equip_ShowEquipChoice(player, i, GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[i]);
-#else
-#line 188
-            Equip_ShowEquipChoice(player, i, g_equipmentAndResultsScreen->panels[player].values[i]);
-#endif
+            Equip_ShowEquipChoice(player, i, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[i]);
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentOptionWidgetIds[player][5].value), 0);
-#else
-#line 190
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentOptionWidgetIds[player][5].value), 0);
-#endif
+        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentOptionWidgetIds[player][5].value), 0);
 #line 191
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][5].value);
-#else
-#line 191
-        item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][5].value);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][5].value);
 #line 192
         Widget_SetWidgetFlag08(item, 1);
         item->alpha = 35;
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item, void *), 0);
-#else
-#line 194
-        Widget_SetWidgetFlag08(g_equipmentAndResultsScreen->panels[player].item, 0);
-#endif
+        Widget_SetWidgetFlag08(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item)), 0);
 #line 195
         break;
     case 2:
     default:
         for (i = 0; i < 6; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentOptionWidgetIds[player][i].value), 0);
-#else
-#line 199
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentOptionWidgetIds[player][i].value), 0);
-#endif
+            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentOptionWidgetIds[player][i].value), 0);
 #line 200
-#if __SIZEOF_POINTER__ > 4
-            item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][i].value);
-#else
-#line 200
-            item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][i].value);
-#endif
+            item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][i].value);
 #line 201
             Widget_SetWidgetFlag08(item, 1);
             item->alpha = 35;
-#if __SIZEOF_POINTER__ > 4
-            Equip_ShowEquipChoice(player, i, GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].values[i]);
-#else
-#line 203
-            Equip_ShowEquipChoice(player, i, g_equipmentAndResultsScreen->panels[player].values[i]);
-#endif
+            Equip_ShowEquipChoice(player, i, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[i]);
         }
         break;
     }
     for (i = 0; i < 5; i++) {
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentPrimaryWidgetIds[player][i].value);
-#else
-#line 208
-        item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentPrimaryWidgetIds[player][i].value);
-#endif
+        item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentPrimaryWidgetIds[player][i].value);
 #line 209
         Widget_SetWidgetFlag08(item, 0);
         item->alpha = 55;
     }
-#if __SIZEOF_POINTER__ > 4
-    item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *),
-#else
-#line 212
-    item = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window,
-#endif
+    item = Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)),
 #line 213
-#if __SIZEOF_POINTER__ > 4
-                         g_equipmentSecondaryWidgetIds[player][GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].selection].value);
-#else
-#line 213
-                         g_equipmentSecondaryWidgetIds[player][g_equipmentAndResultsScreen->panels[player].selection].value);
-#endif
+                         g_equipmentSecondaryWidgetIds[player][((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].selection].value);
     Widget_SetWidgetFlag40(item, 1);
     item->alpha = 150;
 }
@@ -425,27 +264,12 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice)
     MenuWidget *node;
     s32 found;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode == 0) {
-#else
-#line 233
-    if (g_equipmentAndResultsScreen->panels[player].mode == 0) {
-#endif
+    if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item, void *), 1);
-#else
-#line 236
-    Widget_SetWidgetFlag08(g_equipmentAndResultsScreen->panels[player].item, 1);
-#endif
+    Widget_SetWidgetFlag08(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item)), 1);
 #line 237
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].mode == 1) {
-#else
-#line 237
-    if (g_equipmentAndResultsScreen->panels[player].mode == 1) {
-#endif
+    if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 1) {
         switch (category) {
         case 0:
             table = g_loadoutColumnOneItems;
@@ -457,18 +281,8 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice)
             table = g_loadoutColumnFourItems;
             break;
         default:
-#if __SIZEOF_POINTER__ > 4
-            Model_SetPreviewModel(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->badges[player], 0);
-#else
-#line 249
-            Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item, void *), 0);
-#else
-#line 250
-            Widget_SetWidgetFlag08(g_equipmentAndResultsScreen->panels[player].item, 0);
-#endif
+            Model_SetPreviewModel(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->badges[player], 0);
+            Widget_SetWidgetFlag08(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item)), 0);
 #line 251
             return;
         }
@@ -487,29 +301,14 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice)
             break;
         case 5:
         default:
-#if __SIZEOF_POINTER__ > 4
-            Model_SetPreviewModel(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->badges[player], 0);
-#else
-#line 268
-            Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item, void *), 0);
-#else
-#line 269
-            Widget_SetWidgetFlag08(g_equipmentAndResultsScreen->panels[player].item, 0);
-#endif
+            Model_SetPreviewModel(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->badges[player], 0);
+            Widget_SetWidgetFlag08(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item)), 0);
 #line 270
             return;
         }
     }
     if (table) {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->window, void *), g_equipmentSecondaryWidgetIds[player][category].value)->child, MenuWidget *);
-#else
-#line 274
-        node = Node_FindWidgetByResourceId(g_equipmentAndResultsScreen->window, g_equipmentSecondaryWidgetIds[player][category].value)->child;
-#endif
+        node = ((MenuWidget *)(Node_FindWidgetByResourceId(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->window)), g_equipmentSecondaryWidgetIds[player][category].value)->child));
 #line 275
         found = 0;
         do {
@@ -517,43 +316,19 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice)
                 node->value = table[choice].item;
                 found = 1;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                node = GUEST_GET(node->sibling, MenuWidget *);
-#else
-#line 281
-                node = node->sibling;
-#endif
+                node = ((MenuWidget *)(node->sibling));
 #line 282
             }
         } while (!found);
-#if __SIZEOF_POINTER__ > 4
-        Model_SetPreviewModel(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->badges[player], table[choice].resource);
-#else
-#line 284
-        Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], table[choice].resource);
-#endif
+        Model_SetPreviewModel(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->badges[player], table[choice].resource);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item->word38 = table[choice].label[g_languageIndex];
+        ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item->word38 = table[choice].label[g_languageIndex];
 #else
-#line 286
-        g_equipmentAndResultsScreen->panels[player].item->word38 = table[choice].label[g_languageIndex];
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[player].item, MenuWidget *)->word38 = *GUEST_GET(table[choice].label, s32 *);
-#else
-#line 288
-        g_equipmentAndResultsScreen->panels[player].item->word38 = *table[choice].label;
-#endif
+        ((MenuWidget *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].item))->word38 = *((s32 *)(table[choice].label));
 #line 289
 #endif
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_EQUIP_EQUIP_ACTIVATEEQUIPMENTPANEL_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_EQUIP_EQUIP_ACTIVATEEQUIPMENTPANEL_C.H"
-#endif
 #endif
 /* end of guest layout checks */

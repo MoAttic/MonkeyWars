@@ -18,20 +18,10 @@ u16 Audio_ReadPackedSamples(u16 *out, u16 width, u16 count, s16 signExtend, Deco
     u16 need;
 
     if (gPackedBitsLeft == 0) {
-#if __SIZEOF_POINTER__ > 4
-        u16 *cursor = GUEST_GET(stream->cursor, u16 *);
-#else
-#line 21
-        u16 *cursor = stream->cursor;
-#endif
+        u16 *cursor = ((u16 *)(stream->cursor));
 #line 22
         *(volatile u16 *)&gPackedWord = *cursor;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(stream->cursor, cursor + 1);
-#else
-#line 23
-        stream->cursor = cursor + 1;
-#endif
+        ((stream->cursor) = (cursor + 1));
 #line 24
         gPackedBitsLeft = 16;
     }
@@ -44,20 +34,10 @@ u16 Audio_ReadPackedSamples(u16 *out, u16 width, u16 count, s16 signExtend, Deco
                 out[i] = high << need;
             }
             {
-#if __SIZEOF_POINTER__ > 4
-                u16 *cursor = GUEST_GET(stream->cursor, u16 *);
-#else
-#line 35
-                u16 *cursor = stream->cursor;
-#endif
+                u16 *cursor = ((u16 *)(stream->cursor));
 #line 36
                 gPackedWord = *cursor;
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(stream->cursor, cursor + 1);
-#else
-#line 37
-                stream->cursor = cursor + 1;
-#endif
+                ((stream->cursor) = (cursor + 1));
 #line 38
             }
             {
@@ -101,19 +81,9 @@ s32 Audio_DecodeHuffmanSamples(DecodeBlock *blocks, u16 *samples, s16 sampleCoun
     node = 0;
     block = 0;
     *blocksDone = 0;
-#if __SIZEOF_POINTER__ > 4
-    table = GUEST_GET(blocks->table, DecodeTable *);
-#else
-#line 80
-    table = blocks->table;
-#endif
+    table = ((DecodeTable *)(blocks->table));
 #line 81
-#if __SIZEOF_POINTER__ > 4
-    tree = GUEST_GET(table->tree, DecodeNode *);
-#else
-#line 81
-    tree = table->tree;
-#endif
+    tree = ((DecodeNode *)(table->tree));
 #line 82
     output = 0;
     if (sampleCount > 0) {
@@ -147,12 +117,7 @@ s32 Audio_DecodeHuffmanSamples(DecodeBlock *blocks, u16 *samples, s16 sampleCoun
                         samples[(s16)mask] = value | (high >> next);
                     } else if (mask == 0xA00) {
                         dictOffset = (value & 0xFF) * sizeof(DecodePhrase);
-#if __SIZEOF_POINTER__ > 4
-                        output += Audio_CopyPhrase(GUEST_PTR((dictOffset + ((s32)GUEST_GET_WORD(table->phrases))), DecodePhrase *),
-#else
-#line 114
-                        output += Audio_CopyPhrase((DecodePhrase *)(dictOffset + (s32)table->phrases),
-#endif
+                        output += Audio_CopyPhrase(((DecodePhrase *)((dictOffset + ((s32)((uintptr_t)(table->phrases)))))),
 #line 115
                                                    &samples[output]);
                     } else if (mask == 0xB00) {
@@ -170,19 +135,9 @@ s32 Audio_DecodeHuffmanSamples(DecodeBlock *blocks, u16 *samples, s16 sampleCoun
                                        blocks[(s16)block].length) {
                         block++;
                         (*blocksDone)++;
-#if __SIZEOF_POINTER__ > 4
-                        table = GUEST_GET(blocks[(s16)block].table, DecodeTable *);
-#else
-#line 131
-                        table = blocks[(s16)block].table;
-#endif
+                        table = ((DecodeTable *)(blocks[(s16)block].table));
 #line 132
-#if __SIZEOF_POINTER__ > 4
-                        tree = GUEST_GET(table->tree, DecodeNode *);
-#else
-#line 132
-                        tree = table->tree;
-#endif
+                        tree = ((DecodeNode *)(table->tree));
 #line 133
                     }
                 } else {

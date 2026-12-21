@@ -15,14 +15,18 @@ enum { PROFILE_RECORDS = 4 };
 static const s32 g_rosterRowIds[PROFILE_RECORDS] = {698, 741, 742, 743};
 
 extern u8 g_localPlayerProfiles[];
-extern s8 g_profileSlotIndices[];
-extern s8 g_profileSlotEnabledFlags[];
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotIndices ProfilePlayerBytes()
+
+#include "COMMON/PROFILE_FIELDS.H"
+#define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
+
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, struct MatchSetupGlobals)
 extern struct Label *Node_FindWidgetByResourceId(void *, s32);
 
 void PAKInterface_LabelActiveProfileRows(s32 player) {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const struct MatchSetupGlobals *globals = &g_gameSettings;
     s32 row = 0;
     s32 record;
@@ -31,8 +35,8 @@ void PAKInterface_LabelActiveProfileRows(s32 player) {
             g_profileSlotIndices[record * PROFILE_RECORD_BYTES] == player && globals->status[record].active == 1 &&
             globals->status[record].m_IsBot == 0) {
             struct Label *widget =
-                Node_FindWidgetByResourceId(GUEST_GET(menu->players[player].menuWidget, void *), g_rosterRowIds[row]);
-            GUEST_SET(widget->text, &g_localPlayerProfiles[record * PROFILE_RECORD_BYTES]);
+                Node_FindWidgetByResourceId(((void *)(menu->players[player].menuWidget)), g_rosterRowIds[row]);
+            ((widget->text) = (&g_localPlayerProfiles[record * PROFILE_RECORD_BYTES]));
             row++;
         }
     }

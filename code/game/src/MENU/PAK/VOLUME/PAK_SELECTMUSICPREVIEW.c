@@ -39,12 +39,7 @@ s32 Pak_SelectMusicPreview(s32 unusedEvent, Shared_PakMenu *pThis) {
 s32 Pak_SelectMusicPreview(s32 unused, struct PakControllerRequestView *menu) {
     s32 musicSelection;
     musicSelection = g_menuMusicPreviewSelection;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(menu->inner, struct ControllerButtonFlagsView *)->buttons & 0x20202) {
-#else
-#line 42
-    if (menu->inner->buttons & 0x20202) {
-#endif
+    if (((struct ControllerButtonFlagsView *)(menu->inner))->buttons & 0x20202) {
 #line 43
         musicSelection -= 1;
         if (musicSelection < 0) {
@@ -53,12 +48,7 @@ s32 Pak_SelectMusicPreview(s32 unused, struct PakControllerRequestView *menu) {
             musicSelection = 11;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(menu->inner, struct ControllerButtonFlagsView *)->buttons & 0x4D101) {
-#else
-#line 50
-    if (menu->inner->buttons & 0x4D101) {
-#endif
+    if (((struct ControllerButtonFlagsView *)(menu->inner))->buttons & 0x4D101) {
 #line 51
         musicSelection += 1;
         if (musicSelection >= 23) {

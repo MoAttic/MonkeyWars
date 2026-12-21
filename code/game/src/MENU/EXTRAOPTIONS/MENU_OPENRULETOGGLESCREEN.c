@@ -10,13 +10,7 @@
    its title, heading and the four toggle buttons 0x3B4, 0x3B1, 0x3AD and 0x3AF set from bits of
    g_gameSettings, creates the item list and refreshes the limit markers through Menu_RefreshExtraOptionLocks. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_extraOptionsScreen;
-#else
-#line 11
-extern GUEST_PTR_FIELD(void *) g_extraOptionsScreen;
-#define g_extraOptionsScreen STORAGE_VIEW(g_extraOptionsScreen, struct OptionsOpenScreen *)
-#endif
+extern void *g_extraOptionsScreen;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/SHARED_GAMESLOT.H"
 /* Per-language label pointer tables, indexed by the settings language byte (0x581). */
@@ -65,176 +59,72 @@ s32 Menu_OpenRuleToggleScreen(void *window) {
     SETTINGS_DECL
 
     screen = (struct OptionsOpenScreen *) Cache_AllocateMemory(60);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_extraOptionsScreen, screen);
-#else
-#line 57
-    g_extraOptionsScreen = screen;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(screen->window, window);
-#else
-#line 58
-    screen->window = window;
-#endif
+    ((g_extraOptionsScreen) = (screen));
+    ((screen->window) = (window));
 #line 59
     screen->full = 0;
     /* the hub's item type carries no color; this unit's options view names the byte at +0x1A */
     ((OptionsOpenItem *) Node_FindWidgetByResourceId(window, ID(936)))->color = COLOR;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->title, SmpFade_CreateFadeWidget(ID(936), ID(937)));
-#else
-#line 62
-    g_extraOptionsScreen->title = SmpFade_CreateFadeWidget(ID(936), ID(937));
-#endif
+    ((((struct OptionsOpenScreen *)(g_extraOptionsScreen))->title) = (SmpFade_CreateFadeWidget(ID(936), ID(937))));
 #line 63
     SmpButton_WrapButtonWidget(ID(950));
 
     SETTINGS_INIT
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(n64c_guest_set_ret(&GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[0], SmpButton_CreateListWidget(ID(948), ID(949))), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[0], void *), GUEST_PTR(LABEL1, void *));
-#else
-#line 66
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[0] = SmpButton_CreateListWidget(ID(948), ID(949)), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[0], GUEST_PTR(LABEL1, void *));
-#endif
+    SmpButton_AppendListText(ptr_set_ret(&((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[0], SmpButton_CreateListWidget(ID(948), ID(949))), ((void *)(LABEL0)));
+    SmpButton_AppendListText(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[0])), ((void *)(LABEL1)));
 #line 68
     if (SETTINGS_FLAGS & 0x8000000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[0], void *), 1);
-#else
-#line 69
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[0], 1);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[0])), 1);
 #line 70
     } else {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[0], void *), 0);
-#else
-#line 71
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[0], 0);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[0])), 0);
 #line 72
     }
 
     SETTINGS_INIT
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(n64c_guest_set_ret(&GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[1], SmpButton_CreateListWidget(ID(945), ID(946))), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[1], void *), GUEST_PTR(LABEL1, void *));
-#else
-#line 75
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[1] = SmpButton_CreateListWidget(ID(945), ID(946)), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[1], GUEST_PTR(LABEL1, void *));
-#endif
+    SmpButton_AppendListText(ptr_set_ret(&((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[1], SmpButton_CreateListWidget(ID(945), ID(946))), ((void *)(LABEL0)));
+    SmpButton_AppendListText(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[1])), ((void *)(LABEL1)));
 #line 77
     if (SETTINGS_FLAGS & 0x10000000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[1], void *), 1);
-#else
-#line 78
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[1], 1);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[1])), 1);
 #line 79
     } else {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[1], void *), 0);
-#else
-#line 80
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[1], 0);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[1])), 0);
 #line 81
     }
 
     SETTINGS_INIT
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(n64c_guest_set_ret(&GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[2], SmpButton_CreateListWidget(ID(941), ID(942))), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[2], void *), GUEST_PTR(LABEL1, void *));
-#else
-#line 84
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[2] = SmpButton_CreateListWidget(ID(941), ID(942)), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[2], GUEST_PTR(LABEL1, void *));
-#endif
+    SmpButton_AppendListText(ptr_set_ret(&((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[2], SmpButton_CreateListWidget(ID(941), ID(942))), ((void *)(LABEL0)));
+    SmpButton_AppendListText(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[2])), ((void *)(LABEL1)));
 #line 86
     if (SETTINGS_FLAGS & 0x8) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[2], void *), 1);
-#else
-#line 87
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[2], 1);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[2])), 1);
 #line 88
     } else {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[2], void *), 0);
-#else
-#line 89
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[2], 0);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[2])), 0);
 #line 90
     }
 
     SETTINGS_INIT
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(n64c_guest_set_ret(&GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[3], SmpButton_CreateListWidget(ID(943), ID(944))), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[3], void *), GUEST_PTR(LABEL1, void *));
-#else
-#line 93
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[3] = SmpButton_CreateListWidget(ID(943), ID(944)), GUEST_PTR(LABEL0, void *));
-    SmpButton_AppendListText(g_extraOptionsScreen->buttons[3], GUEST_PTR(LABEL1, void *));
-#endif
+    SmpButton_AppendListText(ptr_set_ret(&((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[3], SmpButton_CreateListWidget(ID(943), ID(944))), ((void *)(LABEL0)));
+    SmpButton_AppendListText(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[3])), ((void *)(LABEL1)));
 #line 95
     if (SETTINGS_FLAGS & 0x20000000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[3], void *), 1);
-#else
-#line 96
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[3], 1);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[3])), 1);
 #line 97
     } else {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->buttons[3], void *), 0);
-#else
-#line 98
-        SmpButton_SelectListEntry(g_extraOptionsScreen->buttons[3], 0);
-#endif
+        SmpButton_SelectListEntry(((void *)(((struct OptionsOpenScreen *)(g_extraOptionsScreen))->buttons[3])), 0);
 #line 99
     }
 
     SmpButton_WrapButtonWidget(ID(940));
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->cursor, (OptionsOpenItem *) Node_FindWidgetByResourceId(window, ID(951)));
-#else
-#line 102
-    g_extraOptionsScreen->cursor = (OptionsOpenItem *) Node_FindWidgetByResourceId(window, ID(951));
-#endif
+    ((((struct OptionsOpenScreen *)(g_extraOptionsScreen))->cursor) = ((OptionsOpenItem *) Node_FindWidgetByResourceId(window, ID(951))));
 #line 103
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->length = 0;
-#else
-#line 103
-    g_extraOptionsScreen->length = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->mode = 0;
-#else
-#line 104
-    g_extraOptionsScreen->mode = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->open = 1;
-#else
-#line 105
-    g_extraOptionsScreen->open = 1;
-#endif
+    ((struct OptionsOpenScreen *)(g_extraOptionsScreen))->length = 0;
+    ((struct OptionsOpenScreen *)(g_extraOptionsScreen))->mode = 0;
+    ((struct OptionsOpenScreen *)(g_extraOptionsScreen))->open = 1;
     /* the hub publishes the list builder as returning the word naming the list; the member stores it */
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_extraOptionsScreen, struct OptionsOpenScreen *)->list, SmpFlicker_CreateFlickerWidget(ID(938), 110));
-#else
-#line 107
-    g_extraOptionsScreen->list = SmpFlicker_CreateFlickerWidget(ID(938), 110);
-#endif
+    ((((struct OptionsOpenScreen *)(g_extraOptionsScreen))->list) = (SmpFlicker_CreateFlickerWidget(ID(938), 110)));
 #line 108
     Menu_RefreshExtraOptionLocks();
     return 0;

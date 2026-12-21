@@ -1,4 +1,6 @@
+#include "COMMON/SESSION_CALLBACKS.H"
 #include "TYPES.H"
+extern u32 osVirtualToPhysical(void *);
 #include "COMMON/GAME_SESSION.H"
 
 /* Builds and submits the current frame, records its timing, and advances the fade transition. */
@@ -35,17 +37,15 @@
 #include "renderer/r_texrect.h"
 #include "PORT/RENDER_SPAN.H"
 #line 35
-extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
+extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
-#if __SIZEOF_POINTER__ > 4
 extern void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight);
-#endif
 extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
-extern void SubmitFrameTasks(TimingWorld *,Frame *);
+extern void SubmitFrameTasks(Display *,Frame *);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
-void BuildAndSubmitSessionFrame(TimingWorld *world) {
+void BuildAndSubmitSessionFrame(GameSession *world) {
     u8 color[4];
-    void (*draw)(TimingWorld *);
+    void (*draw)(GameSession *);
     f32 updatedFade;
     f32 fadeLimit;
     f32 fade;
@@ -66,32 +66,22 @@ void BuildAndSubmitSessionFrame(TimingWorld *world) {
     R_InterpGlobalBeginTick();
     previousMode = (u32) start;
     startTime = start;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_currentTaskFrame, GUEST_GET(g_gameSession.ring.current, Frame *));
-#else
-#line 64
-    g_currentTaskFrame = g_gameSession.ring.current;
-#endif
+    ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 65
-    GUEST_GET(g_currentTaskFrame, Frame *)->resourceSlot = g_lightingBufferIndex;
+    ((Frame *)(g_currentTaskFrame))->resourceSlot = g_lightingBufferIndex;
     Cache_SelectResourceSlot(0, g_lightingBufferIndex);
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
     BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the host may present it on a later tick. */
-    R_QueueFrameTarget(GUEST_WORD(u32, GUEST_GET(g_currentTaskFrame, Frame *)->colorImage) & 0x1FFFFFFFu,
+    R_QueueFrameTarget(osVirtualToPhysical(((Frame *)g_currentTaskFrame)->colorImage),
                        R_InterpTick(R_InterpGlobal()), (uint16_t)g_hudReferenceViewportWidth,
                        (uint16_t)g_hudReferenceViewportHeight);
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
-    Camera_UpdateViewportLayoutAndBounds(&world->viewport);
+    Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);
     CommitSessionInputs(world);
-#if __SIZEOF_POINTER__ > 4
-    draw = GUEST_GET_CB(g_sessionDrawHandlers[world->currentMode].draw, void (*)(TimingWorld *));
-#else
-#line 73
-    draw = g_sessionDrawHandlers[world->currentMode].draw;
-#endif
+    draw = ((void (*)(GameSession *))(g_sessionCallbacks[world->mode].draw));
 #line 74
     if (draw != 0) {
         draw(world);
@@ -101,7 +91,7 @@ void BuildAndSubmitSessionFrame(TimingWorld *world) {
         color[0] = 0;
         color[1] = 0;
         color[2] = 0;
-        fadeLimit = world->fade;
+        fadeLimit = world->timer;
         alpha = 0xFF;
         if (!(fadeLimit < 0.0f)) {
             alpha = 0;
@@ -123,76 +113,59 @@ void BuildAndSubmitSessionFrame(TimingWorld *world) {
         R_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
         g_selectionMessageStage--;
     }
-#if __SIZEOF_POINTER__ > 4
     Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_currentTaskFrame, Frame *)->ticks = (s32) g_frameTimingTicks;
-#else
-#line 119
-    g_currentTaskFrame->ticks = (s32) g_frameTimingTicks;
-#endif
+    ((Frame *)(g_currentTaskFrame))->ticks = (s32) g_frameTimingTicks;
     end = osGetTime();
     duration = ((end - startTime) << 6) / 3;
     elapsed = (f32)duration;
     rwFrameBuildSeconds = elapsed * g_frameBuildTickScale;
     if (Cache_FinishResourceSlot() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        SubmitFrameTasks(world, GUEST_GET(g_currentTaskFrame, Frame *));
-#else
-#line 125
-        SubmitFrameTasks(world, g_currentTaskFrame);
-#endif
+        SubmitFrameTasks(&world->ring, ((Frame *)(g_currentTaskFrame)));
     } else {
-#if __SIZEOF_POINTER__ > 4
-        osSendMesg(&g_gameSchedulerMessageQueue, GUEST_WORD(OSMesg, &GUEST_GET(g_currentTaskFrame, Frame *)->done), 1);
-#else
-#line 127
-        osSendMesg(&g_gameSchedulerMessageQueue, &g_currentTaskFrame->done, 1);
-#endif
+        osSendMesg(&g_gameSchedulerMessageQueue, ((OSMesg)(&((Frame *)(g_currentTaskFrame))->done)), 1);
 #line 128
     }
-    if (hasFadeMode(&world->fadeMode)) {
+    if (hasFadeMode(&world->phase)) {
         speed = g_sessionFrameFadeRate;
-        if(world->fadeFast) speed = g_sessionFrameFastFadeRate;
+        if(world->fastFade) speed = g_sessionFrameFastFadeRate;
         fadeOutSpeed = speed;
-        fadeMode = world->fadeMode;
+        fadeMode = world->phase;
         if (fadeMode != 1) {
             if (fadeMode == 2) {
-                fade = world->fade;
+                fade = world->timer;
                 step = 0.0f;
                 if (fade > step) {
                     speed = g_frameElapsedTime;
                     updatedFade = fade - (fadeOutSpeed * speed);
-                    world->fade = updatedFade;
+                    world->timer = updatedFade;
                     if (updatedFade < step) {
-                        world->fade = 0.0f;
+                        world->timer = 0.0f;
                     }
                 } else {
-                    world->fade = fade - g_sessionFrameFadeHoldStep;
+                    world->timer = fade - g_sessionFrameFadeHoldStep;
                 }
-                if (world->fade < g_sessionFrameFadeTransitionThreshold) {
-                    previousMode = world->currentMode;
-                    world->currentMode = 20;
-                    world->fade = 0;
-                    world->fadeMode = 1;
+                if (world->timer < g_sessionFrameFadeTransitionThreshold) {
+                    previousMode = world->mode;
+                    world->mode = 20;
+                    world->timer = 0;
+                    world->phase = 1;
                     world->previousMode = previousMode;
                 }
             }
         } else {
             step = g_frameElapsedTime;
-            fade = world->fade;
+            fade = world->timer;
             if (step < g_sessionFrameMinimumFadeStep) {
                 nextFade = fade + (speed * g_sessionFrameMinimumFadeStep);
             } else {
                 nextFade = fade + (speed * step);
             }
             fadeLimit = g_sessionFrameFadeMaximum;
-            world->fade = nextFade;
+            world->timer = nextFade;
             if (fadeLimit <= nextFade) {
-                world->fadeMode = 0;
-                world->fade = fadeLimit;
-                world->fadeFast = 0;
+                world->phase = 0;
+                world->timer = fadeLimit;
+                world->fastFade = 0;
             }
         }
     }

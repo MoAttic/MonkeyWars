@@ -2,8 +2,8 @@
 #ifndef COMMON_HOST_LIBC_H
 #define COMMON_HOST_LIBC_H
 #include <stddef.h>
-void *Libc_CopyBytes(void *destination, const void *source, size_t count);
-char *Libc_FindStringByte(const char *text, int byte);
-size_t Libc_StringLength(const char *text);
-int Libc_FormatString(char *destination, const char *format, ...);
+void *native_copy_bytes(void *destination, const void *source, size_t count);
+char *native_string_find(const char *text, int byte);
+size_t native_string_length(const char *text);
+int native_sprintf(char *destination, const char *format, ...);
 #endif

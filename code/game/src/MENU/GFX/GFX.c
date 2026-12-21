@@ -22,6 +22,6 @@ unsigned int k_GfxEncodedWordsBlock1[1] = {
 /* 804143B0_2.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 f64 Gfx_GetConvertedCounterRatio(void) {
-    return Libc_SignedLongLongToDoubleUsRev1(osGetTime()) / Libc_SignedLongLongToDoubleUsRev1(g_systemClockFrequency);
+    return native_floatdidf(osGetTime()) / native_floatdidf(g_systemClockFrequency);
 }
 #endif

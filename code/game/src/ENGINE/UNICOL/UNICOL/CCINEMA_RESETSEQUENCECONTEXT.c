@@ -13,49 +13,19 @@
 
 void CCinema_ResetSequenceContext(void)
 {
-#if __SIZEOF_POINTER__ > 4
-    Shared_MenuContext *p = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
-#else
-#line 16
-    Shared_MenuContext *p = g_cinemaSequenceState;
-#endif
+    Shared_MenuContext *p = ((Shared_MenuContext *)(g_cinemaSequenceState));
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->owner, 0);
-#else
-#line 18
-    p->owner = 0;
-#endif
+    ((p->owner) = (void *)(0));
 #line 19
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->resource, 0);
-#else
-#line 19
-    p->resource = 0;
-#endif
+    ((p->resource) = (void *)(0));
 #line 20
     p->unknown08 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->onClose, 0);
-#else
-#line 21
-    p->onClose = 0;
-#endif
+    ((p->onClose) = (void *)(0));
 #line 22
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->callback10, 0);
-#else
-#line 22
-    p->callback10 = 0;
-#endif
+    ((p->callback10) = (void *)(0));
 #line 23
     p->reservedWord1 = 0;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->target, 0);
-#else
-#line 24
-    p->target = 0;
-#endif
+    ((p->target) = (void *)(0));
 #line 25
     p->time = 0;
     p->time20 = 0;
@@ -88,19 +58,9 @@ void CCinema_ResetSequenceContext(void)
     p->targetD8 = -1;
     p->resourceDC = -1;
     p->requestE0 = -1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->callbackE4, 0);
-#else
-#line 56
-    p->callbackE4 = 0;
-#endif
+    ((p->callbackE4) = (void *)(0));
 #line 57
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(p->callbackE8, 0);
-#else
-#line 57
-    p->callbackE8 = 0;
-#endif
+    ((p->callbackE8) = (void *)(0));
 #line 58
     p->reservedWord2 = 0;
     p->position.x = 0;

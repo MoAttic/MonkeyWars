@@ -50,19 +50,9 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     f32 height;
     f32 aimHeight;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->views5DC.view5DC_2.view)!= 0) {
-#else
-#line 53
-    if (player->views5DC.view5DC_2.view != 0) {
-#endif
+    if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
 #line 54
-#if __SIZEOF_POINTER__ > 4
-        origin = GUEST_GET(player->views5DC.view5DC_2.view, struct View *)->position;
-#else
-#line 54
-        origin = player->views5DC.view5DC_2.view->position;
-#endif
+        origin = ((struct View *)(player->views5DC.view5DC_2.view))->position;
 #line 55
     } else {
         Player_GetPlayerViewTranslation(player, &origin);
@@ -85,19 +75,9 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     Graphu64_ConvertMatrixToFixed(&matrix, &player->views1480.view1480_1.beams[g_lightingBufferIndex]);
 
     aim = player->views1464.view1464_1.aim;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(player->views5DC.view5DC_2.view)!= 0) {
-#else
-#line 76
-    if (player->views5DC.view5DC_2.view != 0) {
-#endif
+    if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
 #line 77
-#if __SIZEOF_POINTER__ > 4
-        height = GUEST_GET(player->views5DC.view5DC_2.view, struct View *)->position.y - player->views1C.view260_26.muzzle.y;
-#else
-#line 77
-        height = player->views5DC.view5DC_2.view->position.y - player->views1C.view260_26.muzzle.y;
-#endif
+        height = ((struct View *)(player->views5DC.view5DC_2.view))->position.y - player->views1C.view260_26.muzzle.y;
 #line 78
         aimHeight = aim.y;
         height = height < 0.0f ? aimHeight + height : aimHeight - height;

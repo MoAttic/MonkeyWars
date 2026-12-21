@@ -19,10 +19,6 @@ VoiceScaleEntry g_soundVolumeScales[31] = {
     {1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f},
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_LOOKUPPANVALUE_LOOKUPPANVALUE_C.H")
-#include "../../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_CHANNEL_LOOKUPPANVALUE_LOOKUPPANVALUE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

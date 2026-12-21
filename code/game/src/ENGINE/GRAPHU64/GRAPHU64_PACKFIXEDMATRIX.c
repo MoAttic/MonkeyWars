@@ -152,7 +152,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     f32 length;
 
     Graphu64_SubtractVectors(&forward, target, eye);
-    length = Gu_Sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
+    length = R_Sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
     if (0.001f < length) {
         length = -1.0f / length;
         forward.x *= length;
@@ -165,7 +165,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     }
 
     Graphu64_CrossVectors(&right, up, &forward);
-    length = Gu_Sqrtf(right.x * right.x + right.y * right.y + right.z * right.z);
+    length = R_Sqrtf(right.x * right.x + right.y * right.y + right.z * right.z);
     if (0.001f < length) {
         length = 1.0f / length;
         right.x *= length;
@@ -178,7 +178,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     }
 
     Graphu64_CrossVectors(&upward, &forward, &right);
-    length = 1.0f / Gu_Sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
+    length = 1.0f / R_Sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
     upward.x *= length;
     upward.y *= length;
     upward.z *= length;
@@ -341,15 +341,15 @@ void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 amount, CQuatern *a, C
     }
 
     angle = Graphu64_ArcCos(dot);
-    sine = Gu_Sinf(angle);
+    sine = R_Sinf(angle);
     if (sine == 0.0f) {
         *out = *a;
         return;
     }
 
     inverseSine = g_matrixAndSlerpUnitConstants[1] / sine;
-    scaleA = Gu_Sinf((g_matrixAndSlerpUnitConstants[1] - amount) * angle) * inverseSine;
-    scaleB = Gu_Sinf(amount * angle) * inverseSine;
+    scaleA = R_Sinf((g_matrixAndSlerpUnitConstants[1] - amount) * angle) * inverseSine;
+    scaleB = R_Sinf(amount * angle) * inverseSine;
     if (dot < negativeDot) {
         other = &negative;
     }
@@ -397,7 +397,7 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount,
         out->y = a->y + amount * (other->y - a->y);
         out->z = a->z + amount * (other->z - a->z);
         out->w = a->w + amount * (other->w - a->w);
-        magnitude = Gu_Sqrtf((out->x * out->x) + (out->y * out->y) +
+        magnitude = R_Sqrtf((out->x * out->x) + (out->y * out->y) +
                                   (out->z * out->z) + (out->w * out->w));
         if (magnitude != 0.0f) {
             scale = g_quaternionInterpolationThresholdConstants[1] / magnitude;
@@ -408,15 +408,15 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount,
         }
     } else {
         angle = Graphu64_ArcCos(dot);
-        sine = Gu_Sinf(angle);
+        sine = R_Sinf(angle);
         if (sine == 0.0f) {
             *out = *a;
             return;
         }
 
         inverseSine = g_quaternionSlerpUnitScale / sine;
-        scaleA = Gu_Sinf((g_quaternionSlerpUnitScale - amount) * angle) * inverseSine;
-        scaleB = Gu_Sinf(amount * angle) * inverseSine;
+        scaleA = R_Sinf((g_quaternionSlerpUnitScale - amount) * angle) * inverseSine;
+        scaleB = R_Sinf(amount * angle) * inverseSine;
         if (dot < negativeDot) {
             other = &negative;
         }
@@ -443,7 +443,7 @@ CVector3 Graphu64_BlendRandomDirection(CVector3 *in, f32 amount) {
     random.z = (f32)((Graphu64_NextRandom() % 20000) - 10000);
     randomPtr = &random;
 
-    randomMagnitude = Gu_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -453,7 +453,7 @@ CVector3 Graphu64_BlendRandomDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = Gu_Sqrtf((in->x * in->x) +
+    inputMagnitude = R_Sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -485,7 +485,7 @@ CVector3 Graphu64_BlendRandomXDirection(CVector3 *in, f32 amount) {
     random.z = in->z;
     randomPtr = &random;
 
-    randomMagnitude = Gu_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -495,7 +495,7 @@ CVector3 Graphu64_BlendRandomXDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = Gu_Sqrtf((in->x * in->x) +
+    inputMagnitude = R_Sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -526,7 +526,7 @@ CVector3 Graphu64_BlendRandomYDirection(CVector3 *in, f32 amount) {
     random.z = in->z;
     randomPtr = &random;
 
-    randomMagnitude = Gu_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -536,7 +536,7 @@ CVector3 Graphu64_BlendRandomYDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = Gu_Sqrtf((in->x * in->x) +
+    inputMagnitude = R_Sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -568,7 +568,7 @@ CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount
         f32 magnitude;
         f32 scale;
 
-        magnitude = Gu_Sqrtf((randomPtr->x * randomPtr->x) +
+        magnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
                                   (randomPtr->y * randomPtr->y) +
                                   (randomPtr->z * randomPtr->z));
         if (magnitude != 0.0f) {
@@ -582,7 +582,7 @@ CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount
         f32 magnitude;
         f32 scale;
 
-        magnitude = Gu_Sqrtf((in->x * in->x) +
+        magnitude = R_Sqrtf((in->x * in->x) +
                                   (in->y * in->y) +
                                   (in->z * in->z));
         if (magnitude != 0.0f) {
@@ -614,7 +614,7 @@ CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *input) {
     f32 angle;
     f32 axisMagnitude;
 
-    magnitude = Gu_Sqrtf((input->x * input->x) +
+    magnitude = R_Sqrtf((input->x * input->x) +
                               (input->y * input->y) +
                               (input->z * input->z));
     if (magnitude == 0.0f) {
@@ -647,12 +647,12 @@ pole:
             f32 scale;
 
             halfAngle = 0.0f;
-            scale = Gu_Sinf(halfAngle);
+            scale = R_Sinf(halfAngle);
             result.z = normalized.z * scale;
             g_turretAimSine = scale;
             result.x = halfAngle;
             result.y = halfAngle;
-            result.w = Math_Cosf(halfAngle);
+            result.w = R_Cosf(halfAngle);
         }
         } else {
 general:
@@ -667,7 +667,7 @@ general:
             axis.y = (basis.z * normalized.x) - (basis.x * normalized.z);
             axis.z = (basis.x * normalized.y) - (basis.y * normalized.x);
 
-            axisMagnitude = Gu_Sqrtf((axis.x * axis.x) +
+            axisMagnitude = R_Sqrtf((axis.x * axis.x) +
                                           (axis.y * axis.y) +
                                           (axis.z * axis.z));
             if (axisMagnitude != 0.0f) {
@@ -680,12 +680,12 @@ general:
             }
 
             halfAngle = angle * g_quaternionHalfAngleScale;
-            scale = Gu_Sinf(halfAngle);
+            scale = R_Sinf(halfAngle);
             result.x = axis.x * scale;
             result.y = axis.y * scale;
             result.z = axis.z * scale;
             g_turretAimSine = scale;
-            result.w = Math_Cosf(halfAngle);
+            result.w = R_Cosf(halfAngle);
         }
         }
     }

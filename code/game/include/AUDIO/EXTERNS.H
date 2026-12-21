@@ -14,39 +14,22 @@
 
 
 
-extern s32 alSndpGetState(void *sound);
+extern s32 rw_audio_snd_state(void *sound);
 
 static __inline__ void release(SlotCC *slot) {
-#if __SIZEOF_POINTER__ > 4
-    AudioSoundPlayerOwnerView *owner = GUEST_GET(slot->owner, AudioSoundPlayerOwnerView *);
+    AudioSoundPlayerOwnerView *owner = ((AudioSoundPlayerOwnerView *)(slot->owner));
     void *sound;
 
     slot->active = 1;
     slot->flag = 0;
     if (slot->key != owner->key) {
         sound = owner->sound;
-        alSndpSetSound(sound, owner->samples[slot->index]);
-        if (alSndpGetState(sound) != 0) {
-            alSndpStop(sound);
+        rw_audio_snd_select(sound, owner->samples[slot->index]);
+        if (rw_audio_snd_state(sound) != 0) {
+            rw_audio_snd_stop(sound);
         }
         slot->state = -1;
     }
-#else
-#line 20
-    AudioSoundPlayerOwnerView *owner = slot->owner;
-    void *sound;
-
-    slot->active = 1;
-    slot->flag = 0;
-    if (slot->key != owner->key) {
-        sound = owner->sound;
-        alSndpSetSound(sound, owner->samples[slot->index]);
-        if (alSndpGetState(sound) != 0) {
-            alSndpStop(sound);
-        }
-        slot->state = -1;
-    }
-#endif
 #line 33
 }
 #endif

@@ -13,14 +13,8 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
 /* The definition is f32 (MOTION_TRACK_DECODE_RANGE_END.H); passing it as s32 routes the third argument of Polytrak2_ScaleToRange into edi instead of xmm2 on x86_64. */
 extern f32 g_motionTrackDecodeRangeEnd;
-#else
-#line 15
-extern float g_motionTrackDecodeRangeEnd;
-#define g_motionTrackDecodeRangeEnd STORAGE_VIEW(g_motionTrackDecodeRangeEnd, s32)
-#endif
 #line 16
 
 
@@ -92,14 +86,8 @@ void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, u32 *stream) {
         second = Polytrak2_ReadBitsAndAdvance(&bits, 6);
         lo = Polytrak2_UnpackUnitValue((f32)first, 6);
         hi = Polytrak2_UnpackUnitValue((f32)second, 6);
-#if __SIZEOF_POINTER__ > 4
         lo = Polytrak2_ScaleToRange(lo, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
         hi = Polytrak2_ScaleToRange(hi, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
-#else
-#line 86
-        lo = ((f32 (*)(f32, f32, s32))Polytrak2_ScaleToRange)(lo, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
-        hi = ((f32 (*)(f32, f32, s32))Polytrak2_ScaleToRange)(hi, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
-#endif
 #line 88
     }
     curve->baseValue = lo;
@@ -152,12 +140,7 @@ inline static void write_bits(u32 value, u32 bitAddress, u32 width)
     high = value >> remaining;
   }
   address = (bitAddress & 0xF0000000) | (((u32) (bitAddress & 0x0FFFFFE0)) >> 3);
-#if __SIZEOF_POINTER__ > 4
-  words = GUEST_PTR(address, PackedBitWords *);
-#else
-#line 139
-  words = (PackedBitWords *) address;
-#endif
+  words = ((PackedBitWords *)(address));
 #line 140
   words->low = (words->low & (~lowMask)) | low;
   words->high = (words->high & (~highMask)) | high;

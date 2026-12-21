@@ -1,4 +1,4 @@
 #ifndef DATA_WEAPON_EVENT_CALLBACKS_WEAPONAI_TRYENTERALTERNATEAMMOMODE_H
 #define DATA_WEAPON_EVENT_CALLBACKS_WEAPONAI_TRYENTERALTERNATEAMMOMODE_H
-extern char addrLow_Weaponai_TryEnterAlternateAmmoMode[];
+extern char Weaponai_TryEnterAlternateAmmoMode[];
 #endif

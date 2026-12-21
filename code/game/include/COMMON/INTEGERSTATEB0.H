@@ -11,7 +11,7 @@ extern int g_frontendScreenInitialized;
 struct GameSession;
 #include "COMMON/GAME_SESSION.H"
 
-extern void DrawSessionWithRoundTimeout(GameSession *session);
+extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
 
 
 struct IntegerStateB0;
@@ -29,8 +29,6 @@ typedef struct IntegerStateB0 IntegerStateB0;
 extern float g_gameClockTicksPerSecond;
 extern float g_gameClockUnitIncrement;
 
-struct IntroBackdropStateView;
-typedef struct IntroBackdropStateView IntroBackdropStateView;
 
 extern float g_attractTimeoutBegin;
 
@@ -39,7 +37,6 @@ extern float g_introInitialFadeTimer;
 struct GameSession;
 
 
-struct IntroBackdropStateView;
 
 extern int g_modeFourFrameCounter;
 

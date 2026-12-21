@@ -14,12 +14,7 @@ s32 PAKInterface_CountPendingPlayerPanels(void) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state != 0 && GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state != 14 && GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state != 17) {
-#else
-#line 17
-        if (g_pakProfileScreenState->players[i].state != 0 && g_pakProfileScreenState->players[i].state != 14 && g_pakProfileScreenState->players[i].state != 17) {
-#endif
+        if (((struct PakMenuController *)(g_pakProfileScreenState))->players[i].state != 0 && ((struct PakMenuController *)(g_pakProfileScreenState))->players[i].state != 14 && ((struct PakMenuController *)(g_pakProfileScreenState))->players[i].state != 17) {
             count++;
         }
     }

@@ -6,13 +6,8 @@
 #include "COMMON/LISTHEADER.H"
 extern void Link_ClearActorFlagMask(struct LevelActor *object);
 extern void Link_SetActorFlagMask(LevelActor *actor);
-#if __SIZEOF_POINTER__ > 4
 extern void Link_RequestOwnerTrack(void *, void *unused1, void *);
 extern void Link_RequestGlobalTrack(void *);
-#else
-extern void Link_RequestOwnerTrack(s32, s32 unused1, s32);
-extern void Link_RequestGlobalTrack(s32);
-#endif
 extern void Link_CaptureActorTransform(void *, void *);
 extern void Link_DispatchTriggerAudio(s32, s32, Trigger *trigger);
 extern void Link_DeactivateActorState(struct Shared_Actor *actor, s32 *stateFlags);

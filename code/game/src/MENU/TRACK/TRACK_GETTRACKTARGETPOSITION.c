@@ -34,20 +34,10 @@ CVector3 Track_GetTrackTargetPosition(f32 t) {
     idx = 0;
     i = 0;
     end = start;
-#if __SIZEOF_POINTER__ > 4
-    while (i < *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
-#else
-#line 37
-    while (i < *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0))) {
-#endif
+    while (i < *((s32 *)GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0))) {
 #line 38
         idx = i;
-#if __SIZEOF_POINTER__ > 4
-        clip = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 1);
-#else
-#line 39
-        clip = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), idx), 1);
-#endif
+        clip = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), idx), 1);
 #line 40
         count = clip[1];
         keys = (TrackTransformKey *)(clip + 2);
@@ -56,12 +46,7 @@ CVector3 Track_GetTrackTargetPosition(f32 t) {
         if (idx == 0 && t <= start) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (idx == *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0)) - 1 && end < t) {
-#else
-#line 47
-        if (idx == *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0)) - 1 && end < t) {
-#endif
+        if (idx == *((s32 *)GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0)) - 1 && end < t) {
 #line 48
             break;
         }
@@ -70,12 +55,7 @@ CVector3 Track_GetTrackTargetPosition(f32 t) {
             break;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (((s32 *)GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 2))[1] != 0) {
-#else
-#line 55
-    if (((s32 *)GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), idx), 2))[1] != 0) {
-#endif
+    if (((s32 *)GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), idx), 2))[1] != 0) {
 #line 56
         t = start;
     }

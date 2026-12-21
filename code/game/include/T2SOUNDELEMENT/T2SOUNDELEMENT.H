@@ -2,9 +2,9 @@
 #define T2SOUNDELEMENT_T2SOUNDELEMENT_H
 #include "COMMON/STATERECAT34.H"
 extern void SoundElement_InitializeContext(void);
-extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, s32 spatialMode, s32 ownerId, f32 playbackScale);
+extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, void *trackedPosition, s32 ownerId, f32 playbackScale);
 extern s32 SoundElement_PlayFlatSound(s32 track);
-extern s32 SoundElement_PlayInstrumentAtPosition(s32 index, CVector3 position, s32 voiceParameter);
+extern s32 SoundElement_PlayInstrumentAtPosition(s32 index, CVector3 position, void *trackedPosition);
 extern int SoundElement_PlayFlatInstrument(int index);
 extern s32 SoundElement_CountOwnerVoices(s32 owner);
 extern void SoundElement_PlayDialogGroup(s32 callback);

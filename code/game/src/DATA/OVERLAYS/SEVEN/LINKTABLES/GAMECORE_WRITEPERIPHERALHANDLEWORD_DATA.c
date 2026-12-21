@@ -27,14 +27,7 @@ unsigned short D_src_af61b546[8] = {
 /* ROM-grounded us-rev1 data; explicit withholding in other holders. */
 extern char g_diskPiHandle[];
 extern char g_diskPeripheralHandle[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_gamecoreWriteperipheralhandlewordDataAddressWords[2] = {
+void *g_gamecoreWriteperipheralhandlewordDataAddressWords[2] = {
     { 0x8014E950u }, { 0x8014E9D0u },
 };
-#else
-#line 30
-void * g_gamecoreWriteperipheralhandlewordDataAddressWords[2] = {
-    (void *)&g_diskPiHandle, (void *)&g_diskPeripheralHandle,
-};
-#endif
 #endif

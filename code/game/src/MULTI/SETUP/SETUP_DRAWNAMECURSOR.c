@@ -39,7 +39,7 @@ void Setup_DrawNameCursor(void *menu, MenuLocalizedTextItemView *item, void *thi
     s32 x;
     unsigned int bits;
 
-    i = Player_GetPlayerIndex(&g_playerViewRenderContext, GUEST_PTR(style->id, void *));
+    i = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(style->id)));
     if (g_multiplayerNameEntryStates[i].timer <= g_multiplayerNameCursorConstantWordsUsRev1[0]) {
         width = Menu_GetWidgetStyle(menu)->value * (f32)g_hudReferenceViewportWidth * g_multiplayerNameCursorWidthScale;
         x = (f32)item->x + (f32)g_multiplayerNameEntryStates[i].value * width;
@@ -52,5 +52,5 @@ void Setup_DrawNameCursor(void *menu, MenuLocalizedTextItemView *item, void *thi
             OnScreen_DrawBevelBox(x, item->y - 2, (f32)x + width, item->y, 0, 0, 0xFF, 0xFF, 0xFF, (u8)bits);
         }
     }
-    Menu_DrawLocalizedMenuItemText(menu, GUEST_WORD(int, item), GUEST_WORD(int, third), GUEST_WORD(int, style));
+    Menu_DrawLocalizedMenuItemText(menu, ((int)(item)), ((int)(third)), ((int)(style)));
 }

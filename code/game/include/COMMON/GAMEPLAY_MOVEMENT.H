@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_MOVEMENT_H
 #define COMMON_GAMEPLAY_MOVEMENT_H
@@ -22,19 +22,9 @@ struct Shared_Model {
 typedef struct Shared_StateInfo Shared_StateInfo;
 struct Shared_StateInfo {
     s32 reservedWord; /* +0x0: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr update;
-#else
-#line 23
-    void (*update)(void *, void *); /* +0x4: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-#endif
+    void *update;
 #line 24
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr flags;
-#else
-#line 24
-    s32 * flags; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-#endif
+    void *flags;
 #line 25
     s32 pad0C[3]; /* +0xC: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
 };
@@ -70,12 +60,7 @@ struct Shared_Pickup {
     char pad0[0x8];
     CVector3 pos; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     s32 pad14; /* +0x14: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr def;
-#else
-#line 59
-    struct Shared_PickupDef * def; /* +0x18: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-#endif
+    void *def;
 #line 60
 };
 
@@ -171,11 +156,7 @@ static inline s32 strideSound(s32 index) {
 }
 
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_MOVEMENT_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_GAMEPLAY_MOVEMENT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

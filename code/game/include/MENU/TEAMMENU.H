@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_TEAMMENU_H
 #define MENU_TEAMMENU_H
@@ -18,12 +18,7 @@ struct Shared_ActorView;
 /* The weapon barrel (wheel) menu: CBarrel_t and CBarrelWeapon_t of the debug catalog. */
 typedef struct CBarrelWeapon_t {
     s32 m_Weapon;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pInfo;
-#else
-#line 19
     void *m_pInfo;
-#endif
 #line 20
     s32 m_bEnabled;
     f32 m_Rot;
@@ -69,47 +64,22 @@ struct ControllerAxesView;
 struct TeamMenuPlayerControllerView;
 struct TeamMenuPlayerControllerView {
     char pad0[0x698];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 64
-    struct ControllerAxesView *controller;
-#endif
+    void *controller;
 #line 65
 };
 
 struct TeamWeaponRuntimePlayerView;
 struct TeamWeaponRuntimePlayerView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr options;
-#else
-#line 70
-    char * options;
-#endif
+    void *options;
 #line 71
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x670 - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 71
-    char pad5D8[0x670 - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x670 - 0x5D8 - sizeof(void *)];
 #line 72
     f32 shieldDuration;
     char pad670[0x698 - 0x670 - sizeof(f32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 74
-    char * controller;
-#endif
+    void *controller;
 #line 75
-#if __SIZEOF_POINTER__ > 4
-    char pad698[0x11B4 - 0x698 - sizeof(N64cGuestPtr)];
-#else
-#line 75
-    char pad698[0x11B4 - 0x698 - sizeof(char*)];
-#endif
+    char pad698[0x11B4 - 0x698 - sizeof(void *)];
 #line 76
     s32 locked;
     char pad11B4[0x11B8 - 0x11B4 - sizeof(s32)];
@@ -167,12 +137,7 @@ struct Entry34;
 struct Entry34 {
     char pad0[0x1C];
     s32 weapon;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr info;
-#else
-#line 132
     void *info;
-#endif
 #line 133
     s32 owned;
     f32 x;
@@ -211,20 +176,10 @@ struct TeamMenuIconView {
 struct TeamMenuPlayerLinksView;
 struct TeamMenuPlayerLinksView {
     unsigned char padding_0[1496];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr options;
-#else
-#line 170
     void *options;
-#endif
 #line 171
     unsigned char padding_5DC[188];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 172
     void *controller;
-#endif
 #line 173
 };
 
@@ -263,35 +218,15 @@ struct TeamWeaponSelectionPlayerView {
     char pad0[0x38];
     s32 flags;
     char pad38[0x5D8 - 0x38 - sizeof(s32)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr options;
-#else
-#line 210
-    char * options;
-#endif
+    void *options;
 #line 211
-#if __SIZEOF_POINTER__ > 4
-    char pad5D8[0x62E - 0x5D8 - sizeof(N64cGuestPtr)];
-#else
-#line 211
-    char pad5D8[0x62E - 0x5D8 - sizeof(char*)];
-#endif
+    char pad5D8[0x62E - 0x5D8 - sizeof(void *)];
 #line 212
     s16 selectedWeapon;
     char pad62E[0x698 - 0x62E - sizeof(s16)];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 214
-    char * controller;
-#endif
+    void *controller;
 #line 215
-#if __SIZEOF_POINTER__ > 4
-    char pad698[0x770 - 0x698 - sizeof(N64cGuestPtr)];
-#else
-#line 215
-    char pad698[0x770 - 0x698 - sizeof(char*)];
-#endif
+    char pad698[0x770 - 0x698 - sizeof(void *)];
 #line 216
     s16 requestedWeapon;
     char pad770[0xCC0 - 0x770 - sizeof(s16)];
@@ -315,12 +250,7 @@ struct MenuCteamselectDrawTeamWheel {
 };
 
 typedef struct StickInput { char pad00[0xC6]; s8 x, y; } StickInput;
-#if __SIZEOF_POINTER__ > 4
-typedef struct StickPlayer { char pad00[0x698]; N64cGuestPtr input; } StickPlayer;
-#else
-#line 238
-typedef struct StickPlayer { char pad00[0x698]; StickInput *input; } StickPlayer;
-#endif
+typedef struct StickPlayer { char pad00[0x698]; void *input; } StickPlayer;
 #line 239
 
 extern char s_selectTeamText[];
@@ -330,11 +260,7 @@ typedef struct TeamWeaponPlayer TeamWeaponPlayer;
 extern void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponPlayer *player);
 
 extern void SoundElement_StopAudioBySecondaryValue(s32);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_TEAMMENU_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_TEAMMENU_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

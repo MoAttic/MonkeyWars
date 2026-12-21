@@ -93,12 +93,7 @@ void Graphu64_TransposeMatrixBasis(f32 *destination, f32 *source) {
         a2 = a0;
         v1 = (char *)source;
         do {
-#if __SIZEOF_POINTER__ > 4
-            *(f32 *)a2 = *GUEST_PTR((coloff + GUEST_WORD(s32, v1)), f32 *);
-#else
-#line 94
-            *(f32 *)a2 = *(f32 *)(coloff + (s32)v1);
-#endif
+            *(f32 *)a2 = *((f32 *)((coloff + ((s32)(v1)))));
 #line 95
             v1 += sizeof(CQuatern);
             row += 1;
@@ -179,17 +174,17 @@ void Graphu64_GetMatrixScale(void *matrix, f32 *scaleOutput) {
     tmp.x = m->m[0];
     tmp.y = m->m[1];
     tmp.z = m->m[2];
-    scaleOutput[0] = Gu_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
+    scaleOutput[0] = R_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
 
     tmp.x = m->m[4];
     tmp.y = m->m[5];
     tmp.z = m->m[6];
-    scaleOutput[1] = Gu_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
+    scaleOutput[1] = R_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
 
     tmp.x = m->m[8];
     tmp.y = m->m[9];
     tmp.z = m->m[10];
-    scaleOutput[2] = Gu_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
+    scaleOutput[2] = R_Sqrtf((tmp.x * tmp.x) + (tmp.y * tmp.y) + (tmp.z * tmp.z));
 }
 
 void TranslateMatrixLocal(void *matrix, f32 tiltX, f32 lift, f32 translationZ) {
@@ -265,7 +260,7 @@ void BuildPitchMatrix(void *rest, f32 pitchAngle) {
     f32 zero;
     f32 identity;
 
-    sin_v = Gu_Sinf(pitchAngle);
+    sin_v = R_Sinf(pitchAngle);
     zero = 0;
     identity = g_pitchAndRollMatrixUnitConstants[0];
     m->forward.y = -sin_v;
@@ -282,7 +277,7 @@ void BuildPitchMatrix(void *rest, f32 pitchAngle) {
     m->m03 = zero;
     m->m33 = identity;
     m->right.x = identity;
-    cos_v = Math_Cosf(pitchAngle);
+    cos_v = R_Cosf(pitchAngle);
     m->forward.z = cos_v;
     m->up.y = cos_v;
 }
@@ -295,7 +290,7 @@ void BuildYawMatrix(void *matrixStorage, f32 yawAngle)
   f32 zero;
   f32 identity;
   zero = 0;
-  sin_v = Gu_Sinf(yawAngle);
+  sin_v = R_Sinf(yawAngle);
   identity = g_pitchAndRollMatrixUnitConstants[1];
   m->forward.x = sin_v;
   m->right.y = zero;
@@ -311,7 +306,7 @@ void BuildYawMatrix(void *matrixStorage, f32 yawAngle)
   m->m03 = zero;
   m->m33 = identity;
   m->up.y = identity;
-  cos_v = Math_Cosf(yawAngle);
+  cos_v = R_Cosf(yawAngle);
   m->forward.z = cos_v;
   m->right.x = cos_v;
 }
@@ -323,7 +318,7 @@ void BuildRollMatrix(void *matrix, f32 rollAngle) {
     f32 zero;
     f32 one;
 
-    sin_v = Gu_Sinf(rollAngle);
+    sin_v = R_Sinf(rollAngle);
     zero = (f32) 0;
     one = g_translationAndSwappedBasisUnitConstants[0];
     m->right.z = zero;
@@ -338,7 +333,7 @@ void BuildRollMatrix(void *matrix, f32 rollAngle) {
     m->m03 = zero;
     m->forward.z = one;
     m->m33 = one;
-    cos_v = Math_Cosf(rollAngle);
+    cos_v = R_Cosf(rollAngle);
     m->up.y = cos_v;
     m->right.x = cos_v;
     m->up.x = -sin_v;
@@ -352,8 +347,8 @@ void PitchMatrixLocal(void *matrixStorage, f32 pitchAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(pitchAngle);
-    cos_v = Math_Cosf(pitchAngle);
+    sin_v = R_Sinf(pitchAngle);
+    cos_v = R_Cosf(pitchAngle);
     neg_sin = -sin_v;
 
     a = m->up.x;
@@ -376,8 +371,8 @@ void PitchMatrix(void *matrixStorage, f32 pitchAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(pitchAngle);
-    cos_v = Math_Cosf(pitchAngle);
+    sin_v = R_Sinf(pitchAngle);
+    cos_v = R_Cosf(pitchAngle);
     neg_sin = -sin_v;
 
     a = m->right.y;
@@ -404,8 +399,8 @@ void YawMatrixLocal(void *matrix, f32 yawAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(yawAngle);
-    cos_v = Math_Cosf(yawAngle);
+    sin_v = R_Sinf(yawAngle);
+    cos_v = R_Cosf(yawAngle);
     neg_sin = -sin_v;
 
     a = m->right.x;
@@ -428,8 +423,8 @@ void YawMatrix(void *matrix, f32 yawAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(yawAngle);
-    cos_v = Math_Cosf(yawAngle);
+    sin_v = R_Sinf(yawAngle);
+    cos_v = R_Cosf(yawAngle);
     neg_sin = -sin_v;
 
     a = m->right.x;
@@ -456,8 +451,8 @@ void RollMatrixLocal(void *matrix, f32 rollAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(rollAngle);
-    cos_v = Math_Cosf(rollAngle);
+    sin_v = R_Sinf(rollAngle);
+    cos_v = R_Cosf(rollAngle);
     neg_sin = -sin_v;
 
     a = m->right.x;
@@ -480,8 +475,8 @@ void RollMatrix(void *matrixStorage, f32 rollAngle) {
     f32 neg_sin;
     f32 a;
 
-    sin_v = Gu_Sinf(rollAngle);
-    cos_v = Math_Cosf(rollAngle);
+    sin_v = R_Sinf(rollAngle);
+    cos_v = R_Cosf(rollAngle);
     neg_sin = -sin_v;
 
     a = m->right.x;
@@ -665,7 +660,7 @@ void Graphu64_NormalizeQuaternion(f32 *rotation) {
     f32 mag;
     f32 scale;
 
-    mag = Gu_Sqrtf((rotation[0] * rotation[0]) + (rotation[1] * rotation[1]) + (rotation[2] * rotation[2]) + (rotation[3] * rotation[3]));
+    mag = R_Sqrtf((rotation[0] * rotation[0]) + (rotation[1] * rotation[1]) + (rotation[2] * rotation[2]) + (rotation[3] * rotation[3]));
     if (mag != 0.0f) {
         scale = g_planeProjectionNormalScale / mag;
         rotation[0] = rotation[0] * scale;

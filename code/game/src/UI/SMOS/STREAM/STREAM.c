@@ -20,32 +20,17 @@ extern void *Cache_AllocateMemory(s32 size);
 
 
 void StreamBufferAppend(StreamBuffer *streamBuffer, const void *sourceData, s32 byteCount) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD((streamBuffer->data))== 0) {
-#else
-#line 23
-    if ((streamBuffer->data) == 0) {
-#endif
+    if (((uintptr_t)((streamBuffer->data)))== 0) {
 #line 24
         void *allocation = Cache_AllocateMemory(byteCount);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(streamBuffer->data, allocation);
-#else
-#line 25
-        streamBuffer->data = allocation;
-#endif
+        ((streamBuffer->data) = (allocation));
 #line 26
         streamBuffer->writePosition = 0;
         streamBuffer->capacity = byteCount;
     }
     {
         s32 t_c = streamBuffer->writePosition;
-#if __SIZEOF_POINTER__ > 4
-        u8 *t_0 = GUEST_GET(streamBuffer->data, u8 *);
-#else
-#line 31
-        u8 *t_0 = streamBuffer->data;
-#endif
+        u8 *t_0 = ((u8 *)(streamBuffer->data));
 #line 32
         XPlus_CopyBytes(t_0 + t_c, sourceData, byteCount);
     }
@@ -64,12 +49,7 @@ void StreamBufferRead(StreamBuffer *readStream, void *destination, s32 byteCount
 {
   const u8 *sourceBytes;
   const u8 *readCursor;
-#if __SIZEOF_POINTER__ > 4
-  readCursor = GUEST_GET(readStream->data, const u8 *);
-#else
-#line 49
-  readCursor = readStream->data;
-#endif
+  readCursor = ((const u8 *)(readStream->data));
 #line 50
   readCursor = readCursor + readStream->readPosition;
   sourceBytes = readCursor;
@@ -78,20 +58,10 @@ void StreamBufferRead(StreamBuffer *readStream, void *destination, s32 byteCount
 }
 
 void StreamBufferAllocate(StreamBuffer *streamBuffer, s32 capacityBytes) {
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(streamBuffer->data)== 0) {
-#else
-#line 57
-    if (streamBuffer->data == 0) {
-#endif
+    if (((uintptr_t)(streamBuffer->data))== 0) {
 #line 58
         void *allocation = Cache_AllocateMemory(capacityBytes);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(streamBuffer->data, allocation);
-#else
-#line 59
-        streamBuffer->data = allocation;
-#endif
+        ((streamBuffer->data) = (allocation));
 #line 60
         streamBuffer->writePosition = 0;
         streamBuffer->capacity = capacityBytes;
@@ -100,21 +70,11 @@ void StreamBufferAllocate(StreamBuffer *streamBuffer, s32 capacityBytes) {
 
 void StreamBufferFree(StreamBuffer *streamBuffer) {
     void *bufferData;
-#if __SIZEOF_POINTER__ > 4
-    bufferData = GUEST_GET(streamBuffer->data, void *);
-#else
-#line 67
-    bufferData = streamBuffer->data;
-#endif
+    bufferData = ((void *)(streamBuffer->data));
 #line 68
     if (bufferData != 0) {
         Cache_FreeMemory(bufferData);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(streamBuffer->data, 0);
-#else
-#line 70
-        streamBuffer->data = 0;
-#endif
+        ((streamBuffer->data) = (void *)(0));
 #line 71
     }
     streamBuffer->writePosition = 0;

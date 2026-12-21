@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ACTORRECAT5E0_H
 #define COMMON_ACTORRECAT5E0_H
@@ -9,7 +9,7 @@ struct SnapshotActorView;
 struct SnapshotActorView {
     char pad0[8];
     Triple position;
-    s32 id;
+    void *id;
     char pad18[0x6C - 0x18];
     f32 yaw;
     char pad70[0x5E0 - 0x70];
@@ -43,12 +43,7 @@ struct SampledCurve;
 
 struct SampledEffectCurveState;
 struct SampledEffectCurveState {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr curve;
-#else
-#line 44
-    struct SampledCurve *curve;
-#endif
+    void *curve;
 #line 45
     float time;
     float value;
@@ -105,11 +100,7 @@ struct SampledCurve;
 typedef struct SampledCurve SampledCurve;
 
 extern void Control_SetMenuControlFlag(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRECAT5E0_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRECAT5E0_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

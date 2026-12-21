@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "include_asm.h"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/FIELD_VEC_B0.H"
@@ -7,27 +8,19 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 
 
-extern s32 Defs_IsAddressInCodeRanges(int StateCallback);
-extern s32 Defs_IsAddressInStaticRanges(u32);
 #include "COMMON/GOBJINST_ANIMATION_KIND.H"
+extern int Defs_IsAddressInStaticRanges(uintptr_t);
+extern int Defs_IsAddressInCodeRanges(uintptr_t);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
 
 
 void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
     StateEntry *entry;
-    StateCallback callback;
-    f32 factor;
-#if __SIZEOF_POINTER__ > 4
-    s32 raw_kind = 0;
-    s32 native_callback = 0;
-#endif
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(dst->entry, StateEntry *);
-#else
-#line 21
-    entry = dst->entry;
-#endif
+    f32 factor;
+
+
+    entry = ((StateEntry *)(dst->entry));
 #line 22
     if (entry != 0) {
         if (dst->old_state != dst->state) {
@@ -37,58 +30,21 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
             dst->old_entry_flags = dst->entry_flags;
             dst->entry_flags = entry->flags;
             src->state_changed = 0;
-#if __SIZEOF_POINTER__ > 4
-            callback = GUEST_GET_CB(entry->callback, StateCallback);
-            native_callback = callback != 0;
-            /* A word that is no callback token is an animation kind in the static data (the fire states hold one).
-               The token resolver answers NULL for it, which left the state with no animation and no fire effect. */
-            if (callback == 0) {
-                const u32 kind_word = GUEST_GET_WORD(entry->callback);
-                if (kind_word != 0 && Defs_IsAddressInStaticRanges(kind_word) != 0)
-                    callback = (StateCallback)guest_pointer(kind_word);
-                else
-                    raw_kind = (s32)kind_word; /* any other nonzero word is the kind itself, as the 32 bit build reads it */
-            }
-#else
-#line 30
-            callback = entry->callback;
-#endif
-#line 31
-#if __SIZEOF_POINTER__ > 4
-            /* The kind a state picks is an integer. It lives in its own variable: a pointer read with GUEST_WORD
-               maps a small integer to 0. A callback returns it in the low word, the static kind list answers a s16. */
-            if (callback != 0 || raw_kind != 0) {
+            uintptr_t animation = (uintptr_t)entry->callback;
+            if (animation) {
                 s32 kind;
-                if (callback == 0) {
-                    kind = raw_kind;
-                } else if (native_callback) {
-                    /* A token the resolver answered names native text, which lies in no guest code range: the 32 bit
-                       build calls the function there, so does this one (it took the token as the kind otherwise). */
-                    kind = (s32)(__UINTPTR_TYPE__)callback(src, dst);
-                } else if (Defs_IsAddressInStaticRanges(GUEST_WORD(u32, callback)) != 0) {
-                    kind = (s32)Gobjinst_ChooseAvailableAnimationKind(src, (s16 *)callback, dst->state_result);
-                } else {
-                    kind = GUEST_WORD(s32, callback);
-                }
+                if (animation <= UINT16_MAX || animation == UINTPTR_MAX)
+                    kind = (s16)animation;
+                else if (Defs_IsAddressInCodeRanges(animation))
+                    kind = (s32)(uintptr_t)((StateCallback)entry->callback)(src, dst);
+                else if (Defs_IsAddressInStaticRanges(animation))
+                    kind = Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
+                else
+                    __builtin_trap();
                 if (kind != 0) {
                     if (kind != -1) {
                         dst->state_result = Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
                         dst->result = (s16)kind;
-#else
-            if (callback != 0) {
-                if (Defs_IsAddressInCodeRanges(GUEST_TOKEN(unsigned int, callback)) != 0) {
-                    callback = callback(src, dst);
-#line 34
-                } else if (Defs_IsAddressInStaticRanges((u32)callback) != 0) {
-#line 35
-                    callback = (StateCallback)Gobjinst_ChooseAvailableAnimationKind(src, (s16 *)callback, dst->state_result);
-                }
-                if (callback != 0) {
-                    if (callback != (StateCallback)-1) {
-#line 39
-                        dst->state_result = Gobjinst_ChooseAnimationVariant(src, (s32)callback, dst->state_result);
-                        dst->result = (s16)callback;
-#endif
 #line 41
                         if (src->current_state == dst->state_result) {
                             src->limit = 0.0f;
@@ -155,28 +111,18 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
         return 1;
     }
     if (g_world.mode == 4) {
-        ((Source110 *)actor)->flags |= 0x100;
+        ((LevelActor *)actor)->flags |= 0x100;
     }
 
     ((Dest *)stateController)->requestedState = ((Dest *)stateController)->state;
-    ((Source110 *)actor)->animationChanged = 1;
-    ((Source110 *)actor)->stateChanged = 1;
-#if __SIZEOF_POINTER__ > 4
-    if ((GUEST_GET_WORD(((Dest *)stateController)->entry)!= 0) && (((Dest *)stateController)->state == action)) {
-#else
-#line 112
-    if ((((Dest *)stateController)->entry != 0) && (((Dest *)stateController)->state == action)) {
-#endif
+    ((LevelActor *)actor)->animationChanged = 1;
+    ((LevelActor *)actor)->stateChanged = 1;
+    if ((((uintptr_t)(((Dest *)stateController)->entry))!= 0) && (((Dest *)stateController)->state == action)) {
 #line 113
         return 1;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((Dest *)stateController)->table, struct ActorStateTable *);
-#else
-#line 116
-    node = ((Dest *)stateController)->table;
-#endif
+    node = ((struct ActorStateTable *)(((Dest *)stateController)->table));
 #line 117
     entry = 0;
     ((Dest *)stateController)->state = action;
@@ -194,12 +140,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
             }
         }
         if (node != 0) {
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, struct ActorStateTable *);
-#else
-#line 133
-            node = node->next;
-#endif
+            node = ((struct ActorStateTable *)(node->next));
 #line 134
         }
     }
@@ -208,48 +149,28 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((Dest *)stateController)->entry, entry);
-#else
-#line 141
-    ((Dest *)stateController)->entry = entry;
-#endif
+    ((((Dest *)stateController)->entry) = (entry));
 #line 142
-    ((Source110 *)actor)->renderFlags &= 0x1F80007F;
-    if ((((Source110 *)actor)->flags & 0x08000000) == 0) {
+    ((LevelActor *)actor)->renderFlags &= 0x1F80007F;
+    if ((((LevelActor *)actor)->flags & 0x08000000) == 0) {
         ((Dest *)stateController)->count = 0;
         ((Dest *)stateController)->flags &= ~1U;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(((Dest *)stateController)->sound)!= 0) {
-#else
-#line 147
-    if (((Dest *)stateController)->sound != 0) {
-#endif
+    if (((uintptr_t)(((Dest *)stateController)->sound))!= 0) {
 #line 148
         Barrel_StopActorLoopingSound(actor, stateController);
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(entry->enter)!= 0) {
-#else
-#line 150
-    if (entry->enter != 0) {
-#endif
+    if (((uintptr_t)(entry->enter))!= 0) {
 #line 151
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(entry->enter, void (*)(struct Source110 *, struct Dest *))(actor, stateController);
-#else
-#line 151
-        entry->enter(actor, stateController);
-#endif
+        ((void (*)(struct Source110 *, struct Dest *))(entry->enter))(actor, stateController);
 #line 152
     }
     flags = entry->flags;
     ((Dest *)stateController)->entry_flags = flags;
     if (flags & 4) {
-        ((Source110 *)actor)->velocity.x = 0;
-        ((Source110 *)actor)->velocity.y = 0;
-        ((Source110 *)actor)->velocity.z = 0;
+        ((LevelActor *)actor)->position1.x = 0;
+        ((LevelActor *)actor)->position1.y = 0;
+        ((LevelActor *)actor)->position1.z = 0;
     }
     return ((Dest *)stateController)->state == action;
 }

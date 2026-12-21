@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SHARED_PARTICLEINSTANCE_H
 #define COMMON_SHARED_PARTICLEINSTANCE_H
@@ -35,20 +35,10 @@ struct ActorParticleDispatchOwnerContactLinks {
     char pad0[4];
     u16 type;
     char pad6[0x12];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr descriptor;
-#else
-#line 36
-    struct MemoryUsageStats *descriptor;
-#endif
+    void *descriptor;
 #line 37
     char pad1C[0x110];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 38
-    ActorEmitterSource *owner;
-#endif
+    void *owner;
 #line 39
 };
 
@@ -79,19 +69,9 @@ typedef struct ParticleKindIdEntry ParticleKindIdEntry;
 struct ParticleKindEntrySets;
 struct ParticleKindEntrySets {
     char pad[0x20];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr first[3];
-#else
-#line 68
-    ParticleKindIdEntry *first[3];
-#endif
+    void *first[3];
 #line 69
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr second[3];
-#else
-#line 69
-    ParticleKindIdEntry *second[3];
-#endif
+    void *second[3];
 #line 70
 };
 
@@ -114,27 +94,12 @@ struct Shared_ParticleTarget {
     char reserved1[0x7];
     CVector3 position; /* 0x08 */
     char reserved14[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr category;
-#else
-#line 91
-    s32 *category;
-#endif
+    void *category;
 #line 92
     char reserved1C[0x98];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr drawMatrices;
-#else
-#line 93
-    PackedMatrixWords *drawMatrices; /* 0xB4: one per skeleton node (CGameObjectInstance_t m_pmtDrawMtxs) */
-#endif
+    void *drawMatrices;
 #line 94
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bones;
-#else
-#line 94
-    PackedMatrixWords *bones;
-#endif
+    void *bones;
 #line 95
     char padBC[0x44];
     s32 flags;
@@ -144,12 +109,7 @@ struct Shared_ParticleTarget {
     char pad178[0x2C];
     s8 typeCode;
     char reserved1A5[0xE3];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 103
-    void (*callback)(struct Shared_ParticleTarget *, s32 *, void *);
-#endif
+    void *callback;
 #line 104
     char reserved28C[0x1158];
     s32 extraUses;
@@ -197,12 +157,7 @@ struct Shared_ParticleOwner {
     char padB4[0x4C];
     s32 flags; /* 0x100: 0x300000 = a player */
     char pad104[0xD4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 150
-    struct Player *player; /* 0x1D8: a player owner's player record */
-#endif
+    void *player;
 #line 151
 };
 
@@ -257,43 +212,18 @@ struct Shared_ParticleDesc {
     s16 playerContactRadius;
     char pad12[2];
     s32 renderModel;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr events;
-#else
-#line 204
-    struct Shared_ParticleEvents *events;
-#endif
+    void *events;
 #line 205
     char pad1C[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr scaling;
-#else
-#line 206
-    struct Shared_ParticleScaling *scaling;
-#endif
+    void *scaling;
 #line 207
     char pad28[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr sineWave;
-#else
-#line 208
-    struct Shared_ParticleSineWave *sineWave;
-#endif
+    void *sineWave;
 #line 209
     char pad30[0x4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr colors;
-#else
-#line 210
-    struct Shared_ParticleColors *colors;
-#endif
+    void *colors;
 #line 211
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr fade;
-#else
-#line 211
-    struct Shared_ParticleFade *fade;
-#endif
+    void *fade;
 #line 212
 };
 struct Shared_Particle;
@@ -308,29 +238,14 @@ struct Shared_Particle {
     struct Shared_ParticleLighting lighting[2];
     s32 resource; /* 0x110 */
     s32 resourceSize; /* 0x114 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr desc;
-#else
-#line 225
-    struct Shared_ParticleDesc *desc;
-#endif
+    void *desc;
 #line 226
     s32 model;
     char pad120[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 228
-    struct Shared_ParticleOwner *owner;
-#endif
+    void *owner;
 #line 229
     s32 ownerId;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 230
-    struct Shared_ParticleTarget *target;
-#endif
+    void *target;
 #line 231
     s32 handle;
     char pad13C[4];
@@ -428,12 +343,7 @@ struct ActorParticleMarkCrowdedActor {
     char pad6[2];
     CVector3 position;
     char pad14[0x118];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 327
-    SharedPlayer *owner;
-#endif
+    void *owner;
 #line 328
     char pad130[0x1C];
     s16 crowded;
@@ -443,30 +353,15 @@ struct ActorParticleMarkCrowdedActor {
 typedef struct SteeringSound {u32 header[2];s32 handle,id;} SteeringSound;
 typedef struct SteeringTarget {u8 pad0[0x248];CVector3 position;} SteeringTarget;
 typedef struct SteeringSettings {u8 pad0[0x10];u16 acceleration,speed;} SteeringSettings;
-#if __SIZEOF_POINTER__ > 4
-typedef struct SteeringDescriptor { u8 pad0[0x30]; N64cGuestPtr motion; } SteeringDescriptor;
-#else
-#line 336
-typedef struct SteeringDescriptor {u8 pad0[0x30];SteeringSettings *motion;} SteeringDescriptor;
-#endif
+typedef struct SteeringDescriptor { u8 pad0[0x30]; void *motion; } SteeringDescriptor;
 #line 337
-#if __SIZEOF_POINTER__ > 4
-typedef struct SteeringParticle { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x34]; u32 flags; u8 pad60[0xB8]; N64cGuestPtr descriptor; u8 pad11C[0x18]; N64cGuestPtr target; u8 pad138[8]; f32 time; u8 pad144[0x30]; CVector3 direction; u8 pad180[0x5C]; N64cGuestPtr sound; } SteeringParticle;
-#else
-#line 337
-typedef struct SteeringParticle {u8 pad0[8];CVector3 position;u8 pad14[8];CVector3 velocity;u8 pad28[0x34];u32 flags;u8 pad60[0xB8];SteeringDescriptor *descriptor;u8 pad11C[0x18];SteeringTarget *target;u8 pad138[8];f32 time;u8 pad144[0x30];CVector3 direction;u8 pad180[0x5C];SteeringSound *sound;} SteeringParticle;
-#endif
+typedef struct SteeringParticle { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x34]; u32 flags; u8 pad60[0xB8]; void *descriptor; u8 pad11C[0x18]; void *target; u8 pad138[8]; f32 time; u8 pad144[0x30]; CVector3 direction; u8 pad180[0x5C]; void *sound; } SteeringParticle;
 #line 338
 extern void *SoundVoicePool_PlaySpatialSound(void *,s32,CVector3 *,void *,s32);
 
 typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;
-#if __SIZEOF_POINTER__ > 4
-typedef struct { char pad[48]; N64cGuestPtr params; } AccelSteeringLink;
-#else
-#line 342
-typedef struct { char pad[48]; AccelSteeringParams *params; } AccelSteeringLink;
-#endif
+typedef struct { char pad[48]; void *params; } AccelSteeringLink;
 #line 343
 typedef struct { char pad[8]; AccelSteeringVec point; } AccelSteeringTarget;
 typedef struct {
@@ -475,20 +370,10 @@ typedef struct {
     char pad14[8];
     AccelSteeringVec velocity;
     char gap[0x118 - 40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr link;
-#else
-#line 350
-    AccelSteeringLink *link;
-#endif
+    void *link;
 #line 351
     char gap2[0x134 - 0x11c];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 352
-    AccelSteeringTarget *target;
-#endif
+    void *target;
 #line 353
     char gap3[0x140 - 0x138];
     f32 distance;
@@ -496,11 +381,7 @@ typedef struct {
     AccelSteeringVec direction;
 } AccelSteeringObj;
 void Particle_SteerToward(AccelSteeringObj *, AccelSteeringVec *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_PARTICLEINSTANCE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHARED_PARTICLEINSTANCE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

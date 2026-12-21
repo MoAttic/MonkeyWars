@@ -7,11 +7,7 @@ struct ThreadIdentifierView {
     char pad0[20];
     unsigned int threadId;
 };
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_THREAD_IDENTIFIER_VIEW_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_THREAD_IDENTIFIER_VIEW_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

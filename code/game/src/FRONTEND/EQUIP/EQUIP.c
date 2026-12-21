@@ -18,13 +18,7 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_equipmentAndResultsScreen;
-#else
-#line 20
-extern GUEST_PTR_FIELD(void *) g_equipmentAndResultsScreen;
-#define g_equipmentAndResultsScreen STORAGE_VIEW(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)
-#endif
+extern void *g_equipmentAndResultsScreen;
 extern u8 g_playerSettings[];
 extern unsigned char g_loadoutColumnOneItems[];
 #define g_loadoutColumnOneItems STORAGE_VIEW(g_loadoutColumnOneItems, struct CacheResourceBlockView [])
@@ -41,22 +35,12 @@ void Equip_LoadEquipmentSelections(s32 player) {
     s32 slot;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[player].mode == 0) {
-#else
-#line 34
-    if (g_equipmentAndResultsScreen->entries[player].mode == 0) {
-#endif
+    if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 0) {
         return;
     }
     record = &g_playerSettings[player * 150];
     for (column = 0; column < 8; column++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[player].mode == 1) {
-#else
-#line 39
-        if (g_equipmentAndResultsScreen->entries[player].mode == 1) {
-#endif
+        if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 1) {
             switch (column) {
             case 1:
                 source = g_loadoutColumnOneItems;
@@ -99,12 +83,7 @@ void Equip_LoadEquipmentSelections(s32 player) {
         }
         for (i = 0; i < count; i++) {
             if ((record + source[i].third)[76] == 1) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[player].values[slot++] = i;
-#else
-#line 82
-                g_equipmentAndResultsScreen->entries[player].values[slot++] = i;
-#endif
+                ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].values[slot++] = i;
             }
         }
     }
@@ -133,12 +112,7 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
         if (record[120] != 1) {
             continue;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[i].mode != 2) {
-#else
-#line 111
-        if (g_equipmentAndResultsScreen->entries[i].mode != 2) {
-#endif
+        if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].mode != 2) {
             continue;
         }
         for (column = 0; column < 22; column++) {
@@ -164,18 +138,8 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
             default:
                 continue;
             }
-#if __SIZEOF_POINTER__ > 4
-            item = source[GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[i].values[column]].third;
-#else
-#line 137
-            item = source[g_equipmentAndResultsScreen->entries[i].values[column]].third;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            row = source + GUEST_GET(g_equipmentAndResultsScreen, struct ScreenFrontendLoadEquipmentSelections *)->entries[i].values[column];
-#else
-#line 138
-            row = source + g_equipmentAndResultsScreen->entries[i].values[column];
-#endif
+            item = source[((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column]].third;
+            row = source + ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column];
             (record + item)[76] = 1;
             (record + row->third)[98] = level;
         }

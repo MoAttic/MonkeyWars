@@ -37,7 +37,7 @@ extern void *Playerai_GetFirstPlayer(void *);
  * saved handle through Scene_GetModelSectionTwoRecord. Adapted from the snapshot writer Control_SaveActorSnapshot, reading both tables
  * through local pointers and re-taking the actor list address in the loop increment. */
 
-extern s32 Scene_GetModelSectionTwoIndex(Shared_World *table, s32 id);
+extern u32 Scene_GetModelSectionTwoIndex(Shared_World *table, void *id);
 
 const float k_ControlCycleactorsnapshotmodeEncodedWords[3] = {
     1.0f, 1.0f, 0.003921569f,
@@ -86,15 +86,15 @@ void Control_SaveControllerSetup(void)
   s32 savedValueOffset;
   s32 profileValue;
   s32 profileIndex;
-  s32 profileByteOffset;
+
   s32 profilesReset;
   ControllerProfile *profileCursor;
   profileIndex = 0;
-  profileByteOffset = 0;
+
   do
   {
-    profileValue = *((s32 *) ((&g_controllerProfileModeBase) + profileByteOffset));
- do { savedValueOffset = profileIndex * 4; profileIndex += 1; *((s32 *) (((u8 *) g_controllerSnapshotProfileValues) + savedValueOffset)) = profileValue; profileByteOffset += 548; } while (0);
+    profileValue = g_controllerProfiles[profileIndex].mode;
+ do { savedValueOffset = profileIndex * 4; profileIndex += 1; *((s32 *) (((u8 *) g_controllerSnapshotProfileValues) + savedValueOffset)) = profileValue;  } while (0);
   }
   while (profileIndex < 4);
   profilesReset = 0;
@@ -114,7 +114,7 @@ void Control_RestoreControllerSetup(void) {
     ControllerProfile *slot;
     s32 i;
     s32 j;
-    s32 profileByteOffset;
+
     s32 savedProfileValue;
 
     if (g_controllerSetupSaved != 0) {
@@ -126,12 +126,12 @@ void Control_RestoreControllerSetup(void) {
             slot += 1;
         } while (i < 4);
         j = 0;
-        profileByteOffset = 0;
+
         do {
             savedProfileValue = g_controllerSnapshotProfileValues[j];
             j += 1;
-            *(s32 *)(&g_controllerProfileModeBase + profileByteOffset) = savedProfileValue;
-            profileByteOffset += 548;
+            g_controllerProfiles[j].mode = savedProfileValue;
+
         } while (j < 4);
         Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
         g_controllerSetupSaved = 0;
@@ -226,12 +226,7 @@ void Control_RestoreActorSnapshot(void) {
     list = (ActorList *)&g_playerViewRenderContext;
     snapshot = &g_controllerActorSnapshot;
     for (i = 0; i < list->count; i++, list = (ActorList *)&g_playerViewRenderContext) {
-#if __SIZEOF_POINTER__ > 4
-        actor = &GUEST_GET(list->actors, struct SnapshotActorView *)[i];
-#else
-#line 226
-        actor = &list->actors[i];
-#endif
+        actor = &((struct SnapshotActorView *)(list->actors))[i];
 #line 227
         actor->block = snapshot->blocks[i];
         if (snapshot->mode == 1) {
@@ -263,12 +258,7 @@ void Control_SaveActorSnapshot(void) {
     list = (ActorList *)&g_playerViewRenderContext;
     snapshot = &g_controllerActorSnapshot;
     for (i = 0; i < list->count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        actor = &GUEST_GET(list->actors, struct SnapshotActorView *)[i];
-#else
-#line 257
-        actor = &list->actors[i];
-#endif
+        actor = &((struct SnapshotActorView *)(list->actors))[i];
 #line 258
         snapshot->blocks[i] = actor->block;
         snapshot->positions[i] = actor->position;
@@ -292,12 +282,7 @@ s32 Control_AdvanceEffectCurve(void *curvePlayer) {
     s32 type;
     SampledCurve *curve;
 
-#if __SIZEOF_POINTER__ > 4
-    curve = GUEST_GET(player->curve, SampledCurve *);
-#else
-#line 280
-    curve = player->curve;
-#endif
+    curve = ((SampledCurve *)(player->curve));
 #line 281
     type = curve->type;
     switch (type) {
@@ -333,12 +318,7 @@ block_7:
 /* Samples a curve at the player's time: a byte-sample curve (type 0) indexes its samples by time times 16 over the curve length and scales the byte to 0..1, a constant curve (type 1) returns the player's value, and any other type yields zero. */
 
 float Control_SampleEffectCurve(SampledEffectCurveState *p) {
-#if __SIZEOF_POINTER__ > 4
-    SampledCurve *c = GUEST_GET(p->curve, SampledCurve *);
-#else
-#line 315
-    SampledCurve *c = p->curve;
-#endif
+    SampledCurve *c = ((SampledCurve *)(p->curve));
 #line 316
 
     switch (c->type) {

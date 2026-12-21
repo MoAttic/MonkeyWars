@@ -61,13 +61,7 @@
 #include "COMMON/PLAYERRECAT64E.H"
 #include "COMMON/OBJB.H"
 #include "TYPES.H"
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_alternatePlayerSettingsScreen;
-#else
-#line 64
-extern GUEST_PTR_FIELD(void *) g_alternatePlayerSettingsScreen;
-#define g_alternatePlayerSettingsScreen STORAGE_VIEW(g_alternatePlayerSettingsScreen, StyleNextState *)
-#endif
+extern void *g_alternatePlayerSettingsScreen;
 #include "MENU/PLAYER_STOREALTERNATEPLAYERSETTINGSENTRY.H"
 #include "MENU/PLAYER_SELECTNEXTALTERNATEPLAYERSETTINGSENTRY.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
@@ -112,18 +106,8 @@ typedef s32 (*AlternatePlayerSettingsEventHandler)(void *, s32, s32, s32, s32);
 extern AlternatePlayerSettingsEventHandler g_alternatePlayerSettingsEventHandlers;
 
 s32 Player_FreeAlternatePlayerSettingsScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *));
-#else
-#line 109
-    Cache_FreeMemory(g_alternatePlayerSettingsScreen);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_alternatePlayerSettingsScreen, 0);
-#else
-#line 110
-    g_alternatePlayerSettingsScreen = 0;
-#endif
+    Cache_FreeMemory(((StyleNextState *)(g_alternatePlayerSettingsScreen)));
+    ((g_alternatePlayerSettingsScreen) = (0));
     return 0;
 }
 
@@ -148,12 +132,7 @@ s32 Player_ConfirmAlternatePlayerSettingsEntry(void) {
 #elif defined(VERSION_EU_X)
     if (Menu_GetFocusedElementId() == 460) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        Player_StoreAlternatePlayerSettingsEntry(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item);
-#else
-#line 135
-        Player_StoreAlternatePlayerSettingsEntry(g_alternatePlayerSettingsScreen->item);
-#endif
+        Player_StoreAlternatePlayerSettingsEntry(((StyleNextState *)(g_alternatePlayerSettingsScreen))->item);
         Random_SetMenuChoiceResult(Menu_GetPreviousScreenOwner(0) == 22 ? -1 : 11);
         Menu_ReturnToPreviousScreen();
     }
@@ -172,50 +151,15 @@ s32 Player_SelectNextAlternatePlayerSettingsEntry(s32 unused0, s32 unused1, s32 
 
     MarkMenuEventHandled();
     if (selectionPressed == 1) {
-#if __SIZEOF_POINTER__ > 4
-        Player_StoreAlternatePlayerSettingsEntry(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item);
-#else
-#line 154
-        Player_StoreAlternatePlayerSettingsEntry(g_alternatePlayerSettingsScreen->item);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        selectedEntry = GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item + 1;
-#else
-#line 155
-        selectedEntry = g_alternatePlayerSettingsScreen->item + 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item = selectedEntry;
-#else
-#line 156
-        g_alternatePlayerSettingsScreen->item = selectedEntry;
-#endif
+        Player_StoreAlternatePlayerSettingsEntry(((StyleNextState *)(g_alternatePlayerSettingsScreen))->item);
+        selectedEntry = ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item + 1;
+        ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item = selectedEntry;
         if (selectedEntry >= 4) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item = 0;
-#else
-#line 158
-            g_alternatePlayerSettingsScreen->item = 0;
-#endif
+            ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item = 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        Player_SelectAlternatePlayerSettingsEntry(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item);
-#else
-#line 160
-        Player_SelectAlternatePlayerSettingsEntry(g_alternatePlayerSettingsScreen->item);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->text, GUEST_PTR(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex), void *), GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item + 1);
-#else
-#line 161
-        XStdio_FormatBuffer(g_alternatePlayerSettingsScreen->text, GUEST_PTR(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex), void *), g_alternatePlayerSettingsScreen->item + 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->label, struct Label *)->text, (void *) (GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->text));
-#else
-#line 162
-        g_alternatePlayerSettingsScreen->label->text = (void *) (g_alternatePlayerSettingsScreen->text);
-#endif
+        Player_SelectAlternatePlayerSettingsEntry(((StyleNextState *)(g_alternatePlayerSettingsScreen))->item);
+        XStdio_FormatBuffer(((StyleNextState *)(g_alternatePlayerSettingsScreen))->text, ((void *)(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex))), ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item + 1);
+        ((((struct Label *)(((StyleNextState *)(g_alternatePlayerSettingsScreen))->label))->text) = ((void *) (((StyleNextState *)(g_alternatePlayerSettingsScreen))->text)));
 #line 163
         return 0;
     }
@@ -227,50 +171,15 @@ s32 Player_SelectPreviousAlternatePlayerSettingsEntry(s32 unused0, s32 unused1, 
 
     MarkMenuEventHandled();
     if (selectionPressed == 1) {
-#if __SIZEOF_POINTER__ > 4
-        Player_StoreAlternatePlayerSettingsEntry(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item);
-#else
-#line 173
-        Player_StoreAlternatePlayerSettingsEntry(g_alternatePlayerSettingsScreen->item);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        selectedEntry = GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item - 1;
-#else
-#line 174
-        selectedEntry = g_alternatePlayerSettingsScreen->item - 1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item = selectedEntry;
-#else
-#line 175
-        g_alternatePlayerSettingsScreen->item = selectedEntry;
-#endif
+        Player_StoreAlternatePlayerSettingsEntry(((StyleNextState *)(g_alternatePlayerSettingsScreen))->item);
+        selectedEntry = ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item - 1;
+        ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item = selectedEntry;
         if (selectedEntry < 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item = 3;
-#else
-#line 177
-            g_alternatePlayerSettingsScreen->item = 3;
-#endif
+            ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item = 3;
         }
-#if __SIZEOF_POINTER__ > 4
-        Player_SelectAlternatePlayerSettingsEntry(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item);
-#else
-#line 179
-        Player_SelectAlternatePlayerSettingsEntry(g_alternatePlayerSettingsScreen->item);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->text, GUEST_PTR(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex), void *), GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->item + 1);
-#else
-#line 180
-        XStdio_FormatBuffer(g_alternatePlayerSettingsScreen->text, GUEST_PTR(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex), void *), g_alternatePlayerSettingsScreen->item + 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->label, struct Label *)->text, (void *) (GUEST_GET(g_alternatePlayerSettingsScreen, StyleNextState *)->text));
-#else
-#line 181
-        g_alternatePlayerSettingsScreen->label->text = (void *) (g_alternatePlayerSettingsScreen->text);
-#endif
+        Player_SelectAlternatePlayerSettingsEntry(((StyleNextState *)(g_alternatePlayerSettingsScreen))->item);
+        XStdio_FormatBuffer(((StyleNextState *)(g_alternatePlayerSettingsScreen))->text, ((void *)(RW_LOCALIZED_TEXT(g_playerSettingsSlotNumberFormat, g_playerSettingsSlotNumberTranslations, g_playerSettingsSlotNumberTranslations, g_languageIndex))), ((StyleNextState *)(g_alternatePlayerSettingsScreen))->item + 1);
+        ((((struct Label *)(((StyleNextState *)(g_alternatePlayerSettingsScreen))->label))->text) = ((void *) (((StyleNextState *)(g_alternatePlayerSettingsScreen))->text)));
 #line 182
         return 0;
     }
@@ -282,34 +191,19 @@ s32 Player_DispatchAlternatePlayerSettingsEvent(void *eventObject, s32 eventId, 
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_alternatePlayerSettingsEventTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 192
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 193
         do {
             if (row->event == eventId) {
                 actor = eventObject;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, MenuElementHandler)(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#else
-#line 198
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-#endif
+                    return ((MenuElementHandler)(row->handler))(eventObject, eventId, eventPayload, eventValue, eventExtra);
 #line 199
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 202
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 203
     }
     return 0;

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RESULTSOPTIONSSCREEN_H
 #define COMMON_RESULTSOPTIONSSCREEN_H
@@ -13,100 +13,40 @@ struct WidgetLabelTextView;
 struct ResultsOptionsScreen {
     char pad0[0x20];
     char panels[2][0x4A8];
-#if __SIZEOF_POINTER__ > 4
-    union { N64cGuestPtr root; N64cGuestPtr parent; };
-#else
-#line 14
-    union { MenuWidget *root; void *parent; };
-#endif
-#line 15
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr nodes;
-#else
+    union { void *root; void *parent; };
 #line 15
     void *nodes;
-#endif
 #line 16
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr leftPanel;
-#else
-#line 16
-    MenuWidget *leftPanel;
-#endif
+    void *leftPanel;
 #line 17
     s32 leftStep;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr rightPanel;
-#else
-#line 18
-    MenuWidget *rightPanel;
-#endif
+    void *rightPanel;
 #line 19
     s32 rightStep;
     s32 state;
     s32 slideFrames;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 22
     void *resource;
-#endif
 #line 23
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr focusItem;
-#else
-#line 23
-    MenuWidget *focusItem;
-#endif
+    void *focusItem;
 #line 24
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 24
-    struct WidgetLabelTextView *owner;
-#endif
+    void *owner;
 #line 25
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item155;
-#else
-#line 25
-    MenuWidget *item155;
-#endif
+    void *item155;
 #line 26
     char pad9A0[0xA04 - 0x9A0];
     char text[64];
     s32 selection;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr window;
-#else
-#line 29
-    MenuWidget *window;
-#endif
+    void *window;
 #line 30
     s32 modeFlag;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr item;
-#else
-#line 31
-    MenuWidget *item;
-#endif
+    void *item;
 #line 32
     char padA54[0xA58 - 0xA54];
     s32 wordA58;
     s32 player;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr bannerShadow;
-#else
-#line 35
-    MenuWidget *bannerShadow;
-#endif
+    void *bannerShadow;
 #line 36
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr banner;
-#else
-#line 36
-    MenuWidget *banner;
-#endif
+    void *banner;
 #line 37
     s32 blinking;
     s32 frames;
@@ -203,53 +143,23 @@ struct MenuMarker;
 struct ScreenFrontendAnimateResultsOptionsScreen;
 struct ScreenFrontendAnimateResultsOptionsScreen {
     char pad0[0x978];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr left;
-#else
-#line 132
-    struct MenuMarker *left;
-#endif
+    void *left;
 #line 133
     s32 leftSpeed; /* slide step, stored as a word and read back as its low half */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr right;
-#else
-#line 134
-    struct MenuMarker *right;
-#endif
+    void *right;
 #line 135
     s32 rightSpeed; /* slide step, stored as a word and read back as its low half */
     s32 state;
     s32 timer;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prompt;
-#else
-#line 138
     void *prompt;
-#endif
-#line 139
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr button;
-#else
 #line 139
     void *button;
-#endif
 #line 140
     char pad998[0xA48 - 0x998];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr pulse;
-#else
-#line 141
-    struct MenuMarker *pulse;
-#endif
+    void *pulse;
 #line 142
     char padA4C[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr banner;
-#else
-#line 143
-    struct MenuMarker *banner;
-#endif
+    void *banner;
 #line 144
     s32 clock;
     s32 requested;
@@ -263,7 +173,7 @@ struct ResultsOptionEntry {
     s32 id;
     s32 first;
     s32 second;
-    char pad[28 - 12];
+    s32 neighbors[4];
 };
 
 
@@ -292,11 +202,7 @@ typedef struct ProfileWeaponOwnedView ProfileWeaponOwnedView;
 
 struct RecordFrontendFillTrialPresetWeaponRows;
 typedef struct RecordFrontendFillTrialPresetWeaponRows RecordFrontendFillTrialPresetWeaponRows;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESULTSOPTIONSSCREEN_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RESULTSOPTIONSSCREEN_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ACTORRECAT260_H
 #define COMMON_ACTORRECAT260_H
@@ -29,12 +29,7 @@ struct ControllerPakMenuActorView {
 struct ControllerPakMenuContext;
 struct ControllerPakMenuContext {
     char pad[12];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 30
-    ControllerPakMenuActorView *actor;
-#endif
+    void *actor;
 #line 31
     char pad2[12];
     int playerAddress;
@@ -57,12 +52,7 @@ struct PlayerRespawnMenuActor;
 struct PlayerRespawnMenuContext;
 struct PlayerRespawnMenuContext {
     char pad0[28];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 52
-    struct PlayerRespawnMenuActor * actor;
-#endif
+    void *actor;
 #line 53
 };
 
@@ -80,24 +70,14 @@ struct Leaf;
 struct Middle;
 struct Middle {
     char pad[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr leaf;
-#else
-#line 69
-    struct Leaf *leaf;
-#endif
+    void *leaf;
 #line 70
 };
 struct Middle;
 struct NestedPlayerMenuFlagContext;
 struct NestedPlayerMenuFlagContext {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr middle;
-#else
-#line 75
-    struct Middle *middle;
-#endif
+    void *middle;
 #line 76
 };
 
@@ -108,20 +88,10 @@ struct ControllerPakMenuActorView;
 struct PlayerMenuFlagContext;
 struct PlayerMenuFlagContext {
     char pad[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 85
-    struct ControllerPakMenuActorView *actor;
-#endif
+    void *actor;
 #line 86
     char pad10[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr parent;
-#else
-#line 87
-    PlayerStateDirtyOwnerView *parent;
-#endif
+    void *parent;
 #line 88
 };
 
@@ -131,24 +101,14 @@ struct PlayerMenuResumeActor {
     char pad[0x5D0];
     int waiting;
     char pad5D4[4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr info;
-#else
-#line 96
-    FragTagProfileFlagView *info;
-#endif
+    void *info;
 #line 97
 };
 struct PlayerMenuResumeActor;
 struct PlayerMenuResumeContext;
 struct PlayerMenuResumeContext {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 102
-    struct PlayerMenuResumeActor *actor;
-#endif
+    void *actor;
 #line 103
 };
 
@@ -178,11 +138,7 @@ s32 Player_FormatPlayerResultScore(struct LayeredText *field, struct MenuRules *
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRECAT260_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ACTORRECAT260_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

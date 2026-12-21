@@ -33,12 +33,7 @@ typedef struct BreakableContactState {
 
 /* Apply the descriptor hit rule, then update the contact response timer. */
 void Action_UpdateBreakableHit(BreakableHitContext *ctx, BreakableContactState *hit) {
-#if __SIZEOF_POINTER__ > 4
-    BreakableContactRule *rule = (BreakableContactRule *)(&(GUEST_GET(ctx->descriptor, ActorDefinitionHeader *))->flags);
-#else
-#line 36
-    BreakableContactRule *rule = (BreakableContactRule *)(&((ActorDefinitionHeader *)ctx->descriptor)->flags);
-#endif
+    BreakableContactRule *rule = (BreakableContactRule *)(&(((ActorDefinitionHeader *)(ctx->descriptor)))->flags);
 #line 37
     ResourceManagerState eventState;
     f32 damageScale;
@@ -115,12 +110,7 @@ void Action_ResolveBreakableHit(void *breakableHitContext, BreakableHitStateView
     s32 destroy;
     s8 team;
 
-#if __SIZEOF_POINTER__ > 4
-    factor = (GUEST_GET(((BreakableHitContext *) breakableHitContext)->descriptor, struct BreakableDamageScaleView *))->damageScale;
-#else
-#line 112
-    factor = ((struct BreakableDamageScaleView *) ((BreakableHitContext *) breakableHitContext)->descriptor)->damageScale;
-#endif
+    factor = (((struct BreakableDamageScaleView *)(((BreakableHitContext *) breakableHitContext)->descriptor)))->damageScale;
 #line 113
     if (factor == -1) {
         return;
@@ -148,19 +138,9 @@ void Action_ResolveBreakableHit(void *breakableHitContext, BreakableHitStateView
 }
 
 void Action_SetEnterHandler(void *unused0, Dest *dispatchState) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(dispatchState->table, &g_actionEnterDispatchTable);
-#else
-#line 139
-    dispatchState->table = &g_actionEnterDispatchTable;
-#endif
+    ((dispatchState->table) = (&g_actionEnterDispatchTable));
 #line 140
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_CB(dispatchState->enter, &g_actionEnterRomEntry);
-#else
-#line 140
-    dispatchState->enter = &g_actionEnterRomEntry;
-#endif
+    ((dispatchState->enter) = (&Action_InvokeOwnerCallback));
 #line 141
 }
 
@@ -175,20 +155,10 @@ void Action_ToggleActorState(void *actor, void *requestContext) {
 }
 
 void Action_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-#if __SIZEOF_POINTER__ > 4
-    Shared_CallbackHook *obj = GUEST_GET(callbackOwner->hook, Shared_CallbackHook *);
-#else
-#line 154
-    Shared_CallbackHook *obj = callbackOwner->hook;
-#endif
+    Shared_CallbackHook *obj = ((Shared_CallbackHook *)(callbackOwner->hook));
 #line 155
     if (obj != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Shared_VoidCallback fn = GUEST_GET_CB(obj->callback, Shared_VoidCallback);
-#else
-#line 156
-        Shared_VoidCallback fn = obj->callback;
-#endif
+        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->callback));
 #line 157
         if (fn != 0) {
             ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);
@@ -205,12 +175,7 @@ void Action_ActivateActorAndClearMotion(void *actor, ActorMotionState *motionSta
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
     motionState->speed = 0;
-#if __SIZEOF_POINTER__ > 4
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, GUEST_WORD(s32, actor));
-#else
-#line 172
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, (s32)actor);
-#endif
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
 #line 173
     if (flag->mode != 4) {
         Events_DispatchCallback(actor, actor, 6,
@@ -227,12 +192,7 @@ void Action_DeactivateBreakable(BreakableHitContext *breakableHitContext) {
     flag = &g_world;
     Rumble_SetActorStateBit(flag, breakableHitContext, 0);
     Link_DispatchActorLinks(breakableHitContext, 0x8000, breakableHitContext);
-#if __SIZEOF_POINTER__ > 4
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, GUEST_WORD(s32, breakableHitContext));
-#else
-#line 188
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, (s32)breakableHitContext);
-#endif
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(breakableHitContext)));
 #line 189
     if (flag->mode != 4) {
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7,
@@ -259,7 +219,7 @@ void Action_DisableTriggerActor(Trigger *trigger) {
 
 
 int Action_IsActorStateActive(int actor) {
-    return Rumble_TestActorStateBit(&g_world, GUEST_PTR(actor, void *)) == 1;
+    return Rumble_TestActorStateBit(&g_world, ((void *)(actor))) == 1;
 #line 215
 }
 
@@ -329,10 +289,6 @@ unsigned int func_80205094_de_padding_5C94[3] = {
     0x39000000, 0x04000000, 0x10000000,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_ACTIONHIT_ACTIONHIT_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_AI_DEVICES_ACTIONHIT_ACTIONHIT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

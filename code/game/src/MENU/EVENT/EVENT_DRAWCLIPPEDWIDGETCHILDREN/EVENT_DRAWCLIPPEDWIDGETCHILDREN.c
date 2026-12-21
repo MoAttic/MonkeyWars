@@ -36,10 +36,10 @@ extern char g_Timer_CheckChangedMenuChannelPackedAddress24_Objectdata[];
 extern char g_Timer_UpdateManagerStatusPackedAddress24_Objectdata[];
 extern char g_Timer_UpdateManagerChannelLabelPackedAddress24_Objectdata[];
 extern char g_Timer_UpdateOwnerChannelLabelPackedAddress24[];
-extern char addrLow_Timer_UpdateAlternateActionLabel[];
+extern char Timer_UpdateAlternateActionLabel[];
 extern char g_Timer_SetManagerHeadingPackedAddress24_Objectdata[];
 extern char g_Timer_EnableAlternatePromptPackedAddress24_Objectdata[];
-extern char addrLow_Timer_UpdatePreviewKindLabel[];
+extern char Timer_UpdatePreviewKindLabel[];
 extern char g_Timer_UpdateAlternatePromptLabelPackedAddress24_Objectdata[];
 extern char g_Timer_UpdatePreviewDepthLabelPackedAddress24_Objectdata[];
 extern char g_Timer_FormatPreviewPageCountPackedAddress24_Objectdata[];
@@ -51,13 +51,13 @@ extern char g_Timer_OpenSelectedPromptPackedAddress24_Objectdata[];
 extern char g_Timer_EnableProfilePreviewPackedAddress24_Objectdata[];
 extern char g_Timer_ClearProfilePreviewPackedAddress24_Objectdata[];
 extern char g_Timer_DisablePreviewSelectionPackedAddress24[];
-extern char addrLow_Pak_SelectPromptKindFive[];
+extern char Pak_SelectPromptKindFive[];
 extern char g_Menu_FormatLocalizedPakStatusPackedAddress24[];
 extern char g_Pak_FormatPreviewFourDigitValuePackedAddress24_Objectdata[];
 extern char g_Pak_UpdateProfileActionLabelPackedAddress24_Objectdata[];
 extern char g_Pak_OpenProfileActionPromptPackedAddress24_Objectdata[];
 extern char g_Pak_SelectPromptKindZeroPackedAddress24_Objectdata[];
-extern char addrLow_Pak_SelectPromptTextGroupThree[];
+extern char Pak_SelectPromptTextGroupThree[];
 extern char g_Pak_SelectPromptKindTwoPackedAddress24_Objectdata[];
 extern char g_Pak_SelectPromptKindThreePackedAddress24_Objectdata[];
 extern char g_Pak_SelectPromptKindFourPackedAddress24_Objectdata[];
@@ -90,7 +90,7 @@ extern char g_Pak_OpenPakChannelPackedAddress24_Objectdata[];
 extern char g_Pak_OpenPakStatusPromptPackedAddress24_Objectdata[];
 extern char g_Pak_CancelPakActionPackedAddress24_Objectdata[];
 extern char g_Pak_SelectPakLoadHeadingPackedAddress24_Objectdata[];
-extern char addrLow_Menu_SelectPakOperationActionLabel[];
+extern char Menu_SelectPakOperationActionLabel[];
 extern char g_Pak_SelectPakOperationZeroPackedAddress24_Objectdata[];
 extern char g_Pak_SelectPakOperationOnePackedAddress24_Objectdata[];
 extern char g_Pak_SelectPakOperationTwoPackedAddress24_Objectdata[];
@@ -126,7 +126,7 @@ extern char g_Option_UpdateOptionBit4ItemPackedAddress242[];
 extern char g_Option_ToggleOptionBit5PackedAddress242[];
 extern char g_Option_UpdateOptionBit5ItemPackedAddress242[];
 extern char g_Option_ToggleOptionBit6PackedAddress242[];
-extern char addrLow_CMenuProfile_ProfileModeReturnZero[];
+extern char CMenuProfile_ProfileModeReturnZero[];
 extern char g_Option_ToggleOptionBit7PackedAddress242[];
 extern char g_Option_UpdateOptionBit7ItemPackedAddress242[];
 extern char g_Option_ToggleOptionBit8PackedAddress242[];
@@ -202,7 +202,7 @@ extern char g_Player_ConfigureAndProbeControllerPakPackedAddress242[];
 extern char g_Player_ConfigureControllerPakMenuPackedAddress242[];
 extern char g_Items_SelectSceneMaskTextPackedAddress24_Objectdata[];
 extern char g_Items_CycleSceneMaskPackedAddress242[];
-extern char addrLow_Pak_OpenMusicPreviewMenu[];
+extern char Pak_OpenMusicPreviewMenu[];
 extern char g_Items_AdjustPlayerOption7BPackedAddress242[];
 extern char g_Items_SelectPlayerOption7BTextPackedAddress242[];
 extern char g_Items_AdjustPlayerOption7CPackedAddress242[];
@@ -263,7 +263,7 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     0x00000000, 0x00024050, 0x00080000, 0x00010000, 0x90000000, 0x00000000, 0x0000FF01, 0x00000385,
     (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress243, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x08000041, 0x0000000A, 0x0000FF01,
     0x800DDEE0, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Timer_UpdateOwnerChannelLabelPackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x0000FFF8,
-    0x0000FF01, 0x800DDFE8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)addrLow_Timer_UpdateAlternateActionLabel, 0x00000000, 0x00000000, 0x00000000, 0x00011001,
+    0x0000FF01, 0x800DDFE8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)Timer_UpdateAlternateActionLabel, 0x00000000, 0x00000000, 0x00000000, 0x00011001,
     0x00000006, 0x0000FF01, 0x800DDEEC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Snapshot_UpdateNoteLabelPackedAddress24, (unsigned int)g_Snapshot_SelectNotePackedAddress24, 0x00000000, 0x00000000,
     0x00011001, 0x00000000, 0x0000FF01, 0x800DDEF8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Snapshot_UpdateNoteLabelPackedAddress24, (unsigned int)g_Snapshot_SelectNotePackedAddress24, 0x00000000,
     0x00000000, 0x00011001, 0x00000000, 0x0000FF01, 0x800DDF04, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Snapshot_UpdateNoteLabelPackedAddress24, (unsigned int)g_Snapshot_SelectNotePackedAddress24,
@@ -303,10 +303,10 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     0x007D000A, 0x00010000, 0x800DE960, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, 0x00000000, 0x00408A58, 0x00000000, 0x00000000,
     0x00024040, 0x000A0000, 0xFF000000, 0x800DE96C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, 0x00000000, (unsigned int)g_Timer_OpenSelectedPromptPackedAddress24_Objectdata, 0x00000000,
     0x0044F91C, 0x000A0000, (unsigned int)g_Timer_EnableAlternatePromptPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00080000, 0x00000000,
-    0x00000000, 0x0044F91C, 0x000A0000, (unsigned int)addrLow_Timer_UpdatePreviewKindLabel, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00090000,
+    0x00000000, 0x0044F91C, 0x000A0000, (unsigned int)Timer_UpdatePreviewKindLabel, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00090000,
     0x00000000, 0x00000000, 0x00010000, 0x90000000, 0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress243,
     0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x08000021, 0x00000008, 0x0000FF01, 0x800DE174,
-    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)addrLow_Pak_SelectPromptKindFive, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000032, 0x0000FF01,
+    (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)Pak_SelectPromptKindFive, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000032, 0x0000FF01,
     0x800DF3EC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, 0x0040AB6C, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000002,
     0x0000FF01, 0x800DE1BC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Menu_FormatLocalizedPakStatusPackedAddress24, 0x00000000, 0x00000000, 0x00000000, 0x00010041,
     0x00000002, 0x0000FF01, 0x800DE1C8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Pak_FormatPreviewFourDigitValuePackedAddress24_Objectdata, 0x00000000, 0x00000000, 0x00000000,
@@ -328,7 +328,7 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     0x800DF3EC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Pak_SelectPromptTextGroupFivePackedAddress24_Objectdata, 0x00000000, 0x00000000, 0x00000000, 0x00010041, 0x00000019,
     0x0000FF01, 0x800DE21C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Pak_SelectModalPromptLabelPackedAddress24_Objectdata, (unsigned int)g_Pak_ClosePromptByKindPackedAddress24_Objectdata, 0x00000000, 0x0044FC7C, 0x00080000,
     (unsigned int)g_Pak_SelectPromptKindZeroPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00070000, 0x00000000, 0x00000000, 0x0044FC7C,
-    0x00080000, (unsigned int)addrLow_Pak_SelectPromptTextGroupThree, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00070000, 0x00000000, 0x00000000,
+    0x00080000, (unsigned int)Pak_SelectPromptTextGroupThree, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00070000, 0x00000000, 0x00000000,
     0x0044FC7C, 0x00080000, (unsigned int)g_Pak_SelectPromptKindTwoPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00070000, 0x00000000,
     0x00000000, 0x0044FC7C, 0x00080000, (unsigned int)g_Pak_SelectPromptKindThreePackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x00070000,
     0x00000000, 0x00000000, 0x0044FC7C, 0x00080000, (unsigned int)g_Pak_SelectPromptKindFourPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000,
@@ -366,12 +366,12 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     0x00000004, 0x0000FF01, 0x800DF3EC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Frontend_SelectPakOperationTextFivePackedAddress24_Objectdata, 0x00000000, 0x00000000, 0x00000000,
     0x00012001, 0x00000023, 0x0000FF01, 0x800DE7C8, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Frontend_SelectPakConfirmationLabelPackedAddress24_Objectdata, (unsigned int)g_Pak_ConfirmPendingOperationPackedAddress24_Objectdata, 0x00000000,
     0x00000000, 0x00012001, 0x00000005, 0x0000FF01, 0x800DE7D4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Menu_SelectEuropeanPakActionLabelPackedAddress24, (unsigned int)g_Timer_CancelPendingOperationPackedAddress24_Objectdata,
-    0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationZeroPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)addrLow_Menu_SelectPakOperationActionLabel, 0x00070000,
-    0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationOnePackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)addrLow_Menu_SelectPakOperationActionLabel,
+    0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationZeroPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)Menu_SelectPakOperationActionLabel, 0x00070000,
+    0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationOnePackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)Menu_SelectPakOperationActionLabel,
     0x00070000, 0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationTwoPackedAddress24_Objectdata, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243,
-    (unsigned int)addrLow_Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationThreePackedAddress24_Objectdata, 0x00000000,
-    (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)addrLow_Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationFourPackedAddress24_Objectdata,
-    0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)addrLow_Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00010201, 0x800E99BC,
+    (unsigned int)Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationThreePackedAddress24_Objectdata, 0x00000000,
+    (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00450168, 0x00080000, (unsigned int)g_Pak_SelectPakOperationFourPackedAddress24_Objectdata,
+    0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, (unsigned int)Menu_SelectPakOperationActionLabel, 0x00070000, 0x00000000, 0x00000000, 0x00010201, 0x800E99BC,
     0x800DEA50, 0x00000020, 0x00000001, 0x800E99AC, 0x800DEA68, 0x00000080, 0x00000001, 0x800E99A4,
     0x800DEA74, 0x00000100, 0x00000001, 0x800E9998, 0x800DEA5C, 0x00000040, 0x00000001, 0x800E998C,
     0x800DEA80, 0x00000200, 0x00000001, 0x800E9978, 0x800DEA8C, 0x00000400, 0x00000001, 0x800E996C,
@@ -425,7 +425,7 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     0x00000000, 0x0000FF01, 0x800DEBAC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Option_UpdateOptionBit3ItemPackedAddress242, (unsigned int)g_Option_ToggleOptionBit3PackedAddress242, 0x00000000, 0x00000000,
     0x00411001, 0x00000000, 0x0000FF01, 0x800DEBC4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Option_UpdateOptionBit4ItemPackedAddress242, (unsigned int)g_Option_ToggleOptionBit4PackedAddress242, 0x00000000,
     0x00000000, 0x00411001, 0x00000000, 0x0000FF01, 0x800DEBDC, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Option_UpdateOptionBit5ItemPackedAddress242, (unsigned int)g_Option_ToggleOptionBit5PackedAddress242,
-    0x00000000, 0x00000000, 0x00411001, 0x00000000, 0x0000FF01, 0x800DEBF4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)addrLow_CMenuProfile_ProfileModeReturnZero,
+    0x00000000, 0x00000000, 0x00411001, 0x00000000, 0x0000FF01, 0x800DEBF4, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)CMenuProfile_ProfileModeReturnZero,
     (unsigned int)g_Option_ToggleOptionBit6PackedAddress242, 0x00000000, 0x00000000, 0x00411001, 0x00000000, 0x0000FF01, 0x800DEC24, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243,
     (unsigned int)g_Option_UpdateOptionBit8ItemPackedAddress242, (unsigned int)g_Option_ToggleOptionBit8PackedAddress242, 0x00000000, 0x00000000, 0x00411001, 0x00000000, 0x0000FF01, 0x800DEC0C,
     (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Option_UpdateOptionBit7ItemPackedAddress242, (unsigned int)g_Option_ToggleOptionBit7PackedAddress242, 0x00000000, 0x00000000, 0x00411001, 0x00000000, 0x0000FF01,
@@ -607,7 +607,7 @@ unsigned int g_EventDrawclippedwidgetchildrenPointerWords1[3575] = {
     (unsigned int)g_Player_ConfigureControllerPakMenuPackedAddress242, 0x00000000, (unsigned int)g_Menu_DrawMenuEntriesPackedAddress243, 0x00000000, 0x000E0000, 0x00000000, 0x00000000, 0x00010000,
     0x50000000, 0x00000000, 0x0000FF01, 0x00000385, (unsigned int)g_Menu_DrawMenuOptionSpritePackedAddress243, 0x00000000, 0x00000000, 0x00000000,
     0x00000000, 0x08000021, 0x00000008, 0x0000FF01, 0x800DF29C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00400041, 0x0000002A, 0x0000FF01, 0x800DDB2C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)addrLow_Pak_OpenMusicPreviewMenu,
+    0x00000000, 0x00000000, 0x00400041, 0x0000002A, 0x0000FF01, 0x800DDB2C, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)Pak_OpenMusicPreviewMenu,
     (unsigned int)g_Items_CycleSceneMaskPackedAddress242, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800DDB50, (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243,
     (unsigned int)g_Items_SelectPlayerOption7BTextPackedAddress242, (unsigned int)g_Items_AdjustPlayerOption7BPackedAddress242, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01, 0x800DDB74,
     (unsigned int)g_Menu_DrawMenuItemLabelPackedAddress243, (unsigned int)g_Items_SelectPlayerOption7CTextPackedAddress242, (unsigned int)g_Items_AdjustPlayerOption7CPackedAddress242, 0x00000000, 0x00000000, 0x00410041, 0x00000000, 0x0000FF01,

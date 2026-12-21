@@ -6,12 +6,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "FRONTEND/PAKINTERFACE_GETRECORDSNOTESIZE.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakDefaultNoteNameFixed;
-#else
-#line 9
-extern char *g_pakDefaultNoteNameFixed;
-#endif
+extern void *g_pakDefaultNoteNameFixed;
 
 extern char s_pakNoteSizeFormatEuropean[];
 
@@ -37,23 +32,13 @@ enum { PAK_RESOURCE_2D7 = 750, PAK_RESOURCE_2D8 = 749, PAK_RESOURCE_2DB = 746, P
 
 extern u8 g_gameSettings[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakDefaultNoteNamesLocalized[], g_slotSelectionTextReferenceShared7[];
-#else
-#line 35
-extern char *g_pakDefaultNoteNamesLocalized[], *g_slotSelectionTextReferenceShared7[];
-#endif
+extern void *g_pakDefaultNoteNamesLocalized[], *g_slotSelectionTextReferenceShared7[];
 enum { PAK_RESOURCE_2D7 = 727, PAK_RESOURCE_2D8 = 728, PAK_RESOURCE_2DB = 731, PAK_RESOURCE_2DC = 732, PAK_RESOURCE_2DD = 733 };
 #elif defined(VERSION_EU_X)
 
 extern u8 g_gameSettings[];
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakUnnamedNoteTextsEuX[], g_slotSelectionTextReferenceShared6[];
-#else
-#line 41
-extern char *g_pakUnnamedNoteTextsEuX[], *g_slotSelectionTextReferenceShared6[];
-#endif
+extern void *g_pakUnnamedNoteTextsEuX[], *g_slotSelectionTextReferenceShared6[];
 
 enum { PAK_RESOURCE_2D7 = 753, PAK_RESOURCE_2D8 = 751, PAK_RESOURCE_2DB = 754, PAK_RESOURCE_2DC = 755, PAK_RESOURCE_2DD = 756 };
 #else
@@ -103,26 +88,11 @@ void PAKInterface_LoadNoteList(s32 player)
 #elif defined(VERSION_EU_X)
                     XPlus_CopyString(name, ((g_pakUnnamedNoteTextsEuX)[settings->language]));
 #else
-#if __SIZEOF_POINTER__ > 4
-                    XPlus_CopyString(name, (GUEST_GET(g_pakDefaultNoteNameFixed, char *)));
-#else
-#line 91
-                    XPlus_CopyString(name, (g_pakDefaultNoteNameFixed));
-#endif
+                    XPlus_CopyString(name, (((char *)(g_pakDefaultNoteNameFixed))));
 #endif
                 }
-#if __SIZEOF_POINTER__ > 4
-                XPlus_CopyString(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name, name);
-#else
-#line 94
-                XPlus_CopyString(g_pakProfileScreenState->players[player].noteTexts[i].name, name);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].size,
-#else
-#line 95
-                XStdio_FormatBuffer(g_pakProfileScreenState->players[player].noteTexts[i].size,
-#endif
+                XPlus_CopyString(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name, name);
+                XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].size,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteSizeFormatEuropean,
 #else
@@ -130,24 +100,14 @@ g_noteInfoIntFormat,
 #endif
  size);
                 if (ext[0] != 0) {
-#if __SIZEOF_POINTER__ > 4
-                    XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].label,
-#else
-#line 103
-                    XStdio_FormatBuffer(g_pakProfileScreenState->players[player].noteTexts[i].label,
-#endif
+                    XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].label,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteExtendedLabelFormatEuropean,
 #else
 controller_pak_note_label_format,
 #endif
  i + 1,
-#if __SIZEOF_POINTER__ > 4
-                                  GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name, ext);
-#else
-#line 110
-                                  g_pakProfileScreenState->players[player].noteTexts[i].name, ext);
-#endif
+                                  ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name, ext);
                     continue;
                 }
                 goto numbered;
@@ -156,33 +116,13 @@ controller_pak_note_label_format,
             failed = 1;
         }
 #if defined(VERSION_EU)
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared7)[settings->language]));
-#else
-#line 119
-        XPlus_CopyString(g_pakProfileScreenState->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared7)[settings->language]));
-#endif
+        XPlus_CopyString(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared7)[settings->language]));
 #elif defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared6)[settings->language]));
+        XPlus_CopyString(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared6)[settings->language]));
 #else
-#line 121
-        XPlus_CopyString(g_pakProfileScreenState->players[player].noteTexts[i].name, ((g_slotSelectionTextReferenceShared6)[settings->language]));
+        XPlus_CopyString(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name, ((char *)((void *)(g_slotSelectionTextReferenceShared1[0]))));
 #endif
-#else
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyString(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name, ((char *)GUEST_GET(g_slotSelectionTextReferenceShared1[0], void *)));
-#else
-#line 123
-        XPlus_CopyString(g_pakProfileScreenState->players[player].noteTexts[i].name, ((char *)g_slotSelectionTextReferenceShared1[0]));
-#endif
-#endif
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].size,
-#else
-#line 125
-        XStdio_FormatBuffer(g_pakProfileScreenState->players[player].noteTexts[i].size,
-#endif
+        XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].size,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteSizeFormatEuropean,
 #else
@@ -190,122 +130,52 @@ g_noteInfoIntFormat,
 #endif
  0);
     numbered:
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].label,
-#else
-#line 133
-        XStdio_FormatBuffer(g_pakProfileScreenState->players[player].noteTexts[i].label,
-#endif
+        XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].label,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteLabelFormatEuropean,
 #else
 s_pakNoteSizeFormatEuropean,
 #endif
  i + 1,
-#if __SIZEOF_POINTER__ > 4
-                      GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].noteTexts[i].name);
-#else
-#line 140
-                      g_pakProfileScreenState->players[player].noteTexts[i].name);
-#endif
+                      ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].noteTexts[i].name);
     }
     if (failed == 0) {
         /* the hub EC30 returns the item view; Label is this unit's text-bearing view of it */
-#if __SIZEOF_POINTER__ > 4
-        item = (Label *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].menuWidget, void *), PAK_RESOURCE_2D8);
-#else
-#line 144
-        item = (Label *)Node_FindWidgetByResourceId(g_pakProfileScreenState->players[player].menuWidget, PAK_RESOURCE_2D8);
-#endif
+        item = (Label *)Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].menuWidget)), PAK_RESOURCE_2D8);
         if (Note_GetFreePages(player, &size) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].freeText,
-#else
-#line 146
-            XStdio_FormatBuffer(g_pakProfileScreenState->players[player].freeText,
-#endif
+            XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].freeText,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteSizeFormatEuropean,
 #else
 g_noteInfoIntFormat,
 #endif
  size);
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].freeText);
-#else
-#line 153
-            item->text = g_pakProfileScreenState->players[player].freeText;
-#endif
+            ((item->text) = (((struct PakMenuController *)(g_pakProfileScreenState))->players[player].freeText));
 #line 154
-#if __SIZEOF_POINTER__ > 4
-            item = (Label *)Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].menuWidget, void *), PAK_RESOURCE_2D7);
-#else
-#line 154
-            item = (Label *)Node_FindWidgetByResourceId(g_pakProfileScreenState->players[player].menuWidget, PAK_RESOURCE_2D7);
-#endif
+            item = (Label *)Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].menuWidget)), PAK_RESOURCE_2D7);
             size = PAKInterface_GetRecordsNoteSize();
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].usedText,
-#else
-#line 156
-            XStdio_FormatBuffer(g_pakProfileScreenState->players[player].usedText,
-#endif
+            XStdio_FormatBuffer(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].usedText,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 s_pakNoteSizeFormatEuropean,
 #else
 g_noteInfoIntFormat,
 #endif
  Note_BytesToPakPages(size));
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(item->text, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].usedText);
-#else
-#line 163
-            item->text = g_pakProfileScreenState->players[player].usedText;
-#endif
+            ((item->text) = (((struct PakMenuController *)(g_pakProfileScreenState))->players[player].usedText));
 #line 164
         } else {
             failed = 1;
         }
     }
     if (failed == 1) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].state = failed;
-#else
-#line 169
-        g_pakProfileScreenState->players[player].state = failed;
-#endif
+        ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].state = failed;
         PAKInterface_RefreshPlayerPanel(player);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slot = -1;
-#else
-#line 173
-    g_pakProfileScreenState->players[player].slot = -1;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].scroll = 0;
-#else
-#line 174
-    g_pakProfileScreenState->players[player].scroll = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].labels[0], Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].menuWidget, void *), PAK_RESOURCE_2DB));
-#else
-#line 175
-    g_pakProfileScreenState->players[player].labels[0] = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[player].menuWidget, PAK_RESOURCE_2DB);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].labels[1], Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].menuWidget, void *), PAK_RESOURCE_2DC));
-#else
-#line 176
-    g_pakProfileScreenState->players[player].labels[1] = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[player].menuWidget, PAK_RESOURCE_2DC);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].labels[2], Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].menuWidget, void *), PAK_RESOURCE_2DD));
-#else
-#line 177
-    g_pakProfileScreenState->players[player].labels[2] = Node_FindWidgetByResourceId(g_pakProfileScreenState->players[player].menuWidget, PAK_RESOURCE_2DD);
-#endif
+    ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].slot = -1;
+    ((struct PakMenuController *)(g_pakProfileScreenState))->players[player].scroll = 0;
+    ((((struct PakMenuController *)(g_pakProfileScreenState))->players[player].labels[0]) = (Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].menuWidget)), PAK_RESOURCE_2DB)));
+    ((((struct PakMenuController *)(g_pakProfileScreenState))->players[player].labels[1]) = (Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].menuWidget)), PAK_RESOURCE_2DC)));
+    ((((struct PakMenuController *)(g_pakProfileScreenState))->players[player].labels[2]) = (Node_FindWidgetByResourceId(((void *)(((struct PakMenuController *)(g_pakProfileScreenState))->players[player].menuWidget)), PAK_RESOURCE_2DD)));
     PAKInterface_ScrollNoteList(player, 1);
 }

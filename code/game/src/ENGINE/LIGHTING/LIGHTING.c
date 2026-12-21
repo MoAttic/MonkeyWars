@@ -380,12 +380,7 @@ void Lighting_AccumulateDirectionalLighting(Vertices38 *data, PackedMatrixWords 
     count = data->count;
     base = data->vertices;
     Graphu64_ConvertMatrixToFloat(matrix, matrices);
-#if __SIZEOF_POINTER__ > 4
-    source = GUEST_GET(g_sceneLightSources, void *);
-#else
-#line 380
-    source = g_sceneLightSources;
-#endif
+    source = ((void *)(g_sceneLightSources));
     light.x = source->x;
     light.y = source->y;
     light.z = source->z;
@@ -472,12 +467,7 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
     flag = 0;
     for (i = 0; i < world->sectorEntryCount; i++) {
         sector = &world->sectors[i];
-#if __SIZEOF_POINTER__ > 4
-        extent = GUEST_GET(sector->bounds, WorldSectorExtent *);
-#else
-#line 467
-        extent = sector->bounds;
-#endif
+        extent = ((WorldSectorExtent *)(sector->bounds));
 #line 468
         if (extent->maxX > box->minX && extent->minX < box->maxX && extent->maxZ > box->minZ && extent->minZ < box->maxZ) {
             sectors[matches++] = sector;
@@ -485,12 +475,7 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
     }
     if (matches == 1) {
         sector = sectors[0];
-#if __SIZEOF_POINTER__ > 4
-        table = GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
-#else
-#line 474
-        table = GetPackSection(sector->resource->pack, 2);
-#endif
+        table = GetPackSection(((void *)(((WorldSectorModel *)(sector->resource))->pack)), 2);
 #line 475
         n = table->count;
         n--;
@@ -515,12 +500,7 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
     } else {
         for (i = 0; i < matches; i++) {
             sector = sectors[i];
-#if __SIZEOF_POINTER__ > 4
-            table = GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
-#else
-#line 498
-            table = GetPackSection(sector->resource->pack, 2);
-#endif
+            table = GetPackSection(((void *)(((WorldSectorModel *)(sector->resource))->pack)), 2);
 #line 499
             n = table->count;
             n--;
@@ -719,7 +699,7 @@ void Lighting_ApplyVertexColors(ColorMesh *mesh, VertexColor *colors) {
 extern char s_litVerticesAllocationTag[13]; /* "Lit Vertices": allocation tag */
 extern CVector3 g_vertexLightAccumulation[];
 extern s32 g_vertexLightingMode;
-extern s32 GetSizedPackSection(s32 pack, s32 index, s32 *size);
+extern void *GetSizedPackSection(void * pack, s32 index, s32 *size);
 extern u8 **Cache_AllocateResource(s32, s32, u32, void *);
 
 /* A lit model vertex: the Vtx_t layout, colour bytes at 0xC. */
@@ -745,7 +725,7 @@ static inline void clampLitColor(u8 *dest, LitVertex *vertex) {
  * allocation (with a colour trailer section when the bounds query found light volumes that need it), adds the model's
  * packed RGB lighting, then directional or volume lighting, applies it to the vertex colours and, for the trailer,
  * stores each vertex colour clamped to 30..225. Returns the allocation handle, or 0 when allocation fails. */
-s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bounds, PackedMatrixWords *matrices, s32 skinned,
+void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *bounds, PackedMatrixWords *matrices, s32 skinned,
                          u8 *wanted) {
     void *lights[64];
     s32 lightCount;
@@ -762,12 +742,7 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
     s32 packedColor;
     s32 *pack;
     needsColors = Lighting_QueryLightVolumes(bounds, lightResource, lights, &lightCount, wanted);
-#if __SIZEOF_POINTER__ > 4
-    model = GUEST_PTR(GetSizedPackSection(modelResource, 0, &modelBytes), Vertices38 *);
-#else
-#line 739
-    model = (Vertices38 *)GetSizedPackSection(modelResource, 0, &modelBytes);
-#endif
+    model = ((Vertices38 *)(GetSizedPackSection(modelResource, 0, &modelBytes)));
 #line 740
     modelVertexCount = model->count;
     for (clearIndex = 0; clearIndex < modelVertexCount; clearIndex++) {
@@ -781,9 +756,8 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
             return 0;
         }
         /* section pack: last section index, section offsets, 0xDEADBEEF end marker */
-#if __SIZEOF_POINTER__ > 4
         {
-            u8 *allocData = GUEST_GET(*(N64cGuestPtr *)allocation, u8 *);
+            u8 *allocData = ((u8 *)(*(void **)allocation));
             pack = (s32 *)allocData;
             pack[0] = 1;
             pack[1] = 16;
@@ -792,43 +766,22 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
             copiedModel = (Vertices38 *)(allocData + pack[1]);
             colors = allocData + pack[2];
         }
-#else
-#line 752
-        pack = (s32 *)*allocation;
-        pack[0] = 1;
-        pack[1] = 16;
-        pack[2] = modelBytes + 16;
-        pack[3] = 0xDEADBEEF;
-        copiedModel = (Vertices38 *)(*allocation + pack[1]);
-        colors = *allocation + pack[2];
-#endif
 #line 759
-        Libc_CopyBytes(copiedModel, model, modelBytes);
+        native_copy_bytes(copiedModel, model, modelBytes);
     } else {
         allocation = Cache_AllocateResource(0, modelBytes + 8, 0, s_litVerticesAllocationTag);
         if (allocation == 0) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
         {
-            u8 *allocData = GUEST_GET(*(N64cGuestPtr *)allocation, u8 *);
+            u8 *allocData = ((u8 *)(*(void **)allocation));
             ((s32 *)allocData)[0] = 0;
             copiedModel = (Vertices38 *)(allocData + 8);
         }
-#else
-#line 765
-        ((s32 *)*allocation)[0] = 0;
-        copiedModel = (Vertices38 *)(*allocation + 8);
-#endif
 #line 767
-        Libc_CopyBytes(copiedModel, model, modelBytes);
+        native_copy_bytes(copiedModel, model, modelBytes);
     }
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GUEST_PTR(modelResource, void *), 1);
-#else
-#line 769
-    table = GetPackSection((void *)modelResource, 1);
-#endif
+    table = GetPackSection(((void *)(modelResource)), 1);
 #line 770
     if (table->count != 0) {
         s32 *packed = table->packed;
@@ -850,12 +803,7 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
         Shared_World *world = &g_world;
         worldLightCount = 0;
         for (sectorIndex = 0; sectorIndex < world->sectorEntryCount; sectorIndex++) {
-#if __SIZEOF_POINTER__ > 4
-            worldLightCount += ((HitBoxTable *)GetPackSection(GUEST_GET(*GUEST_GET(world->sectors[sectorIndex].resource, N64cGuestPtr *), void *), 2))->count;
-#else
-#line 790
-            worldLightCount += ((HitBoxTable *)GetPackSection(*(void **)world->sectors[sectorIndex].resource, 2))->count;
-#endif
+            worldLightCount += ((HitBoxTable *)GetPackSection(((void *)(*((void **)(world->sectors[sectorIndex].resource)))), 2))->count;
 #line 791
         }
         if (worldLightCount == 0) {
@@ -875,12 +823,7 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
             clampLitColor(dest, &vertices[trailerIndex]);
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(s32, allocation);
-#else
-#line 809
-    return (s32)allocation;
-#endif
+    return allocation;
 #line 810
 }
 
@@ -941,10 +884,6 @@ const unsigned char g_litVerticesText[] = {
 };
 #endif
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_LIGHTING_LIGHTING_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_LIGHTING_LIGHTING_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -12,12 +12,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "SYSTEM/DEFS.H"
 extern s32 g_pakUseScannedChannel;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_unlockedLevelResultLabel[];
-#else
-#line 15
-extern char *g_unlockedLevelResultLabel[];
-#endif
+extern void *g_unlockedLevelResultLabel[];
 extern s32 Menu_CountLineChars(struct Field *);
 
 s32 Timer_UpdateOwnerChannelLabel(struct Field *field, Shared_PakMenu *pThis) {
@@ -42,12 +37,7 @@ s32 Timer_UpdateOwnerChannelLabel(struct Field *field, Shared_PakMenu *pThis) {
  * one more than the holder's signed option byte into the editable text,
  * one byte before the length returned by the item text helper. */
 extern s32 g_pakUseScannedChannel;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_unlockedLevelResultLabel[];
-#else
-#line 40
-extern u8 *g_unlockedLevelResultLabel[];
-#endif
+extern void *g_unlockedLevelResultLabel[];
 extern s32 Menu_CountLineChars(LayeredText *);
 
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
@@ -55,34 +45,14 @@ s32 Timer_UpdateOwnerChannelLabel(LayeredText *field, struct Shared_PakMenu *hol
     char *text;
     s32 value;
     if (g_pakUseScannedChannel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, g_unlockedLevelResultLabel);
-#else
-#line 48
-        field->text = g_unlockedLevelResultLabel;
-#endif
+        ((field->text) = (g_unlockedLevelResultLabel));
 #line 49
     } else {
-#if __SIZEOF_POINTER__ > 4
-        value = GUEST_GET(holder->owner, PakMenuSlot *)->controllerPort;
-#else
-#line 50
-        value = holder->owner->controllerPort;
-#endif
+        value = ((PakMenuSlot *)(holder->owner))->controllerPort;
 #line 51
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(field->text, (u8 **)&g_pakOwnerChannelLabelFixed);
-#else
-#line 51
-        field->text = (u8 **)&g_pakOwnerChannelLabelFixed;
-#endif
+        ((field->text) = ((u8 **)&g_pakOwnerChannelLabelFixed));
 #line 52
-#if __SIZEOF_POINTER__ > 4
-        text = GUEST_GET(*(N64cGuestPtr *)&g_pakOwnerChannelLabelFixed, char *);
-#else
-#line 52
-        text = (char *)*(u8 **)&g_pakOwnerChannelLabelFixed;
-#endif
+        text = ((char *)(*(void **)&g_pakOwnerChannelLabelFixed));
         Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 1),
                         g_pakFormatInt1, value + 1);
     }

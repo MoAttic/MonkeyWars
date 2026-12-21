@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef GAME_SOUNDINFO_H
 #define GAME_SOUNDINFO_H
@@ -64,12 +64,7 @@ typedef struct AnimRef {
     /* 0x08 */ u16 count;
     /* 0x0A */ u8 flags[2];
     /* 0x0C */ u32 span;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 65
-    /* 0x10 */ void **data;
-#endif
+    void *data;
 #line 66
 } AnimRef;
 typedef struct AnimKeyEntry {
@@ -91,11 +86,7 @@ typedef struct PoseTable {
     s16 pad8[2];
     s16 value[4];
 } PoseTable;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_GAME_SOUNDINFO_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_GAME_SOUNDINFO_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

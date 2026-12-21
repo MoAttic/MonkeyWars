@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_PACKED_H
 #define COMMON_PACKED_H
@@ -24,19 +24,9 @@ struct CGameRegion_t;
 struct CGameRegion_t {
     short kind;
     short flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr first[3];
-#else
-#line 25
     void *first[3];
-#endif
-#line 26
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr second[3];
-#else
 #line 26
     void *second[3];
-#endif
 #line 27
     int mask;
 };
@@ -97,12 +87,7 @@ struct Triangle;
 struct Triangle {
     char pad0[2];
     u16 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr vertices[3];
-#else
-#line 86
-    CVector3 *vertices[3];
-#endif
+    void *vertices[3];
 #line 87
 };
 
@@ -151,11 +136,7 @@ typedef struct GeometryEdge {
     CVector3 unitDirection;
     CVector3 normal;
 } GeometryEdge;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_PACKED_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_PACKED_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

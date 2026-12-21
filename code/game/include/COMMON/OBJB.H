@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJB_H
 #define COMMON_OBJB_H
@@ -61,30 +61,7 @@ typedef struct CDLight_t CDLight;
 typedef IntrusiveList ListRec;
 
 struct CActiveLink;
-struct CActiveLink {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 62
-    struct CActiveLink *prev;
-#endif
-#line 63
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 63
-    struct CActiveLink *next;
-#endif
-#line 64
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr object;
-#else
-#line 64
-    struct Record14 *object;
-#endif
-#line 65
-    f32 remaining;
-};
+#include "COMMON/SCENE_RESOURCE_STATE.H"
 
 struct Floats;
 typedef struct Floats Floats;
@@ -131,32 +108,7 @@ typedef struct ItemsPreviewStateB ItemsPreviewStateB;
 
 struct CDLight_t;
 /* One of the dynamic-light pool's eight 0x18-byte records, threaded through its lists by m_pPrev (+0) and m_pNext (+4). */
-struct CDLight_t {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pPrev;
-#else
-#line 114
-    struct CDLight_t *m_pPrev;
-#endif
-#line 115
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pNext;
-#else
-#line 115
-    struct CDLight_t *m_pNext;
-#endif
-#line 116
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr m_pROMLight;
-#else
-#line 116
-    void *m_pROMLight;
-#endif
-#line 117
-    f32 m_ColorFade;
-    s16 x, y, z;
-    s16 m_bEnabled;
-};
+#include "COMMON/SCENE_RESOURCE_STATE.H"
 struct CGameDynamicLight_t;
 
 extern float g_lightDirectionLength;
@@ -170,52 +122,7 @@ typedef struct SceneGridCellLoadView SceneGridCellLoadView;
 
 struct Face;
 struct SceneVisibilityGeometryView;
-struct SceneVisibilityGeometryView {
-    char pad0[0x80];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr tree;
-#else
-#line 136
-    void *tree;
-#endif
-#line 137
-    char pad84[0x11C0 - 0x84];
-    s32 nfaces;
-    s32 nedges;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr verts;
-#else
-#line 140
-    void *verts;
-#endif
-#line 141
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr edgeData;
-#else
-#line 141
-    void *edgeData;
-#endif
-#line 142
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr faces;
-#else
-#line 142
-    struct Face *faces;
-#endif
-#line 143
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr edges;
-#else
-#line 143
-    struct Face *edges;
-#endif
-#line 144
-    IntrusiveList listA;
-    IntrusiveList listB;
-    CActiveLink buckets[48];
-    char pad1500[0x1B40C - 0x1500];
-    s32 group;
-};
+
 
 
 
@@ -228,10 +135,6 @@ struct ItemsSelectionState;
 
 
 
-struct MenuEntryPoolCountView;
-struct MenuEntryPoolEntry {
-    char pad0[0x228];
-};
 
 
 
@@ -239,8 +142,6 @@ struct MenuEntryPoolEntry {
 struct ItemsPendingState;
 typedef struct ItemsPendingState ItemsPendingState;
 
-struct MenuEntryPoolCountView;
-typedef struct MenuEntryPoolCountView MenuEntryPoolCountView;
 
 
 struct Floats;
@@ -271,20 +172,15 @@ struct ObjB {
     s8 pad0;
     s8 type;
     char pad2[0x60 - 2];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr block;
-#else
-#line 205
-    void **block;
-#endif
+    void *block;
 #line 206
     char pad64[0x1C8 - 0x64];
 };
 
 struct Shared_World;
 extern void **Cache_RequestWordCountedResource(s32,void **,s32,void *,s32);
-extern s32 g_sceneParticleEffectSectionTag;
-extern s32 g_sceneGeometrySectionTag;
+extern void Scene_RelocateParticleEffectData();
+extern void Scene_ScaleDefinitionFields();
 extern const char g_cartridgeIndex[16];
 #define g_cartridgeIndex STORAGE_VIEW(g_cartridgeIndex, char)
 extern char g_sceneDirectoryResourceTag;
@@ -321,7 +217,7 @@ extern const char g_constructBlLevelDataIndex[37];
 extern const char g_bloodlustWeaponData[22];
 #define g_bloodlustWeaponData STORAGE_VIEW(g_bloodlustWeaponData, char)
 
-extern void Geometry_ExpandModelWithSentinel(s32, s32);
+extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 extern const char g_constructMapObjectIndex[];
 extern u8 g_constructMapSimpModelsIndex[];
 extern const char g_constructMapSimpleModel[];
@@ -335,14 +231,8 @@ typedef struct CollisionBuildVertex {
 typedef union CollisionBuildTriangle { struct {
     u16 kind;
     u16 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr v[3];
-    N64cGuestPtr adj[3];
-#else
-#line 249
-    CollisionBuildVertex *v[3];
-    union CollisionBuildTriangle *adj[3];
-#endif
+    void *v[3];
+    void *adj[3];
 #line 251
     s32 mask;
 } fields; CGameRegion canonical; s32 words[8]; } CollisionBuildTriangle;
@@ -350,13 +240,9 @@ typedef Packed CollisionBuildFace;
 extern void TransposeRecords(void *src, void *dst, s32 copyBack);
 
 extern void *memcpy(void *, const void *, __SIZE_TYPE__);
-extern s32 g_spawnReferenceFloorPolygon;
+extern void *g_spawnReferenceFloorPolygon;
 extern void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJB_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OBJB_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef SYSTEM_POLYTRAK2_DECODESCALARSAMPLES_DATA_H
 #define SYSTEM_POLYTRAK2_DECODESCALARSAMPLES_DATA_H
@@ -45,12 +45,7 @@ struct PolytrakScalarSampleMetadata {
     s16 frameCount;
     char padA[0x2];
     s32 loopStart;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr animationHandle;
-#else
-#line 46
-    s32 ** animationHandle;
-#endif
+    void *animationHandle;
 #line 47
 };
 extern void Polytrak2_InitializeQuantizedArray(void *decodeArray, int baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
@@ -62,11 +57,7 @@ extern void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, int baseBitA
 extern void Polytrak2_StoreWordAndTriple(void *destination, int wordValue, Triple t);
 extern f32 Polytrak2_ReadQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationRange range);
 extern void Polytrak2_InitializeUnsignedArray(void *decodeArray, int baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_POLYTRAK2_DECODESCALARSAMPLES_DATA_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_SYSTEM_POLYTRAK2_DECODESCALARSAMPLES_DATA_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

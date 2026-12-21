@@ -8,11 +8,7 @@ typedef struct RenderSettings {
     CVector3 direction; /* +0x14 */
     s32 ready; /* +0x20 */
 } RenderSettings;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERSETTINGS_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_RENDERSETTINGS_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

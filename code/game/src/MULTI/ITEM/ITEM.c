@@ -19,21 +19,11 @@ unsigned int g_multiItemTextPadding[1] = {
 #endif
 
 void Multi_DrawPlayerItemAvailability(struct MultiplayerItemAvailabilityView *item, MenuOptionBox *box, s32 unused, struct HolderMultiIsPlayerItemAvailable *context) {
-#if __SIZEOF_POINTER__ > 4
-    struct ItemDef *def = GUEST_GET(item->def, struct ItemDef *);
-#else
-#line 24
-    struct ItemDef *def = item->def;
-#endif
+    struct ItemDef *def = ((struct ItemDef *)(item->def));
 #line 25
     s32 type = def->type;
     s32 index = def->index;
-#if __SIZEOF_POINTER__ > 4
-    struct PlayerItemInventoryView *player = GUEST_GET(context->player, struct PlayerItemInventoryView *);
-#else
-#line 27
-    struct PlayerItemInventoryView *player = context->player;
-#endif
+    struct PlayerItemInventoryView *player = ((struct PlayerItemInventoryView *)(context->player));
 #line 28
     s32 available = 0;
     switch (type) {
@@ -74,21 +64,11 @@ void Multi_EmptyItemHook(void) {
 
 /* Reports whether an item is available to the player: indices 0-2 and 3-5 of type 0x10FE are checked against the player's two counts, type 0x1194 against its flag table. */
 s32 Multi_IsPlayerItemAvailable(struct MultiplayerItemAvailabilityView *item, struct HolderMultiIsPlayerItemAvailable *holder) {
-#if __SIZEOF_POINTER__ > 4
-    struct ItemDef *def = GUEST_GET(item->def, struct ItemDef *);
-#else
-#line 76
-    struct ItemDef *def = item->def;
-#endif
+    struct ItemDef *def = ((struct ItemDef *)(item->def));
 #line 77
     s32 type = def->type;
     s32 index = def->index;
-#if __SIZEOF_POINTER__ > 4
-    struct PlayerItemInventoryView *player = GUEST_GET(holder->player, struct PlayerItemInventoryView *);
-#else
-#line 79
-    struct PlayerItemInventoryView *player = holder->player;
-#endif
+    struct PlayerItemInventoryView *player = ((struct PlayerItemInventoryView *)(holder->player));
 #line 80
     s32 result = 0;
 

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
@@ -53,7 +54,7 @@ extern unsigned char g_playerViewRenderContext[];
 extern char g_characterPreviewMenuRomResource[];
 
 #undef g_matchEndingTeamWheelClose
-extern GUEST_PTR_FIELD(void *) g_matchEndingTeamWheelClose;
+extern void * g_matchEndingTeamWheelClose;
 #define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, char [])
 
 extern SharedPlayer *Playerai_FindPlayerByController(char *pool, PakMenuSlot *slot);
@@ -135,12 +136,7 @@ s32 Pak_ConfirmProfileOrDeleteNote(void *unused, MenuPakConfirmProfileOrDeleteNo
     if (g_pakUseScannedChannel != 0) {
         ch = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 132
-        ch = menu->slot->controllerPort;
-#endif
+        ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 133
     }
     if (Snapshot_CheckStatusPrompt(menu, ch, 0) != 0) {
@@ -148,26 +144,11 @@ s32 Pak_ConfirmProfileOrDeleteNote(void *unused, MenuPakConfirmProfileOrDeleteNo
         return 1;
     }
     if (g_pakProfileLoaded != 0) {
-#if __SIZEOF_POINTER__ > 4
-        player = Playerai_FindPlayerByController(&g_playerViewRenderContext, GUEST_GET(menu->slot, PakMenuSlot *));
-#else
-#line 139
-        player = Playerai_FindPlayerByController(&g_playerViewRenderContext, menu->slot);
-#endif
+        player = Playerai_FindPlayerByController(&g_playerViewRenderContext, ((PakMenuSlot *)(menu->slot)));
 #line 140
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(menu->player, player);
-#else
-#line 140
-        menu->player = player;
-#endif
+        ((menu->player) = (player));
 #line 141
-#if __SIZEOF_POINTER__ > 4
-        profile = GUEST_GET(player->views5D8.view5D8_6.profile, PakStatusProfile *);
-#else
-#line 141
-        profile = player->views5D8.view5D8_6.profile;
-#endif
+        profile = ((PakStatusProfile *)(player->views5D8.view5D8_6.profile));
 #line 142
         profile->flags = g_controllerPakPreviewProfileFlags;
         profile->words[0] = g_pakControllerRecord.value;
@@ -178,26 +159,14 @@ s32 Pak_ConfirmProfileOrDeleteNote(void *unused, MenuPakConfirmProfileOrDeleteNo
             profile->name[i] = g_controllerPakPreviewProfileName[i];
         }
         Player_StartPlayerAnimation(player, g_pakPreviewNoteType);
-#if __SIZEOF_POINTER__ > 4
-        Menu_AllocateMenu((char *)&(GUEST_GET(player->views5DC.view5DC_7.messages, GameplayCamera *))->messageList, menu, g_characterPreviewMenuRomResource);
-#else
-#line 151
-        Menu_AllocateMenu((char *)&((GameplayCamera *)player->views5DC.view5DC_7.messages)->messageList, menu, g_characterPreviewMenuRomResource);
-#endif
+        Menu_AllocateMenu((char *)&(((GameplayCamera *)(player->views5DC.view5DC_7.messages)))->messageList, menu, g_characterPreviewMenuRomResource);
 #line 152
         return 1;
     }
     if (Note_DeleteNote(ch, g_controllerPakOverwriteNoteIndex) == 0) {
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
+        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
     } else {
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
-#else
-#line 155
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-    } else {
-        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-#endif
+        Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
 #line 158
     }
     return 1;
@@ -213,19 +182,9 @@ s32 Pak_ClosePromptByKind(void *owner, PakPromptContext *menu) {
         return 0;
     }
     if (g_controllerPakPromptKind == 9 || g_controllerPakPromptKind == 5) {
-#if __SIZEOF_POINTER__ > 4
-        Control_ResetControllerPak(GUEST_GET(menu->slot, struct ControllerProfile *));
-#else
-#line 172
-        Control_ResetControllerPak(menu->slot);
-#endif
+        Control_ResetControllerPak(((struct ControllerProfile *)(menu->slot)));
 #line 173
-#if __SIZEOF_POINTER__ > 4
-        Control_SetProfileMode(GUEST_GET(menu->slot, PakMenuSlot *), 1);
-#else
-#line 173
-        Control_SetProfileMode(menu->slot, 1);
-#endif
+        Control_SetProfileMode(((PakMenuSlot *)(menu->slot)), 1);
 #line 174
     }
     if (g_controllerPakPromptKind == 9) {
@@ -233,21 +192,11 @@ s32 Pak_ClosePromptByKind(void *owner, PakPromptContext *menu) {
             if (g_pakUseScannedChannel != 0) {
                 ch = g_introSelectedItem;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 180
-                ch = menu->slot->controllerPort;
-#endif
+                ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 181
             }
             Control_DisableControllerPak(ch);
-#if __SIZEOF_POINTER__ > 4
-            Scene_SetSelection(&g_world, GUEST_GET(menu->player, struct PlayerMessageMenuView *)->menu, 2);
-#else
-#line 183
-            Scene_SetSelection(&g_world, menu->player->menu, 2);
-#endif
+            Scene_SetSelection(&g_world, ((struct PlayerMessageMenuView *)(menu->player))->menu, 2);
 #line 184
             return 1;
         }
@@ -257,12 +206,7 @@ s32 Pak_ClosePromptByKind(void *owner, PakPromptContext *menu) {
     if (g_pakUseScannedChannel != 0) {
         ch = g_introSelectedItem;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 192
-        ch = menu->slot->controllerPort;
-#endif
+        ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 193
     }
     if (g_controllerPakPromptKind == 5) {
@@ -276,87 +220,35 @@ s32 Pak_ClosePromptByKind(void *owner, PakPromptContext *menu) {
         Note_ProbeStatus(ch);
         status = Note_GetStatus(ch);
         connected = Control_TakePakChange(ch);
-#if __SIZEOF_POINTER__ > 4
-        if ((status == 0 || connected != 0) && status != -2 && GUEST_GET(menu->prompt, char *)== (char *)1) {
-#else
-#line 205
-        if ((status == 0 || connected != 0) && status != -2 && menu->prompt == (char *)1) {
-#endif
+        if ((status == 0 || connected != 0) && status != -2 && ((char *)(menu->prompt))== (char *)1) {
 #line 206
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakReadyDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakReadyDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
         } else {
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakNotReadyDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 206
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakReadyDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-        } else {
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakNotReadyDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_controllerPakNotReadyDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 209
         }
     } else if (g_controllerPakPromptKind == 3 && g_pakAlternatePromptEnabled != 0) {
         Note_ProbeStatus(ch);
         status = Note_GetStatus(ch);
         connected = Control_TakePakChange(ch);
-#if __SIZEOF_POINTER__ > 4
-        if ((status == 0 || connected != 0) && status != -2 && GUEST_GET(menu->prompt, char *)== (char *)1) {
-#else
-#line 214
-        if ((status == 0 || connected != 0) && status != -2 && menu->prompt == (char *)1) {
-#endif
+        if ((status == 0 || connected != 0) && status != -2 && ((char *)(menu->prompt))== (char *)1) {
 #line 215
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakAlternateReadyDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 215
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakAlternateReadyDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakAlternateReadyDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 216
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(menu->prompt, char *)== (char *)1) {
-#else
-#line 218
-        if (menu->prompt == (char *)1) {
-#endif
+        if (((char *)(menu->prompt))== (char *)1) {
 #line 219
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(menu->prompt, 0);
-#else
-#line 219
-            menu->prompt = 0;
-#endif
+            ((menu->prompt) = (void *)(0));
 #line 220
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(menu->prompt)!= 0) {
-#else
-#line 221
-        if (menu->prompt != 0) {
-#endif
+        if (((uintptr_t)(menu->prompt))!= 0) {
 #line 222
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(GUEST_GET(menu->prompt, char *)!= g_playerMenuDialogRomResource && GUEST_GET_WORD(menu->player)!= 0 ?
-#else
-#line 222
-            Menu_OpenDialog(menu->prompt != g_playerMenuDialogRomResource && menu->player != 0 ?
-#endif
+            Menu_OpenDialog(((char *)(menu->prompt))!= g_playerMenuDialogRomResource && ((uintptr_t)(menu->player))!= 0 ?
 #line 223
-#if __SIZEOF_POINTER__ > 4
-                              GUEST_GET(GUEST_GET(menu->player, struct PlayerMessageMenuView *)->messages, struct Messages *)->text : g_matchEndingTeamWheelClose,
-#else
-#line 223
-                              menu->player->messages->text : g_matchEndingTeamWheelClose,
-#endif
+                              ((struct Messages *)(((struct PlayerMessageMenuView *)(menu->player))->messages))->text : g_matchEndingTeamWheelClose,
 #line 224
-#if __SIZEOF_POINTER__ > 4
-                          GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ch);
-#else
-#line 224
-                          menu->prompt, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), ch);
-#endif
+                          ((struct Dialog *)(menu->prompt)), ((s32)((uintptr_t)(menu->player))), ((s32)((uintptr_t)(menu->slot))), ch);
 #line 225
         }
     }
@@ -372,37 +264,20 @@ s32 Pak_ConfirmPendingOperation(void *owner, PakPromptContext *menu, void *arg) 
             if (g_pakUseScannedChannel != 0) {
                 ch = g_introSelectedItem;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 239
-                ch = menu->slot->controllerPort;
-#endif
+                ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 240
             }
             if (Snapshot_CheckStatusPrompt(menu, ch, 1) != 0) {
                 g_pakMenuPromptAccepted = 1;
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 243
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->prompt, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 244
                 break;
             }
             Note_ProbeStatus(ch);
             if (Note_DeleteNote(ch, g_controllerPakSelectedNoteIndex) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
             } else {
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
-#else
-#line 248
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteSucceededDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-            } else {
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-#endif
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
 #line 251
             }
             break;
@@ -410,22 +285,12 @@ s32 Pak_ConfirmPendingOperation(void *owner, PakPromptContext *menu, void *arg) 
             if (g_pakUseScannedChannel != 0) {
                 ch = g_introSelectedItem;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 257
-                ch = menu->slot->controllerPort;
-#endif
+                ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 258
             }
             if (Snapshot_CheckStatusPrompt(menu, ch, 1) != 0) {
                 g_pakMenuPromptAccepted = 1;
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 261
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->prompt, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 262
                 break;
             }
@@ -434,49 +299,27 @@ s32 Pak_ConfirmPendingOperation(void *owner, PakPromptContext *menu, void *arg) 
                 Snapshot_SaveSnapshotAndClose(owner, (struct Shared_PakMenu *)menu);
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
-#else
-#line 269
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteDeleteFailedDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
 #line 270
             break;
         case 0:
             if (g_pakUseScannedChannel != 0) {
                 ch = g_introSelectedItem;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                ch = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 275
-                ch = menu->slot->controllerPort;
-#endif
+                ch = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 276
             }
             if (Snapshot_CheckStatusPrompt(menu, ch, 1) != 0) {
                 g_pakMenuPromptAccepted = 1;
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 279
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->prompt, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 280
                 break;
             }
             Note_ProbeStatus(ch);
             if (Note_RepairIdIfNeeded(ch) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairSucceededDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairSucceededDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
             } else {
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairFailedDialogResource, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), ((s32)GUEST_GET_WORD(menu->prompt)));
-#else
-#line 284
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairSucceededDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-            } else {
-                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairFailedDialogResource, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), GUEST_WORD(int, menu->prompt));
-#endif
+                Menu_OpenDialog(g_matchEndingTeamWheelClose, g_pakNoteIdRepairFailedDialogResource, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->prompt))));
 #line 287
             }
             break;
@@ -485,12 +328,7 @@ s32 Pak_ConfirmPendingOperation(void *owner, PakPromptContext *menu, void *arg) 
             if (g_pakUseScannedChannel != 0) {
                 g_pakProbeRequested = 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 294
-            Menu_OpenDialog(g_matchEndingTeamWheelClose, menu->prompt, GUEST_WORD(int, menu->player), GUEST_WORD(int, menu->slot), 0);
-#endif
+            Menu_OpenDialog(g_matchEndingTeamWheelClose, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 295
             break;
     }

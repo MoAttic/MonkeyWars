@@ -24,11 +24,7 @@ s32 Items_HandleSessionOptionPage(void *unused, void **menu) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(g_gameSession);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(((N64cGuestPtr *)menu)[7], Shared_ActorView *)->actorState = 0;
-#else
-        ((Shared_ActorView *)menu[7])->actorState = 0;
-#endif
+        ((Shared_ActorView *)(((void **)menu)[7]))->actorState = 0;
     }
     return 1;
 }

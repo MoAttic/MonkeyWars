@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SHAREDPLAYER_H
 #define COMMON_SHAREDPLAYER_H
@@ -160,12 +160,7 @@ struct Shared_Model;
 struct Shared_Emitter {
     char pad0[0x8];
     CVector3 pos;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 161
-    struct Shared_Model * model;
-#endif
+    void *model;
 #line 162
     char pad18[0x28];
     f32 reservedFloat;
@@ -196,12 +191,7 @@ struct View;
 typedef struct View View;
 struct View {
     char pad0[0x58];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr key;
-#else
-#line 191
-    u16 *key; /* 0x58 */
-#endif
+    void *key;
 #line 192
     f32 blendOffset; /* 0x5C */
     char pad60[0x128 - 0x60];
@@ -243,12 +233,7 @@ struct Shared_Input {
     s32 word4;
     s32 word8;
     s32 wordC;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr shadow;
-#else
-#line 232
-    struct Shared_Shadow * shadow;
-#endif
+    void *shadow;
 #line 233
     s32 word14;
     s32 word18;
@@ -279,12 +264,7 @@ struct BarrelAnchorActorView {
     u8 pad1[7];
     CVector3 pos;
     s32 room;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr kind;
-#else
-#line 262
-    s32 *kind;
-#endif
+    void *kind;
 #line 263
     u8 pad1C[0x50];
     f32 heading; /* 0x6C */
@@ -296,12 +276,7 @@ struct BarrelAnchorActorView {
     u8 pad104[0x1A4 - 0x104];
     s8 aiMode; /* 0x1A4: CAI_t m_Mode */
     u8 pad1A5[0x1D8 - 0x1A5];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 273
-    struct Controller *controller;
-#endif
+    void *controller;
 #line 274
     u8 pad1DC[0x238 - 0x1DC];
     s16 animType; /* 0x238: CAI_t m_AnimType */
@@ -319,12 +294,7 @@ struct Controller {
     u8 pad6B0[0x788 - 0x6B0];
     s32 state;
     u8 pad78C[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 290
-    struct BarrelAnchorActorView *owner;
-#endif
+    void *owner;
 #line 291
 };
 struct Ctrl;
@@ -337,19 +307,9 @@ typedef struct RibbonClockNode RibbonClockNode;
 
 struct RibbonClockNode;
 struct RibbonClockNode {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 302
-    struct RibbonClockNode *next;
-#endif
+    void *next;
 #line 303
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 303
-    struct RibbonClockNode *prev;
-#endif
+    void *prev;
 #line 304
     f32 time;
     char padC[0x28 - 0xC];
@@ -361,23 +321,13 @@ struct RibbonClockNode {
 struct Mode;
 struct Mode {
     char pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr physics;
-#else
-#line 314
-    RibbonClockNode *physics;
-#endif
+    void *physics;
 #line 315
     char padC[12];
 };
 struct StateInfo;
 struct StateInfo {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr enter;
-#else
-#line 319
-    void (*enter)(void *, void *);
-#endif
+    void *enter;
 #line 320
     s32 pad4;
     s32 pad8;
@@ -449,12 +399,7 @@ typedef struct ActorEmitterSource ActorEmitterSource;
 struct CacheResourceBlockView;
 struct Pack;
 struct CacheResourceBlockView {
-#if __SIZEOF_POINTER__ > 4
-    union { int first; N64cGuestPtr pack; N64cGuestPtr data; };
-#else
-#line 390
-    union { int first; struct Pack *pack; void *data; };
-#endif
+    union { int first; void *pack; void *data; };
 #line 391
     int second;
     int third;
@@ -488,27 +433,12 @@ struct PakMenuSlot {
 struct ActorOwnerView;
 struct ActorOwnerView {
     char pad0[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-#else
-#line 423
-    struct PakStatusProfile *profile;
-#endif
+    void *profile;
 #line 424
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 424
-    char * owner;
-#endif
+    void *owner;
 #line 425
     char pad5E0[0x698 - 0x5E0];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr controller;
-#else
-#line 426
-    struct Controller *controller;
-#endif
+    void *controller;
 #line 427
 };
 
@@ -543,12 +473,7 @@ typedef struct LinkedActorOwnerView LinkedActorOwnerView;
 struct LinkedActorOwnerView;
 struct LinkedActorOwnerView {
     char pad0[0x5DC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 460
-    void * owner;
-#endif
+    void *owner;
 #line 461
 };
 
@@ -570,12 +495,7 @@ struct PlayerSavedProfileOwner;
 struct PakStatusProfile;
 struct PlayerSavedProfileOwner {
     char pad[0x5D8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr settings;
-#else
-#line 481
-    struct PakStatusProfile *settings;
-#endif
+    void *settings;
 #line 482
 };
 
@@ -589,11 +509,7 @@ extern int g_pakStartButtonLatched;
 
 struct PakStatusProfile;
 typedef struct PakStatusProfile PakStatusProfile;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDPLAYER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDPLAYER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

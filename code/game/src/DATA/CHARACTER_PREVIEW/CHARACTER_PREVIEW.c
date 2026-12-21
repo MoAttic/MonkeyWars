@@ -4,16 +4,9 @@
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E486C_unclaimed_E487C */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords4[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords4[1] = {
     { 0x800D7344u },
 };
-#else
-#line 7
-void *g_Ovltab10Ovltab10CppRetainedWords4[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 20),
-};
-#endif
 #endif
 
 /* 800E3C7C_2.CPP */
@@ -57,16 +50,9 @@ unsigned int g_Ovltab10Ovltab10CppRetainedWords20[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E48DC_unclaimed_E48EC */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords11[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords11[1] = {
     { 0x800D7348u },
 };
-#else
-#line 53
-void *g_Ovltab10Ovltab10CppRetainedWords11[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 24),
-};
-#endif
 
 /* ROM-grounded data: src/ragewars_character_preview_keys_06_us_rev1.c */
 unsigned int g_CharacterPreviewKeys06Words1[2] = {
@@ -108,16 +94,9 @@ unsigned int g_CharacterPreviewLights06Words1[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E494C_unclaimed_E495C */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords7[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords7[1] = {
     { 0x800D734Cu },
 };
-#else
-#line 97
-void *g_Ovltab10Ovltab10CppRetainedWords7[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 28),
-};
-#endif
 #endif
 
 /* 800E3D5C_2.CPP */
@@ -162,16 +141,9 @@ unsigned int g_CharacterPreviewLights07Words1[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E49BC_unclaimed_E49CC */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords2[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords2[1] = {
     { 0x800D7350u },
 };
-#else
-#line 144
-void *g_Ovltab10Ovltab10CppRetainedWords2[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 32),
-};
-#endif
 #endif
 
 /* 800E3DCC_2.CPP */
@@ -216,16 +188,9 @@ unsigned int g_CharacterPreviewLights08Words1[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E4A2C_unclaimed_E4A3C */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords5[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords5[1] = {
     { 0x800D7354u },
 };
-#else
-#line 191
-void *g_Ovltab10Ovltab10CppRetainedWords5[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 36),
-};
-#endif
 #endif
 
 /* 800E3E3C_2.CPP */
@@ -269,16 +234,9 @@ unsigned int g_Ovltab10Ovltab10CppRetainedWords17[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E4A9C_unclaimed_E4AAC */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords9[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords9[1] = {
     { 0x800D7358u },
 };
-#else
-#line 237
-void *g_Ovltab10Ovltab10CppRetainedWords9[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 40),
-};
-#endif
 
 /* ROM-grounded data: src/ragewars_character_preview_keys_10_us_rev1.c */
 unsigned int g_CharacterPreviewKeys10Words1[2] = {
@@ -319,16 +277,9 @@ unsigned int g_Ovltab10Ovltab10CppRetainedWords18[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E4B0C_unclaimed_E4B1C */
 extern char g_characterPreviewTextReferenceShared1[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords3[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords3[1] = {
     { 0x800D735Cu },
 };
-#else
-#line 280
-void *g_Ovltab10Ovltab10CppRetainedWords3[1] = {
-    (void *)(g_characterPreviewTextReferenceShared1 + 44),
-};
-#endif
 
 /* ROM-grounded data: src/ragewars_character_preview_keys_11_us_rev1.c */
 unsigned int g_CharacterPreviewKeys11Words1[2] = {
@@ -369,16 +320,9 @@ unsigned int g_Ovltab10Ovltab10CppRetainedWords19[4] = {
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E4B7C_unclaimed_E4B8C */
 extern char g_characterPreviewTextReferenceShared2[];
-#if __SIZEOF_POINTER__ > 4
-N64cGuestPtr g_Ovltab10Ovltab10CppRetainedWords1[1] = {
+void *g_Ovltab10Ovltab10CppRetainedWords1[1] = {
     { 0x800D7360u },
 };
-#else
-#line 323
-void *g_Ovltab10Ovltab10CppRetainedWords1[1] = {
-    g_characterPreviewTextReferenceShared2,
-};
-#endif
 
 /* ROM-grounded data: src/ragewars_character_preview_keys_12_us_rev1.c */
 unsigned int g_CharacterPreviewKeys12Words1[2] = {

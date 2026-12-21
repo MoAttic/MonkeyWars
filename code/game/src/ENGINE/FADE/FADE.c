@@ -1,4 +1,5 @@
-extern void alCSPSetSeq(void *, void *);
+#include "COMMON/AUDIO_CONTEXT.H"
+extern void rw_audio_csp_set_seq(void *, void *);
 #include "COMMON/SOUNDVOICEPOOL.H"
 #include "stddef.h"
 #include "COMMON/VERSION_CALLS.H"
@@ -41,9 +42,9 @@ void Audio_UpdateMusicPlayback(Track *queue) {
     s32 i;
     s32 nextPlaybackState;
     struct ALCMidiHdr *sequenceData;
-    AudioPlaybackContextView *sequenceContext;
+    GameAudioContext *sequenceContext;
     struct Resource *sequenceInfo;
-    AudioPlaybackContextView *volumeContext;
+    GameAudioContext *volumeContext;
     struct ALCMidiHdr *selectedSequence;
     playbackState = queue->playbackState;
     switch (playbackState) { /* irregular */
@@ -77,33 +78,22 @@ void Audio_UpdateMusicPlayback(Track *queue) {
         requestedSequence = queue->requestedSequence;
         nextPlaybackState = 16;
         if (requestedSequence != -1) {
-#if __SIZEOF_POINTER__ > 4
-            sequenceContext = GUEST_GET(queue->context, AudioPlaybackContextView *);
-#else
-#line 75
-            sequenceContext = queue->context;
-#endif
+            sequenceContext = ((GameAudioContext *)(queue->context));
 #line 76
-            sortedValueResult = Defs_FindSortedValue(GUEST_PTR(sequenceContext->resourceIndexTable, void *), sequenceContext->resourceIndexCount, requestedSequence);
+            sortedValueResult = Defs_FindSortedValue(((void *)(sequenceContext->sequenceData)), sequenceContext->sequenceCount, requestedSequence);
 #line 77
             sectionIndex = sortedValueResult;
             if (sectionIndex != -1) {
                 sectionIndex *= 2;
                 /* The audio worker runs this as a native task step, which has no thread a TLB miss could stop. A pack page the
                  * pager has not mapped is asked for and the read waits for the next step. Nothing is changed before this. */
-                if (!Sys_TaskPagesReady(GUEST_PTR(sequenceContext->songs, void *),
-                                                  (2ul + 2ul * (unsigned long)sequenceContext->resourceIndexCount) * 4ul)) {
+                if (!Sys_TaskPagesReady(((void *)(sequenceContext->sequenceIndex)),
+                                                  (2ul + 2ul * (unsigned long)sequenceContext->sequenceCount) * 4ul)) {
                     g_audioMusicRerun = 1;
                     return;
                 }
-#if __SIZEOF_POINTER__ > 4
-                sequenceData = GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex | 1);
-                sequenceInfo = GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex);
-#else
-#line 80
-                sequenceData = GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex | 1);
-                sequenceInfo = GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex);
-#endif
+                sequenceData = GetPackSection(((void *)(((struct GameAudioContext *)(queue->context))->sequenceIndex)), sectionIndex | 1);
+                sequenceInfo = GetPackSection(((void *)(((struct GameAudioContext *)(queue->context))->sequenceIndex)), sectionIndex);
 #line 82
                 if (!Sys_TaskPagesReady(sequenceInfo, sizeof *sequenceInfo)) {
                     g_audioMusicRerun = 1;
@@ -119,12 +109,7 @@ void Audio_UpdateMusicPlayback(Track *queue) {
             } else {
                 selectedSequence = NULL;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(queue->midiHeader, selectedSequence);
-#else
-#line 92
-            queue->midiHeader = selectedSequence;
-#endif
+            ((queue->midiHeader) = (selectedSequence));
 #line 93
             if (selectedSequence == NULL) {
                 queue->playbackState = 256;
@@ -137,39 +122,24 @@ void Audio_UpdateMusicPlayback(Track *queue) {
         case 128:
             i = 0;
             extern void rw_audio_cseq_new(void *, const void *, const void *, s32);
-#if __SIZEOF_POINTER__ > 4
-            rw_audio_cseq_new(GUEST_GET(queue->sequence, void *), GUEST_GET(queue->midiHeader, const void *),
-                              GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *),
-                              GUEST_GET(queue->context, struct AudioPlaybackContextView *)->resourceIndexCount);
-#else
-            rw_audio_cseq_new(queue->sequence, queue->midiHeader, GUEST_PTR(queue->context->songs, void *),
-                              queue->context->resourceIndexCount);
-#endif
-            alCSPSetSeq(GUEST_PTR(queue->sequencePlayer, void *), GUEST_GET(queue->sequence, void *));
-#if __SIZEOF_POINTER__ > 4
+            rw_audio_cseq_new(((void *)(queue->sequence)), ((const void *)(queue->midiHeader)),
+                              ((void *)(((struct GameAudioContext *)(queue->context))->sequenceIndex)),
+                              ((struct GameAudioContext *)(queue->context))->sequenceCount);
+            rw_audio_csp_set_seq(((void *)(queue->sequencePlayer)), ((void *)(queue->sequence)));
             {
-                extern u32 rw_audio_control_file_bank(u32);
-                alCSPSetBank((void *)(__UINTPTR_TYPE__)queue->sequencePlayer, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_file_bank(GUEST_GET_WORD(queue->sequenceTable)));
+                extern uintptr_t rw_audio_control_file_bank(uintptr_t);
+                rw_audio_csp_set_bank((void *)(__UINTPTR_TYPE__)queue->sequencePlayer, (void *)rw_audio_control_file_bank(((uintptr_t)(queue->sequenceTable))));
             }
-#else
-#line 111
-            alCSPSetBank(GUEST_PTR(queue->sequencePlayer, void *), GUEST_PTR(queue->sequenceTable->second, void *));
-#endif
 #line 112
             do {
-                alCSPSetChlFXMix(GUEST_PTR(queue->sequencePlayer, void *), i & 0xFF, 0);
+                rw_audio_csp_set_fx(((void *)(queue->sequencePlayer)), i & 0xFF, 0);
                 i += 1;
             } while (i < 20);
-#if __SIZEOF_POINTER__ > 4
-            initialVolume = (f32) queue->baseVolume * (GUEST_GET(queue->context, struct AudioPlaybackContextView *)->volumePercent * g_musicDefaultFadeAndVolumeScale[1]);
-#else
-#line 116
-            initialVolume = (f32) queue->baseVolume * (queue->context->volumePercent * g_musicDefaultFadeAndVolumeScale[1]);
-#endif
+            initialVolume = (f32) queue->baseVolume * (((struct GameAudioContext *)(queue->context))->green * g_musicDefaultFadeAndVolumeScale[1]);
 #line 117
-            alCSPSetVol(GUEST_PTR(queue->sequencePlayer, void *), (s16) (s32) (initialVolume * g_musicVolumeAndFadeScale[0]));
+            rw_audio_csp_set_vol(((void *)(queue->sequencePlayer)), (s16) (s32) (initialVolume * g_musicVolumeAndFadeScale[0]));
             queue->currentVolume = initialVolume;
-            alCSPPlay(GUEST_PTR(queue->sequencePlayer, void *));
+            rw_audio_csp_play(((void *)(queue->sequencePlayer)));
             queue->playbackFlags = 0;
             queue->playbackState = 16;
             g_musicRequestedTrack = queue->requestedSequence;
@@ -178,42 +148,27 @@ void Audio_UpdateMusicPlayback(Track *queue) {
         goto block_44;
     case 16:
     default:
-#if __SIZEOF_POINTER__ > 4
-        if ((g_musicRequestedTrack > 0) && (alCSPGetState(GUEST_PTR(queue->sequencePlayer, void *)) == 0)) {
-#else
-#line 128
-        if ((g_musicRequestedTrack > 0) && (alCSPGetState((void *)queue->sequencePlayer) == 0)) {
-#endif
+        if ((g_musicRequestedTrack > 0) && (rw_audio_csp_state(((void *)(queue->sequencePlayer))) == 0)) {
 #line 129
             g_musicRequestedTrack = 0;
             queue->requestedSequence = 0;
         } else {
             if (queue->gainOverride != 0) {
                 targetVolume = (f32) queue->baseVolume;
-#if __SIZEOF_POINTER__ > 4
-                targetVolume *= GUEST_GET(queue->context, struct AudioPlaybackContextView *)->volumePercent * g_musicVolumeAndFadeScale[1];
-#else
-#line 134
-                targetVolume *= queue->context->volumePercent * g_musicVolumeAndFadeScale[1];
-#endif
+                targetVolume *= ((struct GameAudioContext *)(queue->context))->green * g_musicVolumeAndFadeScale[1];
 #line 135
                 targetVolume *= queue->overrideGain;
                 goto block_37;
             }
-#if __SIZEOF_POINTER__ > 4
-            volumeContext = GUEST_GET(queue->context, AudioPlaybackContextView *);
-#else
-#line 138
-            volumeContext = queue->context;
-#endif
+            volumeContext = ((GameAudioContext *)(queue->context));
 #line 139
-            targetVolume = (f32) queue->baseVolume * (volumeContext->volumePercent * g_musicPlaybackVolumeScale);
-            if (volumeContext->musicAttenuated != 0) {
+            targetVolume = (f32) queue->baseVolume * (volumeContext->green * g_musicPlaybackVolumeScale);
+            if (volumeContext->dialogEnabled != 0) {
                 targetVolume *= g_musicDuckedVolumeScale;
             }
             if (targetVolume != queue->currentVolume) {
 block_37:
-                alCSPSetVol(GUEST_PTR(queue->sequencePlayer, void *), (s16) (s32) (targetVolume * g_musicTargetVolumeToMidiScale));
+                rw_audio_csp_set_vol(((void *)(queue->sequencePlayer)), (s16) (s32) (targetVolume * g_musicTargetVolumeToMidiScale));
                 queue->currentVolume = targetVolume;
             }
         }

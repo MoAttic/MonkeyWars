@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
 #include "COMMON/MENURECAT24.H"
@@ -16,30 +17,18 @@ extern s32 g_pakUseScannedChannel;
 
 extern s32 Snapshot_CheckStatusPrompt(MenuPakBeginProfileLoad *, s32, s32);
 
-extern void *Menu_OpenDialog(struct MenuCreationOwnerView *, struct Dialog *, s32, s32, s32);
+extern void *Menu_OpenDialog(struct MenuCreationOwnerView *, struct Dialog *, intptr_t, intptr_t, intptr_t);
 
 static __inline__ void pakShow(MenuPakBeginProfileLoad *menu) {
     s32 channel;
     if (g_pakUseScannedChannel) channel = g_introSelectedItem;
-#if __SIZEOF_POINTER__ > 4
-    else channel = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 24
-    else channel = menu->slot->controllerPort;
-#endif
+    else channel = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 25
     if (Snapshot_CheckStatusPrompt(menu, channel, 1)) {
         g_pakMenuPromptAccepted = 1;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
+        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
     } else {
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, GUEST_GET(menu->prompt, struct Dialog *), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 27
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, menu->prompt, (s32)menu->player, (s32)menu->slot, 0);
-    } else {
-        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, menu->prompt, (s32)menu->player, (s32)menu->slot, 0);
-#endif
+        Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, ((struct Dialog *)(menu->prompt)), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 30
     }
 }
@@ -62,12 +51,7 @@ static __inline__ void *menuPrompt(MenuPakBeginProfileLoad *menu) {
         prompt = 0;
         if (g_pakSaveMenuActiveDe) {
             if (g_pakProfileLoadMode_de) {
-#if __SIZEOF_POINTER__ > 4
-                channel = GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
-#else
-#line 51
-                channel = menu->slot->controllerPort;
-#endif
+                channel = ((PakMenuSlot *)(menu->slot))->controllerPort;
 #line 52
                 prompt = pakPrompt(&channel);
             }
@@ -108,37 +92,17 @@ s32 Timer_CancelPendingOperation(void *unused, MenuPakBeginProfileLoad *menu) {
             return 1;
         }
         prompt = menuPrompt(menu);
-#if __SIZEOF_POINTER__ > 4
-        if (!prompt) prompt = GUEST_GET(menu->prompt, void *);
-#else
-#line 91
-        if (!prompt) prompt = menu->prompt;
-#endif
+        if (!prompt) prompt = ((void *)(menu->prompt));
 #line 92
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(menu->player)) owner = (char *)&(GUEST_GET(GUEST_GET(menu->player, ActorOwnerView *)->owner, GameplayCamera *))->messageList;
-#else
-#line 92
-        if (menu->player) owner = (char *)&((GameplayCamera *)menu->player->owner)->messageList;
-#endif
+        if (((uintptr_t)(menu->player))) owner = (char *)&(((GameplayCamera *)(((ActorOwnerView *)(menu->player))->owner)))->messageList;
 #line 93
         else owner = &g_playerViewRenderContext.dialogOwner;
-#if __SIZEOF_POINTER__ > 4
-        Menu_OpenDialog(owner, prompt, ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);
-#else
-#line 94
-        Menu_OpenDialog(owner, prompt, (s32)menu->player, (s32)menu->slot, 0);
-#endif
+        Menu_OpenDialog(owner, prompt, ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 95
         return 1;
     default: return 1;
     }
-#if __SIZEOF_POINTER__ > 4
-    Menu_OpenDialog(owner, prompt, GUEST_WORD(s32, player), GUEST_WORD(s32, slot), 0);
-#else
-#line 98
-    Menu_OpenDialog(owner, prompt, (s32)player, (s32)slot, 0);
-#endif
+    Menu_OpenDialog(owner, prompt, ((intptr_t)(player)), ((intptr_t)(slot)), 0);
 #line 99
     return 1;
 }

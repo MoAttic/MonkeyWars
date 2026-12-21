@@ -52,13 +52,7 @@ static inline s32 accepts(CapsuleSweep *ray, PolygonCCollisionTestSegmentPolygon
     return 1;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_collisionCurrentActor;
-#else
-#line 54
-extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, World *)
-#endif
+extern void *g_collisionCurrentActor;
 
 extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
@@ -81,12 +75,7 @@ s32 CCollision_TestSegmentDisk(CapsuleSweep *ray, PolygonCCollisionTestSegmentPo
 
 void CCollision_ClearResultFlags(void)
 {
-#if __SIZEOF_POINTER__ > 4
-  GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsF = (GUEST_GET(g_collisionCurrentActor, World *)->state = (GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsE = (GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsD = (GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsC = (GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsB = (GUEST_GET(g_collisionCurrentActor, World *)->resultFlagsA = 0))))));
-#else
-#line 77
-  g_collisionCurrentActor->resultFlagsF = (g_collisionCurrentActor->state = (g_collisionCurrentActor->resultFlagsE = (g_collisionCurrentActor->resultFlagsD = (g_collisionCurrentActor->resultFlagsC = (g_collisionCurrentActor->resultFlagsB = (g_collisionCurrentActor->resultFlagsA = 0))))));
-#endif
+  ((World *)(g_collisionCurrentActor))->resultFlagsF = (((World *)(g_collisionCurrentActor))->state = (((World *)(g_collisionCurrentActor))->resultFlagsE = (((World *)(g_collisionCurrentActor))->resultFlagsD = (((World *)(g_collisionCurrentActor))->resultFlagsC = (((World *)(g_collisionCurrentActor))->resultFlagsB = (((World *)(g_collisionCurrentActor))->resultFlagsA = 0))))));
 }
 
 void CCollision_UpdateSurfaceResponseFlags(ActorMotion *motion, MotionContactResult *contact) {

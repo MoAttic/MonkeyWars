@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 
 /* 800E53C0.CPP */
@@ -44,21 +45,12 @@ extern char g_Frontend_ActivateResultsActionPackedAddress242[];
 extern char g_Frontend_ConsumeResultsEventPackedAddress242[];
 extern char g_Frontend_ScrollResultsBackwardPackedAddress242[];
 extern char g_Frontend_ScrollResultsForwardPackedAddress242[];
-#if __SIZEOF_POINTER__ > 4
-__asm__(N64C_ASM_DATA_BEGIN(g_ScenariosetupFillresultrowsPointerWords1, 4, 108)
-".long 0x00000E08,0x00000011,g_Frontend_HandleResultsConfirmationPackedAddress242,0x00000E06,0x00000011,g_ScenarioSetup_OpenResultsScreenPackedAddress242,0x00000E03,0x00000011\n"
-".long g_Frontend_DestroyMatchResultsPackedAddress242,0x00000002,0x00000011,g_Frontend_ConsumeResultsEventPackedAddress242,0x00000001,0x00000011,g_Frontend_ActivateResultsActionPackedAddress242,0x00000E0A\n"
-".long 0x00000011,g_Frontend_UpdateMatchResultsTransitionPackedAddress242,0x00000005,0x00000011,g_Frontend_ScrollResultsBackwardPackedAddress242,0x00000006,0x00000011,g_Frontend_ScrollResultsForwardPackedAddress242\n"
-".long 0x00000000,0x00000000,0x00000000\n"
-N64C_ASM_DATA_END);
-#else
 #line 47
-unsigned int g_ScenariosetupFillresultrowsPointerWords1[27] = {
-    0x00000E08, 0x00000011, (unsigned int)g_Frontend_HandleResultsConfirmationPackedAddress242, 0x00000E06, 0x00000011, (unsigned int)g_ScenarioSetup_OpenResultsScreenPackedAddress242, 0x00000E03, 0x00000011,
-    (unsigned int)g_Frontend_DestroyMatchResultsPackedAddress242, 0x00000002, 0x00000011, (unsigned int)g_Frontend_ConsumeResultsEventPackedAddress242, 0x00000001, 0x00000011, (unsigned int)g_Frontend_ActivateResultsActionPackedAddress242, 0x00000E0A,
-    0x00000011, (unsigned int)g_Frontend_UpdateMatchResultsTransitionPackedAddress242, 0x00000005, 0x00000011, (unsigned int)g_Frontend_ScrollResultsBackwardPackedAddress242, 0x00000006, 0x00000011, (unsigned int)g_Frontend_ScrollResultsForwardPackedAddress242,
+uintptr_t g_ScenariosetupFillresultrowsPointerWords1[27] = {
+    0x00000E08, 0x00000011, (uintptr_t)g_Frontend_HandleResultsConfirmationPackedAddress242, 0x00000E06, 0x00000011, (uintptr_t)g_ScenarioSetup_OpenResultsScreenPackedAddress242, 0x00000E03, 0x00000011,
+    (uintptr_t)g_Frontend_DestroyMatchResultsPackedAddress242, 0x00000002, 0x00000011, (uintptr_t)g_Frontend_ConsumeResultsEventPackedAddress242, 0x00000001, 0x00000011, (uintptr_t)g_Frontend_ActivateResultsActionPackedAddress242, 0x00000E0A,
+    0x00000011, (uintptr_t)g_Frontend_UpdateMatchResultsTransitionPackedAddress242, 0x00000005, 0x00000011, (uintptr_t)g_Frontend_ScrollResultsBackwardPackedAddress242, 0x00000006, 0x00000011, (uintptr_t)g_Frontend_ScrollResultsForwardPackedAddress242,
     0x00000000, 0x00000000, 0x00000000,
 };
-#endif
 #line 53
 #endif

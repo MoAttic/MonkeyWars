@@ -21,11 +21,7 @@ static inline PowerupIdEntry *find_entry(char *table, s32 count, s32 size, s32 i
     }
     return 0;
 }
-#if __SIZEOF_POINTER__ > 4
 s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
-#else
-s32 Pickup_CanCollect(s32 prop, ActorPickupCanCollect *actor) {
-#endif
     PowerupIdEntry *powerup;
     PowerupIdEntry *weapon;
     PowerupIdEntry *item;
@@ -37,18 +33,13 @@ s32 Pickup_CanCollect(s32 prop, ActorPickupCanCollect *actor) {
     s32 noState7;
     s32 i;
     ActorPickupCanCollect *player;
-    id = InstHdr_GetActorType(GUEST_PTR(prop, void *));
+    id = InstHdr_GetActorType(((void *)(prop)));
     if (((actor)->type == 1 && ((actor)->flags & 0x300000) != 0)) {
         player = actor;
         if (player->count == 0) {
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (g_gameSettings.counters.m_bFragTagOn != 0 && GUEST_GET(player->model, FragTagProfileFlagView *)->fragTagEnabled != 0) {
-#else
-#line 41
-        if (g_gameSettings.counters.m_bFragTagOn != 0 && player->model->fragTagEnabled != 0) {
-#endif
+        if (g_gameSettings.counters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->model))->fragTagEnabled != 0) {
 #line 42
             return 1;
         }
@@ -103,13 +94,7 @@ s32 Pickup_CanCollect(s32 prop, ActorPickupCanCollect *actor) {
 }
 typedef struct Handler Handler;
 /* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each item handler table in turn (g_pickupPowerupDefinitions, g_pickupWeaponDefinitions, g_pickupHealthDefinitions, g_pickupSingleDefinitions, g_pickupAmmoDefinitions, g_pickupTargetedDefinitions and g_pickupSpecialDefinitions) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the g_pickupAmmoDefinitions handler. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_transientPlayerList;
-#else
-#line 101
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, Other *)
-#endif
+extern void *g_transientPlayerList;
 static inline Handler *find_handler(char *table, s32 count, s32 size, s32 id) {
     Handler *entry;
     s32 i;
@@ -132,12 +117,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
     if (actor->enabled != 0) {
         entry = find_handler((char *)&g_pickupPowerupDefinitions, 3, 24, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handle14, s32 (*)(void *actor, struct Handler *entry))(actor, entry);
-#else
-#line 118
-            result = entry->handle14(actor, entry);
-#endif
+            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
 #line 119
         }
         if (result != 0) {
@@ -145,12 +125,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupWeaponDefinitions, 5, 20, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handle10, s32 (*)(void *actor, struct Handler *entry))(actor, entry);
-#else
-#line 125
-            result = entry->handle10(actor, entry);
-#endif
+            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle10))(actor, entry);
 #line 126
         }
         if (result != 0) {
@@ -158,12 +133,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupHealthDefinitions, 7, 24, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handle14, s32 (*)(void *actor, struct Handler *entry))(actor, entry);
-#else
-#line 132
-            result = entry->handle14(actor, entry);
-#endif
+            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
 #line 133
         }
         if (result != 0) {
@@ -171,12 +141,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupSingleDefinitions, 1, 20, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handle10, s32 (*)(void *actor, struct Handler *entry))(actor, entry);
-#else
-#line 139
-            result = entry->handle10(actor, entry);
-#endif
+            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle10))(actor, entry);
 #line 140
         }
         if (result != 0) {
@@ -184,20 +149,10 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)g_pickupAmmoDefinitions, 15, 24, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handle14, s32 (*)(void *actor, struct Handler *entry))(actor, entry);
-#else
-#line 146
-            result = entry->handle14(actor, entry);
-#endif
+            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
 #line 147
         }
-#if __SIZEOF_POINTER__ > 4
-        for (other = GUEST_GET(g_transientPlayerList, Other *); other != 0; other = GUEST_GET(other->next, Other *)) {
-#else
-#line 148
-        for (other = g_transientPlayerList; other != 0; other = other->next) {
-#endif
+        for (other = ((Other *)(g_transientPlayerList)); other != 0; other = ((Other *)(other->next))) {
 #line 149
             if (other->lockOn[0] == target) {
                 other->lockOn[0] = 0;
@@ -210,12 +165,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupTargetedDefinitions, 15, 16, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handleC.targeted, s32 (*)(void *, struct Handler *, s32))(actor, entry, target);
-#else
-#line 160
-            result = entry->handleC.targeted(actor, entry, target);
-#endif
+            result = ((s32 (*)(void *, struct Handler *, s32))(entry->handleC.targeted))(actor, entry, target);
 #line 161
         }
         if (result != 0) {
@@ -223,12 +173,7 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupSpecialDefinitions, 2, 16, id);
         if (entry != 0) {
-#if __SIZEOF_POINTER__ > 4
-            result = GUEST_GET_CB(entry->handleC.plain, s32 (*)(void *, struct Handler *))(actor, entry);
-#else
-#line 167
-            result = entry->handleC.plain(actor, entry);
-#endif
+            result = ((s32 (*)(void *, struct Handler *))(entry->handleC.plain))(actor, entry);
 #line 168
         }
     }
@@ -241,37 +186,17 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
 typedef struct DraftConfigAB97C { u8 pad[0x8F]; u8 mode; } DraftConfigAB97C;
 typedef struct DraftChoiceAB97C { s8 enabled, kind; } DraftChoiceAB97C;
 typedef struct DraftWeaponAB97C { u8 pad[0x14]; u32 flags; } DraftWeaponAB97C;
-#if __SIZEOF_POINTER__ > 4
 typedef struct DraftPlayerAB97C {
     u8 pad[8]; CVector3 position; u8 pad14[0x24]; u32 flags;
-    u8 pad3C[0x59C]; N64cGuestPtr config; N64cGuestPtr ui;
+    u8 pad3C[0x59C]; void *config; void *ui;
     u8 pad5E0[0x22]; DraftChoiceAB97C choices[22]; s16 current;
     u8 pad630[0x140]; s16 next;
 } DraftPlayerAB97C;
-#else
-#line 179
-typedef struct DraftPlayerAB97C {
-    u8 pad[8]; CVector3 position; u8 pad14[0x24]; u32 flags;
-    u8 pad3C[0x59C]; DraftConfigAB97C *config; void *ui;
-    u8 pad5E0[0x22]; DraftChoiceAB97C choices[22]; s16 current;
-    u8 pad630[0x140]; s16 next;
-} DraftPlayerAB97C;
-#endif
-#if __SIZEOF_POINTER__ > 4
-typedef struct DraftPickupAB97C { N64cGuestPtr label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
-#else
-#line 185
-typedef struct DraftPickupAB97C { u8 **label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_weaponInfoByType[];
-#else
-#line 240
-extern DraftWeaponAB97C *g_weaponInfoByType[];
-#endif
+typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
+extern void *g_weaponInfoByType[];
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 extern void *Camera_PostScreenMessage(void *, void *, u8 *);
-extern s32 Player_AddAmmo(void *, s32, s32), SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32);
+extern s32 Player_AddAmmo(void *, s32, s32), SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 s32 Pickup_ApplyWeaponPickup(DraftPlayerAB97C *player, DraftPickupAB97C *pickup)
 {
@@ -284,73 +209,29 @@ s32 Pickup_ApplyWeaponPickup(DraftPlayerAB97C *player, DraftPickupAB97C *pickup)
         changed = Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
         if (!changed) {
             Shared_Game *game = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-            if (!(game->local && GUEST_GET(player->config, DraftConfigAB97C *)->mode && game->fragTagEnabled)) return 0;
-#else
-#line 256
-            if (!(game->local && player->config->mode && game->fragTagEnabled)) return 0;
-#endif
+            if (!(game->local && ((DraftConfigAB97C *)(player->config))->mode && game->fragTagEnabled)) return 0;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (g_frontendScreenStatus.settings.local) { if (!(GUEST_GET(g_weaponInfoByType[pickup->index], DraftWeaponAB97C *)->flags & 8)) return 0; }
-#else
-#line 259
-    if (g_frontendScreenStatus.settings.local) { if (!(g_weaponInfoByType[pickup->index]->flags & 8)) return 0; }
-#endif
-#if __SIZEOF_POINTER__ > 4
-    else if (GUEST_GET(g_weaponInfoByType[pickup->index], DraftWeaponAB97C *)->flags & 8) return 0;
-#else
-#line 260
-    else if (g_weaponInfoByType[pickup->index]->flags & 8) return 0;
-#endif
+    if (g_frontendScreenStatus.settings.local) { if (!(((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8)) return 0; }
+    else if (((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8) return 0;
     owned = player->choices[pickup->index].enabled;
     player->choices[pickup->index].enabled = 1;
-#if __SIZEOF_POINTER__ > 4
-    weapon = GUEST_GET(g_weaponInfoByType[pickup->index], DraftWeaponAB97C *);
-#else
-#line 263
-    weapon = g_weaponInfoByType[pickup->index];
-#endif
+    weapon = ((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]));
     if (player->current < pickup->index) {
         if (player->flags & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
             if (!g_frontendScreenStatus.settings.local && !owned) player->next = pickup->index;
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    label = GUEST_GET(pickup->label, u8 **); sound = pickup->sound; event = pickup->event;
-#else
-#line 269
-    label = pickup->label; sound = pickup->sound; event = pickup->event;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->ui, void *)) {
-#else
-#line 270
-    if (player->ui) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Gsky_StartFade(GUEST_GET(player->ui, void *), 128, 50, 50, 75, 0, 0, 2);
-#else
-#line 271
-        Gsky_StartFade(player->ui, 128, 50, 50, 75, 0, 0, 2);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_GET(player->ui, void *), GUEST_GET(((N64cGuestPtr *)label)[MENU_LANGUAGE], u8 *));
-#else
-#line 272
-        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, player->ui, label[MENU_LANGUAGE]);
-#endif
+    label = ((u8 **)(pickup->label)); sound = pickup->sound; event = pickup->event;
+    if (((void *)(player->ui))) {
+        Gsky_StartFade(((void *)(player->ui)), 128, 50, 50, 75, 0, 0, 2);
+        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(player->ui)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
     }
     if (sound) SoundElement_PlaySoundAtPosition(sound, player->position, 0, -1);
     if (event) SoundElement_PlayDialogGroup(event);
     if (!changed) Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
     return 1;
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_CANCOLLECT_C.H")
-#include "../../include/PORT/GUEST_CHECKS/SRC_PICKUP_PICKUP_CANCOLLECT_C.H"
-#endif
 #endif
 /* end of guest layout checks */

@@ -4,26 +4,27 @@
 #include "AUDIO/VOICE_AND_SPATIAL_SOURCE_VIEWS.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON.H"
+#include "COMMON/AUDIO_CONTEXT.H"
 
 /* Ramps a voice pitch toward its target, interpolates the pitch curve and applies its scaled value to the context channel. */
 
 extern void Channel_UpdateDistancePitchFactor(ViewChannelUpdateVoicePitch *);
 
-extern void alSndpSetSound(char *, short);
-extern void alSndpSetPitch(char *, f32);
+extern void rw_audio_snd_select(char *, short);
+extern void rw_audio_snd_pitch(char *, f32);
 
-static inline char *selectChannel(VoicePitchChannelContext *context, s32 slot) {
-    alSndpSetSound(context->channels, context->slots[slot]);
-    return context->channels;
+static inline char *selectChannel(GameAudioContext *context, s32 slot) {
+    rw_audio_snd_select((char *)context->list, context->handles[slot]);
+    return (char *)context->list;
 }
 
-static inline void apply(VoicePitchChannelContext *context, s32 slot, f32 value, ViewChannelUpdateVoicePitch *view) {
-    char *channel = context->channels;
+static inline void apply(GameAudioContext *context, s32 slot, f32 value, ViewChannelUpdateVoicePitch *view) {
+    char *channel = (char *)context->list;
 
-    alSndpSetSound(channel, context->slots[slot]);
+    rw_audio_snd_select(channel, context->handles[slot]);
     value *= view->motion.factor;
     value *= view->scale;
-    alSndpSetPitch(channel, value);
+    rw_audio_snd_pitch(channel, value);
 }
 
 void Channel_UpdateVoicePitch(ViewChannelUpdateVoicePitch *view) {
@@ -38,17 +39,12 @@ void Channel_UpdateVoicePitch(ViewChannelUpdateVoicePitch *view) {
     f32 base;
     f32 result;
     char *channel;
-    VoicePitchChannelContext *context;
+    GameAudioContext *context;
 
     refreshed = 0;
     motion = &view->motion;
     angles = &view->angles;
-#if __SIZEOF_POINTER__ > 4
-    context = GUEST_GET(view->context, VoicePitchChannelContext *);
-#else
-#line 46
-    context = view->context;
-#endif
+    context = ((GameAudioContext *)(view->context));
 #line 47
     if ((view->flags & 0x400) && !(context->frame & 3)) {
         Channel_UpdateDistancePitchFactor(view);
@@ -83,25 +79,15 @@ clamp_done:;
                     result = g_audioPitchRatioCurve[index];
                 }
                 motion->heading = result;
-#if __SIZEOF_POINTER__ > 4
-                channel = selectChannel(GUEST_GET(view->context, VoicePitchChannelContext *), view->slot);
-#else
-#line 80
-                channel = selectChannel(view->context, view->slot);
-#endif
+                channel = selectChannel(((GameAudioContext *)(view->context)), view->slot);
 #line 81
-                alSndpSetPitch(channel, result * view->motion.factor * view->scale);
+                rw_audio_snd_pitch(channel, result * view->motion.factor * view->scale);
                 return;
             }
         }
     }
     if (refreshed) {
-#if __SIZEOF_POINTER__ > 4
-        apply(GUEST_GET(view->context, VoicePitchChannelContext *), view->slot, motion->heading, view);
-#else
-#line 87
-        apply(view->context, view->slot, motion->heading, view);
-#endif
+        apply(((GameAudioContext *)(view->context)), view->slot, motion->heading, view);
 #line 88
     }
 }

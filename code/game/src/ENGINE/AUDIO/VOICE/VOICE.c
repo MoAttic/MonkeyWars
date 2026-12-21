@@ -1,4 +1,6 @@
 #include "COMMON/OBJRECAT4V6.H"
+#include <stddef.h>
+#include "COMMON/AUDIO_CONTEXT.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "AUDIO/VOICE_AND_SPATIAL_SOURCE_VIEWS.H"
@@ -25,7 +27,7 @@
 
 /* Stops the selected sound slot and sets its release flag; split unsigned offset-to-pointer casts and a one-pass statement group preserve the separate table and offset schedule. */
 
-extern void alSndpPlay(void *);
+extern void rw_audio_snd_play(void *);
 
 extern void Channel_InitializeVoicePitchMotion(void *view, void *controller, s32 flags);
 
@@ -39,59 +41,29 @@ extern void Channel_UpdateVoicePlayback(void *view);
 
 /* Returns how strongly a listener at 0x128 hears a source at 0x34: one minus the squared distance over the squared range g_spatialSoundRangeSquared (zero beyond it), shaped by the source's curve at 0x44 as the eighth power, the square or the plain value. */
 
-extern void alSndpSetVol(void *soundPlayer, s16 eventVolume);
+extern void rw_audio_snd_vol(void *soundPlayer, s16 eventVolume);
 
-extern void alSndpSetPitch(void *soundPlayer, f32 pitchBits);
+extern void rw_audio_snd_pitch(void *soundPlayer, f32 pitchBits);
 
-void Audio_StopVoicesExceptKey(VoiceStopKeyTable *record, s32 value)
-{
-  s32 i;
-  s32 active;
-  s32 absent;
-  AudioVoiceStopKeySlotView *slot = record->slots;
-  i = 0;
-  absent = -1;
-  active = 1;
-  for (; i < 16; slot++, i++)
-  {
-#if __SIZEOF_POINTER__ > 4
-    if (((slot->used != absent) && (GUEST_GET(record->header, AudioSelectedHandleView *)->local != i)) && ((value == absent) || (slot->value != value)))
-#else
-#line 57
-    if (((slot->used != absent) && (record->header->local != i)) && ((value == absent) || (slot->value != value)))
-#endif
-#line 58
-    {
-#if __SIZEOF_POINTER__ > 4
-      AudioSoundPlayerOwnerView *owner = GUEST_GET(slot->owner, AudioSoundPlayerOwnerView *);
-#else
-#line 59
-      AudioSoundPlayerOwnerView *owner = slot->owner;
-#endif
-#line 60
-      void *sound;
-      slot->active = active;
-      slot->flag = 0;
-      if (slot->key != owner->key)
-      {
-        sound = owner->sound;
-        alSndpSetSound(sound, owner->samples[slot->index]);
-        if (alSndpGetState(sound) != 0)
-        {
-          if (active)
-          {
-            alSndpStop(sound);
-          }
-          else
-          {
-            alSndpStop(sound);
-          }
-        }
-        slot->state = absent;
-      }
+void Audio_StopVoiceSlot(GameAudioContext *context, s16 slotIndex) {
+    Voice *slot = &context->voices[slotIndex];
+    struct IntegerStateB4 *state = (struct IntegerStateB4 *)slot;
+    slot->releasePending = 1;
+    slot->tracked = 0;
+    if (state->frame != context->frame) {
+        rw_audio_snd_select(context->list, context->handles[slot->soundHandleIndex]);
+        if (rw_audio_snd_state(context->list)) rw_audio_snd_stop(context->list);
+        slot->sound = -1;
     }
-  }
+}
 
+void Audio_StopVoicesExceptKey(VoiceStopKeyTable *record, s32 value) {
+    GameAudioContext *context = *(GameAudioContext **)record;
+    for (s32 i = 0; i < 16; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && (value == -1 || voice->soundId != value))
+            Audio_StopVoiceSlot(context, i);
+    }
 }
 
 /* Initialises an object: sets the words at 0x8, 0xC, 0x40 and 0xB4 and the halfword at 0x3A to -1,
@@ -99,7 +71,7 @@ void Audio_StopVoicesExceptKey(VoiceStopKeyTable *record, s32 value)
    0x5C, 0xA4, 0xAC, 0xBC and 0xC0, sets the word at 0xC4 to 1 and writes g_initialVoiceUnitScale into the floats
    at 0x2C, 0x34 and 0xB8. */
 
-void Audio_InitializeVoiceRecord(void *voiceRecord, int owner, int slotIndex) {
+void Audio_InitializeVoiceRecord(void *voiceRecord, void *owner, int slotIndex) {
     AudioVoiceRecordView *slot = voiceRecord;
     float k = g_initialVoiceUnitScale;
 
@@ -108,12 +80,7 @@ void Audio_InitializeVoiceRecord(void *voiceRecord, int owner, int slotIndex) {
     slot->f3A = -1;
     slot->f40 = -1;
     slot->fB4 = -1;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(slot->owner, GUEST_PTR(owner, struct GameAudioContext *));
-#else
-#line 99
-    slot->owner = GUEST_PTR(owner, void *);
-#endif
+    ((slot->owner) = (((struct GameAudioContext *)(owner))));
 #line 100
     slot->index = slotIndex;
     slot->f38 = 0;
@@ -130,12 +97,11 @@ void Audio_InitializeVoiceRecord(void *voiceRecord, int owner, int slotIndex) {
     slot->fB8 = k;
 }
 
-void Audio_InitializeVoicePool(s32 *voicePool, s32 ownerAddress) {
+void Audio_InitializeVoicePool(GameAudioContext *ctx) {
     s32 i;
     s32 idx;
     f32 t;
     f32 p;
-    s32 off;
     AudioVoiceRecordView *rec;
     f32 k1;
     f32 k2;
@@ -146,7 +112,7 @@ void Audio_InitializeVoicePool(s32 *voicePool, s32 ownerAddress) {
     i = 0;
     k1 = g_voiceAttenuationInputScale;
     k2 = g_voiceAttenuationOutputScale;
-    *voicePool = ownerAddress;
+    ctx->menu[0] = ctx;
     do {
         t = (f32)i * k1;
         p = t * t * t * t * t * k2;
@@ -159,24 +125,12 @@ void Audio_InitializeVoicePool(s32 *voicePool, s32 ownerAddress) {
     i = 0;
     k3 = g_voicePoolInitialUnitScale;
     one = 1;
-    off = i;
+    _Static_assert(sizeof(Voice) == sizeof(AudioVoiceRecordView), "voice record stride");
     do {
-#if __SIZEOF_POINTER__ > 4
-        rec = GUEST_PTR(((u32)off + GUEST_WORD(u32, voicePool)), AudioVoiceRecordView *);
-#else
-#line 146
-        rec = (AudioVoiceRecordView *)((u32)off + (u32)voicePool);
-#endif
-#line 147
-        rec = &((VoiceRecordHolder *)(rec))->record;
+        rec = (AudioVoiceRecordView *)&ctx->voices[i];
         rec->index = i;
         i += 1;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(rec->owner, GUEST_PTR(ownerAddress, struct GameAudioContext *));
-#else
-#line 150
-        rec->owner = GUEST_PTR(ownerAddress, void *);
-#endif
+        rec->owner = ctx;
 #line 151
         rec->f0C = negone;
         rec->f08 = negone;
@@ -195,72 +149,32 @@ void Audio_InitializeVoicePool(s32 *voicePool, s32 ownerAddress) {
         rec->fBC = 0;
         rec->fC0 = 0;
         rec->fC4 = one;
-        off += 204;
     } while (i < 17);
 }
 
 s32 Audio_GetVoiceSoundState(AudioVoiceSoundSlotView *voicePool, s16 slotIndex)
 {
-  s32 voiceAddress;
-  s32 ownerAddress;
-  void *soundPlayer;
-  AudioVoiceRecordView *slot;
-  AudioSoundPlayerOwnerView *owner;
-#if __SIZEOF_POINTER__ > 4
-  voiceAddress = (slotIndex * 204) + GUEST_WORD(s32, voicePool);
-  voiceAddress = voiceAddress + 4;
-  slot = GUEST_PTR(voiceAddress, AudioVoiceRecordView *);
-  ownerAddress = ((s32)GUEST_GET_WORD(slot->owner));
-  owner = GUEST_PTR(ownerAddress, AudioSoundPlayerOwnerView *);
-#else
-#line 179
-  voiceAddress = (slotIndex * 204) + (s32)voicePool;
-  voiceAddress = voiceAddress + 4;
-  slot = (AudioVoiceRecordView *)voiceAddress;
-  ownerAddress = GUEST_WORD(int, slot->owner);
-  owner = (AudioSoundPlayerOwnerView *)ownerAddress;
-#endif
-#line 184
-  soundPlayer = owner->sound;
-  alSndpSetSound(soundPlayer, owner->samples[slot->index]);
-  return alSndpGetState(soundPlayer);
+  Voice *slot = (Voice *)((void **)voicePool + 1) + slotIndex;
+  GameAudioContext *owner = slot->context;
+  rw_audio_snd_select(owner->list, owner->handles[slot->soundHandleIndex]);
+  return rw_audio_snd_state(owner->list);
 }
 
 void Audio_PlayVoiceSound(AudioVoiceSoundSlotView *base, s16 index)
 {
-  unsigned int offset = index * (sizeof(AudioVoiceSoundSlotView));
-  unsigned int entry = offset;
-  AudioVoiceSoundSlotView *slots;
-  AudioVoiceSoundSlotView *selected;
-#if __SIZEOF_POINTER__ > 4
-  entry += GUEST_WORD(unsigned int, base);
-  slots = base;
- do { alSndpPlay(&(GUEST_GET((GUEST_PTR(entry, AudioVoiceSoundSlotView *))->owner, AudioSoundPlayerOwnerView *))->sound); entry = GUEST_WORD(unsigned int, slots); entry += offset; selected = GUEST_PTR(entry, AudioVoiceSoundSlotView *); } while (0);
-#else
-#line 195
-  entry += (unsigned int) base;
-  slots = base;
- do { alSndpPlay(&((AudioSoundPlayerOwnerView *)((AudioVoiceSoundSlotView *) entry)->owner)->sound); entry = (unsigned int) slots; entry += offset; selected = (AudioVoiceSoundSlotView *) entry; } while (0);
-#endif
-#line 198
+  Voice *selected = &((GameAudioContext *)*(void **)base)->voices[index];
+  rw_audio_snd_play(((GameAudioContext *)selected->context)->list);
   selected->flags |= 8;
 }
 
 s32 Audio_ReleaseMatchingExclusiveVoice(RecordD90 *record, s16 value, s16 id) {
-    s32 i;
-    SlotCC *cur = record->slots;
-
-    for (i = 0; i < 16; cur++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (cur->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && cur->value == value && (cur->mode & 0x40) &&
-#else
-#line 206
-        if (cur->used != -1 && record->header->local != i && cur->value == value && (cur->mode & 0x40) &&
-#endif
-#line 207
-            cur->id == id) {
-            release(&record->slots[(s16)i]);
-            return (s16)i;
+    GameAudioContext *context = record->header;
+    for (s32 i = 0; i < 16; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i &&
+            voice->soundId == value && (voice->flags & 0x40) && voice->channel == id) {
+            Audio_StopVoiceSlot(context, i);
+            return i;
         }
     }
     return -1;
@@ -269,85 +183,27 @@ s32 Audio_ReleaseMatchingExclusiveVoice(RecordD90 *record, s16 value, s16 id) {
 /* Returns whether any of the sixteen occupied slots of a record, other than the one its header marks as local, holds the given value at slot offset 0xA8. */
 
 s32 Audio_HasVoiceWithKey(VoiceKeyTable *record, s32 value) {
-    s32 i;
-    AudioVoiceKeySlotView *slot = record->slots;
-
-    for (i = 0; i < 16; i++, slot++) {
-#if __SIZEOF_POINTER__ > 4
-        if (slot->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && slot->value == value) {
-#else
-#line 222
-        if (slot->used != -1 && record->header->local != i && slot->value == value) {
-#endif
-#line 223
+    GameAudioContext *context = record->header;
+    for (s32 i = 0; i < 16; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && voice->soundId == value)
             return 1;
-        }
     }
     return 0;
 }
 
-void Audio_StopVoiceSlot(s32 voicePoolAddress, s16 slotIndex) {
-    s32 base;
-    s32 a0;
-    void *s1;
 
-    base = (slotIndex * 204) + voicePoolAddress;
-    base = base + 4;
-#if __SIZEOF_POINTER__ > 4
-    a0 = (GUEST_PTR(base, struct IntegerStateB4 *))->context;
-    (GUEST_PTR(base, struct IntegerStateB4 *))->done = 1;
-    (GUEST_PTR(base, struct IntegerStateB4 *))->tracked = 0;
-    s1 = GUEST_PTR((a0 + 132), void *);
-    if ((GUEST_PTR(base, struct IntegerStateB4 *))->frame != (GUEST_PTR(a0, struct VoiceMatchingKeyView *))->voiceKey) {
-        s32 idx = (GUEST_PTR(base, struct IntegerStateB4 *))->slotIndex;
-        s32 addr = a0 + idx * 2;
-        alSndpSetSound(s1, (GUEST_PTR(addr, struct SoundSlotHandleView *))->soundId);
-#else
-#line 236
-    a0 = ((struct IntegerStateB4 *) base)->context;
-    ((struct IntegerStateB4 *) base)->done = 1;
-    ((struct IntegerStateB4 *) base)->tracked = 0;
-    s1 = (void *)(a0 + 132);
-    if (((struct IntegerStateB4 *) base)->frame != ((struct VoiceMatchingKeyView *) a0)->voiceKey) {
-        s32 idx = ((struct IntegerStateB4 *) base)->slotIndex;
-        s32 addr = a0 + idx * 2;
-        alSndpSetSound(s1, ((struct SoundSlotHandleView *) addr)->soundId);
-#endif
-#line 244
-        if (alSndpGetState(s1) != 0) {
-            alSndpStop(s1);
-        }
-#if __SIZEOF_POINTER__ > 4
-        (GUEST_PTR(base, struct IntegerStateB4 *))->handle = -1;
-#else
-#line 247
-        ((struct IntegerStateB4 *) base)->handle = -1;
-#endif
-#line 248
-    }
+
+void Audio_ClearVoiceFlags(void *context) {
+    GameAudioContext *audio = context;
+    s32 i;
+    for (i = 0; i < 17; ++i)
+        audio->voices[i].tracked = 0;
 }
 
-void Audio_ClearVoiceFlags(s32 a) {
-    s32 remainingSlots;
-    void *slotCursor;
-    slotCursor = GUEST_PTR(a + 4, void *);
-#line 255
-    remainingSlots = 16;
-    do {
-        ((SlotCC *)slotCursor)->flag = 0;
-        remainingSlots -= 1;
-        slotCursor += sizeof(AudioVoiceKeyedSlotView);
-    } while (remainingSlots >= 0);
-}
-
-void Audio_SetVoicePositionTracking(void *voiceRecord, void *initialPosition, int trackedPositionAddress) {
+void Audio_SetVoicePositionTracking(void *voiceRecord, void *initialPosition, void *trackedPositionAddress) {
     ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->position = *(Triple *)initialPosition;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->tracked, GUEST_PTR(trackedPositionAddress, Triple *));
-#else
-#line 265
-    ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->tracked = (Triple *)trackedPositionAddress;
-#endif
+    ((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->tracked = trackedPositionAddress;
 #line 266
 }
 
@@ -366,12 +222,7 @@ void Audio_InitializeVoiceParameters(void *voiceRecord, void *desc, s32 extra) {
     ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->priority = 64;
     index = ((struct Shared_Body *)(desc))->kind;
     if (index != -1) {
-#if __SIZEOF_POINTER__ > 4
-        record = Audio_GetMetadataSectionFiveEntry(GUEST_GET(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context, GameAudioContext *), index);
-#else
-#line 283
-        record = Audio_GetMetadataSectionFiveEntry(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context, index);
-#endif
+        record = Audio_GetMetadataSectionFiveEntry(((GameAudioContext *)(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context)), index);
 #line 284
         ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->envelope = *(SoundEnvelope *)record;
         first = RW_BITS_TO_FLOAT(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->envelope.initial);
@@ -389,37 +240,17 @@ void Audio_InitializeVoiceParameters(void *voiceRecord, void *desc, s32 extra) {
     ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->sweeping = 0;
     if (((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->trackId < 256) {
         if (((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->fixed == 0 &&
-#if __SIZEOF_POINTER__ > 4
-            Audio_GetSpatialPanMode(GUEST_GET(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context, void *)) != 0) {
-#else
-#line 300
-            Audio_GetSpatialPanMode(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context) != 0) {
-#endif
+            Audio_GetSpatialPanMode(((void *)(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context))) != 0) {
 #line 301
-#if __SIZEOF_POINTER__ > 4
-            value = (s8)(GUEST_GET(((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context, GameAudioContext *))->randomPan;
-#else
-#line 301
-            value = (s8)((GameAudioContext *)((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context)->randomPan;
-#endif
+            value = (s8)(((GameAudioContext *)(((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context)))->randomPan;
 #line 302
             goto store_value;
         }
     } else if (((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->fixed == 0 &&
-#if __SIZEOF_POINTER__ > 4
-               Audio_GetSpatialPanMode(GUEST_GET(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context, void *)) != 0) {
-#else
-#line 305
-               Audio_GetSpatialPanMode(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context) != 0) {
-#endif
+               Audio_GetSpatialPanMode(((void *)(((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->context))) != 0) {
 #line 306
         value = Channel_ComputeListenerRelativePan(&((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->position,
-#if __SIZEOF_POINTER__ > 4
-            GUEST_PTR(GUEST_GET(((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context, struct AudioVoiceContextView *)->result, GameplayCamera *));
-#else
-#line 307
-            GUEST_PTR(((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context->result, void *));
-#endif
+            ((GameplayCamera *)(((GameAudioContext *)(((struct ViewChannelUpdateVoicePlayback *)voiceRecord)->context))->listenerCamera)));
 #line 308
 store_value:
         ((struct ViewChannelUpdateVoicePlayback *)(voiceRecord))->priority = value;
@@ -427,157 +258,57 @@ store_value:
 }
 
 void Audio_UpdateVoicePool(void **voicePool) {
-    s32 i;
-    s32 activeVoiceCount;
-    char *view;
-
-    activeVoiceCount = 0;
-    view = (char *)((RecordD90 *)voicePool)->slots;
-    i = 0;
-    do {
-#if __SIZEOF_POINTER__ > 4
-        if (((SlotCC *)view)->used != -1 && GUEST_GET(*(N64cGuestPtr *)voicePool, AudioSelectedHandleView *)->local != i) {
-#else
-#line 324
-        if (((SlotCC *)view)->used != -1 && ((AudioSelectedHandleView *)(*voicePool))->local != i) {
-#endif
-#line 325
-            Channel_UpdateVoicePlayback(view);
-            activeVoiceCount += 1;
-        }
-        i += 1;
-        view += sizeof(AudioVoiceKeyedSlotView);
-    } while (i < 16);
-    g_activeVoiceCount = activeVoiceCount;
-    if (g_peakActiveVoiceCount < activeVoiceCount) {
-        g_peakActiveVoiceCount = activeVoiceCount;
+    GameAudioContext *context = *voicePool;
+    _Static_assert(sizeof(Voice) == sizeof(ViewChannelUpdateVoicePlayback), "playback stride");
+    _Static_assert(offsetof(Voice, context) == offsetof(ViewChannelUpdateVoicePlayback, context), "voice owner");
+    s32 active = 0;
+    for (s32 i = 0; i < 16; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey == -1 || context->selectedHandle == i) continue;
+        Channel_UpdateVoicePlayback(voice);
+        ++active;
     }
+    g_activeVoiceCount = active;
+    if (active > g_peakActiveVoiceCount) g_peakActiveVoiceCount = active;
 }
 
 /* Returns the index of the first of sixteen 0xCC-byte slots at 0xC that is in use, is not the
    owner's own slot and whose two keys at 0xA0 and 0xAC equal the arguments, or -1 when none does; indexing from the second key reproduces the reference induction base. */
 
 int Audio_FindVoiceByKeyPair(VoiceKeyPairTable *obj, int keyA, int keyB) {
-    int i;
-    int *keys = &obj->slots[0].keyB;
-
-    for (i = 0; i < 16; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (keys[i * 51 - 43] != -1 && GUEST_GET(obj->owner, AudioSelectedHandleView *)->local != i && keys[i * 51 - 3] == keyA &&
-#else
-#line 343
-        if (keys[i * 51 - 43] != -1 && obj->owner->local != i && keys[i * 51 - 3] == keyA &&
-#endif
-#line 344
-            keys[i * 51] == keyB) {
-            return i;
-        }
+    GameAudioContext *context = obj->owner;
+    for (int i = 0; i < 16; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i &&
+            voice->soundId == keyA && voice->reservedWordB4 == keyB) return i;
     }
     return -1;
 }
 
 void Audio_StopVoicesByKey(VoiceStopKeyTable *record, s32 value) {
-    s32 i;
-    AudioVoiceStopKeySlotView *slot = record->slots;
-
-    for (i = 0; i < 17; slot++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (slot->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && slot->value == value) {
-#else
-#line 356
-        if (slot->used != -1 && record->header->local != i && slot->value == value) {
-#endif
-#line 357
-#if __SIZEOF_POINTER__ > 4
-            AudioSoundPlayerOwnerView *owner = GUEST_GET(slot->owner, AudioSoundPlayerOwnerView *);
-#else
-#line 357
-            AudioSoundPlayerOwnerView *owner = slot->owner;
-#endif
-#line 358
-            void *sound;
-
-            slot->active = 1;
-            slot->flag = 0;
-            if (slot->key != owner->key) {
-                sound = owner->sound;
-                alSndpSetSound(sound, owner->samples[slot->index]);
-                if (alSndpGetState(sound) != 0) {
-                    alSndpStop(sound);
-                }
-                slot->state = -1;
-            }
-        }
+    GameAudioContext *context = *(GameAudioContext **)record;
+    for (s32 i = 0; i < 17; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && voice->soundId == value)
+            Audio_StopVoiceSlot(context, i);
     }
 }
 
 void Audio_StopVoicesBySecondaryValue(VoiceSecondaryKeyTable *record, s32 value) {
-    s32 i;
-    AudioVoiceSecondarySlotView *slot = record->slots;
-
-    for (i = 0; i < 17; slot++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (slot->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && slot->value == value) {
-#else
-#line 379
-        if (slot->used != -1 && record->header->local != i && slot->value == value) {
-#endif
-#line 380
-#if __SIZEOF_POINTER__ > 4
-            AudioSoundPlayerOwnerView *owner = GUEST_GET(slot->owner, AudioSoundPlayerOwnerView *);
-#else
-#line 380
-            AudioSoundPlayerOwnerView *owner = slot->owner;
-#endif
-#line 381
-            void *sound;
-
-            slot->active = 1;
-            slot->flag = 0;
-            if (slot->key != owner->key) {
-                sound = owner->sound;
-                alSndpSetSound(sound, owner->samples[slot->index]);
-                if (alSndpGetState(sound) != 0) {
-                    alSndpStop(sound);
-                }
-                slot->state = -1;
-            }
-        }
+    GameAudioContext *context = *(GameAudioContext **)record;
+    for (s32 i = 0; i < 17; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && voice->reservedWordB4 == value)
+            Audio_StopVoiceSlot(context, i);
     }
 }
 
 void Audio_StopVoicesByFlags(AudioVoiceFlagsPoolView *record, s32 value) {
-    s32 i;
-    AudioVoiceControlSlotView *slot = record->slots;
-
-    for (i = 0; i < 17; slot++, i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (slot->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && (slot->mask & value) != 0) {
-#else
-#line 402
-        if (slot->used != -1 && record->header->local != i && (slot->mask & value) != 0) {
-#endif
-#line 403
-#if __SIZEOF_POINTER__ > 4
-            AudioSoundPlayerOwnerView *owner = GUEST_GET(slot->owner, AudioSoundPlayerOwnerView *);
-#else
-#line 403
-            AudioSoundPlayerOwnerView *owner = slot->owner;
-#endif
-#line 404
-            void *sound;
-
-            slot->active = 1;
-            slot->flag = 0;
-            if (slot->key != owner->key) {
-                sound = owner->sound;
-                alSndpSetSound(sound, owner->samples[slot->index]);
-                if (alSndpGetState(sound) != 0) {
-                    alSndpStop(sound);
-                }
-                slot->state = -1;
-            }
-        }
+    GameAudioContext *context = *(GameAudioContext **)record;
+    for (s32 i = 0; i < 17; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && (voice->flags & value) != 0)
+            Audio_StopVoiceSlot(context, i);
     }
 }
 
@@ -595,19 +326,11 @@ f32 Audio_ComputeDistanceAttenuation(f32 *a, f32 *b) {
 /* Returns whether any of the seventeen occupied slots of a record, other than the one its header marks as local, holds the given value at slot offset 0xA8. Adapted from Audio_HasVoiceWithKey with the slot count changed from 16 to 17. */
 
 s32 Audio_HasVoiceOrReservedSlotWithKey(VoiceKeyTable *record, s32 value) {
-    s32 i;
-    AudioVoiceKeySlotView *slot = record->slots;
-
-    for (i = 0; i < 17; i++, slot++) {
-#if __SIZEOF_POINTER__ > 4
-        if (slot->used != -1 && GUEST_GET(record->header, AudioSelectedHandleView *)->local != i && slot->value == value) {
-#else
-#line 438
-        if (slot->used != -1 && record->header->local != i && slot->value == value) {
-#endif
-#line 439
+    GameAudioContext *context = record->header;
+    for (s32 i = 0; i < 17; ++i) {
+        Voice *voice = &context->voices[i];
+        if (voice->primaryKey != -1 && context->selectedHandle != i && voice->soundId == value)
             return 1;
-        }
     }
     return 0;
 }
@@ -627,10 +350,10 @@ f32 Audio_InterpolatePitchTable(f32 pitch)
   if (lowerCoordinate != tableCoordinate)
   {
     nextSampleIndex = integerCoordinate + 1;
-    lowerPitch = (&g_voicePitchTableBase)[1 + sampleIndex];
-    return lowerPitch + ((tableCoordinate - lowerCoordinate) * ((&g_voicePitchTableBase)[1 + ((s16) nextSampleIndex)] - lowerPitch));
+    lowerPitch = g_audioPitchRatioCurve[sampleIndex];
+    return lowerPitch + ((tableCoordinate - lowerCoordinate) * (g_audioPitchRatioCurve[((s16) nextSampleIndex)] - lowerPitch));
   }
-  return (&g_voicePitchTableBase)[1 + sampleIndex];
+  return g_audioPitchRatioCurve[sampleIndex];
 }
 
 s16 Audio_RandomizeSignedRange(s16 center, s16 range) {
@@ -696,172 +419,101 @@ f32 Audio_ComputeSpatialAttenuationCurve(char *source, char *listener)
 
 void Audio_SetScaledVoiceVolume(void *voiceRecord, s32 volume) {
     AudioVoiceRecordView *slot = voiceRecord;
-    AudioSoundPlayerOwnerView *owner;
-    s32 ownerValue;
+    GameAudioContext *owner;
+    uintptr_t ownerValue;
     void *sound;
 
-#if __SIZEOF_POINTER__ > 4
-    ownerValue = ((s32)GUEST_GET_WORD(slot->owner));
-#else
-#line 533
-    ownerValue = GUEST_WORD(int, slot->owner);
-#endif
+    ownerValue = (uintptr_t)slot->owner;
 #line 534
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_PTR(ownerValue, AudioSoundPlayerOwnerView *);
-#else
-#line 534
-    owner = (AudioSoundPlayerOwnerView *)ownerValue;
-#endif
+    owner = ((GameAudioContext *)(ownerValue));
 #line 535
-    sound = owner->sound;
-    alSndpSetSound(sound, owner->samples[slot->index]);
-    alSndpSetVol(sound, (s16)(s32)((f32) volume * (slot->fC8)));
+    sound = owner->list;
+    rw_audio_snd_select(sound, owner->handles[slot->index]);
+    rw_audio_snd_vol(sound, (s16)(s32)((f32) volume * (slot->fC8)));
 }
 
 void Audio_SetScaledVoicePitch(void *voiceRecord, f32 pitch) {
     AudioVoiceRecordView *slot = voiceRecord;
-    AudioSoundPlayerOwnerView *owner;
-    s32 ownerValue;
+    GameAudioContext *owner;
+    uintptr_t ownerValue;
     void *sound;
     f32 scaled;
 
-#if __SIZEOF_POINTER__ > 4
-    ownerValue = ((s32)GUEST_GET_WORD(slot->owner));
-#else
-#line 547
-    ownerValue = GUEST_WORD(int, slot->owner);
-#endif
+    ownerValue = (uintptr_t)slot->owner;
 #line 548
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_PTR(ownerValue, AudioSoundPlayerOwnerView *);
-#else
-#line 548
-    owner = (AudioSoundPlayerOwnerView *)ownerValue;
-#endif
+    owner = ((GameAudioContext *)(ownerValue));
 #line 549
-    sound = owner->sound;
-    alSndpSetSound(sound, owner->samples[slot->index]);
+    sound = owner->list;
+    rw_audio_snd_select(sound, owner->handles[slot->index]);
     scaled = pitch * (slot->f34);
     scaled = scaled * (slot->fB8);
-    alSndpSetPitch(sound, scaled);
+    rw_audio_snd_pitch(sound, scaled);
 }
 
 /* Audio_SetVoicePan_Voice.CPP */
 struct ALSndPlayer;
 
-extern void alSndpSetPan(struct SoundPlayerEventStateView *player, u8 pan);
+extern void rw_audio_snd_pan(struct SoundPlayerEventStateView *player, u8 pan);
 
 void Audio_SetVoicePan(AudioVoiceControlSlotView *voiceRecord, s32 panValue)
 {
   s32 *slotIndexPointer;
   int unusedPanMode;
-  s32 ownerAddress;
+  uintptr_t ownerAddress;
   void *soundPlayer;
-#if __SIZEOF_POINTER__ > 4
-  ownerAddress = ((s32)GUEST_GET_WORD(voiceRecord->owner));
-  soundPlayer = &(GUEST_PTR(ownerAddress, AudioSoundPlayerOwnerView *))->sound;
+  ownerAddress = (uintptr_t)voiceRecord->owner;
+  soundPlayer = &(((GameAudioContext *)(ownerAddress)))->list;
   unusedPanMode = 2;
   slotIndexPointer = &voiceRecord->index;
-  alSndpSetSound(soundPlayer, (GUEST_PTR(ownerAddress, AudioSoundPlayerOwnerView *))->samples[*slotIndexPointer]);
-#else
-#line 567
-  ownerAddress = (s32)voiceRecord->owner;
-  soundPlayer = &((AudioSoundPlayerOwnerView *)ownerAddress)->sound;
-  unusedPanMode = 2;
-  slotIndexPointer = &voiceRecord->index;
-  alSndpSetSound(soundPlayer, ((AudioSoundPlayerOwnerView *)ownerAddress)->samples[*slotIndexPointer]);
-#endif
+  rw_audio_snd_select(soundPlayer, (((GameAudioContext *)(ownerAddress)))->handles[*slotIndexPointer]);
 #line 572
-  alSndpSetPan(soundPlayer, panValue & 0xFF);
+  rw_audio_snd_pan(soundPlayer, panValue & 0xFF);
 }
 
 void Audio_QueryVoicePlaybackState(AudioVoiceControlSlotView *voiceRecord)
 {
   s16 *unusedPointer1;
-  s32 ownerAddress;
+  uintptr_t ownerAddress;
   void *soundPlayer;
-#if __SIZEOF_POINTER__ > 4
-  ownerAddress = ((s32)GUEST_GET_WORD(voiceRecord->owner));
-  soundPlayer = &(GUEST_PTR(ownerAddress, AudioSoundPlayerOwnerView *))->sound;
-  alSndpSetSound(soundPlayer, (GUEST_PTR(ownerAddress, AudioSoundPlayerOwnerView *))->samples[voiceRecord->index]);
-#else
-#line 580
-  ownerAddress = (s32)voiceRecord->owner;
-  soundPlayer = &((AudioSoundPlayerOwnerView *)ownerAddress)->sound;
-  alSndpSetSound(soundPlayer, ((AudioSoundPlayerOwnerView *)ownerAddress)->samples[voiceRecord->index]);
-#endif
+  ownerAddress = (uintptr_t)voiceRecord->owner;
+  soundPlayer = &(((GameAudioContext *)(ownerAddress)))->list;
+  rw_audio_snd_select(soundPlayer, (((GameAudioContext *)(ownerAddress)))->handles[voiceRecord->index]);
 #line 583
-  alSndpGetState(soundPlayer);
+  rw_audio_snd_state(soundPlayer);
 }
 
 void Audio_StartSelectedVoice(AudioVoiceControlSlotView *voiceRecord) {
-#if __SIZEOF_POINTER__ > 4
-    alSndpPlay(GUEST_GET(voiceRecord->owner, struct AudioOwnerView *)->sound);
-#else
-#line 587
-    alSndpPlay(voiceRecord->owner->sound);
-#endif
+    rw_audio_snd_play(((struct AudioOwnerView *)(voiceRecord->owner))->sound);
 #line 588
 }
 
 void Audio_StopVoiceForDifferentKey(AudioVoiceControlSlotView *voiceRecord) {
-    s32 ownerValue;
+    uintptr_t ownerValue;
     void *s1;
 
-#if __SIZEOF_POINTER__ > 4
-    ownerValue = ((s32)GUEST_GET_WORD(voiceRecord->owner));
-#else
-#line 594
-    ownerValue = GUEST_WORD(int, voiceRecord->owner);
-#endif
-#line 595
-#if __SIZEOF_POINTER__ > 4
-    voiceRecord->active = 1;
-#else
+    ownerValue = (uintptr_t)voiceRecord->owner;
 #line 595
     voiceRecord->active = 1;
-#endif
 #line 596
     voiceRecord->flag = 0;
-#if __SIZEOF_POINTER__ > 4
-    s1 = GUEST_PTR((ownerValue + 132), void *);
-    if (voiceRecord->key != (GUEST_PTR(ownerValue, AudioSoundPlayerOwnerView *))->key) {
+    s1 = ((GameAudioContext *)ownerValue)->list;
+    if (voiceRecord->key != (((GameAudioContext *)(ownerValue)))->frame) {
         s32 idx = voiceRecord->index;
-        s32 addr = ownerValue + idx * 2;
-        alSndpSetSound(s1, (GUEST_PTR(ownerValue, AudioSoundPlayerOwnerView *))->samples[idx]);
-#else
-#line 597
-    s1 = (void *)(ownerValue + 132);
-    if (voiceRecord->key != ((AudioSoundPlayerOwnerView *)ownerValue)->key) {
-        s32 idx = voiceRecord->index;
-        s32 addr = ownerValue + idx * 2;
-        alSndpSetSound(s1, ((AudioSoundPlayerOwnerView *)ownerValue)->samples[idx]);
-#endif
+        rw_audio_snd_select(s1, (((GameAudioContext *)(ownerValue)))->handles[idx]);
 #line 602
-        if (alSndpGetState(s1) != 0) {
-            alSndpStop(s1);
+        if (rw_audio_snd_state(s1) != 0) {
+            rw_audio_snd_stop(s1);
         }
         voiceRecord->state = -1;
     }
 }
 
-void alSndpDeallocate(void *a, short b);
+void rw_audio_snd_dealloc(void *a, short b);
 
 void Audio_DeallocateVoiceSlot(AudioVoiceControlSlotView *voiceRecord) {
-    void *base;
-    Slots *arrayBase;
-    short *slot;
-#if __SIZEOF_POINTER__ > 4
-    base = GUEST_GET(voiceRecord->owner, void *);
-#else
-#line 615
-    base = voiceRecord->owner;
-#endif
-#line 616
-    arrayBase = &((AudioVoiceContextView *)base)->slots;
-    alSndpDeallocate(((AudioSoundPlayerOwnerView *)base)->sound, arrayBase->ids[voiceRecord->index]);
-    arrayBase->ids[voiceRecord->index] = -1;
+    GameAudioContext *base = voiceRecord->owner;
+    rw_audio_snd_dealloc(base->list, base->handles[voiceRecord->index]);
+    base->handles[voiceRecord->index] = -1;
     voiceRecord->priority = 0;
     voiceRecord->releaseMarker = -1;
     voiceRecord->used = -1;
@@ -883,14 +535,12 @@ struct GameplayCamera;
 
 typedef struct VoicePanEnvelopeState VoicePanEnvelopeState;
 typedef struct SoundPanEnvelopeDescriptor SoundPanEnvelopeDescriptor;
-typedef struct VoicePanContextView VoicePanContextView;
-#if __SIZEOF_POINTER__ > 4
 struct VoicePanEnvelopeState {
     char pad0[0x28];
     s16 pan;
     char pad28[0x44 - 0x28 - sizeof(s16)];
     char position;
-    char pad44[0x88 - 0x44 - sizeof(char)];
+    char pad44[__builtin_offsetof(struct ViewChannelUpdateVoicePlayback, sweeping) - 0x44 - sizeof(char)];
     s32 sweeping;
     char pad88[0x8C - 0x88 - sizeof(s32)];
     VoiceEnvelopeBlock envelope;
@@ -901,43 +551,15 @@ struct VoicePanEnvelopeState {
     char pad9C[0xA8 - 0x9C - sizeof(f32)];
     s32 trackId;
     char padA8[0xB0 - 0xA8 - sizeof(s32)];
-    N64cGuestPtr context;
+    void *context;
     char padB0[0xC0 - 0xB0 - 4];
     s32 fixedPan;
 };
-#else
-#line 641
-struct VoicePanEnvelopeState {
-    char pad0[0x28];
-    s16 pan;
-    char pad28[0x44 - 0x28 - sizeof(s16)];
-    char position;
-    char pad44[0x88 - 0x44 - sizeof(char)];
-    s32 sweeping;
-    char pad88[0x8C - 0x88 - sizeof(s32)];
-    VoiceEnvelopeBlock envelope;
-    char pad8C[0x98 - 0x8C - sizeof(VoiceEnvelopeBlock)];
-    f32 envelopeValue;
-    char pad98[0x9C - 0x98 - sizeof(f32)];
-    f32 envelopeStep;
-    char pad9C[0xA8 - 0x9C - sizeof(f32)];
-    s32 trackId;
-    char padA8[0xB0 - 0xA8 - sizeof(s32)];
-    VoicePanContextView *context;
-    char padB0[0xC0 - 0xB0 - sizeof(void*)];
-    s32 fixedPan;
-};
-#endif
 struct SoundPanEnvelopeDescriptor {
     char pad0[0xC];
     s16 panEnvelopeIndex;
 };
-struct VoicePanContextView {
-    char pad0[0x2B94];
-    s8 randomPan;
-    char pad2B94[0x2B98 - 0x2B94 - sizeof(s8)];
-    s32 listenerCameraAddress;
-};
+
 
 void Audio_InitVoiceVolume(VoicePanEnvelopeState *voiceRecord, SoundPanEnvelopeDescriptor *soundDescriptor) {
     f32 first;
@@ -948,12 +570,7 @@ void Audio_InitVoiceVolume(VoicePanEnvelopeState *voiceRecord, SoundPanEnvelopeD
     voiceRecord->pan = 64;
     index = soundDescriptor->panEnvelopeIndex;
     if (index != -1) {
-#if __SIZEOF_POINTER__ > 4
-        record = Audio_GetMetadataSectionFiveEntry(GUEST_GET(voiceRecord->context, VoicePanContextView *), index);
-#else
-#line 681
-        record = Audio_GetMetadataSectionFiveEntry(voiceRecord->context, index);
-#endif
+        record = Audio_GetMetadataSectionFiveEntry(((GameAudioContext *)(voiceRecord->context)), index);
         voiceRecord->envelope = *record;
         first = Menu_ExpandFloatHighWord(voiceRecord->envelope.start);
         voiceRecord->envelopeStep =
@@ -970,34 +587,14 @@ void Audio_InitVoiceVolume(VoicePanEnvelopeState *voiceRecord, SoundPanEnvelopeD
     voiceRecord->sweeping = 0;
     if (voiceRecord->trackId < 256) {
         if (voiceRecord->fixedPan == 0 &&
-#if __SIZEOF_POINTER__ > 4
-            Audio_GetSpatialPanMode(GUEST_GET(voiceRecord->context, VoicePanContextView *)) != 0) {
-#else
-#line 698
-            Audio_GetSpatialPanMode(voiceRecord->context) != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            value = GUEST_GET(voiceRecord->context, VoicePanContextView *)->randomPan;
-#else
-#line 699
-            value = voiceRecord->context->randomPan;
-#endif
+            Audio_GetSpatialPanMode(((GameAudioContext *)(voiceRecord->context))) != 0) {
+            value = ((GameAudioContext *)(voiceRecord->context))->randomPan;
             goto store_value;
         }
     } else if (voiceRecord->fixedPan == 0 &&
-#if __SIZEOF_POINTER__ > 4
-               Audio_GetSpatialPanMode(GUEST_GET(voiceRecord->context, VoicePanContextView *)) != 0) {
-#else
-#line 703
-               Audio_GetSpatialPanMode(voiceRecord->context) != 0) {
-#endif
+               Audio_GetSpatialPanMode(((GameAudioContext *)(voiceRecord->context))) != 0) {
         value = Channel_ComputeListenerRelativePan(&voiceRecord->position,
-#if __SIZEOF_POINTER__ > 4
-            GUEST_PTR(GUEST_GET(voiceRecord->context, VoicePanContextView *)->listenerCameraAddress, GameplayCamera *));
-#else
-#line 705
-            GUEST_PTR(voiceRecord->context->listenerCameraAddress, void *));
-#endif
+            ((GameplayCamera *)(((GameAudioContext *)(voiceRecord->context))->listenerCamera)));
 #line 706
 store_value:
         voiceRecord->pan = value;
@@ -1005,43 +602,21 @@ store_value:
 }
 
 /* 8025C544_2.CPP */
-static inline short slot_id(Slots *slots, int index) {
-    return slots->ids[index];
-}
 
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, s32 spatialMode, s32 ownerId);
+extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, void *trackedPosition, s32 ownerId);
 
 int Audio_DeallocatePoolVoice(AudioVoiceFlagsPoolView *pool, short index) {
-    AudioVoiceControlSlotView *entry;
-    AudioVoiceContextView *context;
-    Slots *slots;
-    void *owner;
-
-    entry = &pool->slots[index + 1];
-    entry--;
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(entry->owner, void *);
-#else
-#line 726
-    owner = entry->owner;
-#endif
-#line 727
-    context = owner;
-    slots = &context->slots;
-#if __SIZEOF_POINTER__ > 4
-    alSndpDeallocate(GUEST_GET(entry->owner, struct AudioOwnerView *)->sound, slot_id(slots, entry->index));
-#else
-#line 729
-    alSndpDeallocate(entry->owner->sound, slot_id(slots, entry->index));
-#endif
-#line 730
-    slots->ids[entry->index] = -1;
-    entry->priority = 0;
-    entry->releaseMarker = -1;
-    entry->used = -1;
-    entry->value = -1;
-    entry->channel = -1;
-    entry->releaseMarkerB = -1;
+    GameAudioContext *context = *(GameAudioContext **)pool;
+    Voice *voice = &context->voices[index];
+    s32 handle = voice->soundHandleIndex;
+    rw_audio_snd_dealloc(context->list, context->handles[handle]);
+    context->handles[handle] = -1;
+    voice->priority = 0;
+    voice->secondaryKey = -1;
+    voice->primaryKey = -1;
+    voice->soundId = -1;
+    voice->channel = -1;
+    voice->reservedWordB4 = -1;
     return 0;
 }
 
@@ -1058,8 +633,8 @@ void SoundVoicePool_ResetNodeNoOp(void) {
 void SoundVoicePool_Initialize(void *soundVoicePool, CLoopingSoundData *availableNodes, s32 nodeCount) {
     s32 i;
 
-    List_InitializeIntrusive(soundVoicePool, 0, 4);
-    List_InitializeIntrusive(&((SoundVoicePool *)soundVoicePool)->playing, 0, 4);
+    List_InitializeIntrusive(soundVoicePool, (s32)offsetof(CLoopingSoundData, previous), (s32)offsetof(CLoopingSoundData, next));
+    List_InitializeIntrusive(&((SoundVoicePool *)soundVoicePool)->playing, (s32)offsetof(CLoopingSoundData, previous), (s32)offsetof(CLoopingSoundData, next));
     i = 0;
     if (nodeCount > 0) {
         do {
@@ -1075,12 +650,7 @@ void *SoundVoicePool_PlaySpatialSound(void *voicePool, s32 soundId, CVector3 *so
     CLoopingSoundData *node;
     s32 result;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((SoundVoicePool *)voicePool)->available.head, CLoopingSoundData *);
-#else
-#line 770
-    node = ((SoundVoicePool *)voicePool)->available.head;
-#endif
+    node = ((CLoopingSoundData *)(((SoundVoicePool *)voicePool)->available.head));
 #line 771
     if (node != 0) {
         List_RemoveIntrusive(voicePool, node);
@@ -1088,23 +658,13 @@ void *SoundVoicePool_PlaySpatialSound(void *voicePool, s32 soundId, CVector3 *so
         node->state = -1;
         node->value = -1;
         result = SoundElement_PlaySoundAtPosition((s16)soundId, *soundPosition,
-#if __SIZEOF_POINTER__ > 4
-                                GUEST_WORD(s32, position), fallback);
-#else
-#line 777
-                                (s32)position, fallback);
-#endif
+                                position, fallback);
 #line 778
         node->value = result;
         g_lastStartedPoolSoundHandle = result;
         node->state = soundId;
         node->m_vSoundPos = *soundPosition;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(node->m_vSoundPosPtr, position);
-#else
-#line 782
-        node->m_vSoundPosPtr = position;
-#endif
+        ((node->m_vSoundPosPtr) = (position));
 #line 783
     }
     return node;
@@ -1117,12 +677,7 @@ s32 SoundVoicePool_StopNode(void *work, void *wantedNode) {
         return 0;
     }
 
-#if __SIZEOF_POINTER__ > 4
-    playingNode = GUEST_GET(((SoundVoicePool *)work)->playing.head, void *);
-#else
-#line 794
-    playingNode = ((SoundVoicePool *)work)->playing.head;
-#endif
+    playingNode = ((void *)(((SoundVoicePool *)work)->playing.head));
 #line 795
     if (playingNode != 0) {
         do {
@@ -1133,12 +688,7 @@ s32 SoundVoicePool_StopNode(void *work, void *wantedNode) {
                 List_AppendIntrusive(work, playingNode);
                 return 1;
             }
-#if __SIZEOF_POINTER__ > 4
-            playingNode = GUEST_GET(((CLoopingSoundData *)playingNode)->next, void *);
-#else
-#line 804
-            playingNode = ((CLoopingSoundData *)playingNode)->next;
-#endif
+            playingNode = ((void *)(((CLoopingSoundData *)playingNode)->next));
 #line 805
         } while (playingNode != 0);
     }
@@ -1150,23 +700,13 @@ void SoundVoicePool_Pause(void *voicePool) {
     SoundVoicePool *pool = voicePool;
     CLoopingSoundData *playingNode;
 
-#if __SIZEOF_POINTER__ > 4
-    playingNode = GUEST_GET(pool->playing.head, CLoopingSoundData *);
-#else
-#line 815
-    playingNode = pool->playing.head;
-#endif
+    playingNode = ((CLoopingSoundData *)(pool->playing.head));
 #line 816
     if (playingNode != 0) {
         do {
             SoundElement_StopSoundsByIdentifier(playingNode->value);
             value = playingNode->value;
-#if __SIZEOF_POINTER__ > 4
-            playingNode = GUEST_GET(playingNode->next, CLoopingSoundData *);
-#else
-#line 820
-            playingNode = playingNode->next;
-#endif
+            playingNode = ((CLoopingSoundData *)(playingNode->next));
 #line 821
             g_lastPausedPoolSoundHandle = value;
         } while (playingNode != 0);
@@ -1178,32 +718,17 @@ void SoundVoicePool_Resume(SoundVoicePool *soundVoicePool) {
     s32 playbackHandle;
     CLoopingSoundData *playingNode;
 
-#if __SIZEOF_POINTER__ > 4
-    playingNode = GUEST_GET(soundVoicePool->playing.head, CLoopingSoundData *);
-#else
-#line 831
-    playingNode = soundVoicePool->playing.head;
-#endif
+    playingNode = ((CLoopingSoundData *)(soundVoicePool->playing.head));
 #line 832
     if (playingNode != 0) {
         do {
             playbackHandle = SoundElement_PlaySoundAtPosition((s16)playingNode->state,
                                      playingNode->m_vSoundPos,
-#if __SIZEOF_POINTER__ > 4
-                                     ((s32)GUEST_GET_WORD(playingNode->m_vSoundPosPtr)),
-#else
-#line 836
-                                     (s32)playingNode->m_vSoundPosPtr,
-#endif
+                                     playingNode->m_vSoundPosPtr,
 #line 837
                                      -1);
             playingNode->value = playbackHandle;
-#if __SIZEOF_POINTER__ > 4
-            playingNode = GUEST_GET(playingNode->next, CLoopingSoundData *);
-#else
-#line 839
-            playingNode = playingNode->next;
-#endif
+            playingNode = ((CLoopingSoundData *)(playingNode->next));
 #line 840
             g_lastResumedPoolSoundHandle = playbackHandle;
         } while (playingNode != 0);
@@ -1216,12 +741,7 @@ void SoundVoicePool_RetireFinishedSounds(void *soundVoicePool) {
     CLoopingSoundData *playingNode;
 
     if (pool->state == 0) {
-#if __SIZEOF_POINTER__ > 4
-        playingNode = GUEST_GET(pool->playing.head, CLoopingSoundData *);
-#else
-#line 851
-        playingNode = pool->playing.head;
-#endif
+        playingNode = ((CLoopingSoundData *)(pool->playing.head));
 #line 852
         if (playingNode != 0) {
             do {
@@ -1229,12 +749,7 @@ void SoundVoicePool_RetireFinishedSounds(void *soundVoicePool) {
                     playingNode->state = -1;
                     playingNode->value = -1;
                 }
-#if __SIZEOF_POINTER__ > 4
-                playingNode = GUEST_GET(playingNode->next, CLoopingSoundData *);
-#else
-#line 858
-                playingNode = playingNode->next;
-#endif
+                playingNode = ((CLoopingSoundData *)(playingNode->next));
 #line 859
             } while (playingNode != 0);
         }
@@ -1247,22 +762,12 @@ void SoundVoicePool_StopAll(void *soundVoicePool) {
     s32 value;
     SoundVoicePool *pool = soundVoicePool;
 
-#if __SIZEOF_POINTER__ > 4
-    cur = GUEST_GET(pool->playing.head, CLoopingSoundData *);
-#else
-#line 870
-    cur = pool->playing.head;
-#endif
+    cur = ((CLoopingSoundData *)(pool->playing.head));
 #line 871
     if (cur != 0) {
         do {
             value = cur->value;
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(cur->next, CLoopingSoundData *);
-#else
-#line 874
-            next = cur->next;
-#endif
+            next = ((CLoopingSoundData *)(cur->next));
 #line 875
             SoundElement_StopSoundsByIdentifier(value);
             cur->state = -1;
@@ -1349,10 +854,6 @@ const float g_audio_ComputeSpatialAttenuationCurveConstantWords2[1] = {
     1.0f,
 };
 #endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_VOICE_VOICE_C.H")
-#include "../../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_AUDIO_VOICE_VOICE_C.H"
-#endif
 #endif
 /* end of guest layout checks */

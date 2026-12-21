@@ -33,12 +33,7 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
     x = point->x; z = point->z;
     sectorCount = world->sectorCount;
     for (; i < sectorCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        WorldSectorExtent *extent = GUEST_GET(world->sectors[i].bounds, WorldSectorExtent *);
-#else
-#line 33
-        WorldSectorExtent *extent = world->sectors[i].bounds;
-#endif
+        WorldSectorExtent *extent = ((WorldSectorExtent *)(world->sectors[i].bounds));
 #line 34
         if (extent->maxX < x || x < extent->minX ||
             extent->maxZ < z || z < extent->minZ) continue;
@@ -48,33 +43,18 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
     if (sector == 0) {
         *total = 0;
     } else {
-#if __SIZEOF_POINTER__ > 4
         /* The record block is read through its bounds. A count or stride past the section is a named stop in
          * pack_pack_ram_records; only a run-on diagnostic boot goes on, with no volumes. */
         unsigned int blockCount = 0, blockStride = 0;
         void *records = 0;
         (void)list;
-        volumeCount = pack_pack_ram_records(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2,
+        volumeCount = pack_pack_ram_records(((void *)(((WorldSectorModel *)(sector->resource))->pack)), 2,
                                             &blockCount, &blockStride, &records) ? (s32)blockCount : 0;
         base = records;
-#else
-#line 42
-        list = GetPackSection(sector->resource->pack, 2);
-#endif
-#if __SIZEOF_POINTER__ <= 4
-#line 43
-        volumeCount = list->count;
-        base = list->volumes;
-#endif
 #line 45
         for (i = 0; i < volumeCount; i++) {
             Box *bounds;
-#if __SIZEOF_POINTER__ > 4
             volume = (SceneLightVolume *)((char *)base + (size_t)i * blockStride);
-#else
-#line 47
-            volume = &base[i];
-#endif
 #line 48
             bounds = &volume->bounds;
             if (bounds->max.x > point->x && bounds->max.y > point->y && bounds->max.z > point->z &&
@@ -347,24 +327,14 @@ void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVecto
     if (before->x == after->x && before->y == after->y && before->z == after->z) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    kind = GUEST_GET(actor->definition, struct ActorDefinitionFlagsView *)->kind;
-#else
-#line 319
-    kind = actor->definition->kind;
-#endif
+    kind = ((struct ActorDefinitionFlagsView *)(actor->definition))->kind;
 #line 320
     isKindB = kind == 11;
     isKind1 = kind == 1;
     bottom = actor->position0.y + InstHdr_GetActorBaseOffset(actor);
     top = bottom + Gobjinst_GetActorHeight(actor);
     for (i = 0; i < world->flaggedCount; i++) {
-#if __SIZEOF_POINTER__ > 4
-        trigger = GUEST_GET(world->flagged[i], LevelActor *);
-#else
-#line 325
-        trigger = world->flagged[i];
-#endif
+        trigger = ((LevelActor *)(world->flagged[i]));
 #line 326
         if (trigger == actor) {
             continue;
@@ -373,12 +343,7 @@ void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVecto
         checkHeight = 0;
         triggerBottom = trigger->position0.y + InstHdr_GetActorBaseOffset(trigger);
         triggerTop = triggerBottom + Gobjinst_GetActorHeight(trigger);
-#if __SIZEOF_POINTER__ > 4
-        definition = GUEST_GET(trigger->definition, SceneTriggerDefinition *);
-#else
-#line 333
-        definition = (SceneTriggerDefinition *)trigger->definition;
-#endif
+        definition = ((SceneTriggerDefinition *)(trigger->definition));
 #line 334
         switch (definition->header.kind) {
         case 6:
@@ -460,12 +425,7 @@ void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVecto
                     }
                 }
                 if (hit) {
-#if __SIZEOF_POINTER__ > 4
-                    if (GUEST_GET(trigger->definition, struct ActorDefinitionFlagsView *)->kind == 10 && enterMode == 1) {
-#else
-#line 414
-                    if (trigger->definition->kind == 10 && enterMode == 1) {
-#endif
+                    if (((struct ActorDefinitionFlagsView *)(trigger->definition))->kind == 10 && enterMode == 1) {
 #line 415
                         hit = Action_ShowTriggerMessage(trigger, &trigger->behaviorFlags, actor);
                     }
@@ -503,19 +463,9 @@ extern float g_frameElapsedTime;
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionFlagsChangedMessageText[];
+extern void *g_optionFlagsChangedMessageText[];
 #else
-#line 487
-extern u8 *g_optionFlagsChangedMessageText[];
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_optionFlagsChangedMessageText;
-#else
-#line 489
-extern u8 *g_optionFlagsChangedMessageText;
-#endif
+extern void *g_optionFlagsChangedMessageText;
 #endif
 extern void Track_RequestCameraRefresh(void), Track_RequestTrackByKey(s32);
 extern s32 IsModeThirteen(void);
@@ -546,19 +496,9 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             settings = &g_frontendScreenStatus.settings;
             if (scene->previewStart != settings->optionFlags && IsModeThirteen()) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, GUEST_GET(g_optionFlagsChangedMessageText[settings->language], u8 *), 4.0f);
+                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, ((u8 *)(g_optionFlagsChangedMessageText[settings->language])), 4.0f);
 #else
-#line 520
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, g_optionFlagsChangedMessageText[settings->language], 4.0f);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, GUEST_GET(g_optionFlagsChangedMessageText, u8 *), 4.0f);
-#else
-#line 522
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, g_optionFlagsChangedMessageText, 4.0f);
-#endif
+                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
 #endif
                 scene->previewStart = settings->optionFlags;
             }
@@ -583,18 +523,10 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
 #include "COMMON/MENU_TEXT.H"
 #include "COMMON/RESULTS_TEXT.H"
 extern void Cache_ReleaseResource(void *, void *);
-#if __SIZEOF_POINTER__ > 4
 typedef struct ResultsText {
-    N64cGuestPtr text;
+    void *text;
     s32 length;
 } ResultsText;
-#else
-#line 547
-typedef struct ResultsText {
-    char *text;
-    s32 length;
-} ResultsText;
-#endif
 typedef struct ResultsCourse {
     u8 reservedBytes[0x21];
     u8 laps;          /* 0x21 */
@@ -610,60 +542,36 @@ typedef struct LevelChallenge {
     u8 reservedWord;
     u16 weapons[8];   /* 0x6: starting weapon item ids (read by the achieve loadout) */
 } LevelChallenge;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_currentStagePreset;
-#else
-#line 566
-extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, ResultsCourse *)
-#endif
+extern void *g_currentStagePreset;
 extern ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern char g_levelNameText[];
 extern char g_resultsNameFormat_de[];
-#undef g_cResource_UnpackRequestEntry
-extern unsigned char g_cResource_UnpackRequestEntry[];
-#define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, char[])
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared5, g_resultsRoundsOneFormat, g_resultsRoundsTwoFormat,
-    g_resultsRoundsThreeFormat, g_resultsLapsOneFormat, g_resultsLapsTwoFormat, g_resultsLapsThreeFormat, g_resultsLapsFourFormat, g_resultsLapsFiveFormat, g_resultsGoalOneFormat,
-    g_resultsGoalTwoFormat, g_resultsTimeLimitFormat, g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsTwoFormat, g_resultsMinutesOneFormat, g_resultsMinutesTwoFormat, g_resultsPlayerOrLivesOneFormat,
-    g_pakDialogTextReferenceShared1, g_resultsGoalLabelFormat, g_resultsGoalValueFormat, g_slotSelectionTextReferenceShared4;
-#else
-#line 620
-extern char *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_resultsRoundsOneFormat, *g_resultsRoundsTwoFormat,
+
+extern void CResource_UnpackRequest();
+
+extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_resultsRoundsOneFormat, *g_resultsRoundsTwoFormat,
     *g_resultsRoundsThreeFormat, *g_resultsLapsOneFormat, *g_resultsLapsTwoFormat, *g_resultsLapsThreeFormat, *g_resultsLapsFourFormat, *g_resultsLapsFiveFormat, *g_resultsGoalOneFormat,
     *g_resultsGoalTwoFormat, *g_resultsTimeLimitFormat, *g_resultsMinutesSecondsOneFormat, *g_resultsMinutesSecondsTwoFormat, *g_resultsMinutesOneFormat, *g_resultsMinutesTwoFormat, *g_resultsPlayerOrLivesOneFormat,
     *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
-#endif
 extern void Cinema_AddMessage(char *);
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
-#if __SIZEOF_POINTER__ > 4
-extern s32 Cache_RequestWordCountedResourcePinned(s32, void **, s32, void *);
-#else
-#line 540
-extern int Cache_RequestWordCountedResourcePinned(s32, void **, s32, void *);
-#endif
+extern void *Cache_RequestWordCountedResourcePinned(s32, void **, s32, void *);
 extern ResultsText *Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
 
 extern int XStdio_FormatBuffer(void *, const char *, ...);
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
-extern void *Cache_RequestResource(s32, u32, u32, u32, u32, s32, void *, const char *, u32);
+extern void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Key_FindKeyIndex(s32);
 static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 limit) {
     void *handle;
     s32 entry;
-    s32 bank;
+    void *bank;
     ResultsText *name;
     s32 length;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GetDirectoryEntry(GUEST_GET(world->resourceDirectory, s32 *), world->resourceBank, level);
-#else
-#line 555
-    entry = GetDirectoryEntry(world->resourceDirectory, world->resourceBank, level);
-#endif
+    entry = GetDirectoryEntry(((s32 *)(world->resourceDirectory)), world->resourceBank, level);
 #line 556
     bank = Cache_RequestWordCountedResourcePinned(0, &handle, entry, g_levelIndexText);
     name = Cache_RequestPackSection(0, handle, 8, entry, world, 0, g_levelNameText);
@@ -671,15 +579,10 @@ static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 
     if (limit < length) {
         length = limit;
     }
-#if __SIZEOF_POINTER__ > 4
-    Libc_CopyBytes(out, GUEST_GET(name->text, char *), length);
-#else
-#line 562
-    Libc_CopyBytes(out, name->text, length);
-#endif
+    native_copy_bytes(out, ((char *)(name->text)), length);
     Cache_ReleaseResource(0, name);
     if (world->level != level) {
-        Cache_ReleaseResource(0, GUEST_PTR(bank, void *));
+        Cache_ReleaseResource(0, ((void *)(bank)));
     }
 }
 static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level) {
@@ -689,12 +592,7 @@ static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level)
     s32 mode;
     s32 direct;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(world->resourceHandle)== 0 || world->resourceKey != level) {
-#else
-#line 575
-    if (world->resourceHandle == 0 || world->resourceKey != level) {
-#endif
+    if (((uintptr_t)(world->resourceHandle))== 0 || world->resourceKey != level) {
 #line 576
         Scene_ReleaseCachedLevelData(world);
         if (world->challengeFile != 0) {
@@ -703,22 +601,10 @@ static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level)
             index = Cache_RequestResource(0, world->challengeFile, world->challengeFile, world->challengeFileSize, mode,
                                      0, 0, g_sceneResourceRequestSpareDe, direct);
             if (index != 0) {
-#if __SIZEOF_POINTER__ > 4
-                file = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)index), void *), world->challengeFile, level, &size);
-#else
-#line 583
-                file = LocatePackSection(GUEST_PTR(*index, void *), world->challengeFile, level, &size);
-#endif
+                file = LocatePackSection(((void *)(((uintptr_t)(*(void **)index)))), world->challengeFile, level, &size);
 #line 584
                 Cache_ReleaseResource(0, index);
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_SET(world->resourceHandle,
-                         Cache_RequestResource(0, file, file, size, mode, 0, g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, direct)) == 0) {
-#else
-#line 585
-                if ((world->resourceHandle =
-                         Cache_RequestResource(0, file, file, size, mode, 0, g_cResource_UnpackRequestEntry, g_sceneUnpackRequestSpare, direct)) == 0) {
-#endif
+                if (((world->resourceHandle) = (Cache_RequestResource(0, file, file, size, mode, 0, CResource_UnpackRequest, g_sceneUnpackRequestSpare, direct))) == 0) {
 #line 587
                     goto missing;
                 }
@@ -726,19 +612,9 @@ static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level)
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(world->resourceHandle)!= 0) {
-#else
-#line 593
-    if (world->resourceHandle != 0) {
-#endif
+    if (((uintptr_t)(world->resourceHandle))!= 0) {
 #line 594
-#if __SIZEOF_POINTER__ > 4
-        return GUEST_GET(*GUEST_GET(world->resourceHandle, N64cGuestPtr *), LevelChallenge *);
-#else
-#line 594
-        return *world->resourceHandle;
-#endif
+        return ((LevelChallenge *)(*((void **)(world->resourceHandle))));
 #line 595
     }
 missing:
@@ -775,82 +651,27 @@ void Scene_ShowResultsGoal(void) {
     switch (levelGoal->kind) {
     case 0:
         if (currentGame()->controllerMode == 2) {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->rounds);
-#else
-#line 622
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), g_currentStagePreset->rounds);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        } else if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->rounds < 2) {
-#else
-#line 623
-        } else if (g_currentStagePreset->rounds < 2) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->rounds);
-#else
-#line 624
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), g_currentStagePreset->rounds);
-#endif
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+        } else if (((ResultsCourse *)(g_currentStagePreset))->rounds < 2) {
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->rounds);
-#else
-#line 626
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), g_currentStagePreset->rounds);
-#endif
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
         }
         break;
     case 1:
         if (currentGame()->controllerMode == 2) {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps);
-#else
-#line 631
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), g_currentStagePreset->laps);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        } else if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps < 2) {
-#else
-#line 632
-        } else if (g_currentStagePreset->laps < 2) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps);
-#else
-#line 633
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), g_currentStagePreset->laps);
-#endif
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+        } else if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps);
-#else
-#line 635
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), g_currentStagePreset->laps);
-#endif
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         }
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps < 2) {
-#else
-#line 639
-        if (g_currentStagePreset->laps < 2) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps);
-#else
-#line 640
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), g_currentStagePreset->laps);
-#endif
+        if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->laps);
-#else
-#line 642
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), g_currentStagePreset->laps);
-#endif
+            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         }
         break;
     case 3:
@@ -869,29 +690,12 @@ void Scene_ShowResultsGoal(void) {
             XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->targetCount < 2) {
-#else
-#line 661
-            if (g_currentStagePreset->targetCount < 2) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(goal, GUEST_GET(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex), char *),
-                                 GUEST_GET(g_currentStagePreset, ResultsCourse *)->targetCount);
-#else
-#line 662
-                XStdio_FormatBuffer(goal, RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex),
-                                 g_currentStagePreset->targetCount);
-#endif
+            if (((ResultsCourse *)(g_currentStagePreset))->targetCount < 2) {
+                XStdio_FormatBuffer(goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
+                                 ((ResultsCourse *)(g_currentStagePreset))->targetCount);
             } else {
-#if __SIZEOF_POINTER__ > 4
-                XStdio_FormatBuffer(goal, GUEST_GET(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex), char *),
-                                 GUEST_GET(g_currentStagePreset, ResultsCourse *)->targetCount);
-#else
-#line 665
-                XStdio_FormatBuffer(goal, RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex),
-                                 g_currentStagePreset->targetCount);
-#endif
+                XStdio_FormatBuffer(goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
+                                 ((ResultsCourse *)(g_currentStagePreset))->targetCount);
             }
             break;
         }
@@ -911,44 +715,19 @@ void Scene_ShowResultsGoal(void) {
         break;
     case 3:
         Cinema_AddMessage(goal);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->timeLimit <= 60) {
-#else
-#line 686
-        if (g_currentStagePreset->timeLimit <= 60) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->timeLimit);
-#else
-#line 687
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), g_currentStagePreset->timeLimit);
-#endif
+        if (((ResultsCourse *)(g_currentStagePreset))->timeLimit <= 60) {
+            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->timeLimit);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            minutes = GUEST_GET(g_currentStagePreset, ResultsCourse *)->timeLimit / 60;
-#else
-#line 689
-            minutes = g_currentStagePreset->timeLimit / 60;
-#endif
+            minutes = ((ResultsCourse *)(g_currentStagePreset))->timeLimit / 60;
             if (minutes < 2) {
-#if __SIZEOF_POINTER__ > 4
-                seconds = GUEST_GET(g_currentStagePreset, ResultsCourse *)->timeLimit % 60;
-#else
-#line 691
-                seconds = g_currentStagePreset->timeLimit % 60;
-#endif
+                seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
                 if (seconds == 0) {
                     XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesOneFormat, g_resultsMinutesOneFormatLocalized), minutes);
                 } else {
                     XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsOneFormatLocalized), minutes, seconds);
                 }
             } else {
-#if __SIZEOF_POINTER__ > 4
-                seconds = GUEST_GET(g_currentStagePreset, ResultsCourse *)->timeLimit % 60;
-#else
-#line 698
-                seconds = g_currentStagePreset->timeLimit % 60;
-#endif
+                seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
                 if (seconds == 0) {
                     XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesTwoFormat, g_resultsMinutesTwoFormatLocalized), minutes);
                 } else {
@@ -961,34 +740,14 @@ void Scene_ShowResultsGoal(void) {
     case 4:
         challenge = findLevelChallenge(&g_world, g_selectedLevelId);
         character = &RESULTS_CHARACTERS[Key_FindKeyIndex(challenge->character)];
-#if __SIZEOF_POINTER__ > 4
-        XStdio_FormatBuffer(name, RESULTS_NAME_FORMAT, GUEST_GET(GUEST_GET(character->name, struct ResultsHeadingName *)[RESULTS_LANGUAGE].text, char *));
-#else
-#line 711
-        XStdio_FormatBuffer(name, RESULTS_NAME_FORMAT, character->name[RESULTS_LANGUAGE].text);
-#endif
+        XStdio_FormatBuffer(name, RESULTS_NAME_FORMAT, ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
 #line 712
         Cinema_AddMessage(name);
         Cinema_AddMessage(goal);
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_currentStagePreset, ResultsCourse *)->lives < 2) {
-#else
-#line 714
-        if (g_currentStagePreset->lives < 2) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->lives);
-#else
-#line 715
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), g_currentStagePreset->lives);
-#endif
+        if (((ResultsCourse *)(g_currentStagePreset))->lives < 2) {
+            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), GUEST_GET(g_currentStagePreset, ResultsCourse *)->lives);
-#else
-#line 717
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
-#endif
+            XStdio_FormatBuffer(name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
         }
         Cinema_AddMessage(name);
         break;
@@ -1007,10 +766,6 @@ void Scene_ShowResultsGoal(void) {
         break;
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_SAMPLEVOLUMELIGHTING_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_SAMPLEVOLUMELIGHTING_C.H"
-#endif
 #endif
 /* end of guest layout checks */

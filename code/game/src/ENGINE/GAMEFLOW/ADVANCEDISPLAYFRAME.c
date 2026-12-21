@@ -1,3 +1,5 @@
+#include "COMMON/GAME_SESSION.H"
+extern void Sys_OsStartGame(void);
 #include "n64c_guest_os.h"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -23,34 +25,20 @@
 
 
 extern unsigned int g_gameFrameCounter;
-
 extern int g_gameLoopFrameCount;
 
-
-void StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument);
-extern GameSession g_gameSession;
-
 void StartBootstrapThread(void) {
-    StartGameThreadAndIdle(&g_gameSession, 0);
+    g_gameSession.enabled = 0;
+    Sys_OsStartGame();
 }
 
 /* The game has no thread: the frame driver calls it for every scheduler message, and Sys_OsStartGame owes it its first call. */
-extern void Sys_OsStartGame(void);
-void StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument) {
-    (void)threadArgument;
-    ((GameSession *)gameSession)->enabled = 0;
-    Sys_OsStartGame();
-}
+
 
 void AdvanceDisplayFrame(Display *display) {
  unsigned int index;
  index=++g_gameFrameCounter%g_renderFrameBufferCount;
  g_gameLoopFrameCount++;
  g_lightingBufferIndex^=1;
-#if __SIZEOF_POINTER__ > 4
- GUEST_SET(display->current, &display->frames[index]);
-#else
-#line 57
- display->current=&display->frames[index];
-#endif
+ ((display->current) = (&display->frames[index]));
 }

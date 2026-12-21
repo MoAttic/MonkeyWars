@@ -60,57 +60,27 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
     s32 unusedValue5;
     s32 unusedValue6;
 
-#if __SIZEOF_POINTER__ > 4
-    brain = GUEST_GET(GUEST_GET(actor->self, struct Self *)->brain, CloseAttackBrain *);
-#else
-#line 61
-    brain = actor->self->brain;
-#endif
+    brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
 #line 62
     Nav_RunBehaviorHandler(brain);
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(brain->target, CloseAttackActor *);routes=g_navigationGraph;
-#else
-#line 63
-    target = brain->target;routes=g_navigationGraph;
-#endif
+    target = ((CloseAttackActor *)(brain->target));routes=g_navigationGraph;
 #line 64
     if (target != 0) {
         if (!(brain->frames & 3)) {
             brain->visible = Scaled_HasLineOfSight(brain, target);
         }
         brain->frames += 1;
-#if __SIZEOF_POINTER__ > 4
-        targetActor = GUEST_GET(GUEST_GET(brain->target, struct Self *)->self, CloseAttackActor *);
-#else
-#line 69
-        targetActor = brain->target->self;
-#endif
+        targetActor = ((CloseAttackActor *)(((struct Self *)(brain->target))->self));
 #line 70
-#if __SIZEOF_POINTER__ > 4
-        mine=GUEST_GET(brain->player, struct Self *)->flags&0x3000;theirs=(targetActor->flags&0x3000)!=0;
-#else
-#line 70
-        mine=brain->player->flags&0x3000;theirs=(targetActor->flags&0x3000)!=0;
-#endif
+        mine=((struct Self *)(brain->player))->flags&0x3000;theirs=(targetActor->flags&0x3000)!=0;
 #line 71
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain,12);return;
         }
-#if __SIZEOF_POINTER__ > 4
-        route = GUEST_GET(targetActor->brain, struct BrainNavUpdateVisiblePursuit *)->route;
-#else
-#line 74
-        route = targetActor->brain->route;
-#endif
+        route = ((struct BrainNavUpdateVisiblePursuit *)(targetActor->brain))->route;
 #line 75
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(brain->target, 0);
-#else
-#line 76
-            brain->target = 0;
-#endif
+            ((brain->target) = (void *)(0));
 #line 77
             Nav_SelectPlayerState(brain);
             return;
@@ -127,12 +97,7 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
             }
             targetPosition = &targetActor->pos;
             Nav_SteerTowardPoint(brain, targetPosition, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
-#if __SIZEOF_POINTER__ > 4
-            squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &GUEST_GET(brain->player, struct Self *)->pos);
-#else
-#line 92
-            squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &brain->player->pos);
-#endif
+            squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &((struct Self *)(brain->player))->pos);
 #line 93
             approachThreshold = squaredDistance + 10000.0f;
             distance = (f32) brain->distance;
@@ -144,30 +109,15 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
             }
             if (distance < approachThreshold) {
 block_19:
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f);
-#else
-#line 103
-                dir = Wheel_GetDirectionSector(brain->player->yaw - 3.1415927f);
-#endif
+                dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f);
 #line 104
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 104
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 105
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, CloseAttackActor *)->forward = 1.0f;
-#else
-#line 109
-                    brain->player->forward = 1.0f;
-#endif
+                    ((CloseAttackActor *)(brain->player))->forward = 1.0f;
 #line 110
                 } else {
                     goto block_31;
@@ -184,131 +134,66 @@ block_23:
                 }
                 if (retreatThreshold < desiredSquaredDistance) {
 block_27:
-#if __SIZEOF_POINTER__ > 4
-                    dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw);
-#else
-#line 125
-                    dir = Wheel_GetDirectionSector(brain->player->yaw);
-#endif
+                    dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw);
 #line 126
-#if __SIZEOF_POINTER__ > 4
-                    player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 126
-                    player = brain->player;
-#endif
+                    player = ((CloseAttackActor *)(brain->player));
 #line 127
                     if ((player->slot % 2) == g_lightingBufferIndex) {
                         Wheel_MeasureWheelClearance(player, dir);
                     }
                     if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(brain->player, CloseAttackActor *)->forward = -1.0f;
-#else
-#line 131
-                        brain->player->forward = -1.0f;
-#endif
+                        ((CloseAttackActor *)(brain->player))->forward = -1.0f;
 #line 132
                     } else {
                         goto block_31;
                     }
                 } else {
 block_31:
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, CloseAttackActor *)->forward = 0.0f;
-#else
-#line 137
-                    brain->player->forward = 0.0f;
-#endif
+                    ((CloseAttackActor *)(brain->player))->forward = 0.0f;
 #line 138
                 }
             }
             pattern = brain->pattern;
             if (pattern == 0) {
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector((GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f) - 1.5707964f);
-#else
-#line 142
-                dir = Wheel_GetDirectionSector((brain->player->yaw - 3.1415927f) - 1.5707964f);
-#endif
+                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) - 1.5707964f);
 #line 143
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 143
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 144
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = -strafeSpeed;
-#else
-#line 148
-                    brain->player->strafe = -strafeSpeed;
-#endif
+                    ((struct Self *)(brain->player))->strafe = -strafeSpeed;
 #line 149
                 } else {
                     goto block_41;
                 }
             } else if (pattern == 1) {
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector((GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f) + 1.5707964f);
-#else
-#line 153
-                dir = Wheel_GetDirectionSector((brain->player->yaw - 3.1415927f) + 1.5707964f);
-#endif
+                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) + 1.5707964f);
 #line 154
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 154
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 155
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (brain->clearance[dir] < 100.0f) {
 block_41:
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 160
-                    brain->player->strafe = 0.0f;
-#endif
+                    ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 161
                     brain->pattern = 2;
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = strafeSpeed;
-#else
-#line 163
-                    brain->player->strafe = strafeSpeed;
-#endif
+                    ((struct Self *)(brain->player))->strafe = strafeSpeed;
 #line 164
                 }
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 166
-                brain->player->strafe = 0.0f;
-#endif
+                ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 167
             }
             brain->routeNodes[0] = -1;
             fireTimer = brain->fireTimer - 1;
             brain->fireTimer = fireTimer;
             if ((fireTimer == 0) && ((Graphu64_NextRandom() % 100) < (s32) difficultySetting)) {
-#if __SIZEOF_POINTER__ > 4
-                playerValue = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 172
-                playerValue = brain->player;
-#endif
+                playerValue = ((CloseAttackActor *)(brain->player));
 #line 173
                 playerValue->buttons |= 0x10;
             }
@@ -343,20 +228,10 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
     f32 dist, near, far, range, speed, strafe;
     s32 pattern;
 
-#if __SIZEOF_POINTER__ > 4
-    brain = GUEST_GET(GUEST_GET(actor->self, struct Self *)->brain, CloseAttackBrain *);
-#else
-#line 206
-    brain = actor->self->brain;
-#endif
+    brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
 #line 207
     Nav_RunBehaviorHandler(brain);
-#if __SIZEOF_POINTER__ > 4
-    player = GUEST_GET(brain->target, CloseAttackActor *);
-#else
-#line 208
-    player = brain->target;
-#endif
+    player = ((CloseAttackActor *)(brain->target));
 #line 209
     routes = g_navigationGraph;
     if (player != 0) {
@@ -364,39 +239,19 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
         }
         brain->frames += 1;
-#if __SIZEOF_POINTER__ > 4
-        target = GUEST_GET(GUEST_GET(brain->target, struct Self *)->self, CloseAttackActor *);
-#else
-#line 215
-        target = brain->target->self;
-#endif
+        target = ((CloseAttackActor *)(((struct Self *)(brain->target))->self));
 #line 216
-#if __SIZEOF_POINTER__ > 4
-        mine = GUEST_GET(brain->player, struct Self *)->flags & 0x3000;
-#else
-#line 216
-        mine = brain->player->flags & 0x3000;
-#endif
+        mine = ((struct Self *)(brain->player))->flags & 0x3000;
 #line 217
         theirs = (target->flags & 0x3000) != 0;
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
-#if __SIZEOF_POINTER__ > 4
-        route = GUEST_GET(target->brain, struct BrainNavUpdateVisiblePursuit *)->route;
-#else
-#line 222
-        route = target->brain->route;
-#endif
+        route = ((struct BrainNavUpdateVisiblePursuit *)(target->brain))->route;
 #line 223
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(brain->target, 0);
-#else
-#line 224
-            brain->target = 0;
-#endif
+            ((brain->target) = (void *)(0));
 #line 225
             Nav_SelectPlayerState(brain);
             return;
@@ -411,12 +266,7 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
             }
             pos = &target->pos;
             Nav_SteerTowardPoint(brain, pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
-#if __SIZEOF_POINTER__ > 4
-            dist = Graphu64_GetSquaredDistance(pos, &GUEST_GET(brain->player, struct Self *)->pos);
-#else
-#line 238
-            dist = Graphu64_GetSquaredDistance(pos, &brain->player->pos);
-#endif
+            dist = Graphu64_GetSquaredDistance(pos, &((struct Self *)(brain->player))->pos);
 #line 239
             if (dist > 377487.3f) {
                 brain->combat = 5;
@@ -433,30 +283,15 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
             }
             if (range < near) {
 fwd:
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f);
-#else
-#line 254
-                dir = Wheel_GetDirectionSector(brain->player->yaw - 3.1415927f);
-#endif
+                dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f);
 #line 255
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 255
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 256
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, CloseAttackActor *)->forward = 1.0f;
-#else
-#line 260
-                    brain->player->forward = 1.0f;
-#endif
+                    ((CloseAttackActor *)(brain->player))->forward = 1.0f;
 #line 261
                 } else {
                     goto stop;
@@ -473,129 +308,64 @@ back_test:
                 }
                 if (far < range) {
 back:
-#if __SIZEOF_POINTER__ > 4
-                    dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw);
-#else
-#line 276
-                    dir = Wheel_GetDirectionSector(brain->player->yaw);
-#endif
+                    dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw);
 #line 277
-#if __SIZEOF_POINTER__ > 4
-                    player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 277
-                    player = brain->player;
-#endif
+                    player = ((CloseAttackActor *)(brain->player));
 #line 278
                     if ((player->slot % 2) == g_lightingBufferIndex) {
                         Wheel_MeasureWheelClearance(player, dir);
                     }
                     if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_GET(brain->player, CloseAttackActor *)->forward = -1.0f;
-#else
-#line 282
-                        brain->player->forward = -1.0f;
-#endif
+                        ((CloseAttackActor *)(brain->player))->forward = -1.0f;
 #line 283
                     } else {
                         goto stop;
                     }
                 } else {
 stop:
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, CloseAttackActor *)->forward = 0.0f;
-#else
-#line 288
-                    brain->player->forward = 0.0f;
-#endif
+                    ((CloseAttackActor *)(brain->player))->forward = 0.0f;
 #line 289
                 }
             }
             pattern = brain->pattern;
             if (pattern == 0) {
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector((GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f) - 1.5707964f);
-#else
-#line 293
-                dir = Wheel_GetDirectionSector((brain->player->yaw - 3.1415927f) - 1.5707964f);
-#endif
+                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) - 1.5707964f);
 #line 294
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 294
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 295
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = -strafe;
-#else
-#line 299
-                    brain->player->strafe = -strafe;
-#endif
+                    ((struct Self *)(brain->player))->strafe = -strafe;
 #line 300
                 } else {
                     goto halt;
                 }
             } else if (pattern == 1) {
-#if __SIZEOF_POINTER__ > 4
-                dir = Wheel_GetDirectionSector((GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f) + 1.5707964f);
-#else
-#line 304
-                dir = Wheel_GetDirectionSector((brain->player->yaw - 3.1415927f) + 1.5707964f);
-#endif
+                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) + 1.5707964f);
 #line 305
-#if __SIZEOF_POINTER__ > 4
-                player = GUEST_GET(brain->player, CloseAttackActor *);
-#else
-#line 305
-                player = brain->player;
-#endif
+                player = ((CloseAttackActor *)(brain->player));
 #line 306
                 if ((player->slot % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (brain->clearance[dir] < 100.0f) {
 halt:
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 311
-                    brain->player->strafe = 0.0f;
-#endif
+                    ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 312
                     brain->pattern = 2;
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_GET(brain->player, struct Self *)->strafe = strafe;
-#else
-#line 314
-                    brain->player->strafe = strafe;
-#endif
+                    ((struct Self *)(brain->player))->strafe = strafe;
 #line 315
                 }
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 317
-                brain->player->strafe = 0.0f;
-#endif
+                ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 318
             }
             brain->routeNodes[0] = -1;
             if (--brain->fireTimer == 0 && (Graphu64_NextRandom() % 100) < (s32)speed) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(brain->player, CloseAttackActor *)->buttons |= 0x10;
-#else
-#line 321
-                brain->player->buttons |= 0x10;
-#endif
+                ((CloseAttackActor *)(brain->player))->buttons |= 0x10;
 #line 322
             }
             if (brain->fireTimer < 0) {
@@ -630,74 +400,34 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
     s32 roll;
     s32 theirs;
 
-#if __SIZEOF_POINTER__ > 4
-    brain = GUEST_GET(GUEST_GET(actor->self, struct Self *)->brain, BrainNavUpdateVisiblePursuit *);
-#else
-#line 355
-    brain = actor->self->brain;
-#endif
+    brain = ((BrainNavUpdateVisiblePursuit *)(((struct Self *)(actor->self))->brain));
 #line 356
     Nav_RunBehaviorHandler(brain);
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(brain->target)== 0) {
-#else
-#line 357
-    if (brain->target == 0) {
-#endif
+    if (((uintptr_t)(brain->target))== 0) {
 #line 358
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(brain->target, 0);
-#else
-#line 358
-        brain->target = 0;
-#endif
+        ((brain->target) = (void *)(0));
 #line 359
         Scaled_SetBehaviourState(brain, 2);
         return;
     }
     if (!(brain->frames & 3)) {
-#if __SIZEOF_POINTER__ > 4
-        brain->visible = Scaled_HasLineOfSight(brain, GUEST_GET(brain->target, void *));
-#else
-#line 363
-        brain->visible = Scaled_HasLineOfSight(brain, brain->target);
-#endif
+        brain->visible = Scaled_HasLineOfSight(brain, ((void *)(brain->target)));
 #line 364
     }
     brain->frames++;
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET(GUEST_GET(brain->target, struct Self *)->self, Self *);
-#else
-#line 366
-    target = brain->target->self;
-#endif
+    target = ((Self *)(((struct Self *)(brain->target))->self));
 #line 367
-#if __SIZEOF_POINTER__ > 4
-    mine = GUEST_GET(brain->player, struct Self *)->flags & 0x3000;
-#else
-#line 367
-    mine = brain->player->flags & 0x3000;
-#endif
+    mine = ((struct Self *)(brain->player))->flags & 0x3000;
 #line 368
     theirs = (target->flags & 0x3000) != 0;
     if (mine && !theirs) {
         Scaled_SetBehaviourState(brain, 12);
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(target->brain, struct BrainNavUpdateVisiblePursuit *)->route;
-#else
-#line 373
-    node = target->brain->route;
-#endif
+    node = ((struct BrainNavUpdateVisiblePursuit *)(target->brain))->route;
 #line 374
     if (brain->visible != 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (Graphu64_GetSquaredDistance(&target->pos, &GUEST_GET(brain->player, struct Self *)->pos) < 360000.0f) {
-#else
-#line 375
-        if (Graphu64_GetSquaredDistance(&target->pos, &brain->player->pos) < 360000.0f) {
-#endif
+        if (Graphu64_GetSquaredDistance(&target->pos, &((struct Self *)(brain->player))->pos) < 360000.0f) {
 #line 376
             brain->combat = 13;
             Scaled_SetBehaviourState(brain, 7);
@@ -714,110 +444,50 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
         }
         Nav_SteerTowardPoint(brain, &target->pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
         if (brain->pattern == 0) {
-#if __SIZEOF_POINTER__ > 4
-            dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f - 1.5707964f);
-#else
-#line 391
-            dir = Wheel_GetDirectionSector(brain->player->yaw - 3.1415927f - 1.5707964f);
-#endif
+            dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f - 1.5707964f);
 #line 392
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(brain->player, struct Self *)->slot % 2 == g_lightingBufferIndex) {
-#else
-#line 392
-            if (brain->player->slot % 2 == g_lightingBufferIndex) {
-#endif
+            if (((struct Self *)(brain->player))->slot % 2 == g_lightingBufferIndex) {
 #line 393
-#if __SIZEOF_POINTER__ > 4
-                Wheel_MeasureWheelClearance(GUEST_GET(brain->player, void *), dir);
-#else
-#line 393
-                Wheel_MeasureWheelClearance(brain->player, dir);
-#endif
+                Wheel_MeasureWheelClearance(((void *)(brain->player)), dir);
 #line 394
             }
             if (brain->clearance[dir] < 100.0f) {
                 goto stop;
             }
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(brain->player, struct Self *)->strafe = -speed;
-#else
-#line 398
-            brain->player->strafe = -speed;
-#endif
+            ((struct Self *)(brain->player))->strafe = -speed;
 #line 399
         } else if (brain->pattern == 1) {
-#if __SIZEOF_POINTER__ > 4
-            dir = Wheel_GetDirectionSector(GUEST_GET(brain->player, struct Self *)->yaw - 3.1415927f + 1.5707964f);
-#else
-#line 400
-            dir = Wheel_GetDirectionSector(brain->player->yaw - 3.1415927f + 1.5707964f);
-#endif
+            dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f + 1.5707964f);
 #line 401
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(brain->player, struct Self *)->slot % 2 == g_lightingBufferIndex) {
-#else
-#line 401
-            if (brain->player->slot % 2 == g_lightingBufferIndex) {
-#endif
+            if (((struct Self *)(brain->player))->slot % 2 == g_lightingBufferIndex) {
 #line 402
-#if __SIZEOF_POINTER__ > 4
-                Wheel_MeasureWheelClearance(GUEST_GET(brain->player, void *), dir);
-#else
-#line 402
-                Wheel_MeasureWheelClearance(brain->player, dir);
-#endif
+                Wheel_MeasureWheelClearance(((void *)(brain->player)), dir);
 #line 403
             }
             if (brain->clearance[dir] < 100.0f) {
             stop:
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 406
-                brain->player->strafe = 0.0f;
-#endif
+                ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 407
                 brain->pattern = 2;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(brain->player, struct Self *)->strafe = speed;
-#else
-#line 409
-                brain->player->strafe = speed;
-#endif
+                ((struct Self *)(brain->player))->strafe = speed;
 #line 410
             }
         } else {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(brain->player, struct Self *)->strafe = 0.0f;
-#else
-#line 412
-            brain->player->strafe = 0.0f;
-#endif
+            ((struct Self *)(brain->player))->strafe = 0.0f;
 #line 413
         }
         brain->routeNodes[0] = -1;
         Portal_DispatchActorBehavior(brain);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(brain->target, 0);
-#else
-#line 417
-        brain->target = 0;
-#endif
+        ((brain->target) = (void *)(0));
 #line 418
         Scaled_SetBehaviourState(brain, 2);
     }
     if (node != brain->node) {
         brain->node = node;
         if (Route_GetRouteRelation(g_navigationGraph, brain->route, node) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(brain->target, 0);
-#else
-#line 423
-            brain->target = 0;
-#endif
+            ((brain->target) = (void *)(0));
 #line 424
             Scaled_SetBehaviourState(brain, 2);
         }
@@ -828,19 +498,9 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
 #if !(defined(VERSION_DE))
 void Nav_InitPursuitStrafe(void *closeAttackActor) {
     CloseAttackActor *actor = closeAttackActor;
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackActor *level1 = GUEST_GET(actor->self, CloseAttackActor *);
-#else
-#line 433
-    CloseAttackActor *level1 = actor->self;
-#endif
+    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
 #line 434
-#if __SIZEOF_POINTER__ > 4
-    CloseAttackBrain *inner = GUEST_GET(level1->brain, CloseAttackBrain *);
-#else
-#line 434
-    CloseAttackBrain *inner = level1->brain;
-#endif
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
 #line 435
     s32 r1, r2;
 

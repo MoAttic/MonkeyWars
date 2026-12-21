@@ -25,9 +25,9 @@ void ESmem_ResetFrameHeap(void) {
     FRAMEHEAP_SET_STAT(g_frameHeapHighUsageStats, 0.0f);
 }
 
-s32 ESmem_AllocateFrameHeapLow(s32 byteCount) {
+uintptr_t ESmem_AllocateFrameHeapLow(s32 byteCount) {
     s32 amount;
-    s32 result;
+    uintptr_t result;
     f32 value;
 
     amount = (byteCount + 7) & -8;
@@ -67,7 +67,7 @@ s32 ESmem_AllocateFrameHeapLow(s32 byteCount) {
 
 void ESmem_RestoreFrameHeapMark(void) {
     s32 index;
-    s32 value;
+    uintptr_t value;
     s32 amount;
     f32 fvalue;
 
@@ -108,7 +108,7 @@ void ESmem_RestoreFrameHeapMark(void) {
 
 void *ESmem_AllocateFrameHeapHigh(s32 byteCount) {
     s32 amount;
-    s32 result;
+    uintptr_t result;
 
     amount = (byteCount + 7) & -8;
     g_frameHeapHighUsageStats[0] += (f32)amount;
@@ -140,7 +140,7 @@ void *ESmem_AllocateFrameHeapHigh(s32 byteCount) {
     if (g_frameHeapFreeByteStats[2] < g_frameHeapFreeByteStats[0]) {
         g_frameHeapFreeByteStats[2] = g_frameHeapFreeByteStats[0];
     }
-    return GUEST_PTR(result, void *);
+    return ((void *)(result));
 }
 
 extern void *Cache_AllocateMemory(s32 size);
@@ -151,14 +151,8 @@ void ESmem_InitializeFrameHeaps(s32 heapBytes) {
     s32 size;
 
     size = (heapBytes + 7) & ~7;
-#if __SIZEOF_POINTER__ > 4
-    g_frameHeapBuffers[0] = GUEST_WORD(s32, Cache_AllocateMemory(size));
-    g_frameHeapBuffers[1] = GUEST_WORD(s32, Cache_AllocateMemory(size));
-#else
-#line 154
-    g_frameHeapBuffers[0] = GUEST_WORD(int, Cache_AllocateMemory(size));
-    g_frameHeapBuffers[1] = GUEST_WORD(int, Cache_AllocateMemory(size));
-#endif
+    g_frameHeapBuffers[0] = (uintptr_t)Cache_AllocateMemory(size);
+    g_frameHeapBuffers[1] = (uintptr_t)Cache_AllocateMemory(size);
 #line 156
     g_frameHeapBufferBytes = size;
     g_frameHeapBufferIndex = 0;
@@ -168,14 +162,8 @@ void ESmem_InitializeFrameHeaps(s32 heapBytes) {
 
 void ESmem_FreeFrameHeaps(void) {
     if (g_frameHeapsAllocated != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Cache_FreeMemory(GUEST_PTR(g_frameHeapBuffers[0], void *));
-        Cache_FreeMemory(GUEST_PTR(g_frameHeapBuffers[1], void *));
-#else
-#line 164
-        Cache_FreeMemory(GUEST_PTR(g_frameHeapBuffers[0], void *));
-        Cache_FreeMemory(GUEST_PTR(g_frameHeapBuffers[1], void *));
-#endif
+        Cache_FreeMemory(((void *)(g_frameHeapBuffers[0])));
+        Cache_FreeMemory(((void *)(g_frameHeapBuffers[1])));
 #line 166
         g_frameHeapBuffers[0] = 0;
         g_frameHeapBuffers[1] = 0;

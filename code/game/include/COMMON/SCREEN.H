@@ -9,13 +9,7 @@
    word through SmpSlider_SetTransitionMode with 2 and calls Menu_ApplyExtraOptionFlags, and 0x3B6 calls Menu_OpenOptionsKeypad.
    Returns zero. */
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_extraOptionsScreen;
-#else
-#line 11
-extern GUEST_PTR_FIELD(void *) g_extraOptionsScreen;
-#define g_extraOptionsScreen STORAGE_VIEW(g_extraOptionsScreen, struct NumberPadScreen *)
-#endif
+extern void *g_extraOptionsScreen;
 extern void MarkMenuEventHandled(void);
 extern short Menu_GetFocusedElementId(void);
 extern void Menu_ShowExtraOptionsPanel(void);

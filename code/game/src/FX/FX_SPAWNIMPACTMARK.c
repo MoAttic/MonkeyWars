@@ -47,22 +47,15 @@ void Fx_ClampScalarRange(f32 *scalarPointer) {
     }
 }
 
-void Fx_AddTimedCallback(s32 ownerAddress, s32 callbackContextAddress, s32 callbackAddress, s32 remainingCalls, f32 interval) {
-    void *node;
-
-#if __SIZEOF_POINTER__ > 4
-    node = Lists_MoveHeadToInactiveList(&(GUEST_PTR(ownerAddress, struct AttachedEffectPoolView *))->attachedEffectLists);
-#else
-#line 51
-    node = Lists_MoveHeadToInactiveList(&((struct AttachedEffectPoolView *)ownerAddress)->attachedEffectLists);
-#endif
-#line 52
-    if (node != 0) {
-        ((TimedEffectCallbackView *)(node))->callback = callbackContextAddress;
-        ((TimedEffectCallbackView *)(node))->callbackData = callbackAddress;
-        ((TimedEffectCallbackView *)(node))->countdown = 0;
-        ((TimedEffectCallbackView *)(node))->interval = interval;
-        ((TimedEffectCallbackView *)(node))->remainingCalls = remainingCalls;
+void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 remainingCalls, f32 interval) {
+    RibbonWorld *world = owner;
+    TimedEffect *timer = Lists_MoveHeadToInactiveList(&world->timerLists);
+    if (timer) {
+        timer->callback = callback;
+        timer->data = data;
+        timer->remainingTime = 0;
+        timer->interval = interval;
+        timer->remainingCalls = remainingCalls;
     }
 }
 
@@ -71,7 +64,7 @@ extern void TranslateMatrix(void *, f32, f32, f32);
 void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
-Particle *Fx_SpawnImpactMark(ParticleQuadPoolScene *scene, CVector3 position, CVector3 normal, s32 surface, s32 owner) {
+Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, s32 surface, s32 owner) {
     f32 matrix[16];
     CQuatern rotation;
     Particle *node;
@@ -80,23 +73,13 @@ Particle *Fx_SpawnImpactMark(ParticleQuadPoolScene *scene, CVector3 position, CV
     rotation = Graphu64_BuildDirectionQuaternion(&normal.x);
     if (g_particleQuadDisplayListState != 0) return 0;
     g_particleQuadDisplayListState = 1;
-    list = &scene->lists[surface];
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(scene->free.head, Particle *);
-#else
-#line 76
-    node = scene->free.head;
-#endif
+    list = &scene->cells[surface];
+    node = ((Particle *)(scene->recordList.head));
 #line 77
     if (node != 0) {
-        List_RemoveIntrusive(&scene->free, node);
+        List_RemoveIntrusive(&scene->recordList, node);
     } else {
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(list->head, Particle *);
-#else
-#line 80
-        node = list->head;
-#endif
+        node = ((Particle *)(list->head));
 #line 81
         if (node == 0) goto done;
         List_RemoveIntrusive(list, node);
@@ -118,7 +101,7 @@ done:
 }
 
 /* 802A6AC0_2.CPP */
-extern s32 Linked_UpdateRibbonLifetime(s32 owner, ItemMenuRenderNode *state);
+extern s32 Linked_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
 
 extern float g_frameElapsedTime;
 
@@ -150,44 +133,28 @@ extern void Fx_DrawColoredRibbon(void *, void *, void *);
 
 extern void Linked_AppendRibbonSegment(void *ribbonOwner, void *attachmentState, f32 *local);
 
-void Fx_RecycleOwnerParticles(ParticleQuadPoolScene *particlePool, s32 ownerId) {
+void Fx_RecycleOwnerParticles(RibbonWorld *particlePool, s32 ownerId) {
     s32 count;
     s32 offset;
     void **slot;
     Particle *node;
     Particle *next;
 
-    if (particlePool->free.count != 100) {
+    if (particlePool->recordList.count != 100) {
         count = 0;
         offset = 38112;
         do {
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(particlePool->lists[count].head, Particle *);
+            node = ((Particle *)(particlePool->cells[count].head));
             if (node != 0) {
                 do {
-                    next = GUEST_GET(node->next, Particle *);
+                    next = ((Particle *)(node->next));
                     if (node->owner == ownerId) {
-                        List_RemoveIntrusive(&particlePool->lists[count], node);
-                        List_AppendIntrusive(&particlePool->free, node);
+                        List_RemoveIntrusive(&particlePool->cells[count], node);
+                        List_AppendIntrusive(&particlePool->recordList, node);
                     }
                     node = next;
                 } while (node != 0);
             }
-#else
-#line 144
-            slot = &particlePool->lists[count].head;
-            node = *slot;
-            if (node != 0) {
-                do {
-                    next = node->next;
-                    if (node->owner == ownerId) {
-                        List_RemoveIntrusive(slot, node);
-                        List_AppendIntrusive(&particlePool->free, node);
-                    }
-                    node = next;
-                } while (node != 0);
-            }
-#endif
 #line 156
             count += 1;
             offset += 20;
@@ -200,35 +167,15 @@ void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
     ItemMenuRenderNode *next;
     u8 *object;
 
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(owner->lists.inactive.head, ItemMenuRenderNode *);
-#else
-#line 167
-    state = owner->lists.inactive.head;
-#endif
+    state = ((ItemMenuRenderNode *)(owner->lists.inactive.head));
 #line 168
     if (state != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            next = GUEST_GET(state->next, ItemMenuRenderNode *);
-#else
-#line 170
-            next = state->next;
-#endif
+            next = ((ItemMenuRenderNode *)(state->next));
 #line 171
-#if __SIZEOF_POINTER__ > 4
-            if (Linked_UpdateRibbonLifetime(GUEST_WORD(s32, owner), state) == 0) {
-#else
-#line 171
-            if (Linked_UpdateRibbonLifetime((s32)owner, state) == 0) {
-#endif
+            if (Linked_UpdateRibbonLifetime(owner, state) == 0) {
 #line 172
-#if __SIZEOF_POINTER__ > 4
-                object = GUEST_GET(state->object, u8 *);
-#else
-#line 172
-                object = state->object;
-#endif
+                object = ((u8 *)(state->object));
 #line 173
                 if (object != 0) {
                     if (state->flags & 1) {
@@ -237,38 +184,18 @@ void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
                         }
                     }
                     if (state->flags & 2) {
-#if __SIZEOF_POINTER__ > 4
-                        object = GUEST_GET(state->object, u8 *);
-#else
-#line 180
-                        object = state->object;
-#endif
+                        object = ((u8 *)(state->object));
 #line 181
                         if (object[473] != 0) {
                             object[473]--;
                         }
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET_WORD(state->object, 0);
-#else
-#line 186
-                state->object = 0;
-#endif
+                ((state->object) = (void *)(0));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-                if (state->value < GUEST_GET(state->node, struct EffectBoneNode *)->value) {
-#else
-#line 187
-                if (state->value < state->node->value) {
-#endif
+                if (state->value < ((struct EffectBoneNode *)(state->node))->value) {
 #line 188
-#if __SIZEOF_POINTER__ > 4
-                    state->value = GUEST_GET(state->node, struct EffectBoneNode *)->value;
-#else
-#line 188
-                    state->value = state->node->value;
-#endif
+                    state->value = ((struct EffectBoneNode *)(state->node))->value;
 #line 189
                 }
                 Lists_MoveNodeToActiveList((struct Lists18 *)&owner->lists, (ListLink *)state);
@@ -278,58 +205,21 @@ void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
     }
 }
 
-void Fx_UpdateTimedCallbacks(void *owner)
-{
-  void *node;
-  char *callbackNodeAddress;
-  void *next;
-  f32 value;
-  s32 count;
-#if __SIZEOF_POINTER__ > 4
-  node = GUEST_GET(((AttachedEffectPoolView *)(owner))->activeAttachedEffects, void *);
-#else
-#line 204
-  node = ((AttachedEffectPoolView *)(owner))->activeAttachedEffects;
-#endif
-#line 205
-  if (node != 0)
-  {
-    do
-    {
-      value = (((AttachedEffectTimerView *)(node))->remainingTime = (((AttachedEffectTimerView *)(node))->remainingTime) - g_frameElapsedTime);
-#if __SIZEOF_POINTER__ > 4
-      next = GUEST_GET(((AttachedEffectTimerView *)(node))->next, void *);
-#else
-#line 210
-      next = ((AttachedEffectTimerView *)(node))->next;
-#endif
-#line 211
-      if (value <= 0.0f)
-      {
-        value += ((AttachedEffectTimerView *)(node))->interval;
-        ((AttachedEffectTimerView *)(node))->remainingTime = value;
-        if (value < 0.0f)
-        {
-          ((AttachedEffectTimerView *)(node))->remainingTime = 0.0f;
+void Fx_UpdateTimedCallbacks(void *owner) {
+    RibbonWorld *world = owner;
+    TimedEffect *timer = world->timerLists.inactive.head;
+    while (timer) {
+        TimedEffect *next = timer->next;
+        timer->remainingTime -= g_frameElapsedTime;
+        if (timer->remainingTime <= 0) {
+            timer->remainingTime += timer->interval;
+            if (timer->remainingTime < 0) timer->remainingTime = 0;
+            timer->callback(timer);
+            if (--timer->remainingCalls <= 0)
+                Lists_MoveNodeToActiveList((struct Lists18 *)&world->timerLists, timer);
         }
-#if __SIZEOF_POINTER__ > 4
-        (GUEST_GET_CB(((struct EffectCallbackEntryView *) ((char *) node))->callback, void (*)(void *)))(node);
-#else
-#line 219
-        (((struct EffectCallbackEntryView *) ((char *) node))->callback)(node);
-#endif
-#line 220
-        count = (((struct AnimationResourceHandleView *) (callbackNodeAddress = (char *) node))->resourceHandle) - 1;
-        ((AttachedEffectTimerView *)(node))->remainingCalls = count;
-        if (count <= 0)
-        {
-          Lists_MoveNodeToActiveList((struct Lists18 *)&((AttachedEffectPoolView *)(owner))->attachedEffectLists, node);
-        }
-      }
-      node = next;
+        timer = next;
     }
-    while (node != 0);
-  }
 }
 
 void Fx_ResolveEntryResource(void *unused, void *itemEntry, void *actor) {
@@ -350,12 +240,7 @@ void Fx_ResolveEntryResource(void *unused, void *itemEntry, void *actor) {
 void Fx_DetachEffectObject(AttachedEffectDetachState *state) {
     u8 *object;
 
-#if __SIZEOF_POINTER__ > 4
-    object = GUEST_GET(state->object, u8 *);
-#else
-#line 251
-    object = state->object;
-#endif
+    object = ((u8 *)(state->object));
 #line 252
     if (object != 0) {
         if (state->flags & 1) {
@@ -364,38 +249,18 @@ void Fx_DetachEffectObject(AttachedEffectDetachState *state) {
             }
         }
         if (state->flags & 2) {
-#if __SIZEOF_POINTER__ > 4
-            object = GUEST_GET(state->object, u8 *);
-#else
-#line 259
-            object = state->object;
-#endif
+            object = ((u8 *)(state->object));
 #line 260
             if (object[473] != 0) {
                 object[473]--;
             }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(state->object, 0);
-#else
-#line 265
-    state->object = 0;
-#endif
+    ((state->object) = (void *)(0));
 #line 266
-#if __SIZEOF_POINTER__ > 4
-    if (state->value < GUEST_GET(state->node, struct EffectBoneNode *)->value) {
-#else
-#line 266
-    if (state->value < state->node->value) {
-#endif
+    if (state->value < ((struct EffectBoneNode *)(state->node))->value) {
 #line 267
-#if __SIZEOF_POINTER__ > 4
-        state->value = GUEST_GET(state->node, struct EffectBoneNode *)->value;
-#else
-#line 267
-        state->value = state->node->value;
-#endif
+        state->value = ((struct EffectBoneNode *)(state->node))->value;
 #line 268
     }
 }
@@ -407,19 +272,9 @@ void Fx_ConfigureSpriteImage(Image *image, Image *texture, Sprite *sprite) {
     s32 height;
     f32 *unit;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(sprite->data, GUEST_GET(image->header, struct ImageHeader *)->data);
-#else
-#line 278
-    sprite->data = image->header->data;
-#endif
+    ((sprite->data) = (((struct ImageHeader *)(image->header))->data));
 #line 279
-#if __SIZEOF_POINTER__ > 4
-    sprite->format = GUEST_GET(image->header, struct ImageHeader *)->format;
-#else
-#line 279
-    sprite->format = image->header->format;
-#endif
+    sprite->format = ((struct ImageHeader *)(image->header))->format;
 #line 280
     if (image->flags & 2) {
         sprite->primaryData = image->primaryData;
@@ -429,41 +284,16 @@ void Fx_ConfigureSpriteImage(Image *image, Image *texture, Sprite *sprite) {
         sprite->secondaryData = image->primaryData;
     }
     scale = g_impactMarkScaleConstants[1];
-#if __SIZEOF_POINTER__ > 4
-    sprite->width = GUEST_GET(image->header, struct ImageHeader *)->width * scale;
-#else
-#line 288
-    sprite->width = image->header->width * scale;
-#endif
+    sprite->width = ((struct ImageHeader *)(image->header))->width * scale;
 #line 289
-#if __SIZEOF_POINTER__ > 4
-    sprite->height = GUEST_GET(image->header, struct ImageHeader *)->height * scale;
-#else
-#line 289
-    sprite->height = image->header->height * scale;
-#endif
+    sprite->height = ((struct ImageHeader *)(image->header))->height * scale;
 #line 290
     if (texture != 0) {
-#if __SIZEOF_POINTER__ > 4
-        sprite->extentX = 1 << (GUEST_GET(texture->header, struct ImageHeader *)->widthShift + 5);
-#else
-#line 291
-        sprite->extentX = 1 << (texture->header->widthShift + 5);
-#endif
+        sprite->extentX = 1 << (((struct ImageHeader *)(texture->header))->widthShift + 5);
 #line 292
-#if __SIZEOF_POINTER__ > 4
-        sprite->extentX = sprite->extentX * GUEST_GET(image->header, struct ImageHeader *)->scale - g_spriteExtentAndUnitConstants;
-#else
-#line 292
-        sprite->extentX = sprite->extentX * image->header->scale - g_spriteExtentAndUnitConstants;
-#endif
+        sprite->extentX = sprite->extentX * ((struct ImageHeader *)(image->header))->scale - g_spriteExtentAndUnitConstants;
 #line 293
-#if __SIZEOF_POINTER__ > 4
-        height = 1 << (GUEST_GET(texture->header, struct ImageHeader *)->heightShift + 5);
-#else
-#line 293
-        height = 1 << (texture->header->heightShift + 5);
-#endif
+        height = 1 << (((struct ImageHeader *)(texture->header))->heightShift + 5);
 #line 294
         unit = &g_spriteExtentAndUnitConstants + 1;
         sprite->step = *unit / ((f32)sprite->format - *unit);
@@ -478,33 +308,18 @@ void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
     Matrix *dst;
     Matrix *src;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(((ChildB4 *)childNode)->attachedEntity, void *);
-#else
-#line 307
-    entry = ((ChildB4 *)childNode)->attachedEntity;
-#endif
+    entry = ((void *)(((ChildB4 *)childNode)->attachedEntity));
 #line 308
     if (entry != 0) {
         if (entry == (void *)-1) {
             ((ChildB4 *)childNode)->mat[g_lightingBufferIndex] = ((ChildB4 *)childNode)->mat[g_lightingBufferIndex ^ 1];
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(((ChildB4 *)childNode)->attachedEntity, 0);
-#else
-#line 311
-            ((ChildB4 *)childNode)->attachedEntity = 0;
-#endif
+            ((((ChildB4 *)childNode)->attachedEntity) = (void *)(0));
 #line 312
         } else {
             Graphu64_ConvertMatrixToFloat(local, &((struct EffectActor *)entry)->u60.matrices[g_lightingBufferIndex]);
 #line 314
             scale = g_childTransformDefaultScale;
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(((ParticleEffect *)entry)->entry, struct EffectEntry *)->rangeModeFlag != 0) {
-#else
-#line 315
-            if (((ParticleEffect *)entry)->entry->rangeModeFlag != 0) {
-#endif
+            if (((struct EffectEntry *)(((ParticleEffect *)entry)->entry))->rangeModeFlag != 0) {
 #line 316
                 scale = g_childTransformAlternateScale;
             }
@@ -517,12 +332,7 @@ void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
                 Graphu64_ConvertMatrixToFixed(local, (PackedMatrixWords *)(&((struct Node438C *)childNode)->matrices[g_lightingBufferIndex]));
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        ((ChildB4 *)childNode)->remainingLifetime = GUEST_GET(parentNode->definition, DefC *)->segmentLifetime;
-#else
-#line 327
-        ((ChildB4 *)childNode)->remainingLifetime = parentNode->definition->segmentLifetime;
-#endif
+        ((ChildB4 *)childNode)->remainingLifetime = ((DefC *)(parentNode->definition))->segmentLifetime;
 #line 328
     }
 }
@@ -535,23 +345,13 @@ void Fx_UpdateNodeFractions(void *ribbonState) {
 
     if (state->amount > 0.0f) {
         accum = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(state->nodes, ChildB4 *);
-#else
-#line 339
-        node = (ChildB4 *)state->nodes;
-#endif
+        node = ((ChildB4 *)(state->nodes));
 #line 340
         if (node != 0) {
             do {
                 node->fraction = accum / state->amount;
                 delta = node->length;
-#if __SIZEOF_POINTER__ > 4
-                node = GUEST_GET(node->next, ChildB4 *);
-#else
-#line 344
-                node = node->next;
-#endif
+                node = ((ChildB4 *)(node->next));
 #line 345
                 accum += delta;
             } while (node != 0);
@@ -565,15 +365,15 @@ void Fx_DrawEffectGeometry(s32 pool, void *ribbon, s32 camera) {
         Linked_UpdateLinkedNodeTransforms(ribbon);
     }
     if (state->flags & 4) {
-        Linked_UpdateRibbonMatrices(ribbon, GUEST_PTR(camera, void *));
+        Linked_UpdateRibbonMatrices(ribbon, ((void *)(camera)));
 #line 358
     }
     if (state->vertexCount >= 2) {
         if (state->renderMode >= 0) {
-            Linked_DrawTexturedRibbon(GUEST_PTR(pool, void *), ribbon, GUEST_PTR(camera, void *));
+            Linked_DrawTexturedRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
             return;
         }
-        Fx_DrawColoredRibbon(GUEST_PTR(pool, void *), ribbon, GUEST_PTR(camera, void *));
+        Fx_DrawColoredRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
     }
 }
 
@@ -583,22 +383,12 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
     Shared_Particle *entry;
     f32 scale;
 
-#if __SIZEOF_POINTER__ > 4
-    entry = GUEST_GET(state->object, Shared_Particle *);
-#else
-#line 374
-    entry = state->object;
-#endif
+    entry = ((Shared_Particle *)(state->object));
 #line 375
     if (entry == particle && state->value > 0.0f) {
-        Graphu64_ConvertMatrixToFloat(local, GUEST_PTR(sourceMatrix, void *));
+        Graphu64_ConvertMatrixToFloat(local, ((void *)(sourceMatrix)));
         scale = g_attachedTransformDefaultScale;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(entry->desc, struct Shared_ParticleDesc *)->renderModel != 0) {
-#else
-#line 378
-        if (entry->desc->renderModel != 0) {
-#endif
+        if (((struct Shared_ParticleDesc *)(entry->desc))->renderModel != 0) {
 #line 379
             scale = g_attachedTransformModelScale;
         }
@@ -611,32 +401,17 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
 void *Fx_FindAttachedEffect(RibbonWorld *owner, s32 particleAddress, s32 contextId) {
     ItemMenuRenderNode *node;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(owner->lists.inactive.head, ItemMenuRenderNode *);
-#else
-#line 390
-    node = owner->lists.inactive.head;
-#endif
+    node = ((ItemMenuRenderNode *)(owner->lists.inactive.head));
 #line 391
     if (node != 0) {
         do {
-#if __SIZEOF_POINTER__ > 4
-            if (((s32)GUEST_GET_WORD(node->object)) == particleAddress) {
-#else
-#line 393
-            if ((s32)node->object == particleAddress) {
-#endif
+            if (((s32)((uintptr_t)(node->object))) == particleAddress) {
 #line 394
                 if (node->contextId == contextId) {
                     return node;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            node = GUEST_GET(node->next, ItemMenuRenderNode *);
-#else
-#line 398
-            node = node->next;
-#endif
+            node = ((ItemMenuRenderNode *)(node->next));
 #line 399
         } while (node != 0);
     }
@@ -646,12 +421,7 @@ void *Fx_FindAttachedEffect(RibbonWorld *owner, s32 particleAddress, s32 context
 void Fx_DrawEffectPasses(void *pool, void *camera) {
     ItemMenuRenderNode *node;
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((RibbonWorld *)pool)->lists.inactive.head, ItemMenuRenderNode *);
-#else
-#line 407
-    node = ((RibbonWorld *)pool)->lists.inactive.head;
-#endif
+    node = ((ItemMenuRenderNode *)(((RibbonWorld *)pool)->lists.inactive.head));
 #line 408
     while (node != 0) {
         if (node->renderMode < 0) {
@@ -663,35 +433,18 @@ void Fx_DrawEffectPasses(void *pool, void *camera) {
             }
             if (node->vertexCount >= 2) {
                 if (node->renderMode >= 0) {
-#if __SIZEOF_POINTER__ > 4
                     Linked_DrawTexturedRibbon(pool, node, camera);
                 } else {
                     Fx_DrawColoredRibbon(pool, node, camera);
-#else
-#line 418
-                    Linked_DrawTexturedRibbon(pool, node, camera);
-                } else {
-                    Fx_DrawColoredRibbon(pool, node, camera);
-#endif
 #line 421
                 }
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, ItemMenuRenderNode *);
-#else
-#line 424
-        node = node->next;
-#endif
+        node = ((ItemMenuRenderNode *)(node->next));
 #line 425
     }
 
-#if __SIZEOF_POINTER__ > 4
-    node = GUEST_GET(((RibbonWorld *)pool)->lists.inactive.head, ItemMenuRenderNode *);
-#else
-#line 427
-    node = ((RibbonWorld *)pool)->lists.inactive.head;
-#endif
+    node = ((ItemMenuRenderNode *)(((RibbonWorld *)pool)->lists.inactive.head));
 #line 428
     while (node != 0) {
         if (node->renderMode > 0) {
@@ -703,26 +456,14 @@ void Fx_DrawEffectPasses(void *pool, void *camera) {
             }
             if (node->vertexCount >= 2) {
                 if (node->renderMode >= 0) {
-#if __SIZEOF_POINTER__ > 4
                     Linked_DrawTexturedRibbon(pool, node, camera);
                 } else {
                     Fx_DrawColoredRibbon(pool, node, camera);
-#else
-#line 438
-                    Linked_DrawTexturedRibbon(pool, node, camera);
-                } else {
-                    Fx_DrawColoredRibbon(pool, node, camera);
-#endif
 #line 441
                 }
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, ItemMenuRenderNode *);
-#else
-#line 444
-        node = node->next;
-#endif
+        node = ((ItemMenuRenderNode *)(node->next));
 #line 445
     }
 }

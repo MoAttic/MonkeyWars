@@ -12,56 +12,21 @@ extern void Playerai_InitializeCompactAnimationState(void *definition);
 void Effect_InitEffectPool(EffectSlotPool *world) {
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(world->free, world->slots);
-#else
-#line 15
-    world->free = world->slots;
-#endif
+    ((world->free) = (world->slots));
 #line 16
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(world->tail, 0);
-#else
-#line 16
-    world->tail = 0;
-#endif
+    ((world->tail) = (void *)(0));
 #line 17
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(world->head, 0);
-#else
-#line 17
-    world->head = 0;
-#endif
+    ((world->head) = (void *)(0));
 #line 18
     for (i = 0; i < EFFECT_SLOTS - 1; i++) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(world->slots[i].next, &world->slots[i + 1]);
-#else
-#line 19
-        world->slots[i].next = &world->slots[i + 1];
-#endif
+        ((world->slots[i].next) = (&world->slots[i + 1]));
 #line 20
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(world->slots[i].prev, GUEST_WORD(u32, world->slots) + (i - 1) * sizeof(world->slots[0]));
-#else
-#line 20
-        world->slots[i].prev = (struct EffectSlot *)((u32)world->slots + (i - 1) * sizeof(world->slots[0]));
-#endif
+        world->slots[i + 1].prev = &world->slots[i];
 #line 21
     }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(world->slots[0].prev, 0);
-#else
-#line 22
-    world->slots[0].prev = 0;
-#endif
+    ((world->slots[0].prev) = (void *)(0));
 #line 23
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(world->slots[EFFECT_SLOTS - 1].next, 0);
-#else
-#line 23
-    world->slots[EFFECT_SLOTS - 1].next = 0;
-#endif
+    ((world->slots[EFFECT_SLOTS - 1].next) = (void *)(0));
 #line 24
     Playerai_InitializeCompactAnimationState(&g_defaultEffectDefinition);
     ((ActorDefinitionHeader *)&g_defaultEffectDefinition)->kind = 8;

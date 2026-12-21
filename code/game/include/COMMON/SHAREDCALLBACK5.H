@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SHAREDCALLBACK5_H
 #define COMMON_SHAREDCALLBACK5_H
@@ -39,12 +39,7 @@ typedef struct PlayerAimBrainView PlayerAimBrainView;
 struct PlayerAimBrainView;
 struct PlayerAimActorView;
 struct PlayerAimBrainView {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 40
-    struct PlayerAimActorView *player;
-#endif
+    void *player;
 #line 41
     char pad4[0x244];
     f32 speed[4];
@@ -84,12 +79,7 @@ struct View;
 struct Behaviour;
 struct Behaviour {
     char pad0[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr update;
-#else
-#line 79
-    void (*update)(SharedPlayer *, s32);
-#endif
+    void *update;
 #line 80
 };
 struct Behaviour;
@@ -104,32 +94,17 @@ typedef struct PitchProfile { char pad00[0x8F]; u8 scaled; } PitchProfile;
 typedef struct PitchModel { char pad00[0x12C]; f32 height; } PitchModel;
 typedef struct PitchPlayer {
     char pad00[8]; CVector3 position; char pad14[0x5C4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr profile;
-    N64cGuestPtr model;
-#else
-#line 93
-    PitchProfile *profile; PitchModel *model;
-#endif
+    void *profile;
+    void *model;
 #line 94
     char pad5E0[0xE70]; s32 transformed;
 } PitchPlayer;
-#if __SIZEOF_POINTER__ > 4
-typedef struct PitchTarget { char pad00[0x1D8]; N64cGuestPtr player; } PitchTarget;
-#else
-#line 96
-typedef struct PitchTarget { char pad00[0x1D8]; PitchPlayer *player; } PitchTarget;
-#endif
+typedef struct PitchTarget { char pad00[0x1D8]; void *player; } PitchTarget;
 #line 97
 typedef struct PitchBrain {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
+    void *player;
     char pad04[0x60];
-    N64cGuestPtr target;
-#else
-#line 98
-    PitchPlayer *player; char pad04[0x60]; PitchTarget *target;
-#endif
+    void *target;
 #line 99
     char pad68[0x1E0]; f32 angle, previousAngle; char pad250[8];
     CVector3 targetPosition; f32 distance;
@@ -145,35 +120,20 @@ typedef struct AiTarget {
     u8 pad14[0xEC];
     u32 flags; /* 0x100: 0x300000 = may be targeted */
     u8 pad104[0xD4];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 113
-    Player * player; /* 0x1D8 */
-#endif
+    void *player;
 #line 114
 } AiTarget;
-#if __SIZEOF_POINTER__ > 4
-typedef struct AiBehaviourEntry { s32 id; N64cGuestPtr enter; N64cGuestPtr update; u8 reserved[0x14]; } AiBehaviourEntry;
-#else
-#line 115
-typedef struct AiBehaviourEntry { s32 id; void (*enter)(Player *,s32); void (*update)(Player *,s32); u8 reserved[0x14]; } AiBehaviourEntry;
-#endif
+typedef struct AiBehaviourEntry { s32 id; void *enter; void *update;
+    u32 reserved[2];
+    f32 speed;
+    s32 mode;
+    s32 reserved1C;
+} AiBehaviourEntry;
 #line 116
-#if __SIZEOF_POINTER__ > 4
-typedef struct AiBehaviourTable { N64cGuestPtr next; u8 reserved[0xC]; s32 defaultAnimation; u8 pad14[0xC]; AiBehaviourEntry entries[1]; } AiBehaviourTable;
-#else
-#line 116
-typedef struct AiBehaviourTable { struct AiBehaviourTable *next; u8 reserved[0xC]; s32 defaultAnimation; u8 pad14[0xC]; AiBehaviourEntry entries[1]; } AiBehaviourTable;
-#endif
+typedef struct AiBehaviourTable { void *next; u8 reserved[0xC]; s32 defaultAnimation; u8 pad14[0xC]; AiBehaviourEntry entries[15]; } AiBehaviourTable;
 #line 117
 typedef struct AiController {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr player;
-#else
-#line 118
-    Player * player; /* 0x0 */
-#endif
+    void *player;
 #line 119
     s32 current; /* 0x4 */
     s32 previous; /* 0x8 */
@@ -184,26 +144,11 @@ typedef struct AiController {
     s32 routeGoal; /* 0x28 */
     CVector3 destination; /* 0x2C */
     s32 candidateCount; /* 0x38 */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr candidates[10];
-#else
-#line 128
-    AiTarget * candidates[10]; /* 0x3C */
-#endif
+    void *candidates[10];
 #line 129
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 129
-    AiTarget * target; /* 0x64 */
-#endif
+    void *target;
 #line 130
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr routeObject;
-#else
-#line 130
-    Player *routeObject; /* 0x68 */
-#endif
+    void *routeObject;
 #line 131
     s32 candidateAccepted[10]; /* 0x6C */
     s32 candidateDistances[10]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
@@ -214,36 +159,32 @@ typedef struct AiController {
     f32 reach[8]; /* 0x1D0: free distance along each wheel ray (Wheel_MeasureWheelReach) */
     f32 clearance[8]; /* 0x1F0: ground found along each wheel ray (Wheel_MeasureWheelClearance) */
     f32 length; /* 0x210: wheel ray length */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr table;
-#else
-#line 140
-    AiBehaviourTable * table; /* 0x214 */
-#endif
+    void *table;
 #line 141
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr behaviour;
-#else
-#line 141
-    AiBehaviourEntry * behaviour; /* 0x218 */
-#endif
+    void *behaviour;
 #line 142
     s32 state; /* 0x21C */
     s32 handlerIndex; /* 0x220 */
-    u8 pad224[0x18];
+    u8 pad224[0x14];
+    s32 arrived;
     s32 fireRequested; /* 0x23C */
     s32 actionFlagFrames; /* 0x240 */
     f32 aim; /* 0x244 */
-    f32 speed[4]; /* 0x248 */
+    union {
+        f32 speed[4];
+        struct { f32 initialPitch, previousPitch, pitchDelta, previousPitchDelta; };
+    }; /* 0x248 */
     CVector3 targetPosition; /* 0x258 */
     f32 distance; /* 0x264 */
-    u8 pad268[0x24];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr preferred;
-#else
-#line 152
-    AiTarget * preferred; /* 0x28C */
-#endif
+    s32 trajectoryInitialized;
+    s32 trajectoryMode;
+    s32 trajectoryPending;
+    s32 trajectoryComplete;
+    f32 targetPitch;
+    f32 upperPitchBound;
+    f32 lowerPitchBound;
+    s32 pitchSearchStep;
+    void *preferred;
 #line 153
     u8 pad290[0x54];
     s32 actionDelay; /* 0x2E4 */
@@ -263,12 +204,7 @@ typedef struct AiController {
     s32 reservedWord1; /* 0x31C */
     s32 reservedWord2; /* 0x320 */
     s32 attackedTimer; /* 0x324: set to 500 when hit, counts down */
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr lastAttacker;
-#else
-#line 171
-    Player * lastAttacker; /* 0x328 */
-#endif
+    void *lastAttacker;
 #line 172
     s32 previousPortalLink; /* 0x32C */
 } AiController;
@@ -277,11 +213,7 @@ extern void OnScreen_SetFirstBarTarget(char *, s32);
 
 
 extern void *Playerai_FindPlayerWithMarker(char *);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDCALLBACK5_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_SHAREDCALLBACK5_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

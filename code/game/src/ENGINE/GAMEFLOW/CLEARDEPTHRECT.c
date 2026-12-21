@@ -11,7 +11,7 @@
 
 void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced) {
     /* The renderer clears depth for the current pass. Interlace rows belong to the original framebuffer. */
-    R_QueueDepthClear(GUEST_GET(g_displayListCursor, const void *));
+    R_QueueDepthClear(((const void *)(g_displayListCursor)));
 }
 
 
@@ -23,7 +23,7 @@ void DrawTextLines(void *state, s32 drawBackdrop, char **lines, s32 x, s32 y, s3
     y = y * g_hudReferenceViewportHeight / 222;
     if (drawBackdrop) {
         ClearDepthRect(state, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);
-        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), 0, 0, 0, 255, 0, 0,
+        R_QueueFill(((const void *)(g_displayListCursor)), 0, 0, 0, 255, 0, 0,
                     g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
     }
     OnScreen_SetupTextRendering();
@@ -35,19 +35,10 @@ void DrawTextLines(void *state, s32 drawBackdrop, char **lines, s32 x, s32 y, s3
     OnScreen_SetTextScale(scaleX, scaleY);
     g_tutorialStatusBars.shadowX = 1;
     g_tutorialStatusBars.shadowY = 1;
-#if __SIZEOF_POINTER__ > 4
-    for (i = 0; GUEST_GET_WORD(((N64cGuestPtr *)lines)[i]) != 0; i++) {
-        text = GUEST_GET(((N64cGuestPtr *)lines)[i], char *);
+    for (i = 0; ((uintptr_t)(((void **)lines)[i])) != 0; i++) {
+        text = ((char *)(((void **)lines)[i]));
         Onscrn_DrawText(text, x, y, 0xFF, 1, 1, 1.0f, 1.0f);
         y = y + lineStep * scaleY;
     }
-#else
-#line 93
-    for (i = 0; lines[i] != 0; i++) {
-        text = lines[i];
-        Onscrn_DrawText(text, x, y, 0xFF, 1, 1, 1.0f, 1.0f);
-        y = y + lineStep * scaleY;
-    }
-#endif
 }
 

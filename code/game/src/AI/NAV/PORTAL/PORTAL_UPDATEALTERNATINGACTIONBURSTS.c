@@ -1,5 +1,5 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/STORAGE_VIEW.H"
-#include <stddef.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -10,6 +10,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/NAV/PORTAL_LOADCOLLISIONTABLE.H"
 #include "RENDER/GETPACKSECTION.H"
+
+AiConfig g_actorBehaviorActionConfigs[22];
 
 extern f32 Barrel_GetSignedAngleToPoint(Player *, CVector3);
 
@@ -43,6 +45,8 @@ extern void Particle_FindNearestForeignEffectDistance(struct EffectSystem *effec
 extern f32 Portal_GetEngagementDistance(void *controller);
 
 
+AiConfig g_actorBehaviorActionConfigs[22];
+
 extern f32 Barrel_GetSignedAngleToPoint(Player *actor, CVector3 point);
 
 void Portal_DispatchActorBehavior(void *controller)
@@ -57,12 +61,7 @@ void Portal_DispatchActorBehavior(void *controller)
     if (state == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    actor = GUEST_GET(*(N64cGuestPtr *)state, Shared_ActorView *);
-#else
-#line 57
-    actor = *(Shared_ActorView **)state;
-#endif
+    actor = ((Shared_ActorView *)(*(void **)state));
     if (0.0f < actor->stun) {
         return;
     }
@@ -88,40 +87,30 @@ void Portal_DispatchActorBehavior(void *controller)
         }
     }
 case_0:
-        Portal_UpdateTimedActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((ptrdiff_t)offsetof(AiConfig, alternateDelayBase)));
+        Portal_UpdateTimedActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
         goto dispatched;
 case_1:
-        Portal_UpdateHeldActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((ptrdiff_t)offsetof(AiConfig, alternateDelayBase)));
+        Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
         goto dispatched;
 case_2:
         ((CountedEffectActionState *)state)->actionFlagFrames = 1;
         goto dispatched;
 case_3:
-        Portal_UpdateAlternatingActionBursts(state, &((AiConfig *)&g_actorBehaviorActionConfigs)[type]);
+        Portal_UpdateAlternatingActionBursts(state, &g_actorBehaviorActionConfigs[type]);
         goto dispatched;
 case_4:
-        Portal_UpdateCountedEffectAction(state, &((AiConfig *)&g_actorBehaviorActionConfigs)[type]);
+        Portal_UpdateCountedEffectAction(state, &g_actorBehaviorActionConfigs[type]);
         goto dispatched;
 case_5:
-        Portal_UpdateMeterGatedActionBurst(state, &((AiConfig *)&g_actorBehaviorActionConfigs)[type]);
+        Portal_UpdateMeterGatedActionBurst(state, &g_actorBehaviorActionConfigs[type]);
 case_6:
 case_7:
 case_8:
 dispatched:
 
     if (((CountedEffectActionState *)state)->actionFlagFrames > 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*(N64cGuestPtr *)state, Shared_ActorView *)->unk_0x06B0 |= 0x4000;
-#else
-#line 105
         ((Shared_ActorView *)(*(void **)state))->unk_0x06B0 |= 0x4000;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(*(N64cGuestPtr *)state, Shared_ActorView *)->actionFlags |= 0x4000;
-#else
-#line 106
         ((Shared_ActorView *)(*(void **)state))->actionFlags |= 0x4000;
-#endif
         ((CountedEffectActionState *)state)->actionFlagFrames -= 1;
     }
 }
@@ -193,26 +182,11 @@ void Portal_UpdateAlternatingActionBursts(AiController *controller, AiConfig *ai
         f20 = g_actionBurstPrimaryAngleLimit;
     }
     {
-#if __SIZEOF_POINTER__ > 4
-        AiTarget *p = GUEST_GET(controller->target, AiTarget *);
-#else
-#line 178
-        AiTarget *p = controller->target;
-#endif
+        LevelActor *p = ((LevelActor *)(controller->target));
 #line 179
-#if __SIZEOF_POINTER__ > 4
-        Player *q = GUEST_GET(p->player, Player *);
-#else
-#line 179
-        Player *q = p->player;
-#endif
+        Player *q = ((Player *)(p->controller));
 #line 180
-#if __SIZEOF_POINTER__ > 4
-        if (!(f20 < Barrel_GetSignedAngleToPoint(GUEST_GET(controller->player, Player *),
-#else
-#line 180
-        if (!(f20 < Barrel_GetSignedAngleToPoint(controller->player,
-#endif
+        if (!(f20 < Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
 #line 181
                                     q->pos))) {
             controller->fireRequested = 1;
@@ -238,12 +212,7 @@ void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, Coun
         return;
     }
     if (controller->phaseCountdown == 0) {
-#if __SIZEOF_POINTER__ > 4
-        count = Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, GUEST_GET(*(N64cGuestPtr *)controller, void *));
-#else
-#line 205
-        count = Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, *(void **) controller);
-#endif
+        count = Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, ((void *)(*(void **)controller)));
         if (count == 3) {
             controller->waitTimer = count;
         }
@@ -260,19 +229,9 @@ void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, Coun
         return;
     }
     controller->waitTimer -= 1;
-#if __SIZEOF_POINTER__ > 4
-    target = GUEST_GET((GUEST_GET(controller->targetView, struct ActionTargetPlayerView *))->player, char *);
-#else
-#line 222
-    target = ((struct ActionTargetPlayerView *) controller->targetView)->player;
-#endif
+    target = ((char *)((((struct ActionTargetPlayerView *)(controller->targetView)))->player));
 #line 223
-#if __SIZEOF_POINTER__ > 4
-    Particle_AverageOwnerEffectPositions(&g_actorParticleEffectSystem, GUEST_WORD(s32, GUEST_GET(*(N64cGuestPtr *)controller, void *)), &pos);
-#else
-#line 223
-    Particle_AverageOwnerEffectPositions(&g_actorParticleEffectSystem, GUEST_WORD(int, *(void **) controller), &pos);
-#endif
+    Particle_AverageOwnerEffectPositions(&g_actorParticleEffectSystem, ((s32)(((void *)(*(void **)controller)))), &pos);
 #line 224
     range = g_alternatingActionTargetRange;
     pos.y = ((Player *)target)->pos.y;
@@ -301,12 +260,7 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
     if (timer == 0) {
         f32 value;
 
-#if __SIZEOF_POINTER__ > 4
-        Particle_FindNearestForeignEffectDistance(&g_actorParticleEffectSystem, GUEST_GET(controller->player, struct LevelActor *), &value);
-#else
-#line 251
-        Particle_FindNearestForeignEffectDistance(&g_actorParticleEffectSystem, controller->player, &value);
-#endif
+        Particle_FindNearestForeignEffectDistance(&g_actorParticleEffectSystem, ((struct LevelActor *)(controller->player)), &value);
 #line 252
         if (value < g_meterActionEffectDistanceLimit) {
             f32 k = g_meterActionChanceBase;
@@ -337,19 +291,9 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
         controller->fireRequested = 1;
         controller->actionDuration += minus_one;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(GUEST_GET(controller->target, struct TrackerAimActorView *)->player, Player *);
-#else
-#line 281
-        record = controller->target->player;
-#endif
+        record = ((Player *)(((LevelActor *)(controller->target))->controller));
 #line 282
-#if __SIZEOF_POINTER__ > 4
-        distance = Barrel_GetSignedAngleToPoint(GUEST_GET(controller->player, Player *),
-#else
-#line 282
-        distance = Barrel_GetSignedAngleToPoint(controller->player,
-#endif
+        distance = Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
 #line 283
                                  record->pos);
         if (Portal_GetEngagementDistance(controller) < distance) {
@@ -365,38 +309,14 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
 }
 
 void Portal_LoadCollisionTable(void *resourcePack) {
-    s32 s0;
-    s32 s1;
-    s32 s2;
-    s32 s4;
-    s32 base2;
-    char *tbl;
-    CollisionQuery *src;
-    char *dst;
-
-    s2 = 0;
-    tbl = &g_actorBehaviorActionConfigs;
-    s4 = 0;
-    do {
-        s0 = 0;
-        base2 = s2 * 2;
-        s1 = s4;
-        do {
-            src = GetPackSection(resourcePack, base2 + s0);
-#if __SIZEOF_POINTER__ > 4
-            dst = GUEST_PTR((s1 + GUEST_WORD(s32, tbl)), char *);
-#else
-#line 315
-            dst = (char *)(s1 + (s32)tbl);
-#endif
-#line 316
-            *(CollisionQuery *)dst = *src;
-            s0 += 1;
-            s1 += 28;
-        } while (s0 < 2);
-        s2 += 1;
-        s4 += 56;
-    } while (s2 < 22);
+    s32 i;
+    _Static_assert(sizeof(AiConfig) == 2 * sizeof(CollisionQuery), "action config pair");
+    for (i = 0; i < 22; ++i) {
+        CollisionQuery pair[2];
+        pair[0] = *(CollisionQuery *)GetPackSection(resourcePack, 2 * i);
+        pair[1] = *(CollisionQuery *)GetPackSection(resourcePack, 2 * i + 1);
+        __builtin_memcpy(&g_actorBehaviorActionConfigs[i], pair, sizeof(pair));
+    }
 }
 
 void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
@@ -419,19 +339,9 @@ void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
         ((AiController *)controller)->fireRequested = 1;
         ((AiController *)controller)->actionDuration += minus_one;
     } else {
-#if __SIZEOF_POINTER__ > 4
-        record = GUEST_GET(GUEST_GET(((AiController *)controller)->target, struct TrackerAimActorView *)->player, Player *);
-#else
-#line 345
-        record = ((AiController *)controller)->target->player;
-#endif
+        record = ((Player *)(((LevelActor *)(((AiController *)controller)->target))->controller));
 #line 346
-#if __SIZEOF_POINTER__ > 4
-        distance = Barrel_GetSignedAngleToPoint(GUEST_GET(((AiController *)controller)->player, Player *), record->pos);
-#else
-#line 346
-        distance = Barrel_GetSignedAngleToPoint(((AiController *)controller)->player, record->pos);
-#endif
+        distance = Barrel_GetSignedAngleToPoint(((Player *)(((AiController *)controller)->player)), record->pos);
 #line 347
         if (Portal_GetEngagementDistance(controller) < distance) {
             return;
@@ -468,19 +378,9 @@ void Portal_UpdateHeldActionBurst(void *controller, void *settings) {
         return;
     }
     brain->actionDelay = -1;
-#if __SIZEOF_POINTER__ > 4
-    record = GUEST_GET(GUEST_GET(brain->target, struct TrackerAimActorView *)->player, Player *);
-#else
-#line 382
-    record = brain->target->player;
-#endif
+    record = ((Player *)(((LevelActor *)(brain->target))->controller));
 #line 383
-#if __SIZEOF_POINTER__ > 4
-    distance = Barrel_GetSignedAngleToPoint(GUEST_GET(brain->player, Player *), record->pos);
-#else
-#line 383
-    distance = Barrel_GetSignedAngleToPoint(brain->player, record->pos);
-#endif
+    distance = Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), record->pos);
 #line 384
     if (Portal_GetEngagementDistance(controller) < distance) {
         brain->fireRequested = 1;

@@ -1,3 +1,4 @@
+#include "COMMON/AUDIO_CONTEXT.H"
 #include "COMMON/EXTERNS.H"
 #include "COMMON/LLDIVRESULT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -29,45 +30,30 @@ extern void Audio_GetDecodeFramesRemaining(void);
 
 extern s32 Audio_InitDecodeStream(void *, s32, s32 *);
 
-extern s32 alSndpGetState(char *);
+extern s32 rw_audio_snd_state(char *);
 
-extern void alSndpSetPitch(char *, f32);
+extern void rw_audio_snd_pitch(char *, f32);
 
-extern void alSndpSetVol(char *, short);
+extern void rw_audio_snd_vol(char *, short);
 
-extern void alSndpSetPan(char *, unsigned char);
+extern void rw_audio_snd_pan(char *, unsigned char);
 
 
 
-extern void alSndpPlay(char *);
+extern void rw_audio_snd_play(char *);
 
 void Audio_UpdateDialogPlayer(DialogPlaybackPlayer *player) {
-    extern void alSndpSetSound(char *, short);
-#if __SIZEOF_POINTER__ > 4
-    extern N64cGuestPtr g_dialogDefaultSample;
-#else
-#line 46
-    extern ResourceKeyView *g_dialogDefaultSample;
-#endif
+    extern void rw_audio_snd_select(char *, short);
+    extern ALSound_s g_dialogDefaultSample;
     s32 rate;
     char *channel;
     s32 index;
     SongHeader *header;
     void *sequence;
 
-#if __SIZEOF_POINTER__ > 4
-    Sound_AcquireContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 53
-    Sound_AcquireContextLock(player->bank);
-#endif
+    Sound_AcquireContextLock(((s32 *)(player->bank)));
 #line 54
-#if __SIZEOF_POINTER__ > 4
-    channel = Audio_GetSoundPlayer(GUEST_GET(player->bank, void *));
-#else
-#line 54
-    channel = Audio_GetSoundPlayer(player->bank);
-#endif
+    channel = Audio_GetSoundPlayer(((void *)(player->bank)));
 #line 55
     switch (player->state) {
         case 0:
@@ -76,8 +62,8 @@ void Audio_UpdateDialogPlayer(DialogPlaybackPlayer *player) {
             Audio_GetDecodeFramesRemaining();
             break;
         case 2:
-            alSndpSetSound(channel, player->id);
-            if (alSndpGetState(channel) == 0) {
+            rw_audio_snd_select(channel, player->id);
+            if (rw_audio_snd_state(channel) == 0) {
                 Audio_ClearDecodeFramesRemaining();
                 if (player->loop >= 0) {
                     player->state = 1;
@@ -91,51 +77,26 @@ void Audio_UpdateDialogPlayer(DialogPlaybackPlayer *player) {
             g_dialogDecodeStreamRecord.kind = 2;
             g_dialogDecodeStreamRecord.tail = 0;
             index = player->song * 2;
-#if __SIZEOF_POINTER__ > 4
-            header = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index);
-#else
-#line 77
-            header = GetPackSection(player->bank->songs, index);
-#endif
+            header = GetPackSection(((void *)(((GameAudioContext *)player->bank)->sequenceIndex)), index);
 #line 78
             player->tempoScale = header->tempo * 0.01f;
             player->volume = header->volume;
-#if __SIZEOF_POINTER__ > 4
-            sequence = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index | 1);
-#else
-#line 80
-            sequence = GetPackSection(player->bank->songs, index | 1);
-#endif
+            sequence = GetPackSection(((void *)(((GameAudioContext *)player->bank)->sequenceIndex)), index | 1);
 #line 81
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(g_dialogDecodeStreamRecord.sequence, sequence);
-#else
-#line 81
-            g_dialogDecodeStreamRecord.sequence = sequence;
-#endif
+            ((g_dialogDecodeStreamRecord.sequence) = (sequence));
 #line 82
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_dialogDefaultSample, ResourceKeyView *)->key = Audio_InitDecodeStream(sequence, 22050, &rate);
-#else
-#line 82
-            g_dialogDefaultSample->key = Audio_InitDecodeStream(sequence, 22050, &rate);
-#endif
+            ((ALEnvelope *)g_dialogDefaultSample.envelope)->decayTime = Audio_InitDecodeStream(sequence, 22050, &rate);
             player->state = 3;
-            alSndpSetSound(channel, player->id);
-            alSndpSetPitch(channel, rate * 4.5351473e-05f);
-            alSndpSetVol(channel, (s16)(player->speed * player->tempoScale));
-            alSndpSetPan(channel, player->priority);
-            alSndpSetPriority(channel, player->id, 0x7F);
-            alSndpSetFXMix(channel, (u8)(u32)player->volume);
-            alSndpPlay(channel);
+            rw_audio_snd_select(channel, player->id);
+            rw_audio_snd_pitch(channel, rate * 4.5351473e-05f);
+            rw_audio_snd_vol(channel, (s16)(player->speed * player->tempoScale));
+            rw_audio_snd_pan(channel, player->priority);
+            rw_audio_snd_priority(channel, player->id, 0x7F);
+            rw_audio_snd_fx(channel, (u8)(u32)player->volume);
+            rw_audio_snd_play(channel);
             player->loop = -1;
             break;
     }
-#if __SIZEOF_POINTER__ > 4
-    Sound_ReleaseContextLock(GUEST_GET(player->bank, s32 *));
-#else
-#line 94
-    Sound_ReleaseContextLock(player->bank);
-#endif
+    Sound_ReleaseContextLock(((s32 *)(player->bank)));
 #line 95
 }

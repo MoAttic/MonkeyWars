@@ -15,27 +15,12 @@
 void Items_InvokeHandlerAndClearItemState(struct MenuItemCallbackAndStateView *object) {
     struct MenuItemInputStateView *state;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(object->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback)!= 0) {
-#else
-#line 18
-    if (object->handlers->callback != 0) {
-#endif
+    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(object->handlers))->callback))!= 0) {
 #line 19
-#if __SIZEOF_POINTER__ > 4
-        (GUEST_GET_CB(GUEST_GET(object->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback, void (*)(struct MenuItemCallbackAndStateView *)))(object);
-#else
-#line 19
-        ((void (*)(struct MenuItemCallbackAndStateView *))object->handlers->callback)(object);
-#endif
+        (((void (*)(struct MenuItemCallbackAndStateView *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(object->handlers))->callback)))(object);
 #line 20
     }
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(object->state, struct MenuItemInputStateView *);
-#else
-#line 21
-    state = object->state;
-#endif
+    state = ((struct MenuItemInputStateView *)(object->state));
 #line 22
     state->a = 0;
     state->b = 0;
@@ -55,12 +40,7 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
 
     for (i = 0; i < list->count; i++) {
         s32 extra = 0;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(list->entries, struct EntryPakCreateMenuFromParameters *)[i].type == 3) {
-#else
-#line 40
-        if (list->entries[i].type == 3) {
-#endif
+        if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
 #line 41
             extra = 1152;
         }
@@ -70,15 +50,11 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
     if (block == 0) {
         return 0;
     }
-#if __SIZEOF_POINTER__ > 4
-    first = GUEST_GET(*(N64cGuestPtr *)block, void *);
-#else
-    first = *block;
-#endif
+    first = ((void *)(*(void **)block));
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, a, b, GUEST_PTR(c, void *), d, owner);
+    Menu_InitializeMenu(first, block, list, a, b, ((void *)(c)), d, owner);
     List_PrependIntrusive(owner, first);
     if (++owner->menuFlags >= 4) {
         owner->menuFlags = 0;
@@ -93,33 +69,18 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
 void Items_DestroyMenu(void *list, struct MenuResourceItemView *item) {
     struct MenuItemInputStateView *state;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(GUEST_GET(item->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback)!= 0) {
-#else
-#line 68
-    if (item->handlers->callback != 0) {
-#endif
+    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))!= 0) {
 #line 69
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET_CB(GUEST_GET(item->handlers, struct HandlersItemsInvokeHandlerAndClearItemState *)->callback, void (*)(void *, void *))(item, list);
-#else
-#line 69
-        item->handlers->callback(item, list);
-#endif
+        ((void (*)(void *, void *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))(item, list);
 #line 70
     }
-#if __SIZEOF_POINTER__ > 4
-    state = GUEST_GET(item->state, struct MenuItemInputStateView *);
-#else
-#line 71
-    state = item->state;
-#endif
+    state = ((struct MenuItemInputStateView *)(item->state));
 #line 72
     state->a = 0;
     state->b = 0;
     state->c = 0;
     List_RemoveIntrusive(list, item);
-    Cache_ReleaseResource(0, GUEST_PTR(item->resource, void *));
+    Cache_ReleaseResource(0, ((void *)(item->resource)));
 #line 77
 }
 

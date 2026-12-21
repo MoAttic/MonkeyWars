@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -20,12 +21,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     if (player->views5E8.view788_94.icons == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(player->views5D8.view5D8_9.profile, struct Shared_Profile *)->remote == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
-#else
-#line 23
-    if (player->views5D8.view5D8_9.profile->remote == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
-#endif
+    if (((struct Shared_Profile *)(player->views5D8.view5D8_9.profile))->remote == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
 #line 24
         return;
     }
@@ -133,16 +129,6 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
 }
 
 #include "COMMON/AIPROFILE.H"
-#if __SIZEOF_POINTER__ > 4
-struct PlayerEffectLight {
-    u8 pad0[8];
-    N64cGuestPtr pattern;
-    f32 radius;
-    s16 x, y, z;
-    s16 active;
-};
-#else
-#line 131
 struct PlayerEffectLight {
     u8 pad0[8];
     void *pattern;
@@ -150,7 +136,6 @@ struct PlayerEffectLight {
     s16 x, y, z;
     s16 active;
 };
-#endif
 #if defined(VERSION_US)
 #define PLAYER_SECOND_LIGHT_RADIUS g_playerSecondLightRadiusUs
 #else
@@ -211,218 +196,94 @@ void Player_UpdatePlayerEffectLights(struct Player *player) {
     struct PlayerEffectLight *light;
     s32 flicker;
     if (g_gameSettings.flags & 0x4000) {
-        player->rangeTimer = 0.0f;
-#if __SIZEOF_POINTER__ > 4
-    } else if (GUEST_GET_WORD(player->rangeNodes[2])!= 0) {
-#else
-#line 185
-    } else if (player->rangeNodes[2] != 0) {
-#endif
+        ((Shared_ActorView *)player)->rangeTimer = 0.0f;
+    } else if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))!= 0) {
 #line 186
-#if __SIZEOF_POINTER__ > 4
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(((s32)GUEST_GET_WORD(player->rangeNodes[2])), struct RangeNode *));
-#else
-#line 186
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(player->rangeNodes[2], void *));
-#endif
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))))));
 #line 187
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD(player->rangeNodes[2], 0);
-#else
-#line 187
-        player->rangeNodes[2] = 0;
-#endif
+        ((((Shared_ActorView *)player)->rangeNodes[2]) = (void *)(0));
 #line 188
     }
-    if (player->rangeTimer != 0.0f) {
-#if __SIZEOF_POINTER__ > 4
-        light = GUEST_GET(player->rangeNodes[0], struct PlayerEffectLight *);
-#else
-#line 190
-        light = (struct PlayerEffectLight *)player->rangeNodes[0];
-#endif
+    if (((Shared_ActorView *)player)->rangeTimer != 0.0f) {
+        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[0]));
 #line 191
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
         }
         if (light != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(player->rangeNodes[0], (struct RangeNode *)light);
-#else
-#line 195
-            player->rangeNodes[0] = (struct RangeNode *)light;
-#endif
+            ((((Shared_ActorView *)player)->rangeNodes[0]) = ((struct RangeNode *)light));
 #line 196
             placePlayerLight(player, light, g_playerFirstLightForwardOffset, &g_playerFirstLightHeight, &g_playerFirstLightRadius);
         }
-#if __SIZEOF_POINTER__ > 4
-        light = GUEST_GET(player->rangeNodes[1], struct PlayerEffectLight *);
-#else
-#line 198
-        light = (struct PlayerEffectLight *)player->rangeNodes[1];
-#endif
+        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[1]));
 #line 199
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, g_playerSecondaryLightPattern);
         }
         if (light != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(player->rangeNodes[1], (struct RangeNode *)light);
-#else
-#line 203
-            player->rangeNodes[1] = (struct RangeNode *)light;
-#endif
+            ((((Shared_ActorView *)player)->rangeNodes[1]) = ((struct RangeNode *)light));
 #line 204
             placePlayerLight(player, light, g_playerSecondLightForwardOffset, &g_playerSecondLightHeight, &PLAYER_SECOND_LIGHT_RADIUS);
         }
-        if (player->rangeTimer < g_playerRangeLightFirstInterval) {
+        if (((Shared_ActorView *)player)->rangeTimer < g_playerRangeLightFirstInterval) {
             flicker = 1;
-            if (player->rangeTimer < g_playerRangeLightSecondInterval) {
+            if (((Shared_ActorView *)player)->rangeTimer < g_playerRangeLightSecondInterval) {
                 flicker ^= (Graphu64_NextRandom() % 100) < 50;
             } else {
                 if ((Graphu64_NextRandom() % 100) < 15) {
                     flicker = 0;
                 }
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(player->rangeNodes[0])!= 0) {
-#else
-#line 215
-            if (player->rangeNodes[0] != 0) {
-#endif
+            if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))!= 0) {
 #line 216
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(player->rangeNodes[0], struct PlayerEffectLight *))->active = flicker;
-#else
-#line 216
-                ((struct PlayerEffectLight *)player->rangeNodes[0])->active = flicker;
-#endif
+                (((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[0])))->active = flicker;
 #line 217
             }
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(player->rangeNodes[1])!= 0) {
-#else
-#line 218
-            if (player->rangeNodes[1] != 0) {
-#endif
+            if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))!= 0) {
 #line 219
-#if __SIZEOF_POINTER__ > 4
-                (GUEST_GET(player->rangeNodes[1], struct PlayerEffectLight *))->active = flicker;
-#else
-#line 219
-                ((struct PlayerEffectLight *)player->rangeNodes[1])->active = flicker;
-#endif
+                (((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[1])))->active = flicker;
 #line 220
             }
         }
     } else {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->rangeNodes[0])!= 0) {
-#else
-#line 223
-        if (player->rangeNodes[0] != 0) {
-#endif
+        if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))!= 0) {
 #line 224
-#if __SIZEOF_POINTER__ > 4
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(((s32)GUEST_GET_WORD(player->rangeNodes[0])), struct RangeNode *));
-#else
-#line 224
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(player->rangeNodes[0], void *));
-#endif
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))))));
 #line 225
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(player->rangeNodes[0], 0);
-#else
-#line 225
-            player->rangeNodes[0] = 0;
-#endif
+            ((((Shared_ActorView *)player)->rangeNodes[0]) = (void *)(0));
 #line 226
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(player->rangeNodes[1])!= 0) {
-#else
-#line 227
-        if (player->rangeNodes[1] != 0) {
-#endif
+        if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))!= 0) {
 #line 228
-#if __SIZEOF_POINTER__ > 4
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(((s32)GUEST_GET_WORD(player->rangeNodes[1])), struct RangeNode *));
-#else
-#line 228
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, GUEST_PTR(player->rangeNodes[1], void *));
-#endif
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))))));
 #line 229
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET_WORD(player->rangeNodes[1], 0);
-#else
-#line 229
-            player->rangeNodes[1] = 0;
-#endif
+            ((((Shared_ActorView *)player)->rangeNodes[1]) = (void *)(0));
 #line 230
         }
     }
     if (g_gameSettings.flags & 0x4000) {
-#if __SIZEOF_POINTER__ > 4
-        light = GUEST_GET(player->rangeNodes[2], struct PlayerEffectLight *);
-#else
-#line 233
-        light = (struct PlayerEffectLight *)player->rangeNodes[2];
-#endif
+        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[2]));
 #line 234
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
         }
         if (light != 0) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(player->rangeNodes[2], (struct RangeNode *)light);
-#else
-#line 238
-            player->rangeNodes[2] = (struct RangeNode *)light;
-#endif
+            ((((Shared_ActorView *)player)->rangeNodes[2]) = ((struct RangeNode *)light));
 #line 239
             placePlayerLight(player, light, 0.0f, &g_playerRangeLightHeight, &g_playerRangeLightRadius);
         }
-#if __SIZEOF_POINTER__ > 4
-        if ((player->actionFlags & 0x20) && GUEST_GET_WORD(player->rangeNodes[2])!= 0) {
-#else
-#line 241
-        if ((player->actionFlags & 0x20) && player->rangeNodes[2] != 0) {
-#endif
+        if ((((Shared_ActorView *)player)->actionFlags & 0x20) && ((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))!= 0) {
 #line 242
-#if __SIZEOF_POINTER__ > 4
-            struct PlayerEffectLight *entry = GUEST_GET(player->rangeNodes[2], struct PlayerEffectLight *);
-#else
-#line 242
-            struct PlayerEffectLight *entry = (struct PlayerEffectLight *)player->rangeNodes[2];
-#endif
+            struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[2]));
 #line 243
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(entry->pattern, void *) == PLAYER_MODE_LIGHT_PATTERN) {
-#else
-#line 243
-            if (entry->pattern == PLAYER_MODE_LIGHT_PATTERN) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(entry->pattern, g_playerAlternateModeLightPattern);
-#else
-#line 244
-                entry->pattern = g_playerAlternateModeLightPattern;
-#endif
+            if (((void *)(entry->pattern)) == PLAYER_MODE_LIGHT_PATTERN) {
+                ((entry->pattern) = (g_playerAlternateModeLightPattern));
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(entry->pattern, PLAYER_MODE_LIGHT_PATTERN);
-#else
-#line 256
-                entry->pattern = PLAYER_MODE_LIGHT_PATTERN;
-#endif
+                ((entry->pattern) = (PLAYER_MODE_LIGHT_PATTERN));
             }
         }
     }
 }
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_PLAYER_UPDATEPLAYEREFFECTLIGHTS_C.H")
-#include "../../../include/PORT/GUEST_CHECKS/SRC_AI_PLAYER_PLAYER_UPDATEPLAYEREFFECTLIGHTS_C.H"
-#endif
 #endif
 /* end of guest layout checks */

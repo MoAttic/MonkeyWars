@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ENTRYRECATE_H
 #define COMMON_ENTRYRECATE_H
@@ -17,12 +17,7 @@ struct Other {
     char pad5E8[0x1224 - 0x5E8];
     s32 lockOn[2];
     char pad122C[0x16E0 - 0x122C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 18
-    struct Other *next;
-#endif
+    void *next;
 #line 19
 };
 
@@ -46,19 +41,9 @@ struct ActorPickupCanCollect {
     u8 pad104[0x174 - 0x104];
     s32 active; /* 0x174 */
     u8 pad178[0x5D8 - 0x178];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr model;
-#else
-#line 41
-    FragTagProfileFlagView *model;
-#endif
+    void *model;
 #line 42
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 42
-    void *owner; /* 0x5DC */
-#endif
+    void *owner;
 #line 43
     u8 pad5E0[4];
     s32 count;
@@ -93,12 +78,7 @@ typedef struct Other Other;
 
 struct PowerupIdEntry;
 struct PowerupIdEntry {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr resource;
-#else
-#line 76
     void *resource;
-#endif
 #line 77
     s16 id;
     s16 sound;
@@ -158,11 +138,7 @@ extern f32 k_pickupApplySpecialPickupLiteralF32At38;
 extern f32 k_pickupApplySpecialPickupLiteralF32At3C;
 extern f32 k_pickupApplySpecialPickupLiteralF32At44;
 extern f32 k_pickupApplySpecialPickupLiteralF32At4C;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECATE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_ENTRYRECATE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

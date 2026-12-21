@@ -14,12 +14,7 @@ extern void PAKInterface_UpdatePlayerControlRows(s32 player);
 
 void Frontend_PakPointerRefresh(void)
 {
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[0].state) {
-#else
-#line 18
-    switch (g_pakProfileScreenState->players[0].state) {
-#endif
+    switch (((struct PakMenuController *)(g_pakProfileScreenState))->players[0].state) {
     case 22: PAKInterface_RelabelSlotRows(0); break;
     case 27: PAKInterface_UpdatePlayerControlRows(0); break;
     }
@@ -30,24 +25,9 @@ void Frontend_PakPointerRefresh(void)
    two values and marks it set. */
 
 void Frontend_SetPlayerProfileLink(s32 first, s32 second, s32 index) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].player = first;
-#else
-#line 17
-    g_pakProfileScreenState->links[index].player = first;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].entry = second;
-#else
-#line 18
-    g_pakProfileScreenState->links[index].entry = second;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[index].state = 1;
-#else
-#line 19
-    g_pakProfileScreenState->links[index].state = 1;
-#endif
+    ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].player = first;
+    ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].entry = second;
+    ((struct PakMenuController *)(g_pakProfileScreenState))->links[index].state = 1;
 }
 
 /* 8042E080_65.CPP */
@@ -64,18 +44,8 @@ extern void Tsmos_ActivateControllerState(void);
 extern void Tsmos_SetTimerState(s32);
 
 s32 Frontend_DestroyPakProfileScreen(void) {
-#if __SIZEOF_POINTER__ > 4
-    Cache_FreeMemory(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *));
-#else
-#line 36
-    Cache_FreeMemory(g_pakProfileScreenState);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_pakProfileScreenState, 0);
-#else
-#line 37
-    g_pakProfileScreenState = 0;
-#endif
+    Cache_FreeMemory(((struct PakMenuController *)(g_pakProfileScreenState)));
+    ((g_pakProfileScreenState) = (0));
     Tsmos_ActivateControllerState();
     Tsmos_SetTimerState(1);
     return 0;
@@ -87,12 +57,7 @@ s32 Frontend_DestroyPakProfileScreen(void) {
    timer; always returns 0. */
 
 int Frontend_ResetNameRepeatOnEvent(int unused0, int unused1, unsigned int message, int arg) {
-#if __SIZEOF_POINTER__ > 4
-    PakNameRepeatView *p = (PakNameRepeatView *)((char *)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) + (message & 0xFFFF) * sizeof(PakProfilePanelState));
-#else
-#line 49
-    PakNameRepeatView *p = (PakNameRepeatView *)((char *)g_pakProfileScreenState + (message & 0xFFFF) * sizeof(PakProfilePanelState));
-#endif
+    PakNameRepeatView *p = (PakNameRepeatView *)((char *)((struct PakMenuController *)(g_pakProfileScreenState)) + (message & 0xFFFF) * sizeof(PakProfilePanelState));
 
     if (p->state == 12 && (message >> 16) == 3 && arg < 6 && arg >= 4) {
         p->timer = 0;
@@ -115,34 +80,19 @@ s32 Frontend_DispatchPakProfileEvent(void *eventTarget, s32 event, s32 eventValu
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_pakProfileHandlersTable;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET_WORD(row->handler)!= 0) {
-#else
-#line 72
-    if (row->handler != 0) {
-#endif
+    if (((uintptr_t)(row->handler))!= 0) {
 #line 73
         do {
             if (row->event == event) {
                 actor = eventTarget;
                 actor_kind = actor->input;
                 if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-#if __SIZEOF_POINTER__ > 4
-                    return GUEST_GET_CB(row->handler, ResidentEventHandler)(eventTarget, event, eventValue, eventData, eventContext);
-#else
-#line 78
-                    return row->handler(eventTarget, event, eventValue, eventData, eventContext);
-#endif
+                    return ((ResidentEventHandler)(row->handler))(eventTarget, event, eventValue, eventData, eventContext);
 #line 79
                 }
             }
             row++;
-#if __SIZEOF_POINTER__ > 4
-        } while (GUEST_GET_WORD(row->handler)!= 0);
-#else
-#line 82
-        } while (row->handler != 0);
-#endif
+        } while (((uintptr_t)(row->handler))!= 0);
 #line 83
     }
     return 0;

@@ -25,7 +25,7 @@ extern f32 Region_GetPolygonHeight(void *node, f32 positionX, f32 positionZ);
 
 extern void *Cache_AllocateResource(int a, int b, int c, void *d);
 
-extern void SoundElement_SetListenerCamera(s32 listenerCamera);
+extern void SoundElement_SetListenerCamera(void *listenerCamera);
 
 extern void Cache_DrainAndCompactResources(s32 a);
 
@@ -39,12 +39,7 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
 
     targetY = 0.0f;
     targetX = targetY;
-#if __SIZEOF_POINTER__ > 4
-    entry = Scene_GetModelRecordByIndexPointer(&g_world, GUEST_GET(o->floorPoly, u16 *));
-#else
-#line 42
-    entry = Scene_GetModelRecordByIndexPointer(&g_world, (u16 *)o->floorPoly);
-#endif
+    entry = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(o->floorPoly)));
 #line 43
     if (entry == 0) {
         out->x = targetY;
@@ -83,16 +78,9 @@ void Gsky_UpdateFloorSurface(void *gameplayCamera) {
     f32 w;
 
     if (Cinema_IsSequenceInWindow() != 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(camera->floorPoly, GUEST_PTR(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX), CameraFloorSurfaceView *));
+        ((camera->floorPoly) = (((CameraFloorSurfaceView *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
     }
-    object = ((s32)GUEST_GET_WORD(camera->floorPoly));
-#else
-#line 80
-        camera->floorPoly = (CameraFloorSurfaceView *)Scene_FindFloorPolygon(&g_world, &camera->floorSampleX);
-    }
-    object = (s32)camera->floorPoly;
-#endif
+    object = ((s32)((uintptr_t)(camera->floorPoly)));
 #line 83
     x = camera->floorSampleX;
     y = camera->floorSampleY;
@@ -100,14 +88,9 @@ void Gsky_UpdateFloorSurface(void *gameplayCamera) {
     w = camera->floorHeightOffset;
     camera->floorSurface = g_defaultCameraSurfaceType;
     if (object != 0 && Cinema_IsSequenceInWindow() == 0) {
-        value = ((y + w) - Region_GetPolygonHeight(GUEST_PTR(object, void *), x, z)) * k_floorSurfaceDistanceScale;
+        value = ((y + w) - Region_GetPolygonHeight(((void *)(object)), x, z)) * k_floorSurfaceDistanceScale;
         if (value < k_floorSurfaceUpperDistance && k_floorSurfaceLowerDistance < value) {
-#if __SIZEOF_POINTER__ > 4
-            CameraFloorSurfaceView *surface = GUEST_PTR(object, CameraFloorSurfaceView *);
-#else
-#line 91
-            CameraFloorSurfaceView *surface = (CameraFloorSurfaceView *)object;
-#endif
+            CameraFloorSurfaceView *surface = ((CameraFloorSurfaceView *)(object));
 #line 92
             camera->floorSurface = surface->surfaceType;
         }
@@ -122,79 +105,60 @@ void Gsky_UpdateFloorSurface(void *gameplayCamera) {
 
 void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count) {
     MessageBuffer *buffer = messageBuffer;
-    s32 *allocation;
+    void **allocation;
     s32 bytes;
-    s32 firstBlock;
+    void *firstBlock;
 
-    bytes = count * 3800;
+    bytes = count * sizeof(GameplayCamera);
     buffer->count = count;
     allocation = Cache_AllocateResource(0, bytes, 35, (char *)&g_messageBufferAllocationLabelStorage + 4);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(buffer->allocation, allocation);
-#else
-#line 112
-    buffer->allocation = allocation;
-#endif
+    ((buffer->allocation) = (allocation));
 #line 113
     firstBlock = *allocation;
     buffer->first = firstBlock;
-    XPlus_FillMemory(GUEST_PTR(firstBlock, void *), 0, bytes);
+    XPlus_FillMemory(((void *)(firstBlock)), 0, bytes);
 #line 116
 }
 
 void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int count) {
     struct ScreenMessageOwner *owner = screenMessageOwner;
-    int *allocation;
+    void **allocation;
     int bytes;
-    int firstBlock;
-    bytes = count << 6;
+    void *firstBlock;
+    bytes = count * sizeof(CCameraText);
     owner->storage.count = count;
     allocation = Cache_AllocateResource(0, bytes, 35, &g_screenMessageAllocationLabel);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(owner->storage.allocation, allocation);
-#else
-#line 126
-    owner->storage.allocation = allocation;
-#endif
+    ((owner->storage.allocation) = (allocation));
 #line 127
     firstBlock = *allocation;
     owner->storage.first = firstBlock;
-    XPlus_FillMemory(GUEST_PTR(firstBlock, void *), 0, bytes);
+    XPlus_FillMemory(((void *)(firstBlock)), 0, bytes);
 #line 130
 }
 
 void Gsky_ReleaseScreenMessageRendering(struct ScreenMessageOwner *owner) {
-    s32 allocation;
+    void *allocation;
 
     owner->state = 1;
-#if __SIZEOF_POINTER__ > 4
-    SoundElement_SetListenerCamera(GUEST_WORD(s32, &owner->rendering));
-#else
-#line 136
-    SoundElement_SetListenerCamera((s32)&owner->rendering);
-#endif
+    SoundElement_SetListenerCamera(&owner->rendering);
 #line 137
     Cache_DrainAndCompactResources(0);
     allocation = owner->allocation;
     if (allocation != 0) {
-        Cache_ReleaseResource(0, GUEST_PTR(allocation, void *));
+        Cache_ReleaseResource(0, ((void *)(allocation)));
 #line 141
         owner->allocation = 0;
-        owner->allocationSize = 0;
+        owner->actors = 0;
         owner->count = 0;
     }
 }
 
 /* 80233920_32.CPP */
 void Gsky_ReleaseMessageBuffer(void *bufferOwner) {
-    s32 allocationHandle;
+    MessageBuffer *storage = &((struct ScreenMessageOwner *)bufferOwner)->storage;
     Cache_DrainAndCompactResources(0);
-    allocationHandle = (((struct IntegerStateF24 *) ((s8 *) bufferOwner))->allocationHandle);
-    if (allocationHandle != 0) {
-        Cache_ReleaseResource(0, GUEST_PTR(allocationHandle, void *));
-#line 154
-        (((struct IntegerStateF24 *) ((s8 *) bufferOwner))->allocationHandle) = 0;
-        (((struct IntegerStateF24 *) ((s8 *) bufferOwner))->allocationSize) = 0;
-        (((struct IntegerStateF24 *) ((s8 *) bufferOwner))->allocationCount) = 0;
+    if (storage->allocation) {
+        Cache_ReleaseResource(0, storage->allocation);
+        *storage = (MessageBuffer){0};
     }
 }

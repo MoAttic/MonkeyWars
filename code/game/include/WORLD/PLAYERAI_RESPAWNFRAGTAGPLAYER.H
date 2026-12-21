@@ -385,11 +385,7 @@ extern void Playerai_EmptyPlayerResourceHook(void);
 extern void Playerai_EmptySurfaceHeightEffectHook(void);
 extern void Playerai_UpdateStoredRunEndPlayer(void);
 extern s32 Playerai_CountTrailingSpaces(s32 textAddress, s32 lastIndex);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_WORLD_PLAYERAI_RESPAWNFRAGTAGPLAYER_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_WORLD_PLAYERAI_RESPAWNFRAGTAGPLAYER_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

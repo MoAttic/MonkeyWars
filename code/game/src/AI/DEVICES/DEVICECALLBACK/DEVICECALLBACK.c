@@ -27,12 +27,7 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 void Device_RespondToActivation(Obj54E0 *actor, void *responseContext) {
     Rec54E0 *rec;
 
-#if __SIZEOF_POINTER__ > 4
-    rec = &GUEST_GET(actor->holder, Hold54E0 *)->r;
-#else
-#line 30
-    rec = &actor->holder->r;
-#endif
+    rec = &((Hold54E0 *)(actor->holder))->r;
 #line 31
     actor->flags = actor->flags & 0xFFFEFFFF;
     Link_DispatchActorLinks(actor, 0x40000, actor);
@@ -54,12 +49,7 @@ void Device_RespondToActivation(Obj54E0 *actor, void *responseContext) {
 /** Clear two flags when the controlling byte and nested flag are set. */
 void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState) {
     LevelActor *object = levelActor;
-#if __SIZEOF_POINTER__ > 4
-    BreakableDefinition *nested = GUEST_GET(object->definition, void *);
-#else
-#line 51
-    BreakableDefinition *nested = (void *)object->definition;
-#endif
+    BreakableDefinition *nested = ((void *)(object->definition));
 #line 52
     BreakableHitStateView *state = hitState;
     if (state->active != 0 &&
@@ -80,12 +70,7 @@ void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *m
 
     actor->mask = 1 << owner->spawn;
     if (lookup->drawModel != 0) {
-#if __SIZEOF_POINTER__ > 4
-        Geometry_QueueModelInstance(GUEST_GET(lookup->value, void **), GUEST_GET(actor->animationMatrices, void *), 1,
-#else
-#line 71
-        Geometry_QueueModelInstance(lookup->value, actor->animationMatrices, 1,
-#endif
+        Geometry_QueueModelInstance(((void **)(lookup->value)), ((void *)(actor->animationMatrices)), 1,
 #line 72
                         &actor->lighting[g_lightingBufferIndex], 0, owner->remaining);
     }

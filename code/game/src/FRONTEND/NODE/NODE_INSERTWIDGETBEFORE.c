@@ -13,36 +13,16 @@ static inline struct Tree *findPredecessor(struct Tree *node, s32 id) {
 
     childId = id;
     while (node != 0 && found == 0) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET_WORD(node->next)!= 0 && GUEST_GET(node->next, struct WidgetPointHitView *)->id == (u16)id) {
-#else
-#line 16
-        if (node->next != 0 && node->next->id == (u16)id) {
-#endif
+        if (((uintptr_t)(node->next))!= 0 && ((struct WidgetPointHitView *)(node->next))->id == (u16)id) {
 #line 17
             found = node;
         }
-#if __SIZEOF_POINTER__ > 4
-        if (found == 0 && GUEST_GET_WORD(node->child)!= 0) {
-#else
-#line 19
-        if (found == 0 && node->child != 0) {
-#endif
+        if (found == 0 && ((uintptr_t)(node->child))!= 0) {
 #line 20
-#if __SIZEOF_POINTER__ > 4
-            found = Node_FindWidgetPredecessor(GUEST_GET(node->child, struct Tree *), (u16)childId);
-#else
-#line 20
-            found = Node_FindWidgetPredecessor(node->child, (u16)childId);
-#endif
+            found = Node_FindWidgetPredecessor(((struct Tree *)(node->child)), (u16)childId);
 #line 21
         }
-#if __SIZEOF_POINTER__ > 4
-        node = GUEST_GET(node->next, struct Tree *);
-#else
-#line 22
-        node = node->next;
-#endif
+        node = ((struct Tree *)(node->next));
 #line 23
     }
     return found;
@@ -51,49 +31,19 @@ static inline struct Tree *findPredecessor(struct Tree *node, s32 id) {
 void Node_InsertWidgetBefore(struct Tree *node, struct Tree *added) {
     struct Tree *parent;
 
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(added->next, node);
-#else
-#line 30
-    added->next = node;
-#endif
+    ((added->next) = (node));
 #line 31
     added->parent = node->parent;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET_WORD(added->child, 0);
-#else
-#line 32
-    added->child = 0;
-#endif
+    ((added->child) = (void *)(0));
 #line 33
-#if __SIZEOF_POINTER__ > 4
-    parent = GUEST_GET(node->parent, struct Tree *);
-#else
-#line 33
-    parent = node->parent;
-#endif
+    parent = ((struct Tree *)(node->parent));
 #line 34
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(parent->child, struct Tree *)== node) {
-#else
-#line 34
-    if (parent->child == node) {
-#endif
+    if (((struct Tree *)(parent->child))== node) {
 #line 35
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(parent->child, added);
-#else
-#line 35
-        parent->child = added;
-#endif
+        ((parent->child) = (added));
 #line 36
     } else {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET(findPredecessor(parent, (u16)node->id)->next, added);
-#else
-#line 37
-        findPredecessor(parent, (u16)node->id)->next = added;
-#endif
+        ((findPredecessor(parent, (u16)node->id)->next) = (added));
 #line 38
     }
 }

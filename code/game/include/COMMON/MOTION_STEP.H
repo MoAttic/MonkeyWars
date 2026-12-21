@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_MOTION_STEP_H
 #define COMMON_MOTION_STEP_H
@@ -16,12 +16,7 @@ typedef struct MotionContactResult {
     s32 flags;
 } MotionContactResult;
 typedef struct ActorMotion {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr actor;
-#else
-#line 17
-    void *actor; /* 0x00 */
-#endif
+    void *actor;
 #line 18
     s32 actorFlags; /* 0x04 */
     f32 sweepExtentFirst; /* 0x08 */
@@ -38,12 +33,7 @@ typedef struct ActorMotion {
     s32 verticalTicks;
     s32 transitionActive;
     u32 flags;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr surface;
-#else
-#line 33
-    CCollisionInfo2_t *surface;
-#endif
+    void *surface;
 #line 34
     CVector3 start;
     CVector3 end;
@@ -62,12 +52,7 @@ typedef struct ActorMotion {
     s32 contactCount;
     CVector3 contacts[4];
     CVector3 normal;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr unk104;
-#else
-#line 51
-    struct LevelActor *unk104; /* compared with the special collision candidate */
-#endif
+    void *unk104;
 #line 52
     u8 reserved108[0x74];
     f32 blend;
@@ -76,11 +61,7 @@ typedef struct ActorMotion {
     CVector3 position;
     CVector3 projectedOrientation;
 } ActorMotion;
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_MOTION_STEP_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_MOTION_STEP_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

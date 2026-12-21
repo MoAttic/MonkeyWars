@@ -7,7 +7,7 @@
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
 extern void Fx_AccumulateEffectComponents(EffectColorContribution *);
 extern void Fx_ClampScalarRange(f32 *);
-extern void Fx_AddTimedCallback(s32, s32, s32, s32, f32);
+extern void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 remainingCalls, f32 interval);
 extern void Fx_ResolveEntryResource(void *unused, void *, void *);
 extern void Fx_UpdateChildTransform(Node44 *, void *);
 extern void Fx_UpdateNodeFractions(void *);

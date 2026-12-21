@@ -2,19 +2,19 @@
 #define RENDER_DRAWMODE4BACKDROP_H
 #include "COMMON/INTEGERSTATEB0.H"
 struct GameSession;
-extern void DrawMode6(void);
-extern void AdvanceToModeEight(struct GameSession *session);
-extern void ResetMode11Items(s32 sessionAddress);
-extern void ResetMode9Items(int sessionAddress);
-extern void UpdateMode6(void);
+extern void Session_DrawMode6(void);
+extern void Session_AdvanceToModeEight(struct GameSession *session);
+extern void Session_ResetMode11Items(void *sessionAddress);
+extern void Session_ResetMode9Items(void *sessionAddress);
+extern void Session_UpdateMode6(void);
 struct GameSession;
-extern void DrawMode8Session(struct GameSession *session);
-extern void DrawMode9Session(void *session);
-extern void HandleMode7Transition(struct GameSession *session);
-extern void UpdateMode8(void);
-extern void ResetMode4Effects(void);
-extern void ResetMode5Items(s32 sessionAddress);
-extern void SetMode7AudioState(void);
-extern void InitializeMode6(void);
-extern void DrawMode4Backdrop(void);
+extern void Session_DrawMode8Session(struct GameSession *session);
+extern void Session_DrawMode9Session(void *session);
+extern void Session_HandleMode7Transition(struct GameSession *session);
+extern void Session_UpdateMode8(void);
+extern void Session_ResetMode4Effects(void);
+extern void Session_ResetMode5Items(void *sessionAddress);
+extern void Session_SetMode7AudioState(void);
+extern void Session_InitializeMode6(void);
+extern void Session_DrawMode4Backdrop(void);
 #endif

@@ -15,17 +15,8 @@ typedef struct SaveSnapshot {
     u8 name[4];
 } SaveSnapshot;
 /* The snapshot being saved; Snapshot_SaveSnapshotAndClose and the pak menu exits clear it. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_pakSaveSnapshot;
-#else
-#line 18
-extern SaveSnapshot *g_pakSaveSnapshot;
-#endif
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+extern void *g_pakSaveSnapshot;
 #if defined(__has_include)
-#if __has_include("../../PORT/GUEST_CHECKS/INCLUDE_MENU_PAK_SAVE_SNAPSHOT_H.H")
-#include "../../PORT/GUEST_CHECKS/INCLUDE_MENU_PAK_SAVE_SNAPSHOT_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

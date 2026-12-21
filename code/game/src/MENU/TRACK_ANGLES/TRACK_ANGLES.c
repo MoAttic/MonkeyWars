@@ -20,23 +20,13 @@ static inline CVector3 TrackStartEye(void) {
     CVector3 point;
     CVector3 origin;
     StridedTable *path;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 22
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         origin.x = 0.0f;
         origin.y = 0.0f;
         origin.z = 0.0f;
         return origin;
     }
-#if __SIZEOF_POINTER__ > 4
-    path = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
-#else
-#line 28
-    path = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
-#endif
+    path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
 #line 29
     point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
     return point;
@@ -47,23 +37,13 @@ static inline CVector3 TrackStartTarget(void) {
     CVector3 point;
     CVector3 fallback;
     StridedTable *path;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 38
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.y = 0.0f;
         fallback.z = 0.0f;
         fallback.x = 10.0f;
         return fallback;
     }
-#if __SIZEOF_POINTER__ > 4
-    path = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
-#else
-#line 44
-    path = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
-#endif
+    path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
 #line 45
     point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
     return point;
@@ -72,12 +52,7 @@ static inline CVector3 TrackStartTarget(void) {
 /* Pitch and heading from the track's start point toward its end point (roll 0); all zero with no active track. */
 CVector3 Menu_GetTrackStartAngles(void) {
     CVector3 eye, target, direction, angles;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 52
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         angles.x = 0.0f;
         angles.y = 0.0f;
         angles.z = 0.0f;
@@ -100,13 +75,7 @@ CVector3 Menu_GetTrackStartAngles(void) {
 
 extern int g_cinemaPlaybackFlag;
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_transientPlayerList;
-#else
-#line 87
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, unsigned char *)
-#endif
+extern void *g_transientPlayerList;
 
 extern s32 Track_RequestTrackByKey(int);
 
@@ -165,21 +134,11 @@ static inline void set_bit(unsigned char *bits, int index) {
 
 
 void Track_RequestCameraRefresh(void) {
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->sequenceEndRequested = 1;
-#else
-#line 146
-    g_cinemaSequenceState->sequenceEndRequested = 1;
-#endif
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested = 1;
 }
 
 void Menu_TriggerTrackEvent(int event) {
-#if __SIZEOF_POINTER__ > 4
-    unsigned char *bits = GUEST_GET(g_transientPlayerList, unsigned char *);
-#else
-#line 150
-    unsigned char *bits = g_transientPlayerList;
-#endif
+    unsigned char *bits = ((unsigned char *)(g_transientPlayerList));
     int index;
     if (g_cinemaPlaybackFlag != 0) {
         index = event - 601;
@@ -195,23 +154,13 @@ CVector3 Menu_GetTrackStartEye(void) {
     CVector3 splinePoint;
     CVector3 fallback;
     StridedTable *table;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 166
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.x = 0;
         fallback.y = 0;
         fallback.z = 0;
         return fallback;
     }
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
-#else
-#line 160
-    table = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
 #line 161
     splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
     return splinePoint;
@@ -221,23 +170,13 @@ CVector3 Menu_GetTrackStartTarget(void) {
     CVector3 splinePoint;
     CVector3 fallback;
     StridedTable *table;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 169
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.y = 0;
         fallback.z = 0;
         fallback.x = g_trackStartTargetFallbackX;
         return fallback;
     }
-#if __SIZEOF_POINTER__ > 4
-    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
-#else
-#line 175
-    table = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
-#endif
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
 #line 176
     splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
     return splinePoint;
@@ -252,19 +191,9 @@ f32 Menu_GetTrackDuration(void) {
     result = 0.0f;
     index = 0;
 loop_1:
-#if __SIZEOF_POINTER__ > 4
-    if (index < *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
-#else
-#line 189
-    if (index < *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0))) {
-#endif
+    if (index < *((s32 *)GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0))) {
 #line 190
-#if __SIZEOF_POINTER__ > 4
-        finalKey = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), index), 0);
-#else
-#line 190
-        finalKey = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), index), 0);
-#endif
+        finalKey = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), index), 0);
 #line 191
         finalKey = (s32 *)((char *)finalKey + finalKey[1] * sizeof(TrackTransformKey));
         clipDuration = *(f32 *)finalKey;
@@ -276,32 +205,17 @@ loop_1:
 }
 
 s32 Menu_GetTrackClipCount(void) {
-#if __SIZEOF_POINTER__ > 4
-    return *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0));
-#else
-#line 201
-    return *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0));
-#endif
+    return *((s32 *)GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0));
 #line 202
 }
 
 void *Menu_GetTrackClip(s32 key) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 0);
-#else
-#line 205
-    return GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 0);
-#endif
+    return GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), key), 0);
 #line 206
 }
 
 void *Menu_GetTrackCues(void) {
-#if __SIZEOF_POINTER__ > 4
-    return GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
-#else
-#line 209
-    return GetPackSection(g_cinemaSequenceState->resource, 1);
-#endif
+    return GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 1);
 #line 210
 }
 

@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OWNERRECAT8V2_H
 #define COMMON_OWNERRECAT8V2_H
@@ -43,19 +43,9 @@ union PagerSlotLookupStorage {
 
 struct ResourcePageMapping;
 struct ResourcePageMapping {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 44
-    struct ResourcePageMapping *next;
-#endif
+    void *next;
 #line 45
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr prev;
-#else
-#line 45
-    struct ResourcePageMapping *prev;
-#endif
+    void *prev;
 #line 46
     u16 id;
     union { u16 padA; struct { u8 index; u8 slot; }; };
@@ -66,29 +56,14 @@ extern float g_collisionMotionRetreatDistance;
 
 struct Region;
 struct Region {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 55
-    struct Region *next;
-#endif
+    void *next;
 #line 56
     u16 start;
     u16 pages;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr source;
-#else
-#line 58
-    u8 (*source)[4096];
-#endif
+    void *source;
 #line 59
     s32 padC;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr map;
-#else
-#line 60
-    u8 *map;
-#endif
+    void *map;
 #line 61
     s32 pad14;
 };
@@ -144,12 +119,7 @@ typedef struct NodeVirtualFindRegionForPage NodeVirtualFindRegionForPage;
 
 struct NodeVirtualFindRegionForPage;
 struct NodeVirtualFindRegionForPage {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 115
-    struct NodeVirtualFindRegionForPage *next;
-#endif
+    void *next;
 #line 116
     u16 f4;
     u16 f6;
@@ -167,32 +137,18 @@ struct Block10;
 
 struct NodeVirtualAcquireRecycledPage;
 struct NodeVirtualAcquireRecycledPage {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr next;
-#else
-#line 132
-    struct NodeVirtualAcquireRecycledPage *next;
-#endif
+    void *next;
 #line 133
     u16 start;
     u16 size;
     char pad8[8];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr data;
-#else
-#line 136
-    u8 *data;
-#endif
+    void *data;
 #line 137
 };
 
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_OWNERRECAT8V2_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_OWNERRECAT8V2_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

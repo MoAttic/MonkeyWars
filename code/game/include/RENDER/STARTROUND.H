@@ -7,16 +7,12 @@ struct RoundSessionItemStateView {
     char pad26DB8[0x1C];
     s32 selectionKeyBase;
 };
-extern void ResetMode10Items(s32 worldAddress);
-extern void DrawMode11Session(void *session);
-extern void DrawMode10Session(void *session);
-extern void DrawMode12Session(void *session);
-extern void ResetMode12Items(int sessionAddress);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
+extern void Session_ResetMode10Items(void *sessionAddress);
+extern void Session_DrawMode11Session(void *session);
+extern void Session_DrawMode10Session(void *session);
+extern void Session_DrawMode12Session(void *session);
+extern void Session_ResetMode12Items(void *sessionAddress);
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_RENDER_STARTROUND_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_RENDER_STARTROUND_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

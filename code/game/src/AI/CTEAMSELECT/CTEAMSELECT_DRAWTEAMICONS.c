@@ -39,24 +39,14 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
     f32 *viewport;
     TeamMenuIconView *item;
 
-#if __SIZEOF_POINTER__ > 4
-    titleView = GUEST_GET(player->view, WeaponMenuView *);
-#else
-#line 43
-    titleView = player->view;
-#endif
+    titleView = ((WeaponMenuView *)(player->view));
 #line 44
     viewport = titleView->viewport;
     level = g_gameSettings.hudFade + 64;
     fade = menu->open * (level < 256 ? level : 255.0f);
     item = items;
     while (--count != -1) {
-#if __SIZEOF_POINTER__ > 4
-        view = GUEST_GET(player->view, WeaponMenuView *);
-#else
-#line 48
-        view = player->view;
-#endif
+        view = ((WeaponMenuView *)(player->view));
 #line 49
         scaleX = view->viewport[0] * (1.0f / 320.0f);
         scaleY = view->viewport[1] * (1.0f / 240.0f);
@@ -67,7 +57,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
             if (menu->cursor == item->slot) {
-                red = Math_Cosf(menu->spin) * 63.0f + 192.0f;
+                red = R_Cosf(menu->spin) * 63.0f + 192.0f;
                 alpha = 1.0f;
                 green = red;
                 blue = red;
@@ -99,12 +89,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
 /* Returns the cardinal team-menu slot, or -1 inside the deadzone/diagonals. */
 s32 Cteamselect_GetFourWayStickSlot(void *object) {
     StickPlayer *player = object;
-#if __SIZEOF_POINTER__ > 4
-    StickInput *input = GUEST_GET(player->input, StickInput *);
-#else
-#line 88
-    StickInput *input = player->input;
-#endif
+    StickInput *input = ((StickInput *)(player->input));
 #line 89
     s8 x = input->x;
     s8 y = input->y;

@@ -20,12 +20,7 @@ f32 Track_EvaluateTrackScalar(f32 t) {
     s32 count;
     s32 i;
     f32 u;
-#if __SIZEOF_POINTER__ > 4
-    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
-#else
-#line 22
-    track = GetPackSection(g_cinemaSequenceState->resource, 3);
-#endif
+    track = GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 3);
 #line 23
     key = (ScalarPair *)(track + 2);
     count = track[1];
@@ -77,148 +72,53 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     f32 pitch;
     f32 scale;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->active == 0) {
-#else
-#line 70
-    if (g_cinemaSequenceState->active == 0) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         return;
     }
     if (Cinema_IsSequenceInWindow() == 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time < GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->start || GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->end < GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time) {
-#else
-#line 76
-    if (g_cinemaSequenceState->time < g_cinemaSequenceState->start || g_cinemaSequenceState->end < g_cinemaSequenceState->time) {
-#endif
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->time < ((Shared_MenuContext *)(g_cinemaSequenceState))->start || ((Shared_MenuContext *)(g_cinemaSequenceState))->end < ((Shared_MenuContext *)(g_cinemaSequenceState))->time) {
         return;
     }
 #line 82
-#if __SIZEOF_POINTER__ > 4
-    eye = Track_GetTrackEyePosition(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);
-#else
-#line 82
-    eye = Track_GetTrackEyePosition(g_cinemaSequenceState->time);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    target = Track_GetTrackTargetPosition(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);
-#else
-#line 83
-    target = Track_GetTrackTargetPosition(g_cinemaSequenceState->time);
-#endif
+    eye = Track_GetTrackEyePosition(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
+    target = Track_GetTrackTargetPosition(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
     scale = g_trackCameraScaleAndYawOffset[0];
     Graphu64_ScaleVector(&eye, &eye, scale);
     Graphu64_ScaleVector(&target, &target, scale);
     camera->distance = 0.0f;
     Graphu64_SubtractVectors(&delta, &target, &eye);
-#if __SIZEOF_POINTER__ > 4
-    if (((GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags & 1) && GUEST_GET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target)!= 0) || (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags & 2)) {
-#else
-#line 89
-    if (((g_cinemaSequenceState->spec.flags & 1) && g_cinemaSequenceState->target != 0) || (g_cinemaSequenceState->spec.flags & 2)) {
-#endif
+    if (((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2)) {
 #line 90
-#if __SIZEOF_POINTER__ > 4
-        actor = GUEST_GET(g_transientPlayerList.actorList, SharedTrackObject *);
-#else
-#line 90
-        actor = g_transientPlayerList.actorList;
-#endif
+        actor = ((SharedTrackObject *)(g_transientPlayerList.actorList));
 #line 91
-#if __SIZEOF_POINTER__ > 4
-        if ((GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags & 1) && GUEST_GET_WORD(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target)!= 0) {
-#else
-#line 91
-        if ((g_cinemaSequenceState->spec.flags & 1) && g_cinemaSequenceState->target != 0) {
-#endif
+        if ((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
 #line 92
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position = GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target, struct SharedTrackObject *)->prefix.position;
-#else
-#line 92
-            g_cinemaSequenceState->position = g_cinemaSequenceState->target->prefix.position;
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->prefix.position;
 #line 93
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw = GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->target, struct SharedTrackObject *)->yaw + g_trackCameraScaleAndYawOffset[1];
-#else
-#line 93
-            g_cinemaSequenceState->yaw = g_cinemaSequenceState->target->yaw + g_trackCameraScaleAndYawOffset[1];
-#endif
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
 #line 94
         }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->spec.flags & 2) {
-#else
-#line 95
-        if (g_cinemaSequenceState->spec.flags & 2) {
-#endif
+        if (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2) {
             if (actor != 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position = actor->prefix.position;
-#else
-#line 97
-                g_cinemaSequenceState->position = actor->prefix.position;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw = actor->yaw;
-#else
-#line 98
-                g_cinemaSequenceState->yaw = actor->yaw;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->prefix.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = actor->yaw;
             } else {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.x = 0.0f;
-#else
-#line 100
-                g_cinemaSequenceState->position.x = 0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.y = 0.0f;
-#else
-#line 101
-                g_cinemaSequenceState->position.y = 0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position.z = 0.0f;
-#else
-#line 102
-                g_cinemaSequenceState->position.z = 0.0f;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw = 0.0f;
-#else
-#line 103
-                g_cinemaSequenceState->yaw = 0.0f;
-#endif
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x = 0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.y = 0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.z = 0.0f;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = 0.0f;
             }
         }
         Graphu64_IdentityMatrix(matrix);
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_MatrixFromEulerXYZ(matrix, 0.0f, GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->yaw, 0.0f);
-#else
-#line 107
-        Graphu64_MatrixFromEulerXYZ(matrix, 0.0f, g_cinemaSequenceState->yaw, 0.0f);
-#endif
+        Graphu64_MatrixFromEulerXYZ(matrix, 0.0f, ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw, 0.0f);
         Graphu64_TransformPoint(matrix, &target, &rotated);
         target = rotated;
         Graphu64_TransformPoint(matrix, &eye, &rotated);
         eye = rotated;
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_AddVec3(&target, &target, &GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position);
-#else
-#line 112
-        Graphu64_AddVec3(&target, &target, &g_cinemaSequenceState->position);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        Graphu64_AddVec3(&eye, &eye, &GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->position);
-#else
-#line 113
-        Graphu64_AddVec3(&eye, &eye, &g_cinemaSequenceState->position);
-#endif
+        Graphu64_AddVec3(&target, &target, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
+        Graphu64_AddVec3(&eye, &eye, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
         Graphu64_SubtractVectors(&delta, &target, &eye);
         if (actor != 0) {
             saved = actor->prefix;

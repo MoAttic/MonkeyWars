@@ -42,7 +42,7 @@ s32 CCollision_TestSegmentDisk(void *, s32 *, void *, f32, s32);
  * of the entry's resource whose grown box overlaps the ray's box and is hit is recorded with its hit
  * parameter (at most 128). The hits are sorted and, while nearer than the ray's current nearest hit, each
  * is handed to CPolyCollision_TraceElementMesh with a context holding the ray, its look-at matrix and segment spacing. */
-extern struct {
+struct {
     char pad0[0x5AC];
     s32 count;
     EntryC entries[128]; /* 0x5B0: 128 rows, up to g_actorParticleEffectSystem at +0xBB0 */
@@ -91,12 +91,7 @@ s32 CPolyCollision_TraceCylinderFaces(void *ray, void *platform, void *corners, 
 
     hitFound = 0;
     point = platform + 8;
-#if __SIZEOF_POINTER__ > 4
-    radius = (GUEST_GET(((struct ActorDefinitionPointerView *) platform)->definition, struct PlatformHeightView *))->cylinderRadius + ((struct PlatformRadiusMovementView *) ray)->radius;
-#else
-#line 94
-    radius = ((struct PlatformHeightView *) ((struct ActorDefinitionPointerView *) platform)->definition)->cylinderRadius + ((struct PlatformRadiusMovementView *) ray)->radius;
-#endif
+    radius = (((struct PlatformHeightView *)(((struct ActorDefinitionPointerView *) platform)->definition)))->cylinderRadius + ((struct PlatformRadiusMovementView *) ray)->radius;
 #line 95
     if ((((struct PlatformRadiusMovementView *) ray)->movementX != 0.0f) || (((struct PlatformRadiusMovementView *) ray)->movementZ != 0.0f)) {
         *contactPolygon = 3;
@@ -136,26 +131,11 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
 
     start = &ray->start;
     end = &ray->end;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx.ray, ray);
-#else
-#line 133
-    ctx.ray = ray;
-#endif
+    ((ctx.ray) = (ray));
 #line 134
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx.start, start);
-#else
-#line 134
-    ctx.start = start;
-#endif
+    ((ctx.start) = (start));
 #line 135
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx.end, end);
-#else
-#line 135
-    ctx.end = end;
-#endif
+    ((ctx.end) = (end));
 #line 136
     ctx.reach = ray->scale * ray->nearest + ray->radius;
     if (ray->spacing != 0.0f) {
@@ -171,42 +151,17 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
     table = g_worldCollisionElementTable.entries;
     count = g_worldCollisionElementTable.count;
     for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-        rect.x = GUEST_GET(table[i].rect, CQuatern *)->x - ray->radius;
-#else
-#line 150
-        rect.x = table[i].rect->x - ray->radius;
-#endif
+        rect.x = ((CQuatern *)(table[i].rect))->x - ray->radius;
 #line 151
-#if __SIZEOF_POINTER__ > 4
-        rect.y = GUEST_GET(table[i].rect, CQuatern *)->y - ray->radius;
-#else
-#line 151
-        rect.y = table[i].rect->y - ray->radius;
-#endif
+        rect.y = ((CQuatern *)(table[i].rect))->y - ray->radius;
 #line 152
-#if __SIZEOF_POINTER__ > 4
-        rect.z = GUEST_GET(table[i].rect, CQuatern *)->z + ray->radius;
-#else
-#line 152
-        rect.z = table[i].rect->z + ray->radius;
-#endif
+        rect.z = ((CQuatern *)(table[i].rect))->z + ray->radius;
 #line 153
-#if __SIZEOF_POINTER__ > 4
-        rect.w = GUEST_GET(table[i].rect, CQuatern *)->w + ray->radius;
-#else
-#line 153
-        rect.w = table[i].rect->w + ray->radius;
-#endif
+        rect.w = ((CQuatern *)(table[i].rect))->w + ray->radius;
 #line 154
         if (ray->rect.x < rect.z && rect.x < ray->rect.z && ray->rect.y < rect.w &&
             rect.y < ray->rect.w && CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
-#if __SIZEOF_POINTER__ > 4
-            model = GetPackSection(GUEST_GET(*GUEST_GET(table[i].resource, N64cGuestPtr *), void *), 0);
-#else
-#line 156
-            model = GetPackSection(*table[i].resource, 0);
-#endif
+            model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
 #line 157
             remaining = model->count;
             element = model->elements;
@@ -225,12 +180,7 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
                         ray->box.min.z < box.max.z && box.min.y < ray->box.max.y && ray->box.min.y < box.max.y &&
                         CCollision_IntersectSegmentBox(ray, &box, &t) != 0) {
                         hitCount++;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET(hit->element, element);
-#else
-#line 174
-                        hit->element = element;
-#endif
+                        ((hit->element) = (element));
 #line 175
                         hit->t = t;
                         hit++;
@@ -242,25 +192,15 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
     }
     if (hitCount != 0) {
         Graphu64_ComputeViewMatrix(&ctx.matrix, start, end, &g_collisionTraceViewUpVector);
-        PpDecom_QuickSortRecords((char *) hits, hitCount, sizeof(Hit8), CPolyCollision_CompareSortedHits, CPolyCollision_SwapSortedHits);
+        PpDecom_QuickSortRecords((char *) hits, hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
         hit = hits;
         for (j = 0; j < hitCount; j++, hit++) {
             if (!(hit->t < ray->nearest)) {
                 break;
             }
-#if __SIZEOF_POINTER__ > 4
-            element = GUEST_GET(hit->element, ElementE8 *);
-#else
-#line 191
-            element = hit->element;
-#endif
+            element = ((ElementE8 *)(hit->element));
 #line 192
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(ctx.element, element);
-#else
-#line 192
-            ctx.element = element;
-#endif
+            ((ctx.element) = (element));
 #line 193
             ctx.kind = Barrel_GetImpactSlot(element);
             if (ctx.kind == 9) {

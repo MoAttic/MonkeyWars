@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
 #include "COMMON/VECTOR4F.H"
@@ -123,7 +124,7 @@ InitFrontendMenus
             }
         }
     }
-    Scene_UpdateAndDrawWorld(&state->world);
+    Scene_UpdateAndDrawWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&state->hud);
     /* Only us-rev1 makes this call: us, eu, eu-x and de go straight on to DrawSessionFade, two
@@ -175,7 +176,7 @@ extern void SmXlate_SwitchScreen(s32);
 extern void BeginModeTransition(GameSession *, s32);
 extern void DrawSessionFade(GameSession *);
 
-void DrawSessionWithRoundTimeout(GameSession *session) {
+void Session_DrawSessionWithRoundTimeout(GameSession *session) {
     CGameStatus *counters = &g_gameSettings.counters;
     f32 time;
     if (counters->transitionActive == 1 && UI_SequenceTake()) {
@@ -204,7 +205,7 @@ void DrawSessionWithRoundTimeout(GameSession *session) {
             }
         }
     }
-    Scene_UpdateAndDrawWorld(&session->world);
+    Scene_UpdateAndDrawWorld(&g_world);
     Gsky_DrawPlayerListNoOp();
     OnScreen_DrawStatusBars(&session->hud);
 #ifdef VERSION_US_REV1

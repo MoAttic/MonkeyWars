@@ -1,4 +1,4 @@
-#include "PORT/GUEST_LAYOUT.H"
+#include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_OBJECT1C8_H
 #define MENU_OBJECT1C8_H
@@ -54,20 +54,10 @@ struct CMenuItem_t {
     unsigned char b;
     unsigned char a;
     int value;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr desc;
-#else
-#line 55
-    struct WidgetDescriptor *desc;
-#endif
+    void *desc;
 #line 56
     int index;
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr extra;
-#else
-#line 57
     void *extra;
-#endif
 #line 58
     int m_pMenu;
 };
@@ -91,12 +81,7 @@ struct MenuItemInputStateView {
 struct HandlersItemsInvokeHandlerAndClearItemState;
 struct HandlersItemsInvokeHandlerAndClearItemState {
     char pad[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 80
-    void (*callback)();
-#endif
+    void *callback;
 #line 81
 };
 struct HandlersItemsInvokeHandlerAndClearItemState;
@@ -104,20 +89,10 @@ struct MenuItemCallbackAndStateView;
 struct MenuItemInputStateView;
 struct MenuItemCallbackAndStateView {
     char pad[0x14];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handlers;
-#else
-#line 87
-    struct HandlersItemsInvokeHandlerAndClearItemState *handlers;
-#endif
+    void *handlers;
 #line 88
     char pad18[0x20 - 0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 89
-    struct MenuItemInputStateView *state;
-#endif
+    void *state;
 #line 90
 };
 
@@ -138,12 +113,7 @@ struct MenuSpriteElement;
 struct Shared_HudView;
 struct MenuSpriteElement {
     char pad0[0x40];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 109
-    struct Shared_HudView *owner;
-#endif
+    void *owner;
 #line 110
     char pad44[0x184];
     s32 frame;
@@ -155,12 +125,7 @@ struct MenuSpriteElement {
 struct Handlers;
 struct Handlers {
     char pad[0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr callback;
-#else
-#line 120
-    void (*callback)(void *, void *);
-#endif
+    void *callback;
 #line 121
 };
 struct Handlers;
@@ -170,20 +135,10 @@ struct MenuResourceItemView {
     char pad0[8];
     s32 resource;
     char padC[0x14 - 0xC];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr handlers;
-#else
-#line 129
-    struct Handlers *handlers;
-#endif
+    void *handlers;
 #line 130
     char pad18[0x20 - 0x18];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr state;
-#else
-#line 131
-    struct MenuItemInputStateView *state;
-#endif
+    void *state;
 #line 132
 };
 
@@ -199,12 +154,7 @@ struct MenuItemOwnerLinkView;
 struct MenuItemControllerView;
 struct MenuItemOwnerLinkView {
     char pad[0x1C];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr owner;
-#else
-#line 146
-    struct MenuItemControllerView *owner;
-#endif
+    void *owner;
 #line 147
 };
 
@@ -218,12 +168,7 @@ typedef struct MenuItemFlagsView MenuItemFlagsView;
 struct MenuResourceItemView;
 struct ListPakClearMenuItemList;
 struct ListPakClearMenuItemList {
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr head;
-#else
-#line 159
-    struct MenuResourceItemView *head;
-#endif
+    void *head;
 #line 160
 };
 
@@ -232,21 +177,12 @@ struct MenuItemTargetView {
     s32 pad0;
     s16 kind;
     char pad6[0x14 - 6];
-#if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr target;
-#else
-#line 167
-    void **target;
-#endif
+    void *target;
 #line 168
 };
 
 
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_MENU_OBJECT1C8_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_MENU_OBJECT1C8_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

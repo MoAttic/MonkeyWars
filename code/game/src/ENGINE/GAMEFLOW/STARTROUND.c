@@ -33,59 +33,39 @@ extern s32 g_gameLoopFrameCount;
 
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
-void HandleMode11Input(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 12, 12);
-#else
-#line 36
-    HandleSessionTransitionInput(GUEST_PTR(session, void *), 12, 12);
-#endif
+void Session_HandleMode11Input(void *session) {
+    HandleSessionTransitionInput(((GameSession *)(session)), 12, 12);
 #line 37
 }
 
-void DrawMode11Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode11Session(void *session) { DrawSessionWithAttractTimeout(session); }
 
-void ResetMode10Items(s32 sessionAddress) {
+void Session_ResetMode10Items(void *sessionAddress) {
     Scene_ResetTransitionViewport();
-    ((s32 (*)(s32, s32))ResetPlayerItems)(sessionAddress, 111);
+    ResetPlayerItems(sessionAddress, 111);
 }
 
-void HandleMode10Input(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 13, 8);
-#else
-#line 47
-    HandleSessionTransitionInput(GUEST_PTR(session, void *), 13, 8);
-#endif
+void Session_HandleMode10Input(void *session) {
+    HandleSessionTransitionInput(((GameSession *)(session)), 13, 8);
 #line 48
 }
 
-void DrawMode10Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode10Session(void *session) { DrawSessionWithAttractTimeout(session); }
 
-void ResetMode12Items(int sessionAddress) {
+void Session_ResetMode12Items(void *sessionAddress) {
     Scene_ResetTransitionViewport();
-#if __SIZEOF_POINTER__ > 4
-    ResetPlayerItems(sessionAddress, (GUEST_PTR(sessionAddress, RoundSessionItemStateView *))->selectionKeyBase + 601);
-#else
-#line 54
-    ResetPlayerItems(sessionAddress, ((RoundSessionItemStateView *)sessionAddress)->selectionKeyBase + 601);
-#endif
+    ResetPlayerItems(sessionAddress, (((RoundSessionItemStateView *)(sessionAddress)))->selectionKeyBase + 601);
 #line 55
 }
 
-void HandleMode12Input(s32 session) {
-#if __SIZEOF_POINTER__ > 4
-    HandleSessionTransitionInput(GUEST_PTR(session, GameSession *), 13, 13);
-#else
-#line 58
-    HandleSessionTransitionInput(GUEST_PTR(session, void *), 13, 13);
-#endif
+void Session_HandleMode12Input(void *session) {
+    HandleSessionTransitionInput(((GameSession *)(session)), 13, 13);
 #line 59
 }
 
-void DrawMode12Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode12Session(void *session) { DrawSessionWithAttractTimeout(session); }
 
-void ResumeSelectedSession(GameSession *unused) {
+void Session_ResumeSelectedSession(GameSession *unused) {
     void *dst;
     s32 field;
     f32 f;
@@ -116,7 +96,7 @@ void ResumeSelectedSession(GameSession *unused) {
 }
 
 /* Prepares a session for a new round: clears the round flag, resets the round state, records the round seed when Control_IsSnapshotActive_Camera allows, resets the scoreboard and player slot, restarts the arena with the session's arena setting, resets the camera timers and reloads the session's sound bank and music. */
-void StartRound(GameSession *session) {
+void Session_StartRound(GameSession *session) {
     CGameStatus *counters;
     Shared_Game *game;
 

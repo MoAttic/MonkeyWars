@@ -16,13 +16,13 @@ enum { NAME_ENTRY_STATE = 12, NAME_CURSOR_LAST = 6, NAME_PHASE_MOVED = 2, NAME_D
 
 s32 PAKInterface_MoveNameCursorForward(s32 unusedA, s32 unusedB, s32 index, s32 mode)
 {
-    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakMenuController *menu = ((struct PakMenuController *)(g_pakProfileScreenState));
     const s32 slot = index & 0xFFFF;
     struct PakProfilePanelState *panel = &menu->players[slot];
     (void)unusedA;
     (void)unusedB;
     if (panel->state == NAME_ENTRY_STATE) {
-        void *handle = SmpOverlay_GetSlotValue(GUEST_GET(menu->list, void *), slot);
+        void *handle = SmpOverlay_GetSlotValue(((void *)(menu->list)), slot);
         panel->nameTimer = 0;
         panel->namePhase = NAME_PHASE_MOVED;
         if (mode == 1) {

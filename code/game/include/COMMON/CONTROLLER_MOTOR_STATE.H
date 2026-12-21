@@ -19,11 +19,7 @@ extern u8 g_controllerMotorStartCommands[];
 extern void __osSiGetAccess(void);
 extern u32 __osContDataCrc(void *data);
 extern void __osSiRelAccess(void);
-/* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTROLLER_MOTOR_STATE_H.H")
-#include "../PORT/GUEST_CHECKS/INCLUDE_COMMON_CONTROLLER_MOTOR_STATE_H.H"
-#endif
 #endif
 /* end of guest layout checks */
 #endif

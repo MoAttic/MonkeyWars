@@ -61,13 +61,7 @@
 #include "FRONTEND/RESULTS_LOADTRIALCOMPLETIONFLAGS.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_trialCatalogueScreen;
-#else
-#line 63
-extern GUEST_PTR_FIELD(void *) g_trialCatalogueScreen;
-#define g_trialCatalogueScreen STORAGE_VIEW(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)
-#endif
+extern void *g_trialCatalogueScreen;
 
 extern struct Shared_MenuReply g_selectionMessageReply;
 #define g_selectionMessageReply STORAGE_VIEW(g_selectionMessageReply, s32 [])
@@ -89,117 +83,42 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
     if (g_selectionMessageReply[1] == 1) {
         g_selectionMessageReply[1] = 0;
         if (g_selectionMessageReply[0] != -1) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->banner, MenuWidget *)->alpha = 90;
-#else
-#line 84
-            g_trialCatalogueScreen->banner->alpha = 90;
-#endif
+            ((MenuWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->banner))->alpha = 90;
 #line 85
             MarkMenuEventHandled();
             SmXlate_SwitchScreen(g_selectionMessageReply[0]);
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->banner, MenuWidget *)->alpha = 0xFF;
-#else
-#line 89
-        g_trialCatalogueScreen->banner->alpha = 0xFF;
-#endif
+        ((MenuWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->banner))->alpha = 0xFF;
 #line 90
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 9;
-#else
-#line 90
-        g_trialCatalogueScreen->state = 9;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 9;
     }
-#if __SIZEOF_POINTER__ > 4
-    switch (GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state) {
-#else
-#line 92
-    switch (g_trialCatalogueScreen->state) {
-#endif
+    switch (((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state) {
     case 1:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->left, struct NodeFrontendAnimateSlotSelectionMenu *)->x += (u16)GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->leftSpeed;
-#else
-#line 94
-        g_trialCatalogueScreen->left->x += (u16)g_trialCatalogueScreen->leftSpeed;
-#endif
+        ((struct NodeFrontendAnimateSlotSelectionMenu *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->left))->x += (u16)((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->leftSpeed;
 #line 95
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->right, struct NodeFrontendAnimateSlotSelectionMenu *)->x -= (u16)GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->rightSpeed;
-#else
-#line 95
-        g_trialCatalogueScreen->right->x -= (u16)g_trialCatalogueScreen->rightSpeed;
-#endif
+        ((struct NodeFrontendAnimateSlotSelectionMenu *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->right))->x -= (u16)((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->rightSpeed;
 #line 96
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer > 0) {
-#else
-#line 96
-        if (--g_trialCatalogueScreen->timer > 0) {
-#endif
+        if (--((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer > 0) {
             break;
         }
         SoundElement_PlayFlatSound(3705);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->button, SlotSelectionWidget *), 1);
-#else
-#line 100
-        Widget_SetWidgetFlag08(g_trialCatalogueScreen->button, 1);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->button)), 1);
 #line 101
-#if __SIZEOF_POINTER__ > 4
-        SmpFlicker_StartFlicker(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->prompt, void *), 4);
-#else
-#line 101
-        SmpFlicker_StartFlicker(g_trialCatalogueScreen->prompt, 4);
-#endif
+        SmpFlicker_StartFlicker(((void *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->prompt)), 4);
 #line 102
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 4;
-#else
-#line 102
-        g_trialCatalogueScreen->state = 4;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer = 4;
-#else
-#line 103
-        g_trialCatalogueScreen->timer = 4;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 4;
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer = 4;
         break;
     case 2:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->left, struct NodeFrontendAnimateSlotSelectionMenu *)->x -= (u16)GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->leftSpeed;
-#else
-#line 106
-        g_trialCatalogueScreen->left->x -= (u16)g_trialCatalogueScreen->leftSpeed;
-#endif
+        ((struct NodeFrontendAnimateSlotSelectionMenu *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->left))->x -= (u16)((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->leftSpeed;
 #line 107
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->right, struct NodeFrontendAnimateSlotSelectionMenu *)->x += (u16)GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->rightSpeed;
-#else
-#line 107
-        g_trialCatalogueScreen->right->x += (u16)g_trialCatalogueScreen->rightSpeed;
-#endif
+        ((struct NodeFrontendAnimateSlotSelectionMenu *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->right))->x += (u16)((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->rightSpeed;
 #line 108
-#if __SIZEOF_POINTER__ > 4
-        if (--GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer > 0) {
-#else
-#line 108
-        if (--g_trialCatalogueScreen->timer > 0) {
-#endif
+        if (--((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer > 0) {
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 3;
-#else
-#line 111
-        g_trialCatalogueScreen->state = 3;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 3;
         MarkMenuEventHandled();
         if (g_gameSettings.controllerMode == 4) {
             SmXlate_SwitchScreen(3);
@@ -208,58 +127,23 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
         }
         return 0;
     case 3:
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->requested == 0) {
-#else
-#line 120
-        if (g_trialCatalogueScreen->requested == 0) {
-#endif
+        if (((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->requested == 0) {
             Tsmos_ActivateControllerState();
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->requested = 1;
-#else
-#line 122
-            g_trialCatalogueScreen->requested = 1;
-#endif
+            ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->requested = 1;
         }
         break;
     case 4:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer = RW_CLAMP(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer - 1, 0, GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer);
-#else
-#line 126
-        g_trialCatalogueScreen->timer = RW_CLAMP(g_trialCatalogueScreen->timer - 1, 0, g_trialCatalogueScreen->timer);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer <= 0 && SmpFlicker_IsFlickerIdle(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->prompt, void *)) != 0) {
-#else
-#line 127
-        if (g_trialCatalogueScreen->timer <= 0 && SmpFlicker_IsFlickerIdle(g_trialCatalogueScreen->prompt) != 0) {
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer = RW_CLAMP(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer - 1, 0, ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer);
+        if (((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer <= 0 && SmpFlicker_IsFlickerIdle(((void *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->prompt))) != 0) {
 #line 128
-#if __SIZEOF_POINTER__ > 4
-            SmpFlicker_RestoreFlickerValue(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->prompt, void *));
-#else
-#line 128
-            SmpFlicker_RestoreFlickerValue(g_trialCatalogueScreen->prompt);
-#endif
+            SmpFlicker_RestoreFlickerValue(((void *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->prompt)));
 #line 129
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 3;
-#else
-#line 129
-            g_trialCatalogueScreen->state = 3;
-#endif
+            ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 3;
         }
         break;
     case 5:
         SoundElement_PlayFlatSound(3704);
-#if __SIZEOF_POINTER__ > 4
-        Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->button, SlotSelectionWidget *), 0);
-#else
-#line 134
-        Widget_SetWidgetFlag08(g_trialCatalogueScreen->button, 0);
-#endif
+        Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->button)), 0);
 #line 135
         switch (g_gameSettings.controllerMode) {
         case 1:
@@ -268,65 +152,25 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
             Results_ShowTrialPreviewBanner();
         }
         Results_HideTrialCatalogueWidgets();
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 2;
-#else
-#line 142
-        g_trialCatalogueScreen->state = 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->timer = 4;
-#else
-#line 143
-        g_trialCatalogueScreen->timer = 4;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 2;
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer = 4;
         break;
     case 8:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 3;
-#else
-#line 146
-        g_trialCatalogueScreen->state = 3;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 3;
         Results_HideTrialCatalogueWidgets();
         Random_SetMenuChoiceResult(11);
         return 0;
     case 9:
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state = 3;
-#else
-#line 151
-        g_trialCatalogueScreen->state = 3;
-#endif
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state = 3;
         Results_LoadTrialCompletionFlags();
         break;
     }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->state == 3) {
-#else
-#line 155
-    if (g_trialCatalogueScreen->state == 3) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        clock = GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->clock + delta;
-#else
-#line 156
-        clock = g_trialCatalogueScreen->clock + delta;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->clock = clock;
-#else
-#line 157
-        g_trialCatalogueScreen->clock = clock;
-#endif
+    if (((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->state == 3) {
+        clock = ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->clock + delta;
+        ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->clock = clock;
         if (g_selectionMessageReply[0] == -1) {
             /* A gentle lift over the classic pulse that keeps the selected node above the resting map. */
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->pulse, struct MenuMarker *)->alpha = (u32)(Math_Cosf(clock * 0.005f) * 65.0f + 185.0f);
-#else
-#line 161
-            GUEST_GET(g_trialCatalogueScreen->pulse, struct MenuMarker *)->alpha = (u32)(Math_Cosf(clock * 0.005f) * 65.0f + 185.0f);
-#endif
+            ((struct MenuMarker *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->pulse))->alpha = (u32)(R_Cosf(clock * 0.005f) * 65.0f + 185.0f);
         }
     }
     return 0;

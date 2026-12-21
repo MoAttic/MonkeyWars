@@ -57,12 +57,7 @@ void Results_SetTrialWeaponRow(u32 row, s32 weaponId, s32 amount) {
         break;
     }
     /* the hub's Item view shares the MenuWidget prefix; this unit reads alpha and value through it */
-#if __SIZEOF_POINTER__ > 4
-    element = (MenuWidget *) Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->root, void *), id);
-#else
-#line 56
-    element = (MenuWidget *) Node_FindWidgetByResourceId(g_trialCatalogueScreen->root, id);
-#endif
+    element = (MenuWidget *) Node_FindWidgetByResourceId(((void *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->root)), id);
 #line 57
     Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(element, 331 + OPTION_SHIFT), 0);
     value = Results_GetWeaponIconValue(weaponId);

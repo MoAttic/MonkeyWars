@@ -1,8 +1,8 @@
 #include "PORT/STORAGE_VIEW.H"
-extern void *Camera_PostScreenMessage(void *, void *, void *);
 extern int Graphu64_NextRandom(void);
 extern int SoundElement_HasActiveOrPendingSound(int);
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -49,7 +49,7 @@ s32 Player_SetPlayerState(void *, void *, s32);
 void *Gsky_PostScaledScreenMessage(void *, void *, void *, f32); CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 s32 Gobjinst_GetModelRenderMode(void *);
 void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, s32 *, s32, s32); /* extern */
-s32 SoundElement_PlaySoundAtPosition(s16, CVector3, s32, s32); /* extern */
+s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32); /* extern */
 void Control_SetProfileMode(void *, s32);
 void Link_DispatchActorLinks(void *, s32, void *);
 void Link_DispatchObjectLinks(void *, s32, void *);
@@ -72,7 +72,7 @@ extern unsigned char g_actorParticleEffectSystem[];
 
 extern struct CNavData_t g_navigationGraph;
 #define g_navigationGraph STORAGE_VIEW(g_navigationGraph, s32)
-extern GUEST_PTR_FIELD(void *) g_transientPlayerList;
+extern void * g_transientPlayerList;
 #define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, struct Shared_GlobalRuntimeState)
 
 
@@ -97,7 +97,7 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     CVector3 spawnPosition;
     struct CVector3_t spawnVector;
     struct CVector3_t motionVector;
-    struct Shared_GlobalPlayers *playersGlobal;
+    CPlayerPool *playersGlobal;
     struct Shared_GlobalFlowState *flow;
     struct Shared_GlobalFlowState *laterFlow;
     struct GameLocalizationState *localization;
@@ -157,12 +157,7 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     void *resetMessageActor;
     void *childActor;
 
-#if __SIZEOF_POINTER__ > 4
-    Control_SetProfileMode(GUEST_GET(((struct Shared_ActorView *)player)->controller, void *), 0);
-#else
-#line 152
-    Control_SetProfileMode(((struct Shared_ActorView *)player)->controller, 0);
-#endif
+    Control_SetProfileMode(((void *)(((struct Shared_ActorView *)player)->controller)), 0);
 #line 153
     if (((struct Shared_ActorView *)player)->action == 39) {
         Player_SetPlayerState(player, attacker, 2);
@@ -170,66 +165,38 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     ((struct Shared_ActorView *)player)->reservedWord1218 = 0;
     Link_DispatchActorLinks(attacker, 1, attacker);
     Player_ReleaseObjectHandles(player);
-#if __SIZEOF_POINTER__ > 4
-    Playerai_ResetDamageTimers(GUEST_WORD(s32, player));
+    Playerai_ResetDamageTimers(((s32)(player)));
     ((struct Shared_ActorView *)player)->stun = 0;
     ((struct Shared_ActorView *)player)->marker.time = 0;
-    Particle_ReleaseOwnerListTwoEffects(&g_actorParticleEffectSystem, GUEST_WORD(s32, player));
-#else
-#line 159
-    Playerai_ResetDamageTimers((s32)player);
-    ((struct Shared_ActorView *)player)->stun = 0;
-    ((struct Shared_ActorView *)player)->marker.time = 0;
-    Particle_ReleaseOwnerListTwoEffects(&g_actorParticleEffectSystem, (s32)player);
-#endif
+    Particle_ReleaseOwnerListTwoEffects(&g_actorParticleEffectSystem, ((s32)(player)));
 #line 163
     flow = &g_transientPlayerList.flow;
     if ((flow->active != 0)
-#if __SIZEOF_POINTER__ > 4
-        && gameplayTransitionEnabled(GUEST_GET(player->controls, struct Shared_ControlView *)->germanActive)
-#else
-#line 165
-        && gameplayTransitionEnabled(player->controls->germanActive)
-#endif
+        && gameplayTransitionEnabled(((struct Shared_ControlView *)(player->controls))->germanActive)
 #line 166
-#if __SIZEOF_POINTER__ > 4
-        && (i = 0, (GUEST_GET(((struct Shared_ActorView *)player)->controls, struct Shared_ControlView *)->mode == 14))) {
-#else
-#line 166
-        && (i = 0, (((struct Shared_ActorView *)player)->controls->mode == 14))) {
-#endif
+        && (i = 0, (((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->mode == 14))) {
 #line 167
         flow->count = (s32) (flow->count + 1);
-        playersGlobal = (struct Shared_GlobalPlayers *)&g_playerViewRenderContext;
+        playersGlobal = g_gameSession.menu;
         if (playersGlobal->count > 0) {
             settingsBase = (s8 *)&g_playerSettings;
             playerSettingsRecord = (struct Shared_PlayerSettingsRecord *)settingsBase;
             playerArrayOffset = 0;
 settings_loop:
             do {
-#if __SIZEOF_POINTER__ > 4
-                roundPlayer = GUEST_GET(playersGlobal->players, char *)+ playerArrayOffset;
-#else
-#line 175
-                roundPlayer = playersGlobal->players + playerArrayOffset;
-#endif
+                roundPlayer = ((char *)(playersGlobal->m_Players))+ playerArrayOffset;
 #line 176
                 if (playerSettingsRecord->active != 0) {
                     if (((struct Shared_PlayerSettingsView *)settingsBase)->state == 1) {
                     ((struct Shared_ActorView *)roundPlayer)->actorState = (s32) ((struct Shared_PlayerSettingsView *)settingsBase)->state;
                     Player_ResetPlayerForRound(roundPlayer, playerSettingsRecord->character);
-#if __SIZEOF_POINTER__ > 4
-                    roundPlayerModel = GUEST_GET(((struct Shared_ActorView *)roundPlayer)->model, void *);
-#else
-#line 180
-                    roundPlayerModel = ((struct Shared_ActorView *)roundPlayer)->model;
-#endif
+                    roundPlayerModel = ((void *)(((struct Shared_ActorView *)roundPlayer)->model));
 #line 181
                     ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) (((struct Shared_ModelView *)roundPlayerModel)->flags & ~4);
                     Actor_RequestActorState(&((struct Shared_ActorView *)roundPlayer)->weapon, &((struct Shared_ActorView *)roundPlayer)->weapon.behaviorFlags, 2);
                     Player_PlacePlayerAtSpawnPoint(roundPlayer, ((struct Shared_PlayerSettingsView *)settingsBase)->effect, 0, 0);
-                    List_RemoveIntrusive(playersGlobal->controller, roundPlayer);
-                    List_PrependIntrusive(&playersGlobal->effects, roundPlayer);
+                    List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
+                    List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
                     } else if (((struct Shared_PlayerSettingsView *)settingsBase)->state < 3) {
                         Player_PlacePlayerForRound(roundPlayer);
                     }
@@ -242,7 +209,7 @@ block_13:
                 do {
                     i += 1;
                 } while (0);
-                playerArrayOffset += 5864;
+                playerArrayOffset += sizeof(Shared_ActorView);
                 if (i < loopLimit) goto settings_loop;
             } while (0);
         }
@@ -287,32 +254,17 @@ case 7:
                     break;
                 }
                 Scene_FindModelIdIndex(&g_world, ammoPickupType);
-#if __SIZEOF_POINTER__ > 4
-                existingAmmoPickup = GUEST_GET(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex], void *);
-#else
-#line 243
-                existingAmmoPickup = ((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex];
-#endif
+                existingAmmoPickup = ((void *)(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex]));
 #line 244
                 if (existingAmmoPickup != 0) {
                     ((struct Shared_ProjectileView *)existingAmmoPickup)->flags = (u16) (((struct Shared_ProjectileView *)existingAmmoPickup)->flags | 1);
-#if __SIZEOF_POINTER__ > 4
-                    retiredAmmoPickup = GUEST_GET(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex], void *);
-#else
-#line 246
-                    retiredAmmoPickup = ((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex];
-#endif
+                    retiredAmmoPickup = ((void *)(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex]));
 #line 247
                     if (((struct Shared_ProjectileView *)retiredAmmoPickup)->flags & 8) {
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
-#if __SIZEOF_POINTER__ > 4
-                        Link_DispatchObjectLinks(GUEST_PTR((GUEST_GET(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex], struct Shared_ProjectileView *))->source, void *), 0x400, player);
-#else
-#line 251
-                        Link_DispatchObjectLinks((void *)((struct Shared_ProjectileView *)((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex])->source, 0x400, player);
-#endif
+                        Link_DispatchObjectLinks(((void *)((((struct Shared_ProjectileView *)(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex])))->source)), 0x400, player);
 #line 252
                     }
                 }
@@ -403,141 +355,61 @@ case 7:
                     spawnedAmmoPickup = SpawnModelEffect(&g_modelEffectPool, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
                     if (spawnedAmmoPickup != 0) {
                         spawnPosition.y += g_playerDeathHeightOffsets.spawn;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex], (void *)spawnedAmmoPickup);
-#else
-#line 341
-                        ((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex] = (void *)spawnedAmmoPickup;
-#endif
+                        ((((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex]) = ((void *)spawnedAmmoPickup));
 #line 342
                     }
                 } else {
-#if __SIZEOF_POINTER__ > 4
-                    GUEST_SET_WORD(((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex], 0);
-#else
-#line 344
-                    ((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex] = 0;
-#endif
+                    ((((struct Shared_ActorView *)player)->projectiles[((struct Shared_ActorView *)player)->projectileIndex]) = (void *)(0));
 #line 345
                 }
                 ((struct Shared_ActorView *)player)->projectileIndex = (s32) (((struct Shared_ActorView *)player)->projectileIndex == 0);
             }
-#if __SIZEOF_POINTER__ > 4
-            if ((GUEST_GET(((struct Shared_ActorView *)player)->controls, struct Shared_ControlView *)->transientFlag != 0) && (laterFlow = &g_transientPlayerList.flow, laterFlow->transition != 0)) {
-#else
-#line 348
-            if ((((struct Shared_ActorView *)player)->controls->transientFlag != 0) && (laterFlow = &g_transientPlayerList.flow, laterFlow->transition != 0)) {
-#endif
+            if ((((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->transientFlag != 0) && (laterFlow = &g_transientPlayerList.flow, laterFlow->transition != 0)) {
 #line 349
-#if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_fragTagObjectiveActor, void *) != 0) {
-#else
-#line 349
-                if (g_fragTagObjectiveActor != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    Actor_RequestActorState(GUEST_GET(g_fragTagObjectiveActor, void *), ((struct Shared_SpecialObjectView *)GUEST_GET(g_fragTagObjectiveActor, void *))->segment, 1);
-#else
-#line 350
-                    Actor_RequestActorState(g_fragTagObjectiveActor, ((struct Shared_SpecialObjectView *)g_fragTagObjectiveActor)->segment, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    ((struct Shared_SpecialObjectView *)GUEST_GET(g_fragTagObjectiveActor, void *))->reset = 0;
-#else
-#line 351
-                    ((struct Shared_SpecialObjectView *)g_fragTagObjectiveActor)->reset = 0;
-#endif
+                if (((void *)(g_fragTagObjectiveActor)) != 0) {
+                    Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->segment, 1);
+                    ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->reset = 0;
                     laterFlow->reset = 0;
                     SoundElement_PlayFlatSound(720);
-#if __SIZEOF_POINTER__ > 4
-                    resetMessageActor = GUEST_GET(g_transientPlayerList.actorList, void *);
-#else
-#line 354
-                    resetMessageActor = g_transientPlayerList.actorList;
-#endif
+                    resetMessageActor = ((void *)(g_transientPlayerList.actorList));
 #line 355
                     if (resetMessageActor != 0) {
                         messageContext = &g_transientPlayerList.messageContext;
                         localization = &g_transientPlayerList.localization;
                         do {
-#if __SIZEOF_POINTER__ > 4
-                            resetMessageTarget = GUEST_GET(((struct Shared_ActorView *)resetMessageActor)->message, void *);
-#else
-#line 359
-                            resetMessageTarget = ((struct Shared_ActorView *)resetMessageActor)->message;
-#endif
+                            resetMessageTarget = ((void *)(((struct Shared_ActorView *)resetMessageActor)->message));
 #line 360
                             if (resetMessageTarget != 0) {
                                 Camera_PostScreenMessage(gameplayMessageContext(messageContext), resetMessageTarget, gameplayResetMessage(localization->language));
                             }
-#if __SIZEOF_POINTER__ > 4
-                            resetMessageActor = GUEST_GET(((struct Shared_ActorView *)resetMessageActor)->next, void *);
-#else
-#line 363
-                            resetMessageActor = ((struct Shared_ActorView *)resetMessageActor)->next;
-#endif
+                            resetMessageActor = ((void *)(((struct Shared_ActorView *)resetMessageActor)->next));
 #line 364
                         } while (resetMessageActor != 0);
                     }
                 }
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(((struct Shared_ActorView *)player)->controls, struct Shared_ControlView *)->transientFlag = 0U;
-#else
-#line 367
-                ((struct Shared_ActorView *)player)->controls->transientFlag = 0U;
-#endif
+                ((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->transientFlag = 0U;
 #line 368
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(((struct Shared_ActorView *)player)->controls, struct Shared_ControlView *)->resetFlag = 0;
-#else
-#line 368
-                ((struct Shared_ActorView *)player)->controls->resetFlag = 0;
-#endif
+                ((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->resetFlag = 0;
 #line 369
             }
-#if __SIZEOF_POINTER__ > 4
-            childActor = GUEST_GET(g_transientPlayerList.actorList, void *);
-#else
-#line 370
-            childActor = g_transientPlayerList.actorList;
-#endif
+            childActor = ((void *)(g_transientPlayerList.actorList));
 #line 371
             if (childActor != 0) {
                 messageContext = &g_transientPlayerList.messageContext;
                 localization = &g_transientPlayerList.localization;
                 do {
-#if __SIZEOF_POINTER__ > 4
-                    if ((childActor != player) && (GUEST_GET(((struct Shared_ActorView *)childActor)->parent, struct Shared_ActorView *)== player)) {
-#else
-#line 375
-                    if ((childActor != player) && (((struct Shared_ActorView *)childActor)->parent == player)) {
-#endif
+                    if ((childActor != player) && (((struct Shared_ActorView *)(((struct Shared_ActorView *)childActor)->parent))== player)) {
 #line 376
-#if __SIZEOF_POINTER__ > 4
-                        releaseMessageTarget = GUEST_GET(((struct Shared_ActorView *)childActor)->message, void *);
-#else
-#line 376
-                        releaseMessageTarget = ((struct Shared_ActorView *)childActor)->message;
-#endif
+                        releaseMessageTarget = ((void *)(((struct Shared_ActorView *)childActor)->message));
 #line 377
                         ((struct Shared_ActorView *)childActor)->pending = 0;
-#if __SIZEOF_POINTER__ > 4
-                        GUEST_SET_WORD(((struct Shared_ActorView *)childActor)->parent, 0);
-#else
-#line 378
-                        ((struct Shared_ActorView *)childActor)->parent = 0;
-#endif
+                        ((((struct Shared_ActorView *)childActor)->parent) = (void *)(0));
 #line 379
                         if (releaseMessageTarget != 0) {
                             Gsky_PostScaledScreenMessage(gameplayMessageContext(messageContext), releaseMessageTarget, gameplayReleaseMessage(localization->language), 1.0f);
                         }
                     }
-#if __SIZEOF_POINTER__ > 4
-                    childActor = GUEST_GET(((struct Shared_ActorView *)childActor)->next, void *);
-#else
-#line 383
-                    childActor = ((struct Shared_ActorView *)childActor)->next;
-#endif
+                    childActor = ((void *)(((struct Shared_ActorView *)childActor)->next));
 #line 384
                 } while (childActor != 0);
             }
@@ -557,16 +429,9 @@ case 7:
             if (state != 31) {
                 deathSound = Playerai_SelectCharacterSound(player, 5015);
             }
-#if __SIZEOF_POINTER__ > 4
-            SoundElement_PlaySoundAtPosition(deathSound, player->position.vector, GUEST_WORD(s32, &player->position.vector), -1);
+            SoundElement_PlaySoundAtPosition(deathSound, player->position.vector, ((&player->position.vector)), -1);
         } else {
-            SoundElement_PlaySoundAtPosition(2555, player->position.vector, GUEST_WORD(s32, &player->position.vector), -1);
-#else
-#line 402
-            SoundElement_PlaySoundAtPosition(deathSound, player->position.vector, (s32)&player->position.vector, -1);
-        } else {
-            SoundElement_PlaySoundAtPosition(2555, player->position.vector, (s32)&player->position.vector, -1);
-#endif
+            SoundElement_PlaySoundAtPosition(2555, player->position.vector, ((&player->position.vector)), -1);
 #line 405
         }
         SoundElement_PlayFlatSound(530);
@@ -668,16 +533,12 @@ case 7:
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 #endif
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
-extern GUEST_FIELD(unsigned char *) g_playerHealthDropMessage;
+extern unsigned char * g_playerHealthDropMessage;
 extern struct CGameStatus_t g_matchRoundCounters;
 #define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, char [])
 extern s32 Playerai_IsRoundEndState(void *);
 extern s32 Player_GetMaxHealth(void *);
-#if __SIZEOF_POINTER__ > 4
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
-#else
-extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
-#endif
 extern void Gsky_SetDamageEffect(void *, signed char, signed char);
 extern void Playerai_AddCappedEventCounter(void *, int);
 /* Applies damage to a player: ignored while the game is paused, the player is protected or the damage
@@ -687,7 +548,7 @@ extern void Playerai_AddCappedEventCounter(void *, int);
  * reports the kill through Playerai_HandlePlayerDeath. */
 /* Exact for us and us-rev1; de/eu/eu-x add extra checks (0x1450, 0x94) and keep their asm. */
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind) {
-    s32 oldHealth = FIELD(s32, player, 1508);
+    s32 oldHealth = ((Shared_ActorView *)player)->health;
     s32 health;
     s32 threshold;
     s32 step;
@@ -715,9 +576,9 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (0.0f < FIELD(f32, player, 1648) && kind != 32) {
         return;
     }
-    wasDead = FIELD(s32, player, 1508) == 0;
+    wasDead = ((Shared_ActorView *)player)->health == 0;
     if (FIELD(u32, player, 4652) & 0x100) {
-        health = FIELD(s32, player, 1508) - amount;
+        health = ((Shared_ActorView *)player)->health - amount;
         if (health < 0) {
             health = 0;
         }
@@ -725,13 +586,13 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         found = 0;
         for (threshold = 2; threshold < 5; threshold++) {
             step = step - step / 2;
-            if (step < FIELD(s32, player, 1508) && health < step && health > 0) {
+            if (step < ((Shared_ActorView *)player)->health && health < step && health > 0) {
                 found = 1;
                 break;
             }
         }
         if (found != 0) {
-            Player_PlacePlayerAtSpawnPoint(player, FIELD(s32, player, 1516), 0, 1);
+            Player_PlacePlayerAtSpawnPoint(player, ((Shared_ActorView *)player)->spawn, 0, 1);
         }
     }
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
@@ -741,28 +602,14 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (FIELD(s32, state, 152) != 0 &&
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-#if __SIZEOF_POINTER__ > 4
-        FIELD(u8, GUEST_LOAD_AT(player, 1496, void *), 148) != 0 &&
-#else
-        FIELD(u8, FIELD(void *, player, 1496), 148) != 0 &&
+        FIELD(u8, ((Shared_ActorView *)player)->controls, 148) != 0 &&
 #endif
-#endif
-#if __SIZEOF_POINTER__ > 4
-        FIELD(s8, GUEST_LOAD_AT(player, 1496, void *), 128) == 11 && FIELD(s32, state, 160) > 0) {
-#else
-#line 575
-        FIELD(s8, FIELD(void *, player, 1496), 128) == 11 && FIELD(s32, state, 160) > 0) {
-#endif
+        FIELD(s8, ((Shared_ActorView *)player)->controls, 128) == 11 && FIELD(s32, state, 160) > 0) {
 #line 576
         FIELD(s32, state, 160) -= amount >> 8;
         if (FIELD(s32, state, 160) <= 0) {
             FIELD(s32, state, 160) = 0;
-#if __SIZEOF_POINTER__ > 4
-            switch (FIELD(u8, GUEST_LOAD_AT(player, 1496, void *), 147)) {
-#else
-#line 579
-            switch (FIELD(u8, FIELD(void *, player, 1496), 147)) {
-#endif
+            switch (FIELD(u8, ((Shared_ActorView *)player)->controls, 147)) {
 #line 580
             case 0:
                 FIELD(s32, state, 164) = 75;
@@ -778,32 +625,27 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         }
         amount = 0;
     }
-    if (FIELD(s32, player, 1508) != 0) {
-        FIELD(s32, player, 5064) = FIELD(s32, player, 1508) - amount < -7679;
+    if (((Shared_ActorView *)player)->health != 0) {
+        ((Shared_ActorView *)player)->special = ((Shared_ActorView *)player)->health - amount < -7679;
     }
-    remaining = FIELD(s32, player, 1508) - amount;
+    remaining = ((Shared_ActorView *)player)->health - amount;
     if (remaining < 0) {
         remaining = 0;
     }
-    FIELD(s32, player, 1508) = remaining;
+    ((Shared_ActorView *)player)->health = remaining;
     roll = Graphu64_NextRandom();
     if ((roll % 2) == 1) {
-        if (FIELD(s32, player, 1508) > 0) {
+        if (((Shared_ActorView *)player)->health > 0) {
             s32 id = Playerai_SelectCharacterSound((struct Shared_ActorView *)player, 5005);
             if (SoundElement_HasActiveOrPendingSound(id) == 0) {
-#if __SIZEOF_POINTER__ > 4
-                SoundElement_PlaySoundAtPosition((s16)id, FIELD(CVector3, player, 8), GUEST_WORD(s32, ((char *)player + 8)), -1);
-#else
-#line 607
-                SoundElement_PlaySoundAtPosition((s16)id, FIELD(CVector3, player, 8), (s32)((char *)player + 8), -1);
-#endif
+                SoundElement_PlaySoundAtPosition((s16)id, FIELD(CVector3, player, 8), ((((char *)player + 8))), -1);
 #line 608
             }
         }
     }
-    FIELD(s32, player, 372) = FIELD(s32, player, 1508);
-    FIELD(s32, player, 1116) = FIELD(s32, player, 1508);
-    dead = FIELD(s32, player, 1508) == 0;
+    ((LevelActor *)player)->active = ((Shared_ActorView *)player)->health;
+    ((Shared_ActorView *)player)->weapon.active = ((Shared_ActorView *)player)->health;
+    dead = ((Shared_ActorView *)player)->health == 0;
     if (dead != 0) {
         if (wasDead == 0) {
             Playerai_HandlePlayerDeath((struct Shared_ActorView *)player, attacker, damageFlags, kind);
@@ -815,23 +657,13 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         intensity = shifted * 255 / 20;
         intensity = ((intensity > 0xFF ? 0xFF : intensity) < 128) ? 128 : (intensity > 0xFF ? 0xFF : intensity);
         delay = 30;
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_LOAD_AT(player, 1500, void *) != 0) {
-#else
-#line 625
-        if (FIELD(void *, player, 1500) != 0) {
-#endif
+        if (((Shared_ActorView *)player)->message != 0) {
 #line 626
-            if (oldHealth > 3840 && FIELD(s32, player, 1508) <= 3840 && g_frontendScreenStatus.settings.local == 0) {
+            if (oldHealth > 3840 && ((Shared_ActorView *)player)->health <= 3840 && g_frontendScreenStatus.settings.local == 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                Camera_PostScreenMessage(&g_frontendScreenStatus, FIELD(void *, player, 1500), ((u8 **)&g_playerHealthDropMessage)[g_frontendScreenStatus.settings.language]);
+                Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((u8 **)&g_playerHealthDropMessage)[g_frontendScreenStatus.settings.language]);
 #else
-#if __SIZEOF_POINTER__ > 4
-                Camera_PostScreenMessage(&g_frontendScreenStatus, GUEST_LOAD_AT(player, 1500, void *), GUEST_PTR(g_playerHealthDropMessage, u8 *));
-#else
-#line 630
-                Camera_PostScreenMessage(&g_frontendScreenStatus, FIELD(void *, player, 1500), (u8 *)g_playerHealthDropMessage);
-#endif
+                Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((u8 *)(g_playerHealthDropMessage)));
 #line 631
 #endif
             }
@@ -843,30 +675,15 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             zero.x = 0;
             zero.y = 0;
             zero.z = 0;
-#if __SIZEOF_POINTER__ > 4
-            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)GUEST_LOAD_AT(player, 1688, void *))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
-#else
-#line 642
-            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)FIELD(void *, player, 1688))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
-#endif
+            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(*(void * *)((char *)(player) + (1688))))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
 #line 643
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    if (dead == 0 && FIELD(s16, player, 1616) != 18 && GUEST_LOAD_AT(player, 1500, void *) != 0) {
-#else
-#line 645
-    if (dead == 0 && FIELD(s16, player, 1616) != 18 && FIELD(void *, player, 1500) != 0) {
-#endif
+    if (dead == 0 && FIELD(s16, player, 1616) != 18 && ((Shared_ActorView *)player)->message != 0) {
 #line 646
         s32 hit;
         if (FIELD(s32, player, 5844) == 0) {
-#if __SIZEOF_POINTER__ > 4
-            Gsky_SetDamageEffect(GUEST_LOAD_AT(player, 1500, void *), intensity & 0xFF, delay);
-#else
-#line 648
-            Gsky_SetDamageEffect(FIELD(void *, player, 1500), intensity & 0xFF, delay);
-#endif
+            Gsky_SetDamageEffect(((Shared_ActorView *)player)->message, intensity & 0xFF, delay);
 #line 649
         }
         hit = amount * 15;
@@ -888,11 +705,7 @@ extern s32 Playerai_IsRoundEndState(void *actorObject);
 extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource);
 extern void Playerai_StartDamageTimer(void *obj, f32 target, f32 rate, int kind,
                           s32 tag);
-#if __SIZEOF_POINTER__ > 4
 extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
-#else
-extern void Playerai_AddReactionReserve(void *actor, f32 amount, int source);
-#endif
 extern void Player_StartSourceEffect(void *actor, void *effectSource);
 
 void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unused2, void *projectileEvent) {
@@ -915,12 +728,7 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
         actor->profile->enabled != 0 &&
 #endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(actor->profile, AiProfile *)->character == 11 &&
-#else
-#line 691
-        actor->profile->character == 11 &&
-#endif
+        ((AiProfile *)(actor->profile))->character == 11 &&
 #line 692
         audio->m_nBastilleShield > 0) {
         return;
@@ -933,74 +741,39 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
     switch (type) {
     case 1019:
     case 1229:
-#if __SIZEOF_POINTER__ > 4
-        Player_DrainReserveAndDamage(actor, 0.1f, GUEST_GET(event->owner, void *));
-#else
-#line 703
-        Player_DrainReserveAndDamage(actor, 0.1f, event->owner);
-#endif
+        Player_DrainReserveAndDamage(actor, 0.1f, ((void *)(event->owner)));
 #line 704
         return;
     case 1021:
     case 1231:
-#if __SIZEOF_POINTER__ > 4
-        Player_DrainReserveAndDamage(actor, 0.125f, GUEST_GET(event->owner, void *));
-#else
-#line 707
-        Player_DrainReserveAndDamage(actor, 0.125f, event->owner);
-#endif
+        Player_DrainReserveAndDamage(actor, 0.125f, ((void *)(event->owner)));
 #line 708
         return;
     case 1022:
     case 1232:
-#if __SIZEOF_POINTER__ > 4
-        Player_DrainReserveAndDamage(actor, 0.3f, GUEST_GET(event->owner, void *));
-#else
-#line 711
-        Player_DrainReserveAndDamage(actor, 0.3f, event->owner);
-#endif
+        Player_DrainReserveAndDamage(actor, 0.3f, ((void *)(event->owner)));
 #line 712
         return;
     case 1074:
     case 1251:
-#if __SIZEOF_POINTER__ > 4
-        Playerai_StartDamageTimer(actor, 80.0f, 2.0f, GUEST_GET_WORD(event->owner), 1);
-#else
-#line 715
-        Playerai_StartDamageTimer(actor, 80.0f, 2.0f, GUEST_WORD(int, event->owner), 1);
-#endif
+        Playerai_StartDamageTimer(actor, 80.0f, 2.0f, ((uintptr_t)(event->owner)), 1);
 #line 716
         return;
     case 1032:
     case 1248:
-#if __SIZEOF_POINTER__ > 4
-        Playerai_AddReactionReserve(actor, 0.25f, GUEST_GET(event->owner, void *));
-#else
-#line 719
-        Playerai_AddReactionReserve(actor, 0.25f, GUEST_WORD(int, event->owner));
-#endif
+        Playerai_AddReactionReserve(actor, 0.25f, ((void *)(event->owner)));
 #line 720
         return;
     case 1049:
     case 1235:
-#if __SIZEOF_POINTER__ > 4
-        Player_StartSourceEffect(actor, GUEST_GET(event->owner, void *));
-#else
-#line 723
-        Player_StartSourceEffect(actor, event->owner);
-#endif
+        Player_StartSourceEffect(actor, ((void *)(event->owner)));
 #line 724
         return;
     case 297:
         actor->cooldown = 0;
         actor->pending = 0;
         if (!(actor->reactionFlags & 0x8000)) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET_WORD(actor->reactionOwner)== 0) {
-#else
-#line 729
-            if (actor->reactionOwner == 0) {
-#endif
+            if (((uintptr_t)(actor->reactionOwner))== 0) {
 #line 730
                 actor->reactionOwner = event->owner;
             }

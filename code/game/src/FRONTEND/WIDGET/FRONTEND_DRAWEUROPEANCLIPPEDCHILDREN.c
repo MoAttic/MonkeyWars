@@ -33,12 +33,7 @@ void Frontend_DrawEuropeanClippedChildren(MenuWidget *widget, sm_dldc args) {
             ENG_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(GUEST_GET(widget->child, MenuWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 34
-        Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+        Widget_DrawVisibleSiblings(((MenuWidget *)(widget->child)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 35
         if (changed != 0) {
             ENG_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);
@@ -63,12 +58,7 @@ void Frontend_DrawChildListWithClip(MenuWidget *widget, sm_dldc args) {
             ENG_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
             changed = 1;
         }
-#if __SIZEOF_POINTER__ > 4
-        Widget_DrawVisibleSiblings(GUEST_GET(widget->child, MenuWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#else
-#line 58
-        Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
-#endif
+        Widget_DrawVisibleSiblings(((MenuWidget *)(widget->child)), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #line 59
         if (changed != 0) {
             ENG_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);

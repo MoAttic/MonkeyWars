@@ -21,7 +21,9 @@ bool R_CaptureModelPackSection(const uint8_t *pack, size_t pack_bytes, uint32_t 
         return false;
     memcpy(&begin, pack + 4 + (size_t)index * 4, 4);
     memcpy(&end, pack + 4 + ((size_t)index + 1) * 4, 4);
-    if (index + 1 == (uint32_t)count && end <= begin) /* no closing offset: the last section runs to the pack's end */
+    /* no closing offset: the last section runs to the pack's end. A rebuilt block leaves the word where it would be
+     * as the allocation held it, so any value that is no end inside the pack counts as none. */
+    if (index + 1 == (uint32_t)count && (end <= begin || (size_t)end > pack_bytes))
         end = (int32_t)pack_bytes;
     if (begin < 0 || end < begin || (size_t)end > pack_bytes)
         return false;
@@ -243,13 +245,37 @@ static R_TextureHandle lookup_texture(const uint8_t *pack, size_t pack_bytes, ui
                                       uint32_t *width, uint32_t *height) {
     const uint8_t *info, *frames, *texels, *palettes, *colours = NULL;
     size_t info_bytes, frames_bytes, texel_bytes, palettes_bytes, colour_bytes = 0;
-    if (!texture_lookup || !R_CaptureModelPackSection(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
-        !R_CaptureModelPackSection(pack, pack_bytes, 1, &frames, &frames_bytes) ||
-        !R_CaptureModelPackSection(frames, frames_bytes, frame, &texels, &texel_bytes))
+    const int step = !texture_lookup                                                         ? 1
+                     : !R_CaptureModelPackSection(pack, pack_bytes, 0, &info, &info_bytes) ? 2
+                     : info_bytes < 4                                                       ? 3
+                     : !R_CaptureModelPackSection(pack, pack_bytes, 1, &frames, &frames_bytes) ? 4
+                     : !R_CaptureModelPackSection(frames, frames_bytes, frame, &texels, &texel_bytes) ? 5
+                                                                                               : 0;
+    if (step) {
+        static unsigned logged;
+        if (++logged <= 8) { /* card xcNMc5gz-DPj: the step a texture pack's sections refuse at, with its table */
+            int32_t w[6] = {0};
+            memcpy(w, pack, sizeof w);
+            fprintf(stderr, "r-capture: texture pack %p refused at step %d, %zu bytes, words %d %d %d %d %d %d\n",
+                    (const void *)pack, step, pack_bytes, w[0], w[1], w[2], w[3], w[4], w[5]);
+        }
         return R_TEXTURE_NONE;
+    }
     if (R_CaptureModelPackSection(pack, pack_bytes, 2, &palettes, &palettes_bytes) &&
         !R_CaptureModelPackSection(palettes, palettes_bytes, palette, &colours, &colour_bytes))
         colours = NULL;
+    /* The last section of a pack Textload_PrepareTextureVariation rebuilds has no closing offset, and the word where one
+     * would be holds what the allocation held: a small leftover reads as a short section. A frame or palette that is its
+     * pack's last section runs on to the end of the section holding the pack, which holds all its bytes; the lookup keys
+     * only the bytes the format reads. */
+    int32_t frame_count = 0, palette_count = 0;
+    memcpy(&frame_count, frames, 4);
+    texel_bytes = frame + 1 == (uint32_t)frame_count ? (size_t)(frames + frames_bytes - texels) : texel_bytes;
+    if (colours) {
+        memcpy(&palette_count, palettes, 4);
+        if (palette + 1 == (uint32_t)palette_count)
+            colour_bytes = (size_t)(palettes + palettes_bytes - colours);
+    }
     uint8_t *rgba = NULL;
     uint32_t w = 0, h = 0;
     if (!texture_lookup(texture_lookup_user, info, texels, texel_bytes, colours, colour_bytes, &w, &h, &rgba))
@@ -396,7 +422,8 @@ static size_t pack_size(const uint8_t *pack) {
     memcpy(&end, pack + 4 + (size_t)count * 4, 4);
     if (last <= 0)
         return 0;
-    return end > last ? (size_t)end : (size_t)last + k_open_section;
+    /* a closing word past the open bound is the allocation's leftover, not an end */
+    return end > last && (size_t)(end - last) <= k_open_section ? (size_t)end : (size_t)last + k_open_section;
 }
 
 /* The check of an expanded pack: its size and its first bytes (the section table and the start of the vertices). */

@@ -242,6 +242,30 @@ static void test_texture_lookup(void) {
     R_CaptureMaterialTexture(open, 0, 0, 0u, 0u);
     check(R_CaptureMaterialBuild(&m) && looked.calls == 4 && looked.had_palette && looked.palette_size >= sizeof palette,
           "a pack with no closing offset still hands its frame and palette");
+    /* a rebuilt block whose inner palette pack has a leftover word past the block where its closing offset would be */
+    static uint8_t leftover[0x11000];
+    bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    memcpy(leftover, pack, bytes);
+    memcpy(leftover + 4 + 3 * 4, &zero, 4);
+    int32_t palettes_at, stray = 0x7fff0000;
+    memcpy(&palettes_at, leftover + 4 + 2 * 4, 4);
+    memcpy(leftover + palettes_at + 8, &stray, 4); /* the inner pack's closing word: far past anything */
+    R_CaptureMaterialTexture(leftover, 0, 0, 0u, 0u);
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 5 && looked.had_palette && looked.palette_size >= sizeof palette &&
+              !memcmp(looked.palette, palette, sizeof palette),
+          "a leftover word where a closing offset would be leaves the last section open");
+    /* a small leftover there, one byte past the frame's start, would read as a one byte frame: the last frame runs on */
+    static uint8_t small_left[0x11000];
+    memcpy(small_left, leftover, sizeof small_left);
+    int32_t frames_at, one_past;
+    memcpy(&frames_at, small_left + 4 + 1 * 4, 4);
+    memcpy(&one_past, small_left + frames_at + 4, 4);
+    one_past += 1;
+    memcpy(small_left + frames_at + 8, &one_past, 4);
+    R_CaptureMaterialTexture(small_left, 0, 0, 0u, 0u);
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 6 && looked.frame_size >= sizeof ci4 &&
+              !memcmp(looked.frame, ci4, sizeof ci4),
+          "a small leftover word where a frame's closing offset would be still hands the whole frame");
 }
 
 static void test_part_draw(void) {

@@ -260,14 +260,6 @@ static void query(OSContStatus *s)
     }
 }
 static OSContStatus last_status[MAXCONTROLLERS];
-static void done(OSMesgQueue *mq)
-{
-    OSMesg m;
-    m.ptr = NULL;
-    if (mq) {
-        osSendMesg(mq, m, OS_MESG_NOBLOCK);
-    }
-}
 /* A packet exchange on the serial bus takes the console's time, and its end is the SI interrupt: the PIF takes the
  * 64-byte request in 64 us (6000 cycles of the bus clock), then answers the read in 256 us plus 320 us for each
  * controller that talks. The numbers are those of the oracle's SI adapter (CakeTaste64 hosts/n64recomp/si_adapter.cpp),
@@ -387,7 +379,7 @@ int32_t n64c_cont_start_query(OSMesgQueue *mq)
     __osSiRelAccess();
     return ret;
 }
-/* One one-channel exchange a guest thread waits out (libultra's __osPfsGetStatus request, or an accessory packet). */
+/* One one-channel exchange a guest thread waits out (libultra's IN_PakStatus request, or an accessory packet). */
 void native_cont_channel_exchange(OSMesgQueue *mq, int channel)
 {
     if (mq)
@@ -437,9 +429,8 @@ void native_cont_consume_buttons(int port, uint16_t buttons)
 #endif
 }
 /* ---- EEPROM: 8-byte blocks, 4 Kbit (64 blocks) or 16 Kbit (256 blocks) ---- */
-int32_t osEepromProbe(OSMesgQueue *mq)
+int32_t IN_EepromProbe(void)
 {
-    (void)mq;
     return eeprom_present ? (eeprom_16k ? 2 : 1) : 0;
 }
 static int32_t eeprom_io(uint8_t block, uint8_t *buf, int n, int write)
@@ -459,18 +450,8 @@ static int32_t eeprom_io(uint8_t block, uint8_t *buf, int n, int write)
     fclose(f);
     return ok == (size_t)n ? 0 : -1;
 }
-int32_t osEepromLongRead(OSMesgQueue *mq, uint8_t block, uint8_t *buf, int n)
-{
-    int32_t r = eeprom_io(block, buf, n, 0);
-    done(mq);
-    return r;
-}
-int32_t osEepromLongWrite(OSMesgQueue *mq, uint8_t block, uint8_t *buf, int n)
-{
-    int32_t r = eeprom_io(block, buf, n, 1);
-    done(mq);
-    return r;
-}
+int32_t IN_EepromRead(uint8_t block, uint8_t *buf, int n) { return eeprom_io(block, buf, n, 0); }
+int32_t IN_EepromWrite(uint8_t block, uint8_t *buf, int n) { return eeprom_io(block, buf, n, 1); }
 /* ---- Controller Pak: 32 KiB, accessed in 32-byte blocks ---- */
 uint8_t *native_cont_pak_image(int channel) { return pak_on(channel) ? pak_ram : NULL; }
 /* A changed range of the card is taken: the card in memory is the truth and the file follows at the next controller
@@ -486,7 +467,7 @@ int native_cont_pak_commit(uint32_t offset, uint32_t length)
 }
 /* libultra's accessory packet (__osContRamRead/Write): one exchange on the channel. A silent channel does not answer; a
  * controller with an empty slot answers with a bad data CRC, so libultra asks that channel's status (its
- * __osPfsGetStatus: one more exchange) and gives up; a card answers. Returns 1
+ * IN_PakStatus: one more exchange) and gives up; a card answers. Returns 1
  * when a card answered. */
 int native_cont_accessory(OSMesgQueue *mq, int channel)
 {
@@ -499,14 +480,14 @@ int native_cont_accessory(OSMesgQueue *mq, int channel)
     }
     return 1;
 }
-int32_t osContRamRead(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
+int32_t IN_PakRead(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
 {
     if (!native_cont_accessory(mq, channel) || (uint32_t)address * 32 + 32 > sizeof pak_ram)
         return -1;
     memcpy(buffer, pak_ram + address * 32, 32);
     return 0;
 }
-int32_t osContRamWrite(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
+int32_t IN_PakWrite(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
 {
     if (!native_cont_accessory(mq, channel) || (uint32_t)address * 32 + 32 > sizeof pak_ram)
         return -1;

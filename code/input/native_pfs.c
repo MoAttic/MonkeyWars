@@ -59,7 +59,7 @@ static void bind(OSPfs *pfs, OSMesgQueue *mq, int channel)
     pfs->status = 0;
 }
 /* libultra's one-channel status request: one exchange on the bus, then the slot's state. */
-int32_t __osPfsGetStatus(OSMesgQueue *mq, int channel)
+int32_t IN_PakStatus(OSMesgQueue *mq, int channel)
 {
     if (channel < 0 || channel >= MAXCONTROLLERS)
         return PFS_ERR_NOPACK;
@@ -130,7 +130,7 @@ static unsigned checker_packets(const uint8_t *image)
     }
     return n + walked * PK_INODE + NATIVE_CPAK_NOTES + 2 * PK_INODE;
 }
-/* osPfsFindFile: the id check, then the notes up to the match, all of them on a miss. A null name or extension
+/* IN_PakFindFile: the id check, then the notes up to the match, all of them on a miss. A null name or extension
  * matches any. */
 static unsigned find_packets(const uint8_t *image, uint16_t company, uint32_t game, const uint8_t *name, const uint8_t *ext)
 {
@@ -188,7 +188,7 @@ int32_t osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel)
     /* The cartridge's osPfsInitPak (us-rev1 0x80447BB0) asks the slot's status first and stores queue, channel,
      * status 0 and activebank 0 only when a pak answers: an empty slot leaves the handle as it was (w6 dump poll 22:
      * g_controllerPakFileSystems+4 and +0x65 stay 0 on the oracle). */
-    ret = __osPfsGetStatus(mq, channel);
+    ret = IN_PakStatus(mq, channel);
     if (ret != 0)
         return ret;
     bind(pfs, mq, channel);
@@ -284,7 +284,7 @@ static int find_note(const uint8_t *image, uint16_t company, uint32_t game, cons
     }
     return -1;
 }
-int32_t osPfsFindFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int32_t *file_no)
+int32_t IN_PakFindFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int32_t *file_no)
 {
     uint8_t *image;
     int32_t ret = usable(pfs, &image);
@@ -306,7 +306,7 @@ static void free_chain(uint8_t *image, unsigned first)
         page = next;
     }
 }
-int32_t osPfsDeleteFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name)
+int32_t IN_PakDeleteFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name)
 {
     uint8_t *image;
     int32_t ret = usable(pfs, &image);
@@ -379,7 +379,7 @@ int32_t osPfsAllocateFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code,
     return ret;
 }
 /* flag 0 reads, 1 writes; offset and size in bytes, both whole 32-byte blocks inside the file. */
-int32_t osPfsReadWriteFile(OSPfs *pfs, int32_t file_no, uint8_t flag, int offset, int nbytes, uint8_t *buffer)
+int32_t IN_PakReadWriteFile(OSPfs *pfs, int32_t file_no, uint8_t flag, int offset, int nbytes, uint8_t *buffer)
 {
     uint8_t *image;
     int32_t ret = usable(pfs, &image);

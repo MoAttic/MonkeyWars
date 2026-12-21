@@ -54,7 +54,7 @@ static void controller_record(void)
     CHECK(Pfs_ReadWriteFile(&pfs, file, 1, 0, sizeof(note), note) == 0);
     CHECK(Pfs_ReadWriteFile(&pfs, file, 0, 0, sizeof(back), back) == 0);
     CHECK(memcmp(note, back, sizeof(note)) == 0);
-    CHECK(osPfsDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext) == 0);
+    CHECK(IN_PakDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext) == 0);
     n64c_shutdown();
     printf("controller_record roundtrip passed\n");
 }
@@ -106,7 +106,7 @@ static void run(void)
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
     CHECK(osPfsFreeBlocks(&pfs, &free_bytes) == 0 && free_bytes == 123 * 256);
     CHECK(osPfsFileState(&pfs, 0, &st) == PFS_ERR_INVALID);
-    CHECK(osPfsFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &file) == PFS_ERR_INVALID);
+    CHECK(IN_PakFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &file) == PFS_ERR_INVALID);
     for (int i = 0; i < 256; i++) data[i] = (u8)(i * 7 + 1);
     CHECK(osPfsAllocateFile(&pfs, 0x3031, 0x4E525745, name, ext, 100, &file) == PFS_ERR_INVALID); /* not whole blocks */
     CHECK(osPfsAllocateFile(&pfs, 0x3031, 0x4E525745, name, ext, 512, &file) == 0 && file == 0);
@@ -114,15 +114,15 @@ static void run(void)
     CHECK(osPfsFreeBlocks(&pfs, &free_bytes) == 0 && free_bytes == 121 * 256);
     CHECK(osPfsFileState(&pfs, 0, &st) == 0 && st.file_size == 512 && st.game_code == 0x4E525745 &&
           st.company_code == 0x3031 && !memcmp(st.game_name, name, 16) && !memcmp(st.ext_name, ext, 4));
-    CHECK(osPfsReadWriteFile(&pfs, file, 1, 256, 256, data) == 0);
-    CHECK(osPfsReadWriteFile(&pfs, file, 0, 256, 256, back) == 0 && !memcmp(data, back, 256));
-    CHECK(osPfsReadWriteFile(&pfs, file, 0, 0, 256, back) == 0 && back[0] == 0 && back[255] == 0); /* new pages are zero */
-    CHECK(osPfsReadWriteFile(&pfs, file, 1, 480, 64, data) == PFS_ERR_INVALID);                      /* past the end */
-    CHECK(osPfsReadWriteFile(&pfs, file, 1, 16, 32, data) == PFS_ERR_INVALID);                       /* unaligned */
+    CHECK(IN_PakReadWriteFile(&pfs, file, 1, 256, 256, data) == 0);
+    CHECK(IN_PakReadWriteFile(&pfs, file, 0, 256, 256, back) == 0 && !memcmp(data, back, 256));
+    CHECK(IN_PakReadWriteFile(&pfs, file, 0, 0, 256, back) == 0 && back[0] == 0 && back[255] == 0); /* new pages are zero */
+    CHECK(IN_PakReadWriteFile(&pfs, file, 1, 480, 64, data) == PFS_ERR_INVALID);                      /* past the end */
+    CHECK(IN_PakReadWriteFile(&pfs, file, 1, 16, 32, data) == PFS_ERR_INVALID);                       /* unaligned */
     CHECK(osPfsAllocateFile(&pfs, 1, 2, (u8 *)"BIG", NULL, 123 * 256, &file) == PFS_ERR_DATA_FULL);
     CHECK(osPfsAllocateFile(&pfs, 1, 2, (u8 *)"BIG", NULL, 121 * 256, &file) == 0 && file == 1);
-    CHECK(osPfsDeleteFile(&pfs, 1, 2, (u8 *)"BIG", NULL) == 0);
-    CHECK(osPfsFindFile(&pfs, 1, 2, (u8 *)"BIG", NULL, &file) == PFS_ERR_INVALID);
+    CHECK(IN_PakDeleteFile(&pfs, 1, 2, (u8 *)"BIG", NULL) == 0);
+    CHECK(IN_PakFindFile(&pfs, 1, 2, (u8 *)"BIG", NULL, &file) == PFS_ERR_INVALID);
     for (unsigned i = 0; i < 16; i++) { /* the note table fills before the pages do */
         u8 n[16] = {0};
         n[0] = (u8)('a' + i);
@@ -133,8 +133,8 @@ static void run(void)
     /* the card is the file: a new run finds the same files */
     n64c_init(&cfg);
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
-    CHECK(osPfsFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &file) == 0 && file == 0);
-    CHECK(osPfsReadWriteFile(&pfs, file, 0, 256, 256, back) == 0 && !memcmp(data, back, 256));
+    CHECK(IN_PakFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &file) == 0 && file == 0);
+    CHECK(IN_PakReadWriteFile(&pfs, file, 0, 256, 256, back) == 0 && !memcmp(data, back, 256));
     n64c_shutdown();
 }
 /* Canonical raw 32 KiB Controller Pak (.mpk) roundtrip across all five cartridge regions (US v1.1, US v1.0, EU, EU-X,
@@ -173,7 +173,7 @@ static void five_regions_roundtrip(void)
         for (size_t i = 0; i < sizeof payload; i++)
             payload[i] = (u8)(regions[r].seed ^ (i * 13u + r));
         CHECK(osPfsAllocateFile(&pfs, 0x3531, regions[r].game_code, name, ext, sizeof payload, &file) == 0);
-        CHECK(osPfsReadWriteFile(&pfs, file, 1, 0, sizeof payload, payload) == 0);
+        CHECK(IN_PakReadWriteFile(&pfs, file, 1, 0, sizeof payload, payload) == 0);
     }
     n64c_shutdown();
 
@@ -196,10 +196,10 @@ static void five_regions_roundtrip(void)
         for (size_t i = 0; i < sizeof payload; i++)
             payload[i] = (u8)(regions[r].seed ^ (i * 13u + r));
         memset(back, 0, sizeof back);
-        CHECK(osPfsFindFile(&pfs, 0x3531, regions[r].game_code, name, ext, &file) == 0);
+        CHECK(IN_PakFindFile(&pfs, 0x3531, regions[r].game_code, name, ext, &file) == 0);
         CHECK(osPfsFileState(&pfs, file, &st) == 0 && st.file_size == sizeof payload &&
               st.company_code == 0x3531 && st.game_code == regions[r].game_code);
-        CHECK(osPfsReadWriteFile(&pfs, file, 0, 0, sizeof back, back) == 0);
+        CHECK(IN_PakReadWriteFile(&pfs, file, 0, 0, sizeof back, back) == 0);
         CHECK(memcmp(payload, back, sizeof payload) == 0);
     }
     n64c_shutdown();
@@ -245,7 +245,7 @@ static void dexdrive(void)
     for (size_t i = 0; i < sizeof payload; i++)
         payload[i] = (u8)(i * 11u + 5u);
     CHECK(osPfsAllocateFile(&pfs, 0x3531, 0x4E525745, name, ext, sizeof payload, &n) == 0);
-    CHECK(osPfsReadWriteFile(&pfs, n, 1, 0, sizeof payload, payload) == 0);
+    CHECK(IN_PakReadWriteFile(&pfs, n, 1, 0, sizeof payload, payload) == 0);
     n64c_shutdown();
 
     f = fopen(dex_path, "rb");
@@ -260,9 +260,9 @@ static void dexdrive(void)
     n64c_init(&cfg);
     osCreateMesgQueue(&mq, buf, 4);
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
-    CHECK(osPfsFindFile(&pfs, 0x3531, 0x4E525745, name, ext, &n) == 0);
+    CHECK(IN_PakFindFile(&pfs, 0x3531, 0x4E525745, name, ext, &n) == 0);
     CHECK(osPfsFileState(&pfs, n, &st) == 0 && st.file_size == sizeof payload);
-    CHECK(osPfsReadWriteFile(&pfs, n, 0, 0, sizeof got, got) == 0 && !memcmp(got, payload, sizeof got));
+    CHECK(IN_PakReadWriteFile(&pfs, n, 0, 0, sizeof got, got) == 0 && !memcmp(got, payload, sizeof got));
     n64c_shutdown();
 
     /* the magic with a wrong total size is not a card */

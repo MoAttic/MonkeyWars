@@ -2898,7 +2898,7 @@ static void rumble(void)
     CHECK(n64c_cont_init(NULL, &bits, status) == 0);
     CHECK(status[1].status & CONT_CARD_ON);
     CHECK(!(status[0].status & CONT_CARD_ON));
-    CHECK(__osPfsGetStatus(NULL, 1) == 0);
+    CHECK(IN_PakStatus(NULL, 1) == 0);
     CHECK(native_motor_init(NULL, &pfs, 1) == 0 && pfs.channel == 1 && pfs.activebank == 0x80);
     int start_count = plays, stop_count = stops;
     CHECK(native_motor_start(&pfs) == 0 && plays == start_count + 1 && last_haptic == 1);

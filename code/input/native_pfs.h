@@ -50,14 +50,14 @@ typedef struct OSPfsState {
 } OSPfsState;
 int32_t osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel);
 /* Is anything in the slot: 0 when a Pak answers, PFS_ERR_NOPACK when not. */
-int32_t __osPfsGetStatus(OSMesgQueue *mq, int channel);
+int32_t IN_PakStatus(OSMesgQueue *mq, int channel);
 int32_t osPfsFileState(OSPfs *pfs, int file_no, OSPfsState *state);
 int32_t osPfsFreeBlocks(OSPfs *pfs, int32_t *bytes_not_used);
-int32_t osPfsReadWriteFile(OSPfs *pfs, int32_t file_no, uint8_t flag, int offset, int nbytes, uint8_t *buffer);
-int32_t osPfsDeleteFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name);
+int32_t IN_PakReadWriteFile(OSPfs *pfs, int32_t file_no, uint8_t flag, int offset, int nbytes, uint8_t *buffer);
+int32_t IN_PakDeleteFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name);
 int32_t osPfsAllocateFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int nbytes,
                       int32_t *file_no);
-int32_t osPfsFindFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int32_t *file_no);
+int32_t IN_PakFindFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int32_t *file_no);
 /* Validate the id area of the Pak, repair it when it is damaged and load the file system layout into the handle. */
 int32_t native_pfs_check_id(OSPfs *pfs);
 #if __SIZEOF_POINTER__ > 4

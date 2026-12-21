@@ -87,14 +87,14 @@ int main(void)
     CHECK(osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == 0 && mq.validCount == 0);
     CHECK(pad[0].button == 0x8000 && pad[0].stick_x == -5 && pad[0].stick_y == 7 && pad[1].errno_ == CONT_ERR_NO_CONTROLLER);
     /* EEPROM as a file */
-    CHECK(osEepromProbe(&mq) == 1);
+    CHECK(IN_EepromProbe() == 1);
     u8 blk[16], rd[16];
     for (int i = 0; i < 16; i++) blk[i] = (u8)(0xA0 + i);
-    CHECK(osEepromLongWrite(&mq, 3, blk, 16) == 0);
-    CHECK(osEepromLongRead(&mq, 3, rd, 16) == 0 && memcmp(blk, rd, 16) == 0);
-    CHECK(osEepromLongRead(&mq, 0, rd, 8) == 0 && rd[0] == 0xFF); /* erased */
-    CHECK(osEepromLongRead(&mq, 63, rd, 16) == -1);                  /* beyond 4 Kbit */
-    CHECK(osContRamRead(&mq, 0, 0, rd) == -1);                       /* no Pak configured */
+    CHECK(IN_EepromWrite(3, blk, 16) == 0);
+    CHECK(IN_EepromRead(3, rd, 16) == 0 && memcmp(blk, rd, 16) == 0);
+    CHECK(IN_EepromRead(0, rd, 8) == 0 && rd[0] == 0xFF); /* erased */
+    CHECK(IN_EepromRead(63, rd, 16) == -1);                 /* beyond 4 Kbit */
+    CHECK(IN_PakRead(&mq, 0, 0, rd) == -1);                       /* no Pak configured */
     n64c_shutdown();
     /* Pak present */
     cfg.pak_path = pak;
@@ -103,10 +103,10 @@ int main(void)
     u8 b32[32], r32[32];
     for (int i = 0; i < 32; i++) b32[i] = (u8)(i * 3);
     CHECK(n64c_cont_init(&mq, &bits, st) == 0 && (st[0].status & CONT_CARD_ON));
-    CHECK(osContRamWrite(&mq, 0, 5, b32) == 0 && osContRamRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
+    CHECK(IN_PakWrite(&mq, 0, 5, b32) == 0 && IN_PakRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
     n64c_shutdown();
     n64c_init(&cfg); /* persists across runs */
-    CHECK(osContRamRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
+    CHECK(IN_PakRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
     /* SP task dispatch: handler runs, then SP and DP events reach the registered queues */
     OSMesgQueue spq, dpq;
     OSMesg spb[2], dpb[2];

@@ -221,7 +221,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
 
 s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name,
                   u8 *company, u8 *code) {
-    extern s32 osPfsDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name);
+    extern s32 IN_PakDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name);
     extern s32 Note_UpdateStatus(s32 ch);
     s32 result;
     u8 name[16];
@@ -254,7 +254,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
         if (result == 0) {
             result = Pfs_ReadWriteFile(pfs, *file_no, 1, offset, size, data);
             if (result != 0) {
-                osPfsDeleteFile(pfs, company_code, game_code, name, ext);
+                IN_PakDeleteFile(pfs, company_code, game_code, name, ext);
                 result = -1;
             }
         }

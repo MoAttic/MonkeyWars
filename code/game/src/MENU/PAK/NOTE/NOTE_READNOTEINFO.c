@@ -16,7 +16,7 @@ extern void Cache_ReleaseResource(void *, void *);
 /* Writes a note to the Controller Pak on channel ch: refuses with -2 unless the pak is ready,
    takes the controller lock and, when the pak has no pending error, converts the extension and
    game name to pak font codes, allocates the note rounded up to whole 256-byte blocks through
-   osPfsAllocateFile (osPfsAllocateFile), writes the data through osPfsReadWriteFile (Pfs_ReadWriteFile),
+   osPfsAllocateFile (osPfsAllocateFile), writes the data through IN_PakReadWriteFile (Pfs_ReadWriteFile),
    deletes the note again if the write fails, refreshes the pak state through Note_UpdateStatus and
    returns 0 or -1. */
 
@@ -206,7 +206,7 @@ s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, u8 *name, u8 *ext, s32 *si
 }
 
 s32 Note_DeleteNote(s32 ch, s32 index) {
-    extern s32 osPfsDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, char *game_name, char *ext_name);
+    extern s32 IN_PakDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, char *game_name, char *ext_name);
     extern s32 Note_UpdateStatus(s32 ch);
     s32 result = 0;
 
@@ -219,13 +219,13 @@ s32 Note_DeleteNote(s32 ch, s32 index) {
     g_controllerPakFrontendState = 2;
     if (result == 0) {
 #if __SIZEOF_POINTER__ > 4
-        result = osPfsDeleteFile(&g_controllerPakFileSystems[ch], GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[index].company_code,
+        result = IN_PakDeleteFile(&g_controllerPakFileSystems[ch], GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[index].company_code,
                                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[index].game_code,
                                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[index].game_name,
                                GUEST_GET(g_controllerPakNoteLists, PakDirectory *)[ch].notes[index].ext_name);
 #else
 #line 174
-        result = osPfsDeleteFile(&g_controllerPakFileSystems[ch], g_controllerPakNoteLists[ch].notes[index].company_code,
+        result = IN_PakDeleteFile(&g_controllerPakFileSystems[ch], g_controllerPakNoteLists[ch].notes[index].company_code,
                                g_controllerPakNoteLists[ch].notes[index].game_code,
                                g_controllerPakNoteLists[ch].notes[index].game_name,
                                g_controllerPakNoteLists[ch].notes[index].ext_name);

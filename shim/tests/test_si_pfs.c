@@ -51,15 +51,15 @@ static void pfs_packets(OSMesgQueue *mq)
     COSTS(osPfsFreeBlocks(&pfs, &n), 0, 17);
     /* id check, search 17, free blocks 17, free note 2, inode read 16, two pages cleared 20, inode write 16, note */
     COSTS(osPfsAllocateFile(&pfs, 0x3031, 0x4E525745, name, ext, 512, &n), 0, 90);
-    COSTS(osPfsFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &n), 0, 2);
-    COSTS(osPfsReadWriteFile(&pfs, n, 1, 0, 64, block), 0, 4);    /* id, note, two blocks */
-    COSTS(osPfsReadWriteFile(&pfs, n, 0, 224, 64, block), 0, 20); /* crosses a page: the inode read */
+    COSTS(IN_PakFindFile(&pfs, 0x3031, 0x4E525745, name, ext, &n), 0, 2);
+    COSTS(IN_PakReadWriteFile(&pfs, n, 1, 0, 64, block), 0, 4);    /* id, note, two blocks */
+    COSTS(IN_PakReadWriteFile(&pfs, n, 0, 224, 64, block), 0, 20); /* crosses a page: the inode read */
     COSTS(osPfsFileState(&pfs, n, &state), 0, 18);
     COSTS(osPfsInitPak(mq, &pfs, 0), 0, 117); /* a named note walks its chain: its inode read and the cache's */
     COSTS(native_pfs_check_id(&pfs), 0, 2);
     /* id check, search 2, note, inode read, two pages summed, inode write, note cleared */
-    COSTS(osPfsDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), 0, 57);
-    COSTS(osPfsDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), PFS_ERR_INVALID, 18);
+    COSTS(IN_PakDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), 0, 57);
+    COSTS(IN_PakDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), PFS_ERR_INVALID, 18);
 #undef COSTS
 }
 static void run_pak(const char *path)
@@ -77,7 +77,7 @@ static void run_pak(const char *path)
     CHECK(sizeof(OSPfs) == 0x68 || sizeof(void *) != 4);
     if (!path) {
         OSTime t = osGetTime();
-        CHECK(__osPfsGetStatus(&mq, 0) == PFS_ERR_NOPACK && osGetTime() - t == TALKING);
+        CHECK(IN_PakStatus(&mq, 0) == PFS_ERR_NOPACK && osGetTime() - t == TALKING);
         OSPfs before = pfs;
         CHECK(osPfsInitPak(&mq, &pfs, 0) == PFS_ERR_NOPACK);
         /* the cartridge's osPfsInitPak asks the status first and binds only when a pak answers (wave 6 R3) */
@@ -86,7 +86,7 @@ static void run_pak(const char *path)
         t = osGetTime();
         CHECK(native_motor_init(&mq, &pfs, 0) == PFS_ERR_NOPACK && osGetTime() - t == 2 * TALKING);
     } else {
-        CHECK(__osPfsGetStatus(&mq, 0) == 0);
+        CHECK(IN_PakStatus(&mq, 0) == 0);
         CHECK(osPfsInitPak(&mq, &pfs, 0) == 0 && pfs.status == PFS_INITIALIZED && pfs.dir_size == 16);
         OSTime t = osGetTime();
         CHECK(native_motor_init(&mq, &pfs, 0) == PFS_ERR_DEVICE && pfs.activebank == 0x80 && osGetTime() - t == 4 * TALKING); /* the four probe packets */
@@ -100,7 +100,7 @@ static void run_pak(const char *path)
     pfs.activebank = 0xFF;
     CHECK(native_motor_init(&mq, &pfs, 7) == PFS_ERR_NOPACK && pfs.activebank == 0x80);
     t = osGetTime();
-    CHECK(__osPfsGetStatus(&mq, 1) == PFS_ERR_NOPACK && __osPfsGetStatus(&mq, 7) == PFS_ERR_NOPACK);
+    CHECK(IN_PakStatus(&mq, 1) == PFS_ERR_NOPACK && IN_PakStatus(&mq, 7) == PFS_ERR_NOPACK);
     CHECK(osGetTime() - t == SILENT);
     CHECK(osPfsInitPak(&mq, &pfs, 3) == PFS_ERR_NOPACK && pfs.channel == 7); /* untouched: native_motor_init's 7 */
     pfs.channel = 3;
@@ -108,10 +108,10 @@ static void run_pak(const char *path)
     pfs.status = 0;
     CHECK(osPfsFileState(&pfs, 0, &state) == PFS_ERR_INVALID);
     CHECK(osPfsFreeBlocks(&pfs, &n) == PFS_ERR_INVALID && n == 77);
-    CHECK(osPfsReadWriteFile(&pfs, 0, 0, 0, 32, (u8 *)&state) == PFS_ERR_INVALID);
-    CHECK(osPfsDeleteFile(&pfs, 1, 2, name, ext) == PFS_ERR_INVALID);
+    CHECK(IN_PakReadWriteFile(&pfs, 0, 0, 0, 32, (u8 *)&state) == PFS_ERR_INVALID);
+    CHECK(IN_PakDeleteFile(&pfs, 1, 2, name, ext) == PFS_ERR_INVALID);
     CHECK(osPfsAllocateFile(&pfs, 1, 2, name, ext, 256, &n) == PFS_ERR_INVALID && n == 77);
-    CHECK(osPfsFindFile(&pfs, 1, 2, name, ext, &n) == PFS_ERR_INVALID && n == 77);
+    CHECK(IN_PakFindFile(&pfs, 1, 2, name, ext, &n) == PFS_ERR_INVALID && n == 77);
     CHECK(native_motor_start(&pfs) == 0 && native_motor_stop(&pfs) == 0);
 #if __SIZEOF_POINTER__ > 4
     native_pfs_set_queue(&pfs, &mq);

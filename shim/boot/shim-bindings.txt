@@ -34,13 +34,13 @@ Control_StartMotorEuX native_motor_start sdk/libultra/os/control_updatecontrolle
 __osSiGetAccess __osSiGetAccess sdk/libultra/os/siaccess/siaccess.CPP one-slot queue created on first use, then a blocking receive; every SI exchange in OS_2 and PFS brackets with it
 __osSiRelAccess __osSiRelAccess sdk/libultra/os/siaccess.CPP non-blocking send of the token back to the SI access queue
 osPfsInitPak osPfsInitPak src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:116 (queue, handle, channel) result 0 or a PFS error; sdk/libultra/pfs/ospfschecker.CPP:34
-__osPfsGetStatus __osPfsGetStatus sdk/libultra/pfs/pfs_decodechannelstatus.CPP:38 status request on one channel; 1 empty slot, 2 new pak, 4 controller fail
+__osPfsGetStatus IN_PakStatus sdk/libultra/pfs/pfs_decodechannelstatus.CPP:38 status request on one channel; 1 empty slot, 2 new pak, 4 controller fail
 osPfsFileState osPfsFileState src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:83 (handle, file index, state out) per note state of 16 notes
 osPfsFreeBlocks osPfsFreeBlocks src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:96 free space into the caller's int
-Pfs_ReadWriteFile osPfsReadWriteFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:203 (handle, file, flag 0 read 1 write, offset, size, buffer)
-osPfsDeleteFile osPfsDeleteFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:205 (handle, company, game code, name, ext) removes the note after a failed write
+Pfs_ReadWriteFile IN_PakReadWriteFilesrc/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:203 (handle, file, flag 0 read 1 write, offset, size, buffer)
+osPfsDeleteFile IN_PakDeleteFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:205 (handle, company, game code, name, ext) removes the note after a failed write
 osPfsAllocateFile osPfsAllocateFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:197 (handle, company, game code, name, ext, size, file index out)
-osPfsFindFile osPfsFindFile sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:104 (handle, company, game code, name, ext, file index out) directory scan
+osPfsFindFile IN_PakFindFile sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:104 (handle, company, game code, name, ext, file index out) directory scan
 osPfsRepairId native_pfs_check_id src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c:178 reads page 1, verifies/repairs the id block and loads the layout into the handle; sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:28
 Math_Cosf n64c_cosf src/sdk/lib_802BB630/802BB630.CPP:22-60 cos of a float, zero beyond 2^28; called as cot = cos/sin in 802BBEC0.CPP:48,100
 Gu_Sinf n64c_sinf src/sdk/lib_802BB630/802BC200.CPP:13-50 sin of a float, zero beyond 2^28; divisor of the cotangent in 802BBEC0.CPP:48,100

@@ -248,11 +248,11 @@ s32 n64c_cont_start_query(OSMesgQueue *mq);
 void n64c_cont_get_query(OSContStatus *status);
 s32 n64c_cont_start_read_data(OSMesgQueue *mq);
 void n64c_cont_get_read_data(IN_PadState *pad);
-s32 osEepromProbe(OSMesgQueue *mq);
-s32 osEepromLongRead(OSMesgQueue *mq, u8 block, u8 *buf, int n);
-s32 osEepromLongWrite(OSMesgQueue *mq, u8 block, u8 *buf, int n);
-s32 osContRamRead(OSMesgQueue *mq, int channel, u16 address, u8 *buffer);
-s32 osContRamWrite(OSMesgQueue *mq, int channel, u16 address, u8 *buffer);
+s32 IN_EepromProbe(void);
+s32 IN_EepromRead(u8 block, u8 *buf, int n);
+s32 IN_EepromWrite(u8 block, u8 *buf, int n);
+s32 IN_PakRead(OSMesgQueue *mq, int channel, u16 address, u8 *buffer);
+s32 IN_PakWrite(OSMesgQueue *mq, int channel, u16 address, u8 *buffer);
 /* RSP task dispatch (n64c_glue.c) */
 typedef struct OSTask {
     u32 type, flags;

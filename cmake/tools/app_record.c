@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Validate the streaming host's declaration in a Linux package. */
+/* Validate the screencast host's declaration in a Linux package. */
 #include "../../code/qcommon/com_json.h"
 #include <stdio.h>
 #include <string.h>
@@ -37,6 +37,6 @@ int main(void) {
               Com_JsonSize(art) == 1 &&
               equal(Com_JsonMember(art, "Portrait"), "/usr/share/pixmaps/monkeywars-cover.png");
     Com_JsonFree(app);
-    if (!ok) fputs("Invalid MonkeyWars streaming declaration\n", stderr);
+    if (!ok) fputs("Invalid MonkeyWars screencast declaration\n", stderr);
     return !ok;
 }

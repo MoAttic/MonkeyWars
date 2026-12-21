@@ -130,14 +130,14 @@ install(FILES "${package_dir}/${RAGE_PACKAGE}.desktop" DESTINATION share/applica
 install(FILES "${package_dir}/${RAGE_PACKAGE}.png" DESTINATION share/icons/hicolor/256x256/apps COMPONENT deb)
 install(FILES "${package_dir}/${RAGE_PACKAGE}.svg" DESTINATION share/icons/hicolor/scalable/apps COMPONENT deb)
 install(FILES "${package_dir}/copyright" DESTINATION "share/doc/${RAGE_PACKAGE}" COMPONENT deb)
-# Optional launcher declaration under share/${RAGE_STREAMING_APPS_DIR} and a 600x900 cover in /usr/share/pixmaps.
-# Set RAGE_STREAMING_APPS_DIR in the environment or CMake cache to override the default games/apps.d path.
-if(NOT "$ENV{RAGE_STREAMING_APPS_DIR}" STREQUAL "")
-    set(RAGE_STREAMING_APPS_DIR "$ENV{RAGE_STREAMING_APPS_DIR}")
-elseif(NOT RAGE_STREAMING_APPS_DIR)
-    set(RAGE_STREAMING_APPS_DIR "games/apps.d")
+# Optional launcher declaration under share/${RAGE_SCREENCAST_APPS_DIR} and a 600x900 cover in /usr/share/pixmaps.
+# Set RAGE_SCREENCAST_APPS_DIR in the environment or CMake cache to override the default games/apps.d path.
+if(NOT "$ENV{RAGE_SCREENCAST_APPS_DIR}" STREQUAL "")
+    set(RAGE_SCREENCAST_APPS_DIR "$ENV{RAGE_SCREENCAST_APPS_DIR}")
+elseif(NOT RAGE_SCREENCAST_APPS_DIR)
+    set(RAGE_SCREENCAST_APPS_DIR "games/apps.d")
 endif()
-install(FILES "${package_dir}/monkeywars.json" DESTINATION "share/${RAGE_STREAMING_APPS_DIR}" COMPONENT deb)
+install(FILES "${package_dir}/monkeywars.json" DESTINATION "share/${RAGE_SCREENCAST_APPS_DIR}" COMPONENT deb)
 install(FILES "${package_dir}/monkeywars-cover.png" DESTINATION share/pixmaps COMPONENT deb)
 
 # Version: the tag's version for releases (-DRAGE_PACKAGE_VERSION=1.2.3), else <cmake version>+<count>.g<sha7>

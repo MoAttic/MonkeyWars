@@ -12,7 +12,7 @@
 
 enum { STICK_MAX = 80, MAX_WHEEL_PENDING = 2, MAX_MENU_WHEEL_STEPS = 8 };
 enum { MENU_MIN_DRAG_PIXELS = 8 };
-/* A streaming client can mirror a click across two mouse devices. An activation is dropped only when the one before it
+/* A screencast client can mirror a click across two mouse devices. An activation is dropped only when the one before it
  * came from another device this close. Two clicks of one device, a double click, are two activations. */
 enum { MENU_MIRROR_WINDOW_MS = 150 };
 /* How far a drag on a menu goes for one step, as a fraction of the menu's size, never less than MENU_MIN_DRAG_PIXELS so a

@@ -5,7 +5,7 @@ set -eu
 test "$#" -ge 2
 validator=$1
 shift
-apps=$(printf '%s' "${RAGE_STREAMING_APPS_DIR:-games/apps.d}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
+apps=$(printf '%s' "${RAGE_SCREENCAST_APPS_DIR:-games/apps.d}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
 here=$(dirname "$0")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -65,5 +65,5 @@ for deb do
     if awk '$6 == "./usr/lib/monkeywars/MonkeyWarsInstaller" { found=1 } END { exit !found }' "$tmp/list"; then
         check_x11_binary /usr/lib/monkeywars/MonkeyWarsInstaller MonkeyWarsInstaller.bin "$deb"
     fi
-    echo "Verified $deb streaming declaration, desktop launcher, 600x900 cover, and X11 dialog support"
+    echo "Verified $deb screencast declaration, desktop launcher, 600x900 cover, and X11 dialog support"
 done

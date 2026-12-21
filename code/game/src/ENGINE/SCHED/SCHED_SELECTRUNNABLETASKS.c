@@ -236,7 +236,6 @@ void Sched_InitializeSchedulerThread(Panel *panel, s32 threadStack, s32 priority
     osCreateMesgQueue(panel->row0, panel->row0Slots, 8);
     osCreateMesgQueue(panel->row1, panel->row1Slots, 8);
     osSetEventMesg(4, panel->row0, 667);
-    osSetEventMesg(9, panel->row0, 668);
     osSetEventMesg(14, panel->row0, 669);
     Boot_DisplaySetEvent(panel->row0, 666, style);
     (void)threadStack; /* the scheduler is a native task: no thread and no stack */

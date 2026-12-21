@@ -56,8 +56,8 @@ enum {
 };
 static void rsp_task_done(void *graphics)
 {
-    n64c_event_post(OS_EVENT_SP);
-    if (graphics) n64c_event_post(OS_EVENT_DP);
+    (void)graphics;
+    n64c_event_post(OS_EVENT_SP); /* the RSP and the RDP finish together: one event ends the task */
 }
 void osSpTaskStartGo(OSTask *t)
 {

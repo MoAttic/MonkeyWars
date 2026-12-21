@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Game glue for the clean n64c scheduler. The original scheduler bodies mixed the scheduling contract (which the
- * port gets from n64c_scsched.c) with work that belongs to the game: the retrace-time frame ring and its
+ * port gets from the scheduler below) with work that belongs to the game: the retrace-time frame ring and its
  * counters, the timing statistics shown by the profiler, the screen-mode and controller-pak checks, and the
  * fade after the pre-reset interrupt. That work is done here by calling the game's own functions and data, and
  * is attached to the scheduler through its hooks. Each piece cites the RW source that states what it does:
@@ -328,22 +328,161 @@ void n64c_game_prenmi(OSSched *sc)
     SoundVoicePool_StopAll(SoundVoicePool_GetGlobalState());
     g_schedulerShutdownPending = 1;
     g_schedulerFrameCountdown = 0x14;
+    (void)sc;
+}
+
+/* ---- the task scheduler ----
+ * The game's scheduler as the game sees it: tasks arrive on the command queue, one runs at a time, the RSP and the RDP finish
+ * it together, the task's own queue hears of it, and every client hears every retrace. The interrupt queue (the game made
+ * it, Sched_InitializeSchedulerThread) carries the retrace, the task done and the command messages to Sched_TaskStep, a
+ * native task. Audio plays through the native mixer, so a task here is a graphics task. */
+enum { SC_PENDING_MAX = 8, SC_CLIENTS_MAX = 4 };
+static OSSched *sc_self;
+static OSMesgQueue *sc_clients[SC_CLIENTS_MAX];
+static unsigned sc_client_count;
+static OSScTask *sc_pending[SC_PENDING_MAX];
+static unsigned sc_pending_count;
+static OSScTask *sc_running;
 #if __SIZEOF_POINTER__ > 4
-    if (is_guest_task(sc)) {
-        N64cGuestSched *gsc = (N64cGuestSched *)sc;
-        for (u32 cw = gsc->clientList; cw; ) {
-            N64cGuestScClient *gc = (N64cGuestScClient *)guest_pointer(cw);
-            if (!gc) break;
-            cw = gc->next;
-            OSMesgQueue *q = (OSMesgQueue *)guest_pointer(gc->msgQ);
-            if (q) osSendMesg(q, (OSMesg){.ptr = &gsc->prenmiMsg}, OS_MESG_NOBLOCK);
-        }
-        return;
+static void *sc_task_fb(const OSScTask *t) { return is_guest_task(t) ? guest_pointer(((const N64cGuestScTask *)t)->framebuffer) : t->framebuffer; }
+static OSTask *sc_task_list(OSScTask *t) { return is_guest_task(t) ? (OSTask *)&((N64cGuestScTask *)t)->list : &t->list; }
+static OSMesgQueue *sc_task_msgq(const OSScTask *t) { return is_guest_task(t) ? (OSMesgQueue *)guest_pointer(((const N64cGuestScTask *)t)->msgQ) : t->msgQ; }
+static OSMesg sc_task_msg(const OSScTask *t)
+{
+    if (is_guest_task(t)) {
+        u32 w = ((const N64cGuestScTask *)t)->msg;
+        void *p = guest_pointer(w);
+        return (OSMesg){.ptr = p ? p : (void *)(uintptr_t)w};
     }
+    return t->msg;
+}
+static OSMesgQueue *sc_intq(OSSched *sc) { return is_guest_task(sc) ? (OSMesgQueue *)((N64cGuestSched *)sc)->interruptQueue : &sc->interruptQueue; }
+static OSMesgQueue *sc_cmdq(OSSched *sc) { return is_guest_task(sc) ? (OSMesgQueue *)((N64cGuestSched *)sc)->commandQueue : &sc->commandQueue; }
+static s32 sc_queue_depth(OSMesgQueue *q) { return n64c_mesg_queue_is_guest(q) ? ((const s32 *)q)[2] : q->validCount; }
+static void *sc_prenmi_message(OSSched *sc) { return is_guest_task(sc) ? (void *)&((N64cGuestSched *)sc)->prenmiMsg : (void *)&sc->prenmiMsg; }
+#else
+static void *sc_task_fb(const OSScTask *t) { return t->framebuffer; }
+static OSTask *sc_task_list(OSScTask *t) { return &t->list; }
+static OSMesgQueue *sc_task_msgq(const OSScTask *t) { return t->msgQ; }
+static OSMesg sc_task_msg(const OSScTask *t) { return t->msg; }
+static OSMesgQueue *sc_intq(OSSched *sc) { return &sc->interruptQueue; }
+static OSMesgQueue *sc_cmdq(OSSched *sc) { return &sc->commandQueue; }
+static s32 sc_queue_depth(OSMesgQueue *q) { return q->validCount; }
+static void *sc_prenmi_message(OSSched *sc) { return &sc->prenmiMsg; }
 #endif
-    OSScClient *c;
-    for (c = sc->clientList; c; c = c->next)
-        osSendMesg(c->msgQ, (OSMesg){.ptr = &sc->prenmiMsg}, OS_MESG_NOBLOCK);
+
+/* A client hears every retrace through its own queue. */
+void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ)
+{
+    (void)sc;
+    (void)client;
+    if (sc_client_count == SC_CLIENTS_MAX) n64c_memory_stop("sched-client-table-full");
+    sc_clients[sc_client_count++] = msgQ;
+}
+/* The queue a client posts to: submitted tasks wake the scheduler through it. */
+OSMesgQueue *osScGetCmdQ(OSSched *sc) { return sc_intq(sc); }
+
+static void sc_enqueue(OSScTask *t)
+{
+    if (sc_pending_count == SC_PENDING_MAX) n64c_memory_stop("sched-task-queue-full");
+    sc_pending[sc_pending_count++] = t;
+}
+/* Take every task waiting on the command queue. command: the command message's drain, whose tasks the game's command hook
+ * sees first; the retrace's drain calls no hook. */
+static void sc_drain(OSSched *sc, int command)
+{
+    OSMesg m;
+    while (osRecvMesg(sc_cmdq(sc), &m, OS_MESG_NOBLOCK) == 0)
+        if (m.ptr) {
+            if (command)
+                n64c_game_task_command(m.ptr);
+            sc_enqueue(m.ptr);
+        }
+}
+/* Start the oldest task when none runs. A graphics task waits while its buffer is the one on screen or the game says the
+ * frame ring has no room. */
+static void sc_schedule(OSSched *sc)
+{
+    if (sc_running || !sc_pending_count) return;
+    OSScTask *t = sc_pending[0];
+    if (glue_task_type(t) == M_GFXTASK) {
+        void *fb = sc_task_fb(t);
+        if ((fb && fb == Boot_DisplayCurrent()) || !n64c_game_task_ready(t)) return;
+    }
+    for (unsigned i = 1; i < sc_pending_count; i++) sc_pending[i - 1] = sc_pending[i];
+    sc_pending_count--;
+    sc_running = t;
+    n64c_game_task_event(sc, t, N64C_SC_TASK_START);
+    osSpTaskLoad(sc_task_list(t));
+    osSpTaskStartGo(sc_task_list(t));
+}
+/* The RSP and the RDP are done with the task. The task's queue hears of it as the RSP finishes, the buffer changes hands once
+ * the RDP has finished too. */
+static void sc_task_done(OSSched *sc)
+{
+    OSScTask *t = sc_running;
+    if (!t) return;
+    sc_running = NULL;
+    const u32 kind = glue_task_type(t);
+    const u32 flags = glue_task_flags(t);
+    n64c_game_task_event(sc, t, N64C_SC_RSP_DONE);
+    OSMesgQueue *mq = sc_task_msgq(t);
+    if (mq && (kind != M_GFXTASK || (flags & OS_SC_LAST_TASK)))
+        osSendMesg(mq, sc_task_msg(t), OS_MESG_BLOCK);
+    if (kind == M_GFXTASK) {
+        n64c_game_task_event(sc, t, N64C_SC_RDP_DONE);
+        if ((flags & OS_SC_LAST_TASK) && (flags & OS_SC_SWAPBUFFER))
+            Boot_DisplaySwap(sc_task_fb(t));
+    }
+    sc_schedule(sc);
+}
+static void sc_retrace(OSSched *sc)
+{
+    if (n64c_game_pre_retrace())
+        return;
+    sc_drain(sc, 0);
+    sc_schedule(sc);
+    for (unsigned i = 0; i < sc_client_count; i++)
+        /* The cartridge's scheduler drops retrace notifications once two messages are pending. */
+        if (sc_queue_depth(sc_clients[i]) < 2)
+            osSendMesg(sc_clients[i], (OSMesg){.ptr = sc}, OS_MESG_NOBLOCK);
+    n64c_game_retrace();
+}
+/* The pre-reset message: the game stops its sound and starts the fade, and every client hears the reset is coming. */
+static void sc_prenmi(OSSched *sc)
+{
+    n64c_game_prenmi(sc);
+    for (unsigned i = 0; i < sc_client_count; i++)
+        osSendMesg(sc_clients[i], (OSMesg){.ptr = sc_prenmi_message(sc)}, OS_MESG_NOBLOCK);
+}
+/* One interrupt queue message of the scheduler, run as a native task step with no thread and no stack. */
+void Sched_TaskStep(void *message, unsigned guest_word, void *arg)
+{
+    OSSched *sc = arg;
+    const OSMesg m = {.ptr = message};
+    (void)guest_word;
+    sc_self = sc;
+    /* The whole slot is the key: on a 64-bit host the low half of a task pointer is never taken for a word. */
+    switch (n64c_mesg_key(m)) {
+    case N64C_SC_RETRACE_MSG:
+        sc_retrace(sc);
+        break;
+    case N64C_SC_SP_DONE_MSG:
+        sc_task_done(sc);
+        break;
+    case N64C_SC_CMD_MSG:
+        sc_drain(sc, 1);
+        sc_schedule(sc);
+        break;
+    case N64C_SC_PRENMI_MSG:
+        sc_prenmi(sc);
+        break;
+    default:   /* a task posted straight to the queue osScGetCmdQ returned */
+        if (m.ptr) {
+            sc_enqueue(m.ptr);
+            sc_schedule(sc);
+        }
+    }
 }
 
 /* The game has no thread. The first tick is the game's start (version text, floating point control, bring up); every later one
@@ -366,10 +505,7 @@ void n64c_game_scheduler_attach(void)
 {
     game_started = 0;
     Sys_OsSetTick(&g_gameSchedulerMessageQueue, game_tick);
-    n64c_sc_set_pre_retrace_hook(n64c_game_pre_retrace);
-    n64c_sc_set_retrace_hook(n64c_game_retrace);
-    n64c_sc_set_task_hook(n64c_game_task_event);
-    n64c_sc_set_task_ready_hook(n64c_game_task_ready);
-    n64c_sc_set_prenmi_hook(n64c_game_prenmi);
-    n64c_sc_set_command_hook(n64c_game_task_command);
+    sc_client_count = 0;
+    sc_pending_count = 0;
+    sc_running = NULL;
 }

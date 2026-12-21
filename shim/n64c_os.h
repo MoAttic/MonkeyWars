@@ -245,12 +245,11 @@ typedef struct OSTask {
  * done and DP completion was already posted. Returns 0 for that buffer. Any other buffer would need an RDP
  * command interpreter the port does not have: the call exits 78 naming it, never a silent success. */
 s32 osDpSetNextBuffer(void *buffer, u64 size);
-/* Task scheduler (n64c_scsched.c). Written from the public libultra scheduler contract; the layouts below are the
- * offsets the game's own code fixes (client list, task lists, queue positions), not copied code. Message values
- * on the interrupt queue are the ones the game registers: retrace, RSP done, RDP done, pre-NMI, task submitted. */
+/* Task scheduler (code/sys/n64/sched_glue.c). The layouts below are the offsets the game's own code fixes (queue
+ * positions, the pre-NMI message). Message values on the interrupt queue are the ones the game registers: retrace, task
+ * done (the RSP and the RDP finish together), pre-NMI, task submitted. */
 #define N64C_SC_RETRACE_MSG 0x29A
 #define N64C_SC_SP_DONE_MSG 0x29B
-#define N64C_SC_DP_DONE_MSG 0x29C
 #define N64C_SC_PRENMI_MSG 0x29D
 #define N64C_SC_CMD_MSG 6
 #define OS_SC_NEEDS_RDP 0x0001
@@ -340,35 +339,22 @@ _Static_assert(offsetof(N64cGuestSched, curRSPTask) == 0x2F4, "guest curRSPTask 
 _Static_assert(offsetof(N64cGuestSched, doAudio) == 0x300, "guest doAudio at 0x300");
 #endif
 #endif
-void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 numFields);
 void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ);
 OSMesgQueue *osScGetCmdQ(OSSched *sc);
 void Sched_TaskStep(void *message, unsigned guest_word, void *sc); /* the scheduler task's step: one interrupt queue message */
 /* The scheduler thread's handlers, one per interrupt-queue message, and its task-list helpers. */
-void n64c_sc_retrace(OSSched *sc);
-void n64c_sc_sp_done(OSSched *sc);
-void n64c_sc_dp_done(OSSched *sc);
-void n64c_sc_command(OSSched *sc);
-void n64c_sc_append(OSSched *sc, OSScTask *task);
-void n64c_sc_yield(OSSched *sc);
 /* Per-retrace game hook, called on the scheduler thread after the retrace was handled. NULL: none. */
-void n64c_sc_set_retrace_hook(void (*hook)(void));
 /* Called first in each retrace, before the scheduler touches its lists. A non-zero result means the game has
  * taken the machine over (the retrace is not handled further). NULL: none. */
-void n64c_sc_set_pre_retrace_hook(int (*hook)(void));
 /* A task's life as the scheduler sees it, for the game's per-task bookkeeping. */
 typedef enum { N64C_SC_TASK_START, N64C_SC_RSP_DONE, N64C_SC_RDP_DONE } N64cScTaskEvent;
 /* Called on the scheduler thread: at start (just before the RSP is given the task) and as each unit reports.
  * RSP_DONE and RDP_DONE arrive before the task's owner is told. NULL: none. */
-void n64c_sc_set_task_hook(void (*hook)(OSSched *sc, OSScTask *task, N64cScTaskEvent event));
 /* Additional game framebuffer ownership: zero defers the head graphics task
  * until a later scheduler event. Audio bypasses this hook. NULL: VI ownership only. */
-void n64c_sc_set_task_ready_hook(int (*hook)(const OSScTask *task));
 /* Called on the scheduler thread for each task the command message (N64C_SC_CMD_MSG) takes from the command queue,
  * before the task is queued. A retrace's drain and a task posted straight to the interrupt queue do not call it. NULL: none. */
-void n64c_sc_set_command_hook(void (*hook)(OSScTask *task));
 /* Called when the pre-reset interrupt message arrives. NULL: the message is ignored. */
-void n64c_sc_set_prenmi_hook(void (*hook)(OSSched *sc));
 typedef void (*N64cTaskFn)(OSTask *task, void *user);
 void n64c_set_task_handler(u32 type, N64cTaskFn fn, void *user);
 s32 __osSiRawStartDma(s32 direction,void *dram);

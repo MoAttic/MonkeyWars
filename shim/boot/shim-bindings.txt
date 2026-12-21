@@ -14,14 +14,8 @@ osUnmapTLB osUnmapTLB pinned us-rev1 0x802B24C0: invalidate both pages at the re
 guMtxIdent guMtxIdent ROM 0xBC850 (us-rev1 0x802BBC50): writes a 4x4 identity then packs the 16.16 integer/fraction halves; original main uses it for g_skyEffectProjectionMatrix
 System_TranslateTlbVirtualAddress n64c_probe_tlb ROM 0xC2D70 (us-rev1 0x802C2170): TLB probe with page selection/valid test, returns physical address or -1; native extension uses owned mappings only
 Libc_FormatString n64c_sprintf include/SDK/AUDIO/802BD1A8_19.H:5 variadic buffer/format API; RENDER/80291054_9.CPP:99 startup formatting; host ISO C sprintf contract
-Sched_HandleRetrace n64c_sc_retrace per-retrace step: drain commands, start waiting tasks, send the retrace record to every client
-Sched_HandleRspCompletion n64c_sc_sp_done RSP finished its task: release the RSP, finish the task, start the next
-Sched_HandleRdpCompletion n64c_sc_dp_done RDP finished its task: release the RDP, finish the task, start the next
-Sched_HandleTaskCommands n64c_sc_command task submitted: drain the command queue, start what can start
 Sched_GetInterruptQueueAddress osScGetCmdQ src/ENGINE/SCHED/SCHED_SENDSCHEDULERTASK.c:5-8 clients post tasks and the command message to the queue at scheduler offset 0x40
 osScAddClient osScAddClient src/ENGINE/SETN64.c:28 (sched, client record, queue): links the client at the head under interrupt disable
-__scAppendList n64c_sc_append task list append: audio list for type 2 (sets the audio flag), graphics list otherwise, state = flags & 3
-__scYield n64c_sc_yield yield request; the native RSP runs a task to completion so there is nothing in flight
 func_802B74B0_de in_cont_start_query sdk/libultra/os/contquery.CPP:12-26 status-request command (0) packed for every channel, one SI write, one read, last-command cache
 func_802B7538_de in_cont_get_query sdk/libultra/os/contquery.CPP:29-32 unpacks the reply block into the caller's status array
 func_802B7560_de in_cont_start_read_data sdk/libultra/os/controller.CPP:11-26 read-buttons command (1) for every channel, one SI write, one read; caller's queue gets the completion

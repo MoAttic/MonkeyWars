@@ -20,6 +20,7 @@
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
 extern _Bool n64c_native_model_remember(const void *packed, const void *expanded); /* render/native_model.h */
+extern void n64c_native_material_lights(const void *ambient, const void *directional);
 extern unsigned long long n64c_native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit);
 extern void n64c_native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
@@ -517,6 +518,9 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
     CVector3 direction;
     CVector3 position;
     f32 matrix[4][4];
+#if __SIZEOF_POINTER__ > 4
+    n64c_native_material_lights(0, 0);
+#endif
 
     if (g_geometryViewEffect != 0 && (material->flagWord & 0x8000)) {
         Graphu64_UnpackFixedMatrix((f32 *)matrix, model);
@@ -539,6 +543,7 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
 #endif
             gSPMoveWord(cmd, G_MW_NUMLIGHT, 0, 0x18);
 #if __SIZEOF_POINTER__ > 4
+            n64c_native_material_lights(g_geometryMaterialLightDirection - 0x10, g_geometryMaterialLightDirection - 8);
             gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 48, 16, GUEST_WORD(unsigned int, (g_geometryMaterialLightDirection - 8)));
             gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 72, 16, GUEST_WORD(unsigned int, (g_geometryMaterialLightDirection - 0x10)));
 #else
@@ -558,6 +563,7 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
         gSPMoveWord(g_displayListCursor++, G_MW_NUMLIGHT, 0, 0x18);
 #endif
 #if __SIZEOF_POINTER__ > 4
+        n64c_native_material_lights(lights, (char *)lights + 8);
         gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 48, 16, GUEST_WORD(unsigned int, ((char *)lights + 8)));
         gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 72, 16, GUEST_WORD(unsigned int, lights));
 #else
@@ -584,7 +590,7 @@ extern s32 Geometry_SetupMaterial(void *material, s32 pass);
 #if __SIZEOF_POINTER__ > 4
 /* Draws one part of an actor model natively at its place in the list (render/native_model.h), posed by the segment's
  * matrix array or the one loaded matrix, or writes the part's display list call when the native path cannot draw it:
- * vertices from another buffer (textures), a lit part, a material or view it does not model. */
+ * vertices from another buffer (textures), a lit part with no lights loaded, a material or view it does not model. */
 static void Geometry_DrawActorPart(struct Pack *header, s32 part, void *matrix, s32 segment, void *lights,
                                    void *textures, void *list) {
     unsigned long long id = 0;

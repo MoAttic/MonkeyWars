@@ -435,14 +435,14 @@ static int glyph_texture(int language, unsigned code, R_TextureHandle *texture) 
  * @param rgba Text color and alpha bytes.
  * @return MOTECH_OK or a negative MoTechStatus error code. A glyph the game never drew refuses the whole line.
  */
-int R_HudText(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {
+int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y, const uint8_t rgba[4]) {
     if (!hud.open)
         return fail(MOTECH_ERR_CONTRACT, "no HUD pass is open");
     if (!rgba)
         return fail(MOTECH_ERR_INVALID, "the HUD text has no color");
     const int language = R_FontLanguage();
     size_t count = 0;
-    int status = R_FontLayout(language, utf8, x, y, scale, NULL, 0, &count);
+    int status = R_FontLayoutXY(language, utf8, x, y, scale_x, scale_y, NULL, 0, &count);
     if (status != MOTECH_OK)
         return fail(status, "the HUD text cannot be laid out: bad UTF-8, scale or a glyph the game never drew");
     if (count == 0)
@@ -450,7 +450,7 @@ int R_HudText(const char *utf8, float x, float y, float scale, const uint8_t rgb
     R_FontPlace *places = malloc(count * sizeof *places);
     if (!places)
         return fail(MOTECH_ERR_NOMEM, "no memory for the HUD text layout");
-    status = R_FontLayout(language, utf8, x, y, scale, places, count, &count);
+    status = R_FontLayoutXY(language, utf8, x, y, scale_x, scale_y, places, count, &count);
     const uint8_t rgb[3] = {rgba[0], rgba[1], rgba[2]};
     const float shadow = R_GlyphShadowStrength(rgb, rgb, rgba[3]);
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
@@ -464,4 +464,8 @@ int R_HudText(const char *utf8, float x, float y, float scale, const uint8_t rgb
     }
     free(places);
     return status;
+}
+
+int R_HudText(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {
+    return R_HudTextXY(utf8, x, y, scale, scale, rgba);
 }

@@ -42,6 +42,17 @@ typedef struct {
 void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height);
 
 /**
+ * Keeps a copy of the glyph the game drew with its font advance cell width in texels.
+ * @param language The game's text language, which picks its font.
+ * @param code Unicode scalar value of the character.
+ * @param texels Packed I4 texels.
+ * @param width Glyph tile width in texels.
+ * @param height Glyph tile height in texels.
+ * @param cell_width Horizontal advance cell width in texels (<= 0 falls back to width).
+ */
+void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height, int cell_width);
+
+/**
  * Reads the remembered glyph.
  * @param language The game's text language.
  * @param code Unicode scalar value of the character.
@@ -90,6 +101,22 @@ int R_FontLanguage(void);
  */
 int R_FontLayout(int language, const char *utf8, float x, float y, float scale, R_FontPlace *out, size_t capacity,
                  size_t *count);
+
+/**
+ * Lays out one line of UTF-8 text with independent horizontal and vertical scales.
+ * @param language The game's text language.
+ * @param utf8 Null-terminated UTF-8 text, a single line.
+ * @param x Left pen origin in view pixels.
+ * @param y Top origin in view pixels.
+ * @param scale_x Horizontal glyph scale, finite and above zero.
+ * @param scale_y Vertical glyph scale, finite and above zero.
+ * @param out Receives one place per drawn glyph, may be NULL to count only.
+ * @param capacity Places the out array holds.
+ * @param count Receives the number of places the line needs.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+                   size_t capacity, size_t *count);
 
 #ifdef __cplusplus
 }

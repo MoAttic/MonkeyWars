@@ -15,6 +15,7 @@ typedef struct {
     int language;
     unsigned code;
     int width, height;
+    int cell_width;
     uint8_t *texels;
     int used;
 } Slot;
@@ -55,9 +56,10 @@ static int grow(void) {
     return 1;
 }
 
-void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height, int cell_width) {
     if (!texels || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / (size_t)height / 2u - 1u)
         return;
+    const int cell = cell_width > 0 ? cell_width : width;
     const size_t bytes = ((size_t)width * (size_t)height + 1u) / 2u;
     pthread_mutex_lock(&g_lock);
     if ((g_count + 1) * 2 > g_capacity && !grow()) {
@@ -69,14 +71,18 @@ void R_FontRemember(int language, unsigned code, const uint8_t *texels, int widt
         uint8_t *copy = malloc(bytes);
         if (copy) {
             memcpy(copy, texels, bytes);
-            *slot = (Slot){language, code, width, height, copy, 1};
+            *slot = (Slot){language, code, width, height, cell, copy, 1};
             ++g_count;
         }
     }
     pthread_mutex_unlock(&g_lock);
 }
 
-int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
+void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+    R_FontRememberCell(language, code, texels, width, height, width);
+}
+
+static int font_lookup_cell(int language, unsigned code, R_FontGlyph *out, int *cell_out) {
     int found = 0;
     pthread_mutex_lock(&g_lock);
     Slot *slot = find(language, code);
@@ -87,9 +93,15 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
             out->height = slot->height;
             out->texels = slot->texels;
         }
+        if (cell_out)
+            *cell_out = slot->cell_width > 0 ? slot->cell_width : slot->width;
     }
     pthread_mutex_unlock(&g_lock);
     return found;
+}
+
+int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
+    return font_lookup_cell(language, code, out, NULL);
 }
 
 size_t R_FontCount(void) {
@@ -206,9 +218,10 @@ static float language0_advance_factor(unsigned code, unsigned next) {
  * @param count Receives the number of places the line needs.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
  */
-int R_FontLayout(int language, const char *utf8, float x, float y, float scale, R_FontPlace *out, size_t capacity,
-                 size_t *count) {
-    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !isfinite(scale) || !(scale > 0.0f))
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+                   size_t capacity, size_t *count) {
+    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !isfinite(scale_x) || !(scale_x > 0.0f) ||
+        !isfinite(scale_y) || !(scale_y > 0.0f))
         return MOTECH_ERR_INVALID;
     float pen = x;
     size_t placed = 0;
@@ -219,15 +232,17 @@ int R_FontLayout(int language, const char *utf8, float x, float y, float scale, 
             return MOTECH_ERR_INVALID;
         if (code == ' ') {
             R_FontGlyph digit;
-            if (!R_FontLookup(language, '0', &digit))
+            int digit_cell = 0;
+            if (!font_lookup_cell(language, '0', &digit, &digit_cell))
                 return MOTECH_ERR_NOT_FOUND;
-            pen += R_GlyphAdvance(digit.width, scale) * 0.5f;
+            pen += R_GlyphAdvance(digit_cell, scale_x) * 0.5f;
             continue;
         }
         R_FontGlyph glyph;
-        if (!R_FontLookup(language, code, &glyph))
+        int cell_width = 0;
+        if (!font_lookup_cell(language, code, &glyph, &cell_width))
             return MOTECH_ERR_NOT_FOUND;
-        const float cell_adv = R_GlyphAdvance(glyph.width, scale);
+        const float cell_adv = R_GlyphAdvance(cell_width, scale_x);
         unsigned next = 0;
         if (language == 0 && *cursor) {
             const unsigned char *peek = cursor;
@@ -238,11 +253,16 @@ int R_FontLayout(int language, const char *utf8, float x, float y, float scale, 
         if (out) {
             if (placed >= capacity)
                 return MOTECH_ERR_INVALID;
-            out[placed] = (R_FontPlace){code, pen, y, cell_adv, (float)glyph.height * scale};
+            out[placed] = (R_FontPlace){code, pen, y, (float)glyph.width * scale_x, (float)glyph.height * scale_y};
         }
         ++placed;
         pen += step;
     }
     *count = placed;
     return MOTECH_OK;
+}
+
+int R_FontLayout(int language, const char *utf8, float x, float y, float scale, R_FontPlace *out, size_t capacity,
+                 size_t *count) {
+    return R_FontLayoutXY(language, utf8, x, y, scale, scale, out, capacity, count);
 }

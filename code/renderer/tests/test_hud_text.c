@@ -147,6 +147,19 @@ static void layout_checks(void) {
     Test_Check(R_FontLayout(0, "AT", 0.0f, 0.0f, 1.0f, places, 16, &count) == MOTECH_OK && count == 2 &&
                    fabsf(places[1].x - 0.8f * cell) < 1e-4f,
                "A before T tightens to 0.8 cell advance");
+    /* Asymmetric X/Y scale keeps independent width and height, and cell width controls pen advance. */
+    Test_Check(R_FontLayoutXY(0, "AT", 10.0f, 20.0f, 0.8f, 0.5f, places, 16, &count) == MOTECH_OK && count == 2 &&
+                   fabsf(places[0].w - 8.0f * 0.8f) < 1e-4f && fabsf(places[0].h - 2.0f * 0.5f) < 1e-4f &&
+                   fabsf(places[1].x - (10.0f + 0.8f * 8.0f * 0.8f)) < 1e-4f,
+               "asymmetric XY scale keeps independent width and height");
+    Test_Check(R_FontLayoutXY(0, "AT", 0.0f, 0.0f, 0.8f, 0.0f, places, 16, &count) == MOTECH_ERR_INVALID,
+               "non-positive scale_y is refused");
+    R_FontRememberCell(1, 'H', texels, 8, 2, 6);
+    R_FontRememberCell(1, 'O', texels, 8, 2, 6);
+    Test_Check(R_FontLayoutXY(1, "HO", 0.0f, 0.0f, 1.0f, 0.5f, places, 16, &count) == MOTECH_OK && count == 2 &&
+                   fabsf(places[0].w - 8.0f) < 1e-4f && fabsf(places[0].h - 1.0f) < 1e-4f &&
+                   fabsf(places[1].x - 6.0f) < 1e-4f,
+               "remembered cell width drives pen advance independently of tile width");
 }
 
 /**

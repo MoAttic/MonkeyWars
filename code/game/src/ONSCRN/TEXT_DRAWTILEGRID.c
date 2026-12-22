@@ -18,7 +18,7 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
  * @param language The game's text language, which picks its font.
  * @param code Character code the glyph draws.
  */
-void Text_RememberGlyph(void *handle, s32 index, int language, int code) {
+void Text_RememberGlyphCell(void *handle, s32 index, int language, int code, int cellWidth) {
     void *resource = NULL;
     u8 intensity = 0;
     TextureTileGrid *grid;
@@ -28,8 +28,13 @@ void Text_RememberGlyph(void *handle, s32 index, int language, int code) {
     grid = resource;
     if (!grid || !intensity)
         return;
-    R_FontRemember(language, (unsigned)code, ((TextureTileBlock *)grid->blocks)->pixels,
-                   ((TextureTileBlock *)grid->blocks)->width, ((TextureTileBlock *)grid->blocks)->height);
+    R_FontRememberCell(language, (unsigned)code, ((TextureTileBlock *)grid->blocks)->pixels,
+                       ((TextureTileBlock *)grid->blocks)->width, ((TextureTileBlock *)grid->blocks)->height,
+                       cellWidth);
+}
+
+void Text_RememberGlyph(void *handle, s32 index, int language, int code) {
+    Text_RememberGlyphCell(handle, index, language, code, 0);
 }
 
 static void draw_grid(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,

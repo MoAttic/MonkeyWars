@@ -227,8 +227,16 @@ void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint
     check(R_HudFill(toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), rgba), "R_HudFill");
 }
 
+float Hud_TextAspectScale(void) {
+    return s_scaleX > 0.0f ? s_scaleY / s_scaleX : 1.0f;
+}
+
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {
+    return R_HudTextXY(utf8, toViewX(x), toViewY(y), scaleX * s_scaleY, scaleY * s_scaleY, rgba);
+}
+
 int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {
-    return R_HudText(utf8, toViewX(x), toViewY(y), scale * s_scaleY, rgba);
+    return Hud_TextXY(utf8, x, y, scale, scale, rgba);
 }
 
 /**

@@ -86,6 +86,18 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
  */
 int R_HudText(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]);
 
+/**
+ * Emits fractional-kerning UTF-8 HUD text in active view pixels with independent horizontal and vertical scales.
+ * @param utf8 Null-terminated UTF-8 text string.
+ * @param x Left origin in view pixels.
+ * @param y Top origin in view pixels.
+ * @param scale_x Horizontal glyph scale factor.
+ * @param scale_y Vertical glyph scale factor.
+ * @param rgba Text color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y, const uint8_t rgba[4]);
+
 #ifdef __cplusplus
 }
 #endif

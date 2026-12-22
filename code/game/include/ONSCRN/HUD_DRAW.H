@@ -83,6 +83,26 @@ void Hud_TargetSize(uint32_t *width, uint32_t *height);
 int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]);
 
 /**
+ * Draws one UTF-8 line of game text mapped from reference coordinates into the open HUD panel with independent X and Y
+ * glyph scales. Both scales follow the vertical viewport scale so 4:3 glyph proportions stay authentic on widescreen.
+ * @param utf8 Null-terminated UTF-8 string.
+ * @param x Left origin in full-screen reference coordinates.
+ * @param y Top origin in reference coordinates.
+ * @param scaleX Horizontal glyph scale in reference units.
+ * @param scaleY Vertical glyph scale in reference units.
+ * @param rgba Text color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]);
+
+/**
+ * Returns the ratio of vertical to horizontal HUD viewport scale (1.0 on 4:3, 0.75 on 16:9). Multiplying a reference
+ * text width by this factor converts it to the reference X span occupied by unstretched HUD text.
+ * @return Positive scale ratio.
+ */
+float Hud_TextAspectScale(void);
+
+/**
  * Checks the edge a HUD element is placed from. The open view is the solved view of the element, so the edge only has to
  * name one of the four sides.
  * @param anchor One of the HUD_ANCHOR_ edges, or 0 to leave the anchored element.

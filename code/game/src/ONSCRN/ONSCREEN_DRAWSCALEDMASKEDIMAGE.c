@@ -6,6 +6,7 @@
 #include "abi.h"
 #include <stdlib.h>
 #include <string.h>
+#include "ONSCRN/HUD_DRAW.H"
 #include "renderer/r_font.h"
 extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
 
@@ -18,7 +19,7 @@ void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shad
         const f32 width = OnScreen_FitLine(text, language, g_hudReferenceViewportWidth - 44.0f, &w);
         if (width <= 0)
             return;
-        x -= width * 0.5f;
+        x -= width * 0.5f * Hud_TextAspectScale();
     }
     if (shadow)
         OnScreen_DrawTextGlyphs(text, x, y, w, h, 1, alpha, language);

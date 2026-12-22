@@ -5,6 +5,8 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
+#include "COMMON/WORLD.H"
+#include "COMMON/PROPGEOMETRY.H"
 #include "ANIM/RAY180.H"
 #include "COMMON/MOTION_STEP.H"
 #include "ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.H"
@@ -38,16 +40,15 @@ s32 CCollision_TestRayCylinder(void *, void *, f32, float, f32, s32, s32 *, s32)
 
 s32 CCollision_TestSegmentDisk(void *, s32 *, void *, f32, s32);
 
-/* Gathers the pieces a ray sweeps through: for each entry of the counted table in g_worldCollisionElementTable whose
- * rectangle, grown by the ray's radius, overlaps the ray's rectangle and is hit by it, each visible element
- * of the entry's resource whose grown box overlaps the ray's box and is hit is recorded with its hit
- * parameter (at most 128). The hits are sorted and, while nearer than the ray's current nearest hit, each
- * is handed to CPolyCollision_TraceElementMesh with a context holding the ray, its look-at matrix and segment spacing. */
-struct {
-    char pad0[0x5AC];
+/* Gathers the pieces a ray sweeps through from the visible sectors recorded in g_world.sectors: for each sector whose
+ * rectangle, grown by the ray's radius, overlaps the ray's rectangle and is hit by it, each visible prop of the
+ * sector's resource whose grown box overlaps the ray's box and is hit is recorded with its hit parameter (at most 128).
+ * The hits are sorted and, while nearer than the ray's current nearest hit, each is handed to
+ * CPolyCollision_TraceElementMesh with a context holding the ray, its look-at matrix and segment spacing. */
+typedef struct PropSetHeader {
+    s32 size;
     s32 count;
-    EntryC entries[128]; /* 0x5B0: 128 rows, up to g_actorParticleEffectSystem at +0xBB0 */
-} g_worldCollisionElementTable;
+} PropSetHeader;
 
 extern s32 CCollision_IntersectSegmentBox(ActorMotion *, Box *, f32 *);
 
@@ -119,9 +120,9 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     CVector3 *start;
     CVector3 *end;
     Hit8 *hit;
-    EntryC *table;
-    ModelF0 *model;
-    ElementE8 *element;
+    WorldSector *table;
+    PropSetHeader *model;
+    PlacedProp *element;
     s32 count;
     s32 hitCount;
     s32 segments;
@@ -148,36 +149,34 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     }
     hit = hits;
     hitCount = 0;
-    table = g_worldCollisionElementTable.entries;
-    count = g_worldCollisionElementTable.count;
+    table = g_world.sectors;
+    count = g_world.sectorCount;
     for (i = 0; i < count; i++) {
-        rect.x = ((CQuatern *)(table[i].rect))->x - ray->sweepExtentLast;
-        rect.y = ((CQuatern *)(table[i].rect))->y - ray->sweepExtentLast;
-        rect.z = ((CQuatern *)(table[i].rect))->z + ray->sweepExtentLast;
-        rect.w = ((CQuatern *)(table[i].rect))->w + ray->sweepExtentLast;
+        rect.x = ((CQuatern *)(table[i].bounds))->x - ray->sweepExtentLast;
+        rect.y = ((CQuatern *)(table[i].bounds))->y - ray->sweepExtentLast;
+        rect.z = ((CQuatern *)(table[i].bounds))->z + ray->sweepExtentLast;
+        rect.w = ((CQuatern *)(table[i].bounds))->w + ray->sweepExtentLast;
         if (ray->horizontalBounds[0] < rect.z && rect.x < ray->horizontalBounds[2] && ray->horizontalBounds[1] < rect.w &&
             rect.y < ray->horizontalBounds[3] &&CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
             model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
-#line 157
             remaining = model->count;
-            element = model->elements;
+            element = (PlacedProp *)(model + 1);
             while (--remaining != -1) {
                 if (hitCount >= 128) {
                     break;
                 }
                 if (!(element->flags & 0x10)) {
-                    box.min.x = element->box.min.x - ray->sweepExtentLast;
-                    box.min.y = element->box.min.y - ray->sweepExtentLast;
-                    box.min.z = element->box.min.z - ray->sweepExtentLast;
-                    box.max.x = element->box.max.x + ray->sweepExtentLast;
-                    box.max.y = element->box.max.y + ray->sweepExtentLast;
-                    box.max.z = element->box.max.z + ray->sweepExtentLast;
+                    box.min.x = element->min.x - ray->sweepExtentLast;
+                    box.min.y = element->min.y - ray->sweepExtentLast;
+                    box.min.z = element->min.z - ray->sweepExtentLast;
+                    box.max.x = element->max.x + ray->sweepExtentLast;
+                    box.max.y = element->max.y + ray->sweepExtentLast;
+                    box.max.z = element->max.z + ray->sweepExtentLast;
                     if (box.min.x < ray->boundsMax.x && ray->boundsMin.x < box.max.x && box.min.z < ray->boundsMax.z &&
                         ray->boundsMin.z < box.max.z && box.min.y < ray->boundsMax.y && ray->boundsMin.y < box.max.y &&
                         CCollision_IntersectSegmentBox(ray, &box, &t) != 0) {
                         hitCount++;
                         ((hit->element) = (element));
-#line 175
                         hit->t = t;
                         hit++;
                     }
@@ -194,10 +193,8 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
             if (!(hit->t < ray->blend)) {
                 break;
             }
-            element = ((ElementE8 *)(hit->element));
-#line 192
+            element = (PlacedProp *)(hit->element);
             ((ctx.element) = (element));
-#line 193
             ctx.kind = Barrel_GetImpactSlot(element);
             if (ctx.kind == 9) {
                 ctx.isKind9 = 1;

@@ -10,11 +10,13 @@
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/TRIPLE.H"
 #include "ANIM/CPOLYCOLLISION_TRACECEILINGTRIANGLE.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "assets/pack_model.h"
 
@@ -41,26 +43,16 @@ s32 CPolyCollision_CompareHitFractions(Hit8 *a, Hit8 *b) {
 }
 
 void CPolyCollision_TraceElementMesh(void *contextAddress) {
-    void *collisionElement;
-    void **meshResource;
-    void *meshData;
-    s32 partCount;
-    s32 index;
-
-    collisionElement = ((void *)(((ContextB0 *)contextAddress)->element));
-#line 51
-    meshResource = ((void **)(((ElementE8 *)collisionElement)->resource));
-#line 52
+    ContextB0 *ctx = contextAddress;
+    PlacedProp *collisionElement = (PlacedProp *)ctx->element;
+    void **meshResource = (void **)collisionElement->loadedResource;
     if (meshResource != 0) {
-        Graphu64_MultiplyAffineMatrices(&((ContextB0 *)contextAddress)->transform, &((ElementE8 *)collisionElement)->transform, &((ContextB0 *)contextAddress)->matrix);
-        meshData = ((void *)(*(void **)meshResource));
-        partCount = (s32)((const Pack_Model *)meshData)->part_count;
-        index = 0;
-        if (partCount > 0) {
-            do {
-                PolyCol_TraceMeshPart(contextAddress, meshData, index);
-                index += 1;
-            } while (index < partCount);
+        Graphu64_MultiplyAffineMatrices(&ctx->transform, (f32 *)collisionElement->matrix, &ctx->matrix);
+        const uint32_t key = Geometry_ModelBlockKey(*(void **)meshResource);
+        const Pack_Model *meshData = Geometry_ModelPack(key);
+        const s32 partCount = (s32)meshData->part_count;
+        for (s32 index = 0; index < partCount; index++) {
+            PolyCol_TraceMeshPart(contextAddress, (void *)meshData, (u32)index);
         }
     }
 }

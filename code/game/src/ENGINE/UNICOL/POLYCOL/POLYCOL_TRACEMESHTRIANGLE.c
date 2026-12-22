@@ -12,6 +12,7 @@
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/TRIPLE.H"
@@ -116,7 +117,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
         vertex.x=position[0];
         vertex.y=position[1];
         vertex.z=position[2];
-        Graphu64_TransformPoint(&((ElementE8 *)(mesh->element))->transform,&vertex,(char *)base+byteOffset);
+        Graphu64_TransformPoint((f32 *)((PlacedProp *)(mesh->element))->matrix,&vertex,(char *)base+byteOffset);
 #line 126
         byteOffset+=(s32)sizeof(polygon.vertices[0]);
         cursor++;

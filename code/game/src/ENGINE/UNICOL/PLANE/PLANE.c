@@ -6,6 +6,7 @@
 #include "ENGINE/UNICOL/PLANE.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MATH_HELPERS.H"
+#include "COMMON/MOTION_STEP.H"
 #include "COMMON/RENDERSORTRECORD.H"
 #include "ANIM/RAY180.H"
 #include "ANIM/CPLANE_RESETCONTACT.H"
@@ -120,17 +121,12 @@ f32 CPlane_GetSlopeAngle(Plane *p,f32 x0,f32 z0,f32 x1,f32 z1) {
 }
 
 /* 8023EEF0_16.CPP */
-void CPlane_ResetContact(void *contactStorage)
+void CPlane_ResetContact(ActorMotion *motion)
 {
-    PlaneContactStorageView *contact = contactStorage;
-  int invalidContact;
-  f32 initialContactDistance;
-  initialContactDistance = (f32) g_planeInitialContactDistance;
-  contact->clearedWordFirst = 0;
-  contact->clearedWordSecond = 0;
-  invalidContact = -1;
-  contact->invalidContactIndex = invalidContact;
-  contact->contactDistance = initialContactDistance;
+    motion->collisionState = 0;
+    motion->hitActor = 0;
+    motion->blockValue = -1;
+    motion->blend = g_planeInitialContactDistance;
 }
 
 /* 802406C0_2.CPP */

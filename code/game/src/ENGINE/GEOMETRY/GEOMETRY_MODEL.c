@@ -213,6 +213,10 @@ uint32_t Geometry_ModelPartCount(uint32_t key) {
     return loaded_entry(key)->pack.part_count;
 }
 
+const Pack_Model *Geometry_ModelPack(uint32_t key) {
+    return &loaded_entry(key)->pack;
+}
+
 /**
  * Returns the flag word of one part.
  * @param key Cartridge source key of a loaded model.

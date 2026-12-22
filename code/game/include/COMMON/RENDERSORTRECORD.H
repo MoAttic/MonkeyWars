@@ -12,34 +12,12 @@ typedef struct RenderSortRecord {
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/BOX_CONTACT.H"
 
-struct PlaneContactStorageView;
-struct PlaneContactStorageView {
-    s32 clearedWordFirst;
-    char pad0[0x54 - 0x0 - sizeof(s32)];
-    s32 clearedWordSecond;
-    char pad54[0x58 - 0x54 - sizeof(s32)];
-    s32 invalidContactIndex;
-    char pad58[0xCC - 0x58 - sizeof(s32)];
-    f32 contactDistance;
-};
-
-
 struct Plane;
 typedef struct Plane Plane;
 
-
-
-
-
 struct Shape;
 
-
-
 extern float g_planeInitialContactDistance;
-
-
-struct PlaneContactStorageView;
-typedef struct PlaneContactStorageView PlaneContactStorageView;
 
 
 

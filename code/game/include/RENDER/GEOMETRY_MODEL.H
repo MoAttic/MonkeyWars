@@ -16,6 +16,7 @@
 #include "renderer/r_public.h"
 
 typedef struct MoTechVfs MoTechVfs;
+struct Pack_Model;
 
 /** Magic word that starts a model block held in a cache resource. */
 #define GEOMETRY_MODEL_BLOCK_MAGIC 0x4D444C4Bu
@@ -83,6 +84,13 @@ void Geometry_ModelsRelease(void);
  * @return Part count. Stops the game when the model is not loaded.
  */
 uint32_t Geometry_ModelPartCount(uint32_t key);
+
+/**
+ * Returns the loaded Pack_Model for a model key (for collision mesh traversal).
+ * @param key Cartridge source key of a loaded model.
+ * @return Pointer to the loaded Pack_Model. Stops the game when the model is not loaded.
+ */
+const struct Pack_Model *Geometry_ModelPack(uint32_t key);
 
 /**
  * Returns the flag word of one part: 0x38 fade, bonus and glow bits, 3 and 4 owner visibility, 0x700 translucent,

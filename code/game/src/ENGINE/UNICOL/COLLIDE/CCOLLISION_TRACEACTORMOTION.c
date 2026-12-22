@@ -70,7 +70,7 @@ s32 CCollision_TraceActorMotion(ActorMotion *object) {
     f32 minimumZ;
     f32 maximumZ;
 
-    CPlane_ResetContact(&object->collisionState);
+    CPlane_ResetContact(object);
     Graphu64_SubtractVectors(&object->velocity,
                   &object->end,
                   &object->start);

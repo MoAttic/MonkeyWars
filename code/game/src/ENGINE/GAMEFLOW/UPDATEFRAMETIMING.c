@@ -9,6 +9,7 @@
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/TRIPLE.H"
+#include "COMMON/FRAMETIMING_RATE.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "SCENE/CACHE_RUNCOMPACTIONPASSES.H"
@@ -19,16 +20,6 @@
 #if defined(VERSION_DE)
 extern f32 g_systemTimeFrameRateDe;
 #endif
-static inline u32 averageFour(void) {
- s32 sum;
- s32 maximum;
- sum=g_lastFrameRetraceCount+g_previousFrameRetraceCount+g_secondPreviousFrameRetraceCount+g_thirdPreviousFrameRetraceCount;
- maximum=g_thirdPreviousFrameRetraceCount;
- if((u32)maximum<g_secondPreviousFrameRetraceCount)maximum=g_secondPreviousFrameRetraceCount;
- if((u32)maximum<g_previousFrameRetraceCount)maximum=g_previousFrameRetraceCount;
- if((u32)maximum<g_lastFrameRetraceCount)maximum=g_lastFrameRetraceCount;
- { s32 adjusted=maximum-2; return ((u32)sum-(u32)adjusted)/3; }
-}
 static inline s32 idlePause(GameSession *world) {
  if(Menu_CountLiveNodes(&g_gameSession.match.messages)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
  if(g_gameSettings.counters.first==0) {
@@ -96,21 +87,10 @@ void UpdateFrameTiming(GameSession *world) {
 block_10:
         sessionMode = world->mode;
     }
- switch(sessionMode) { case 1: case 3: case 4: {
- g_frameTimingTicks=averageFour()>1 ? averageFour():2;
- break; } default: {
- g_frameTimingTicks=averageFour()>1 ? averageFour():2;
- if(Cinema_IsSequenceInWindow()!=0) {
- if((u32)(world->mode-16)<2 && g_hudReferenceViewportHeight<223) {
- g_frameTimingTicks=averageFour()>1 ? averageFour():2;
- } else {
- g_frameTimingTicks=averageFour()>1 ? averageFour():2;
-#line 106
- }
- }
- }
- }
-    g_frameElapsedTime = (f32) (g_frameTimingTicks * 15) / g_displayedFramebufferAndRefreshRate[1];
+    (void)sessionMode;
+    g_frameTimingTicks = (int)Game_FrameTimingTicks(g_lastFrameRetraceCount, g_previousFrameRetraceCount,
+                                                    g_secondPreviousFrameRetraceCount, g_thirdPreviousFrameRetraceCount);
+    g_frameElapsedTime = Game_FrameElapsedUnits((u32)g_frameTimingTicks, g_displayedFramebufferAndRefreshRate[1]);
     if (Cinema_IsSequenceInWindow() != 0) {
         g_frameElapsedTime = scaledFrameTime;
     }

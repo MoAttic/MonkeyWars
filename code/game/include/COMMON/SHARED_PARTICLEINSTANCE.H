@@ -127,16 +127,6 @@ typedef struct Shared_Particle Shared_Particle;
 
 
 
-struct Ground;
-struct Ground {
-    s32 found;
-    char pad4[8];
-    f32 height;
-    char pad10[0xE0];
-    CVector3 normal;
-};
-
-extern int g_particlePrimaryContactRoom;
 
 
 
@@ -333,8 +323,6 @@ typedef struct ParticleKindEntrySets ParticleKindEntrySets;
 
 
 
-struct Ground;
-typedef struct Ground Ground;
 
 struct ActorParticleMarkCrowdedActor;
 struct ActorParticleMarkCrowdedActor {

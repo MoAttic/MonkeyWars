@@ -65,6 +65,53 @@ typedef struct SpriteVertex {
     s16 t;
     u8 color[4];
 } SpriteVertex;
+/* A character roster row: the character key, the character index that picks its preview model and its unlock flag,
+   and the preview scale, turn, position and flags for each of the four players. */
+typedef struct CharacterRosterRow {
+    s32 key;
+    s32 characterIndex;
+    f32 scale[4];
+    f32 rotationY[4];
+    CVector3 position[4];
+    s32 flags[4];
+} CharacterRosterRow;
+/* The collision result the probes fill: the actor hit, the probe origin and the hit matrix, the bone bounds the hit
+   took, the hit of each probe kind with its position, the probe direction, the contact point and normal and the
+   surface kind. */
+typedef struct CollisionResult {
+    void *actor;
+    CVector3 origin;
+    s32 matrixIndex;
+    Shield bounds;
+    s32 pointHit;
+    CVector3 pointHitPosition;
+    s32 materialHit;
+    CVector3 materialHitPosition;
+    s32 surfaceHitKind;
+    s32 spaceHit;
+    CVector3 spaceHitPosition;
+    s32 typedHit;
+    CVector3 typedHitPosition;
+    CVector3 direction;
+    CVector3 point;
+    CVector3 normal;
+    s32 kind;
+} CollisionResult;
+/* The render class of the frame: class mode 1 takes the high detail weapon, particle and shadow paths, and the
+   alternate view draws the HUD with its own perspective. */
+typedef struct RenderClassMode {
+    s32 classMode;
+    s32 alternateViewEnabled;
+} RenderClassMode;
+/* The special actors a level load records: the platform actors, the four primary actors with the primary model
+   actor, and the secondary model actor. */
+typedef struct SceneSpecialActors {
+    LevelActor *platformActors[10];
+    LevelActor *primaryActors[4];
+    LevelActor *primaryModelActor;
+    LevelActor *secondaryModelActor;
+} SceneSpecialActors;
+struct MeshMaterial;
 struct CCollisionInfo2_t;
 struct EffectSystem;
 struct GameplayCamera;
@@ -90,7 +137,7 @@ extern s32 g_combineRenderSwitches[5];
 extern const char g_constructBlLevelDataIndex[37];
 extern struct ControllerProfile g_controllerProfiles[4];
 extern struct RumbleNodePoolView g_controllerRumblePool;
-extern void *g_currentActorInstance;
+extern CollisionResult g_currentActorInstance;
 extern void *g_currentStagePreset;
 extern const unsigned char g_curves[7];
 extern int g_defaultCameraSurfaceType;
@@ -107,11 +154,9 @@ extern unsigned int g_emacText[7];
 #endif
 extern struct GameplayCamera g_fallbackScreenMessageEmitter;
 extern float g_frameElapsedTime;
-extern unsigned char g_frontendKeyUnlockEntries[104];
+extern CharacterRosterRow g_frontendKeyEntries[17];
 extern const char g_gameObjectAnimIndexText[18];
 extern void *g_gameplayCameraList;
-extern void *g_gamePlayerAndMenuState;
-extern u8 g_gameplayRoundState[24];
 extern Shared_Game g_gameSettings;
 extern const char g_graphicsetIndex[17];
 extern const char g_graphicsetType[16];
@@ -121,12 +166,11 @@ extern EquipEntry g_loadoutColumnOneItems[4];
 extern EquipEntry g_loadoutWeaponItems[8];
 extern const char g_loadSavePersistentData[26];
 extern struct Profile g_localPlayerProfiles[4];
-extern MessageList g_matchEndingTeamWheelClose;
 extern void *g_matchOptionsCursorLabelThird;
 extern struct CGameStatus_t g_matchRoundCounters;
 extern unsigned char g_materialIntensityMaskTexture[256];
 extern f32 g_menuModelFillColor[5];
-extern u8 g_menuOptionAvailabilityFlags[4];
+extern s32 g_menuOptionAvailabilityFlags;
 extern MenuScissorRect g_menuPlayerScissorRects[4];
 extern int g_multiplayerNameEntryStates[3];
 extern struct CNavData_t g_navigationGraph;
@@ -134,9 +178,9 @@ extern const char g_objectsIndex[14];
 extern const char g_pakFormatInt06[5];
 extern const char g_pakPakStateNoteName[16];
 extern struct CCollisionInfo2_t g_particleCollisionProbeResult;
-extern unsigned char g_particleContactState[12];
 extern const char g_particleEffects[17];
 extern CVector3 g_particlePrimaryContactPosition;
+extern int g_particlePrimaryContactRoom;
 extern CVector3 g_particleSecondaryContactPosition;
 extern SpriteVertex g_particleSpriteVertices[4];
 extern const char g_particleSwooshes[18];
@@ -148,8 +192,7 @@ extern int g_playerDeathEffectModelIds;
 extern unsigned char g_playerPartnerNameFallback[150];
 extern struct ActionState g_playerSpecialAnimationTable[];
 extern const float g_playerSwimConstants[34];
-extern unsigned char g_playerViewRenderContext[];
-extern unsigned char g_playerWeaponClassMode[8];
+extern RenderClassMode g_playerWeaponClassMode;
 extern struct CCollisionInfo2_t g_portalAlternateCollisionQuery;
 extern struct CCollisionInfo2_t g_portalDefaultCollisionQuery;
 extern struct CCollisionInfo2_t g_portalModeCollisionQuery;
@@ -160,14 +203,14 @@ extern u32 g_resourceHashEvenIndexMask;
 extern RewardTierRow g_rewardItemTiers[51];
 extern s32 g_rewardScoreBudgets[5][5];
 extern const char g_rumbleLabels[21];
-extern void *g_sceneSpecialActorTables[10];
+extern SceneSpecialActors g_sceneSpecialActorTables;
 extern char *g_screenMessageSubstitutionReplacement;
 extern Shared_MenuReply g_selectionMessageReply;
 extern s32 g_simpleObjectPauseState;
 extern const char g_statObjectIndexText[];
 extern struct CCollisionInfo2_t g_supportingPlatformCollisionQuery;
 extern const char g_textureSetsIndex[19];
-extern unsigned char g_tintedModelSharedMaterial[];
+extern struct MeshMaterial g_tintedModelSharedMaterial;
 extern struct SharedPlayer *g_transientPlayerList;
 extern Shared_SceneFontResources g_tutorialStatusBars;
 extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];
@@ -2616,9 +2659,6 @@ typedef struct EffectParams EffectParams;
 struct EffectSystem;
 typedef struct EffectSystem EffectSystem;
 
-struct EffectTarget;
-typedef struct EffectTarget EffectTarget;
-
 struct EffectEventsSpawnAttachedEffect;
 typedef struct EffectEventsSpawnAttachedEffect EffectEventsSpawnAttachedEffect;
 
@@ -3432,17 +3472,6 @@ struct EffectSystem {
 #line 3875
 };
 struct EffectActor;
-struct EffectTarget;
-struct EffectTarget {
-    void *actor;
-#line 3880
-    char pad4[4];
-    CVector3 pos;
-    s32 matrixIndex;
-    char pad18[0x66];
-    u8 victimTeam;
-    char pad7F[0x89];
-};
 struct EffectEventsSpawnAttachedEffect;
 struct EffectEventsSpawnAttachedEffect {
     char pad0[0x6C];

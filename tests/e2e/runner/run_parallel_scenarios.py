@@ -12,10 +12,10 @@ import sys
 import time
 
 DEFAULT_SCENARIOS = [
-    "demo-4bot-hopeless",
-    "split-1p-hopeless",
-    "split-2p-hopeless",
-    "split-4p-hopeless",
+    "4bot-demo-hopeless",
+    "1p-hopeless",
+    "2p-splitscreen-hopeless",
+    "4p-splitscreen-hopeless",
     "menus",
 ]
 

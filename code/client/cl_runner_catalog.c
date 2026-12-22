@@ -40,7 +40,7 @@ static const RunnerDemo demos[] = {
     {4, "demo-3bot-proving-grounds", 3, 0}, {5, "demo-3bot-grim-retreat", 3, 3},
     {6, "demo-3bot-hopeless", 3, 27},       {7, "demo-3bot-basic-training", 3, 1},
     {8, "demo-4bot-proving-grounds", 4, 0}, {9, "demo-4bot-grim-retreat", 4, 3},
-    {10, "demo-4bot-hopeless", 4, 27},      {11, "demo-4bot-basic-training", 4, 1},
+    {10, "4bot-demo-hopeless", 4, 27},     {11, "demo-4bot-basic-training", 4, 1},
 };
 
 size_t runner_demo_count(void) { return sizeof demos / sizeof demos[0]; }
@@ -404,17 +404,17 @@ static const RunnerStep console_demo_steps[] = {
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
-    {"demo-4bot-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"4bot-demo-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 1, 1,
      ATTRACT(4, RUNNER_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},
-    {"split-1p-hopeless", "1 Player Fullscreen on Hopeless", "1 player and 3 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"1p-hopeless", "1 Player Fullscreen on Hopeless", "1 player and 3 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(1, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 1 view"},
-    {"split-2p-hopeless", "2 Player Split Screen on Hopeless", "2 players and 2 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"2p-splitscreen-hopeless", "2 Player Split Screen on Hopeless", "2 players and 2 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(2, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 2 views"},
-    {"split-3p-hopeless", "3 Player Split Screen on Hopeless", "3 players and 1 bot on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"3p-splitscreen-hopeless", "3 Player Split Screen on Hopeless", "3 players and 1 bot on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(3, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 3 views"},
-    {"split-4p-hopeless", "4 Player Split Screen on Hopeless", "4 players on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"4p-splitscreen-hopeless", "4 Player Split Screen on Hopeless", "4 players on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 4 views"},
-    {"split-4p-stronghold", "4 Player Split Screen on Stronghold", "4 players on STRONGHOLD, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
+    {"4p-splitscreen-stronghold", "4 Player Split Screen on Stronghold", "4 players on STRONGHOLD, active combat", RUNNER_SUITE_DEMO, 1, 1, 1,
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,

@@ -107,7 +107,7 @@ class ParallelRunnerTest(unittest.TestCase):
             "--source-dir", self.src,
             "--no-floors",
             "--jobs", "3",
-            "--scenarios", "demo-4bot-hopeless", "split-1p-hopeless", "menus",
+            "--scenarios", "4bot-demo-hopeless", "1p-hopeless", "menus",
         ])
         self.assertEqual(rc1, 0)
         with open(os.path.join(work1, "parallel-summary.json")) as f:
@@ -124,7 +124,7 @@ class ParallelRunnerTest(unittest.TestCase):
             "--source-dir", self.src,
             "--no-floors",
             "--jobs", "3",
-            "--scenarios", "demo-4bot-hopeless", "split-1p-hopeless", "menus",
+            "--scenarios", "4bot-demo-hopeless", "1p-hopeless", "menus",
         ])
         self.assertEqual(rc2, 0)
         with open(os.path.join(work2, "parallel-summary.json")) as f:

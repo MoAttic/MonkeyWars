@@ -86,10 +86,13 @@ static void test_catalog(void)
     }
     CHECK(!runner_scenario_find("no-such-scenario"), "unknown id");
     /* The trouble level leads, with every player count. */
-    CHECK(!strcmp(runner_scenario(0)->id, "demo-4bot-hopeless"), "first scenario");
+    CHECK(!strcmp(runner_scenario(0)->id, "4bot-demo-hopeless"), "first scenario");
     for (int humans = 1; humans <= 4; ++humans) {
-        char id[32];
-        snprintf(id, sizeof id, "split-%dp-hopeless", humans);
+        char id[40];
+        if (humans == 1)
+            snprintf(id, sizeof id, "1p-hopeless");
+        else
+            snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
         const RunnerScenario *s = runner_scenario_find(id);
         CHECK(s && s->priority == 1 && s->gated && s->match.humans == humans && s->match.level == 27, "%s", id);
     }
@@ -170,12 +173,12 @@ static void test_stats(void)
 
     RunnerFloor floors[4];
     int bad = 0;
-    CHECK(runner_floors_parse("# policy\n\nsplit-4p-hopeless 20 24\n  demo-4bot-hopeless 30.5 31\n", floors, 4, &bad) == 2,
+    CHECK(runner_floors_parse("# policy\n\n4p-splitscreen-hopeless 20 24\n  4bot-demo-hopeless 30.5 31\n", floors, 4, &bad) == 2,
           "floors");
-    const RunnerFloor *floor = runner_floor_find(floors, 2, "split-4p-hopeless");
+    const RunnerFloor *floor = runner_floor_find(floors, 2, "4p-splitscreen-hopeless");
     CHECK(floor && floor->min_fps == 20 && floor->p1_fps == 24, "floor values");
     CHECK(runner_floor_met(floor, &stats), "met");
-    CHECK(!runner_floor_met(runner_floor_find(floors, 2, "demo-4bot-hopeless"), &stats), "not met");
+    CHECK(!runner_floor_met(runner_floor_find(floors, 2, "4bot-demo-hopeless"), &stats), "not met");
     CHECK(!runner_floor_find(floors, 2, "menus"), "no floor");
     CHECK(runner_floors_parse("a 1 2\nb 3\n", floors, 4, &bad) == -1 && bad == 2, "short line %d", bad);
     CHECK(runner_floors_parse("a 5 2\n", floors, 4, &bad) == -1 && bad == 1, "p1 under min");
@@ -258,7 +261,7 @@ static void test_script(void)
           "timeout: %s", script.failure);
 
     /* A measured window raises the flag only while it lasts, and a demo is measured on neutral pads. */
-    const RunnerScenario *demo = runner_scenario_find("demo-4bot-hopeless");
+    const RunnerScenario *demo = runner_scenario_find("4bot-demo-hopeless");
     FakeGame title = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
     runner_script_begin(&script, demo);
     int measured = 0, pressed = 0;
@@ -658,7 +661,7 @@ static void test_seat_weapon(void)
 static void test_seeds(void)
 {
     char err[128] = "";
-    RunnerMatch m = runner_scenario_find("demo-4bot-hopeless")->match;
+    RunnerMatch m = runner_scenario_find("4bot-demo-hopeless")->match;
     CHECK(m.viewports == 0, "a catalog demo asks for no extra views");
     for (int i = 0; i < RUNNER_SEATS; ++i) CHECK(m.loadouts[i] == -1, "catalog loadout %d is unpinned", i);
 

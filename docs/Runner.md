@@ -21,8 +21,8 @@ scenarios. Also `e2e-gameplay`, `e2e-aspect` and `e2e-resolution`.
 One scenario by hand:
 
 ```sh
-SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/monkeywars_runner --runner split-4p-hopeless \
-  --runner-report split-4p-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
+SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/monkeywars_runner --runner 4p-splitscreen-hopeless \
+  --runner-report 4p-splitscreen-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
   --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user --offscreen --no-dialog
 ```
 
@@ -72,10 +72,12 @@ Other commands:
 
 The default set is short enough to run whole in a few minutes and leads with the trouble level HOPELESS.
 
-- `demo-4bot-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
-- `split-1p-hopeless` to `split-4p-hopeless`: one to four split screen views on HOPELESS with every human pad in
-  active combat and bots in the other seats, measured.
-- `split-4p-stronghold`: four views on STRONGHOLD in active combat, measured.
+- `4bot-demo-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
+- `1p-hopeless`: one fullscreen view on HOPELESS with the human pad in active combat and bots in the other seats,
+  measured.
+- `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four split screen views on HOPELESS with every
+  human pad in active combat and bots in the other seats, measured.
+- `4p-splitscreen-stronghold`: four views on STRONGHOLD in active combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
 - `match-results-1p`: the clock runs out, then Match Results and Player Stats.

@@ -8,7 +8,8 @@ set(runner_dir "${PROJECT_SOURCE_DIR}/code/client")
 set(runner_floors "${CMAKE_CURRENT_SOURCE_DIR}/fps-floors.txt")
 # The catalog's default set in its own order; test_runner fails when the two differ.
 set(runner_default_scenarios
-    demo-4bot-hopeless split-1p-hopeless split-2p-hopeless split-3p-hopeless split-4p-hopeless split-4p-stronghold
+    4bot-demo-hopeless 1p-hopeless 2p-splitscreen-hopeless 3p-splitscreen-hopeless 4p-splitscreen-hopeless
+    4p-splitscreen-stronghold
     menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview
     trials-1p-boss-bastille trials-1p-boss-mantid trials-1p-boss-fight trials-1p-boss-talset
     pause-4p cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
@@ -46,7 +47,7 @@ set(runner_menu_scenarios menus charselect-4p-sweep pause-4p cheats-4p-random co
 set(runner_aspect_views ultrawide:2560x1080 superwide:5120x1440 four-three:1024x768 square:1000x1000 portrait:800x1280
     tiny:320x240)
 set(runner_resolution_views fullhd:1920x1080 qhd:2560x1440 uhd4k:3840x2160 uhd8k:7680x4320)
-set(runner_view_scenarios menus split-2p-hopeless)
+set(runner_view_scenarios menus 2p-splitscreen-hopeless)
 add_executable(test_runner test_runner.c "${runner_dir}/cl_runner_catalog.c" "${runner_dir}/cl_runner_script.c"
     "${runner_dir}/cl_runner_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
     "${runner_dir}/cl_runner_match.c")
@@ -101,7 +102,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 180
         FIXTURES_REQUIRED runner_work)
     # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
-    foreach(scenario split-1p-hopeless split-4p-hopeless)
+    foreach(scenario 1p-hopeless 4p-splitscreen-hopeless)
         add_test(NAME runner_frame_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
             --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
             --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --work "${runner_work}/frame-oracle-${scenario}")
@@ -129,7 +130,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         endforeach()
     endforeach()
     # Layer 2c: low-detail (original N64) weapon model combinations alongside the high-detail default.
-    foreach(scenario split-1p-hopeless split-4p-hopeless demo-4bot-hopeless)
+    foreach(scenario 1p-hopeless 4p-splitscreen-hopeless 4bot-demo-hopeless)
         set(name runner_lowres_weapons_${scenario})
         add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"

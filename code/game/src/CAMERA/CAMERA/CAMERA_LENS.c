@@ -53,16 +53,18 @@ void Camera_SetCullHeightening(float heightening)
 }
 
 /**
- * Derives the cull widening and heightening from the window shape against the four to three frame.
- * @param width Window width in pixels, zero for the neutral shape.
- * @param height Window height in pixels, zero for the neutral shape.
+ * Derives the cull widening and heightening from the shape the pane really fills against the shape its projection was
+ * built for, so a pane of any grid cell and any window is culled for the whole picture it shows.
+ * @param width Pane width in pixels, zero for the neutral shape.
+ * @param height Pane height in pixels, zero for the neutral shape.
+ * @param projection_aspect Width over height the pane's projection was built for.
  */
-void Camera_SetCullWindow(unsigned width, unsigned height)
+void Camera_SetCullPane(float width, float height, float projection_aspect)
 {
     float widening = 1.0f;
     float heightening = 1.0f;
-    if (width && height) {
-        const float ratio = ((float)width / (float)height) / (4.0f / 3.0f);
+    if (width > 0.0f && height > 0.0f && projection_aspect > 0.0f) {
+        const float ratio = (width / height) / projection_aspect;
         if (ratio > 1.0f) widening = ratio;
         else heightening = 1.0f / ratio;
     }

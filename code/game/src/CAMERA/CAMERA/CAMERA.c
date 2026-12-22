@@ -1282,6 +1282,13 @@ actor_found:
     frameLights->light1CopyG = 128;
     frameLights->light1CopyB = 0;
     frameLights->light1PadB = 0;
+    {
+        /* The pane's pixels against the shape its projection was built for decide how much wider the cull reaches. */
+        uint32_t targetW = 0, targetH = 0;
+        Hud_TargetSize(&targetW, &targetH);
+        Camera_SetCullPane((float)targetW * camera->viewWidth / (float)g_hudReferenceViewportWidth,
+                           (float)targetH * camera->viewHeight / (float)g_hudReferenceViewportHeight, camera->aspect);
+    }
     camera_update_frustum_bounds(camera, custom_fov);
     MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->cached.y);

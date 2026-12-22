@@ -18,11 +18,12 @@ void Camera_SetCullWidening(float widening);
 void Camera_SetCullHeightening(float heightening);
 
 /**
- * Updates Hor+/Vert+ cull widening and heightening from the render target dimensions.
- * @param width Render target width in pixels.
- * @param height Render target height in pixels.
+ * Updates Hor+/Vert+ cull widening and heightening from the pixel shape of a pane against its projection's shape.
+ * @param width Pane width in pixels, zero for the neutral shape.
+ * @param height Pane height in pixels, zero for the neutral shape.
+ * @param projection_aspect Width over height the pane's projection was built for.
  */
-void Camera_SetCullWindow(unsigned width, unsigned height);
+void Camera_SetCullPane(float width, float height, float projection_aspect);
 
 /**
  * Sets a shared custom gameplay vertical FOV in degrees for all players (0 disables).

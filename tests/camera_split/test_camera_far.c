@@ -47,6 +47,51 @@ static int patch(int width, int height, float roll, float depth, float clip[4]) 
     return Visdata_TestBoxAgainstFrustum(camera.clipPlanes, box);
 }
 
+/* The projection of one pane of a 2 player horizontal split, built the way Camera_UpdateViewProjectionAndEffects builds it
+ * from the grid's shape, on a target of any size. Both panes span the whole target width, so the frustum must hold every
+ * point the projection shows, out to the pane's right and left edges, at any depth. Returns the count of misses. */
+static int pane_misses(unsigned target_w, unsigned target_h, int widened) {
+    const float ref_w = 320.0f, ref_h = 240.0f, base_aspect = 4.0f / 3.0f;
+    const float pane_aspect = base_aspect * 2.0f; /* two rows, one column */
+    const float horizontal_slope = tanf(75.0f * .017453294f) * 1.2792794f;
+    const float vertical_slope = horizontal_slope / pane_aspect;
+    int misses = 0;
+    g_gameSettings.local = 1;
+    /* The pane's pixel shape holds the whole width and half the height of the target, which is wider than the projection. */
+    const float pane_px = ((float)target_w / ((float)target_h * 0.5f)) / pane_aspect;
+    /* The camera sets the cull for the pane's pixels, here target_w by half of target_h, against its projection's shape. */
+    if (widened) {
+        Camera_SetCullPane((float)target_w, (float)target_h * 0.5f, pane_aspect);
+    } else {
+        Camera_SetCullPane(0.0f, 0.0f, 0.0f);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        GameplayCamera camera = {0};
+        float projection[4][4];
+        camera.dirty = 1;
+        camera.farPlane = 7168;
+        camera.aspect = horizontal_slope / vertical_slope;
+        camera.fovY = atanf(vertical_slope) * 57.295776f;
+        camera.farHalfWidth = camera.farPlane * horizontal_slope;
+        camera.farHalfHeight = camera.farPlane * vertical_slope;
+        camera.viewWidth = ref_w;
+        camera.viewHeight = ref_h * 0.5f;
+        camera.viewOrient[0] = camera.viewOrient[5] = camera.viewOrient[10] = camera.viewOrient[15] = 1;
+        Camera_Perspective(&projection[0][0], NULL, camera.fovY, camera.aspect, 16, camera.farPlane, 1);
+        Camera_UpdateFrustumBounds(&camera);
+        for (float depth = 64.0f; depth < 7000.0f; depth *= 1.7f) {
+            /* A point just inside the pane's edge, widened by the surface shape the renderer corrects for. */
+            const float x = (float)side * .98f * depth * pane_px / projection[0][0];
+            const float y = 0.0f;
+            float box[] = {x - 1, y - 1, -depth - 1, x + 1, y + 1, -depth + 1};
+            if (!Visdata_TestBoxAgainstFrustum(camera.clipPlanes, box)) {
+                ++misses;
+            }
+        }
+    }
+    return misses;
+}
+
 #ifdef CAMERA_EGL
 int render_patch(int es, int width, int height, int visible, const float clip[4]);
 #endif
@@ -55,6 +100,21 @@ int main(int argc, char **argv) {
     /* One tenth of the phone capture, other landscape ratios and portrait. */
     const int sizes[][2] = {{240,108}, {234,108}, {192,108}, {144,108}, {108,240}};
     int failures = 0;
+    /* 1920x1080 and other shapes: two stacked panes must keep every pixel of their width inside the frustum. */
+    static const unsigned targets[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1600, 1200}};
+    for (unsigned i = 0; i < sizeof targets / sizeof *targets; ++i) {
+        const int misses = pane_misses(targets[i][0], targets[i][1], 1);
+        if (misses != 0) {
+            fprintf(stderr, "%ux%u 2P horizontal split pane edge culled at %d depths\n", targets[i][0], targets[i][1],
+                    misses);
+            ++failures;
+        }
+    }
+    /* A neutral cull cannot hold the 2560x1080 pane, so the pane shape is what holds it. */
+    if (pane_misses(2560, 1080, 0) == 0) {
+        fprintf(stderr, "a neutral cull holds a 2560x1080 pane, so the test does not exercise the widening\n");
+        ++failures;
+    }
     for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
         int w = sizes[i][0], h = sizes[i][1];
         float clip[4];

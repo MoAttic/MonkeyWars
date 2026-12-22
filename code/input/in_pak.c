@@ -3,6 +3,7 @@
  * @module The Controller Pak card store: one 32 KiB card file per player, held in memory and saved whole.
  */
 #include "in_pak.h"
+#include "qcommon/com_seat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +43,10 @@ int IN_PakInit(MoTechCvarRegistry *registry, const MoTechFs *seam)
     fs = seam;
     for (int player = 0; player < IN_PLAYERS; ++player) {
         char name[16];
-        snprintf(name, sizeof name, "in_pak%d", player + 1);
+        if (Com_PakCvarName(player, name, sizeof name) != COM_SEAT_OK) {
+            IN_Log(MOTECH_LOG_ERROR, "the Controller Pak slot %d has no cvar name", player);
+            return MOTECH_ERR_CONTRACT;
+        }
         slots[player].cvar = motech_cvar_register(registry, name, "", MOTECH_CVAR_ARCHIVE);
         if (!slots[player].cvar) {
             IN_Log(MOTECH_LOG_ERROR, "the cvar %s is refused", name);

@@ -33,7 +33,9 @@ static int s_passPlayer;
 static uint32_t s_targetW;
 static uint32_t s_targetH;
 static float s_panelLeft;
+static float s_panelTop;
 static float s_panelWidth;
+static float s_panelHeight;
 static float s_scaleX = 1.0f;
 static float s_scaleY = 1.0f;
 
@@ -47,12 +49,12 @@ static float toViewX(float x) {
 }
 
 /**
- * Converts a reference Y coordinate into target pixels.
+ * Converts a full-screen reference Y coordinate into open-panel target pixels.
  * @param y Reference Y coordinate.
- * @return Target pixel Y.
+ * @return Panel-local target pixel Y.
  */
 static float toViewY(float y) {
-    return y * s_scaleY;
+    return (y - s_panelTop) * s_scaleY;
 }
 
 /**
@@ -70,10 +72,12 @@ static void check(int status, const char *what) {
  * Opens one HUD pass over a view of the reference viewport.
  * @param player Zero-based player index.
  * @param left Left edge of the view.
+ * @param top Top edge of the view.
  * @param width Width of the view.
+ * @param height Height of the view.
  */
-static void passOpen(int player, float left, float width) {
-    const R_Viewport view = {left * s_scaleX, 0.0f, width * s_scaleX, (float)s_targetH, 0.0f, 1.0f, true};
+static void passOpen(int player, float left, float top, float width, float height) {
+    const R_Viewport view = {left * s_scaleX, top * s_scaleY, width * s_scaleX, height * s_scaleY, 0.0f, 1.0f, true};
     if (s_passOpen) {
         G_Fatal("a HUD pass is opened inside another");
     }
@@ -81,7 +85,9 @@ static void passOpen(int player, float left, float width) {
     s_passOpen = true;
     s_passPlayer = player;
     s_panelLeft = left;
+    s_panelTop = top;
     s_panelWidth = width;
+    s_panelHeight = height;
 }
 
 /**
@@ -115,7 +121,7 @@ void Hud_FrameOpen(void) {
     s_targetH = targetH;
     s_scaleX = (float)targetW / (float)g_hudReferenceViewportWidth;
     s_scaleY = (float)targetH / (float)g_hudReferenceViewportHeight;
-    passOpen(0, 0.0f, (float)g_hudReferenceViewportWidth);
+    passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
 }
 
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
@@ -133,9 +139,11 @@ void Hud_Flush(void) {
     }
     const int player = s_passPlayer;
     const float left = s_panelLeft;
+    const float top = s_panelTop;
     const float width = s_panelWidth;
+    const float height = s_panelHeight;
     passClose();
-    passOpen(player, left, width);
+    passOpen(player, left, top, width, height);
 }
 
 void Hud_FrameClose(void) {
@@ -178,12 +186,12 @@ void Hud_FrameDiscard(void) {
     R_FramePacketFree(&packet);
 }
 
-void Hud_PanelBegin(int views, int player, float left, float width) {
+void Hud_PanelBegin(int views, int player, float left, float top, float width, float height) {
     if (views <= 1) {
         return;
     }
     passClose();
-    passOpen(player, left, width);
+    passOpen(player, left, top, width, height);
 }
 
 void Hud_PanelEnd(int views) {
@@ -191,7 +199,7 @@ void Hud_PanelEnd(int views) {
         return;
     }
     passClose();
-    passOpen(0, 0.0f, (float)g_hudReferenceViewportWidth);
+    passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
 }
 
 void Hud_AnchorCheck(int anchor) {

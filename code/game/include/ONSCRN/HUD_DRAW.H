@@ -47,9 +47,11 @@ void Hud_FrameDiscard(void);
  * @param views Number of views of the screen.
  * @param player Zero-based player index of the panel.
  * @param left Left edge of the panel in reference pixels.
+ * @param top Top edge of the panel in reference pixels.
  * @param width Width of the panel in reference pixels.
+ * @param height Height of the panel in reference pixels.
  */
-void Hud_PanelBegin(int views, int player, float left, float width);
+void Hud_PanelBegin(int views, int player, float left, float top, float width, float height);
 
 /**
  * Closes the pass of a panel and reopens the full screen pass. One view has no panel and the call does nothing.

@@ -34,6 +34,7 @@
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
 #include "input/in_pak.h"
+#include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
 #include "input/in_script.h"
 #include "motech/config.h"
@@ -886,7 +887,8 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     if (inst_inbox_import_cpak(user_dir, picked, saved, sizeof saved, err, sizeof err) != 0)
         return MOTECH_ERR_FORMAT;
     char cvar_name[16];
-    snprintf(cvar_name, sizeof cvar_name, "in_pak%d", slot + 1);
+    if (Com_PakCvarName(slot, cvar_name, sizeof cvar_name) != COM_SEAT_OK)
+        return MOTECH_ERR_INVALID;
     (void)motech_cvar_set(motech_engine_cvars(engine), cvar_name, saved);
     (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
     const int rc = IN_PakReload(slot);

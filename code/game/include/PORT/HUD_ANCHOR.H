@@ -25,9 +25,8 @@
 #define HUD_BORDER_END() Hud_AnchorCheck(0)
 
 /* One player's view of a split screen, around the draws of that view: views is the view count (one view has no panel),
-   left and width the view's x span in reference pixels. Each panel is one HUD pass. */
-#define HUD_PANEL_BEGIN(views, left, width) Hud_PanelBegin((views), 0, (float)(left), (float)(width))
-#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width) \
-    Hud_PanelBegin((views), (player), (float)(left), (float)(width))
+   left, top, width and height the view's rectangle in reference pixels. Each panel is one HUD pass. */
+#define HUD_PANEL_BEGIN_PLAYER(views, player, left, top, width, height) \
+    Hud_PanelBegin((views), (player), (float)(left), (float)(top), (float)(width), (float)(height))
 #define HUD_PANEL_END(views) Hud_PanelEnd(views)
 #endif

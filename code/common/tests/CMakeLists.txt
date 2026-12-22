@@ -21,6 +21,7 @@ set(sys "${PROJECT_SOURCE_DIR}/code/sys")
 set(client "${PROJECT_SOURCE_DIR}/code/client")
 
 com_test(math SOURCES "${qcommon}/com_math.c" LIBRARIES m)
+com_test(seat_surface SOURCES "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c" "${qcommon}/com_surface.c" LIBRARIES m)
 com_test(library_random SOURCES "${qcommon}/com_math.c" LIBRARIES m)
 com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)

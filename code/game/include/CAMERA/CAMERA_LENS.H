@@ -34,8 +34,9 @@ void Camera_SetFov(int degrees);
  * Sets a custom gameplay vertical FOV in degrees for one player (0 disables).
  * @param player Zero based player index (0..3).
  * @param degrees Vertical FOV in degrees, or 0 for default.
+ * @return 0 when set, a negative Com_SeatStatus for a seat or angle out of range.
  */
-void Camera_SetPlayerFov(int player, int degrees);
+int Camera_SetPlayerFov(int player, int degrees);
 
 /**
  * Resolves the custom gameplay FOV for a player blended with weapon zoom.

@@ -62,7 +62,6 @@ const f32 g_cameraFrustumHeightScale = 1.5f;
 char g_camerasText[] = "Cameras";
 s32 g_screenMessageAllocationLabel = 1130458469;
 float k_menuInitialCounterValue = 1.0f;
-float g_cameraViewportHalfScale = 0.5f;
 float k_cameraInputSurfaceDistanceScale = 0.09765625f;
 float k_cameraInputSurfaceUpperDistance = 11.0f;
 float k_cameraInputSurfaceLowerDistance = 5.0f;

@@ -8,9 +8,25 @@
 #include <math.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <threads.h>
+
+#include "qcommon/com_seat.h"
 
 enum { CAMERA_LENS_PLAYERS = 4 };
-static atomic_int gameplay_fov[CAMERA_LENS_PLAYERS];
+/* The field of view of a player belongs to its seat. */
+static Com_SeatTable seats;
+static once_flag seats_once = ONCE_FLAG_INIT;
+
+static void seats_init(void)
+{
+    (void)Com_SeatTableInit(&seats, CAMERA_LENS_PLAYERS);
+}
+
+static Com_SeatTable *seat_table(void)
+{
+    call_once(&seats_once, seats_init);
+    return &seats;
+}
 static _Atomic(float) cull_widening = 1.0f;
 static _Atomic(float) cull_heightening = 1.0f;
 
@@ -61,23 +77,23 @@ void Camera_SetCullWindow(unsigned width, unsigned height)
 void Camera_SetFov(int degrees)
 {
     for (int i = 0; i < CAMERA_LENS_PLAYERS; ++i)
-        atomic_store_explicit(&gameplay_fov[i], degrees, memory_order_relaxed);
+        (void)Com_SeatSetFov(seat_table(), i, degrees);
 }
 
 /**
  * Sets the gameplay field of view of one player.
- * @param player Player index, an index outside the four players is ignored.
+ * @param player Seat index below the four players.
  * @param degrees Vertical field of view in degrees, zero for the scene default.
+ * @return COM_SEAT_OK, COM_SEAT_ERR_RANGE for a seat that does not exist or COM_SEAT_ERR_INVALID for a bad angle.
  */
-void Camera_SetPlayerFov(int player, int degrees)
+int Camera_SetPlayerFov(int player, int degrees)
 {
-    if (player < 0 || player >= CAMERA_LENS_PLAYERS) return;
-    atomic_store_explicit(&gameplay_fov[player], degrees, memory_order_relaxed);
+    return Com_SeatSetFov(seat_table(), player, degrees);
 }
 
 /**
  * Computes the gameplay vertical field of view of a player with the zoom blended in.
- * @param player Player index, an index outside the four players reads player zero.
+ * @param player Seat index, a seat outside the four players has no custom field of view.
  * @param zoom_blend Zoom blend from zero to one.
  * @param zoom_fov Field of view at full zoom in degrees.
  * @param fovy Receives the field of view in degrees, clamped to one through 179.
@@ -85,8 +101,7 @@ void Camera_SetPlayerFov(int player, int degrees)
  */
 int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fovy)
 {
-    const int slot = (player >= 0 && player < CAMERA_LENS_PLAYERS) ? player : 0;
-    const int degrees = atomic_load_explicit(&gameplay_fov[slot], memory_order_relaxed);
+    const int degrees = Com_SeatFov(seat_table(), player);
     if (!degrees) return 0;
     const float blended = (float)degrees + zoom_blend * (zoom_fov - (float)degrees);
     *fovy = fminf(179.0f, fmaxf(1.0f, blended));

@@ -56,6 +56,9 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "CAMERA/CAMERA_LENS.H"
 #include "PORT/GAME_FAIL.H"
+#include "qcommon/com_seat.h"
+#include "qcommon/com_surface.h"
+#include "qcommon/com_viewport.h"
 #include <stdbool.h>
 #include <string.h>
 #include "PORT/FRAME_RATE_HUD.H"
@@ -876,6 +879,108 @@ typedef struct CameraWeaponProjection {
 #define CAMERA_MAX_VIEWS 32
 static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 
+/* The cartridge projection is built for a surface of this shape, and every view scales it by its grid's rows over
+ * columns. */
+#define CAMERA_BASE_ASPECT (4.0f / 3.0f)
+
+/* The viewport division of the views that share the reference surface. The grid follows the surface shape and the
+ * 2 PLAYER SCREEN preference (columns win a tie), and the 3 PLAYER LAYOUT option centres a short last row. No view
+ * count has a branch of its own. */
+static Com_ViewportSpec Camera_ViewSpec(int views) {
+    Com_ViewportSpec spec = {0};
+    spec.width = (float)g_hudReferenceViewportWidth;
+    spec.height = (float)g_hudReferenceViewportHeight;
+    spec.safe = (Com_ViewportSafe){g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
+                                   g_cameraViewportBottomInset};
+    spec.ideal_cell_aspect = CAMERA_BASE_ASPECT;
+    spec.prefer_columns = g_gameSettings.twoPlayerScreenPreference != 0;
+    spec.centre_last_row = views >= 2 && G_OptionInt("g_threePlayerLayout") != 0;
+    spec.count = views;
+    return spec;
+}
+
+/* Plans the grid of a view count. A count that does not divide its grid is a fault of the caller. */
+static void Camera_PlanViews(int views, Com_ViewportGrid *grid) {
+    const Com_ViewportSpec spec = Camera_ViewSpec(views);
+    if (Com_ViewportPlan(&spec, grid) != COM_VIEWPORT_OK) {
+        G_Fatal("the viewport division of %d views is refused", views);
+    }
+}
+
+/* The aspect the projection of each view is built for: the whole surface's for one view or none, and the grid's cell
+ * shape for several. */
+static float Camera_ViewAspect(int views) {
+    Com_ViewportGrid grid;
+    if (views < 2) {
+        return CAMERA_BASE_ASPECT;
+    }
+    Camera_PlanViews(views, &grid);
+    return Com_ViewportProjectionAspect(&grid, CAMERA_BASE_ASPECT);
+}
+
+/* True while the views leave a cell of their grid empty, which the framing transition clears every frame. */
+static bool Camera_ViewsLeaveGap(int views) {
+    Com_ViewportGrid grid;
+    if (views < 2) {
+        return false;
+    }
+    Camera_PlanViews(views, &grid);
+    return grid.columns * grid.rows > views;
+}
+
+/* Solves the rectangle of every active view through the seat and surface contract: one shared surface of the
+ * reference size, one seat per view in list order. Without the centred option, views that leave a cell of the grid
+ * empty keep the cell of their slot (slot 0 top left, 1 top right, 2 bottom left, 3 bottom right). */
+static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
+    const int views = (int)state->active.count;
+    Com_SurfaceMap map;
+    Com_ViewportSpec spec = Camera_ViewSpec(views);
+    unsigned char cells[COM_VIEWPORT_MAX_CELLS];
+    Com_ViewportGrid grid;
+    int surface;
+    GameplayCamera *view = (GameplayCamera *)state->active.head;
+    if (views < 1) {
+        return;
+    }
+    if (views > COM_SEAT_MAX) {
+        G_Fatal("%d views exceed the %d seats of the viewport contract", views, COM_SEAT_MAX);
+    }
+    if (views >= 2) {
+        Camera_PlanViews(views, &grid);
+        if (grid.columns * grid.rows > views && !spec.centre_last_row && g_gameSettings.counters.transitionActive == 0) {
+            int rank = 0;
+            for (int slot = 0; slot < CAMERA_VIEW_PLAYERS && rank < views; slot++) {
+                if (g_gameSettings.slots[slot].enabled == 1) {
+                    cells[rank++] = (unsigned char)slot;
+                }
+            }
+            if (rank != views) {
+                G_Fatal("%d views have %d enabled slots to anchor them", views, rank);
+            }
+            spec.columns = grid.columns;
+            spec.cell_count = grid.columns * grid.rows;
+            spec.cells = cells;
+        }
+    }
+    if (Com_SurfaceMapInit(&map, views) != COM_SURFACE_OK ||
+        Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, (float)g_hudReferenceViewportWidth,
+                          (float)g_hudReferenceViewportHeight, 0, &surface) != COM_SURFACE_OK ||
+        Com_SurfaceMapSplit(&map, surface, 0, &spec, CAMERA_BASE_ASPECT) != COM_SURFACE_OK) {
+        G_Fatal("the seat surface map of %d views is refused", views);
+    }
+    for (int seat = 0; seat < views && view != 0; seat++) {
+        Com_SurfaceTarget target;
+        if (Com_SurfaceMapTarget(&map, seat, &target) != COM_SURFACE_OK) {
+            G_Fatal("seat %d has no surface target", seat);
+        }
+        view->viewWidth = target.rect.width;
+        view->viewHeight = target.rect.height;
+        view->viewLeft = target.rect.left;
+        view->viewTop = target.rect.top;
+        view = (GameplayCamera *)view->next;
+    }
+}
+
 /* The weapon projection of the camera's view. An index outside the viewport pool is a fault in the camera pool and
  * stops the run. */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
@@ -1059,13 +1164,8 @@ actor_found:
     }
     if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_gameSession.players->rendering)) {
         aspect = camera->viewWidth / camera->viewHeight;
-    } else if (g_gameSession.players->active.count == 2) {
-        aspect = 0.6666667f;
-        if (g_gameSettings.twoPlayerScreenPreference == 0) {
-            aspect = 2.666666f;
-        }
     } else {
-        aspect = 1.333333f;
+        aspect = Camera_ViewAspect((int)g_gameSession.players->active.count);
     }
     fovy = fovy * 0.017453294f;
     fovSine = sinf(fovy);
@@ -1545,13 +1645,6 @@ extern u32 Weapon_UpdateShakeAxis(CShakeAxis *);
 extern void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera);
 /* Update split-screen rectangles, advance transient effects, and merge visible bounds. */
 void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
-    f32 halfWidth;
-    f32 halfHeight;
-    f32 width;
-    f32 height;
-    f32 top;
-    f32 left;
-    f32 splitY;
     f32 volumeMinZ;
     f32 volumeMaxX;
     f32 volumeMaxY;
@@ -1564,9 +1657,6 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     f32 clipMaxZ;
     f32 volumeMinX;
     f32 volumeMinY;
-    f32 right;
-    f32 splitX;
-    f32 bottom;
     CShake *nextEffect;
     s32 timer;
     CShake *effect;
@@ -1574,28 +1664,11 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     u32 xDone;
     u32 yDone;
     u32 zDone;
-    u32 mode;
     ViewFlags *flags;
-    Shared_Game *settings;
-    CGameStatus *layout;
     GameplayCamera *view;
     Box *clip, *bounds;
     ViewFlags initialFlags;
 
-    right = (f32) g_hudReferenceViewportWidth;
-    top = 0.0f;
-    bottom = (f32) g_hudReferenceViewportHeight;
-    left = 0.0f;
-    if ((u32) state->active.count >= 2U) {
-        top = g_cameraViewportTopInset;
-        bottom -= g_cameraViewportBottomInset;
-        left = g_cameraViewportLeftInset;
-        right -= g_cameraViewportRightInset;
-    }
-    width = right - left;
-    halfWidth = width * g_cameraViewportHalfScale;
-    height = bottom - top;
-    halfHeight = height * g_cameraViewportHalfScale;
     effect = ((CShake *)g_gameSession.players->spareList.head);
 #line 1518
     view = &state->rendering;
@@ -1623,100 +1696,7 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     view->viewLeft = 0;
     view->viewTop = 0;
     if ((Cinema_IsSequenceInWindow() == 0) && (Cinema_IsSequenceActive() == 0)) {
-        mode = (u32) state->active.count;
-        view = ((GameplayCamera *)(state->active.head));
-#line 1406
-        switch (mode) {
-        case 1:
-            view->viewWidth = width;
-            view->viewHeight = height;
-            view->viewLeft = 0;
-            view->viewTop = 0;
-            break;
-        case 2:
-            if (g_gameSettings.twoPlayerScreenPreference == 0) {
-                view->viewWidth = width;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = top;
-                view = ((GameplayCamera *)(view->next));
-#line 1420
-                view->viewWidth = width;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = top + halfHeight;
-                break;
-            } else {
-                view->viewWidth = halfWidth;
-                view->viewHeight = height;
-                view->viewLeft = left;
-                view->viewTop = top;
-                view = ((GameplayCamera *)(view->next));
-#line 1431
-                view->viewWidth = halfWidth;
-                view->viewHeight = height;
-                    view->viewTop = top;
-                view->viewLeft = (f32) (left + halfWidth);
-            }
-            break;
-        case 3:
-            /* The g_threePlayerLayout option picks THIRDS (1): the first two views keep the top left
-             * and top right panels and the third view is centred horizontally on the bottom half, whichever slots
-             * are enabled. QUARTERS (0), the classic layout: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
-             * 1 top right, 2 bottom left, 3 bottom right), or the views in order during a framing transition. */
-            layout = &g_gameSettings.counters;
-            settings = &g_gameSettings;
-            {
-                const s32 centred = G_OptionInt("g_threePlayerLayout");
-                s32 rank = 0;
-                s32 slot;
-                for (slot = 0; (slot < 4) && (view != 0); slot++) {
-                    s32 quadrant;
-                    if ((layout->transitionActive == 0) ? (settings->slots[slot].enabled != 1) : (slot >= 3)) {
-                        continue;
-                    }
-                    quadrant = (centred || layout->transitionActive != 0) ? rank : slot;
-                    view->viewWidth = halfWidth;
-                    view->viewHeight = halfHeight;
-                    if (centred && rank == 2) {
-                        view->viewLeft = left + (width - halfWidth) * 0.5f;
-                    } else {
-                        view->viewLeft = left + ((quadrant & 1) ? halfWidth : 0.0f);
-                    }
-                    view->viewTop = (quadrant & 2) ? (f32) (top + halfHeight) : top;
-                    rank++;
-                    view = ((GameplayCamera *)(view->next));
-                }
-            }
-            break;
-        case 4:
-            view->viewWidth = halfWidth;
-            view->viewHeight = halfHeight;
-            view->viewLeft = left;
-                view->viewTop = top;
-            view = ((GameplayCamera *)(view->next));
-#line 1497
-            splitX = left + halfWidth;
-            view->viewWidth = halfWidth;
-            view->viewHeight = halfHeight;
-                view->viewTop = top;
-            view->viewLeft = splitX;
-            view = ((GameplayCamera *)(view->next));
-#line 1503
-            splitY = top + halfHeight;
-            view->viewWidth = halfWidth;
-            view->viewHeight = halfHeight;
-            view->viewLeft = left;
-            view->viewTop = splitY;
-            view = ((GameplayCamera *)(view->next));
-#line 1509
-            view->viewWidth = halfWidth;
-            view->viewHeight = halfHeight;
-            view->viewLeft = splitX;
-            view->viewTop = splitY;
-            break;
-
-        }
+        Camera_SolveViewRects(state);
     }
     memcpy(&g_cameraClipBounds, state->rendering.clipBounds, sizeof(g_cameraClipBounds));
     memcpy(&g_cameraVolumeBounds, state->rendering.volumeBounds, sizeof(g_cameraVolumeBounds));
@@ -1857,7 +1837,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     if (cameras->allocation != 0) {
         Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
-    if (g_gameSession.clockPaused != 0 || cameras->active.count == 3) {
+    if (g_gameSession.clockPaused != 0 || Camera_ViewsLeaveGap((int)cameras->active.count)) {
         g_cameraFramingTransitionTimer = 30.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {
@@ -1886,7 +1866,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         if (is_menu_preview) {
             s_viewStates[player].preview = true;
         }
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewWidth); Camera_SetupViewportAndFog(racer);
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
         if (is_menu_preview) {
             s_viewStates[player].preview = false;
@@ -1898,7 +1878,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
         HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(&racer->messageList); /* menus outside the panel */
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             racer = 0;
         } else {

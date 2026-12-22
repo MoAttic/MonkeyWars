@@ -34,7 +34,6 @@ static struct {
 /* The reference screen and the insets the layout works from (whole numbers keep every value exact). */
 s32 g_hudReferenceViewportWidth = 320;
 s32 g_hudReferenceViewportHeight = 240;
-float g_cameraViewportHalfScale = 0.5f;
 float g_cameraViewportTopInset = 6.0f;
 float g_cameraViewportBottomInset = 6.0f;
 float g_cameraViewportLeftInset = 4.0f;

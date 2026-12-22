@@ -254,7 +254,6 @@ extern float g_cameraGameplayAngleScale;
 extern float g_cameraSequenceAngleScale;
 extern float g_audioResamplerAssertTextUsRev1;
 extern float k_menuInitialCounterValue;
-extern float g_cameraViewportHalfScale;
 extern float g_cameraMessageResolutionScale;
 extern float g_cameraMessageHorizontalOffsetScale;
 extern float g_cameraMessageDropScale;

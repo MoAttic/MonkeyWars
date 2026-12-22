@@ -119,17 +119,6 @@ extern void Playerai_SetTrackedRecordValue(TrackedRecordValueView *record, int n
 
 extern float g_playerUndefinedActorHeight;
 
-
-
-
-struct GlobalState;
-typedef struct GlobalState GlobalState;
-
-
-
-
-
-
 struct TrackedRecordValueView;
 struct TrackedRecordValueView {
     char pad0[0x4];
@@ -149,23 +138,6 @@ struct TrackedRecordValueView {
 
 struct PlayerViewListNode;
 typedef struct PlayerViewListNode PlayerViewListNode;
-
-
-struct GlobalState;
-struct GlobalState {
-    u8 pad0[0x1C];
-    s32 reservedWordFirst;
-    s32 primaryFireMode;
-    s32 alternateFireMode;
-    s32 reservedWordSecond;
-    u8 pad2C[0x28];
-    s32 restricted; /* 0x54 */
-    u8 pad58[0x10];
-    s32 restrictionActive; /* 0x68 */
-};
-
-
-
 
 extern float g_playerDefaultOwnerHeight;
 #if defined(__has_include)

@@ -16,6 +16,7 @@
 #endif
 
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PLAYER_WHEELS.H"
 /* SharedPlayer.hudMovers embeds the overlay movers, so their record must be complete here. */
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 
@@ -170,11 +171,11 @@ struct SharedPlayer {
     s32 animationId;
     s32 previousAnimationId;
     struct Shared_Effect effect;
-    s32 weaponWheel;
+    CBarrel weaponWheel;
     s32 weaponLocked;
     s32 pendingWeapon;
-    s32 teamWheel;
-    s32 toggleMenu;
+    TeamMenu teamWheel;
+    CItemMenu toggleMenu;
     s32 selection;
     s32 choice;
     u8 hudMoverTail[4];

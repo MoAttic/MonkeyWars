@@ -374,12 +374,12 @@ f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
     return 1.0f - value;
 }
 
-s32 Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
-    void *p = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((SharedPlayer *)aimPlayer)->weapon.behavior.fireMode == 1) {
-        return ((GlobalState *)p)->primaryFireMode;
+void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
+    WeaponInfo *p = (WeaponInfo *)g_weaponInfoByType[weaponId];
+    if (aimPlayer->weapon.behavior.fireMode == 1) {
+        return p->weaponClass;
     }
-    return ((GlobalState *)p)->alternateFireMode;
+    return p->alternateClass;
 }
 
 s16 Playerai_GetWeaponClassId(Player *player, s32 weaponId) {

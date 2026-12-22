@@ -3,42 +3,14 @@
 #ifndef MENU_TEAMMENU_H
 #define MENU_TEAMMENU_H
 #include "TYPES.H"
+#include "COMMON/PLAYER_WHEELS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct TeamMenu;
-typedef struct TeamMenu TeamMenu;
 
 extern float g_weaponWheelPositiveAnglePeriod;
 
 extern float g_teamMenuFloatConstantDe;
-
-/* The weapon barrel (wheel) menu: CBarrel_t and CBarrelWeapon_t of the debug catalog. */
-typedef struct CBarrelWeapon_t {
-    s32 m_Weapon;
-    void *m_pInfo;
-#line 20
-    s32 m_bEnabled;
-    f32 m_Rot;
-    f32 m_Spin;
-    f32 m_Scale;
-} CBarrelWeapon;
-typedef struct CBarrel_t {
-    s32 m_Mode;
-    f32 m_Time;
-    f32 m_Alpha;
-    f32 m_Rot;
-    s32 m_Dir;
-    f32 m_Glow;
-    s32 CurrentWeaponListSize;
-    CBarrelWeapon m_WeaponList[36];
-    s32 m_Selected;
-    s32 m_QuickSelect;
-    s32 m_ButtonAWheel;
-    s32 m_DisplaySlot;
-    s32 m_UnderwaterWhenSetup;
-    s32 m_WheelIndexLastFrame;
-} CBarrel;
 
 extern float g_weaponWheelNegativeAnglePeriod;
 
@@ -96,28 +68,6 @@ struct Item {
     s32 icon;
     f32 width;
     f32 height;
-};
-
-struct TeamMenuSlotView;
-struct TeamMenuSlotView {
-    s32 team;
-    s32 unused;
-    f32 angle;
-    s32 unused2;
-    f32 scale;
-};
-
-struct TeamMenu {
-    s32 state;
-    s32 unused;
-    f32 open;
-    s32 reset;
-    u8 reserved10[4];
-    f32 spin;
-    s32 count;
-    TeamMenuSlotView slots[4];
-    s32 cursor;
-    s32 hover;
 };
 
 struct TeamWeaponRuntimePlayerView;

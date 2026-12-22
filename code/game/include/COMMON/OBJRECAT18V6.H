@@ -3,6 +3,7 @@
 #ifndef COMMON_OBJRECAT18V6_H
 #define COMMON_OBJRECAT18V6_H
 #include "TYPES.H"
+#include "COMMON/PLAYER_WHEELS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 struct MarkerItemMenuRestoreBootMemory;
 struct MarkerItemMenuRestoreBootMemory {
@@ -145,30 +146,6 @@ extern float g_spriteExtentAndUnitConstants;
 struct RibbonWorld;
 typedef struct RibbonWorld RibbonWorld;
 
-struct CItem;
-struct CItem {
-    int active;
-    int state;
-    s32 resource;
-    u8 key;
-    unsigned char generation;
-    char padE[2];
-    s32 imageResource;
-    s32 imageFrameOrTextureHandle;
-    short transitionStep;
-    int transitionFrame;
-    f32 value;
-    s32 extra;
-    f32 restoreValue;
-    s32 restoreExtra;
-    s32 selectCallbackAddress;
-    s32 updateCallbackOrTextureId;
-};
-
-
-
-
-
 struct EffectCallbackEntryView;
 typedef struct EffectCallbackEntryView EffectCallbackEntryView;
 
@@ -268,19 +245,6 @@ extern float g_childTransformDefaultScale;
 
 
 struct EffectCallbackEntryView;
-
-
-struct CItemMenu_t;
-struct CItemMenu_t {
-    unsigned char active;
-    unsigned char m_ModePos;
-    char pad2[2];
-    CItem entries[4];
-    short m_LastItemPos;
-    short m_ItemAlphaFade;
-    int m_FrameCount;
-};
-
 
 
 extern float g_attachedTransformDefaultScale;

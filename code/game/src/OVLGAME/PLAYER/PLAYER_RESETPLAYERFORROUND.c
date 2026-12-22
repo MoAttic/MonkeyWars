@@ -194,8 +194,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     } else {
         ((SharedPlayer *)actor)->view = 0;
     }
-    TeamSelect_ResetWeaponWheel(((SharedPlayer *)actor)->weaponWheel);
-    TeamSelect_ResetTeamWheel(((SharedPlayer *)actor)->weaponWheel + 916);
+    TeamSelect_ResetWeaponWheel(&((SharedPlayer *)actor)->weaponWheel);
+    TeamSelect_ResetTeamWheel(&((SharedPlayer *)actor)->teamWheel);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     for (i = 1; i < 22; i++) {
         FIELD(u8, actor, 1538 + i * 2) = 0;

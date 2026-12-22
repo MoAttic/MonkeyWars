@@ -155,8 +155,8 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             Playerai_DrawAnimatedSprite(&((SharedPlayer *)player)->effect, view);
         }
         if (!(g_gameSession.clockPaused != 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
-        TeamSelect_DrawWeaponWheelSprites(((SharedPlayer *)player)->weaponWheel, view, player);
-        TeamSelect_DrawTeamWheelSprites(((SharedPlayer *)player)->weaponWheel + 916, view, player);
+        TeamSelect_DrawWeaponWheelSprites(&((SharedPlayer *)player)->weaponWheel, view, player);
+        TeamSelect_DrawTeamWheelSprites(&((SharedPlayer *)player)->teamWheel, view, player);
         }
         ItemMenu_DrawEntries(&((SharedPlayer *)player)->toggleMenu, player);
         sx = ((GameplayCamera *)view)->viewWidth / (f32) g_hudReferenceViewportWidth;
@@ -829,7 +829,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->toggleState = 1;
       }
     }
-    if ((((g_frontendScreenStatus.settings.local == 0) && (!((*(s32 *)(((SharedPlayer *)player)->weaponWheel + 896) != 0) && (*(s32 *)((SharedPlayer *)player)->weaponWheel != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
+    if ((((g_frontendScreenStatus.settings.local == 0) && (!((((SharedPlayer *)player)->weaponWheel.m_QuickSelect != 0) && (((SharedPlayer *)player)->weaponWheel.m_Mode != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
     {
       slotInfo = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->requestedWeapon]));
       next770 = slotInfo->next;
@@ -1370,8 +1370,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       ((SharedPlayer *)player)->forceMarkerCounter = count - drain;
     }
   }
-  TeamSelect_UpdateDraftPanel(((SharedPlayer *)player)->weaponWheel, player, 0);
-  Cteamselect_UpdateTeamWheel(((SharedPlayer *)player)->weaponWheel + 916, player, &((SharedPlayer *)player)->weapon.behavior);
+  TeamSelect_UpdateDraftPanel(&((SharedPlayer *)player)->weaponWheel, player, 0);
+  Cteamselect_UpdateTeamWheel(&((SharedPlayer *)player)->teamWheel, player, &((SharedPlayer *)player)->weapon.behavior);
   if (((SharedPlayer *)player)->selectedWeapon == 0)
   {
     ((((SharedPlayer *)player)->character) = (g_playerSpecialAnimationTable));

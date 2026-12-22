@@ -78,7 +78,7 @@ typedef struct {
 static WeaponGesture weaponGesture[WEAPON_PORTS];
 
 static CBarrel *player_weapon_barrel(SharedPlayer *player) {
-    return (CBarrel *)(void *)((SharedPlayer *)player)->weaponWheel;
+    return &player->weaponWheel;
 }
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {

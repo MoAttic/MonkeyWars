@@ -900,7 +900,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
-int Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
+void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
 s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
@@ -931,7 +931,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 2;
-    mode = ((void *)(Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon)));
+    mode = (s16 *)Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon);
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 1;
     if (mode) {

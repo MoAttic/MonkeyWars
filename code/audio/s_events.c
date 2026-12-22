@@ -64,6 +64,13 @@ void S_EventsDetach(void)
     memset(&events, 0, sizeof events);
 }
 
+void S_EventsReload(void)
+{
+    S_CuesFree(&events.table);
+    memset(&events.table, 0, sizeof events.table);
+    events.loaded = false;
+}
+
 /**
  * Loads data/audio/cues.json once.
  *

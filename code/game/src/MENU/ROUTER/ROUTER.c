@@ -11,6 +11,7 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
+#include "ui/screens/expansions_screen.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 
@@ -66,6 +67,8 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20033:
     case 20034:
         return G_MenuOptionsAction(owner, action);
+    case EXPANSIONS_SCREEN_OWNER:
+        return Expansions_Action(action);
     case 5:
     case 20003:
     case 20004:

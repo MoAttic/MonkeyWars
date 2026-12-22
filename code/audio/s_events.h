@@ -109,6 +109,12 @@ void S_EventsAttach(const MoTechHost *host);
 void S_EventsDetach(void);
 
 /**
+ * Invalidates the cached cue table so data/audio/cues.json reloads immediately from the live VFS
+ * on the next sound or music call (zero restart hot-swap).
+ */
+void S_EventsReload(void);
+
+/**
  * Computes the stereo pan of a source for a listener. The right axis is forward turned a quarter turn about +Y.
  * @param listener Listener position.
  * @param forward Listener forward direction.

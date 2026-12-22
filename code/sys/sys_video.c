@@ -60,6 +60,22 @@ static SDL_AtomicInt cached_window_h;
 /* The prewarm asks for the swapchain image without waiting for it: a window that is not shown yet may never give one, and
  * a wait would hold the whole start. A frame that got none is skipped and says so here, and the prewarm tries again. */
 static bool prewarm_no_wait;
+static Sys_StartupTaskFn startup_task_fn;
+static void *startup_task_ctx;
+static float prewarm_range_start = 0.0f;
+static float prewarm_range_end = 1.0f;
+
+void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
+    startup_task_fn = fn;
+    startup_task_ctx = ctx;
+}
+
+void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction) {
+    prewarm_range_start = sys_progress_clamp(start_fraction);
+    prewarm_range_end = sys_progress_clamp(end_fraction);
+    if (prewarm_range_end < prewarm_range_start)
+        prewarm_range_end = prewarm_range_start;
+}
 static bool frame_skipped;
 static char last_error[512];
 static Sys_AudioDeviceHook audio_device_hook;
@@ -668,7 +684,8 @@ static bool prewarm_pipelines(void) {
         const uint32_t count =
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, prepared - drawn);
         last = !first && count == 0;
-        const float shown = last ? 1.0f : prepared ? (float)drawn / (float)prepared : 1.0f;
+        const float raw_shown = last ? 1.0f : prepared ? (float)drawn / (float)prepared : 1.0f;
+        const float shown = prewarm_range_start + raw_shown * (prewarm_range_end - prewarm_range_start);
         const SysProgressBar bar = sys_progress_bar(track, shown);
         R_Vertex track_vertices[4], fill_vertices[4];
         prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
@@ -746,6 +763,126 @@ static bool prewarm_pipelines(void) {
         }
     }
     SDL_free(states);
+    return ok;
+}
+
+bool Sys_VideoDrawLoadingBar(float fraction) {
+    if (sys_headless || !gpu_ready || !sys_window)
+        return true;
+    int window_w = 0, window_h = 0;
+    uint32_t w = 0, h = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
+        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+        return false;
+    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
+    static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
+    R_DrawState flat = R_DrawStateFromMaterial(&material);
+    flat.depth_test = false;
+    flat.depth_write = false;
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    const SysBarRect track = sys_progress_boot_track(w, h);
+    const SysProgressBar bar = sys_progress_bar(track, fraction);
+    R_Vertex track_vertices[4], fill_vertices[4];
+    prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
+    prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
+    R_CommandList commands;
+    R_Begin(&commands, black);
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = R_CLEAR_ALL;
+    memcpy(clear.clear_color, black, sizeof black);
+    bool ok = R_SubmitPass(&commands, &clear);
+    const struct {
+        R_Vertex *quad;
+        bool shown;
+    } quads[2] = {{track_vertices, bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
+    for (int q = 0; ok && q < 2; ++q) {
+        if (!quads[q].shown)
+            continue;
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.mesh = (R_Mesh){.vertices = quads[q].quad,
+                             .vertex_count = 4,
+                             .indices = quad_indices,
+                             .index_count = 6,
+                             .materials = &material,
+                             .material_count = 1,
+                             .batches = &batch,
+                             .batch_count = 1};
+        pass.has_mesh = true;
+        pass.draw_states = &flat;
+        pass.draw_state_count = 1;
+        ok = R_SubmitPass(&commands, &pass);
+    }
+    prewarm_no_wait = true;
+    frame_skipped = false;
+    SDL_PumpEvents();
+    ok = ok && Sys_Render(&commands);
+    prewarm_no_wait = false;
+    R_Free(&commands);
+    return ok;
+}
+
+bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height) {
+    if (sys_headless || !gpu_ready || !sys_window || !rgba || !width || !height)
+        return false;
+    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
+    const R_Texture tex = {
+        .width = width,
+        .height = height,
+        .rgba8 = rgba,
+    };
+    const R_Material material = {
+        .texture_index = 0,
+        .wrap_u = R_WRAP_CLAMP,
+        .wrap_v = R_WRAP_CLAMP,
+        .filter = R_FILTER_NEAREST,
+        .alpha_mode = R_ALPHA_OPAQUE,
+    };
+    const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
+    const R_Vertex verts[4] = {
+        {.position = {-1.0f, 1.0f, 0.5f}, .uv = {0.0f, 0.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}},
+        {.position = {1.0f, 1.0f, 0.5f}, .uv = {1.0f, 0.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}},
+        {.position = {1.0f, -1.0f, 0.5f}, .uv = {1.0f, 1.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}},
+        {.position = {-1.0f, -1.0f, 0.5f}, .uv = {0.0f, 1.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}},
+    };
+    const R_Mesh mesh = {
+        .vertices = verts,
+        .vertex_count = 4,
+        .indices = quad_indices,
+        .index_count = 6,
+        .materials = &material,
+        .material_count = 1,
+        .batches = &batch,
+        .batch_count = 1,
+        .textures = &tex,
+        .texture_count = 1,
+    };
+    if (!Sys_SetRenderResources(&mesh))
+        return false;
+    R_DrawState flat = R_DrawStateFromMaterial(&material);
+    flat.depth_test = false;
+    flat.depth_write = false;
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    R_CommandList commands;
+    R_Begin(&commands, black);
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = R_CLEAR_ALL;
+    memcpy(clear.clear_color, black, sizeof black);
+    bool ok = R_SubmitPass(&commands, &clear);
+    if (ok) {
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.mesh = mesh;
+        pass.has_mesh = true;
+        pass.draw_states = &flat;
+        pass.draw_state_count = 1;
+        ok = R_SubmitPass(&commands, &pass);
+    }
+    ok = ok && Sys_Render(&commands);
+    R_Free(&commands);
     return ok;
 }
 
@@ -1009,13 +1146,32 @@ static bool video_init_masked(const char *title, int width, int height) {
     char error[512] = "";
     if (!gpu->open(sys_window, dummy, error, sizeof error))
         return false;
-    if (dummy)
+    if (dummy) {
+        if (startup_task_fn) {
+            Sys_StartupTaskFn fn = startup_task_fn;
+            void *ctx = startup_task_ctx;
+            startup_task_fn = nullptr;
+            startup_task_ctx = nullptr;
+            if (!fn(ctx))
+                return false;
+        }
         return true; /* Input and audio need a window, but the dummy driver has no GPU surface. */
+    }
     gpu_ready = true;
+    if (startup_task_fn) {
+        Sys_StartupTaskFn fn = startup_task_fn;
+        void *ctx = startup_task_ctx;
+        startup_task_fn = nullptr;
+        startup_task_ctx = nullptr;
+        if (!fn(ctx))
+            return false;
+    }
     /* A failed prewarm costs the first draw of each state later and nothing else. */
     const uint64_t prewarm_ns = Sys_Nanoseconds();
     if (!Sys_PrewarmPipelines())
         Sys_Log("video: pipeline prewarm did not finish");
+    prewarm_range_start = 0.0f;
+    prewarm_range_end = 1.0f;
     char note[96];
     (void)snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
                    (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u));

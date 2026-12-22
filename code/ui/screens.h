@@ -138,6 +138,8 @@ static inline const MwuiScreen *screen_find(int owner)
         {20031, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},
         {20033, "Credits", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20034, "Audio output", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20035, "Expansions", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef CP

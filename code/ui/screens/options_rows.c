@@ -93,6 +93,7 @@ static const OptRow k_options_rows[] = {
     LINK("PLAYER OPTIONS", 20004),
     LINK("GAME OPTIONS", 20005),
     LINK("CHEATS", 20032),
+    LINK("EXPANSIONS", 20035),
     BACK,
 };
 static const OptRow k_video_rows[] = {

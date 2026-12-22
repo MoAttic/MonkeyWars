@@ -131,6 +131,17 @@ bool Sys_SetFramesInFlight(uint32_t frames);
 /* Builds the pipelines the common draw states need now, so no frame stops to compile one during play. Call it after
  * a load and after Sys_SetMsaa. Pipelines for other states are made when first used. */
 bool Sys_PrewarmPipelines(void);
+/* Callback invoked once inside Sys_VideoInit after the GPU opens and right before pipeline prewarm, allowing
+ * launch-time ROM inbox unpacking and first-run ROM selection to share the unified startup loading bar. */
+typedef bool (*Sys_StartupTaskFn)(void *ctx);
+void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
+/* Sets the progress bar fraction range [start_fraction, end_fraction] drawn by Sys_PrewarmPipelines (default 0..1). */
+void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction);
+/* Draws one frame of the unified gold-to-orange boot loading bar on black at fraction in [0, 1] and pumps SDL events.
+ * Safe no-op returning true in headless or dummy video mode. */
+bool Sys_VideoDrawLoadingBar(float fraction);
+/* Presents one fullscreen RGBA8888 image onto the window (used by the first-run missing-pack screen before packs mount). */
+bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height);
 /* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's
  * mode. Fullscreen takes the display mode closest to the window size, or the desktop's when the size is zero. */
 typedef enum { SYS_WINDOW_WINDOWED = 0, SYS_WINDOW_BORDERLESS = 1, SYS_WINDOW_FULLSCREEN = 2 } Sys_WindowMode;

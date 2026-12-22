@@ -19,6 +19,23 @@
 int UI_Boot(MoTechVfs *vfs);
 
 /**
+ * Hot-reloads menu skins, font atlas, rock backdrop, and steel caps from the live VFS in place
+ * without closing open screens or restarting the game.
+ * @param vfs Remounted virtual file system.
+ * @return MOTECH_OK or a negative MoTechStatus (keeping previous assets active on failure).
+ */
+int UI_Reload(MoTechVfs *vfs);
+
+/**
+ * Controls the in-game loading bar overlay drawn directly over the active rock backdrop (e.g. when
+ * adding a ROM expansion from the EXPANSIONS menu).
+ * @param active True to show the overlay, false to hide it.
+ * @param fraction Fill progress in [0.0, 1.0].
+ * @param stage Optional short uppercase status caption (e.g. "UNPACKING EU...").
+ */
+void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
+
+/**
  * Releases the menu pictures.
  * @behavior Frees every picture and takes the scene down.
  * @invariant Safe before UI_Boot and twice.

@@ -5,6 +5,7 @@
  * MoTech engine, registers the five plugins (Pack, Renderer, Input, Audio, GameMod), boots, runs the frame loop and
  * shuts everything down in reverse order.
  */
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_messagebox.h>
@@ -32,6 +33,7 @@
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
+#include "input/in_pak.h"
 #include "input/in_plugin.h"
 #include "input/in_script.h"
 #include "motech/config.h"
@@ -39,20 +41,24 @@
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_shimmy.h"
 #include "qcommon/com_threads.h"
+#include "qcommon/pack_mods.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "sys_commands.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
 #include "sys_engine.h"
+#include "sys_first_run.h"
 #include "sys_frame.h"
 #include "sys_options.h"
 #include "sys_process.h"
 #include "sys_public.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_scene.h"
@@ -68,6 +74,9 @@ enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 static MoTechEngine *engine;
 static MoTechVfs *vfs;
 static char user_dir[INST_PATH];
+static char config_dir[INST_PATH];
+static char active_fs_game[65];
+static char expansion_notice[128];
 
 /**
  * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table and the
@@ -167,23 +176,23 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
     if (assets->status == INST_ASSETS_NEWER) {
         snprintf(title, sizeof title, "These game files were made by a newer %s", inst_game.product);
         snprintf(text, sizeof text,
-                 "The game data in %s/base was made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
-                 user, inst_game.product, inst_game.product);
+                 "The game packs in %s/games/%s were made by a newer version of %s. Update %s, or start it with --user-dir to use another folder.",
+                 user, inst_game.game_id, inst_game.product, inst_game.product);
     } else if (assets->status == INST_ASSETS_OLDER) {
         snprintf(title, sizeof title, "%s needs your ROM again", inst_game.product);
         snprintf(text, sizeof text,
-                 "The game data in %s/base was extracted by an older version of %s. Run %s Setup and choose your ROM file again to extract it fresh, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
-                 user, inst_game.product, inst_game.product, inst_game.product, inst_game.game);
+                 "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
+                 user, inst_game.product, user, inst_game.product, inst_game.product, inst_game.game);
     } else if (assets->status == INST_ASSETS_DAMAGED) {
         snprintf(title, sizeof title, "Your extracted game data is damaged");
         snprintf(text, sizeof text,
-                 "The game data in %s/base is damaged (%s). Run %s Setup again and choose your ROM files, or start %s with: %s --rom /path/to/rom.z64",
-                 user, assets->message, inst_game.product, inst_game.product, inst_game.game);
+                 "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, run %s Setup again, or start %s with: %s --rom /path/to/rom.z64",
+                 user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.product, inst_game.game);
     } else {
         snprintf(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
         snprintf(text, sizeof text,
-                 "%s does not include any game data. Run %s Setup and choose your own dump of %s (%s), or start %s with: %s --rom /path/to/rom.z64",
-                 inst_game.product, inst_game.product, inst_game.title, supported_label(), inst_game.product,
+                 "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64",
+                 inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.product,
                  inst_game.game);
     }
     message(dialogs, true, title, text);
@@ -191,37 +200,142 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
 }
 
 /**
- * Installs the cartridge dump named by --rom into the user folder, unless the same dump is already extracted.
- *
- * @param options Parsed options.
- * @param user User folder.
- * @param base Program folder.
- * @param assets Receives the check after the extraction.
- * @return 0 on success, EXIT_USER or EXIT_RUNTIME on failure.
+ * Stages the ROM named by --rom into <user>/roms/ and runs the unified MoTech inbox pipeline.
+ * Validates the ROM before staging so an invalid CLI --rom exits cleanly without cluttering roms/rejected/.
  */
-static int install_rom(const SysOptions *options, const char *user, const char *base, InstAssets *assets) {
+static int stage_cli_rom(const SysOptions *options, const char *user) {
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, options->rom) != INST_ROM_SUPPORTED) {
         message(!options->no_dialog, true, "Can't use this ROM", rom.message);
         inst_rom_free(&rom);
         return EXIT_USER;
     }
-    if (assets->status == INST_ASSETS_OK && !assets->predistributed && !strcmp(assets->dump->sha256, rom.sha256)) {
+    /* Fast path: if this exact edition's verified .pk3 is already installed, skip re-extracting. */
+    char existing_pk3[INST_PATH];
+    const InstDump *verified = nullptr;
+    if (snprintf(existing_pk3, sizeof existing_pk3, "%s/games/%s/%s.pk3", user, inst_game.game_id, rom.dump->id) <
+            (int)sizeof existing_pk3 &&
+        inst_assets_verify_pk3(&inst_game, existing_pk3, &verified, nullptr, 0) == INST_ASSETS_OK &&
+        verified == rom.dump) {
         inst_rom_free(&rom);
         return 0;
     }
-    char err[512] = "";
-    const int extracted = inst_assets_extract(&inst_game, user, &rom, nullptr, err, sizeof err);
     inst_rom_free(&rom);
-    if (extracted) {
-        fprintf(stderr, "%s: %s\n", inst_game.game, extracted > 0 ? "extraction cancelled" : err);
-        return extracted > 0 ? EXIT_USER : EXIT_RUNTIME;
-    }
-    if (inst_assets_check(assets, &inst_game, user, base) != INST_ASSETS_OK) {
-        fprintf(stderr, "%s: the extracted game data does not verify: %s\n", inst_game.game, assets->message);
+    char err[512] = "";
+    if (inst_inbox_stage_rom(user, options->rom, nullptr, 0, err, sizeof err) != 0) {
+        fprintf(stderr, "%s: %s\n", inst_game.game, err);
         return EXIT_RUNTIME;
     }
     return 0;
+}
+
+/* Progress throttle so startup bar renders smoothly (~30 Hz) without slowing extraction. */
+typedef struct {
+    float scale;
+    uint64_t last_ns;
+    float last_frac;
+} StartupBarProgress;
+
+static void startup_bar_progress(float frac, const char *stage, void *ctx) {
+    (void)stage;
+    StartupBarProgress *p = (StartupBarProgress *)ctx;
+    const uint64_t now = Sys_Nanoseconds();
+    if (frac < 1.0f && p->last_ns && (now - p->last_ns) < 33000000ull && (frac - p->last_frac) < 0.02f)
+        return;
+    p->last_ns = now;
+    p->last_frac = frac;
+    (void)Sys_VideoDrawLoadingBar(frac * p->scale);
+}
+
+typedef struct {
+    const SysOptions *options;
+    const char *base;
+    int exit_code;
+} StartupInboxCtx;
+
+static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap, void *ctx) {
+    (void)ctx;
+    InstRom rom;
+    if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
+        snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
+        inst_rom_free(&rom);
+        return false;
+    }
+    inst_rom_free(&rom);
+    if (inst_inbox_stage_rom(user_dir, rom_path, nullptr, 0, err, err_cap) != 0)
+        return false;
+    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    StartupBarProgress bar = {.scale = 0.70f};
+    (void)Sys_VideoDrawLoadingBar(0.0f);
+    InstInboxResult res = {0};
+    if (inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
+        snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
+        return false;
+    }
+    if (res.installed_count == 0) {
+        snprintf(err, err_cap, "%s",
+                 res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
+        return false;
+    }
+    Sys_VideoSetPrewarmRange(0.70f, 1.0f);
+    return true;
+}
+
+static char boot_cpak_path[INST_PATH];
+
+/* Runs inside Sys_VideoInit right after GPU opens and right before Sys_PrewarmPipelines(). */
+static bool startup_inbox_task(void *ctx) {
+    StartupInboxCtx *s = (StartupInboxCtx *)ctx;
+    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    InstInboxResult res = {0};
+    bool unpacked = false;
+
+    if (inst_inbox_has_candidates(user_dir)) {
+        StartupBarProgress bar = {.scale = 0.70f};
+        (void)Sys_VideoDrawLoadingBar(0.0f);
+        if (inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
+            fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
+            s->exit_code = EXIT_RUNTIME;
+            return false;
+        }
+        if (res.installed_count > 0 || res.cpak_installed_count > 0) {
+            unpacked = true;
+            Sys_VideoSetPrewarmRange(0.70f, 1.0f);
+        }
+        if (res.last_cpak_path[0])
+            snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
+    }
+
+    InstAssets assets;
+    const InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+    if (st == INST_ASSETS_OK) {
+        if (!unpacked)
+            Sys_VideoSetPrewarmRange(0.0f, 1.0f);
+        return true;
+    }
+    if (st == INST_ASSETS_IO) {
+        fprintf(stderr, "%s: %s: %s\n", inst_game.game, user_dir, assets.message);
+        s->exit_code = EXIT_RUNTIME;
+        return false;
+    }
+    if (st == INST_ASSETS_NEWER) {
+        s->exit_code = missing_data(!s->options->no_dialog && !s->options->offscreen, user_dir, &assets);
+        return false;
+    }
+
+    /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
+    const bool headless = Sys_CrashDetectHeadless(s->options->no_dialog, s->options->offscreen, false);
+    if (headless) {
+        s->exit_code = missing_data(false, user_dir, &assets);
+        return false;
+    }
+    const char *notice = res.rejected_count > 0 ? res.rejected[0].reason
+                                                : (st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED ? assets.message : nullptr);
+    if (!Sys_FirstRunPromptRom(user_dir, notice, first_run_import_cb, s)) {
+        s->exit_code = EXIT_USER;
+        return false;
+    }
+    return true;
 }
 
 #if !defined(__ANDROID__)
@@ -246,6 +360,11 @@ typedef struct EntryCrash {
 static bool crash_config(const char *user_option, bool headless, EntryCrash *crash, char *err, size_t err_size) {
     if (!inst_shimmy_paths(user_option, &crash->paths, err, err_size))
         return false;
+    if (snprintf(crash->paths.crash_dir, sizeof crash->paths.crash_dir, "%s/crashes", crash->paths.user_dir) >=
+        (int)sizeof crash->paths.crash_dir) {
+        snprintf(err, err_size, "crash: crash folder path too long: %.400s", crash->paths.user_dir);
+        return false;
+    }
     if (snprintf(crash->log_path, sizeof crash->log_path, "%s/logs/%s.log", crash->paths.user_dir, inst_game.game) >=
         (int)sizeof crash->log_path) {
         snprintf(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
@@ -337,11 +456,15 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
         fprintf(stderr, "%s: no user folder: %s\n", inst_game.game, error);
         return EXIT_RUNTIME;
     }
-    if (inst_user_prepare(user)) {
+    if (inst_user_prepare_game(user, inst_game.game_id)) {
         char text[512];
         snprintf(text, sizeof text, "cannot create user folder: %s", strerror(errno));
         show_startup_error(Sys_CrashDetectHeadless(options->no_dialog, options->offscreen, false), text, user);
         fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
+        return EXIT_RUNTIME;
+    }
+    if (snprintf(config_dir, sizeof config_dir, "%s/config", user) >= (int)sizeof config_dir) {
+        fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
         return EXIT_RUNTIME;
     }
     const bool managed = (!options->user_dir || !options->user_dir[0]) && launcher && launcher[0];
@@ -370,21 +493,20 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     static InstAssets assets;
     static char auto_rom[INST_PATH];
     InstAssetsStatus status = inst_assets_check(&assets, &inst_game, user, base);
-    if (assets.repaired)
-        fprintf(stderr, "assets: %s\n", assets.message);
     if (status == INST_ASSETS_IO) {
-        fprintf(stderr, "%s: %s/assets: %s\n", inst_game.game, user, assets.message);
+        fprintf(stderr, "%s: %s: %s\n", inst_game.game, user, assets.message);
         *exit_code = EXIT_RUNTIME;
         return false;
     }
-    /* An archive install has no setup to run: a ROM in the program folder is extracted on the first launch. */
-    if (!options->rom && status == INST_ASSETS_MISSING && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
-        fprintf(stderr, "%s: first launch, extracting %s\n", inst_game.game, auto_rom);
+    /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
+    if (!options->rom && status == INST_ASSETS_MISSING && !inst_inbox_has_candidates(user) &&
+        inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
+        fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
     if (options->verify_assets) {
         if (status == INST_ASSETS_OK) {
-            fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.dir);
+            fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.cart);
             *exit_code = 0;
         } else {
             fprintf(stderr, "assets: %s: %s\n",
@@ -398,20 +520,36 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
         return false;
     }
     if (options->rom && status != INST_ASSETS_NEWER) {
-        const int rc = install_rom(options, user, base, &assets);
+        const int rc = stage_cli_rom(options, user);
         if (rc) {
             *exit_code = rc;
             return false;
         }
-        status = assets.status;
     }
-    if (status != INST_ASSETS_OK) {
-        *exit_code = missing_data(!options->no_dialog, user, &assets);
+    /* --extract-only processes the inbox headlessly and exits without opening the window. */
+    if (options->extract_only) {
+        const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+        InstInboxResult res = {0};
+        if (inst_inbox_has_candidates(user)) {
+            if (inst_inbox_process(user, &importer, 1, nullptr, nullptr, &res) != 0) {
+                fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
+                *exit_code = EXIT_RUNTIME;
+                return false;
+            }
+        }
+        status = inst_assets_check(&assets, &inst_game, user, base);
+        if (status != INST_ASSETS_OK) {
+            *exit_code = missing_data(!options->no_dialog, user, &assets);
+            return false;
+        }
+        fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.cart);
+        *exit_code = 0;
         return false;
     }
-    if (options->extract_only) {
-        fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.dir);
-        *exit_code = 0;
+    /* If already headless/no-dialog with no ROMs in inbox and missing/broken packs, fail fast before window open. */
+    const bool headless = Sys_CrashDetectHeadless(options->no_dialog, options->offscreen, false);
+    if (headless && !inst_inbox_has_candidates(user) && status != INST_ASSETS_OK) {
+        *exit_code = missing_data(false, user, &assets);
         return false;
     }
     return true;
@@ -463,21 +601,28 @@ static int script_read(void *user, const char *path, char **text) {
 static int config_load(void) {
     const MoTechFs *fs = motech_engine_fs(engine);
     char path[INST_PATH + 32];
-    snprintf(path, sizeof path, "%s/%s", user_dir, SYS_CONFIG_FILE);
-    if (fs->kind(fs->self, path) == MOTECH_FS_MISSING)
-        return MOTECH_OK;
-    void *text;
-    size_t size;
-    int status = fs->read(fs->self, path, 1u << 20, &text, &size);
-    if (status != MOTECH_OK) {
-        fprintf(stderr, "config: cannot read %s: %s\n", path, motech_status_name(status));
-        return status;
+    snprintf(path, sizeof path, "%s/%s", config_dir, SYS_CONFIG_FILE);
+    if (fs->kind(fs->self, path) != MOTECH_FS_MISSING) {
+        void *text;
+        size_t size;
+        int status = fs->read(fs->self, path, 1u << 20, &text, &size);
+        if (status != MOTECH_OK) {
+            fprintf(stderr, "config: cannot read %s: %s\n", path, motech_status_name(status));
+            return status;
+        }
+        status = motech_config_load_text(motech_engine_config(engine), text);
+        free(text);
+        if (status != MOTECH_OK) {
+            fprintf(stderr, "config: %s did not run: %s\n", path, motech_status_name(status));
+            return status;
+        }
     }
-    status = motech_config_load_text(motech_engine_config(engine), text);
-    free(text);
-    if (status != MOTECH_OK)
-        fprintf(stderr, "config: %s did not run: %s\n", path, motech_status_name(status));
-    return status;
+    /* Execute optional config/autoexec.cfg right after config.cfg. */
+    snprintf(path, sizeof path, "%s/autoexec.cfg", config_dir);
+    if (fs->kind(fs->self, path) == MOTECH_FS_FILE) {
+        (void)motech_console_exec(motech_engine_console(engine), "exec \"autoexec.cfg\"");
+    }
+    return MOTECH_OK;
 }
 
 /**
@@ -621,8 +766,173 @@ static int menu_cue_play(uint32_t cue) {
  * @param self The game's own state.
  * @param fixed_dt Length of the tick in seconds.
  */
+static int hot_reload_vfs(const char *fs_game) {
+    const char *mod = (fs_game && fs_game[0]) ? fs_game : nullptr;
+    int status = Pack_Reload(vfs, user_dir, inst_game.game_id, mod);
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    snprintf(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
+    /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
+    (void)UI_Reload(vfs);
+    S_EventsReload();
+    Geometry_ModelsRelease();
+    Geometry_ModelsBind(vfs);
+    (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
+    return MOTECH_OK;
+}
+
+static const char *path_leaf(const char *path) {
+    if (!path || !path[0])
+        return "";
+    const char *leaf = path;
+    for (const char *p = path; *p; ++p)
+        if (*p == '/' || *p == '\\')
+            leaf = p + 1;
+    return leaf;
+}
+
+static void expansions_query(void *ctx, ExpansionsStatus *out) {
+    (void)ctx;
+    char editions[16][64];
+    const size_t n = Pack_MountedEditions(vfs, editions, 16);
+    for (size_t i = 0; i < n && i < 16; ++i) {
+        if (!strcmp(editions[i], "us-rev1"))
+            out->has_us_rev1 = true;
+        else if (!strcmp(editions[i], "us"))
+            out->has_us = true;
+        else if (!strcmp(editions[i], "eu"))
+            out->has_eu = true;
+        else if (!strcmp(editions[i], "eu-x"))
+            out->has_eu_x = true;
+        else if (!strcmp(editions[i], "de"))
+            out->has_de = true;
+        else
+            out->extra_pk3_count++;
+    }
+    out->override_files = Pack_OverrideFileCount(user_dir, inst_game.game_id);
+    snprintf(out->active_mod, sizeof out->active_mod, "%s", active_fs_game);
+    const char *cur_name = Mods_Name(Mods_Current());
+    snprintf(out->active_mod_label, sizeof out->active_mod_label, "%s",
+             cur_name && cur_name[0] ? cur_name : (active_fs_game[0] ? active_fs_game : "VANILLA"));
+    snprintf(out->notice, sizeof out->notice, "%s", expansion_notice);
+}
+
+typedef struct {
+    uint64_t last_ns;
+    float last_frac;
+} BackdropProgressState;
+
+static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
+    BackdropProgressState *st = (BackdropProgressState *)ctx;
+    const uint64_t now = Sys_Nanoseconds();
+    if (frac < 1.0f && st->last_ns && (now - st->last_ns) < 33000000ull && (frac - st->last_frac) < 0.02f)
+        return;
+    st->last_ns = now;
+    st->last_frac = frac;
+    UI_ProgressOverlaySet(true, frac, stage ? stage : "UNPACKING EXPANSION...");
+    /* Pump one UI frame over the live rock backdrop so extraction animates smoothly over the menu! */
+    SDL_PumpEvents();
+    (void)motech_engine_advance(engine, 0.0);
+}
+
+static int expansions_add_rom(void *ctx) {
+    (void)ctx;
+    char picked[INST_PATH] = "";
+    if (!Sys_PickRomDialog(picked, sizeof picked))
+        return MOTECH_OK;
+    InstRom rom;
+    if (inst_rom_load(&rom, &inst_game, picked) != INST_ROM_SUPPORTED) {
+        snprintf(expansion_notice, sizeof expansion_notice, "UNRECOGNIZED OR UNSUPPORTED ROM");
+        inst_rom_free(&rom);
+        return MOTECH_ERR_FORMAT;
+    }
+    char label[64];
+    snprintf(label, sizeof label, "%s", rom.dump->label);
+    inst_rom_free(&rom);
+    char err[512] = "";
+    if (inst_inbox_stage_rom(user_dir, picked, nullptr, 0, err, sizeof err) != 0) {
+        snprintf(expansion_notice, sizeof expansion_notice, "FAILED TO STAGE ROM");
+        return MOTECH_ERR_IO;
+    }
+    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    BackdropProgressState prog = {0};
+    UI_ProgressOverlaySet(true, 0.0f, "UNPACKING ROM EXPANSION...");
+    InstInboxResult res = {0};
+    const int rc = inst_inbox_process(user_dir, &importer, 1, backdrop_progress_cb, &prog, &res);
+    UI_ProgressOverlaySet(false, 0.0f, nullptr);
+    if (rc != 0 || res.installed_count == 0) {
+        snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
+        return MOTECH_ERR_IO;
+    }
+    const int reload_rc = hot_reload_vfs(active_fs_game);
+    if (reload_rc == MOTECH_OK)
+        snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
+    return reload_rc;
+}
+
+int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
+    if (out_label && label_cap)
+        out_label[0] = '\0';
+    if (slot < 0 || slot >= 4 || !engine)
+        return MOTECH_ERR_INVALID;
+    char picked[INST_PATH] = "";
+    if (!Sys_PickControllerPakDialog(picked, sizeof picked))
+        return MOTECH_OK;
+    char saved[INST_PATH] = "";
+    char err[512] = "";
+    if (inst_inbox_import_cpak(user_dir, picked, saved, sizeof saved, err, sizeof err) != 0)
+        return MOTECH_ERR_FORMAT;
+    char cvar_name[16];
+    snprintf(cvar_name, sizeof cvar_name, "in_pak%d", slot + 1);
+    (void)motech_cvar_set(motech_engine_cvars(engine), cvar_name, saved);
+    (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
+    const int rc = IN_PakReload(slot);
+    if (rc == MOTECH_OK && out_label && label_cap)
+        snprintf(out_label, label_cap, "%s", path_leaf(saved));
+    return rc;
+}
+
+static int expansions_cycle_mod(void *ctx, int delta) {
+    (void)ctx;
+    (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    const int count = Mods_Count();
+    if (count <= 1) {
+        snprintf(expansion_notice, sizeof expansion_notice, "NO MODS FOUND IN MODS/");
+        return MOTECH_OK;
+    }
+    int next = (Mods_Current() + delta) % count;
+    if (next < 0)
+        next += count;
+    const char *id = Mods_Id(next);
+    if (!id)
+        id = "";
+    (void)motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
+    (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
+    const int rc = hot_reload_vfs(id);
+    if (rc == MOTECH_OK)
+        snprintf(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
+    return rc;
+}
+
+static int expansions_refresh(void *ctx) {
+    (void)ctx;
+    const int rc = hot_reload_vfs(active_fs_game);
+    if (rc == MOTECH_OK)
+        snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
+    return rc;
+}
+
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
+    /* Live zero-restart sync when fs_game changes from console or runline. */
+    if (engine && vfs) {
+        const char *wanted = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
+        if (wanted && strcmp(wanted, active_fs_game) != 0)
+            (void)hot_reload_vfs(wanted);
+    }
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
         fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
@@ -733,6 +1043,15 @@ static int bind_assets(void) {
         fprintf(stderr, "plugins: the menu pictures did not load: %s\n", motech_status_name(status));
         return status;
     }
+    (void)Mods_Open(user_dir, active_fs_game, nullptr);
+    const ExpansionsHooks exp_hooks = {
+        .query = expansions_query,
+        .add_rom = expansions_add_rom,
+        .cycle_mod = expansions_cycle_mod,
+        .refresh = expansions_refresh,
+        .ctx = nullptr,
+    };
+    Expansions_Bind(&exp_hooks);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;
 }
@@ -758,10 +1077,11 @@ static int register_plugins(const char *fs_game) {
     vfs = motech_vfs_create();
     if (!vfs)
         return MOTECH_ERR_NOMEM;
-    motech_vfs_set_fs(vfs, motech_engine_fs(engine));
-    status = Pack_Mount(vfs, user_dir, fs_game[0] ? fs_game : nullptr);
+    snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
+    status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: cannot mount the packs under %s: %s\n", user_dir, motech_status_name(status));
+        fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
+                motech_status_name(status));
         return status;
     }
     status = bind_assets();
@@ -813,7 +1133,7 @@ static void crash_watch(void) {
  * @param options Parsed options.
  * @return The process exit code.
  */
-static int run_engine(const SysOptions *options) {
+static int run_engine(const SysOptions *options, const char *base) {
     char error[512];
     int result = EXIT_RUNTIME;
     bool window = false, commands = false, booted = false;
@@ -825,8 +1145,8 @@ static int run_engine(const SysOptions *options) {
     }
     Sys_EngineBind(engine);
     MoTechConfig *settings = motech_engine_config(engine);
-    motech_config_set_writer(settings, config_write, user_dir);
-    motech_console_set_reader(motech_engine_console(engine), script_read, user_dir);
+    motech_config_set_writer(settings, config_write, config_dir);
+    motech_console_set_reader(motech_engine_console(engine), script_read, config_dir);
     if (!register_all_cvars(motech_engine_cvars(engine)) || config_load() != MOTECH_OK)
         goto done;
     if (!Sys_OptionsApply(engine, options, error, sizeof error)) {
@@ -838,8 +1158,14 @@ static int run_engine(const SysOptions *options) {
     Com_ThreadingSettings threading;
     if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
         goto done;
-    if (Sys_FrameOpen(engine, options->offscreen) != MOTECH_OK)
+    StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};
+    Sys_VideoSetStartupTask(startup_inbox_task, &inbox_ctx);
+    if (Sys_FrameOpen(engine, options->offscreen) != MOTECH_OK) {
+        Sys_VideoSetStartupTask(nullptr, nullptr);
+        result = inbox_ctx.exit_code;
         goto done;
+    }
+    Sys_VideoSetStartupTask(nullptr, nullptr);
     window = true;
     /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
      * worker threads still attached. */
@@ -863,6 +1189,12 @@ static int run_engine(const SysOptions *options) {
         goto done;
     }
     booted = true;
+    if (boot_cpak_path[0]) {
+        (void)motech_cvar_set(motech_engine_cvars(engine), "in_pak1", boot_cpak_path);
+        (void)motech_config_save(settings, SYS_CONFIG_FILE);
+        (void)IN_PakReload(0);
+        boot_cpak_path[0] = '\0';
+    }
     if (!options->offscreen) {
         const int audio_rc = S_Open(motech_engine_host(engine));
         if (audio_rc == MOTECH_OK)
@@ -902,6 +1234,8 @@ done:
     if (assets_bound)
         release_assets();
     assets_bound = false;
+    Mods_Close();
+    Pack_Unmount(vfs);
     motech_vfs_destroy(vfs);
     vfs = nullptr;
     Sys_EngineBind(nullptr);
@@ -962,7 +1296,7 @@ int Sys_Main(int argc, char **argv) {
             return EXIT_RUNTIME;
         }
         engine = check_engine;
-        motech_console_set_reader(motech_engine_console(check_engine), script_read, user_dir);
+        motech_console_set_reader(motech_engine_console(check_engine), script_read, config_dir);
         const bool ok = register_all_cvars(motech_engine_cvars(check_engine)) &&
                         Sys_OptionsApply(check_engine, &options, error, sizeof error);
         Sys_OptionsRelease(motech_engine_cvars(check_engine));
@@ -984,7 +1318,7 @@ int Sys_Main(int argc, char **argv) {
     if (Sys_WakeInstall())
         fprintf(stderr, "%s: no quit signal handler, SIGTERM ends the run without saving\n", inst_game.game);
 #endif
-    code = run_engine(&options);
+    code = run_engine(&options, base);
     Sys_WakeReset();
     Sys_CrashUninstall();
     return RageRunner_Exit(code);

@@ -134,6 +134,8 @@ void UI_ScreensTrials(void);
 void UI_ScreensResults(void);
 /** Registers Controller Pak management screens. */
 void UI_ScreensPak(void);
+/** Registers the in-game EXPANSIONS / MODS screen (owner 20035). */
+void UI_ScreensExpansions(void);
 
 #ifdef __cplusplus
 }

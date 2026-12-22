@@ -20,8 +20,7 @@ static const struct {
 } words_table[] = {
     {"legal_text", "MonkeyWars is a fan project and is not affiliated with the original rights holders."},
     {"continue", "Continue"},
-    {"press_any_button", "Press Any Button"},
-    {"press_hidden", " "},
+    {"press_any_button", "PRESS ANY BUTTON"},
     {"arcade_mode", "Arcade Mode"},
     {"trials", "Enter Trials"},
     {"stats", "Player Stats"},
@@ -69,8 +68,7 @@ static const char *title_words(void *state, const char *key) {
  */
 static float title_level(void *state, int id) {
     (void)state;
-    (void)id;
-    return 0.0f;
+    return id == TITLE_ID_PRESS ? TitlePrompt_Alpha() : 0.0f;
 }
 
 /**
@@ -136,35 +134,23 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
  * @return The root of the tree.
  */
 static const MwuiNode *prompt_lines(void *state, int *focus_id) {
-    static const MwuiNode prompt_row_shown[] = {
+    static const MwuiNode prompt_row[] = {
         TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f, .plain = 1},
-        TITLE_SPACER,
-    };
-    static const MwuiNode prompt_row_hidden[] = {
-        TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_hidden", .min_w = 136.0f, .plain = 1},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f, .min_h = 8.5f,
+         .plain = 1},
         TITLE_SPACER,
     };
-    static const MwuiNode shown[] = {
+    static const MwuiNode rows[] = {
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
         TITLE_LOGO_NODE(TITLE_LOGO_HEIGHT),
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
-        {.kind = MWUI_HBOX, MWUI_CHILDREN(prompt_row_shown)},
+        {.kind = MWUI_HBOX, MWUI_CHILDREN(prompt_row)},
         {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
     };
-    static const MwuiNode hidden[] = {
-        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
-        TITLE_LOGO_NODE(TITLE_LOGO_HEIGHT),
-        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
-        {.kind = MWUI_HBOX, MWUI_CHILDREN(prompt_row_hidden)},
-        {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
-    };
-    static const MwuiNode root_shown = {.kind = MWUI_VBOX, MWUI_CHILDREN(shown)};
-    static const MwuiNode root_hidden = {.kind = MWUI_VBOX, MWUI_CHILDREN(hidden)};
+    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
     (void)state;
     *focus_id = TITLE_ID_PRESS;
-    return TitlePrompt_Shown() ? &root_shown : &root_hidden;
+    return &root;
 }
 
 /**

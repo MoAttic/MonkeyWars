@@ -140,21 +140,28 @@ TitleFadePhase TitleFade_Phase(void);
 void TitleFade_Reset(void);
 
 /**
- * Restarts the press prompt blink with the prompt shown.
+ * Restarts the press prompt pulse at full peak opacity.
  */
 void TitlePrompt_Reset(void);
 
 /**
- * Advances the blink one game tick.
- * @return 1 when the prompt turned on or off this tick, 0 when it did not.
+ * Advances the smooth press prompt cosine pulse one game tick.
+ * @return 0 (continuous alpha modulation requires no layout rebuild).
  */
 int TitlePrompt_Tick(void);
 
 /**
- * Whether the press prompt shows now.
- * @return 1 shown, 0 hidden.
+ * Whether the press prompt is visible (always 1 under continuous smooth fade).
+ * @return 1.
  */
 int TitlePrompt_Shown(void);
+
+/**
+ * Current smooth press prompt opacity in [0.196, 0.980], matching the cartridge's
+ * cosf(phase_ms * 0.005f) * 100 + 150 breathing curve.
+ * @return Opacity factor in [0.0, 1.0].
+ */
+float TitlePrompt_Alpha(void);
 
 /**
  * Prepares the game state for a fresh main menu: clears seats, profiles and the cup category.

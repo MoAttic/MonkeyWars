@@ -603,6 +603,13 @@ static void check_focus_bar(const UI_Assets *assets, const MoTechRendererApi *ap
     UI_SceneClearAll();
 }
 
+static float half_alpha(void *user, int id)
+{
+    (void)user;
+    (void)id;
+    return 0.5f;
+}
+
 /**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
@@ -827,7 +834,7 @@ int main(void)
     check_fade(theme, assets, &api, &scene);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
 
-    /* Plain prompt button draws no skin and no focus bar, in the subtle prompt color. */
+    /* Plain prompt button draws no skin and no focus bar, in the subtle prompt color, with smooth alpha modulation. */
     static const MwuiNode plain_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1}};
     static const MwuiNode plain_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(plain_rows)};
     const UI_Scene plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,
@@ -838,6 +845,20 @@ int main(void)
     Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 0 &&
                    drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
                "a plain prompt draws no button box or focus bar");
+    UI_SceneClearAll();
+
+    const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,
+                                        .design_h = theme->design_h, .focus_id = 5, .text = words, .level = half_alpha};
+    Test_Check(open_scene(UI_LAYER_MENU, &faded_plain_scene), "a faded plain prompt scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the faded plain prompt draws");
+    bool saw_faded_glyph = false;
+    for (int i = 0; i < rec.count; ++i) {
+        if (rec.log[i].pixels == font_px && rec.log[i].color[0] > 0 && rec.log[i].color[3] >= 120 &&
+            rec.log[i].color[3] <= 135)
+            saw_faded_glyph = true;
+    }
+    Test_Check(saw_faded_glyph, "a plain prompt modulates glyph alpha smoothly from scene level");
     UI_SceneClearAll();
 
     /* An image node with pixel_aspect scales its displayed width proportionally. */

@@ -284,31 +284,34 @@ static void test_fade_counters(void) {
     puts("ok: fade counters");
 }
 
-/* The press prompt blinks while its page is on top and starts over off it. */
+/* The press prompt pulses smoothly while its page is on top and starts over off it. */
 static void test_prompt_blink(void) {
     reset_world();
     menu_top = TITLE_OWNER_PRESS;
     assert(TitlePrompt_Shown());
-    for (int tick = 1; tick < TITLE_PROMPT_SHOWN_TICKS; ++tick) {
+    const float peak = TitlePrompt_Alpha();
+    assert(peak > 0.95f && peak <= 1.0f);
+    float lowest = peak;
+    float prev = peak;
+    for (int tick = 1; tick <= 40; ++tick) {
         G_MenuTitleTick();
+        const float a = TitlePrompt_Alpha();
         assert(TitlePrompt_Shown() && press_refreshes == 0);
+        assert(a >= 0.18f && a <= 1.0f);
+        assert(prev - a < 0.12f && a - prev < 0.12f); /* continuous smooth step, no binary jump */
+        if (a < lowest)
+            lowest = a;
+        prev = a;
     }
-    G_MenuTitleTick();
-    assert(!TitlePrompt_Shown() && press_refreshes == 1);
-    for (int tick = 1; tick < TITLE_PROMPT_HIDDEN_TICKS; ++tick) {
-        G_MenuTitleTick();
-        assert(!TitlePrompt_Shown() && press_refreshes == 1);
-    }
-    G_MenuTitleTick();
-    assert(TitlePrompt_Shown() && press_refreshes == 2);
-    for (int tick = 0; tick < TITLE_PROMPT_SHOWN_TICKS; ++tick) {
+    assert(lowest < 0.25f); /* reached cartridge cosine trough (~50/255) */
+    for (int tick = 41; tick <= 80; ++tick) {
         G_MenuTitleTick();
     }
-    assert(!TitlePrompt_Shown());
+    assert(TitlePrompt_Alpha() > 0.85f); /* rose smoothly back toward peak */
     menu_top = TITLE_OWNER_MAIN;
     G_MenuTitleTick();
-    assert(TitlePrompt_Shown());
-    puts("ok: the press prompt blinks and starts over");
+    assert(TitlePrompt_Alpha() > 0.95f); /* reset cleanly off the Press screen */
+    puts("ok: the press prompt pulses smoothly and starts over");
 }
 
 int main(void) {

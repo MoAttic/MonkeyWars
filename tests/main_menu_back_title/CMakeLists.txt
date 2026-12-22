@@ -12,7 +12,7 @@ add_executable(test_main_menu_back_title
 target_compile_features(test_main_menu_back_title PRIVATE c_std_23)
 target_include_directories(test_main_menu_back_title PRIVATE "${PROJECT_SOURCE_DIR}/code"
                            "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(test_main_menu_back_title PRIVATE motech_core)
+target_link_libraries(test_main_menu_back_title PRIVATE motech_core $<$<NOT:$<BOOL:${MSVC}>>:m>)
 target_compile_options(test_main_menu_back_title PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME main_menu_back_title COMMAND test_main_menu_back_title)
 set_tests_properties(main_menu_back_title PROPERTIES LABELS unit TIMEOUT 10)

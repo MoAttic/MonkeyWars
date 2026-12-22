@@ -930,11 +930,22 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 mid = (x_left + x_right) * 0.5f;
             }
         }
+        const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
         const MwuiColor text_col = node->disabled ? MWUI_COLOR_TEXT_DISABLED
                                  : node->plain    ? MWUI_COLOR_TEXT_SUBTLE
                                  : node->id != 0 && node->id == scene->focus_id ? MWUI_COLOR_TEXT_FOCUS
                                                                                 : MWUI_COLOR_TEXT;
-        const MoTechColor color = color_of(scene->theme->color[text_col]);
+        MoTechColor color = color_of(scene->theme->color[text_col]);
+        MoTechColor shadow = color_of(scene->theme->color[MWUI_COLOR_TEXT_SHADOW]);
+        if (node->plain) {
+            float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
+            if (!(fade > 0.0f))
+                fade = 1.0f;
+            else if (fade > 1.0f)
+                fade = 1.0f;
+            color.a = (uint8_t)lroundf((float)color.a * fade);
+            shadow.a = (uint8_t)lroundf((float)shadow.a * fade);
+        }
         for (int part = 0; part < 2; ++part) {
             const char *line = part == 0 ? label_line : value_line;
             if (!line)
@@ -955,12 +966,11 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 box = (UI_TextBox){rx0, y0, x_right, y1};
                 align = UI_TEXT_RIGHT;
             }
-            const float sh = roundf(fmaxf(1.0f, 0.75f * scale));
+            const float sh = roundf(fmaxf(1.0f, (node->plain ? 0.5f : 0.75f) * scale));
             const UI_TextBox shadow_box = {box.x0 + sh, box.y0 + sh, box.x1 + sh, box.y1 + sh};
-            const MoTechColor shadow = color_of(scene->theme->color[MWUI_COLOR_TEXT_SHADOW]);
-            int status = UI_TextEmit(UI_AssetsFont(assets), r, line, shadow_box, align, shadow);
+            int status = UI_TextEmit(font, r, line, shadow_box, align, shadow);
             if (status == MOTECH_OK)
-                status = UI_TextEmit(UI_AssetsFont(assets), r, line, box, align, color);
+                status = UI_TextEmit(font, r, line, box, align, color);
             if (status != MOTECH_OK)
                 return status;
         }

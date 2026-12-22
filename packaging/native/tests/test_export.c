@@ -1228,6 +1228,11 @@ int main(int argc, char **argv)
     const CapturedFile *rock = capture_find("/textures/ui/rock.png");
     const CapturedFile *rock_inset = capture_find("/textures/ui/rock_inset.png");
     Test_Check(rock && rock_inset && !capture_find("/textures/ui/legal.png"), "the rock and its inset export and legal is gone");
+    const CapturedFile *pfont = capture_find("/fonts/prompt_font.png");
+    const CapturedFile *pwidths = capture_find("/data/ui_prompt_font_widths.bin");
+    Test_Check(pfont && pfont->size > 500 && !memcmp(pfont->bytes, "\x89PNG", 4) && pwidths && pwidths->size == 96 &&
+                   pwidths->bytes['P' - 32] == 7 && pwidths->bytes['O' - 32] == 9,
+               "archive prompt font 1 and its 96 glyph widths export");
     Test_Check(rock && rock->size > 1000 && !memcmp(rock->bytes, "\x89PNG", 4) && rock->bytes[18] == 0x01 &&
                    rock->bytes[19] == 0x1C,
                "the rock is the 284 pixel wide archive record 1");

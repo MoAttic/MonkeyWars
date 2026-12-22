@@ -555,6 +555,105 @@ static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uin
     return out;
 }
 
+/* Exports the authentic thin title prompt font (menu resource archive Font 1, 4bpp anti-aliased 6px caps)
+ * as fonts/prompt_font.png (16x6 grid of 12x12 cells) and data/ui_prompt_font_widths.bin (96 bytes). */
+static int export_archive_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+{
+    enum {
+        FONT_TABLE_WORD = 2,
+        FONT_TABLE_LEN_WORD = 3,
+        FONT_DATA_WORD = 6,
+        FONT_DATA_LEN_WORD = 7,
+        CHAR_DATA_WORD = 18,
+        CHAR_DATA_LEN_WORD = 19,
+        PROMPT_FONT_INDEX = 1,
+        FONT_RECORD_BYTES = 32,
+        CELL = 12,
+        COLS = 16,
+        ROWS = 6,
+        ATLAS_W = COLS * CELL,
+        ATLAS_H = ROWS * CELL,
+    };
+    if (size < (size_t)ARCHIVE + 84u) return 0;
+    const uint8_t *hdr = rom + ARCHIVE;
+    const size_t room = size - ARCHIVE;
+    const size_t ftable = be32(hdr + 4u * FONT_TABLE_WORD);
+    const size_t ftable_len = be32(hdr + 4u * FONT_TABLE_LEN_WORD);
+    const size_t fdata = be32(hdr + 4u * FONT_DATA_WORD);
+    const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
+    const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
+    const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
+    if (ftable_len < (PROMPT_FONT_INDEX + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
+        fdata > room || fdata_len > room - fdata || cdata > room || cdata_len > room - cdata) {
+        return 0;
+    }
+    const uint8_t *frec = hdr + ftable + PROMPT_FONT_INDEX * FONT_RECORD_BYTES;
+    const size_t gtable = be32(frec + 20);
+    if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) return 0;
+
+    uint8_t *atlas = calloc((size_t)ATLAS_W * ATLAS_H * 4u, 1u);
+    if (!atlas) {
+        errno = ENOMEM;
+        return -1;
+    }
+    uint8_t widths[96];
+    memset(widths, 0, sizeof widths);
+
+    const uint8_t *glyphs = hdr + fdata + gtable;
+    const uint8_t *bits = hdr + cdata;
+    for (int idx = 0; idx < 96; ++idx) {
+        const int ch = 32 + idx;
+        int src = idx;
+        const uint8_t *g = glyphs + src * 8;
+        int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6], oy = (int)(int8_t)g[7];
+        if ((gw <= 0 || gh <= 0) && ch >= 'a' && ch <= 'z') {
+            src = (ch - 32) - 32;
+            g = glyphs + src * 8;
+            gw = (int)(int8_t)g[4];
+            gh = (int)(int8_t)g[5];
+            pw = (int)(int8_t)g[6];
+            oy = (int)(int8_t)g[7];
+        }
+        if (gw <= 0 || gh <= 0 || pw <= 0) continue;
+        const size_t bmap = be32(g);
+        const size_t stride = (size_t)pw / 2u;
+        if (stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap) continue;
+
+        const int cx = (idx % COLS) * CELL;
+        const int cy = (idx / COLS) * CELL;
+        const int y_base = 8 + oy;
+        const int draw_w = gw > CELL ? CELL : gw;
+        for (int row = 0; row < gh; ++row) {
+            const int dy = y_base + row;
+            if (dy < 0 || dy >= CELL) continue;
+            for (int col = 0; col < draw_w; ++col) {
+                const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
+                const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
+                if (nib == 0) continue;
+                uint8_t *dst = atlas + ((size_t)(cy + dy) * ATLAS_W + (size_t)(cx + col)) * 4u;
+                dst[0] = 255;
+                dst[1] = 255;
+                dst[2] = 255;
+                dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
+            }
+        }
+        widths[idx] = (uint8_t)draw_w;
+    }
+
+    char fonts_dir[4096], data_dir[4096], path[4096];
+    int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
+              snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
+              make_dir(fonts_dir) || make_dir(data_dir);
+    if (!bad)
+        bad = snprintf(path, sizeof path, "%s/prompt_font.png", fonts_dir) >= (int)sizeof path ||
+              write_rgba(path, ATLAS_W, ATLAS_H, atlas, write);
+    if (!bad)
+        bad = snprintf(path, sizeof path, "%s/ui_prompt_font_widths.bin", data_dir) >= (int)sizeof path ||
+              write(path, widths, sizeof widths);
+    free(atlas);
+    return bad ? -1 : 0;
+}
+
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
 {
     char dir[4096], path[4096];
@@ -590,6 +689,8 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
     if (!bad)
         bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
               write_rgba(path, iw, ih, inset, write);
+    if (!bad)
+        bad = export_archive_prompt_font(stage, rom, size, write);
     free(lifted);
     free(splash);
     free(rock);

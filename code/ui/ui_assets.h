@@ -19,6 +19,12 @@
 /** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */
 #define UI_FONT_WIDTHS_PATH "data/ui_font_widths.bin"
 
+/** Optional authentic thin title prompt font exported from menu archive Font 1. */
+#define UI_PROMPT_FONT_PATH "fonts/prompt_font.png"
+
+/** Optional glyph widths for UI_PROMPT_FONT_PATH. */
+#define UI_PROMPT_FONT_WIDTHS_PATH "data/ui_prompt_font_widths.bin"
+
 /** The pack path of the rock wallpaper. */
 #define UI_ART_ROCK_PATH "textures/ui/rock.png"
 
@@ -126,6 +132,11 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
  * @invariant The image lives as long as the assets. nullptr when assets is missing.
  */
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
+
+/**
+ * The thin title prompt font, falling back to UI_AssetsFont when absent.
+ */
+const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets);
 
 /**
  * The font of the atlas.

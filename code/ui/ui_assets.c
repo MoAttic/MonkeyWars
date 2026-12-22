@@ -33,6 +33,10 @@ struct UI_Assets {
     Pack_Image font_pixels;
     MoTechImage font_image;
     UI_Font font;
+    Pack_Image prompt_font_pixels;
+    MoTechImage prompt_font_image;
+    UI_Font prompt_font;
+    bool has_prompt_font;
     Pack_Image art_pixels[UI_ART_COUNT];
     MoTechImage art[UI_ART_COUNT];
     uint8_t *rock_rgba;
@@ -263,6 +267,7 @@ void UI_AssetsFree(UI_Assets *assets)
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)
         Pack_ImageFree(&assets->skin_pixels[i]);
     Pack_ImageFree(&assets->font_pixels);
+    Pack_ImageFree(&assets->prompt_font_pixels);
     for (int i = 0; i < UI_ART_COUNT; i++)
         Pack_ImageFree(&assets->art_pixels[i]);
     free(assets->rock_rgba);
@@ -309,6 +314,25 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     if (status == MOTECH_OK) {
         assets->font_image = (MoTechImage){assets->font_pixels.width, assets->font_pixels.height, assets->font_pixels.rgba};
         status = UI_FontInit(&assets->font, &assets->font_image, widths);
+    }
+    if (status == MOTECH_OK) {
+        /* Optional thin title prompt font (Archive Font 1); falls back cleanly to main font if absent. */
+        void *pw_bytes = nullptr;
+        size_t pw_size = 0;
+        if (Pack_ImageLoad(vfs, UI_PROMPT_FONT_PATH, &assets->prompt_font_pixels) == MOTECH_OK &&
+            motech_vfs_read(vfs, UI_PROMPT_FONT_WIDTHS_PATH, &pw_bytes, &pw_size) == MOTECH_OK &&
+            pw_size == UI_FONT_COUNT) {
+            assets->prompt_font_image = (MoTechImage){assets->prompt_font_pixels.width,
+                                                      assets->prompt_font_pixels.height,
+                                                      assets->prompt_font_pixels.rgba};
+            if (UI_FontInit(&assets->prompt_font, &assets->prompt_font_image, (const uint8_t *)pw_bytes) == MOTECH_OK)
+                assets->has_prompt_font = true;
+            else
+                Pack_ImageFree(&assets->prompt_font_pixels);
+        } else {
+            Pack_ImageFree(&assets->prompt_font_pixels);
+        }
+        motech_vfs_free(pw_bytes);
     }
     static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
     for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
@@ -560,6 +584,13 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets)
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets)
 {
     return assets && assets->vignette_rgba ? &assets->vignette_image : nullptr;
+}
+
+const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets)
+{
+    if (!assets)
+        return nullptr;
+    return assets->has_prompt_font ? &assets->prompt_font : &assets->font;
 }
 
 /**

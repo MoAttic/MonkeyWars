@@ -5,6 +5,8 @@
  */
 #include "ui/screens/title_state.h"
 
+#include <math.h>
+
 static TitleWhooshPhase phase = TITLE_WHOOSH_IDLE;
 static TitleExit target = TITLE_EXIT_NONE;
 static int frame;
@@ -163,26 +165,40 @@ void TitleFade_Reset(void) {
 static int prompt_ticks;
 
 /**
- * Restarts the press prompt blink with the prompt shown.
+ * Restarts the press prompt pulse at full peak opacity.
  */
 void TitlePrompt_Reset(void) {
     prompt_ticks = 0;
 }
 
 /**
- * Whether the press prompt shows now.
- * @return 1 shown, 0 hidden.
+ * Whether the press prompt is shown (always 1; opacity pulses continuously).
+ * @return 1.
  */
 int TitlePrompt_Shown(void) {
-    return prompt_ticks < TITLE_PROMPT_SHOWN_TICKS;
+    return 1;
 }
 
 /**
- * Advances the blink one game tick.
- * @return 1 when the prompt turned on or off this tick, 0 when it did not.
+ * Current smooth press prompt opacity matching the cartridge's cosine breathing curve:
+ * alpha = (cosf(phase_ms * 0.005f) * 100.0f + 150.0f) / 255.0f at 60 Hz (~1.26 s period).
+ * @return Opacity factor in [0.196, 0.980].
+ */
+float TitlePrompt_Alpha(void) {
+    const float phase_rad = (float)prompt_ticks * (0.005f * (1000.0f / 60.0f));
+    const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
+    if (alpha < 0.0f)
+        return 0.0f;
+    if (alpha > 1.0f)
+        return 1.0f;
+    return alpha;
+}
+
+/**
+ * Advances the smooth press prompt cosine pulse one game tick.
+ * @return 0 (no binary tree swap needed).
  */
 int TitlePrompt_Tick(void) {
-    const int before = TitlePrompt_Shown();
-    prompt_ticks = (prompt_ticks + 1) % (TITLE_PROMPT_SHOWN_TICKS + TITLE_PROMPT_HIDDEN_TICKS);
-    return before != TitlePrompt_Shown();
+    ++prompt_ticks;
+    return 0;
 }

@@ -164,7 +164,9 @@ void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint
 void Hud_Gradient(float x0, float y0, float x1, float y1, const uint8_t rgba[4][4]);
 
 /**
- * Draws one 16 bit image tile with a 4 bit opacity plane, or a 4 bit intensity tile when the plane is NULL.
+ * Draws one 16 bit image tile with a 4 bit opacity plane, or a 4 bit intensity tile when the plane is NULL. The width w
+ * is a reference width and is drawn as given: a caller that wants square pixels on a wide target multiplies the
+ * authored width by Hud_TextAspectScale before it calls, and advances its next tile by the same width.
  * @param pixels Tile texels in cartridge byte order.
  * @param opacity Four bit opacity plane, two texels a byte, or NULL for an intensity tile.
  * @param width Width of the tile in texels.

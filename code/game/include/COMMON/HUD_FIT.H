@@ -59,4 +59,15 @@ static inline void Hud_FitScale(const HudFitFrame *frame, int referenceWidth, in
     *scaleY = frame->height / (float)referenceHeight;
 }
 
+/**
+ * Gives the factor that turns a reference width into the reference width of the same art drawn with square pixels. It
+ * is the vertical over the horizontal target scale: 1.0 on 4:3 and in the 4:3 frame, 0.75 on 16:9, 0.5625 on 21:9.
+ * @param scaleX Target pixels per reference column, above zero.
+ * @param scaleY Target pixels per reference row.
+ * @return The factor, or 1.0 when scaleX is not above zero.
+ */
+static inline float Hud_FitSquareWidth(float scaleX, float scaleY) {
+    return scaleX > 0.0f ? scaleY / scaleX : 1.0f;
+}
+
 #endif

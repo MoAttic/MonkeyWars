@@ -307,11 +307,11 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
             px = (f32)x;
             while (column-- != 0.0f) {
                 u32 width = tile->width;
+                const f32 drawn = (f32)width * scaleX * Hud_TextAspectScale();
                 height = tile->height;
-                Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, (f32)width * scaleX,
-                         (f32)height * scaleY, tint);
+                Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, drawn, (f32)height * scaleY, tint);
                 done = 1;
-                px += (f32)width * scaleX;
+                px += drawn;
                 tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
                 tile++;
             }

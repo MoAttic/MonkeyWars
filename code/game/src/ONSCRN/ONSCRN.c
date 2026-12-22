@@ -285,7 +285,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
     s32 i;
     for (i = 0; i < count; ++i) {
         const s32 digit = digits[rightAlign ? i : count - 1 - i];
-        const f32 advance = (digit == 1 ? 0.7f : 1.0f) * (size * 13.0f);
+        const f32 advance = (digit == 1 ? 0.7f : 1.0f) * (size * 13.0f) * Hud_TextAspectScale();
         if (rightAlign)
             x -= advance;
         Text_DrawTileGridF(font, digit, x, y, size, scaleY, 1, rgba, -1, 0);

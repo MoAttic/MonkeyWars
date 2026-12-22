@@ -276,7 +276,7 @@ void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint
 }
 
 float Hud_TextAspectScale(void) {
-    return s_scaleX > 0.0f ? s_scaleY / s_scaleX : 1.0f;
+    return Hud_FitSquareWidth(s_scaleX, s_scaleY);
 }
 
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {

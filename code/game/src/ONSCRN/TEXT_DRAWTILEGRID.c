@@ -50,13 +50,14 @@ static void draw_grid(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy,
     if (!scaled)
         sx = sy = 1.0f;
     TextureTileBlock *tile = (TextureTileBlock *)grid->blocks;
+    const float square = Hud_TextAspectScale();
     int row, col;
     for (row = 0; row < grid->rows; ++row) {
         float x = start, h = 0;
         for (col = 0; col < grid->columns; ++col) {
             int width = tile->width, height = tile->height;
             size_t area = (size_t)width * (size_t)height;
-            float w = (float)width * sx;
+            float w = (float)width * sx * (corner ? 1.0f : square);
             h = (float)height * sy;
             if (language >= 0 && intensity && !row && !col)
                 R_FontRemember(language, (unsigned)code, tile->pixels, width, height);
@@ -87,7 +88,7 @@ void Text_DrawTileGrid(void *handle, s32 index, s32 x, s16 y, f32 sx, f32 sy, s3
 }
 
 void OnScreen_DrawScaledMaskedImage(void *pixels, void *mask, float x, float y, int w, int h, float sx, float sy) {
-    Hud_Tile(pixels, mask, w, h, x, y, (float)w * sx, (float)h * sy, 0xffffffffu);
+    Hud_Tile(pixels, mask, w, h, x, y, (float)w * sx * Hud_TextAspectScale(), (float)h * sy, 0xffffffffu);
 }
 
 void OnScreen_DrawTextureWithOpacity(s32 *pixels, char *mask, s32 x, int y, s32 w, s32 h) {

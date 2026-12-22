@@ -25,6 +25,6 @@ void Session_DrawFullscreenBackdrop(void *unused) {
     Hud_Fill(0.0f, 0.0f, (f32)SCREEN_WD, (f32)SCREEN_HT, 0, 0, 0, 255);
     OnScreen_GetImageDimensions(902, 0, &width, &height);
     if (width != 0 && height != 0) {
-        OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width, (f32)SCREEN_HT / (f32)height, 1, 0xffffffffu);
+        OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width / Hud_TextAspectScale(), (f32)SCREEN_HT / (f32)height, 1, 0xffffffffu);
     }
 }

@@ -27,7 +27,7 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, GameplayCamera *view) {
         numberScale=g_playerAmmoNumberScaleAlternate;
         offset=g_playerAmmoNumberOffsetAlternate;
     }
-    halfWidth=sx*g_playerAmmoIconHalfWidth;
+    halfWidth=sx*g_playerAmmoIconHalfWidth*Hud_TextAspectScale();
     if(((SharedPlayer *)player)->ammo[0]!=((SharedPlayer *)player)->hudMovers[0].handle || ((SharedPlayer *)player)->weaponChanged) {
         if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[0],g_playerAmmoFirstMoverScript);
         else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[0],g_playerAmmoFirstMoverScript+12);

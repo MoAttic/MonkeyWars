@@ -145,7 +145,24 @@ add_custom_command(OUTPUT "${installer_m_c}"
     DEPENDS "${installer_m_source}" "${RAGE_EMBED_BINARY}"
     COMMENT "Embedding the installer M"
     VERBATIM)
-add_custom_target(rage_install_icon_gen DEPENDS "${installer_m_c}")
+# The six steel button cap files the pack export writes to images/ui/buttons, one generated unit each.
+set(steel_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/images/ui/buttons")
+set(steel_embedded "")
+foreach(steel atlas_json:atlas.json atlas_png:atlas.png cap_left:cap-left.png cap_middle:cap-middle.png
+        cap_right:cap-right.png font:font.png)
+    string(REPLACE ":" ";" steel_parts "${steel}")
+    list(GET steel_parts 0 steel_symbol)
+    list(GET steel_parts 1 steel_file)
+    set(steel_c "${install_generated}/inst_steel_${steel_symbol}.c")
+    add_custom_command(OUTPUT "${steel_c}"
+        COMMAND "${RAGE_EMBED_BINARY}"
+            --input "${steel_dir}/${steel_file}" --output "${steel_c}" --symbol inst_steel_${steel_symbol}
+        DEPENDS "${steel_dir}/${steel_file}" "${RAGE_EMBED_BINARY}"
+        COMMENT "Embedding the steel cap ${steel_file}"
+        VERBATIM)
+    list(APPEND steel_embedded "${steel_c}")
+endforeach()
+add_custom_target(rage_install_icon_gen DEPENDS "${installer_m_c}" ${steel_embedded})
 # The Android installer reads its header icon from an APK asset, so the build host styles the same M with the same C
 # code (packaging/android/android.cmake packs it). tests/install checks it holds the pixels the native installers draw.
 if(ANDROID OR BUILD_TESTING)
@@ -184,6 +201,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_images.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_steel.c ${steel_embedded}
     ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c
     ${CMAKE_CURRENT_SOURCE_DIR}/code/ui/mwui_theme.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_glb.c

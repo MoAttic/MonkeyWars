@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The world slice export of inst_export.h. */
 #include "packaging/native/inst_export.h"
+#include "packaging/native/inst_steel.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -32,6 +33,7 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
     }
     if (inst_images_export(stage, world, size, write, &counts->images) ||
         inst_images_export_whoosh(stage, world, size, write, nullptr) || inst_images_export_skins(stage, write) ||
+        inst_steel_export(stage, write) || inst_images_export_font(stage, world, size, write) ||
         inst_level_write_all(stage, world, size, write, &counts->levels) || inst_level_write_roots(stage, world, size, write) ||
         inst_model_count(world, size, &objects))
         return -1;

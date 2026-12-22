@@ -334,6 +334,13 @@ static void synthetic_ui(void)
     Test_Check(rock->bytes[18] == 1 && rock->bytes[19] == 0 && obsidian->bytes[18] == 1 && obsidian->bytes[19] == 0 &&
                    glass->bytes[18] == 0 && glass->bytes[19] == 64,
                "the IHDR widths are 256, 256 and 64");
+    const CapturedFile *frame = capture_find("/images/ui/frame.png");
+    Test_Check(frame && !memcmp(frame->bytes, "\x89PNG", 4) && frame->bytes[18] == 0 && frame->bytes[19] == 64 &&
+                   frame->bytes[22] == 0 && frame->bytes[23] == 64,
+               "the panel frame is a 64 by 64 PNG");
+    Test_Check(capture_find("/images/ui/button.png") && capture_find("/images/ui/tab.png") &&
+                   capture_find("/images/ui/backdrop.png") && capture_find("/images/ui/console_grip.png"),
+               "every skin of the theme has its file");
     Test_Check(inst_images_export_skins("export_work", capture_write) == -1 && errno == EEXIST, "a second skin export is refused");
     capture_reset();
     Test_Check(inst_images_export_whoosh("export_work", world, size, capture_write, nullptr) == -1 && errno == EILSEQ,
@@ -371,6 +378,13 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(!inst_level_write_roots("export_work", world, size, count_write), "24 root groups export");
     size_t whoosh = 0;
     Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
+    capture_reset();
+    Test_Check(!inst_images_export_font("export_work", world, size, capture_write), "the game font exports");
+    const CapturedFile *font = capture_find("/images/ui/font.png");
+    Test_Check(font && font->size > 2000 && !memcmp(font->bytes, "\x89PNG", 4) && font->bytes[18] == 1 &&
+                   font->bytes[19] == 0x80 && font->bytes[22] == 0 && font->bytes[23] == 0x90,
+               "the font is a 384 by 144 PNG");
+    capture_reset();
     Test_Check(!inst_model_count(world, size, &objects) && objects == 347, "347 objects");
     for (size_t i = 0; i < objects; ++i) {
         uint8_t *glb;

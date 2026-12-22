@@ -10,6 +10,7 @@
 
 #include "mwui_theme.h"
 #include "packaging/native/inst_png.h"
+#include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_title.h"
 #include "packaging/native/inst_world.h"
 #include "skin_pixels.h"
@@ -477,6 +478,92 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
     return bad ? -1 : 0;
 }
 
+/* The font sprite of the world's sprite group and the atlas the UI reads: 16 by 6 cells of 24 pixels, characters 32 to 127. */
+enum { FONT_SPRITE_ID = 2, FONT_COLUMNS = 16, FONT_ROWS = 6, FONT_FIRST = 32, FONT_CELL = 24, FONT_PAIRS = 117 };
+
+/* The game's character to glyph pairs (g_hudPrimaryByteLookupSource): each pair is a character code and the glyph frame
+ * of the font sprite that draws it. A later pair for the same character replaces an earlier one, as the game builds its
+ * table. Lower case letters share the glyphs of the capitals. */
+static const uint8_t k_font_pairs[FONT_PAIRS][2] = {
+    {95, 0},   {65, 1},   {66, 2},   {67, 3},   {68, 4},   {69, 5},   {70, 6},   {71, 7},   {72, 8},   {73, 9},
+    {74, 10},  {75, 11},  {76, 12},  {77, 13},  {78, 14},  {79, 15},  {80, 16},  {81, 17},  {82, 18},  {83, 19},
+    {84, 20},  {85, 21},  {86, 22},  {87, 23},  {88, 24},  {89, 25},  {90, 26},  {97, 1},   {98, 2},   {99, 3},
+    {100, 4},  {101, 5},  {102, 6},  {103, 7},  {104, 8},  {105, 9},  {106, 10}, {107, 11}, {108, 12}, {109, 13},
+    {110, 14}, {111, 15}, {112, 16}, {113, 17}, {114, 18}, {115, 19}, {116, 20}, {117, 21}, {118, 22}, {119, 23},
+    {120, 24}, {121, 25}, {122, 26}, {48, 27},  {49, 28},  {50, 29},  {51, 30},  {52, 31},  {53, 32},  {54, 33},
+    {55, 34},  {56, 35},  {57, 36},  {44, 37},  {126, 38}, {94, 39},  {46, 40},  {91, 41},  {93, 42},  {95, 43},
+    {36, 44},  {5, 45},   {6, 46},   {7, 47},   {33, 48},  {64, 49},  {40, 50},  {41, 51},  {58, 52},  {61, 53},
+    {35, 54},  {45, 55},  {43, 56},  {63, 57},  {39, 58},  {59, 59},  {47, 60},  {42, 61},  {38, 62},  {2, 63},
+    {3, 64},   {223, 65}, {224, 66}, {225, 67}, {226, 68}, {228, 69}, {232, 70}, {233, 71}, {234, 72}, {235, 73},
+    {236, 74}, {237, 75}, {238, 76}, {239, 77}, {242, 78}, {243, 79}, {244, 80}, {246, 81}, {249, 82}, {250, 83},
+    {251, 84}, {252, 85}, {241, 86}, {231, 87}, {230, 88}, {191, 89}, {161, 90},
+};
+
+int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
+{
+    char dir[4096], path[4096];
+    size_t count = 0;
+    if (!stage || !world || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
+        errno = EILSEQ;
+        return -1;
+    }
+    uint8_t glyph_of[256];
+    memset(glyph_of, 0xff, sizeof glyph_of);
+    for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
+    if (ui_dir(stage, dir, sizeof dir)) return -1;
+    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *owned = nullptr;
+        const uint8_t *block;
+        size_t block_size = 0;
+        if (inst_world_sprite_block(world, size, i, &owned, &block, &block_size)) {
+            free(owned); /* an empty entry holds no sprite */
+            continue;
+        }
+        if (block_size < 8 || ((unsigned)block[2] << 8 | block[3]) != FONT_SPRITE_ID) {
+            free(owned);
+            continue;
+        }
+        const size_t width = (size_t)FONT_COLUMNS * FONT_CELL, height = (size_t)FONT_ROWS * FONT_CELL;
+        uint8_t *atlas = calloc(width * height, 4);
+        if (!atlas) {
+            free(owned);
+            return -1;
+        }
+        int result = 0;
+        for (unsigned c = FONT_FIRST; !result && c < FONT_FIRST + FONT_COLUMNS * FONT_ROWS; ++c) {
+            if (glyph_of[c] == 0xff) continue;
+            int gw = 0, gh = 0;
+            uint8_t *glyph = inst_sprite_decode_bundle(block, block_size, glyph_of[c], &gw, &gh);
+            if (!glyph || gw > FONT_CELL || gh > FONT_CELL) {
+                free(glyph);
+                errno = EILSEQ;
+                result = -1;
+                break;
+            }
+            const size_t cell_x = (size_t)((c - FONT_FIRST) % FONT_COLUMNS) * FONT_CELL;
+            const size_t cell_y = (size_t)((c - FONT_FIRST) / FONT_COLUMNS) * FONT_CELL;
+            for (int y = 0; y < gh; ++y)
+                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4, glyph + (size_t)y * (size_t)gw * 4,
+                       (size_t)gw * 4);
+            free(glyph);
+        }
+        free(owned);
+        if (!result) result = write_rgba(path, (uint32_t)width, (uint32_t)height, atlas, write);
+        free(atlas);
+        return result;
+    }
+    errno = EILSEQ;
+    return -1;
+}
+
 /**
  * Renders one skin of the shared theme and writes it at the skin's pack path below the staging folder.
  * @param stage The staging folder.
@@ -510,8 +597,8 @@ static int export_skin(const char *stage, const MwuiTheme *theme, MwuiSkin skin,
 }
 
 /**
- * Renders the three full bleed skins the pack ships: images/ui/rock.png and obsidian.png at 256 by 256 and glass.png at
- * 64 by 64.
+ * Renders every skin of the shared theme, from MWUI_SKIN_PANEL through MWUI_SKIN_COUNT minus one, at its pack path
+ * and the width and height of its spec.
  * @param stage The staging folder, which already exists.
  * @param write Writes one new file.
  * @return 0 on success, -1 with errno set.
@@ -525,9 +612,13 @@ int inst_images_export_skins(const char *stage, InstWriteFile write)
     }
     const MwuiTheme *theme = mwui_theme_shared();
     if (ui_dir(stage, dir, sizeof dir)) return -1;
-    return export_skin(stage, theme, MWUI_SKIN_ROCK, 256, 256, write) ||
-                   export_skin(stage, theme, MWUI_SKIN_OBSIDIAN, 256, 256, write) ||
-                   export_skin(stage, theme, MWUI_SKIN_GLASS, 64, 64, write)
-               ? -1
-               : 0;
+    for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; skin++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)skin);
+        if (!spec) {
+            errno = EILSEQ;
+            return -1;
+        }
+        if (export_skin(stage, theme, (MwuiSkin)skin, spec->width, spec->height, write)) return -1;
+    }
+    return 0;
 }

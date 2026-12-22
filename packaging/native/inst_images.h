@@ -76,12 +76,26 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
 
 /**
- * Renders the full bleed skins of the shared theme: stage/images/ui/rock.png and obsidian.png at 256 by 256 and
- * glass.png at 64 by 64.
+ * Renders every skin of the shared theme, from MWUI_SKIN_PANEL through MWUI_SKIN_COUNT minus one, at its pack path
+ * below the staging folder and the width and height of its spec.
  *
  * @param stage The staging folder, which already exists.
  * @param write Writes one new file.
  * @return 0 on success, -1 with errno set.
  */
 int inst_images_export_skins(const char *stage, InstWriteFile write);
+
+/**
+ * Exports the game's text font as stage/images/ui/font.png: a 16 column by 6 row grid of 24 by 24 cells holding the
+ * characters 32 to 127 row by row, drawn from the glyphs of sprite 2 of the world's sprite group through the game's
+ * character to glyph table. A character the table does not name stays a clear cell.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set. A slice with no font sprite, a glyph that does not decode or one larger than
+ *         a cell is EILSEQ.
+ */
+int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write);
 #endif

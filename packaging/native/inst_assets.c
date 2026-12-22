@@ -2067,6 +2067,8 @@ static bool media_complete(const char *dir) {
     if (vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, dir) == MOTECH_OK)
         complete = motech_vfs_exists(vfs, "data/audio/cues.json") && motech_vfs_exists(vfs, "audio/music/0052.mid") &&
                    motech_vfs_exists(vfs, "data/music/0052.json") && motech_vfs_exists(vfs, "images/ui/0000.png") &&
+                   motech_vfs_exists(vfs, "images/ui/frame.png") && motech_vfs_exists(vfs, "images/ui/font.png") &&
+                   motech_vfs_exists(vfs, "images/ui/buttons/atlas.json") &&
                    motech_vfs_exists(vfs, "images/ui/logo.png") && motech_vfs_exists(vfs, "images/ui/legal.png") &&
                    motech_vfs_exists(vfs, "images/ui/whoosh_00.png") && motech_vfs_exists(vfs, "images/world/index.txt") &&
                    motech_vfs_exists(vfs, "levels/0000/level.json");

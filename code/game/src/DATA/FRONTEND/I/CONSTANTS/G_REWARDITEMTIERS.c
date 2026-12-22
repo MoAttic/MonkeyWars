@@ -1,26 +1,6 @@
 #include <stdint.h>
 
 
-/* g_slotSelectionMenuEventHandlerRecordsUsRev1_GRewarditemtiers.CPP */
-#if defined(VERSION_US_REV1)
-extern char g_Frontend_CreateSlotSelectionMenuAddress[];
-extern char g_Frontend_AnimateSlotSelectionMenuAddress[];
-extern char g_Focus_FreeMenuBlockAddress[];
-extern char g_Menu_PositionSelectionMenuModelAddress[];
-extern char g_Menu_DrawMenuBlockModelAddress[];
-extern char g_Menu_HandleNextProfileEventAddress[];
-extern char g_Menu_BeginSelectionMenuExitAddress[];
-extern char g_Menu_ConsumeSelectionMenuEventAddress[];
-#line 13
-uintptr_t g_slotSelectionMenuEventHandlerRecordsUsRev1[27] = {
-    0x00000E08, 0x00000010, (uintptr_t)g_Frontend_AnimateSlotSelectionMenuAddress, 0x00000E07, 0x00000010, (uintptr_t)g_Menu_PositionSelectionMenuModelAddress, 0x0000000A, 0x00000010,
-    (uintptr_t)g_Menu_HandleNextProfileEventAddress, 0x00000E0A, 0x00000010, (uintptr_t)g_Menu_DrawMenuBlockModelAddress, 0x00000E06, 0x00000010, (uintptr_t)g_Frontend_CreateSlotSelectionMenuAddress, 0x00000E03,
-    0x00000010, (uintptr_t)g_Focus_FreeMenuBlockAddress, 0x00000002, 0x00000010, (uintptr_t)g_Menu_BeginSelectionMenuExitAddress, 0x00000001, 0x00000010, (uintptr_t)g_Menu_ConsumeSelectionMenuEventAddress,
-    0x00000000, 0x00000000, 0x00000000,
-};
-#line 19
-#endif
-
 /* g_rewardScoreBudgets_GRewarditemtiers.CPP */
 #if defined(VERSION_US_REV1)
 unsigned int g_rewardItemTierPairsUsRev1[10] = {

@@ -10,7 +10,7 @@ unsigned char g_Ovl1JTrailingBytes[8] = { 0x27, 0xA5, 0x00, 0x48, 0x27, 0xA6, 0x
 #if defined(VERSION_US_REV1)
 /* Resource IDs are read with lhu at +2 within each four-byte slot.
  * Keep the intervening halfwords: native u32 storage moves IDs to +0.
- * Player_CreateFourPlayerResults: 8043A198..8043A1E8, stride 0x4C. */
+ * The four player results screen reads them at 8043A198..8043A1E8, stride 0x4C. */
 unsigned short g_frontendLoadoutResourceHalfwords[150] = {
     0x0000, 0x0132, 0x0000, 0x00EA, 0x0000, 0x00EB, 0x0000, 0x00EC, 0x0000, 0x00ED, 0x0000, 0x00EE,
     0x0000, 0x00EF, 0x0000, 0x0122, 0x0000, 0x0121, 0x0000, 0x0120, 0x0000, 0x011F, 0x0000, 0x011E,
@@ -54,29 +54,8 @@ unsigned int g_LoadoutAbilitiesItemsUsRev1[16] = {
 };
 #endif
 
-/* g_MenuEventHandlersE6804UsRev1_Ovl1J.CPP */
-#if defined(VERSION_US_REV1)
-extern char Player_StartFourPlayerResults[];
-extern char Player_UpdateFourPlayerResults[];
-extern char Player_DrawFourPlayerResults[];
-#line 61
-uintptr_t g_MenuEventHandlersE6804UsRev1[9] = {
-    0x00000E07, 0x00000008, (uintptr_t)Player_StartFourPlayerResults, 0x00000E08, 0x00000008, (uintptr_t)Player_UpdateFourPlayerResults, 0x00000E0A, 0x00000008,
-    (uintptr_t)Player_DrawFourPlayerResults,
-};
-#line 65
-#endif
-
 /* g_MenuEventHandlersE6834UsRev1_Ovl1J.CPP */
 #if defined(VERSION_US_REV1)
-/* ROM-grounded data: rodata/unresolved/800E59E6_unclaimed_E6828 */
-#line 71
-extern char Player_CreateFourPlayerResults[];
-uintptr_t g_Ovl1JEncodedWords[3] = {
-    0x00000E06, 0x00000008, (uintptr_t)Player_CreateFourPlayerResults,
-};
-#line 74
-
 extern char Frontend_ConfirmEquipmentSelection[];
 extern char Frontend_FreeEquipmentScreen[];
 extern char Frontend_RestoreEquipmentSelections[];

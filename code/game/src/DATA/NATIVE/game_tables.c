@@ -58,18 +58,6 @@ extern int MovingAI_InitializeMotionDispatch();
 extern int MovingAI_RequestInactiveOnEvent();
 extern int MovingAI_SetActorStateActive();
 extern int MovingAI_UpdateTriggerDelay();
-extern int Widget_CancelSelectionRepeat();
-extern int Widget_FreeNumericWidget();
-extern int Widget_HandleNumericDecrement();
-extern int Widget_HandleNumericIncrement();
-extern int Widget_SetLinkedCommand100();
-extern int Widget_SetLinkedCommand100WithSound();
-extern int Widget_SetLinkedCommand200();
-extern int Node_DestroyGridList();
-extern int Node_SelectNextGridColumn();
-extern int Node_SelectNextGridRow();
-extern int Node_SelectPreviousGridColumn();
-extern int Node_SelectPreviousGridRow();
 extern s32 Pickup_ApplyLifePoints(void *player, void *pickup);
 extern int Pickup_ApplyPowerup();
 extern int PlayerMatrix_ActivateMotion();
@@ -172,42 +160,9 @@ extern int Playerai_UpdateShortSequenceWait();
 extern int Playerai_UpdateTargetFacing();
 extern int Playerai_UpdateTravelSequence();
 extern int Playerai_UpdateWalkingMovement();
-extern int SmpButton_DestroyButtonController();
-extern int SmpButton_DestroyListController();
-extern int SmpButton_DimButtonItems();
-extern int SmpButton_DimButtonItemsWithSound();
-extern int SmpButton_DimListItems();
-extern int SmpButton_DimListItemsWithSound();
-extern int SmpButton_HighlightButtonItems();
-extern int SmpButton_HighlightListItems();
-extern int SmpButton_SelectNextListEntry();
-extern int SmpButton_SelectPreviousListEntry();
-extern int SmpFlicker_DestroyController();
-extern int SmpFlicker_UpdateFlicker();
-extern int SmpFrameAnim_DestroyController();
-extern int SmpFrameAnim_UpdateFrameSequence();
-extern int SmpList_DestroyController();
-extern int SmpList_HandleDecrementInput();
-extern int SmpList_HandleIncrementInput();
-extern int SmpList_HandleStopEvent();
-extern int SmpList_ResetEntryCommands();
-extern int SmpList_UpdateSliderMotion();
-extern int SmpOverlay_FollowSlotTarget2c();
-extern int SmpOverlay_FollowSlotTarget30();
-extern int SmpOverlay_FollowSlotTarget34();
-extern int SmpOverlay_FollowSlotTarget38();
-extern int SmpOverlay_ForwardSlotEvent();
-extern int SmpOverlay_FreeEventObject();
-extern int SmpOverlay_ReturnUnhandledEvent();
-extern int SmpOverlay_SetListWidgetFlag40();
-extern int SmpSlider_DestroyController();
-extern int SmpSlider_DimSliderItems();
-extern int SmpSlider_HighlightSliderItems();
-extern int Smp_UpdateFadeProgress();
 extern int SpawnAI_DispatchSpawnChoice();
 extern int SpawnAI_InitializeActionDelay();
 extern int SpawnAI_InitializeActorDispatch();
-extern int TickSelectionRepeat();
 extern int Triggered_AdvancePathMotion();
 extern int Triggered_ClearCollisionAndActivate();
 extern int Triggered_DeactivateForSequence();
@@ -467,17 +422,6 @@ u32 g_geometryAlternateMaterialDisplayList[36] = {
     0xdb040014, 0x0000fffb, 0xdb04001c, 0x0000fffb,
     0xdf000000, 0x00000000, 0x3f169cfb, 0x3f162965,
 };
-ResidentEventHandlerEntry g_numericWidgetEventTable[] = {
-    {3591, 30000, Widget_SetLinkedCommand100},
-    {15, 30000, Widget_SetLinkedCommand200},
-    {16, 30000, Widget_SetLinkedCommand100WithSound},
-    {8, 30000, Widget_HandleNumericIncrement},
-    {7, 30000, Widget_HandleNumericDecrement},
-    {3587, 30000, Widget_FreeNumericWidget},
-    {11, 30000, Widget_CancelSelectionRepeat},
-    {3592, 30000, TickSelectionRepeat},
-    {0},
-};
 u32 g_particleQuadRenderSetup[46] = {
     0xe3001001, 0x00000000, 0xd7000002, 0x80008000,
     0xd9f9fbff, 0x00000000, 0xd9ffffff, 0x00210004,
@@ -499,67 +443,6 @@ u32 g_particleQuadRenderRestoreList[24] = {
     0xdb040004, 0x00000001, 0xdb04000c, 0x00000001,
     0xdb040014, 0x0000ffff, 0xdb04001c, 0x0000ffff,
     0x01004008, 0x801469a0, 0xdf000000, 0x00000000,
-};
-ResidentEventHandlerEntry g_typedWidgetEventTable[] = {
-    {5, 30000, Node_SelectPreviousGridRow},
-    {6, 30000, Node_SelectNextGridRow},
-    {7, 30000, Node_SelectPreviousGridColumn},
-    {8, 30000, Node_SelectNextGridColumn},
-    {3587, 30000, Node_DestroyGridList},
-    {0},
-};
-ResidentEventHandlerEntry g_frameAnimationEventTable[] = {
-    {3587, 30000, SmpFrameAnim_DestroyController},
-    {3592, 30000, SmpFrameAnim_UpdateFrameSequence},
-    {0},
-};
-ResidentEventHandlerEntry g_flickerWidgetEventTable[] = {
-    {3587, 30000, SmpFlicker_DestroyController},
-    {3592, 30000, SmpFlicker_UpdateFlicker},
-    {0},
-};
-ResidentEventHandlerEntry g_sliderTransitionEventTable[] = {
-    {3587, 30000, SmpSlider_DestroyController},
-    {3592, 30000, Smp_UpdateFadeProgress},
-    {0},
-};
-ResidentEventHandlerEntry g_sliderWidgetEventTable[] = {
-    {3591, 30000, SmpSlider_DimSliderItems},
-    {15, 30000, SmpSlider_HighlightSliderItems},
-    {16, 30000, SmpList_ResetEntryCommands},
-    {8, 30000, SmpList_HandleIncrementInput},
-    {7, 30000, SmpList_HandleDecrementInput},
-    {3587, 30000, SmpList_DestroyController},
-    {11, 30000, SmpList_HandleStopEvent},
-    {3592, 30000, SmpList_UpdateSliderMotion},
-    {0},
-};
-ResidentEventHandlerEntry g_listButtonEventTable[] = {
-    {3591, 30000, SmpButton_DimListItems},
-    {15, 30000, SmpButton_HighlightListItems},
-    {16, 30000, SmpButton_DimListItemsWithSound},
-    {8, 30000, SmpButton_SelectNextListEntry},
-    {7, 30000, SmpButton_SelectPreviousListEntry},
-    {3587, 30000, SmpButton_DestroyListController},
-    {0},
-};
-ResidentEventHandlerEntry g_buttonWidgetEventTable[] = {
-    {3591, 30000, SmpButton_DimButtonItems},
-    {15, 30000, SmpButton_HighlightButtonItems},
-    {16, 30000, SmpButton_DimButtonItemsWithSound},
-    {3587, 30000, SmpButton_DestroyButtonController},
-    {0},
-};
-ResidentEventHandlerEntry g_overlaySlotEventTable[] = {
-    {3591, 30000, SmpOverlay_ReturnUnhandledEvent},
-    {3587, 30000, SmpOverlay_FreeEventObject},
-    {3592, 30000, SmpOverlay_SetListWidgetFlag40},
-    {7, 30000, SmpOverlay_FollowSlotTarget34},
-    {5, 30000, SmpOverlay_FollowSlotTarget2c},
-    {8, 30000, SmpOverlay_FollowSlotTarget38},
-    {6, 30000, SmpOverlay_FollowSlotTarget30},
-    {1, 30000, SmpOverlay_ForwardSlotEvent},
-    {0},
 };
 f32 k_lensFlareRadii[7] = {
     16.0f, 16.0f, 24.0f, 32.0f, 16.0f, 32.0f, 48.0f,

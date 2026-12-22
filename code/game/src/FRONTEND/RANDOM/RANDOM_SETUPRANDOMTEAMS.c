@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
 
 /**
  * Copies a seat name.
@@ -260,6 +261,5 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
         seated->characters[i] = player->character;
     }
     Random_PinRunnerWeapons(match);
-    g_currentResultMode.kind = match->kind;
-    g_currentResultMode.goal = match->level;
+    Random_SetSelectedStage(match->kind, match->level);
 }

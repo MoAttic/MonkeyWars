@@ -5,6 +5,7 @@
 #ifndef IN_PLUGIN_H
 #define IN_PLUGIN_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "motech/input.h"
@@ -43,6 +44,36 @@ MoTechInputMap *IN_Map(void);
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int IN_Rumble(int player, float strength, uint32_t milliseconds);
+
+/**
+ * Consumes latched rising-edge menu action bits (indexed by IN_MenuTarget) recorded during input polling before
+ * config bindings can swallow them. Survives zero-tick high-FPS render frames until drained by the game tick.
+ * @return Bitmask of newly pressed IN_MenuTarget actions since the last consume.
+ */
+uint32_t IN_ConsumeMenuEdges(void);
+
+/**
+ * Consumes a latched left mouse button press recorded during input polling.
+ * @return True if a left click occurred since the last consume.
+ */
+bool IN_ConsumePointerPress(void);
+
+/**
+ * Consumes a latched mouse motion flag recorded during input polling.
+ * @return True if pointer motion occurred since the last consume.
+ */
+bool IN_ConsumePointerMove(void);
+
+/**
+ * Consumes a latched press of any keyboard, mouse, or gamepad button recorded during input polling.
+ * @return True if any button press occurred since the last consume.
+ */
+bool IN_ConsumeAnyButtonPress(void);
+
+/**
+ * Clears all latched menu edges, pointer flags, and any-button flags (e.g. when console opens or menus close).
+ */
+void IN_ClearMenuInputs(void);
 
 #ifdef __cplusplus
 }

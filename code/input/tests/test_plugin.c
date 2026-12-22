@@ -89,19 +89,33 @@ static void keyboard_moves_the_player(void)
 static void mouse_and_menu_follow_binds(void)
 {
     IN_PadFrame frame;
+    IN_ClearMenuInputs();
     mouse_button(1, true);
     (void)InTest_Frame();
     read_player(0, &frame);
     TEST_CHECK((frame.buttons & IN_PAD_Z) != 0 && IN_MenuDown(IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK(IN_ConsumePointerPress() && !IN_ConsumePointerPress());
+    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_CONFIRM)) != 0u && IN_ConsumeMenuEdges() == 0u);
+    TEST_CHECK(IN_ConsumeAnyButtonPress() && !IN_ConsumeAnyButtonPress());
     mouse_button(1, false);
     (void)InTest_Frame();
     TEST_CHECK(!IN_MenuDown(IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
     InTest_Key(SDL_SCANCODE_UP, true);
     (void)InTest_Frame();
     TEST_CHECK(IN_MenuDown(IN_MENU_UP) && IN_MenuPressed(IN_MENU_UP));
+    /* Latched menu edge survives a subsequent zero-tick render frame before consume. */
     (void)InTest_Frame();
     TEST_CHECK(IN_MenuDown(IN_MENU_UP) && !IN_MenuPressed(IN_MENU_UP));
+    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_UP)) != 0u && IN_ConsumeMenuEdges() == 0u);
+    TEST_CHECK(IN_ConsumeAnyButtonPress());
     InTest_Key(SDL_SCANCODE_UP, false);
+    (void)InTest_Frame();
+    /* Bound Enter key still latches IN_MENU_CONFIRM even when consumed by config bindings. */
+    InTest_Key(SDL_SCANCODE_RETURN, true);
+    (void)InTest_Frame();
+    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_CONFIRM)) != 0u);
+    TEST_CHECK(IN_ConsumeAnyButtonPress());
+    InTest_Key(SDL_SCANCODE_RETURN, false);
     (void)InTest_Frame();
 }
 

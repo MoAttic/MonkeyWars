@@ -925,6 +925,8 @@ static int expansions_refresh(void *ctx) {
     return rc;
 }
 
+static void menu_poll_inputs(void);
+
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
     /* Live zero-restart sync when fs_game changes from console or runline. */
@@ -933,6 +935,7 @@ static void game_tick(void *self, double fixed_dt) {
         if (wanted && strcmp(wanted, active_fs_game) != 0)
             (void)hot_reload_vfs(wanted);
     }
+    menu_poll_inputs();
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
         fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
@@ -967,45 +970,85 @@ static void menu_send(MwuiInput input, float x, float y) {
 }
 
 /**
- * Runs the game's input, then routes menu navigation and pointer events to the open screen. The pad and keyboard reach
- * it through the menu actions the Input plugin binds. The pointer is read from the window when the mouse moves or its
- * left button goes down.
- *
- * @param self The game's own state.
- * @param event The event the engine drained.
+ * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
+ * consume them, routing them to the active UI screen once per tick when the console is closed.
  */
-static void game_input(void *self, const MoTechInputEvent *event) {
-    game_inner->on_input(self, event);
-    if (!UI_SceneActive())
-        return;
+static void menu_poll_inputs(void) {
+    MoTechConsole *con = engine ? motech_engine_console(engine) : nullptr;
     const MoTechInputMap *map = IN_Map();
+    if (!UI_SceneActive() || (con && motech_console_is_open(con))) {
+        IN_ClearMenuInputs();
+        for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
+            const int action = motech_input_find_action(map, menu_pad[i].name);
+            const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
+            const bool down = (action >= 0 && motech_input_action_down(map, action)) ||
+                              (scripted >= 0 && motech_input_action_down(map, scripted));
+            if (!down)
+                menu_fired[i] = false;
+        }
+        return;
+    }
+
+    const uint32_t latched_edges = IN_ConsumeMenuEdges();
+    const bool pointer_move = IN_ConsumePointerMove();
+    const bool pointer_press = IN_ConsumePointerPress();
+    const bool any_button = IN_ConsumeAnyButtonPress();
+
+    bool pointer_sent = false;
+    SDL_Window *window = Sys_Window();
+    if ((pointer_move || pointer_press) && window) {
+        float px, py;
+        int ww, wh;
+        SDL_GetMouseState(&px, &py);
+        if (SDL_GetWindowSize(window, &ww, &wh) && ww > 0 && wh > 0) {
+            const float nx = px / (float)ww;
+            const float ny = py / (float)wh;
+            if (pointer_move)
+                menu_send(MWUI_IN_POINTER_MOVE, nx, ny);
+            if (pointer_press) {
+                menu_send(MWUI_IN_POINTER_PRESS, nx, ny);
+                pointer_sent = true;
+            }
+        }
+    }
+
+    bool accept_sent = pointer_sent;
     for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
         const int action = motech_input_find_action(map, menu_pad[i].name);
         if (action < 0)
             continue;
         const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
         const bool down = motech_input_action_down(map, action) || (scripted >= 0 && motech_input_action_down(map, scripted));
-        const bool pressed =
-            motech_input_action_pressed(map, action) || (scripted >= 0 && motech_input_action_pressed(map, scripted));
-        if (!down)
+        const bool edge = ((latched_edges & (1u << (unsigned)i)) != 0u) ||
+                          motech_input_action_pressed(map, action) ||
+                          (scripted >= 0 && motech_input_action_pressed(map, scripted));
+        if (!down && !edge) {
             menu_fired[i] = false;
-        else if (pressed && !menu_fired[i]) {
-            menu_fired[i] = true;
+        } else if (edge && !menu_fired[i]) {
+            menu_fired[i] = down;
+            /* Left click also binds +menu_confirm; avoid firing accept twice on the same click. */
+            if (pointer_sent && menu_pad[i].input == MWUI_IN_ACCEPT)
+                continue;
             menu_send(menu_pad[i].input, 0.0f, 0.0f);
+            if (menu_pad[i].input == MWUI_IN_ACCEPT)
+                accept_sent = true;
         }
     }
-    const bool press = event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_MOUSE &&
-                       event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT) && event->value != 0.0f;
-    const bool move = event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE;
-    SDL_Window *window = Sys_Window();
-    if ((!press && !move) || !window)
-        return;
-    float px, py;
-    int ww, wh;
-    SDL_GetMouseState(&px, &py);
-    if (!SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0)
-        return;
-    menu_send(press ? MWUI_IN_POINTER_PRESS : MWUI_IN_POINTER_MOVE, px / (float)ww, py / (float)wh);
+
+    /* On Press Any Button (owner 24), any keyboard, mouse, or gamepad button press advances the prompt. */
+    if (any_button && !accept_sent && UI_ScreenTop(UI_LAYER_MENU) == 24)
+        menu_send(MWUI_IN_ACCEPT, 0.0f, 0.0f);
+}
+
+/**
+ * Runs the game's input for unbound events. Menu actions and pointer presses are drained every tick by menu_poll_inputs
+ * from edges latched in IN_Plugin so bound keys in config.cfg are never swallowed before reaching menus.
+ *
+ * @param self The game's own state.
+ * @param event The event the engine drained.
+ */
+static void game_input(void *self, const MoTechInputEvent *event) {
+    game_inner->on_input(self, event);
 }
 
 /**

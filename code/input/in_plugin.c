@@ -5,6 +5,7 @@
 #include "in_plugin.h"
 
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_mouse.h>
 #include <stdio.h>
 
 #include "in_capture.h"
@@ -30,6 +31,10 @@ static uint64_t signature;
 static bool frame_open;
 static bool scanned;
 static bool console_was_open;
+static uint32_t menu_edges_pending;
+static bool pointer_press_pending;
+static bool pointer_move_pending;
+static bool any_button_pending;
 
 /**
  * Does nothing. A bound key runs its statement as a console command when pressed, and the held state of the
@@ -111,6 +116,7 @@ static void frame_begin(void)
                 (void)SDL_StopTextInput(window);
         }
         if (open) {
+            IN_ClearMenuInputs();
             MoTechInputEvent releases[HELD_RELEASES_MAX];
             const size_t count = IN_SdlHeld(releases, HELD_RELEASES_MAX);
             for (size_t i = 0; i < count; ++i)
@@ -139,7 +145,20 @@ static void feed(const MoTechInputEvent *event)
     if (IN_CaptureFeed(event))
         return;
     if (!motech_console_is_open(console)) {
+        bool was_down[IN_MENU_COUNT];
+        for (int m = 0; m < IN_MENU_COUNT; ++m)
+            was_down[m] = motech_input_action_down(map, ids.menu[m]);
         motech_input_handle_event(map, event);
+        for (int m = 0; m < IN_MENU_COUNT; ++m)
+            if (!was_down[m] && motech_input_action_down(map, ids.menu[m]))
+                menu_edges_pending |= (1u << (unsigned)m);
+        if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
+            any_button_pending = true;
+            if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
+                pointer_press_pending = true;
+        } else if (event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE) {
+            pointer_move_pending = true;
+        }
         return;
     }
     if (event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_KEYBOARD && event->value != 0.0f) {
@@ -269,6 +288,42 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds)
     return IN_SdlRumble(player, strength, milliseconds);
 }
 
+uint32_t IN_ConsumeMenuEdges(void)
+{
+    const uint32_t edges = menu_edges_pending;
+    menu_edges_pending = 0;
+    return edges;
+}
+
+bool IN_ConsumePointerPress(void)
+{
+    const bool pressed = pointer_press_pending;
+    pointer_press_pending = false;
+    return pressed;
+}
+
+bool IN_ConsumePointerMove(void)
+{
+    const bool moved = pointer_move_pending;
+    pointer_move_pending = false;
+    return moved;
+}
+
+bool IN_ConsumeAnyButtonPress(void)
+{
+    const bool pressed = any_button_pending;
+    any_button_pending = false;
+    return pressed;
+}
+
+void IN_ClearMenuInputs(void)
+{
+    menu_edges_pending = 0;
+    pointer_press_pending = false;
+    pointer_move_pending = false;
+    any_button_pending = false;
+}
+
 /**
  * Saves the Controller Pak cards, closes the gamepads and frees the input map.
  * The engine owner calls it once after the game mod shut down.
@@ -281,6 +336,7 @@ void IN_Shutdown(void)
     IN_SdlShutdown();
     if (map)
         abandon();
+    IN_ClearMenuInputs();
     frame_open = scanned = console_was_open = false;
     signature = 0;
 }

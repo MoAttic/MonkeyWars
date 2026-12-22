@@ -23,6 +23,14 @@ static inline int Boot_ModeIsIntro(int mode)
     return mode >= BOOT_MODE_PAK_PROBE && mode <= BOOT_MODE_LAST_CINEMATIC;
 }
 
+/* A boot screen authored as a 4:3 picture: the first and second logo, the legal text and the expansion notice. The
+ * frame draw of every session mode asks this one question and draws such a mode in the centred 4:3 frame. */
+static inline int Boot_ModeIsFramed(int mode)
+{
+    return mode == BOOT_MODE_FIRST_LOGO || mode == BOOT_MODE_LEGAL || mode == BOOT_MODE_MEMORY_NOTICE ||
+           mode == BOOT_MODE_SECOND_LOGO;
+}
+
 /* The mode a press leaves this one for, or -1 when the mode is no boot step. memory_notice: the 8 MB expansion's
  * notice follows the first logo. */
 static inline int Boot_ModeAfter(int mode, int memory_notice)

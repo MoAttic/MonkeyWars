@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The boot screens draw in the centred 4:3 frame. Header only, so it builds for the 64 bit and the 32 bit lockstep alike.
+cmake_minimum_required(VERSION 3.28)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(RageBootFitTests LANGUAGES C)
+    enable_testing()
+endif()
+get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+add_executable(test_boot_fit test_boot_fit.c)
+target_compile_options(test_boot_fit PRIVATE -idirafter "${root}/code/game/include")
+target_compile_definitions(test_boot_fit PRIVATE SRC_ROOT="${root}")
+set_target_properties(test_boot_fit PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_compile_options(test_boot_fit PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(test_boot_fit PRIVATE m)
+add_test(NAME boot_fit COMMAND test_boot_fit)
+set_tests_properties(boot_fit PROPERTIES LABELS unit)

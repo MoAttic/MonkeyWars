@@ -1041,6 +1041,7 @@ renderer-hud code/renderer/tests/test_r_console*
 renderer-hud code/renderer/tests/test_r_font*
 renderer-hud code/renderer/tests/test_r_glyph*
 renderer-hud code/renderer/tests/test_hud*
+renderer-hud tests/boot_fit/*
 renderer-hud tests/hud_reference/*
 renderer-hud tests/kill_line/*
 renderer-hud tests/split_text_scale/*

@@ -35,6 +35,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/BOOT_MODES.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
@@ -78,7 +79,14 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     draw = ((void (*)(GameSession *))(g_sessionCallbacks[world->mode].draw));
 #line 74
     if (draw != 0) {
+        const int framed = Boot_ModeIsFramed((int)world->mode);
+        if (framed) {
+            Hud_FitBegin();
+        }
         draw(world);
+        if (framed) {
+            Hud_FitEnd();
+        }
     }
 #line 77
     {

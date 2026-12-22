@@ -1404,16 +1404,15 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         if (targetW == 0 || targetH == 0) {
             G_Fatal("Camera_SetupViewportAndFog ran with no open native render target");
         }
-        const f32 sx = (f32)targetW / (f32)SCREEN_WD;
-        const f32 sy = (f32)targetH / (f32)SCREEN_HT;
         f32 fx0 = x < 0.0f ? 0.0f : x;
         f32 fy0 = y < 0.0f ? 0.0f : y;
         f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
         f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
-        const f32 vx0 = fx0 * sx;
-        const f32 vy0 = fy0 * sy;
-        const f32 vx1 = fx1 * sx;
-        const f32 vy1 = fy1 * sy;
+        /* The open HUD frame maps the view: the full target, or the 4:3 frame of a boot screen. */
+        const f32 vx0 = Hud_TargetX(fx0);
+        const f32 vy0 = Hud_TargetY(fy0);
+        const f32 vx1 = Hud_TargetX(fx1);
+        const f32 vy1 = Hud_TargetY(fy1);
         /* The scissor is the cover the HUD pass of the same view uses, so both draw the same pixels. */
         state->valid = false;
         if (vx1 > vx0 && vy1 > vy0) {

@@ -14,6 +14,7 @@
 #include "renderer/r_plugin.h"
 #include "sys/sys_public.h"
 
+#include "COMMON/HUD_FIT.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "ONSCRN/HUD_DRAW.H"
@@ -38,6 +39,9 @@ static float s_panelWidth;
 static float s_panelHeight;
 static float s_scaleX = 1.0f;
 static float s_scaleY = 1.0f;
+static float s_originX;
+static float s_originY;
+static bool s_fitOpen;
 
 /**
  * Converts a full-screen reference X coordinate into open-panel target pixels.
@@ -77,7 +81,8 @@ static void check(int status, const char *what) {
  * @param height Height of the view.
  */
 static void passOpen(int player, float left, float top, float width, float height) {
-    const R_Viewport view = {left * s_scaleX, top * s_scaleY, width * s_scaleX, height * s_scaleY, 0.0f, 1.0f, true};
+    const R_Viewport view = {s_originX + left * s_scaleX, s_originY + top * s_scaleY, width * s_scaleX,
+                             height * s_scaleY, 0.0f, 1.0f, true};
     if (s_passOpen) {
         G_Fatal("a HUD pass is opened inside another");
     }
@@ -119,6 +124,9 @@ void Hud_FrameOpen(void) {
     s_frameOpen = true;
     s_targetW = targetW;
     s_targetH = targetH;
+    s_fitOpen = false;
+    s_originX = 0.0f;
+    s_originY = 0.0f;
     s_scaleX = (float)targetW / (float)g_hudReferenceViewportWidth;
     s_scaleY = (float)targetH / (float)g_hudReferenceViewportHeight;
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
@@ -200,6 +208,46 @@ void Hud_PanelEnd(int views) {
     }
     passClose();
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+}
+
+void Hud_FitBegin(void) {
+    HudFitFrame frame;
+    if (!s_frameOpen || !s_passOpen) {
+        G_Fatal("the 4:3 frame is opened with no HUD pass open");
+    }
+    if (s_fitOpen) {
+        G_Fatal("the 4:3 frame is opened inside another");
+    }
+    if (!Hud_FitSolve(s_targetW, s_targetH, &frame)) {
+        G_Fatal("the 4:3 frame has no room in the %ux%u target", (unsigned)s_targetW, (unsigned)s_targetH);
+    }
+    passClose();
+    s_fitOpen = true;
+    s_originX = frame.x;
+    s_originY = frame.y;
+    Hud_FitScale(&frame, (int)g_hudReferenceViewportWidth, (int)g_hudReferenceViewportHeight, &s_scaleX, &s_scaleY);
+    passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+}
+
+void Hud_FitEnd(void) {
+    if (!s_fitOpen) {
+        G_Fatal("the 4:3 frame is closed that was never opened");
+    }
+    passClose();
+    s_fitOpen = false;
+    s_originX = 0.0f;
+    s_originY = 0.0f;
+    s_scaleX = (float)s_targetW / (float)g_hudReferenceViewportWidth;
+    s_scaleY = (float)s_targetH / (float)g_hudReferenceViewportHeight;
+    passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+}
+
+float Hud_TargetX(float x) {
+    return s_originX + x * s_scaleX;
+}
+
+float Hud_TargetY(float y) {
+    return s_originY + y * s_scaleY;
 }
 
 void Hud_AnchorCheck(int anchor) {

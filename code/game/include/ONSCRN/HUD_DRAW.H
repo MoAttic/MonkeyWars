@@ -60,6 +60,32 @@ void Hud_PanelBegin(int views, int player, float left, float top, float width, f
 void Hud_PanelEnd(int views);
 
 /**
+ * Reopens the full screen pass inside the centred 4:3 frame of the target. Reference coordinates then map over the frame,
+ * so sprites, text, fills and 3D views drawn meanwhile keep the authentic 4:3 aspect on a wide target. Must be paired
+ * with Hud_FitEnd and cannot nest.
+ */
+void Hud_FitBegin(void);
+
+/**
+ * Closes the 4:3 frame and reopens the full screen pass.
+ */
+void Hud_FitEnd(void);
+
+/**
+ * Maps a reference X coordinate to an absolute pixel of the target through the open frame.
+ * @param x Reference X coordinate.
+ * @return Target pixel X.
+ */
+float Hud_TargetX(float x);
+
+/**
+ * Maps a reference Y coordinate to an absolute pixel of the target through the open frame.
+ * @param y Reference Y coordinate.
+ * @return Target pixel Y.
+ */
+float Hud_TargetY(float y);
+
+/**
  * Flushes queued HUD quads of the open pass so later 3D passes draw over them.
  */
 void Hud_Flush(void);

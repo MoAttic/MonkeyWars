@@ -3,7 +3,7 @@
 #include "TYPES.H"
 struct Anim;
 struct Anim {
-    s32 time;
+    f32 time;
     s16 current;
     s16 next;
     u16 frames;

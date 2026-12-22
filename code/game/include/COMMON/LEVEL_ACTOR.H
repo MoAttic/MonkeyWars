@@ -2,210 +2,141 @@
 #line 1
 #ifndef COMMON_LEVEL_ACTOR_H
 #define COMMON_LEVEL_ACTOR_H
-#include "COMMON/VECTOR4F.H"
+#include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/ROUTE_CURSOR.H"
-#include <stddef.h>
 #include "COMMON/ANIMATION_TRACK.H"
+
+typedef struct CQuatern_t CQuatern;
+struct CQuatern_t {
+    float x;
+    float y;
+    float z;
+    float w;
+};
+
+/* The behavior record of a level actor. Each actor kind gives the record its own meaning: a weapon keeps its fire
+ * state here, a turret its aim, a device its cue and route. One field per meaning. */
 struct Dest {
     u32 flags;
-    s32 health; /* 0x04 */
-    s32 maxHealth; /* 0x08 */
-    s32 handle; /* 0x0C */
-    s8 level; /* 0x10 */
-    u8 pad11;
+    s32 health;
+    s32 maxHealth;
+    s32 handle;
+    s8 level;
     u8 state12, state13;
     s8 state14[4];
-    f32 initialScale; /* +0x18 */
-    s32 reserved1C[4];
+    f32 initialScale;
     void *table;
-#line 3627
     void *entry;
-#line 3628
     s8 state;
     s8 old_state;
-    s8 requestedState; /* 0x36 */
-    char pad37;
+    s8 requestedState;
     u32 old_entry_flags;
     u32 entry_flags;
-    s32 stateTimer; /* 0x40 */
-    s32 reserved44;
-    CVector3 initialPosition; /* +0x48 */
-    CVector3 previousPosition; /* +0x54 */
-    f32 initialHeight; /* +0x60 */
-    f32 cueTimer; /* 0x64 */
+    s32 stateTimer;
+    f32 motionThreshold;
+    CVector3 initialPosition;
+    CVector3 previousPosition;
+    f32 initialHeight;
+    f32 cueTimer;
     void *animation;
-#line 3641
     s32 animationCount[3];
-    s32 reserved78[5];
+    void *lockOn;
     f32 height8C;
     f32 height90;
-    u8 state94, state95;
-    s16 state96;
-    u8 reserved98[4];
+    struct RouteCursorState routeCursor;
     f32 height9C;
     CVector3 positionA0;
     void *surfaceAC;
-#line 3651
     CVector3 positionB0;
     void *surfaceBC;
-#line 3653
     f32 scale;
     f32 entry_scale;
     s16 result;
     s8 state_result;
-    u8 count;
-    s8 secondaryLevel; /* 0xCC */
-    u8 padCD[3];
-    s32 reservedD0, reservedWordBeforeTail;
-    u8 reservedD8[0x24];
+    u8 busy;
+    s8 secondaryLevel;
+    s32 actionReady;
+    CVector3 muzzle;
     void *sound;
-#line 3663
-    u8 pending; /* 0x100 */
-    u8 pad101;
-    s16 channel; /* 0x102 */
-    u8 pad104[4];
+    u8 pending;
+    s16 channel;
     void *enter;
-#line 3668
     void *draw;
-#line 3669
     void *hit;
-#line 3670
-    u8 pad114[4];
     void *updateStatus;
     void *callback11C;
-#line 3672
     void *updateAngle;
-    union { s32 definitionHealth, actionTimer; };
-    union { f32 charge; s32 actionDuration; }; /* 0x128 */
+    s32 fireSequence;
+    s32 actionTimer;
+    f32 pitch;
+    s32 actionDuration;
+    f32 charge;
     f32 initialCharge;
-    s32 reserved130;
-    f32 restPitch; /* 0x134 */
-    s32 fireCounter, fireMode;
-    u8 pad140[4];
-    s32 fireEnabled, reserved148, reserved14C, reserved150;
-    u8 reserved154[0x1C];
+    f32 chargeReserve;
+    f32 restPitch;
+    s32 fireCounter;
+    s32 fireMode;
+    s32 fireEnabled;
+    f32 chargeLevel;
+    s32 triggered;
+    s32 alternate;
 };
 
 typedef struct LevelActor LevelActor;
 struct LevelActor {
     u8 kind;
     s8 team;
-    char pad2;
+    s8 modelVariant;
     s8 renderPass;
     s16 modelIndex;
-    u16 pad6;
     CVector3 position0;
     void *model;
     void *definition;
-#line 19
     CVector3 position1;
-    CVector3 motionAngles; /* 0x28 */
+    CVector3 motionAngles;
     void *attached;
-#line 22
-    s32 motionState; /* 0x38 */
-    s32 motionIndex; /* 0x3C */
-    f32 floorHeight; /* 0x40 */
-    CVector3 floorDirection; /* 0x44 */
-    CVector3 scale; /* 0x50 */
+    s32 motionState;
+    s32 motionIndex;
+    f32 floorHeight;
+    CVector3 floorDirection;
+    CVector3 scale;
     CQuatern rotation;
-    f32 yaw; /* 0x6C */
-    f32 eyeHeight; /* 0x70 */
-    f32 transform[16]; /* 0x74 */
+    f32 yaw;
+    f32 eyeHeight;
+    f32 transform[16];
     void *animationMatrices;
-#line 32
     void *alternateAnimationMatrices;
     void *shadow;
-#line 34
     s16 blendFrames;
-    u16 reservedFrame;
-    s32 resource; /* 0xC4 */
-    s32 resourceKey; /* 0xC8 */
-    s32 animationKey; /* 0xCC */
-    s32 resourceFlags; /* 0xD0 */
-    s32 resourceAlignment; /* 0xD4 */
-    s32 resourceHandle; /* 0xD8 */
-    s32 resourceState; /* 0xDC */
-    s32 resourceWindow; /* 0xE0 */
-    u16 type; /* 0xE4 */
+    s32 resource;
+    s32 resourceKey;
+    s32 animationKey;
+    s32 resourceFlags;
+    s32 resourceAlignment;
+    s32 resourceHandle;
+    s32 resourceState;
+    s32 resourceWindow;
+    u16 type;
     u8 stateE6;
     u8 stateE7;
-    Box bounds; /* 0xE8: world-space box the visibility scan tests */
-    s32 flags; /* 0x100 */
+    Box bounds;
+    s32 flags;
+    struct Anim currentTrack;
+    struct Anim previousTrack;
     f32 blendTime;
-    union {
-        struct Anim currentTrack;
-        struct {
-            f32 animationTime;
-            s16 animation, nextAnimation;
-            u16 frameCount;
-            s8 animationPending, animationChanged;
-        };
-    };
-    union {
-        struct Anim previousTrack;
-        struct {
-            s32 animationReference;
-            u8 previousState[7];
-            u8 stateChanged;
-        };
-    };
     u8 state138;
     u8 state139;
-    u8 shadowAlpha; /* 0x13A */
+    u8 shadowAlpha;
     u8 state13B;
     f32 blend;
-    Shared_ParticleLighting lighting[2]; /* 0x140 */
-    union {
-        struct Dest behavior;
-        struct {
-            s32 behaviorFlags; /* 0x170 */
-            s32 active; /* 0x174 */
-            u8 pad178[4];
-            s32 mask;
-            u8 pad180[offsetof(struct Dest, entry) - 0x10];
-            void *collisionEnabled; /* 0x1A0 */
-            u8 pad1A4;
-            s8 animationState; /* 0x1A5 */
-            u8 pad1A6[0xA];
-            f32 motionThreshold; /* 0x1B0 */
-            u8 pad1B4[4];
-            CVector3 aimPosition; /* 0x1B8 */
-            CVector3 referencePosition; /* 0x1C4: reset alongside position0 for menu rendering */
-            u8 pad1D0[8];
-            void *controller;
-        #line 78
-            u8 pad1DC[0x28];
-            struct RouteCursorState routeCursor; /* 0x204: Playerai_InitializeRouteCursor */
-            u8 pad20A[offsetof(struct Dest, state_result) - offsetof(struct Dest, state94) - sizeof(struct RouteCursorState)];
-            s8 lean; /* 0x23A */
-            u8 updateCount; /* 0x23B */
-            s32 actionReady; /* 0x23C */
-            u8 pad240[offsetof(struct Dest, pending) - offsetof(struct Dest, secondaryLevel) - sizeof(s32)];
-            u8 effectMode; /* 0x270 */
-        };
-        struct {
-            u8 padLock[offsetof(struct Dest, reserved78) + 0x0C];
-            void *lockOn;
-        };
-        struct {
-            u8 beforeDraw[offsetof(struct Dest, draw)];
-            void *update;
-            u8 beforeTransform[offsetof(struct Dest, callback11C) - offsetof(struct Dest, draw) - sizeof(void *)];
-            void *controllerUpdate;
-            void *updateAngle;
-            f32 pitch;
-            u8 pad298[0xC];
-            f32 restPitch;
-            u8 pad2A8[4];
-            s32 gear;
-        };
-    };
-    s32 renderFlags; /* 0x2E0 */
+    Shared_ParticleLighting lighting[2];
+    struct Dest behavior;
+    s32 renderFlags;
     s32 flags2E4;
 };
-#if defined(__has_include)
-#endif
+/* SharedPlayer embeds two LevelActor records, so its header follows the complete type. */
+#include "COMMON/VECTOR4F.H"
 #endif

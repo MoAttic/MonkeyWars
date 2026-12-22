@@ -109,11 +109,11 @@ extern const char g_pakPakStateNoteName[16];
 extern unsigned char g_particleCollisionProbeResult[32];
 extern unsigned char g_particleContactState[12];
 extern const char g_particleEffects[17];
-extern unsigned char g_particlePrimaryContactPosition[12];
-extern unsigned char g_particleSecondaryContactPosition[16];
+extern CVector3 g_particlePrimaryContactPosition;
+extern CVector3 g_particleSecondaryContactPosition;
 extern unsigned char g_particleSpriteVertices[72];
 extern const char g_particleSwooshes[18];
-extern unsigned char g_particleTertiaryContactPosition[12];
+extern CVector3 g_particleTertiaryContactPosition;
 extern struct PickupAmmoRecord g_pickupAmmoDefinitions[16];
 extern unsigned char g_playerCollisionProbe[128];
 extern f32 g_playerDamageAndDistanceConstants;
@@ -247,16 +247,13 @@ extern void *g_matchResult5012TextDe;
 
 extern int __osPiDevMgr;
 
-
 extern char g_hudScoreMoverScript;
-
 
 extern char g_playerRespawnCountDialog_de;
 
 extern s32 g_frontendWidgetStateChanged;
 
 extern char g_pakOperationFiveStateThreeLabel[];
-
 
 extern FftTables g_audioTransformBandTables;
 
@@ -266,9 +263,7 @@ extern char g_initialDialogRowThreeResource[];
 
 extern char g_SelectPromptTextGroupFiveCase13Text[];
 
-
 extern char g_menuOptionBit12EnabledText[];
-
 
 extern char g_playerOption7CText1[];
 
@@ -279,7 +274,6 @@ extern char g_mainCodeRegionByteCount;
 extern char g_menuOptionBit3DisabledText[];
 
 extern MarkerItemMenuRestoreBootMemory s_systembootdoneText;
-
 
 extern char g_pakChannelReadyMessage_SnapshotCheckstatusprompt[];
 
@@ -293,9 +287,7 @@ extern const f64 k_xmathFractionIntegralLimit;
 
 extern void *g_controllerPakProbeResource;
 
-
 extern float g_unreferencedFloatTable_eu[];
-
 
 extern s32 alResamplePull_Address;
 
@@ -309,13 +301,11 @@ extern char k_stdioCarriageReturn;
 
 extern void *g_matchResult5028TextDe;
 
-
 extern int g_profileRank1LocalizedTitles[];
 
 extern void *g_matchResult5021TextEu[];
 
 extern FieldRow g_germanMatchMenuEventKinds[];
-
 
 extern s32 g_controllerReturnPending;
 
@@ -349,14 +339,11 @@ extern char g_triggeredMotionDispatchTable;
 
 extern u8 g_savedSecondaryMenuByteOptions[];
 
-
 extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 
 extern ScalarFloatView g_directionVerticalThreshold;
 
 extern char s_hudPlayerNameFormat[];
-
-
 
 extern void *g_playerOption79StepText;
 
@@ -374,9 +361,7 @@ extern ImageTableEntry g_animationEventEffectDescriptors[];
 
 extern char g_playerGroundViewAngleParameters;
 
-
 extern s32 g_profileGameSpeedSelection;
-
 
 extern char g_SelectPromptTextGroupOneCase14Text[];
 
@@ -420,8 +405,6 @@ extern char g_pakOperationOneStateFourLabel[];
 
 extern char g_pakConfirmationDefaultLabel[];
 
-
-
 extern u32 g_sourceRedMask;
 
 extern u64 __osCurrentTime;
@@ -430,11 +413,9 @@ extern int g_profileRank0LocalizedTitles[];
 
 extern const f32 g_playerImpactHorizontalDamping;
 
-
 extern char g_pakOperationFiveStateTwoLabel[];
 
 extern MenuChoiceEventHandler g_settingsColumnEventHandlers;
-
 
 extern s32 g_team1SelectedNotice;
 
@@ -445,7 +426,6 @@ extern FieldRow g_alternatePlayerSettingsEventActorKinds[];
 extern char g_pakAlternateReadyDialogResource[];
 
 extern char g_sceneUnpackRequestSpare[];
-
 
 extern f32 g_teamWheelScalePoolPrefix[2];
 
@@ -459,13 +439,7 @@ extern int g_profileRank8LocalizedTitles[];
 
 extern void *g_audioHeap;
 
-
-
-
 extern OSMesgQueue g_resourcePagerCompletionQueue;
-
-
-
 
 extern f32 g_frameHeapLowUsageStats[3];
 
@@ -499,7 +473,6 @@ extern s32 alAuxBusPull_Address;
 
 extern char g_menuOptionBit10DisabledText[];
 
-
 extern char g_SelectPromptTextGroupThreeCase13Text[];
 
 extern unsigned char g_primitiveAlphaOverride;
@@ -519,7 +492,6 @@ extern const f64 k_xmathFloorIntegralLimit;
 extern char g_staticJumpTableRegionStart;
 
 extern s32 g_frontendViewportHeight;
-
 
 extern int g_geometryViewEffect;
 
@@ -547,10 +519,8 @@ extern void *g_destinationPixelIndexBuffer;
 
 extern char g_menuOptionBit8EnabledText[];
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_characterHealthBonuses ((Entry190 *)(ProfileStorage() + 0x10))
-
 
 extern char g_SelectPromptTextGroupFourCase4Text[];
 
@@ -560,17 +530,14 @@ extern unsigned char g_languageMenuAlternateTextTable;
 
 extern f32 g_playerMatchCountdownSpriteOffsets[];
 
-
 extern char g_menuOptionBit11EnabledText[];
 
 extern f32 g_wrappedValueLowerConstants[2];
 
 extern s32 g_playerSequenceCompletionPending;
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotSettingsByte7B ((s8 *)(ProfileStorage() + 0x189))
-
 
 extern s32 g_materialGroupCount;
 
@@ -580,22 +547,16 @@ extern s32 g_artsendTextureViewerFrameCount;
 
 extern FieldRow g_playerCountEventIds[];
 
-
-
 extern f32 g_playerTargetFacingDistanceLimits[];
 
 extern int g_profileRank17LocalizedTitles[];
 
 extern char g_cameraViewDisplayListFirst;
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_playerStatisticsAccumulatedKills ((s32 (*)[100])(ProfileStorage() + 0x6c))
 
-
-
 extern char g_pakConfirmationActiveLabel[];
-
 
 extern s32 g_characterSelectionEventIds;
 
@@ -613,10 +574,7 @@ extern char g_SelectPromptTextGroupFiveCase8Text[];
 
 extern char g_frontendVideoModeRenderConfigsFirstZ;
 
-
-
 extern void *g_playerAimCandidateActors[];
-
 
 extern FieldRow g_resultsActorEventIds[];
 
@@ -632,12 +590,8 @@ extern void *g_matchResult5037TextDe;
 
 extern void *g_matchResult5005TextEu[];
 
-
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotResetFlags ((s8 *)(ProfileStorage() + 0xc))
-
-
 
 extern void *g_matchResult5037TextEu[];
 
@@ -650,8 +604,6 @@ extern u8 g_gameSettingsTwoPlayerScreenPreference;
 extern s32 g_Cache_RunResourceLoadWorkerPackedAddress24;
 
 extern unsigned char g_languageMenuTextTable;
-
-
 
 extern s32 __osBaseCounter;
 
@@ -668,7 +620,6 @@ extern f32 k_screenMessageValueIncreaseMarker;
 extern char g_controllerQueryStatus[];
 
 extern s32 g_controllerPakProbeActive;
-
 
 extern f32 g_playerMatchCountdownAlternatePosition[];
 
@@ -708,17 +659,14 @@ extern u8 g_debugLinkAuxiliaryControl;
 
 extern char g_menuOptionBit9EnabledText[];
 
-
 extern char g_playerMenuDialogRomResource[];
 
 extern s32 g_sourceColorIndex;
 
 extern int g_stdioResourceReadyCookie;
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileModeTwoPlayedLevels ((char *)(ProfileStorage() + 0x83))
-
 
 extern int g_imageSwizzleEnabled;
 
@@ -726,15 +674,11 @@ extern const float g_sequenceSignedTickConversionLimit;
 
 extern void *g_matchResult5025TextDe;
 
-
 extern void *g_audioCommandBuffers[];
-
 
 extern char g_scenarioCatalogueFirstWidgetIds;
 
 extern const f32 g_playerImpactVerticalDamping;
-
-
 
 extern char g_SelectPromptTextGroupThreeCase11Text[];
 
@@ -752,7 +696,6 @@ extern char g_pakFormatInt1[];
 
 extern char g_pakChannelNotReadyDialog_SnapshotCheckstatusprompt[];
 
-
 extern s32 g_motionTrackDecodeTranslation;
 
 extern char g_pakAlternatePromptDefaultLabel[];
@@ -762,8 +705,6 @@ extern u8 g_sceneLightDirection[];
 extern void *g_matchResult5030TextEu[];
 
 extern char *g_matchResult5027TextEuX[];
-
-
 
 extern void *g_matchResult5031TextDe;
 
@@ -787,7 +728,6 @@ extern Extra g_profileGameSpeedPreview;
 
 extern char g_pakOperationThreeStateFourLabel[];
 
-
 extern char g_damageDispatchTable;
 
 extern const double g_sineInversePi;
@@ -810,10 +750,8 @@ extern char g_audioDecodedSampleSlots;
 
 extern s32 g_introSelectionState;
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileMilestoneCompletionBits ((u8 *)(ProfileStorage() + 0x124))
-
 
 extern void *g_playerOption7BText0;
 
@@ -824,7 +762,6 @@ extern FieldRow g_pakProfileHandlerEvents[];
 extern int g_profileRank16LocalizedTitles[];
 
 extern const double g_cosinePiLow;
-
 
 extern char g_pakPortZeroPrompt_de[];
 
@@ -838,7 +775,6 @@ extern char *g_matchResult5033TextEu[];
 
 extern FieldRow g_playerSettingsEventActorKinds[];
 
-
 extern Clip g_profilePlayerAnimationChoices[];
 
 extern double g_cosineRoundingHalf;
@@ -847,22 +783,17 @@ extern const float g_sequenceInitialOscillatorValue;
 
 extern char g_pakNoteLabelSlots[];
 
-
 extern f32 g_frameHeapHighUsageStats[3];
 
 extern void *g_matchResult5004TextEu[];
 
 extern char g_pakAlternateOperationHeadingLabel[];
 
-
 extern const f64 k_xmathFractionIntegralBias;
-
 
 extern s32 g_fragTagSelectSoundVariant;
 
 extern void *g_frontendResourceImagePool[];
-
-
 
 extern void *g_sourcePixelIndexBuffer;
 
@@ -884,12 +815,9 @@ extern f32 g_audioTransformZeros[];
 
 extern char g_pakOperationFiveDefaultLabel[];
 
-
 extern char g_pakOperationFourStateFourLabel[];
 
-
 extern char g_SelectPromptTextGroupFiveCase3Text[];
-
 
 extern char g_SelectPromptTextGroupTwoCase11Text[];
 
@@ -901,15 +829,11 @@ extern char g_menuChoiceDisabledLabels[];
 
 extern char *g_matchResult5014TextEu[];
 
-
 extern char g_profileSecondConfirmationLabel;
-
-
 
 extern const f64 g_audioFrexpRestoreSignThreshold;
 
 extern s32 g_actorBehaviorDispatchModes[40];
-
 
 extern char g_SelectPromptTextGroupFourCase12Text[];
 
@@ -934,23 +858,17 @@ extern char *g_matchResult5017TextEu[];
 
 extern void *g_depthImageBuffer;
 
-
 extern void *g_matchResult5052TextEu[];
-
 
 extern float g_materialCurrentStrengthScales;
 
 extern void *g_pakSaveMenuProfileChannelLabels[];
 
-
 extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
-
 
 extern char g_cameraViewDisplayListSecond_de;
 
-
 extern s32 g_team2SelectedNoticesEuX[];
-
 
 extern char g_pakOperationThreeStateThreeLabel[];
 
@@ -972,11 +890,9 @@ extern u8 g_savedPlayerModelLighting[];
 
 extern UnitLight g_pointLightBuffer[];
 
-
 extern s32 g_controllerPakReinitializePending[];
 
 extern s32 g_listButtonEventActorKinds;
-
 
 extern void *g_currentDiskPeripheralHandle;
 
@@ -985,10 +901,6 @@ extern s32 g_menuBinaryChoice;
 extern FieldRow g_nodePairMenuEventActorKinds[];
 
 extern u8 g_controllerPakPreviewProfileName[];
-
-
-
-
 
 extern char g_pakOperationTwoStateTwoLabel[];
 
@@ -999,7 +911,6 @@ extern FieldRow g_pauseMenuEventIds[];
 extern s32 g_pagerStatisticBuffer[];
 
 extern char *g_matchResult5011TextEuX[];
-
 
 extern char g_pakAllocateMenuFifthResource[];
 
@@ -1025,8 +936,6 @@ extern const float g_reverbModulationWrapLimits;
 
 extern u32 g_destinationBlueMask;
 
-
-
 extern const f32 g_cameraFrustumHeightScale;
 
 extern char g_initialDialogRowOneResource[];
@@ -1037,7 +946,6 @@ extern FieldRow g_tabOptionsEventKinds[];
 
 extern char g_menuOptionBit13EnabledText[];
 
-
 extern f32 g_particleOwnerImpactRadiusAndStrength[];
 
 extern float g_regionCachedEdgeDefaultUp;
@@ -1046,9 +954,7 @@ extern void *g_pakSnapshotResourceHandle;
 
 extern ScalarFloatView k_floorShakeHorizontalScale;
 
-
 extern u16 g_audioTransformBandEnds[];
-
 
 extern char g_menuOptionBit7DisabledText[];
 
@@ -1092,9 +998,7 @@ extern f32 g_hudSpriteHorizontalOffsets[];
 
 extern s32 g_frontendKeepCurrentVideoModeOnce;
 
-
 extern s32 g_pakPreviewNameText;
-
 
 extern char s_frontendResourceOpenMode;
 
@@ -1108,16 +1012,11 @@ extern void Action_InvokeOwnerCallback(void *callbackContext, struct Shared_Call
 
 extern s16 DEBUG_LINK_DATA_REGISTER;
 
-
 extern s32 g_creditsSkipRequested;
-
-
 
 extern char g_SelectPromptTextGroupTwoCase2Text[];
 
 extern char g_ownerModeOneText[];
-
-
 
 extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
 
@@ -1135,7 +1034,6 @@ extern s32 g_controllerInitializationQueue;
 
 extern void *g_profileRank2LocalizedTitles[];
 
-
 extern void *g_matchResult5010TextEu[];
 
 extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
@@ -1150,10 +1048,7 @@ extern u32 g_displayListCapacityEu;
 
 extern FieldRow g_germanMatchMenuEventIds[];
 
-
 extern char s_menuByteOptionValueFormat[];
-
-
 
 extern WidgetEventHandler g_sliderWidgetEventHandlers;
 
@@ -1185,20 +1080,15 @@ extern const f64 g_audioFrexpLowerLimit;
 
 extern char g_modelEffectPool;
 
-
 extern int g_profileRank13LocalizedTitles[];
 
 extern char g_SelectPromptTextGroupThreeCase3Text[];
-
-
-
 
 extern char g_pakOperationFiveStateOneLabel[];
 
 extern f32 g_ribbonNodeTransformDecayConstants[];
 
 extern void *g_pakSaveMenuNoteSlotChoiceLabels[];
-
 
 extern s32 g_team0SelectedNotice;
 
@@ -1208,9 +1098,7 @@ extern WidgetEventHandler g_buttonWidgetEventHandlers;
 
 extern FieldRow g_compactOptionsEventKinds[];
 
-
 extern char g_SelectPromptTextGroupThreeCase2Text[];
-
 
 extern char g_SelectPromptTextGroupFourStateOtherText[];
 
@@ -1224,17 +1112,12 @@ extern int g_textureCacheResource;
 
 extern unsigned char g_controllerPakEnabledBytes[];
 
-
 extern int g_profileRank15LocalizedTitles[];
-
 
 extern f32 g_audioSampleTimeConstants[2];
 
-
 /* Character IDs: movement also reads the third word at g_fragTagModelId. */
 extern s32 g_playerSpecialModelIds[];
-
-
 
 extern s32 g_optionsTransitionEventCodes;
 
@@ -1324,7 +1207,6 @@ extern char g_playerDeathDialogSlotFourth;
 
 extern void Playerai_UpdateStoredRunEndPlayer(void);
 
-
 extern struct
 {
   u16 value;
@@ -1348,7 +1230,6 @@ extern void *g_matchResult5028TextEu[];
 
 extern char g_pakOperationFourDefaultLabel[];
 
-
 extern s32 g_pakSnapshotNoControllerPromptUsRev1;
 
 extern s32 g_artsendTextureViewerPaletteTable;
@@ -1364,7 +1245,6 @@ extern char g_SelectModalPromptLabelStateOtherText[];
 extern CVector3 k_turretUpDirection;
 
 extern char g_SelectPromptTextGroupFiveCase5Text[];
-
 
 extern const float g_lookAtNormalizeAndFallbackConstants[2];
 
@@ -1389,8 +1269,6 @@ extern u8 g_secondaryMenuByteOptions[];
 
 extern f32 g_encodedTextCursorTiming[];
 
-
-
 extern float g_audioResamplerFixedPointUnit;
 
 extern const float g_perspectiveFloatNormalizationLimits;
@@ -1407,9 +1285,7 @@ extern char g_sceneResourceRequestSpareDe[];
 
 extern char g_playerAirViewAngleParameters;
 
-
 extern const f64 g_lowPassFixedPointScale;
-
 
 extern int g_frontendControllerState;
 
@@ -1420,7 +1296,6 @@ extern FieldRow g_settingsColumnEventKinds[];
 extern s32 g_pakRecheckRequested;
 
 extern void DamageAI_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
-
 
 extern char g_nearestPlacedObjectResult;
 
@@ -1438,7 +1313,6 @@ struct EmacRecord {
 
 extern char g_pakOperationTwoStateFourLabel[];
 
-
 extern void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord);
 
 extern f32 k_xmathVectorAngleWrapConstants[2];
@@ -1454,7 +1328,6 @@ extern FieldRow g_settingsColumnEventIds[];
 extern f32 g_audioRoundedSampleTimeConstants[2];
 
 extern int g_profileRank6LocalizedTitles[];
-
 
 extern s32 g_musicPreviewMenuActive;
 
@@ -1491,7 +1364,6 @@ extern char g_videoModeLabels;
 
 extern f32 k_xmathPositiveAngleWrapConstants[2];
 
-
 extern s32 g_playerViewRenderingEnabled;
 
 extern void *g_weaponIndexedValueTable[];
@@ -1500,9 +1372,7 @@ extern s32 g_playerSpawnSelector;
 
 extern const f64 k_xmathFloorSignBoundary;
 
-
 extern char g_pakOperationHeadingLabel[];
-
 
 extern f32 k_cinemaFadeRequestValue_de;
 
@@ -1534,9 +1404,7 @@ extern char g_pakOperationOneStateTwoLabel[];
 
 extern IntrusiveList g_resourcePendingRequests;
 
-
 extern int g_pakPreviewDepthEightLabel;
-
 
 extern f32 g_navigationObjectLinkDistanceLimits[];
 
@@ -1553,8 +1421,6 @@ extern int __osFaultedThread;
 extern FieldRow g_resultsActorEventKinds[];
 
 extern char g_SelectPromptTextGroupOneCase7Text[];
-
-
 
 extern s32 g_gameSessionMode;
 
@@ -1574,11 +1440,9 @@ extern FieldRow g_profileResetEventIdsEu[];
 
 extern char Libsn_DisableInterrupts;
 
-
 #include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
 
 extern void *g_matchResult5052TextDe;
-
 
 extern char g_profileModeZeroLabel;
 
@@ -1587,7 +1451,6 @@ extern char g_actionMotionDispatchTable;
 extern void *g_frontendResourceScreenFlags;
 
 extern char g_ownerNotificationEnabledLabels[];
-
 
 extern s32 g_sliderWidgetEventIds;
 
@@ -1612,7 +1475,6 @@ extern struct StateFlags g_equipmentOptionWidgetIds[][19];
 
 extern f32 g_playerOwnerHeightEffectTuning[];
 
-
 extern SineTable g_actorMatrixWobbleSamples;
 
 extern s32 g_secondStatusBarMoverScript;
@@ -1631,11 +1493,9 @@ extern ScalarFloatView k_floorShakeHorizontalBlend;
 
 extern ScalarFloatView k_floorShakeVerticalScale;
 
-
 extern int g_profileRank3LocalizedTitles[];
 
 extern f32 k_nearbyPlayerBlastConstants[];
-
 
 extern s32 g_textBatchStyle;
 
@@ -1713,20 +1573,15 @@ extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 
 extern char g_menuOptionBit15EnabledText[];
 
-
-
 extern float g_reverbDeltaScale;
-
 
 extern f32 g_hiddenStaticObjectShadowRadius;
 
 extern struct SharedMovement g_playerGroundMovementParameters;
 
-
 extern s32 g_resourceSlotActivity[];
 
 extern s32 g_controllerAudioThreadId;
-
 
 extern void *g_resourceCompactionEntries;
 
@@ -1750,7 +1605,6 @@ extern struct
 extern s32 g_pakSnapshotLowSpacePromptUsRev1;
 
 extern u8 DEBUG_LINK_RECEIVE_STATUS_BYTE;
-
 
 extern const float g_perspectiveFloatDepthAndRangeLimits;
 
@@ -1780,13 +1634,11 @@ extern u8 g_particleSpriteViewMode;
 
 extern f32 k_barrelSecondarySoundRandomMinimum;
 
-
 extern FieldRow g_confirmationMenuEventIds[];
 
 extern u8 DEBUG_LINK_BLOCK_STATUS_BYTE;
 
 extern char alAdpcmPull_Address;
-
 
 extern char g_SelectPromptTextGroupThreeCase10Text[];
 
@@ -1832,16 +1684,13 @@ extern s32 g_pakAlternateOptionEnabled;
 
 extern char g_playerDeathDialogSlotSecond;
 
-
 extern void *g_matchResult5004TextDe;
 
 extern s32 g_movingMotionDispatchTable;
 
 extern struct AiBehaviourTable g_playerDefaultBehaviorTable;
 
-
 extern char g_initialDialogRowTwoResource[];
-
 
 extern s32 g_pointLightSavedBufferOffset;
 
@@ -1857,7 +1706,6 @@ extern uintptr_t g_frameHeapHighCursor;
 
 extern char g_SelectPromptTextGroupThreeCase8Text[];
 
-
 extern void *g_matchResult5010TextDe;
 
 extern u8 g_savedSecondaryMenuByteOptionTwo[];
@@ -1865,7 +1713,6 @@ extern u8 g_savedSecondaryMenuByteOptionTwo[];
 extern s32 g_modelInstanceQueueCount;
 
 extern char g_pakOperationThreeStateOneLabel[];
-
 
 extern float g_reverbRatioBase;
 
@@ -1876,18 +1723,15 @@ extern struct StateFlags g_equipmentSecondaryWidgetIds[][19];
 
 extern u8 g_debugLinkModeControl;
 
-
 extern char g_SelectPromptTextGroupFourCase14Text[];
 
 extern f32 g_actorAimBasisConstants[];
-
 
 extern void *g_pickupNavigationGoalList;
 
 extern s32 g_team1SelectedNoticesEu[];
 
 extern u16 g_gamePackedOptions;
-
 
 extern char g_worldSnapshotNoteData;
 
@@ -1900,7 +1744,6 @@ extern char g_pakPreviewKindLabelDefault[];
 extern s32 g_team2SelectedNotice;
 
 extern s32 alSaveParam_Address;
-
 
 extern unsigned char osAppNMIBuffer[];
 
@@ -1916,14 +1759,11 @@ extern char g_pakStatusPromptAlternate[];
 
 extern s32 g_artsendTextureViewerReservedWord;
 
-
 extern int g_profileRank7LocalizedTitles[];
 
 extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
-
 extern u32 g_displayListCapacityUs;
-
 
 extern s32 g_team3SelectedNotice;
 
@@ -1945,8 +1785,6 @@ struct EntryFrontendRefreshTrialCharacterPreview;
 typedef struct EntryFrontendRefreshTrialCharacterPreview EntryFrontendRefreshTrialCharacterPreview;
 
 extern s32 g_sliderTransitionEventIds;
-
-
 
 extern const float g_sequenceFallbackOscillatorValue;
 
@@ -1972,7 +1810,6 @@ extern char g_pakAllocateMenuSecondResource_eu_x[];
 
 extern s32 g_mode4TextureEffectState;
 
-
 extern s32 g_menuElementLoadCount;
 
 extern f32 g_playerReserveBounds_de[2];
@@ -1982,7 +1819,6 @@ extern FieldRow g_pauseMenuEventActorKinds[];
 extern f32 k_spawnActionMinimumDelay;
 
 extern GameState g_gameStateBlock;
-
 
 extern IntrusiveList g_resourceCompletionRequests;
 
@@ -2034,7 +1870,6 @@ extern double g_cosineQuadrantOffset;
 
 extern void *g_matchResult5020TextDe;
 
-
 extern const f64 k_xmathCeilRoundUpUnit;
 
 extern void *g_matchResult5026TextEuX[];
@@ -2053,7 +1888,6 @@ extern char g_SelectPromptTextGroupThreeCase15Text[];
 
 extern s32 g_playerSettingsPrimaryListLabels[];
 
-
 extern void *g_matchResult5008TextEu[];
 
 extern IntrusiveList g_sceneEffectSpawnList;
@@ -2070,11 +1904,9 @@ extern const f64 k_xmathCeilIntegralLimit;
 
 extern char s_ammoPickupPluralSuffix[];
 
-
 extern s32 g_resourceHashBucketCount;
 
 extern void Device_BuildPlayerMatrix(void *object, void *state);
-
 
 extern char g_pakAlternateOperationDescriptionLabel[];
 
@@ -2085,7 +1917,6 @@ extern f32 g_hudSpriteVerticalOffsets[];
 extern void *g_matchResult5001TextDe;
 
 extern s32 g_buttonWidgetEventActorKinds;
-
 
 extern f32 g_motionQuantizationRangeAndUnit[2];
 
@@ -2127,7 +1958,6 @@ extern char g_actorAnimatedModelResourceTuning;
 
 extern char g_SelectPromptTextGroupOneCase3Text[];
 
-
 extern s32 g_team3SelectedNoticesEuX[];
 
 extern const f64 g_lowPassCoefficientScale;
@@ -2135,7 +1965,6 @@ extern const f64 g_lowPassCoefficientScale;
 extern WidgetEventHandler g_overlaySlotEventHandlersDe;
 
 extern s32 g_artsendTextureViewerEntryTable;
-
 
 extern char g_pagerPageStorage;
 
@@ -2148,12 +1977,9 @@ extern char g_pakPreviewKindLabelProfile[];
 union PagerSlotLookupStorage;
 extern union PagerSlotLookupStorage g_pagerSlotLookupStorage;
 
-
 extern WidgetEventHandler g_selectionMenuHandlers;
 
-
 extern const double g_sequenceSecondsToTicksUnsignedBias;
-
 
 extern void *g_matchResult5018TextDe;
 
@@ -2187,15 +2013,12 @@ extern float g_playerReactionReserveApproachRate;
 
 extern char g_SelectPromptTextGroupThreeCase9Text[];
 
-
 extern void *g_pakScannedChannelNumberLabels[];
 
 struct UnitVtx;
 extern struct UnitVtx g_playerAimMarkerVertices[];
 
-
 extern u8 g_secondaryMenuByteOptionTwo[];
-
 
 extern f32 g_particleYawMatrixScratch[16];
 
@@ -2206,7 +2029,6 @@ extern void *g_audioCacheCountdownHead;
 extern u32 g_displayListCapacityDe;
 
 extern WidgetEventHandler g_sliderTransitionEventHandlers;
-
 
 extern float g_maskedImageRectangleCoordinateScale;
 
@@ -2230,7 +2052,6 @@ extern char g_textureVariationBypassDisabledLabels[];
 
 extern char g_bloodModeText1[];
 
-
 extern s32 g_team0SelectedNoticesEuX[];
 
 extern float fabsf(float);
@@ -2243,7 +2064,6 @@ extern int g_pakPreviewDepthSixteenLabel;
 
 extern void *g_pakSaveMenuProfileChoiceLabels[];
 
-
 extern char g_playerLeapMovementParameters;
 
 extern char g_menuOptionBit6DisabledText[];
@@ -2253,7 +2073,6 @@ extern void *g_matchResult5011TextDe;
 extern f32 k_turretInvertedAimAngle;
 
 extern char g_menuOptionBit8DisabledText[];
-
 
 extern char g_botControllerProfile[];
 
@@ -2283,13 +2102,10 @@ extern s32 g_menuEventCount;
 
 extern int g_frontendScreenModePaletteThree;
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileModeThreePlayedLevels ((char *)(ProfileStorage() + 0x88))
 
-
 extern MenuPointerEntry g_encodedCheatLabelTable[];
-
 
 extern s8 g_lightAnimationOffsetTable[];
 
@@ -2321,12 +2137,10 @@ extern f32 k_gameSpeedSelectionOffsets[];
 
 extern f32 g_playerMediumAndHardMovementFactors[];
 
-
 extern FileHeader g_frontendResourceFilename;
 
 struct ConversionImageView;
 extern void *g_conversionDestinationImage;
-
 
 struct StateFlags;
 extern struct StateFlags g_equipmentPanelWidgetIds[][19];
@@ -2357,11 +2171,9 @@ extern char g_SelectPromptTextGroupFiveStateOtherText[];
 
 extern WidgetEventHandler g_pakDialogEventHandlers;
 
-
 extern s32 g_team3SelectedNoticesEu[];
 
 extern char g_pakOperationOneStateThreeLabel[];
-
 
 extern s32 g_toggleListClearLabel[];
 
@@ -2370,7 +2182,6 @@ extern char s_ammoPickupMessageSeparator[];
 extern s8 g_controllerPakEnabledLastByte;
 
 extern s32 g_playerMatchCountdownText;
-
 
 extern f32 g_wrappedValueUpperConstants[2];
 
@@ -2383,7 +2194,6 @@ extern Preset g_achievementPresetCopy;
 
 extern f32 g_playerCrouchMinimumRiseAndBaseClearance[];
 
-
 extern FieldRow g_titleButtonColumnEventActorKinds[];
 
 extern int g_controlMenuControlFlag;
@@ -2393,7 +2203,6 @@ extern char g_pakAdjustMenuChoiceResourceSecond[];
 extern void *g_matchResult5002UnplayedTextEu[];
 
 extern const float g_reverbModulationCenter;
-
 
 extern int g_cachedCeilingCrossProductNode;
 
@@ -2408,7 +2217,6 @@ extern char g_SelectPromptTextGroupTwoStateOtherText[];
 extern s32 g_artsendTextureSelectionIndex;
 
 extern void *g_collisionProbeActorTwo;
-
 
 extern char g_compressedSequencePlayerAssertText[];
 
@@ -2436,8 +2244,6 @@ extern char g_SelectPromptTextGroupOneCase6Text[];
 
 extern void *g_matchResult5002PlayedTextEu[];
 
-
-
 extern float g_geometryInitialScale;
 
 extern f32 g_regionEdgeDefaultUpY;
@@ -2452,9 +2258,7 @@ extern Tuning g_playerClimbMovementParameters;
 
 extern char g_pakOperationTwoDefaultLabel[];
 
-
 extern u32 g_resourceHashSlotCount;
-
 
 extern float g_regionNormalDefaultUp;
 
@@ -2498,12 +2302,9 @@ extern s32 g_extraOptionsActorKinds;
 
 extern void *g_matchResult5025TextEuX[];
 
-
 extern FieldRow g_residentEventEntries[];
 
 extern char g_SelectPromptTextGroupFourCase2Text[];
-
-
 
 extern void *g_pagerLruTail;
 
@@ -2513,9 +2314,7 @@ extern OSIoMesg g_videoRetraceEvent;
 
 extern GeometryModelInstanceEntry g_materialInstances[];
 
-
 extern char g_SelectPromptTextGroupTwoCase5Text[];
-
 
 extern char g_pakOperationTwoStateOneLabel[];
 
@@ -2533,22 +2332,18 @@ extern char g_SelectPromptTextGroupOneCase8Text[];
 
 extern f32 g_lightVolumeDefaultDirectionX;
 
-
 extern void *g_playerOption7AStepText;
 
 extern f32 g_ribbonNodeTransformCutoffConstants[];
 
 extern char g_SelectPromptTextGroupOneCase2Text[];
 
-
 extern s32 g_profileSecondaryMenuResource;
 
 extern const char s_binaryBlockText[13];
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileModeFourPlayedLevels ((char *)(ProfileStorage() + 0x8d))
-
 
 extern char g_SelectPromptTextGroupFourCase8Text[];
 
@@ -2560,15 +2355,12 @@ extern char g_sessionUpdateHandlers[];
 
 extern const float g_perspectiveFloatAngleScale;
 
-
 extern void *g_modelBatchResources[];
 
 extern f32 g_frameHeapRestoreStatLowerLimit[2];
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileUnlockedTrialBits ((u8 *)(ProfileStorage() + 0x54))
-
 
 extern FieldRow g_nodePairMenuEventIds[];
 
@@ -2576,12 +2368,9 @@ extern float g_sineExceptionalResult;
 
 extern void *g_playerOption7DText0;
 
-
-
 extern char g_alternateRenderMicrocodeText;
 
 extern s32 g_fragTagSelectionState;
-
 
 extern s32 g_selectionMenuHandlerEvents;
 
@@ -2615,8 +2404,6 @@ extern void *g_matchResult5057TextDe;
 
 extern int g_profileRank14LocalizedTitles[];
 
-
-
 extern int g_baseAmmoCapacities[];
 
 extern s32 g_barrelPrimaryFlagSoundTable[];
@@ -2647,7 +2434,6 @@ extern char g_SelectPromptActionHeadingCase1Text[];
 
 extern char g_staticDataRegionByteCount;
 
-
 extern char g_SelectPromptTextGroupFiveCase1Text[];
 
 extern FieldRow g_playModeEventKinds[];
@@ -2656,10 +2442,8 @@ extern s32 g_creditsSelectSpawnOnExit;
 
 extern void *g_pakSaveMenuSnapshotChoiceLabels[];
 
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_playerStatisticsAccumulatedDeaths ((s32 (*)[100])(ProfileStorage() + 0x74))
-
 
 extern char g_SelectPromptTextGroupTwoCase3Text[];
 
@@ -2677,11 +2461,9 @@ extern s32 g_pakProfileControllerPort;
 
 extern char g_bloodModeText0[];
 
-
 extern s32 g_frameAnimationEventActorKinds;
 
 extern char g_cinemaStateRegionByteCount;
-
 
 extern ControllerInitStatusBytes g_pagerTlbSlots[];
 
@@ -2701,9 +2483,6 @@ typedef struct ALADPCMWaveInfo ALADPCMWaveInfo;
 struct ALADPCMloop;
 typedef struct ALADPCMloop ALADPCMloop;
 
-
-
-
 struct ALDelayAudioSetEffectParameter;
 typedef struct ALDelayAudioSetEffectParameter ALDelayAudioSetEffectParameter;
 
@@ -2712,18 +2491,14 @@ typedef struct ALEnvMixer_s ALEnvMixer_s;
 
 struct ALEvent;
 
-
 struct EffectFilterState;
 typedef struct EffectFilterState EffectFilterState;
-
 
 struct ALRAWWaveInfo;
 typedef struct ALRAWWaveInfo ALRAWWaveInfo;
 
 struct ALSeqPlayer88;
 typedef struct ALSeqPlayer88 ALSeqPlayer88;
-
-
 
 union ALSndpEventhandleEvent;
 typedef union ALSndpEventhandleEvent ALSndpEventhandleEvent;
@@ -2737,19 +2512,8 @@ typedef struct ALSoundStatehandleEvent ALSoundStatehandleEvent;
 struct ALWaveTable_s;
 typedef struct ALWaveTable_s ALWaveTable_s;
 
-
-
-
-
 struct Access_s8_E6;
 typedef struct Access_s8_E6 Access_s8_E6;
-
-
-
-
-
-
-
 
 struct TargetFollowingActorView;
 typedef struct TargetFollowingActorView TargetFollowingActorView;
@@ -2758,7 +2522,6 @@ struct TrackerAimActorView;
 typedef struct TrackerAimActorView TrackerAimActorView;
 
 struct LevelActor;
-
 
 struct Angles;
 typedef struct Angles Angles;
@@ -2769,12 +2532,8 @@ typedef struct VoicePitchAngles VoicePitchAngles;
 struct Animator;
 typedef struct Animator Animator;
 
-
-
-
 struct Attachment;
 typedef struct Attachment Attachment;
-
 
 struct SceneFrameItemBank;
 typedef struct SceneFrameItemBank SceneFrameItemBank;
@@ -2782,48 +2541,19 @@ typedef struct SceneFrameItemBank SceneFrameItemBank;
 struct Binding;
 typedef struct Binding Binding;
 
-
-
-
-
-
-
 struct Bytes12;
 typedef struct Bytes12 Bytes12;
-
-
 
 struct ActorDamageHookView;
 typedef struct ActorDamageHookView ActorDamageHookView;
 
-
-
-
-
-
-
-
-
 struct CameraEventsSpawnAttachedEffect;
 typedef struct CameraEventsSpawnAttachedEffect CameraEventsSpawnAttachedEffect;
 
-
-
-
-
-
-
-
-
 struct GameAudioContext;
-
-
-struct VoicePitchChannelContext;
-typedef struct VoicePitchChannelContext VoicePitchChannelContext;
 
 struct SoundDescriptor;
 typedef struct SoundDescriptor SoundDescriptor;
-
 
 struct Def;
 typedef struct Def Def;
@@ -2857,7 +2587,6 @@ typedef struct EffectMotion EffectMotion;
 struct EffectParams;
 typedef struct EffectParams EffectParams;
 
-
 struct EffectSystem;
 typedef struct EffectSystem EffectSystem;
 
@@ -2872,11 +2601,6 @@ typedef struct ParticleEffect ParticleEffect;
 
 struct Ent;
 typedef struct Ent Ent;
-
-
-
-
-
 
 struct MenuObjectContextEntry;
 typedef struct MenuObjectContextEntry MenuObjectContextEntry;
@@ -2893,35 +2617,11 @@ typedef struct ArchiveChunkImageEntry ArchiveChunkImageEntry;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 typedef struct EntryOvlSceneDispatchAndRecycleQueuedTriggers EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct ParticleEffectRelocationFrame;
 typedef struct ParticleEffectRelocationFrame ParticleEffectRelocationFrame;
 
-
-
-
 struct GameLocalizationState;
 typedef struct GameLocalizationState GameLocalizationState;
-
 
 struct GlobalsMenuSetOptionsSceneSelection;
 typedef struct GlobalsMenuSetOptionsSceneSelection GlobalsMenuSetOptionsSceneSelection;
@@ -2929,40 +2629,17 @@ typedef struct GlobalsMenuSetOptionsSceneSelection GlobalsMenuSetOptionsSceneSel
 struct PieceGroup;
 typedef struct PieceGroup PieceGroup;
 
-
-struct HudCue;
-typedef struct HudCue HudCue;
-
 struct PlayerLoadoutInfo;
 typedef struct PlayerLoadoutInfo PlayerLoadoutInfo;
 
 struct Init;
 typedef struct Init Init;
 
-
-
-
-
-
-
-
-
-
 struct MenuBindingItemView;
 typedef struct MenuBindingItemView MenuBindingItemView;
 
-
-
 struct TrackOpacityKey;
 typedef struct TrackOpacityKey TrackOpacityKey;
-
-
-
-
-
-
-
-
 
 struct SceneLoadResourcesView;
 typedef struct SceneLoadResourcesView SceneLoadResourcesView;
@@ -2970,39 +2647,14 @@ typedef struct SceneLoadResourcesView SceneLoadResourcesView;
 struct LinkParticleApplyDirectionalAcceleration;
 typedef struct LinkParticleApplyDirectionalAcceleration LinkParticleApplyDirectionalAcceleration;
 
-
-struct ListScreenItem;
-typedef struct ListScreenItem ListScreenItem;
-
 struct ListScreenModel;
 typedef struct ListScreenModel ListScreenModel;
-
-struct ListScreenScreen;
-typedef struct ListScreenScreen ListScreenScreen;
 
 struct Loadout;
 typedef struct Loadout Loadout;
 
-
-
-
-
-
-
 struct MatchRewardsRecord;
 typedef struct MatchRewardsRecord MatchRewardsRecord;
-
-
-
-
-
-
-
-
-
-
-
-
 
 struct TypedMenuVariableView;
 typedef struct TypedMenuVariableView TypedMenuVariableView;
@@ -3010,95 +2662,25 @@ typedef struct TypedMenuVariableView TypedMenuVariableView;
 struct JumpRoutePlayerView;
 typedef struct JumpRoutePlayerView JumpRoutePlayerView;
 
-
 union ModelPreviewScreen;
 typedef union ModelPreviewScreen ModelPreviewScreen;
-
-
-struct Motion;
-typedef struct Motion Motion;
-
-struct VoicePitchMotion;
-typedef struct VoicePitchMotion VoicePitchMotion;
-
-
-
-
 
 struct CacheEvictionNode;
 typedef struct CacheEvictionNode CacheEvictionNode;
 
-struct NodeList;
-typedef struct NodeList NodeList;
-
 struct PickupGoalAvailabilityNode;
 typedef struct PickupGoalAvailabilityNode PickupGoalAvailabilityNode;
-
-
-
-
-
-
-
-
 
 struct OSPiHandle_s;
 
 struct OSTimer_s;
 #include "COMMON/TIMER_RECORD.H"
 
-
 struct DirectionalAccelerationParticle;
 typedef struct DirectionalAccelerationParticle DirectionalAccelerationParticle;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct ObjectItemsDrawActorWithRedMenuEffect;
 typedef struct ObjectItemsDrawActorWithRedMenuEffect ObjectItemsDrawActorWithRedMenuEffect;
-
-struct OptionsOpenItem;
-typedef struct OptionsOpenItem OptionsOpenItem;
-
-struct OptionsOpenScreen;
-typedef struct OptionsOpenScreen OptionsOpenScreen;
-
-
-struct AudioOwnerView;
-typedef struct AudioOwnerView AudioOwnerView;
 
 struct SceneTriggerQueueOwner;
 typedef struct SceneTriggerQueueOwner SceneTriggerQueueOwner;
@@ -3109,18 +2691,8 @@ typedef struct PakNotesMenu PakNotesMenu;
 struct PakNotesMenuItem;
 typedef struct PakNotesMenuItem PakNotesMenuItem;
 
-
-
-
-
-
-
-
 struct PakStatusPakSaveMenu;
 typedef struct PakStatusPakSaveMenu PakStatusPakSaveMenu;
-
-struct VoiceVolumeParameters;
-typedef struct VoiceVolumeParameters VoiceVolumeParameters;
 
 struct ParamsParticleApplyDirectionalAcceleration;
 typedef struct ParamsParticleApplyDirectionalAcceleration ParamsParticleApplyDirectionalAcceleration;
@@ -3155,35 +2727,14 @@ typedef struct Player1680 Player1680;
 struct PlayerList;
 typedef struct PlayerList PlayerList;
 
-
 struct PlayerRankInner;
 typedef struct PlayerRankInner PlayerRankInner;
-
-
-
-
-
-
-
-
-
-
-
-struct NavigationPlayerStateView;
-typedef struct NavigationPlayerStateView NavigationPlayerStateView;
 
 struct Players;
 typedef struct Players Players;
 
-
-struct SoundPlayerSlotPool;
-typedef struct SoundPlayerSlotPool SoundPlayerSlotPool;
-
-
-
 struct RecordD90;
 typedef struct RecordD90 RecordD90;
-
 
 struct ResourceHandleView;
 typedef struct ResourceHandleView ResourceHandleView;
@@ -3197,25 +2748,8 @@ typedef struct ResultsHeadingCharacter ResultsHeadingCharacter;
 struct ResultsHeadingName;
 typedef struct ResultsHeadingName ResultsHeadingName;
 
-struct ResultsHeadingRecord;
-typedef struct ResultsHeadingRecord ResultsHeadingRecord;
-
-struct ResultsHeadingScreen;
-typedef struct ResultsHeadingScreen ResultsHeadingScreen;
-
-
-struct ResultsHeadingStage;
-typedef struct ResultsHeadingStage ResultsHeadingStage;
-
 struct JumpRouteActorView;
 typedef struct JumpRouteActorView JumpRouteActorView;
-
-
-
-
-
-
-
 
 struct Runtime;
 typedef struct Runtime Runtime;
@@ -3226,19 +2760,8 @@ typedef struct SceneState SceneState;
 struct Screen;
 typedef struct Screen Screen;
 
-
-
 struct Selection;
 typedef struct Selection Selection;
-
-
-
-
-
-
-
-
-
 
 struct Shared_AnimState;
 typedef struct Shared_AnimState Shared_AnimState;
@@ -3251,10 +2774,6 @@ typedef struct Shared_GlobalRuntimeState Shared_GlobalRuntimeState;
 
 struct Shared_HudOwner;
 typedef struct Shared_HudOwner Shared_HudOwner;
-
-
-
-
 
 struct Shared_PoseContext;
 typedef struct Shared_PoseContext Shared_PoseContext;
@@ -3274,20 +2793,11 @@ typedef struct Shared_PosePartTable Shared_PosePartTable;
 struct Shared_PoseWorld;
 typedef struct Shared_PoseWorld Shared_PoseWorld;
 
-
 struct PolytrakScalarSampleMetadata;
 typedef struct PolytrakScalarSampleMetadata PolytrakScalarSampleMetadata;
 
-
-struct SlotCC;
-typedef struct SlotCC SlotCC;
-
 struct SlotDialog;
 typedef struct SlotDialog SlotDialog;
-
-struct SoundPlayerSlot;
-typedef struct SoundPlayerSlot SoundPlayerSlot;
-
 
 struct ParticleEffectRelocationSlot;
 typedef struct ParticleEffectRelocationSlot ParticleEffectRelocationSlot;
@@ -3301,14 +2811,11 @@ typedef struct EffectSpawnSourceView EffectSpawnSourceView;
 struct Spawn;
 typedef struct Spawn Spawn;
 
-
 struct StateEntry;
 typedef struct StateEntry StateEntry;
 
 struct StateMenuSetOptionsSceneSelection;
 typedef struct StateMenuSetOptionsSceneSelection StateMenuSetOptionsSceneSelection;
-
-
 
 struct ItemsPreviewStateA;
 typedef struct ItemsPreviewStateA ItemsPreviewStateA;
@@ -3319,17 +2826,11 @@ typedef struct StyleNextState StyleNextState;
 struct SceneActorMatchDescriptor;
 typedef struct SceneActorMatchDescriptor SceneActorMatchDescriptor;
 
-
-
 struct JumpRouteControllerView;
 typedef struct JumpRouteControllerView JumpRouteControllerView;
 
-
-
 struct TargetSelectionObj;
 typedef struct TargetSelectionObj TargetSelectionObj;
-
-
 
 struct TextBoundsData;
 typedef struct TextBoundsData TextBoundsData;
@@ -3340,11 +2841,8 @@ typedef struct TextBoundsDescriptor TextBoundsDescriptor;
 struct TextBoundsFont;
 typedef struct TextBoundsFont TextBoundsFont;
 
-
 struct TextBoundsRecord23;
 typedef struct TextBoundsRecord23 TextBoundsRecord23;
-
-
 
 struct TextBoundsText;
 typedef struct TextBoundsText TextBoundsText;
@@ -3352,16 +2850,11 @@ typedef struct TextBoundsText TextBoundsText;
 struct TimerFrontendUpdateImageReleaseTimers;
 typedef struct TimerFrontendUpdateImageReleaseTimers TimerFrontendUpdateImageReleaseTimers;
 
-
 struct TrailNode;
 typedef struct TrailNode TrailNode;
 
 struct TrailState;
 typedef struct TrailState TrailState;
-
-
-
-
 
 struct Variable;
 typedef struct Variable Variable;
@@ -3387,19 +2880,13 @@ typedef struct Vtx_t Vtx_t;
 struct Vtx_tn;
 typedef struct Vtx_tn Vtx_tn;
 
-
 struct WeaponMenuPlayer;
 typedef struct WeaponMenuPlayer WeaponMenuPlayer;
 
 struct WeaponMenuView;
 typedef struct WeaponMenuView WeaponMenuView;
 
-
-
-
 struct Slider;
-
-
 
 struct _Pft;
 typedef struct _Pft _Pft;
@@ -3413,62 +2900,11 @@ typedef union du du;
 union fu;
 typedef union fu fu;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct QueuedModelInstance;
 typedef struct QueuedModelInstance QueuedModelInstance;
 
-
-
-
-
-
-
-
-
-
-
-
-struct SelectedLevelLabelItem;
-typedef struct SelectedLevelLabelItem SelectedLevelLabelItem;
-
 struct ToggleRowTextView;
 #include "MENU/OPTION_TEXT_TYPE.H"
-
 
 typedef short ADPCM_STATE[16];
 struct ALADPCMloop;
@@ -3633,14 +3069,7 @@ union ALSndpEventhandleEvent {
 };
 struct Access_s8_E6;
 struct NavigationBrainView;
-struct NavigationPlayerStateView;
-struct NavigationPlayerStateView {
-    char pad0[0x1454];
-    void *brain;
-#line 3490
-};
 struct TargetFollowingActorView;
-struct NavigationPlayerStateView;
 struct TargetFollowingActorView {
     char pad0[0x1D8];
     void *player;
@@ -3725,14 +3154,6 @@ struct CameraEventsSpawnAttachedEffect;
 struct RecGobjinstSampleBoneTranslation;
 struct GameAudioContext;
 
-struct VoicePitchChannelContext;
-struct VoicePitchChannelContext {
-    char pad0[0x84];
-    char channels[0xDC - 0x84];
-    s16 slots[16];
-    char padFC[0x104 - 0xFC];
-    s32 frame;
-};
 struct SoundDescriptor;
 struct SoundDescriptor {
     s16 group; /* 0x00: sound description group */
@@ -3873,6 +3294,8 @@ struct EffectEntry;
 struct EffectModel;
 struct EffectMotion;
 struct EffectParams;
+/* A particle effect record of pack section 2 (CROMParticleEffect_t in packaging/native/inst_cart_layouts.c).
+ * Each *Ref is a byte offset into pack section 0, zero when the effect has no such part. */
 struct EffectEntry {
     u32 flags;
     s16 textureId;
@@ -3887,31 +3310,30 @@ struct EffectEntry {
     u8 playerMask;
     char pad13;
     s32 rangeModeFlag;
-    void *model;
-#line 3796
-    void *offset;
-#line 3797
-    void *packedRangesB;
-#line 3798
-    void *packedRangesA;
-#line 3799
-    void *direction;
-#line 3800
-    void *packedAngularRanges;
-#line 3801
-    void *motion;
-#line 3802
-    void *color;
-#line 3803
-    void *params;
-#line 3804
+    u32 impactRef;
+    u32 offsetRef;
+    u32 rotationRef;
+    u32 scaleRef;
+    u32 directionRef;
+    u32 sineWaveRef;
+    u32 physicsRef;
+    u32 colorRef;
+    u32 generalRef;
 };
+_Static_assert(sizeof(EffectEntry) == 60, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, playerMask) == 0x12, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, rangeModeFlag) == 0x14, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, impactRef) == 0x18, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, generalRef) == 0x38, "pack particle effect record");
+/* Pack section 2 of a particle effect resource: a header word, the record count and the records. */
 struct EffectBlock;
 struct EffectBlock {
-    s32 reservedWord;
+    s32 header;
     s32 count;
     EffectEntry entries[1];
 };
+_Static_assert(sizeof(EffectBlock) == 68, "pack particle effect block");
+_Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block");
 #include "COMMON/CCOLLISIONINFO2_T.H"
 struct EffectActor;
 struct EffectEntry;
@@ -4029,7 +3451,6 @@ struct ParticleEffectRelocationSlot {
 };
 struct ParticleEffectRelocationFrame;
 
-
 struct GameLocalizationState;
 struct GameLocalizationState {
     u8 reserved[0x581];
@@ -4061,16 +3482,6 @@ struct Piece {
 struct PieceGroup;
 struct PakMenuSlot;
 struct EffectEventsSpawnAttachedEffect;
-struct HudCue;
-struct HudCue {
-    s32 handle;
-    s32 ambient;
-    s32 cue0;
-    s32 cue1;
-    char pad10[4];
-    s32 reserved14;
-    s32 state;
-};
 struct Init;
 struct Init {
     s32 id;
@@ -4105,64 +3516,9 @@ struct LinkParticleApplyDirectionalAcceleration {
     void *params;
 #line 3989
 };
-struct ListScreenItem;
-struct ListScreenItem {
-    char pad0[0x10];
-    u8 alpha;
-    char pad11[3];
-    s16 x;
-    char pad16[2];
-    s16 width;
-};
 struct ListScreenModel;
 struct ListScreenModel {
     char data[192];
-};
-struct ListScreenScreen;
-struct ListScreenScreen {
-    s32 window;
-    char pad4[0x8 - 0x4];
-    ListScreenModel models[5];
-    s32 list;
-    void *left;
-#line 4010
-    s32 leftCount;
-    void *right;
-#line 4012
-    s32 rightCount;
-    s32 reservedWord;
-    s32 countdown;
-    s32 text3E4;
-    void *reservedPointer;
-#line 4017
-    void *label;
-#line 4018
-    void *reservedPointer1;
-#line 4019
-    char text[0x434 - 0x3F4];
-    s32 category;
-    s32 selection;
-    void *item;
-#line 4023
-    void *reservedPointer2;
-#line 4024
-    void *reservedPointer3;
-#line 4025
-    void *reservedPointer4;
-#line 4026
-    void *reservedPointer5;
-#line 4027
-    void *reservedPointer6;
-#line 4028
-    void *reservedPointer7;
-#line 4029
-    void *reservedPointer8;
-#line 4030
-    s32 reservedWord1;
-    s32 reservedWord2;
-    s32 reservedWord3;
-    s32 reservedWord4;
-    s32 reservedWord5;
 };
 struct PlayerCountSettingsSlotView;
 struct MatchRewardsRecord;
@@ -4211,21 +3567,6 @@ union ModelPreviewScreen {
 #line 4078
     struct { char padC8[0xC8]; char modelWorkspace; };
 };
-struct Motion;
-struct Motion {
-    char pad0[0x14];
-    f32 heading;
-    char pad18[0x48 - 0x18];
-    f32 rate1;
-    f32 rate2;
-};
-struct VoicePitchMotion;
-struct VoicePitchMotion {
-    char pad0[0x14];
-    f32 heading;
-    char pad18[0x24 - 0x18];
-    f32 factor;
-};
 struct CacheEvictionNode;
 struct CacheEvictionNode {
     u8 *start;
@@ -4236,11 +3577,6 @@ struct CacheEvictionNode {
     void *owner, *older, *newer, *previous;
     void *next;
 #line 4104
-};
-struct NodeList;
-struct NodeList {
-    u8 pad0[0xC];
-    s32 count;
 };
 struct PickupGoalAvailabilityNode;
 struct PickupGoalAvailabilityNode {
@@ -4263,42 +3599,7 @@ struct DirectionalAccelerationParticle {
 };
 struct CompactOptionsPageView;
 struct ObjectItemsDrawActorWithRedMenuEffect;
-struct OptionsOpenItem;
-struct OptionsOpenItem {
-    char pad0[0x1A];
-    s16 color;
-};
-struct OptionsOpenItem;
-struct OptionsOpenScreen;
-struct OptionsOpenScreen {
-    void *title;
-#line 4139
-    void *list;
-#line 4140
-    void *window;
-#line 4141
-    void *buttons[4];
-#line 4142
-    char pad1C[0x20 - 0x1C];
-    void *cursor;
-#line 4144
-    char pad24[0x28 - 0x24];
-    s32 length;
-    s32 mode;
-    char pad30[0x34 - 0x30];
-    s32 open;
-    s32 full;
-};
 struct Label;
-struct AudioOwnerView;
-struct AudioOwnerView {
-    char pad0[0x84];
-    char sound[88];
-    s16 samples[20];
-    char pad2[0x2B98 - 0xDC - 40];
-    void *listener;
-#line 4159
-};
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 struct SceneTriggerQueueOwner;
 struct PakNotesMenuItem;
@@ -4323,12 +3624,6 @@ struct PakStatusPakSaveMenu {
 #line 4178
     void *slot;
 #line 4179
-};
-struct VoiceVolumeParameters;
-struct VoiceVolumeParameters {
-    char pad0[0x18];
-    s16 pan;
-    char pad1A[0x1A];
 };
 struct PatrolBot;
 struct PatrolBot {
@@ -4432,27 +3727,6 @@ struct PlayerFlashView {
     u8 level;
 };
 struct PlayerFlashView;
-struct SoundPlayerSlot;
-struct SoundPlayerSlot {
-    char pad0[0x1C];
-    void *owner;
-#line 4282
-    s16 state;
-    char pad22[2];
-    f32 value;
-    s32 timer;
-    s16 amount;
-    u8 flags;
-    u8 extra;
-};
-struct SoundPlayerSlotPool;
-struct SoundPlayerSlot;
-struct SoundPlayerSlotPool {
-    char pad0[0x40];
-    void *slots;
-#line 4295
-    s32 count;
-};
 struct AudioSoundPlayerOwnerView;
 struct SlotCC;
 struct SlotCC {
@@ -4499,29 +3773,6 @@ struct ResultsHeadingCharacter {
     void *name;
 #line 4338
     char pad4[0x70 - 4];
-};
-struct ResultsHeadingRecord;
-struct ResultsHeadingRecord {
-    char pad0[0x94];
-    s32 times[(0x190 - 0x94) / 4];
-};
-struct ResultsHeadingScreen;
-struct ResultsHeadingScreen {
-    char pad0[0x970];
-    void *window;
-#line 4349
-    char pad974[0x9A0 - 0x974];
-    char heading[50];
-    char time[50];
-    char padA04[0xA44 - 0xA04];
-    s32 stage;
-    char padA48[0xA5C - 0xA48];
-    s32 record;
-};
-struct ResultsHeadingStage;
-struct ResultsHeadingStage {
-    char pad0[0x24];
-    u8 time;
 };
 struct JumpRoutePlayerView;
 struct JumpRouteActorView;
@@ -4798,9 +4049,7 @@ struct TextBoundsText {
 };
 struct ItemDef;
 struct ChannelPitchMotionView;
-struct VoicePitchChannelContext;
 struct ViewChannelUpdateVoicePitch;
-struct AudioOwnerView;
 struct VoiceChannelUpdateVoicePan;
 struct Vtx_t;
 struct Vtx_t {
@@ -4868,12 +4117,6 @@ union fu {
 struct QueuedModelInstance;
 struct ScreenMenuFinishTabOptionsTransition;
 struct LevelActor;
-struct SelectedLevelLabelItem;
-struct SelectedLevelLabelItem {
-    u8 pad0[0x14];
-    void *value;
-#line 4728
-};
 struct ToggleRowTextView;
 
 struct PlayerMenuResumeActor;

@@ -286,17 +286,6 @@ struct Shared_SpecialObjectView {
     s32 reset; /* +0x1D4: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
 };
 
-typedef struct Shared_GlobalPlayers Shared_GlobalPlayers;
-struct Shared_GlobalPlayers {
-    s32 unused; /* +0x0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    void *players;
-#line 253
-    s32 count; /* +0x8: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char controller[20]; /* +0xC: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char effects; /* +0x20: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char pad21[0x3];
-};
-
 typedef struct Shared_HeightBonuses Shared_HeightBonuses;
 struct Shared_HeightBonuses {
     f32 spawn; /* +0x0: src/Playerai_HandlePlayerDeath_GameplaySettings.c */

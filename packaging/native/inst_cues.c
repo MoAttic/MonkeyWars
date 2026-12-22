@@ -106,6 +106,330 @@ static bool has_id(const InstCueList *list, uint32_t id)
     return false;
 }
 
+int inst_cues_sample_path(char *out, size_t size, size_t start)
+{
+    if (!out || snprintf(out, size, "audio/sfx/%08zx.wav", start) >= (int)size) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    return 0;
+}
+
+int inst_cues_track_path(char *out, size_t size, uint32_t id)
+{
+    if (!out || snprintf(out, size, "audio/music/%04u.mid", id) >= (int)size) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    return 0;
+}
+
+int inst_cues_track_meta_path(char *out, size_t size, uint32_t id)
+{
+    if (!out || snprintf(out, size, "data/music/%04u.json", id) >= (int)size) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    return 0;
+}
+
+/* The offset bits of a control container field, which carries flag bits above them. */
+constexpr uint32_t OFFSET_MASK = 0x7FFFFF;
+/* The sound player keys are halfwords. */
+constexpr uint32_t SOUND_KEY_LIMIT = 0x8000;
+
+/** A bounds checked big endian reader of the audio slice. Any read outside the slice marks it bad. */
+typedef struct {
+    const uint8_t *bytes;
+    size_t size;
+    bool bad;
+} Reader;
+
+/**
+ * Reads a big endian word.
+ * @param r The reader.
+ * @param at The slice offset.
+ * @return The word, 0 and a bad reader when it lies outside the slice.
+ */
+static uint32_t get32(Reader *r, size_t at)
+{
+    if (at > r->size || r->size - at < 4) {
+        r->bad = true;
+        return 0;
+    }
+    return (uint32_t)r->bytes[at] << 24 | (uint32_t)r->bytes[at + 1] << 16 | (uint32_t)r->bytes[at + 2] << 8 |
+           r->bytes[at + 3];
+}
+
+/**
+ * Reads a big endian halfword.
+ * @param r The reader.
+ * @param at The slice offset.
+ * @return The halfword, 0 and a bad reader when it lies outside the slice.
+ */
+static uint32_t get16(Reader *r, size_t at)
+{
+    if (at > r->size || r->size - at < 2) {
+        r->bad = true;
+        return 0;
+    }
+    return (uint32_t)r->bytes[at] << 8 | r->bytes[at + 1];
+}
+
+/**
+ * Reads a byte.
+ * @param r The reader.
+ * @param at The slice offset.
+ * @return The byte, 0 and a bad reader when it lies outside the slice.
+ */
+static uint32_t get8(Reader *r, size_t at)
+{
+    if (at >= r->size) {
+        r->bad = true;
+        return 0;
+    }
+    return r->bytes[at];
+}
+
+/**
+ * Finds a section of a pack: a word count, then one offset from the pack's start for each section.
+ * @param r The reader.
+ * @param pack The slice offset of the pack.
+ * @param index The section.
+ * @return The slice offset of the section, 0 and a bad reader when the pack has no such section.
+ */
+static size_t section(Reader *r, size_t pack, uint32_t index)
+{
+    const uint32_t count = get32(r, pack);
+    if (r->bad || index >= count) {
+        r->bad = true;
+        return 0;
+    }
+    const uint32_t offset = get32(r, pack + 4 + 4 * (size_t)index);
+    if (r->bad || offset > r->size - pack) {
+        r->bad = true;
+        return 0;
+    }
+    return pack + offset;
+}
+
+/**
+ * Orders offsets.
+ * @param a The first offset.
+ * @param b The second offset.
+ * @return Below 0, 0 or above 0.
+ */
+static int by_offset(const void *a, const void *b)
+{
+    const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+/**
+ * Finds the payload of one kind that starts at an offset.
+ * @param payloads The payloads, in order of start.
+ * @param count How many.
+ * @param start The slice offset.
+ * @param kind The kind.
+ * @return The payload, nullptr when none of that kind starts there.
+ */
+static const InstPayload *payload_at(const InstPayload *payloads, size_t count, size_t start, const char *kind)
+{
+    size_t low = 0, high = count;
+    while (low < high) {
+        const size_t middle = low + (high - low) / 2;
+        if (payloads[middle].start < start) low = middle + 1;
+        else high = middle;
+    }
+    return low < count && payloads[low].start == start && !strcmp(payloads[low].kind, kind) ? &payloads[low] : nullptr;
+}
+
+/** The sound table of the cartridge's sound player: the sounds of the first instrument, in address order. */
+typedef struct {
+    uint32_t *offsets; /* container offsets, 0 for a sound the instrument leaves empty */
+    size_t count;
+    size_t container;  /* the slice offset of the control container */
+    size_t samples;    /* the slice offset of the sample table */
+    size_t samples_end;
+} SoundTable;
+
+/**
+ * Reads the sound table.
+ * @param r The reader.
+ * @param slice The audio slice.
+ * @param table Receives the table, its offsets freed by the caller.
+ * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
+ */
+static int read_sound_table(Reader *r, const InstPackSlice *slice, SoundTable *table)
+{
+    const uint32_t control = get32(r, 0), samples = get32(r, 8), bank = get32(r, 12);
+    if (r->bad || get32(r, 4) != samples || get32(r, 16) != bank || control < slice->offset + 24 || control >= samples ||
+        samples >= bank || bank - slice->offset > slice->size) {
+        errno = EILSEQ;
+        return -1;
+    }
+    *table = (SoundTable){.container = control - slice->offset, .samples = samples - slice->offset,
+                          .samples_end = bank - slice->offset};
+    /* the sound player's font: bank 0 of the second file of the container */
+    const size_t c = table->container;
+    const uint32_t files = get32(r, c);
+    const size_t file = c + (get32(r, c + 12) & OFFSET_MASK);
+    const size_t bank_record = c + (get32(r, file + 4) & OFFSET_MASK);
+    const size_t instrument = c + (get32(r, bank_record + 12) & OFFSET_MASK);
+    const uint32_t banks = get16(r, file + 2), instruments = get16(r, bank_record), n = get16(r, instrument + 14);
+    if (r->bad || files < 2 || !banks || !instruments || !n || n > 4096 || file >= table->samples ||
+        bank_record >= table->samples || instrument >= table->samples) {
+        errno = EILSEQ;
+        return -1;
+    }
+    table->offsets = malloc(n * sizeof *table->offsets);
+    if (!table->offsets) return -1;
+    for (uint32_t i = 0; i < n; ++i) table->offsets[i] = get32(r, instrument + 16 + 4 * (size_t)i) & OFFSET_MASK;
+    if (r->bad) {
+        errno = EILSEQ;
+        return -1;
+    }
+    qsort(table->offsets, n, sizeof *table->offsets, by_offset);
+    table->count = n;
+    return 0;
+}
+
+/**
+ * Adds the row of one sound id.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param payloads The payloads of the slice.
+ * @param count How many.
+ * @param id The sound id.
+ * @param group The voice group of the chosen variant.
+ * @param cues Receives the row.
+ * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
+ */
+static int add_sound(Reader *r, const SoundTable *table, const InstPayload *payloads, size_t count, uint32_t id,
+                     size_t group, InstCueList *cues)
+{
+    /* the first voice record of the variant: the sound's number, then the volume at byte 4 */
+    const uint32_t stride = get32(r, group), records = get32(r, group + 4);
+    const size_t record = group + 8;
+    const uint32_t number = get16(r, record);
+    const int volume = (int8_t)get8(r, record + 4);
+    if (r->bad || !records || stride < 8 || number >= table->count || !table->offsets[number] || volume < 0) {
+        errno = EILSEQ;
+        return -1;
+    }
+    const size_t sound = table->container + table->offsets[number];
+    const size_t wave = table->container + (get32(r, sound + 8) & OFFSET_MASK);
+    const uint32_t base = get32(r, wave), length = get32(r, wave + 4), type = get8(r, wave + 8);
+    const uint32_t loop = get32(r, wave + 12) & OFFSET_MASK;
+    const uint32_t repeats = loop ? get32(r, table->container + loop + 8) : 0;
+    const size_t start = table->samples + base;
+    if (r->bad || sound >= table->samples || wave >= table->samples || type != 0 || !length || length % 9 ||
+        base > table->samples_end - table->samples || length > table->samples_end - table->samples - base ||
+        !payload_at(payloads, count, start, "adpcm")) {
+        errno = EILSEQ;
+        return -1;
+    }
+    char path[96];
+    if (inst_cues_sample_path(path, sizeof path, start) || inst_cue_add(cues, id, path, (float)volume / 100.0f, repeats != 0))
+        return -1;
+    cues->rows[cues->count - 1].source = start;
+    return 0;
+}
+
+/**
+ * Reads the sound ids of the bank into the cue rows.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param bank The slice offset of the sound bank.
+ * @param payloads The payloads of the slice.
+ * @param count How many.
+ * @param cues Receives one row for each id.
+ * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
+ */
+static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const InstPayload *payloads, size_t count,
+                       InstCueList *cues)
+{
+    const size_t instruments = section(r, bank, 0);
+    const size_t keys = section(r, instruments, 0), weights = section(r, instruments, 1), index = section(r, instruments, 2);
+    const uint32_t n = get32(r, keys + 4);
+    if (r->bad || !n || get32(r, weights + 4) != n || get32(r, index) != n) {
+        errno = EILSEQ;
+        return -1;
+    }
+    for (uint32_t first = 0; first < n;) {
+        const uint32_t id = get32(r, keys + 8 + 4 * (size_t)first);
+        uint32_t last = first, best = first;
+        int32_t heaviest = -1;
+        while (last + 1 < n && get32(r, keys + 8 + 4 * (size_t)(last + 1)) == id) ++last;
+        for (uint32_t i = first; i <= last; ++i) {
+            const int32_t weight = (int32_t)get32(r, weights + 8 + 4 * (size_t)i);
+            if (weight < 0) r->bad = true;
+            if (weight > heaviest) {
+                heaviest = weight;
+                best = i;
+            }
+        }
+        if (r->bad || id >= SOUND_KEY_LIMIT || (cues->count && id <= cues->rows[cues->count - 1].id)) {
+            errno = EILSEQ;
+            return -1;
+        }
+        const size_t variant = section(r, index, best);
+        if (add_sound(r, table, payloads, count, id, section(r, variant, 1), cues)) return -1;
+        first = last + 1;
+    }
+    return 0;
+}
+
+/**
+ * Reads the song keys of the bank into the track rows.
+ * @param r The reader.
+ * @param bank The slice offset of the sound bank.
+ * @param payloads The payloads of the slice.
+ * @param count How many.
+ * @param tracks Receives one row for each song.
+ * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
+ */
+static int read_songs(Reader *r, size_t bank, const InstPayload *payloads, size_t count, InstCueList *tracks)
+{
+    const size_t songs = section(r, bank, 1);
+    const size_t keys = section(r, songs, 0), index = section(r, songs, 1);
+    const uint32_t n = get32(r, keys + 4);
+    if (r->bad || !n || get32(r, index) != 2 * (size_t)n) {
+        errno = EILSEQ;
+        return -1;
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t id = get32(r, keys + 8 + 4 * (size_t)i);
+        const size_t header = section(r, index, 2 * i);
+        if (r->bad || (tracks->count && id <= tracks->rows[tracks->count - 1].id) || !payload_at(payloads, count, header, "sequence")) {
+            errno = EILSEQ;
+            return -1;
+        }
+        char path[96];
+        if (inst_cues_track_path(path, sizeof path, id) || inst_cue_add(tracks, id, path, 1.0f, true)) return -1;
+        tracks->rows[tracks->count - 1].source = header;
+    }
+    return 0;
+}
+
+int inst_cues_decode(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
+                     InstCueList *cues, InstCueList *tracks)
+{
+    if (!slice || !audio || !payloads || !count || !cues || !tracks || cues->count || tracks->count) {
+        errno = EINVAL;
+        return -1;
+    }
+    Reader r = {.bytes = audio, .size = slice->size};
+    SoundTable table = {0};
+    int result = read_sound_table(&r, slice, &table);
+    if (!result) {
+        const size_t bank = table.samples_end;
+        result = read_sounds(&r, &table, bank, payloads, count, cues) || read_songs(&r, bank, payloads, count, tracks) ? -1 : 0;
+    }
+    free(table.offsets);
+    return result;
+}
+
 /**
  * Builds the JSON text of the table.
  * @param cues The sound effect rows.

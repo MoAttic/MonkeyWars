@@ -77,8 +77,8 @@ static int write_plain(const char *path, const uint8_t *bytes, size_t size)
  * @param slice The audio slice.
  * @param dir The pack directory.
  * @param counts Receives the sample and song counts.
- * @param cues Receives one row for each sample written.
- * @param tracks Receives one row for each song written.
+ * @param cues Receives one row for each sound id of the cartridge's sound bank.
+ * @param tracks Receives one row for each song key of the cartridge's sound bank.
  * @return 0 on success, -1 with errno set.
  */
 static int import_audio(const InstRom *rom, const InstPackSlice *slice, const char *dir, InstImportCounts *counts,
@@ -92,9 +92,11 @@ static int import_audio(const InstRom *rom, const InstPackSlice *slice, const ch
         return -1;
     }
     int result = -1;
+    /* the sound ids and song keys come from the cartridge's sound bank before any file is named */
+    if (inst_cues_decode(slice, src, list, count, cues, tracks)) goto done;
     for (size_t i = 0; i < count; ++i) {
         const InstPayload *payload = &list[i];
-        char rel[64];
+        char rel[96];
         if (!strcmp(payload->kind, "adpcm")) {
             int16_t book[INST_WAV_BOOK_HALVES];
             int np;
@@ -105,14 +107,24 @@ static int import_audio(const InstRom *rom, const InstPackSlice *slice, const ch
                 errno = EILSEQ;
                 goto done;
             }
-            snprintf(rel, sizeof rel, "audio/%04zu.wav", counts->sounds);
-            if (store(dir, rel, wav, wav_size) || inst_cue_add(cues, (uint32_t)counts->sounds, rel, 1.0f, false)) goto done;
+            if (inst_cues_sample_path(rel, sizeof rel, payload->start)) {
+                free(wav);
+                goto done;
+            }
+            if (store(dir, rel, wav, wav_size)) goto done;
             counts->sounds++;
         } else if (!strcmp(payload->kind, "sequence")) {
             const uint8_t *song = src + payload->start;
             uint8_t *mid = nullptr;
             char *json = nullptr;
             size_t mid_size = 0, json_size = 0;
+            const InstCue *track = nullptr;
+            for (size_t t = 0; t < tracks->count && !track; ++t)
+                if (tracks->rows[t].source == payload->start) track = &tracks->rows[t];
+            if (!track) {
+                errno = EILSEQ; /* a song the sound bank holds no key for */
+                goto done;
+            }
             if (payload->size < INST_SONG_HEADER_BYTES ||
                 inst_midi_write(song + INST_SONG_HEADER_BYTES, payload->size - INST_SONG_HEADER_BYTES, true, &mid,
                                 &mid_size) ||
@@ -121,12 +133,14 @@ static int import_audio(const InstRom *rom, const InstPackSlice *slice, const ch
                 errno = EILSEQ;
                 goto done;
             }
-            snprintf(rel, sizeof rel, "music/%04zu.mid", counts->songs);
-            if (inst_cue_add(tracks, (uint32_t)counts->songs, rel, 1.0f, true) || store(dir, rel, mid, mid_size)) {
+            if (store(dir, track->path, mid, mid_size)) {
                 free(json);
                 goto done;
             }
-            snprintf(rel, sizeof rel, "data/music/%04zu.json", counts->songs);
+            if (inst_cues_track_meta_path(rel, sizeof rel, track->id)) {
+                free(json);
+                goto done;
+            }
             if (store(dir, rel, json, json_size)) goto done;
             counts->songs++;
         }

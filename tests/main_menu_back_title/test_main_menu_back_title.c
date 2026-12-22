@@ -96,7 +96,7 @@ static void test_back_sweeps_frame_by_frame(void) {
         assert(TitleWhoosh_Frame() == tick);
         assert(fade_calls == 0);
     }
-    assert(opened_count == 0 && closed_count == 0);
+    assert(opened_count == 0 && closed_count == 0 && boot_presses == 0);
     puts("ok: back sweeps one frame a tick");
 }
 

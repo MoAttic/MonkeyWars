@@ -1,3 +1,4 @@
+#include "COMMON/RECTANGLE_DRAW.H"
 #include "COMMON/TEXTURE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"

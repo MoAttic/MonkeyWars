@@ -8,6 +8,8 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_video.h>
 #include <SDL3/SDL_stdinc.h>
 #include <errno.h>
 #include <stdio.h>
@@ -22,9 +24,11 @@
 #include "debug/dbg_public.h"
 #include "game/g_public.h"
 #include "game/include/PORT/AWARDS.H"
+#include "game/include/ONSCRN/HUD_DRAW.H"
 #include "game/include/PORT/CHEATS.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
+#include "input/in_keymap.h"
 #include "input/in_plugin.h"
 #include "motech/config.h"
 #include "motech/engine.h"
@@ -44,8 +48,11 @@
 #include "sys_options.h"
 #include "sys_process.h"
 #include "sys_public.h"
+#include "ui/mwui_theme.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_boot.h"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 
 #if !defined(__ANDROID__)
 #include "shimmy/uninstall.h"
@@ -576,10 +583,80 @@ static const MoTechGameModApi *game_inner;
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
-    const int status = R_ModelAlphaSet((float)alpha);
+    int status = R_ModelAlphaSet((float)alpha);
     if (status != MOTECH_OK)
         fprintf(stderr, "render: the model alpha %.3f was refused: %s\n", alpha, motech_status_name(status));
+    /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
+    uint32_t width, height;
+    if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
+        status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
+                         mwui_theme_shared()->design_h);
+        if (status != MOTECH_OK)
+            fprintf(stderr, "render: the menus were refused: %s\n", motech_status_name(status));
+    }
     game_inner->render(self, alpha);
+}
+
+/** The menu actions of the Input plugin and the menu input each one sends. */
+static const struct {
+    const char *name;
+    MwuiInput input;
+} menu_pad[] = {
+    {"menu_up", MWUI_IN_UP},       {"menu_down", MWUI_IN_DOWN},     {"menu_left", MWUI_IN_LEFT},
+    {"menu_right", MWUI_IN_RIGHT}, {"menu_confirm", MWUI_IN_ACCEPT}, {"menu_back", MWUI_IN_BACK},
+};
+enum { MENU_PAD_COUNT = sizeof menu_pad / sizeof menu_pad[0] };
+static bool menu_fired[MENU_PAD_COUNT];
+
+/**
+ * Sends one input to the open menu screen and names a refusal on stderr.
+ *
+ * @param input The menu input.
+ * @param x Pointer x as a fraction of the window.
+ * @param y Pointer y as a fraction of the window.
+ */
+static void menu_send(MwuiInput input, float x, float y) {
+    const int status = UI_ScreenInput(input, x, y);
+    if (status != MOTECH_OK)
+        fprintf(stderr, "input: the menu refused input %d: %s\n", (int)input, motech_status_name(status));
+}
+
+/**
+ * Runs the game's input, then routes menu navigation and pointer events to the open screen. The pad and keyboard reach
+ * it through the menu actions the Input plugin binds. The pointer is read from the window when the mouse moves or its
+ * left button goes down.
+ *
+ * @param self The game's own state.
+ * @param event The event the engine drained.
+ */
+static void game_input(void *self, const MoTechInputEvent *event) {
+    game_inner->on_input(self, event);
+    if (!UI_SceneActive())
+        return;
+    const MoTechInputMap *map = IN_Map();
+    for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
+        const int action = motech_input_find_action(map, menu_pad[i].name);
+        if (action < 0)
+            continue;
+        if (!motech_input_action_down(map, action))
+            menu_fired[i] = false;
+        else if (motech_input_action_pressed(map, action) && !menu_fired[i]) {
+            menu_fired[i] = true;
+            menu_send(menu_pad[i].input, 0.0f, 0.0f);
+        }
+    }
+    const bool press = event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_MOUSE &&
+                       event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT) && event->value != 0.0f;
+    const bool move = event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE;
+    SDL_Window *window = Sys_Window();
+    if ((!press && !move) || !window)
+        return;
+    float px, py;
+    int ww, wh;
+    SDL_GetMouseState(&px, &py);
+    if (!SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0)
+        return;
+    menu_send(press ? MWUI_IN_POINTER_PRESS : MWUI_IN_POINTER_MOVE, px / (float)ww, py / (float)wh);
 }
 
 /**
@@ -652,6 +729,7 @@ static int register_plugins(const char *fs_game) {
     game_inner = game.api;
     game_api = *game_inner;
     game_api.render = game_render;
+    game_api.on_input = game_input;
     game.api = &game_api;
     const struct {
         const char *name;

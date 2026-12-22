@@ -90,8 +90,13 @@ int main(void) {
     /* Options root has no header and matches the v1.0.40 rows plus EXPANSIONS. */
     const OptPage *opt_root = Options_PageFind(20001);
     const MwuiNode *opt_tree = Options_PageBuild(opt_root, &focus);
-    Test_Check(opt_root->title == nullptr && opt_tree->child_count == 7,
-               "options root has no header and seven rows");
+    Test_Check(opt_tree->child_count == 7, "options root has no header and seven rows");
+    for (int i = 0; i < Options_PageCount(); ++i) {
+        const OptPage *any = Options_PageAt(i);
+        const MwuiNode *any_tree = any ? Options_PageBuild(any, &focus) : nullptr;
+        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == any->count),
+                   "an untabbed options page builds its rows and no invented header");
+    }
 
     /* Video Options is tabbed (DISPLAY, GRAPHICS, INTERFACE) with no Frame Interpolation row. */
     const OptPage *video = Options_PageFind(20002);

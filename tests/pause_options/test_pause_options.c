@@ -180,6 +180,19 @@ static void panel_zoom(void) {
     }
 }
 
+/** The pause menus open on their first row: no invented header label sits above it. */
+static void no_header(void) {
+    static const int menus[] = {1, 11, 14, 23};
+    int focus = 0;
+    registered();
+    memset(&s_view, 0, sizeof s_view);
+    s_view.skip_row = PAUSE_SKIP_MAP;
+    for (size_t i = 0; i < sizeof menus / sizeof menus[0]; i++) {
+        const MwuiNode *root = build(menus[i], &focus);
+        Test_Check(root->child_count > 0 && root->children[0].kind != MWUI_LABEL, "a pause menu has no header label");
+    }
+}
+
 /** The skip row is dropped, shown as Skip Map, or shown as Shuffle Match by the game state. */
 static void root_skip(void) {
     int focus = 0;
@@ -358,7 +371,7 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"registry", registry},       {"panel_zoom", panel_zoom}, {"root_skip", root_skip},     {"confirm_focus", confirm_focus},
+        {"registry", registry},       {"panel_zoom", panel_zoom}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
         {"tab_pages", tab_pages},     {"gamma_level", gamma_level}, {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
     };

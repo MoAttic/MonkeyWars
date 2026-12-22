@@ -58,6 +58,9 @@ static void screens_register_and_build(void)
         int focus = 0;
         const MwuiNode *root = def->build(def->state, &focus);
         TEST_CHECK(root != nullptr && root->child_count > 0 && focus > 0);
+        /* The page opens on a row or its status line, never an invented header: the reset page keeps its warning. */
+        TEST_CHECK(root && (root->children[0].kind != MWUI_LABEL ||
+                            (root->children[0].text_key && strstr(root->children[0].text_key, "title") == nullptr)));
         unsigned long long seen[2] = {0, 0};
         int focusable = 0;
         TEST_CHECK(root && walk(def, root, seen, &focusable) && focusable > 0);

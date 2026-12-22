@@ -45,7 +45,6 @@ static const MwuiNode k_character_cells[UI_SELECT_PLAYERS] = {
 };
 
 static const MwuiNode k_character_body[] = {
-    {.kind = MWUI_LABEL, .text_key = "select.character.title"},
     {.kind = MWUI_GRID, .weight = 1.0f, .columns = 2, MWUI_CHILDREN(k_character_cells)},
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_BACK, .text_key = "select.back"},
 };
@@ -87,7 +86,6 @@ static const MwuiNode k_equip_actions[] = {
 };
 
 static const MwuiNode k_equip_body[] = {
-    {.kind = MWUI_LABEL, .text_key = "select.equip.title"},
     {.kind = MWUI_HBOX, .weight = 1.0f, MWUI_CHILDREN(k_equip_split)},
     {.kind = MWUI_HBOX, MWUI_CHILDREN(k_equip_actions)},
 };
@@ -97,7 +95,6 @@ static const MwuiNode k_equip_root = {.kind = MWUI_PANEL, .weight = 1.0f, MWUI_C
 /* ---- join options, owner 12 ------------------------------------------------------------------------------------- */
 
 static const MwuiNode k_join_body[] = {
-    {.kind = MWUI_LABEL, .text_key = "select.join.title"},
     {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_RANK, .text_key = "select.join.rank", .value_key = "select.rank"},
     {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_JOIN_MODEL, .text_key = "select.join.model", .value_key = "select.model"},
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_RANDOM, .text_key = "select.join.random"},
@@ -115,9 +112,6 @@ typedef struct {
 } SelectWord;
 
 static const SelectWord k_words[] = {
-    {"select.character.title", "Choose your fighter"},
-    {"select.equip.title", "Choose your loadout"},
-    {"select.join.title", "Join options"},
     {"select.back", "Back"},
     {"select.confirm", "Confirm"},
     {"select.player.0", "Player 1"},

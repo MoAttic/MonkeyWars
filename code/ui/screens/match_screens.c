@@ -20,7 +20,6 @@ MatchState *Match_StateGet(void) {
 }
 
 static const MwuiNode multiplayer_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "match.multiplayer.title"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_QUICKMATCH, .text_key = "match.multiplayer.quickmatch"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_VERSUS, .text_key = "match.multiplayer.versus"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
@@ -28,7 +27,6 @@ static const MwuiNode multiplayer_rows[] = {
 static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(multiplayer_rows)};
 
 static const MwuiNode players_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "match.players.title"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_1, .text_key = "match.quickmatch.humans1"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_2, .text_key = "match.quickmatch.humans2"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_3, .text_key = "match.quickmatch.humans3"},
@@ -38,7 +36,6 @@ static const MwuiNode players_rows[] = {
 static const MwuiNode players_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(players_rows)};
 
 static const MwuiNode quickmatch_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "match.quickmatch.title"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_1, .text_key = "match.quickmatch.humans1"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_2, .text_key = "match.quickmatch.humans2"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_HUMANS_3, .text_key = "match.quickmatch.humans3"},
@@ -48,7 +45,6 @@ static const MwuiNode quickmatch_rows[] = {
 static const MwuiNode quickmatch_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quickmatch_rows)};
 
 static const MwuiNode scenario_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "match.scenario.title"},
     {.kind = MWUI_TABS, .id = MATCH_ROW_CATEGORY, .text_key = "match.scenario.category"},
     {.kind = MWUI_CHOICE, .id = MATCH_ROW_ARENA, .text_key = "match.scenario.arena", .value_key = "match.scenario.arena.value"},
     {.kind = MWUI_VIEWPORT, .weight = 1.0f, .stretch = 1},
@@ -58,7 +54,6 @@ static const MwuiNode scenario_rows[] = {
 static const MwuiNode scenario_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(scenario_rows)};
 
 static const MwuiNode options_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "match.options.title"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_START, .text_key = "match.options.start"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
 };
@@ -136,19 +131,14 @@ typedef struct MatchWord {
 static const MatchWord match_words[] = {
     {"match.back", "Back"},
     {"match.confirm", "Confirm"},
-    {"match.multiplayer.title", "Arcade Mode"},
     {"match.multiplayer.versus", "Create Match"},
     {"match.multiplayer.quickmatch", "Quickmatch"},
-    {"match.players.title", "Players"},
     {"match.players.row", "Players"},
-    {"match.quickmatch.title", "Quickmatch"},
     {"match.quickmatch.humans1", "1 Player"},
     {"match.quickmatch.humans2", "2 Players"},
     {"match.quickmatch.humans3", "3 Players"},
     {"match.quickmatch.humans4", "4 Players"},
-    {"match.scenario.title", "Arena"},
     {"match.scenario.arena", "Arena"},
-    {"match.options.title", "Match Options"},
     {"match.options.start", "Start"},
 };
 

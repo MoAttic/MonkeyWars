@@ -206,6 +206,9 @@ static int every_page_builds(void)
             const MwuiNode *node = boxes[i].node;
             TEST_CHECK(!node->text_key || Pak_PageText(nullptr, node->text_key));
             TEST_CHECK(!node->value_key || Pak_PageText(nullptr, node->value_key));
+            /* Only the two questions keep a "title" key: no page carries an invented header. */
+            TEST_CHECK(!node->text_key || strncmp(node->text_key, "pak.title.", 10) != 0 ||
+                       !strcmp(node->text_key, "pak.title.name") || !strcmp(node->text_key, "pak.title.erase"));
             focusable += boxes[i].focusable;
         }
         TEST_CHECK(focusable > 0 && mwui_focus_first(boxes, count) != 0);

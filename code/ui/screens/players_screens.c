@@ -34,15 +34,12 @@ static const struct {
     const char *key;
     const char *text;
 } words[] = {
-    {"players.title", "PLAYER SETTINGS"},       {"players.player", "PLAYER"},
-    {"players.bindings", "GAME BINDINGS"},      {"players.menu", "MENU BINDINGS"},
-    {"players.options", "PLAYER OPTIONS"},      {"players.devices", "INPUT DEVICES"},
-    {"players.reset", "RESET BINDINGS"},        {"players.back", "BACK"},
-    {"bindings.title", "GAME BINDINGS"},        {"bindings.reset", "RESET TO FACTORY BINDS"},
-    {"menubind.title", "MENU BINDINGS"},        {"options.title", "PLAYER OPTIONS"},
-    {"reset.title", "RESET BINDINGS"},          {"reset.warning", "EVERY BIND RETURNS TO THE FACTORY KEYS"},
+    {"players.player", "PLAYER"},               {"players.bindings", "GAME BINDINGS"},
+    {"players.menu", "MENU BINDINGS"},          {"players.options", "PLAYER OPTIONS"},
+    {"players.devices", "INPUT DEVICES"},       {"players.reset", "RESET BINDINGS"},
+    {"players.back", "BACK"},                   {"bindings.reset", "RESET TO FACTORY BINDS"},
+    {"reset.warning", "EVERY BIND RETURNS TO THE FACTORY KEYS"},
     {"reset.yes", "YES"},                       {"reset.no", "NO"},
-    {"devices.title", "INPUT DEVICES"},         {"assign.title", "ASSIGN INPUT DEVICE"},
     {"assign.bindings", "PLAYER BINDINGS"},     {"assign.options", "PLAYER OPTIONS"},
     {"page.movement", "MOVEMENT"},              {"page.combat", "COMBAT"},
     {"page.camera", "CAMERA"},                  {"status.idle", "SELECT A ROW TO REBIND IT"},
@@ -219,7 +216,6 @@ static float level_of(void *state, int id)
 
 /* The trees. A constant tree never holds a position, an inset or a color. */
 static const MwuiNode hub_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "players.title"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLAYER, .text_key = "players.player", .value_key = "players.player.value"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "players.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_MENU_BINDINGS, .text_key = "players.menu"},
@@ -230,7 +226,6 @@ static const MwuiNode hub_rows[] = {
 static const MwuiNode hub_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(hub_rows)};
 
 static const MwuiNode settings_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "players.title"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLAYER, .text_key = "players.player", .value_key = "players.player.value"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "players.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_MENU_BINDINGS, .text_key = "players.menu"},
@@ -242,7 +237,6 @@ static const MwuiNode settings_rows[] = {
 static const MwuiNode settings_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(settings_rows)};
 
 static const MwuiNode reset_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "reset.title"},
     {.kind = MWUI_LABEL, .text_key = "reset.warning"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_YES, .text_key = "reset.yes"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_NO, .text_key = "reset.no"},
@@ -250,7 +244,6 @@ static const MwuiNode reset_rows[] = {
 static const MwuiNode reset_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(reset_rows)};
 
 static const MwuiNode devices_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "devices.title"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 0, .text_key = "devices.row.0", .value_key = "devices.value.0"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 1, .text_key = "devices.row.1", .value_key = "devices.value.1"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 2, .text_key = "devices.row.2", .value_key = "devices.value.2"},
@@ -260,7 +253,6 @@ static const MwuiNode devices_rows[] = {
 static const MwuiNode devices_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(devices_rows)};
 
 static const MwuiNode assign_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "assign.title"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLAYER, .text_key = "assign.player", .value_key = "assign.state"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "assign.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_OPTIONS, .text_key = "assign.options"},
@@ -269,7 +261,6 @@ static const MwuiNode assign_rows[] = {
 static const MwuiNode assign_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(assign_rows)};
 
 static const MwuiNode options_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "options.title"},
     {.kind = MWUI_SLIDER, .id = PLAYERS_ID_ROW_FIRST + 0, .text_key = "options.row.0", .value_key = "options.value.0"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 1, .text_key = "options.row.1", .value_key = "options.value.1"},
     {.kind = MWUI_SLIDER, .id = PLAYERS_ID_ROW_FIRST + 2, .text_key = "options.row.2", .value_key = "options.value.2"},
@@ -296,7 +287,6 @@ static const MwuiNode *build_list(int owner)
     const bool menu = owner == PLAYERS_SCREEN_MENU_BINDINGS;
     const char *prefix = menu ? "menubind" : "bindings";
     int count = 0;
-    list_nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = menu ? "menubind.title" : "bindings.title"};
     list_nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = menu ? "menubind.status" : "bindings.status"};
     if (!menu) {
         list_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLAYER, .text_key = "players.player",

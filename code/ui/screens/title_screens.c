@@ -26,10 +26,8 @@ static const struct {
     {"stats", "Player Stats"},
     {"options", "Options"},
     {"quit_game", "Quit Game"},
-    {"choose", "Choose"},
     {"cheats", "Cheats"},
     {"settings", "Settings"},
-    {"pak_header", "Controller Pak"},
     {"player_profiles", "Player Profiles"},
     {"game_profiles", "Game Profiles"},
     {"pak_notes", "Pak Notes"},
@@ -201,7 +199,6 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
  */
 static const MwuiNode *choose_list(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "choose"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_CHEATS, .text_key = "cheats"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_SETTINGS, .text_key = "settings"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_BACK, .text_key = "back"},
@@ -225,7 +222,6 @@ static const MwuiNode *choose_list(void *state, int *focus_id) {
  */
 static const MwuiNode *pak_menu(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "pak_header"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST, .text_key = "player_profiles"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 1, .text_key = "game_profiles"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_SIX_FIRST + 2, .text_key = "pak_notes"},

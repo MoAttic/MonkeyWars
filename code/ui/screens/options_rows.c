@@ -175,34 +175,34 @@ static const OptRow k_credits_rows[] = {
     BACK,
 };
 
-#define PAGE(id, label, title, width, rows) \
-    {id, label, title, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0]))}
+#define PAGE(id, label, width, rows) \
+    {id, label, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0]))}
 #define TAB_PAGE(id, label, tabs_arr, width, rows) \
-    {id, label, nullptr, (tabs_arr), (int)(sizeof(tabs_arr) / sizeof((tabs_arr)[0])), (width), rows, \
+    {id, label, (tabs_arr), (int)(sizeof(tabs_arr) / sizeof((tabs_arr)[0])), (width), rows, \
      (int)(sizeof(rows) / sizeof((rows)[0]))}
 
 static const OptPage k_pages[] = {
-    PAGE(4, "Archive options", "OPTIONS", 280.0f, k_archive_rows),
-    PAGE(6, "Volume options", "VOLUME", 260.0f, k_volume_rows),
-    PAGE(13, "Volume sliders", "VOLUME", 260.0f, k_popup_rows),
-    PAGE(28, "Cheats archive", "CHEATS", 240.0f, k_cheat_rows),
-    PAGE(20001, "Options", nullptr, 180.0f, k_options_rows),
+    PAGE(4, "Archive options", 280.0f, k_archive_rows),
+    PAGE(6, "Volume options", 260.0f, k_volume_rows),
+    PAGE(13, "Volume sliders", 260.0f, k_popup_rows),
+    PAGE(28, "Cheats archive", 240.0f, k_cheat_rows),
+    PAGE(20001, "Options", 180.0f, k_options_rows),
     TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
     TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows),
-    PAGE(20007, "Advanced video", "ADVANCED VIDEO", 290.0f, k_advanced_rows),
-    PAGE(20028, "Sound options", "SOUND OPTIONS", 260.0f, k_sound_rows),
-    PAGE(20029, "Sound apply confirmation", "APPLY SOUND CHANGES", 260.0f, k_popup_rows),
-    PAGE(20030, "Apply changes confirmation", "APPLY CHANGES", 260.0f, k_popup_rows),
-    PAGE(20032, "Cheats", "CHEATS", 260.0f, k_cheats_rows),
-    PAGE(20033, "Credits", "CREDITS", 220.0f, k_credits_rows),
-    PAGE(20034, "Audio output", "AUDIO OUTPUT", 280.0f, k_sound_output_rows),
+    PAGE(20007, "Advanced video", 290.0f, k_advanced_rows),
+    PAGE(20028, "Sound options", 260.0f, k_sound_rows),
+    PAGE(20029, "Sound apply confirmation", 260.0f, k_popup_rows),
+    PAGE(20030, "Apply changes confirmation", 260.0f, k_popup_rows),
+    PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
+    PAGE(20033, "Credits", 220.0f, k_credits_rows),
+    PAGE(20034, "Audio output", 280.0f, k_sound_output_rows),
 };
 
 /** The live node storage of one page. */
 typedef struct OptBuilt {
     const OptPage *page;
     MwuiNode root;
-    MwuiNode kids[OPT_MAX_ROWS + 1];
+    MwuiNode kids[OPT_MAX_ROWS + 1]; /* one slot for the tab strip */
     char vkey[OPT_MAX_ROWS][8];
 } OptBuilt;
 
@@ -442,8 +442,6 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     built->page = page;
     if (page->tab_count > 0) {
         built->kids[written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = page->tabs[active_tab]};
-    } else if (page->title) {
-        built->kids[written++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = page->title};
     }
     for (int i = 0; i < page->count; ++i) {
         const OptRow *row = &page->rows[i];

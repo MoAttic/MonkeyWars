@@ -20,7 +20,7 @@ enum { RESULTS_COUNTDOWN_CAPACITY = 48 };
 static int s_countdown_seconds = -1;
 static char s_countdown_text[RESULTS_COUNTDOWN_CAPACITY];
 
-/* Screen 17: the results page. A title, the model preview, the countdown, and the action bar below. */
+/* Screen 17: the results page. The model preview, the countdown, and the action bar below. */
 static const MwuiNode s_results_rows[] = {
     {.kind = MWUI_BUTTON, .id = RESULTS_ROW_NEXT, .text_key = "results.next"},
     {.kind = MWUI_BUTTON, .id = RESULTS_ROW_EXIT, .text_key = "results.exit"},
@@ -28,7 +28,6 @@ static const MwuiNode s_results_rows[] = {
 };
 
 static const MwuiNode s_results_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "results.title"},
     {.kind = MWUI_VIEWPORT, .id = RESULTS_VIEW_MODEL, .weight = 1.0f},
     {.kind = MWUI_LABEL, .text_key = "results.countdown"},
     {.kind = MWUI_HBOX, MWUI_CHILDREN(s_results_rows)},
@@ -43,7 +42,6 @@ static const MwuiNode s_preview_rows[] = {
 };
 
 static const MwuiNode s_preview_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "results.preview_title"},
     {.kind = MWUI_VIEWPORT, .id = RESULTS_PREVIEW_VIEW_MODEL, .weight = 1.0f},
     {.kind = MWUI_LABEL, .text_key = "results.countdown"},
     {.kind = MWUI_VBOX, MWUI_CHILDREN(s_preview_rows)},
@@ -97,12 +95,6 @@ static const char *results_text(void *state, const char *key) {
     (void)state;
     if (!key) {
         return NULL;
-    }
-    if (strcmp(key, "results.title") == 0) {
-        return "Match Results";
-    }
-    if (strcmp(key, "results.preview_title") == 0) {
-        return "Results Preview";
     }
     if (strcmp(key, "results.next") == 0) {
         return "Next Game";

@@ -76,7 +76,6 @@ static const MwuiNode *expansions_build(void *state, int *focus_id)
     static MwuiNode root;
 
     int n = 0;
-    kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.title"};
     kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.packs"};
     kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.overrides"};
     if (s_notice_line[0])
@@ -101,8 +100,6 @@ static const char *expansions_text(void *state, const char *key)
     (void)state;
     if (!key)
         return nullptr;
-    if (strcmp(key, "exp.title") == 0)
-        return "EXPANSIONS / MODS";
     if (strcmp(key, "exp.packs") == 0)
         return s_editions_line;
     if (strcmp(key, "exp.overrides") == 0)

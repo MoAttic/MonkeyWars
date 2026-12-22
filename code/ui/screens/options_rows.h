@@ -61,7 +61,6 @@ typedef struct OptRow {
 typedef struct OptPage {
     int owner;
     const char *name;
-    const char *title;
     const char *const *tabs;
     int tab_count;
     float min_w;

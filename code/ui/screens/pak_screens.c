@@ -102,7 +102,6 @@ static char *ring_next(void)
 static void page_slots(void)
 {
     static const char *const keys[PAK_SLOTS] = {"pak.slot.0", "pak.slot.1", "pak.slot.2", "pak.slot.3"};
-    add_label("pak.title.slots");
     for (int i = 0; i < PAK_SLOTS; ++i)
         add_button(PAK_ID_SLOT + i, keys[i], false);
     add_button(PAK_ID_BACK, "pak.back", false);
@@ -114,7 +113,6 @@ static void page_slots(void)
 static void page_profiles(void)
 {
     static const char *const keys[PAK_PROFILES] = {"pak.profile.0", "pak.profile.1", "pak.profile.2", "pak.profile.3"};
-    add_label("pak.title.profiles");
     add_label("pak.free");
     for (int i = 0; i < PAK_PROFILES; ++i)
         add_button(PAK_ID_PROFILE + i, keys[i], false);
@@ -148,7 +146,6 @@ static void page_notes(void)
         "pak.note.0", "pak.note.1", "pak.note.2",  "pak.note.3",  "pak.note.4",  "pak.note.5",
         "pak.note.6", "pak.note.7", "pak.note.8",  "pak.note.9",  "pak.note.10", "pak.note.11",
         "pak.note.12", "pak.note.13", "pak.note.14", "pak.note.15"};
-    add_label("pak.title.notes");
     for (int i = 0; i < PAK_NOTES; ++i)
         add_button(PAK_ID_NOTE + i, keys[i], !Pak_State()->notes[i].used);
     add_button(PAK_ID_BACK, "pak.back", false);
@@ -159,7 +156,6 @@ static void page_notes(void)
  */
 static void page_note(void)
 {
-    add_label("pak.title.note");
     add_label("pak.note.selected");
     add_button(PAK_ID_NOTE_ERASE, "pak.erase", false);
     add_button(PAK_ID_BACK, "pak.back", false);
@@ -181,7 +177,6 @@ static void page_erase(void)
  */
 static void page_dexdrive(void)
 {
-    add_label("pak.title.dexdrive");
     add_button(PAK_ID_DEX_SAVE, "pak.dex.save", false);
     add_button(PAK_ID_DEX_LOAD, "pak.dex.load", false);
     add_button(PAK_ID_BACK, "pak.back", false);
@@ -260,13 +255,8 @@ static const char *fixed_text(const char *key)
         const char *key;
         const char *text;
     } table[] = {
-        {"pak.title.slots", "CONTROLLER PAK"},
-        {"pak.title.profiles", "PLAYER PROFILES"},
         {"pak.title.name", "ENTER A NAME"},
-        {"pak.title.notes", "NOTES ON THE CARD"},
-        {"pak.title.note", "NOTE"},
         {"pak.title.erase", "ERASE THIS NOTE?"},
-        {"pak.title.dexdrive", "DEXDRIVE FILE"},
         {"pak.back", "BACK"},
         {"pak.notes", "NOTES"},
         {"pak.dexdrive", "DEXDRIVE"},

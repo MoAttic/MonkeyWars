@@ -36,7 +36,6 @@ typedef struct PauseWord {
 } PauseWord;
 
 static const PauseWord k_words[] = {
-    {"pause.title", "PAUSED"},
     {"pause.resume", "Resume"},
     {"pause.options", "Options"},
     {"pause.skip", "Skip Map"},
@@ -59,13 +58,11 @@ static const PauseWord k_words[] = {
     {"tab.page.advanced", "Advanced Video"},
     {"tab.gamma", "Gamma"},
     {"tab.back", "Back"},
-    {"compact.title", "OPTIONS"},
     {"compact.blood", "Blood"},
     {"compact.layout", "Two Player Screen"},
     {"compact.gamma", "Gamma"},
     {"compact.controls", "Control Options"},
     {"compact.back", "Back"},
-    {"match.title", "MATCH"},
     {"match.laps", "Laps"},
     {"match.players", "Players"},
     {"match.other", "Other Limit"},
@@ -76,7 +73,6 @@ static const PauseWord k_words[] = {
     {"match.start", "Start Match"},
     {"match.seat", "Seat Players"},
     {"match.back", "Back"},
-    {"rules.title", "EXTRA OPTIONS"},
     {"rules.cheat0", "Cheat One"},
     {"rules.cheat1", "Cheat Two"},
     {"rules.cheat2", "Cheat Three"},
@@ -141,7 +137,6 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     PauseTree *tree = state;
     int count = 0;
     G_PauseSnapshot(&tree->view);
-    tree->rows[count++] = pause_node(MWUI_LABEL, 0, "pause.title", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_RESUME, "pause.resume", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_OPTIONS, "pause.options", nullptr);
     if (tree->view.skip_row != PAUSE_SKIP_HIDDEN) {
@@ -244,14 +239,13 @@ static const MwuiNode *pause_build_tab(void *state, int *focus_id) {
 static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
-    tree->rows[0] = pause_node(MWUI_LABEL, 0, "compact.title", nullptr);
-    tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
-    tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
-    tree->rows[3] = pause_node(MWUI_SLIDER, PAUSE_ROW_GAMMA, "compact.gamma", "value.gamma");
-    tree->rows[4] = pause_node(MWUI_BUTTON, PAUSE_ROW_CONTROLS, "compact.controls", nullptr);
-    tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_COMPACT_BACK, "compact.back", nullptr);
+    tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
+    tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
+    tree->rows[2] = pause_node(MWUI_SLIDER, PAUSE_ROW_GAMMA, "compact.gamma", "value.gamma");
+    tree->rows[3] = pause_node(MWUI_BUTTON, PAUSE_ROW_CONTROLS, "compact.controls", nullptr);
+    tree->rows[4] = pause_node(MWUI_BUTTON, PAUSE_ROW_COMPACT_BACK, "compact.back", nullptr);
     *focus_id = PAUSE_ROW_BLOOD;
-    return pause_panel(tree, 6, 0.0f);
+    return pause_panel(tree, 5, 0.0f);
 }
 
 /**
@@ -263,22 +257,21 @@ static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
 static const MwuiNode *pause_build_match(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
-    tree->rows[0] = pause_node(MWUI_LABEL, 0, "match.title", nullptr);
-    tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAPS, "match.laps", "value.laps");
-    tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_PLAYERS, "match.players", "value.players");
-    tree->rows[3] = pause_node(MWUI_CHOICE, PAUSE_ROW_OTHER, "match.other", "value.other");
-    tree->rows[4] = pause_node(MWUI_CHOICE, PAUSE_ROW_SCORE, "match.score", "value.score");
+    tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAPS, "match.laps", "value.laps");
+    tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_PLAYERS, "match.players", "value.players");
+    tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_OTHER, "match.other", "value.other");
+    tree->rows[3] = pause_node(MWUI_CHOICE, PAUSE_ROW_SCORE, "match.score", "value.score");
     for (int i = 0; i < 4; i++) {
-        tree->rows[1 + i].disabled = tree->view.match_row_off[i];
+        tree->rows[i].disabled = tree->view.match_row_off[i];
     }
-    tree->rows[5] = pause_node(MWUI_CHOICE, PAUSE_ROW_COUNT, "match.count", "value.count");
-    tree->rows[6] = pause_node(MWUI_CHOICE, PAUSE_ROW_RULE, "match.rule", "value.rule");
-    tree->rows[7] = pause_node(MWUI_CHOICE, PAUSE_ROW_RANK, "match.rank", "value.rank");
-    tree->rows[8] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
-    tree->rows[9] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_SEAT, "match.seat", nullptr);
-    tree->rows[10] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
+    tree->rows[4] = pause_node(MWUI_CHOICE, PAUSE_ROW_COUNT, "match.count", "value.count");
+    tree->rows[5] = pause_node(MWUI_CHOICE, PAUSE_ROW_RULE, "match.rule", "value.rule");
+    tree->rows[6] = pause_node(MWUI_CHOICE, PAUSE_ROW_RANK, "match.rank", "value.rank");
+    tree->rows[7] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
+    tree->rows[8] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_SEAT, "match.seat", nullptr);
+    tree->rows[9] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
     *focus_id = PAUSE_ROW_MATCH_START;
-    return pause_panel(tree, 11, 0.0f);
+    return pause_panel(tree, 10, 0.0f);
 }
 
 /**
@@ -295,18 +288,17 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
     PauseTree *tree = state;
     int first = -1;
     G_PauseSnapshot(&tree->view);
-    tree->rows[0] = pause_node(MWUI_LABEL, 0, "rules.title", nullptr);
     for (int i = 0; i < PAUSE_CHEAT_COUNT; i++) {
-        tree->rows[1 + i] = pause_node(MWUI_CHOICE, PAUSE_ROW_CHEAT0 + i, labels[i], values[i]);
-        tree->rows[1 + i].disabled = tree->view.cheat_locked[i];
+        tree->rows[i] = pause_node(MWUI_CHOICE, PAUSE_ROW_CHEAT0 + i, labels[i], values[i]);
+        tree->rows[i].disabled = tree->view.cheat_locked[i];
         if (first < 0 && !tree->view.cheat_locked[i]) {
             first = PAUSE_ROW_CHEAT0 + i;
         }
     }
-    tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_CODE, "rules.code", nullptr);
-    tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
+    tree->rows[PAUSE_CHEAT_COUNT] = pause_node(MWUI_BUTTON, PAUSE_ROW_CODE, "rules.code", nullptr);
+    tree->rows[PAUSE_CHEAT_COUNT + 1] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
     *focus_id = first > 0 ? first : PAUSE_ROW_CODE;
-    return pause_panel(tree, 7, 0.0f);
+    return pause_panel(tree, PAUSE_CHEAT_COUNT + 2, 0.0f);
 }
 
 /**

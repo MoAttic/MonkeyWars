@@ -27,7 +27,6 @@ static const char *const trials_level_keys[TRIALS_LEVEL_COUNT] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_LEVEL_FIRST + (index), .text_key = "trials.level." #index}
 
 static const MwuiNode catalog_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.catalog.title"},
     TRIALS_LEVEL_ROW(0),
     TRIALS_LEVEL_ROW(1),
     TRIALS_LEVEL_ROW(2),
@@ -44,7 +43,6 @@ static const MwuiNode catalog_children[] = {
 static const MwuiNode catalog_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(catalog_children)};
 
 static const MwuiNode options_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.options.title"},
     {.kind = MWUI_LABEL, .text_key = "trials.options.level"},
     {.kind = MWUI_CHOICE, .id = TRIALS_ID_RULES, .text_key = "trials.rules", .value_key = "trials.rules.value"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_START, .text_key = "trials.start"},
@@ -53,7 +51,6 @@ static const MwuiNode options_children[] = {
 static const MwuiNode options_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(options_children)};
 
 static const MwuiNode stats_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.stats.title"},
     {.kind = MWUI_TABS, .id = TRIALS_ID_PLAYER, .text_key = "trials.player.value"},
     {.kind = MWUI_LABEL, .text_key = "trials.stats.kills"},
     {.kind = MWUI_LABEL, .text_key = "trials.stats.deaths"},
@@ -63,7 +60,6 @@ static const MwuiNode stats_children[] = {
 static const MwuiNode stats_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(stats_children)};
 
 static const MwuiNode reset_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.reset.title"},
     {.kind = MWUI_LABEL, .text_key = "trials.reset.message"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_YES, .text_key = "trials.yes"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_NO, .text_key = "trials.no"},
@@ -71,7 +67,6 @@ static const MwuiNode reset_children[] = {
 static const MwuiNode reset_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(reset_children)};
 
 static const MwuiNode submenu_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.submenu.title"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_TWO_PLAYER, .text_key = "trials.two"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
@@ -79,7 +74,6 @@ static const MwuiNode submenu_children[] = {
 static const MwuiNode submenu_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(submenu_children)};
 
 static const MwuiNode notice_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.notice.title"},
     {.kind = MWUI_LABEL, .text_key = "trials.notice.message"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
@@ -187,13 +181,7 @@ static const TrialsWord trials_fixed[] = {
     {"trials.one", "One Player Trials"},
     {"trials.two", "Two Player Trials"},
     {"trials.reset", "Reset Profile"},
-    {"trials.catalog.title", "Trial Catalog"},
-    {"trials.options.title", "Trial Options"},
-    {"trials.stats.title", "Player Stats"},
-    {"trials.reset.title", "Reset Profile"},
     {"trials.reset.message", "This erases the profile of every player."},
-    {"trials.submenu.title", "Trials"},
-    {"trials.notice.title", "Controller Needed"},
     {"trials.notice.message", "Two Player Trials need a second controller."},
     {"trials.rules", "Rules"},
 };

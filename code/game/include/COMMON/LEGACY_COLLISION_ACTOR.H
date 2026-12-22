@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_LEGACY_COLLISION_ACTOR_H
@@ -137,8 +136,6 @@ struct Shared_CollisionMoveFrame {
 typedef Shared_CollisionActor UnicolActor;
 typedef UnicolCurrentActorRoom UnicolCurrentActor;
 typedef Shared_CollisionProbeState CollisionProbeState;
-extern unsigned char g_playerCollisionProbe[];
-#define g_playerCollisionProbe STORAGE_VIEW(g_playerCollisionProbe, CollisionProbeState)
 typedef Shared_CollisionSurface UnicolSurfaceRecord;
 #if defined(__has_include)
 #endif

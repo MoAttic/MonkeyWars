@@ -21,48 +21,11 @@ struct FlickerUpdateState {
     s32 armed;
 };
 
-struct MenuFadeWidget;
-struct MenuFadeWidget {
-    void *parent, *sibling, *child;
-    s16 kindA;
-    s16 kindB;
-    char pad10[0x12 - 0x10];
-    s16 flags;
-    char pad14[0x20 - 0x14];
-    union { s32 progressXWord; f32 progressX; };
-    f32 progressY;
-    char pad28[0x2C - 0x28];
-    u32 colours[4];
-    char pad3C[__builtin_offsetof(struct Element, defaultFocus) - __builtin_offsetof(struct Element, links) - 16];
-    void *frame;
-#line 37
-    void *item;
-#line 38
-    f32 scaleX;
-    f32 scaleY;
-    char pad54[4];
-    s32 phase;
-    s32 running;
-    u32 copies[4];
-    u32 greenStep;
-    u32 redStep;
-    s32 active;
-};
 
 struct Animation;
 typedef struct Animation Animation;
 
-struct FlickerStartView;
 struct ResourceSmpFlickerCreateFlickerWidget;
-struct FlickerStartView {
-    char pad0[__builtin_offsetof(struct FlickerUpdateState, flickering)];
-    s32 busy;
-    char pad48[0x4C - 0x48];
-    s32 entries[(0x74 - 0x4C) / 4];
-    s32 index;
-    void *target;
-#line 61
-};
 
 extern float g_fadeWidgetInitialScale;
 
@@ -101,8 +64,6 @@ struct FlickerActivityView {
 
 struct FrameSequence;
 
-struct MenuFadeWidget;
-typedef struct MenuFadeWidget MenuFadeWidget;
 
 
 struct FlickerActivityView;

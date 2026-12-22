@@ -43,12 +43,6 @@ struct TriggerStateBitDescriptor {
     u8 bitIndex; /* 0x13: persistent trigger bit */
 };
 
-struct Tables;
-struct Tables {
-    char pad0[0x11D0];
-    void *items[2];
-#line 50
-};
 
 
 
@@ -68,8 +62,6 @@ extern void Menu_AssignBit(u8 *bits, s32 n, s32 set);
 
 extern float g_trackStartTargetFallbackX;
 
-struct Tables;
-typedef struct Tables Tables;
 
 extern u32 Menu_TestBit(u8 *bits, s32 index);
 

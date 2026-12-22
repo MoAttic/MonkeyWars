@@ -135,8 +135,6 @@ struct Profile {
 };
 typedef struct Profile Profile;
 
-struct Shared_Emitter;
-typedef struct Shared_Emitter Shared_Emitter;
 
 struct Matrix;
 struct Matrix {
@@ -155,19 +153,7 @@ struct Controls {
 struct Shared_Quad;
 typedef struct Shared_Quad Shared_Quad;
 
-struct Shared_Emitter;
 struct Shared_Model;
-struct Shared_Emitter {
-    char pad0[0x8];
-    CVector3 pos;
-    void *model;
-#line 162
-    char pad18[0x28];
-    f32 reservedFloat;
-    char pad44[0x18];
-    Shared_Quad rotation;
-    f32 yaw;
-};
 
 struct Shared_Effect;
 struct Shared_Effect {
@@ -364,14 +350,6 @@ struct View;
 struct ActorOwnerView;
 typedef struct ActorOwnerView ActorOwnerView;
 
-struct PakStatusProfile;
-struct PakStatusProfile {
-    u16 words[4];
-    char pad8[0x78];
-    u8 flags;
-    char pad81[3];
-    u8 name[8];
-};
 
 struct PlayerDamageFlagsView;
 struct PlayerDamageFlagsView {
@@ -492,7 +470,6 @@ typedef struct PlayerDamageFlagsView PlayerDamageFlagsView;
 
 
 struct PlayerSavedProfileOwner;
-struct PakStatusProfile;
 struct PlayerSavedProfileOwner {
     char pad[0x5D8];
     void *settings;
@@ -507,8 +484,6 @@ struct AnimationEventMaskView {
 
 extern int g_pakStartButtonLatched;
 
-struct PakStatusProfile;
-typedef struct PakStatusProfile PakStatusProfile;
 #if defined(__has_include)
 #endif
 #endif

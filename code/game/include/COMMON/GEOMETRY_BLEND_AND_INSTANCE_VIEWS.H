@@ -22,19 +22,9 @@ struct GeometryModelInstanceEntry {
 #line 20
 };
 
-struct ResourceSource;
-struct ResourceSource {
-    s32 flags;
-    u16 id;
-    u8 pad6[0x11];
-    u8 environmentAlpha; /* 0x17, the intensity pass's primitive alpha */
-    u16 copiedHalfFirst;
-    u16 copiedHalfSecond;
-};
 
 struct GeometryModelInstanceEntry;
 struct NodeGeometryGroupModelInstances;
-struct ResourceSource;
 struct NodeGeometryGroupModelInstances {
     u32 key;
     void *source;
@@ -69,8 +59,6 @@ extern u32 g_geometryPreviousModePreset;
 extern float g_geometryLightDirectionScale;
 
 
-struct ResourceSource;
-typedef struct ResourceSource ResourceSource;
 
 struct Owner104;
 typedef struct Owner104 Owner104;

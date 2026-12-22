@@ -25,15 +25,6 @@ extern float g_actorPartsViewEffectTuning[2];
 
 
 
-struct ActorAnimationResetState;
-struct ActorAnimationResetState {
-    unsigned char padding_0[256];
-    s32 flags;
-    s32 animationTime;
-    unsigned char padding_108[6];
-    s8 animationPending;
-    s8 animationChanged;
-};
 
 extern int g_actorRootMotionSampleCount;
 
@@ -74,16 +65,6 @@ struct ActorModelResourceView {
 #line 72
 };
 
-struct ActorPoseBufferState;
-struct ActorPoseBufferState {
-    unsigned char padding_0[180];
-    void *poseMatrices;
-    void *previousPoseMatrices;
-    s32 clearedWordFirst;
-    s32 clearedWordSecond;
-    unsigned char padding_C4[60];
-    s32 flags;
-};
 
 struct ActorModelLoadState;
 struct ActorModelLoadState {
@@ -138,8 +119,6 @@ struct BlendPartBlockView {
     u32 words[6];
 };
 
-struct ActorPoseBufferState;
-typedef struct ActorPoseBufferState ActorPoseBufferState;
 
 struct TypeEntry;
 typedef struct TypeEntry TypeEntry;
@@ -147,8 +126,6 @@ typedef struct TypeEntry TypeEntry;
 
 
 
-struct ActorAnimationResetState;
-typedef struct ActorAnimationResetState ActorAnimationResetState;
 
 
 

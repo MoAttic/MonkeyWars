@@ -4,36 +4,7 @@
 #define COMMON_SLOTRECATCV1_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct ArchiveChunkImageSlot;
-struct ArchiveChunkImageSlot {
-    char pad0[8];
-    u16 flags;
-    char padA[2];
-    char data[32];
-};
 
-struct ArchiveChunkImageEntry;
-struct ArchiveChunkImageSlot;
-struct ArchiveChunkImageEntry {
-    s32 active;
-    char pad4[0x300];
-    void *buffers[96];
-#line 19
-    void *ns;
-#line 20
-    char pad488[4];
-    void *def;
-#line 22
-    char pad490[0xC];
-};
-struct ArchiveChunkImageEntry;
-struct PoolFrontendReleaseChunkImages;
-struct PoolFrontendReleaseChunkImages {
-    s16 count;
-    char pad2[6];
-    void *entries;
-#line 30
-};
 
 
 extern void Node_SkipResourceOperation(void);
@@ -42,41 +13,16 @@ struct ArchiveTextureEntry;
 typedef struct ArchiveTextureEntry ArchiveTextureEntry;
 
 
-struct ArchiveOwnedImageSlot;
-struct ArchiveOwnedImageSlot {
-    char pad0[4];
-    s32 owner;
-    u16 flags;
-    char padA[2];
-    char data[32];
-};
 
 
-struct ArchiveChunkImageListsView;
-struct ArchiveChunkImageListsView {
-    char pad[0x484];
-    void *primary;
-#line 53
-    void *optional;
-#line 54
-    char rest[16];
-};
 
 
-struct ResourceFrontendUpdateImageReleaseTimers;
-struct ResourceFrontendUpdateImageReleaseTimers {
-    void *data;
-#line 61
-    s32 flags;
-    char pad8[0x14];
-};
 struct TimerFrontendUpdateImageReleaseTimers;
 struct TimerFrontendUpdateImageReleaseTimers {
     s32 owner;
     s16 delay;
 };
 struct ArchiveImageReleasePool;
-struct ResourceFrontendUpdateImageReleaseTimers;
 struct TimerFrontendUpdateImageReleaseTimers;
 struct ArchiveImageReleasePool {
     s16 count;
@@ -103,44 +49,15 @@ struct WidgetRecordValueQuadView {
 
 extern s32 Node_GetFirstResourceScreen(void);
 
-struct PoolFrontendReleaseChunkImages;
-typedef struct PoolFrontendReleaseChunkImages PoolFrontendReleaseChunkImages;
-
-struct ButtonWidget;
-typedef struct ButtonWidget ButtonWidget;
 
 
 
-struct ArchiveChunkImageSlot;
-typedef struct ArchiveChunkImageSlot ArchiveChunkImageSlot;
+
 
 
 
 extern s16 Node_GetTextureEntryHeight(s32 index);
 
-struct ArchiveOwnedImageEntry;
-struct ArchiveOwnedImageSlot;
-struct ArchiveOwnedImageEntry {
-    s32 active;
-    char pad4[0x300];
-    void *buffers[96];
-#line 116
-    void *pages;
-#line 117
-    char pad488[4];
-    void *def;
-#line 119
-    unsigned char refCount;
-    char pad491[0xB];
-};
-struct ArchiveOwnedImageEntry;
-struct PoolFrontendReleaseActiveChunkImages;
-struct PoolFrontendReleaseActiveChunkImages {
-    s16 count;
-    char pad2[6];
-    void *entries;
-#line 128
-};
 
 struct Style;
 struct Style {
@@ -208,8 +125,6 @@ extern s16 Node_GetTextureEntryWidth(s32 index);
 
 
 
-struct ArchiveOwnedImageSlot;
-typedef struct ArchiveOwnedImageSlot ArchiveOwnedImageSlot;
 
 struct Style;
 typedef struct Style Style;
@@ -220,67 +135,16 @@ struct ArchiveImageReleasePool;
 typedef struct ArchiveImageReleasePool ArchiveImageReleasePool;
 
 struct Pair14;
-struct ButtonWidget;
-struct ButtonWidget {
-    char pad0[0x2C];
-    void *normal;
-#line 209
-    void *highlighted;
-#line 210
-    void *pressed;
-#line 211
-};
 
-struct FileState;
 struct ArchiveTextureDataEntryView;
 struct FrontendTextureTimerEntry;
-struct ChunkFrontendEvictExpiredImages;
-struct FileState {
-    s32 streamHandle;
-    char pad4[0x244];
-    s32 textureDataOffset;
-    char pad24C[0x10];
-    s16 count;
-    void *entries;
-#line 224
-    char pad264[4];
-    void *resources;
-#line 226
-    char pad26C[4];
-    s16 chunkCount;
-    char pad272[6];
-    void *chunks;
-#line 230
-    char pad27C[0x28];
-    s32 locked;
-};
 
-struct PoolFrontendReleaseActiveChunkImages;
-typedef struct PoolFrontendReleaseActiveChunkImages PoolFrontendReleaseActiveChunkImages;
 
-struct FileState;
-typedef struct FileState FileState;
 
 struct WidgetRecordValueQuadView;
 
 extern s32 Node_GetTextureChromaKey(s32 index);
 
-struct ChunkFrontendEvictExpiredImages;
-struct ArchiveOwnedImageSlot;
-struct FontGlyphCountView;
-struct ChunkFrontendEvictExpiredImages {
-    void *active;
-#line 249
-    char pad4[0x480];
-    void *slots;
-#line 251
-    char pad488[4];
-    void *header;
-#line 253
-    u8 live;
-    char pad491[0xB];
-};
-struct ChunkFrontendEvictExpiredImages;
 struct ArchiveTextureDataEntryView;
 struct FrontendTextureTimerEntry;
 #if defined(__has_include)

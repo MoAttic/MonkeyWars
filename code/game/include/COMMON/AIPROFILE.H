@@ -307,19 +307,9 @@ struct CCameraText_t;
 
 
 
-struct PlayerCameraMotionView;
-typedef struct PlayerCameraMotionView PlayerCameraMotionView;
 
 
-struct PlayerNameProfileView;
-typedef struct PlayerNameProfileView PlayerNameProfileView;
 
-struct PlayerNameProfileView;
-struct PlayerNameProfileView {
-    char pad0[0x5D8];
-    void *profile;
-#line 304
-};
 
 struct ScreenMessageTextView;
 typedef struct ScreenMessageTextView ScreenMessageTextView;
@@ -376,15 +366,6 @@ typedef struct ModelBlend ModelBlend;
 struct Course;
 typedef struct Course Course;
 
-struct PlayerCameraMotionView;
-struct PlayerCameraMotionView {
-    char pad0[0x18];
-    void *definition;
-#line 364
-    char pad18[0x38 - 0x18 - sizeof(void *)];
-#line 365
-    s32 flags;
-};
 
 
 struct ActorModelIndexView;

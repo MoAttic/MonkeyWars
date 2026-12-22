@@ -52,8 +52,6 @@ extern s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *lev
 
 struct World;
 
-struct SceneCounterPairView;
-typedef struct SceneCounterPairView SceneCounterPairView;
 
 
 
@@ -124,13 +122,6 @@ struct SceneTypeFourteenActorListView {
 
 extern SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFourteenActorListView *world, s32 id);
 
-struct SceneCounterPairView;
-struct SceneCounterPairView {
-    unsigned char padding_0[32];
-    s32 packBankOffset;
-    unsigned char padding_24[44];
-    s32 packDirectory;
-};
 
 
 

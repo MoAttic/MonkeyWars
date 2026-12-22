@@ -12,7 +12,6 @@ struct Held;
 struct Mode;
 struct Model;
 struct Mount;
-struct PakStatusProfile;
 struct Record;
 struct Rider;
 struct Settings;
@@ -34,13 +33,7 @@ struct DialogPlayerState;
 struct RenderBufferResources;
 
 
-struct OwnerPakBeginProfileLoad;
-struct OwnerPakBeginProfileLoad {
-    char pad0[0x328];
-    s32 flags;
-};
 struct MenuPakBeginProfileLoad;
-struct OwnerPakBeginProfileLoad;
 
 
 struct MenuPakConfirmProfileOrDeleteNote;

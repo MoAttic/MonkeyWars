@@ -11,38 +11,14 @@
 
 
 
-struct CharacterSelectionRoot;
-struct CharacterSelectionRoot {
-    void *screen;
-#line 15
-    s32 panel;
-    char pad8[8];
-    s32 choice;
-    s32 phase;
-};
 
 extern void Menu_RefreshCharacterUnlocks(void);
 
-struct PanelRecord;
-struct PanelRecord {
-    char pad[0x14];
-    s32 mode;
-    char pad18[8];
-    char target;
-    char pad21[0x4A7];
-};
 
 
 struct RosterSlot;
 typedef struct RosterSlot RosterSlot;
 
-struct CharacterVariantSelectionEntry;
-struct CharacterVariantSelectionEntry {
-    char pad[0x10];
-    int target;
-    int active;
-    char pad18[0x4C8 - 0x18];
-};
 
 
 
@@ -76,8 +52,6 @@ struct CharacterData_t {
     char pad6C[4];
 };
 
-struct CharacterVariantSelectionEntry;
-typedef struct CharacterVariantSelectionEntry CharacterVariantSelectionEntry;
 
 struct CharacterScreenCell;
 struct CharacterScreenCell {
@@ -85,15 +59,11 @@ struct CharacterScreenCell {
     u16 pad;
 };
 
-struct CharacterSelectionRoot;
-typedef struct CharacterSelectionRoot CharacterSelectionRoot;
 
 
 struct StateMenuCancelCharacterConfirmation;
 typedef struct StateMenuCancelCharacterConfirmation StateMenuCancelCharacterConfirmation;
 
-struct PanelRecord;
-typedef struct PanelRecord PanelRecord;
 
 
 

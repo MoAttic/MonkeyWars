@@ -1,12 +1,9 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef COMMON_RECTANGLE_DRAW_H
 #define COMMON_RECTANGLE_DRAW_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
 /* Five cached flag groups written together by Combine_ConfigurePrimitiveRenderFlags. */
-extern unsigned char g_combineRenderSwitches[];
-#define g_combineRenderSwitches STORAGE_VIEW(g_combineRenderSwitches, RecGobjinstSampleBoneTranslation)
 extern s32 g_combineTextureTileMode;
 extern s32 g_combineTextureRenderMode;
 extern s32 g_combineRectangleColor;

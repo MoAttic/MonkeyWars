@@ -33,14 +33,6 @@ extern struct PlayerJoinRequestEntry g_joinRequestEntries[3];
 
 extern s32 Join_CountUsedSlots(void);
 
-typedef struct RequestDrawScreen {
-    char pad0[8];
-    void *roots[3];
-#line 37
-    s32 selected;
-    s32 timer;
-    s32 count;
-} RequestDrawScreen;
 typedef struct RequestDrawPair { s32 first, second; } RequestDrawPair;
 extern s32 Join_FindJoinModelIndex(s32, s32);
 extern RequestDrawPair g_joinRequestDrawPairs[];

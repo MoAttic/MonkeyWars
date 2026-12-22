@@ -27,8 +27,6 @@ struct RecordSmpButtonEnsureButtonWrapper {
     void *handler;
 };
 
-struct Mixer;
-typedef struct Mixer Mixer;
 
 struct sm_dlmultiuser_t;
 typedef struct sm_dlmultiuser_t sm_dlmultiuser;
@@ -68,38 +66,16 @@ struct MenuCountedSlotValueArrayView {
     s32 values[1];
 };
 
-struct MenuOverlayTargetView;
-struct MenuOverlayTargetView {
-    char pad[__builtin_offsetof(struct Element, flags)];
-    u16 flags;
-    char pad14[__builtin_offsetof(struct Element, links[3]) - __builtin_offsetof(struct Element, rect)];
-    void *target;
-#line 70
-};
 
-struct MenuOverlayTargetView;
 
 extern void SmpButton_WrapButtonWidget(s32 widgetId);
 
-struct MenuSlotValueArrayView;
-struct MenuSlotValueArrayView {
-    char pad[__builtin_offsetof(struct Element, defaultFocus) + 6 * sizeof(void *)];
-    s32 values[1];
-};
 
 extern void SmpButton_RegisterButtonClass(void);
 
 struct NodeMenuShowSlotById;
 typedef struct NodeMenuShowSlotById NodeMenuShowSlotById;
 
-struct Child;
-struct Child {
-    char pad[__builtin_offsetof(struct Element, flags)];
-    u16 flags;
-    char pad14[__builtin_offsetof(struct Element, links[2]) - __builtin_offsetof(struct Element, rect)];
-    void *target;
-#line 93
-};
 
 struct MenuCountedSlotValueArrayView;
 extern s32 SmpOverlay_CountUsedSlots(struct MenuCountedSlotValueArrayView *object);
@@ -107,22 +83,8 @@ extern s32 SmpOverlay_CountUsedSlots(struct MenuCountedSlotValueArrayView *objec
 struct MenuOverlayOwnerView;
 typedef struct MenuOverlayOwnerView MenuOverlayOwnerView;
 
-struct MenuObjectSlotArrayView;
 struct MenuActorInputView;
-struct MenuObjectSlotArrayView {
-    char pad[__builtin_offsetof(struct Element, defaultFocus) + sizeof(void *) + sizeof(s32)];
-    void *entries[1];
-#line 106
-};
 
-struct MenuListTargetView;
-struct MenuListTargetView {
-    char pad[__builtin_offsetof(struct Element, flags)];
-    u16 flags;
-    char pad14[__builtin_offsetof(struct Element, links[0]) - __builtin_offsetof(struct Element, rect)];
-    void *target;
-#line 114
-};
 
 struct NodeMenuShowSlotById;
 struct NodeMenuShowSlotById {
@@ -166,20 +128,12 @@ struct RecordSmpButtonWrapButtonWidget {
 
 extern s32 SmpButton_DispatchButtonEvent(void *actor, s32 event, s32 itemId, s32 value, s32 context);
 
-struct MenuListTargetView;
 
 struct RecordSmpButtonWrapButtonWidget;
 typedef struct RecordSmpButtonWrapButtonWidget RecordSmpButtonWrapButtonWidget;
 
 extern void SmpOverlay_RegisterOverlayClass(void);
 
-struct Mixer;
-struct Mixer {
-    char pad[__builtin_offsetof(struct Element, defaultFocus) + sizeof(void *) + sizeof(s32)];
-    void *handlers[4];
-#line 165
-    int muted[4];
-};
 
 extern void SmpOverlay_ShowSlotNodeById(sm_dlmultiuser *context, s32 index, s32 id);
 
@@ -187,29 +141,9 @@ struct RecordSmpButtonEnsureButtonWrapper;
 typedef struct RecordSmpButtonEnsureButtonWrapper RecordSmpButtonEnsureButtonWrapper;
 
 struct Key;
-struct MenuKeyListView;
-struct SmpButtonOwnerView;
-struct MenuKeyListView {
-    char pad0[__builtin_offsetof(struct Element, defaultFocus)];
-    void *owner;
-#line 179
-    struct Key entries[(0x110 - 0x48) / 20];
-    s32 index;
-    s32 count;
-};
 
-struct MenuTextTargetView;
-struct MenuTextTargetView {
-    char pad[__builtin_offsetof(struct Element, flags)];
-    u16 flags;
-    char pad14[__builtin_offsetof(struct Element, links[1]) - __builtin_offsetof(struct Element, rect)];
-    void *target;
-#line 190
-};
 
-struct MenuTextTargetView;
 
-struct Child;
 #if defined(__has_include)
 #endif
 #endif

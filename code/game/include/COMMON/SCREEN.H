@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef COMMON_SCREEN_H
 #define COMMON_SCREEN_H
 #include "TYPES.H"

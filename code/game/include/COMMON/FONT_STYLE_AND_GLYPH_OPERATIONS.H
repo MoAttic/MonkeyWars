@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef COMMON_FONT_STYLE_AND_GLYPH_OPERATIONS_H
 #define COMMON_FONT_STYLE_AND_GLYPH_OPERATIONS_H
 #include "TYPES.H"
@@ -75,8 +74,6 @@ struct OverlayScriptTableView;
 typedef struct OverlayScriptTableView OverlayScriptTableView;
 
 
-extern unsigned char g_tutorialStatusBars[];
-#define g_tutorialStatusBars STORAGE_VIEW(g_tutorialStatusBars, FontStyle)
 
 
 struct OverlayScriptPrimaryRangeView;

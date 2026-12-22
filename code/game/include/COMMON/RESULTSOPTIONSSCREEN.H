@@ -9,7 +9,6 @@
 struct ResourceSmpFlickerCreateFlickerWidget;
 
 struct ResultsOptionsScreen;
-struct WidgetLabelTextView;
 struct ResultsOptionsScreen {
     char pad0[0x20];
     char panels[2][0x4A8];
@@ -55,11 +54,6 @@ struct ResultsOptionsScreen {
     u8 pending[5];
 };
 
-struct ProfileWeaponOwnedView;
-struct ProfileWeaponOwnedView {
-    char pad0[0x11C];
-    u8 owned;
-};
 
 
 struct PlayerSettingsOptionRow;
@@ -88,15 +82,6 @@ struct ScreenFrontendMarkLinkedTrialsAvailable {
     u8 unlocked[1];
 };
 
-struct ResultsPreviewProfile;
-struct ResultsPreviewProfile {
-    char pad0[0x7E];
-    u8 single[5];
-    u8 versus[5];
-    u8 three[5];
-    u8 four[5];
-    char pad92[0x190 - 0x92];
-};
 
 struct ResultsOptionsScreen;
 
@@ -139,33 +124,7 @@ struct GameSettingsModeStatusView {
 struct ResourceSmpFlickerCreateFlickerWidget;
 
 
-struct MenuMarker;
-struct ScreenFrontendAnimateResultsOptionsScreen;
-struct ScreenFrontendAnimateResultsOptionsScreen {
-    char pad0[0x978];
-    void *left;
-#line 133
-    s32 leftSpeed; /* slide step, stored as a word and read back as its low half */
-    void *right;
-#line 135
-    s32 rightSpeed; /* slide step, stored as a word and read back as its low half */
-    s32 state;
-    s32 timer;
-    void *prompt;
-#line 139
-    void *button;
-#line 140
-    char pad998[0xA48 - 0x998];
-    void *pulse;
-#line 142
-    char padA4C[4];
-    void *banner;
-#line 144
-    s32 clock;
-    s32 requested;
-};
 
-struct WidgetLabelTextView;
 
 
 struct ResultsOptionEntry;
@@ -177,7 +136,6 @@ struct ResultsOptionEntry {
 };
 
 
-struct WidgetFlagsView;
 
 struct TableFrontendMarkLinkedTrialsAvailable;
 struct TableFrontendMarkLinkedTrialsAvailable {
@@ -191,17 +149,8 @@ struct ResultsOptionsScreen;
 typedef struct ResultsOptionsScreen ResultsOptionsScreen;
 
 
-struct RecordFrontendFillTrialPresetWeaponRows;
-struct RecordFrontendFillTrialPresetWeaponRows {
-    char pad0[6];
-    u16 items[8];
-};
 
-struct ProfileWeaponOwnedView;
-typedef struct ProfileWeaponOwnedView ProfileWeaponOwnedView;
 
-struct RecordFrontendFillTrialPresetWeaponRows;
-typedef struct RecordFrontendFillTrialPresetWeaponRows RecordFrontendFillTrialPresetWeaponRows;
 #if defined(__has_include)
 #endif
 #endif

@@ -6,7 +6,6 @@
 
 struct SharedPlayer;
 struct Actor;
-struct Behaviour;
 
 /* Computer-player state shared by the frame, pursuit and close-attack updates. */
 typedef struct Brain {

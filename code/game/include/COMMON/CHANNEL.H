@@ -49,8 +49,6 @@ struct CameraShakeRecordView {
 extern void Gsky_InitializeShakeRecord(void *channelRecord);
 
 
-struct IntegerStateF24;
-typedef struct IntegerStateF24 IntegerStateF24;
 
 
 extern float k_screenMessageInitialNearestDistance;
@@ -71,13 +69,6 @@ extern s32 Gsky_UpdateShakeRecord(s32 waveRecord);
 
 
 
-struct IntegerStateF24;
-struct IntegerStateF24 {
-    unsigned char padding_0[3864];
-    s32 allocationHandle;
-    s32 allocationSize;
-    s32 allocationCount;
-};
 
 
 

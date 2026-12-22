@@ -9,37 +9,12 @@
 #include "COMMON/PAK_MENU.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
-struct MenuLocalizedTextItemView;
-struct MenuLocalizedTextItemView {
-    char pad0[0x14];
-    s32 x;
-    char pad18[8];
-    s32 y;
-};
 
-struct FontGlyphCountView;
-struct FontGlyphCountView {
-    char pad0[0xE];
-    s16 glyphCount;
-};
 
-struct FontGlyphCountView;
-typedef struct FontGlyphCountView FontGlyphCountView;
 
-struct NavigationActorBrainView;
-struct NavigationActorBrainView {
-    char pad0[0x1454];
-    void *brain;
-#line 31
-};
 
 /* Resource node pool: word 0 is the free-node count, word 0x11 the frame stamp;
    the cache record g_resourceRecencyList sits 0xBCC bytes below. */
-struct Pool {
-    s32 count;
-    char pad[0x40];
-    s32 useCounter;
-};
 extern s32 g_resourceFreeNodeCount;
 
 struct FadedActorRenderView;
@@ -66,11 +41,6 @@ struct FftTables {
     s32 size;
 };
 
-struct FrontendArchiveHandleView;
-struct FrontendArchiveHandleView {
-    char pad0[0x2C];
-    int archiveHandle;
-};
 
 extern int g_gameModeTransitionFrames;
 
@@ -94,9 +64,7 @@ struct ActorDefinitionFlagsView {
     s32 flags;
 };
 
-struct ChoiceMenuCellView;
 
-struct ChoiceMenuCellView;
 struct Element {
     void *parent, *left, *right;
     s16 id;
@@ -112,12 +80,6 @@ struct Element {
     void *defaultFocus;
 };
 
-struct MenuFrontendUpdatePlayModeMenu;
-struct MenuFrontendUpdatePlayModeMenu {
-    char pad[__builtin_offsetof(struct Element, defaultFocus)];
-    void *list;
-#line 98
-};
 
 struct FieldRow;
 struct FieldRow {
@@ -388,7 +350,6 @@ struct ALVoice_s;
 typedef struct ALVoice_s ALVoice_s;
 
 struct ALVoice_s;
-struct AudioAllocatedPhysicalVoiceView;
 struct ALVoice_s {
     ListLink node;
     void *pvoice;
@@ -505,8 +466,6 @@ struct __OSInode {
     __OSInodeUnit inode_page[128];
 };
 
-struct TextLayerRect;
-typedef struct TextLayerRect TextLayerRect;
 
 struct BoneRotationIndexPair;
 typedef struct BoneRotationIndexPair BoneRotationIndexPair;
@@ -558,11 +517,6 @@ union ObjectLinks4_3 {
 #line 488
 };
 
-struct AudioVoicePhysicalLinkView;
-struct AudioVoicePhysicalLinkView {
-    char pad0[0x8];
-    ObjectLinks4_3 pvoice;
-};
 
 struct ALHeap;
 typedef struct ALHeap ALHeap;
@@ -645,12 +599,6 @@ struct Key {
 };
 
 struct Key;
-struct SmpButtonOwnerView;
-struct SmpButtonOwnerView {
-    char pad[__builtin_offsetof(struct Element, links[3])];
-    void *selected;
-#line 597
-};
 
 struct ControllerInitStatusBytes;
 struct ControllerInitStatusBytes {
@@ -662,14 +610,7 @@ struct ControllerInitStatusBytes {
 struct ControllerInitStatusBytes;
 typedef struct ControllerInitStatusBytes ControllerInitStatusBytes;
 
-struct WidgetFlagsView;
-struct WidgetFlagsView {
-    unsigned char padding_0[16];
-    unsigned char alpha;
-};
 
-struct NavigationActorBrainView;
-typedef struct NavigationActorBrainView NavigationActorBrainView;
 
 
 struct Field_u16_14;
@@ -678,12 +619,6 @@ struct Field_u16_14 {
     u16 value;
 };
 
-struct WidgetLabelTextView;
-struct WidgetLabelTextView {
-    char pad0[0x38];
-    void *text;
-#line 629
-};
 
 struct Block24;
 typedef struct Block24 Block24;
@@ -774,13 +709,6 @@ struct RecGobjinstSampleBoneTranslation {
 };
 
 
-struct StateFrontendUpdateOptionsPageExit;
-struct StateFrontendUpdateOptionsPageExit {
-    void *menu;
-#line 723
-    char pad4[0x20 - 4];
-    s32 value;
-};
 
 struct HudStatusShared_MatchRules;
 typedef struct HudStatusShared_MatchRules HudStatusShared_MatchRules;
@@ -818,14 +746,7 @@ struct InventorySlot {
 struct InventorySlot;
 typedef struct InventorySlot InventorySlot;
 
-struct WeaponUnlockModelView;
-typedef struct WeaponUnlockModelView WeaponUnlockModelView;
 
-struct WeaponUnlockModelView;
-struct WeaponUnlockModelView {
-    char pad0[0x4C];
-    int reservedWord;
-};
 
 struct ObjRecAt40V1;
 typedef struct ObjRecAt40V1 ObjRecAt40V1;
@@ -873,17 +794,6 @@ struct PulsingMenuSpriteView {
     int pulsePhase;
 };
 
-struct CROMInitialOrientation_t;
-struct CROMInitialOrientation_t {
-    CVector3 position;
-    s16 m_RotX;
-    char padC[0xE - 0xC - sizeof(s16)];
-    s16 m_RotY;
-    char padE[0x10 - 0xE - sizeof(s16)];
-    s16 m_RotZ;
-    char pad10[0x12 - 0x10 - sizeof(s16)];
-    s16 m_RotW;
-};
 
 
 
@@ -925,11 +835,7 @@ struct ALHeap {
 #line 864
 };
 
-struct MenuLocalizedTextItemView;
-typedef struct MenuLocalizedTextItemView MenuLocalizedTextItemView;
 
-struct StateBlock;
-typedef struct StateBlock StateBlock;
 
 struct TextBoundsText;
 struct MenuStyle;
@@ -967,8 +873,6 @@ struct Holder {
 #line 904
 };
 
-struct CallbackStateC_4;
-typedef struct CallbackStateC_4 CallbackStateC_4;
 
 struct Field_void_4;
 struct Field_void_4 {
@@ -977,21 +881,9 @@ struct Field_void_4 {
 #line 913
 };
 
-struct SequenceTicksPerQuarterView;
-struct SequenceTicksPerQuarterView {
-    char pad18[__builtin_offsetof(struct Element, rect[2])];
-    s16 ticksPerQuarter;
-};
 
 
 
-struct MenuMarker;
-struct MenuMarker {
-    char pad[0x10];
-    u8 alpha;
-    char pad11[0x14 - 0x11];
-    s16 x;
-};
 
 struct PackedMaterialHalfwordView;
 typedef struct PackedMaterialHalfwordView PackedMaterialHalfwordView;
@@ -1051,11 +943,6 @@ typedef struct MenuTextOwnerView MenuTextOwnerView;
 extern int g_playerCount;
 
 
-struct ProfileWeaponRowEntry;
-struct ProfileWeaponRowEntry {
-    s32 value;
-    char pad[28 - 4];
-};
 
 struct PlayerCharacterKindView;
 typedef struct PlayerCharacterKindView PlayerCharacterKindView;
@@ -1089,8 +976,6 @@ extern int g_primaryRandomSeed;
 
 
 
-struct CROMInitialOrientation_t;
-typedef struct CROMInitialOrientation_t CROMInitialOrientation_t;
 
 union func_8022E280_S1_U744;
 typedef union func_8022E280_S1_U744 func_8022E280_S1_U744;
@@ -1118,23 +1003,7 @@ struct MenuCMenuProfileUpdateProfileModeLabel;
 struct OwnerCMenuProfileUpdateProfileModeLabel;
 
 
-struct ChoiceMenuCellView;
-struct ChoiceMenuCellView {
-    char pad[__builtin_offsetof(struct Element, rect[1])];
-    s16 transitionTimer;
-    s16 reservedHalf;
-    s16 transitionDuration;
-};
 
-struct ChoiceMenuCellView;
-struct ObjMenuUpdateSixChoiceMenu;
-struct ObjMenuUpdateSixChoiceMenu {
-    char pad[__builtin_offsetof(struct Element, defaultFocus)];
-    void *transitionCell;
-#line 1067
-};
-struct ChoiceMenuCellView;
-struct ObjMenuUpdateSixChoiceMenu;
 struct ChoiceMenuState;
 struct ChoiceMenuState {
     void *slider;
@@ -1165,20 +1034,12 @@ struct GameModeEnableView {
 };
 
 
-struct FrontendResourceScreenEntryView;
-typedef struct FrontendResourceScreenEntryView FrontendResourceScreenEntryView;
 
 
 
 struct __OSDir;
 typedef struct __OSDir __OSDir;
 
-struct FrontendResourceScreenEntryView;
-struct FrontendResourceScreenEntryView {
-    char pad0[0x8];
-    u32 reservedPointer;
-#line 1110
-};
 
 struct BufferPool;
 struct BufferPool {
@@ -1203,8 +1064,6 @@ struct NodeGskyActivateMessagePool {
 #line 1128
 };
 
-struct ConversionImageView;
-typedef struct ConversionImageView ConversionImageView;
 
 struct ControllerAxesView;
 struct ControllerAxesView {
@@ -1272,8 +1131,6 @@ struct WeaponInfo {
     s32 animationCount;
 };
 
-struct SynthOutputRateView;
-typedef struct SynthOutputRateView SynthOutputRateView;
 
 struct Slot;
 typedef struct Slot Slot;
@@ -1344,12 +1201,6 @@ struct TextEntry {
 };
 
 
-struct Label;
-struct Label {
-    char pad0[0x38];
-    void *text;
-#line 1268
-};
 
 struct ViewPositionXView;
 typedef struct ViewPositionXView ViewPositionXView;
@@ -1464,16 +1315,6 @@ struct Shared_PakMenu;
 struct PakMenuSlot;
 
 
-struct MenuPanelRoot;
-struct MenuPanelRoot {
-    char pad0[0xCC];
-    s32 resource;
-    char padD0[4];
-    s32 resourceSize;
-    s32 selected;
-    s32 selectedResource;
-    s32 window;
-};
 
 struct ReadWord;
 struct ReadWord {
@@ -1482,11 +1323,6 @@ struct ReadWord {
 };
 
 
-struct MatchMenuObjects;
-struct MatchMenuObjects {
-    char pad0[0x17F0];
-    s32 transition;
-};
 
 
 struct ActorAnimationEventTable;
@@ -1515,14 +1351,7 @@ struct ALPlayer_s {
     s32 samplesLeft;
 };
 
-struct WidgetLabelTextView;
-typedef struct WidgetLabelTextView WidgetLabelTextView;
 
-struct Queue;
-struct Queue {
-    char pad[0x14];
-    s32 items[4];
-};
 
 struct HashNode;
 struct HashNode {
@@ -1569,8 +1398,6 @@ struct TextEntry;
 typedef struct TextEntry TextEntry;
 
 
-struct ObjRecAt28V2;
-typedef struct ObjRecAt28V2 ObjRecAt28V2;
 
 
 
@@ -1650,8 +1477,6 @@ typedef struct SequencePromptRequestView SequencePromptRequestView;
 struct SequencePromptRequestView;
 
 
-struct NumericWidgetChildView;
-typedef struct NumericWidgetChildView NumericWidgetChildView;
 
 extern int g_resourceLoadBusyPriority;
 
@@ -1662,11 +1487,6 @@ struct NavigationActorWordBrainView {
 #line 1571
 };
 
-struct Limit;
-struct Limit {
-    char pad[0x16];
-    s16 limit;
-};
 
 struct TripleEventsFireWithinHeightRange;
 
@@ -1762,11 +1582,6 @@ struct MenuPromptKindView {
 #line 1666
 };
 
-struct ConversionImageView;
-struct ConversionImageView {
-    char pad0[0x8];
-    short width;
-};
 
 struct Header;
 struct Header {
@@ -1781,13 +1596,6 @@ typedef struct Vec3Words Vec3Words;
 
 
 
-struct StateMenuCancelSixChoiceMenu;
-struct StateMenuCancelSixChoiceMenu {
-    void *first;
-#line 1690
-    char pad4[0x10 - 4];
-    s32 value;
-};
 
 struct HudStatusShared_MatchRules;
 struct HudStatusShared_MatchRules {
@@ -1822,16 +1630,12 @@ struct Slot {
     char data[24];
 };
 
-struct MenuPanelRoot;
-typedef struct MenuPanelRoot MenuPanelRoot;
 
 typedef void ( *VoidCallback)(void);
 
 struct __OSContRequesFormat;
 typedef struct __OSContRequesFormat __OSContRequesFormat;
 
-struct ThreadIdentifierView;
-typedef struct ThreadIdentifierView ThreadIdentifierView;
 
 struct ReadWord;
 typedef struct ReadWord ReadWord;
@@ -1889,16 +1693,6 @@ typedef struct Field_u16_14 Field_u16_14;
 
 
 struct AudioVoiceChannelFilterView;
-struct AudioAllocatedPhysicalVoiceView;
-struct AudioAllocatedPhysicalVoiceView {
-    ListLink node;
-    void *vvoice;
-#line 1796
-    void *channelKnob;
-#line 1797
-    char pad10[0xD8 - 0x10];
-    s32 offset;
-};
 
 
 struct PakActionLabelView;
@@ -1953,14 +1747,6 @@ struct SoundSlotHandleView;
 struct ListPreviousLinkView;
 typedef struct ListPreviousLinkView ListPreviousLinkView;
 
-struct ObjalAuxBusParam;
-struct ObjalAuxBusParam {
-    char pad14[0x14];
-    s32 count;
-    char pad18[0x4];
-    void *base;
-#line 1858
-};
 
 struct NavigationBrainView;
 typedef struct NavigationBrainView NavigationBrainView;
@@ -1996,17 +1782,6 @@ struct Access_s32_50;
 struct PreviewRotationView;
 typedef struct PreviewRotationView PreviewRotationView;
 
-struct Work56EC8;
-struct Work56EC8 {
-    void *owner;
-#line 1896
-    s16 id;
-    char pad6[2];
-    char payload[64];
-    void *base;
-#line 1900
-    s32 offset;
-};
 
 struct MenuSettings;
 typedef struct MenuSettings MenuSettings;
@@ -2015,8 +1790,6 @@ typedef struct MenuSettings MenuSettings;
 struct PackedMatrixWords;
 typedef struct PackedMatrixWords PackedMatrixWords;
 
-struct FrontendArchiveHandleView;
-typedef struct FrontendArchiveHandleView FrontendArchiveHandleView;
 
 
 struct MenuTextOwnerView;
@@ -2050,14 +1823,7 @@ struct MenuOptionLabelView {
 #line 1941
 };
 
-struct StateBlock;
-struct StateBlock {
-    char pad0[0x84];
-    s32 flickerPending;
-};
 
-struct Shared_GameMode;
-typedef struct Shared_GameMode Shared_GameMode;
 
 extern int g_modelEditorApplyToAllRecords;
 
@@ -2238,15 +2004,7 @@ typedef struct NavigationActorWordBrainView NavigationActorWordBrainView;
 
 
 
-struct SmpOverlaySlotsView;
-struct SmpOverlaySlotsView {
-    char pad[0x4C];
-    void *values[1];
-#line 2124
-};
 
-struct ChoiceMenuCellView;
-typedef struct ChoiceMenuCellView ChoiceMenuCellView;
 
 struct ScalarPair;
 struct ScalarPair {
@@ -2272,11 +2030,6 @@ struct ObjRecAt40V1 {
 
 
 
-struct FrontendKeySlotEntry;
-struct FrontendKeySlotEntry {
-    s32 key;
-    char pad[0x70 - 4];
-};
 
 
 struct Block24;
@@ -2291,24 +2044,8 @@ struct ALVoiceConfig_s {
     u8 unityPitch;
 };
 
-struct AudioPhysicalVoiceOffsetView;
-typedef struct AudioPhysicalVoiceOffsetView AudioPhysicalVoiceOffsetView;
 
 
-struct List;
-struct List {
-    char pad0[0x48];
-    u8 visibleX;
-    u8 visibleY;
-    u8 maxX;
-    u8 maxY;
-    u8 cursorX;
-    u8 cursorY;
-    u8 scrollX;
-    u8 scrollY;
-    u8 minX;
-    u8 minY;
-};
 
 struct ParticleRibbonStorageView;
 struct ParticleRibbonStorageView {
@@ -2318,8 +2055,6 @@ struct ParticleRibbonStorageView {
 };
 
 
-struct MatchMenuObjects;
-typedef struct MatchMenuObjects MatchMenuObjects;
 
 
 /* Per-button tap, age, repeat and hold counters consumed by the input update. */
@@ -2411,11 +2146,6 @@ typedef struct MenuControllerSelectionView MenuControllerSelectionView;
 
 struct ALEvent;
 
-struct SynthOutputRateView;
-struct SynthOutputRateView {
-    char pad0[0x44];
-    s32 outputRate;
-};
 
 struct TextEntryBufferView;
 struct TextEntryBufferView {
@@ -2480,8 +2210,6 @@ struct ViewPositionZView;
 typedef struct ViewPositionZView ViewPositionZView;
 
 
-struct Work56EC8;
-typedef struct Work56EC8 Work56EC8;
 
 struct Table;
 typedef struct Table Table;
@@ -2489,13 +2217,6 @@ typedef struct Table Table;
 extern int g_controllerPakChannelStatuses[];
 
 
-struct MenuTextResultView;
-struct MenuTextResultView {
-    char pad[8];
-    s32 flags;
-    char padC[0x14 - 0xC];
-    s32 value;
-};
 
 struct ResourceManagerState;
 typedef struct ResourceManagerState ResourceManagerState;
@@ -2514,23 +2235,8 @@ struct ControllerProfile;
 typedef struct ControllerProfile ControllerProfile;
 
 
-struct ThreadIdentifierView;
 
-struct TextLayerRect;
-struct TextLayerRect {
-    char pad[0x14];
-    int x;
-    int right;
-    int y;
-};
 
-struct Shared_GameMode;
-struct Shared_GameMode {
-    char pad0[0x1C];
-    s32 sound;
-    char pad20[0x8];
-    s32 state;
-};
 
 struct Query;
 struct Query {
@@ -2549,12 +2255,6 @@ struct Query {
 };
 
 struct SmpControlItemView;
-struct SmpControlItemListView;
-struct SmpControlItemListView {
-    void *parent, *next, *items;
-    char padC[__builtin_offsetof(struct Element, defaultFocus) + 16 - 3 * sizeof(void *)];
-    s32 state;
-};
 
 extern int g_resourceSlotProtected[];
 
@@ -2576,8 +2276,6 @@ typedef struct SoundSlotHandleView SoundSlotHandleView;
 struct AudioVoiceChannelFilterView;
 typedef struct AudioVoiceChannelFilterView AudioVoiceChannelFilterView;
 
-struct AudioVoicePhysicalLinkView;
-typedef struct AudioVoicePhysicalLinkView AudioVoicePhysicalLinkView;
 
 
 
@@ -2588,12 +2286,6 @@ struct BarrelTrackActorView {
     Triple vec;
 };
 
-struct CallbackStateC_4;
-struct CallbackStateC_4 {
-    char pad0[0x8];
-    void *callback;
-#line 2469
-};
 
 
 struct ChoiceMenuState;
@@ -2602,16 +2294,6 @@ typedef struct ChoiceMenuState ChoiceMenuState;
 struct PakControllerRequestView;
 struct ControllerButtonFlagsView;
 
-struct Status;
-struct Status {
-    char pad0[0x78];
-    u8 active;
-    char pad79[0x80 - 0x79];
-    s8 kind;
-    char pad81[0x91 - 0x81];
-    u8 pendingClear;
-    char pad92[150 - 0x92];
-};
 
 struct Model;
 typedef struct Model Model;
@@ -2657,11 +2339,6 @@ typedef struct WeaponInfo WeaponInfo;
 
 extern int g_geometryOpaqueRenderMode;
 
-struct ObjRecAt28V2;
-struct ObjRecAt28V2 {
-    char pad0[0x28];
-    int state;
-};
 
 struct CROMEventEntry_t;
 typedef struct CROMEventEntry_t CROMEventEntry;
@@ -2672,15 +2349,6 @@ struct AnimationResourceHandleView {
     void *resourceHandle;
 };
 
-struct NumericWidgetChildView;
-struct NumericWidgetChildView {
-    char pad0[0x8];
-    void *firstChild;
-#line 2552
-    char pad8[0x12 - 0x8 - sizeof(void *)];
-#line 2553
-    u16 flags;
-};
 
 
 struct MenuSettings;
@@ -2695,11 +2363,6 @@ struct MenuSettings {
 
 
 
-struct AudioPhysicalVoiceOffsetView;
-struct AudioPhysicalVoiceOffsetView {
-    unsigned char padding[216];
-    s32 offset;
-};
 
 
 
@@ -2715,8 +2378,6 @@ struct AttachmentEventTableView {
 };
 
 
-struct ObjalAuxBusParam;
-typedef struct ObjalAuxBusParam ObjalAuxBusParam;
 
 
 struct ParamsRecAt8V1;

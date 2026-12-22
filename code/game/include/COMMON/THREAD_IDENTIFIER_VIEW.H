@@ -3,10 +3,6 @@
 #define COMMON_THREAD_IDENTIFIER_VIEW_H
 #include "TYPES.H"
 /* Control's thread-id access reads the word following the 20-byte prefix. */
-struct ThreadIdentifierView {
-    char pad0[20];
-    unsigned int threadId;
-};
 #if defined(__has_include)
 #endif
 #endif

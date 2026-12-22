@@ -39,12 +39,6 @@ extern SceneEffect *Animpool_SpawnDescribedSceneEffect(struct CAnimPool *scene, 
 
 extern void *Animpool_AcquireSceneEffect(s32 effectPool, s32 *referenceCount);
 
-struct RecordAnimPoolSpawnAnimationObject;
-struct RecordAnimPoolSpawnAnimationObject {
-    char pad0[0x1C];
-    u16 count;
-    u16 angle;
-};
 
 struct AnimationPoseRecordView;
 typedef struct AnimationPoseRecordView AnimationPoseRecordView;
@@ -103,8 +97,6 @@ struct EffectAnimPoolUpdateSceneEffects;
 
 
 
-struct RecordAnimPoolSpawnAnimationObject;
-typedef struct RecordAnimPoolSpawnAnimationObject RecordAnimPoolSpawnAnimationObject;
 
 
 extern void Gastate_ReleaseAnimationResource(void *animationState);

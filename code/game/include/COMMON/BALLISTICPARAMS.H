@@ -73,8 +73,6 @@ CQuatern Graphu64_BuildDirectionQuaternion(f32 *);            /* extern */
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
 #define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, Shared_MenuData)
-extern void * g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, Shared_GlobalRuntimeState)
 #if defined(__has_include)
 #endif
 #endif

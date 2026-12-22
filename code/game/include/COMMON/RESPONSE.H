@@ -3,13 +3,6 @@
 #include "TYPES.H"
 
 
-struct Response;
-struct Response {
-    u8 handshake;
-    u8 pad11[3];
-    u32 output;
-    u8 byte;
-};
 
 struct TransferScratch;
 typedef struct TransferScratch TransferScratch;
@@ -45,17 +38,7 @@ struct WordAndByteResult {
     u8 byte;
 };
 
-struct CommandState;
-struct CommandState {
-    u8 command;
-    u8 pad01[3];
-    WordAndByteResult address;
-    WordAndByteResult callback;
-    WriteWord output;
-};
 
-struct CommandState;
-typedef struct CommandState CommandState;
 
 struct ReadHalfword;
 typedef struct ReadHalfword ReadHalfword;
@@ -82,8 +65,6 @@ extern int g_debugLinkImagePending;
 
 
 
-struct Response;
-typedef struct Response Response;
 
 
 extern int g_debugLinkImageLoadAddress;

@@ -27,8 +27,6 @@ struct DialogPlayerState;
 
 
 
-struct NodeVirtualAcquireRecycledPage;
-typedef struct NodeVirtualAcquireRecycledPage NodeVirtualAcquireRecycledPage;
 
 
 struct Block10;
@@ -135,16 +133,6 @@ typedef struct PagerState PagerState;
 struct Block10;
 
 
-struct NodeVirtualAcquireRecycledPage;
-struct NodeVirtualAcquireRecycledPage {
-    void *next;
-#line 133
-    u16 start;
-    u16 size;
-    char pad8[8];
-    void *data;
-#line 137
-};
 
 
 

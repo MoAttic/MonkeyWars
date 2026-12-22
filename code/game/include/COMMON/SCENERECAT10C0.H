@@ -20,17 +20,6 @@ struct Shared_World;
 struct Entity;
 typedef struct Entity Entity;
 
-struct SceneSceneDrawCachedOpaqueGeometry;
-struct SceneSceneDrawCachedOpaqueGeometry {
-    char pad0[0x88];
-    void *model;
-#line 26
-    char pad8C[0xF8 - 0x8C];
-    s32 loaded;
-    char padFC[0x120 - 0xFC];
-    void * lists[2];
-#line 30
-};
 
 
 
@@ -64,18 +53,8 @@ struct SceneSwitchDescriptor {
 };
 
 struct SceneSwitchDescriptor;
-struct SceneSwitchObjectView;
-struct SceneSwitchObjectView {
-    char pad0[0x18];
-    void *descriptor;
-#line 68
-    char pad1C[0x2E8 - 0x1C];
-};
 
-struct SceneSwitchObjectView;
-typedef struct SceneSwitchObjectView SceneSwitchObjectView;
 
-struct SceneSwitchObjectView;
 struct SceneLevelSwitchCollectionView;
 
 
@@ -130,8 +109,6 @@ typedef struct GlobalMode GlobalMode;
 struct ObjectSceneChangeInstanceModel;
 #include "COMMON/MODEL_INSTANCE.H"
 
-struct SceneSceneDrawCachedOpaqueGeometry;
-typedef struct SceneSceneDrawCachedOpaqueGeometry SceneSceneDrawCachedOpaqueGeometry;
 
 
 struct ObjectSceneChangeInstanceModel;

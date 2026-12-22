@@ -76,13 +76,6 @@ struct StateInfo;
 struct TeamInfo;
 struct View;
 
-struct Behaviour;
-struct Behaviour {
-    char pad0[8];
-    void *update;
-#line 80
-};
-struct Behaviour;
 
 
 
@@ -92,23 +85,7 @@ extern float g_difficultyAimHeightOffset;
 
 typedef struct PitchProfile { char pad00[0x8F]; u8 scaled; } PitchProfile;
 typedef struct PitchModel { char pad00[0x12C]; f32 height; } PitchModel;
-typedef struct PitchPlayer {
-    char pad00[8]; CVector3 position; char pad14[0x5C4];
-    void *profile;
-    void *model;
-#line 94
-    char pad5E0[0xE70]; s32 transformed;
-} PitchPlayer;
-typedef struct PitchTarget { char pad00[0x1D8]; void *player; } PitchTarget;
 #line 97
-typedef struct PitchBrain {
-    void *player;
-    char pad04[0x60];
-    void *target;
-#line 99
-    char pad68[0x1E0]; f32 angle, previousAngle; char pad250[8];
-    CVector3 targetPosition; f32 distance;
-} PitchBrain;
 extern f32 g_targetPitchDownAngle;
 extern f32 g_targetPitchUpAngle;
 

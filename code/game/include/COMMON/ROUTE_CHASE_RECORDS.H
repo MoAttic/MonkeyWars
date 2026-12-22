@@ -31,11 +31,6 @@ typedef struct RouteChaseBot {
     u8 pad228[0x10];
     s32 arrived;
 } RouteChaseBot;
-typedef struct RouteChasePlayer {
-    u8 pad0[0x1454];
-    void *bot;
-#line 33
-} RouteChasePlayer;
 typedef struct RouteChaseActor {
     u8 pad0[0x1D8];
     void *player;

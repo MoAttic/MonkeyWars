@@ -127,16 +127,6 @@ typedef struct Round Round;
 
 extern float g_playerTargetFacingBodyYawThreshold;
 
-struct TransientPlayerResetView;
-struct TransientPlayerResetView {
-    char pad0[0x70];
-    s32 floorClearance;
-    char pad70[0x358 - 0x70 - sizeof(s32)];
-    s32 scanClearedWord;
-    char pad358[0x16E0 - 0x358 - sizeof(s32)];
-    void *nextPlayer;
-#line 131
-};
 
 struct PlayerDamageVisualState;
 struct PlayerDamageVisualState {
@@ -221,8 +211,6 @@ struct PlayerWorldActorTables {
 #line 211
 };
 
-struct IntegerStateB4C;
-typedef struct IntegerStateB4C IntegerStateB4C;
 
 extern void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawView *body);
 
@@ -239,11 +227,6 @@ typedef struct PlayerControllerView PlayerControllerView;
 
 
 
-struct IntegerStateB4C;
-struct IntegerStateB4C {
-    char pad0[0xB48];
-    s32 itemCount2;
-};
 
 struct CPlayerDamageOverTime_t;
 typedef struct CPlayerDamageOverTime_t CPlayerDamageOverTime;
@@ -301,25 +284,14 @@ extern float g_playerTargetFacingNegativeWrapThreshold;
 struct DamageSourceFlagsView;
 typedef struct DamageSourceFlagsView DamageSourceFlagsView;
 
-struct TransientPlayerWorldCounts;
-struct TransientPlayerWorldCounts {
-    char pad0[0x944];
-    s32 itemCount1;
-};
 
-struct TransientWorldItemSlotView;
-typedef struct TransientWorldItemSlotView TransientWorldItemSlotView;
 
-struct TransientPlayerWorldCounts;
-typedef struct TransientPlayerWorldCounts TransientPlayerWorldCounts;
 
 extern float g_playerMatchCountdownCenterXScale;
 
 struct FragTagPlayerListView;
 typedef struct FragTagPlayerListView FragTagPlayerListView;
 
-struct TransientWorldPlayerSlotView;
-typedef struct TransientWorldPlayerSlotView TransientWorldPlayerSlotView;
 
 
 struct FragTagPlayerListView;
@@ -402,14 +374,7 @@ struct Stats {
     s16 kills[8];
 };
 
-struct HudState;
-typedef struct HudState HudState;
 
-struct HudState;
-struct HudState {
-    u8 reserved[0x5D4];
-    f32 timer;
-};
 
 struct Player16C0;
 typedef struct Player16C0 Player16C0;
@@ -424,8 +389,6 @@ struct Player16C0 {
     UnitMtx markers[2];
 };
 
-struct TransientPlayerResetView;
-typedef struct TransientPlayerResetView TransientPlayerResetView;
 
 struct Body;
 struct Controller;
@@ -450,12 +413,6 @@ struct StateInfo;
 struct TeamInfo;
 struct View;
 
-struct TransientWorldPlayerSlotView;
-struct TransientWorldPlayerSlotView {
-    char pad0[0x144];
-    void *itemSlots;
-#line 438
-};
 
 struct Inventory;
 struct Inventory {
@@ -467,12 +424,6 @@ struct Inventory;
 typedef struct Inventory Inventory;
 
 
-struct TransientWorldItemSlotView;
-struct TransientWorldItemSlotView {
-    unsigned char padding_0[2376];
-    void *secondItemSlots;
-#line 454
-};
 
 
 struct TransientPlayerDamagePacket;

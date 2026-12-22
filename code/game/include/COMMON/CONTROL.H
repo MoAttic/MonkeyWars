@@ -7,27 +7,9 @@
 
 
 
-struct MenuMarker;
-struct ScreenScenarioSetupSelectPreviousCatalogueCategory;
-struct ScreenScenarioSetupSelectPreviousCatalogueCategory {
-    char pad0[0x308];
-    char view[0x434 - 0x308];
-    s32 category;
-    s32 selection;
-    void *item;
-#line 16
-    char pad440[0x448 - 0x440];
-    void *marker;
-#line 18
-    char pad44C[0x45C - 0x44C];
-    s32 word45C;
-    char pad460[0x464 - 0x460];
-    s32 word464;
-};
 
 extern void ScenarioSetup_ClearFlagBits(void);
 
-struct Label;
 
 
 struct G;
@@ -46,48 +28,9 @@ struct G {
 };
 
 struct ResourceSmpFlickerCreateFlickerWidget;
-struct VersusResultsScreen;
-struct VersusResultsScreen {
-    char pad0[0x8];
-    char panels[4][0xC0];
-    char tie[0x3DC - 0x308];
-    s32 state;
-    char pad3E0[0x434 - 0x3E0];
-    s32 winnerSlot;
-    s32 winner;
-    char pad43C[0x450 - 0x43C];
-    void *bannerShadow;
-#line 55
-    void *banner;
-#line 56
-    char pad458[0x464 - 0x458];
-    s32 frames;
-    s32 blinkDelay;
-    s32 blinking;
-};
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 
-struct MenuMarker;
-struct ScreenScenarioSetupSelectPreviousCatalogueItem;
-struct ScreenScenarioSetupSelectPreviousCatalogueItem {
-    char pad0[0x308];
-    char view[0x434 - 0x308];
-    s32 category;
-    s32 selection;
-    void *item;
-#line 72
-    void *left;
-#line 73
-    void *right;
-#line 74
-    void *marker;
-#line 75
-    char pad44C[0x45C - 0x44C];
-    s32 word45C;
-    char pad460[0x464 - 0x460];
-    s32 word464;
-};
 
 struct Cup;
 struct Cup {
@@ -108,28 +51,6 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 
 
-struct Label;
-struct ScreenScenarioSetupRefreshSelectedArenaLabel;
-struct ScreenScenarioSetupRefreshSelectedArenaLabel {
-    void *window;
-#line 104
-    char pad4[0x3EC - 0x4];
-    void *label;
-#line 106
-    void *widgetB;
-#line 107
-    char text[0x434 - 0x3F4];
-    s32 category;
-    s32 selection;
-    void *item;
-#line 111
-    void *widgetC;
-#line 112
-    void *widgetD;
-#line 113
-    void *widgetE;
-#line 114
-};
 
 extern void ScenarioSetup_ResetSelectionIndicators(void);
 

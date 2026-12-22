@@ -26,9 +26,7 @@ struct ModelPreviewPositionView {
 struct ModelPreviewPositionView;
 struct Triple;
 
-struct WidgetFlagsView;
 struct Pulse;
-struct WidgetFlagsView;
 struct Pulse {
     union { void *light; void *widget; };
 #line 32

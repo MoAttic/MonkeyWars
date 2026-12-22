@@ -47,21 +47,6 @@ struct PlayerViewRenderListNode {
 #line 42
 };
 
-struct PlayerHealthDefinitionView;
-struct PlayerHealthDefinitionView {
-    char pad0[0x18];
-    void *definition;
-#line 48
-    char pad18[0x5D4 - 0x18 - sizeof(void *)];
-#line 49
-    s32 playerIndex;
-    char pad5D4[0x5D8 - 0x5D4 - sizeof(s32)];
-    void *options;
-#line 52
-    char pad5D8[0x1450 - 0x5D8 - sizeof(void *)];
-#line 53
-    s32 computerControlled;
-};
 
 
 struct Entry190;
@@ -195,8 +180,6 @@ struct TrackedRecordValueView {
 
 
 
-struct PlayerHealthDefinitionView;
-typedef struct PlayerHealthDefinitionView PlayerHealthDefinitionView;
 
 
 struct PlayerViewListNode;

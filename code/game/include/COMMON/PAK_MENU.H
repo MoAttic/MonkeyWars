@@ -5,11 +5,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 /* Controller Pak menu items are 0x28-byte records. */
-struct PakNotesMenuItem {
-    char pad0[8];
-    u32 flags;
-    char padC[0x1C];
-};
 /* Shared menu passed to note enumeration and note selection callbacks. */
 typedef struct Shared_PakMenu {
     s16 state;

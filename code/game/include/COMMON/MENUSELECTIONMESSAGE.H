@@ -11,18 +11,6 @@
 /* The selection-message screen g_resultsModelPreviewScreen: its menu rules block, then its item and reply state. */
 struct SelectionMessageScreen;
 
-struct SoundOptionsScreen;
-struct SoundOptionsScreen {
-    void *menu;
-#line 15
-    char pad4[0x8 - 0x4];
-    void *music;
-#line 17
-    void *effects;
-#line 18
-    char pad10[0x14 - 0x10];
-    s32 target;
-};
 
 
 

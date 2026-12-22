@@ -139,19 +139,9 @@ typedef struct Health Health;
 
 
 
-struct Action;
-typedef struct Action Action;
 
 
 
-struct Action;
-struct Action {
-    char pad0[0x64];
-    f32 delay;
-    char pad68[0x124 - 0x68];
-    s32 timer;
-    s32 duration;
-};
 
 struct ActionInfo;
 typedef struct ActionInfo ActionInfo;
@@ -210,8 +200,6 @@ extern int DamageAI_GetDefinitionValue(void *object);
 
 
 
-struct ActorTriggerDescriptorView;
-typedef struct ActorTriggerDescriptorView ActorTriggerDescriptorView;
 
 struct LevelActor;
 extern void DamageAI_InitializeDispatch(struct LevelActor *source, void *dest);
@@ -223,17 +211,7 @@ struct ActorActionDescriptor {
     char pad0[0x14];
     ActionInfo info;
 };
-struct ActorTriggerDescriptorView;
 struct ActorActionDescriptor;
-struct ActorTriggerDescriptorView {
-    char pad0[0x18];
-    void *desc;
-#line 226
-    char pad1C[0xE4 - 0x1C];
-    u16 model;
-    char padE6[0x100 - 0xE6];
-    s32 flags;
-};
 
 
 typedef struct {

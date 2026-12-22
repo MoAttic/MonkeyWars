@@ -47,8 +47,6 @@ struct Shared_Rec3 {
     char pad93[0x3];
 };
 
-struct ChoiceMenuCellView;
-struct MenuFrontendUpdatePlayModeMenu;
 struct StateFrontendUpdatePlayerCountScreen;
 struct StateFrontendUpdatePlayerCountScreen {
     void *menu;
@@ -62,8 +60,6 @@ struct StateFrontendUpdatePlayerCountScreen {
 
 struct IntPair;
 
-struct PlayerCountSettingsSlotView;
-typedef struct PlayerCountSettingsSlotView PlayerCountSettingsSlotView;
 
 extern void Frontend_ContinueCupOrOpenResults(void);
 
@@ -119,14 +115,6 @@ extern void Frontend_HideResultBadgeGroup(s32 rootWidgetId);
 
 extern s32 Frontend_GetMatchEndReason(void);
 
-struct PlayerCountSettingsSlotView;
-struct PlayerCountSettingsSlotView {
-    char pad0[0x78];
-    u8 active;
-    char pad79[6];
-    u8 index;
-    char pad80[0x16];
-};
 
 
 extern void Frontend_InitMatchResultsMenu(void);

@@ -125,11 +125,6 @@ struct FragTagCameraStateView {
 };
 
 
-typedef struct FragTagEnableProfileView FragTagEnableProfileView;
-struct FragTagEnableProfileView {
-    char pad0[0x8F];
-    u8 fragTagEnabled; /* +0x8F: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-};
 
 
 typedef struct FragTagTeamProfileView FragTagTeamProfileView;

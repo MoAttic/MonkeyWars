@@ -31,24 +31,6 @@ struct StateFrontendHandlePlayModeShortcut {
 
 
 
-struct OptionsCommitContext;
-struct OptionsCommitContext {
-    void *menu;
-#line 33
-    void *title;
-#line 34
-    void *gammaSlider;
-#line 35
-    void *bloodModeList;
-#line 36
-    void *twoPlayerScreenList;
-#line 37
-    void *resolutionList;
-#line 38
-    s32 reserved18[2];
-    s32 value;
-    s32 state;
-};
 
 
 
@@ -56,52 +38,10 @@ struct OptionsCommitContext {
 
 
 
-struct ChoiceMenuCellView;
-struct MenuFrontendUpdatePlayModeMenu;
-struct StateFrontendUpdatePlayModeMenu;
-struct StateFrontendUpdatePlayModeMenu {
-    void *menu;
-#line 54
-    void *prompt;
-    void *list;
-#line 56
-    s32 opening;
-    char pad10[0x14 - 0x10];
-    s32 delay;
-    s32 target;
-};
 
 
-struct TabOptionsCommitContext;
-struct TabOptionsCommitContext {
-    char pad0[0x50];
-    void *gammaSlider;
-#line 67
-    void *bloodModeList;
-#line 68
-    void *resolutionList;
-#line 69
-};
 
-struct TabOptionsCommitContext;
-typedef struct TabOptionsCommitContext TabOptionsCommitContext;
 
-struct MessageScreen;
-struct MessageScreen {
-    char pad0[0x1C];
-    s32 shown;
-    char pad20[0x30 - 0x20];
-    s32 mode;
-    s32 next_mode;
-    char pad38[0x44 - 0x38];
-    void *window;
-#line 83
-    char pad48[0x4C - 0x48];
-    void *second_window;
-#line 85
-    char pad50[0x60 - 0x50];
-    s32 timer;
-};
 
 
 struct CompactOptionsCommitContext;
@@ -115,8 +55,6 @@ struct CompactOptionsCommitContext {
 };
 
 
-struct OptionsCommitContext;
-typedef struct OptionsCommitContext OptionsCommitContext;
 
 
 extern int g_loadoutWeaponIds[];

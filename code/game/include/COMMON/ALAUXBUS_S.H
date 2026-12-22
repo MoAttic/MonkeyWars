@@ -8,8 +8,6 @@
 struct ALAuxBus_s;
 typedef struct ALAuxBus_s ALAuxBus_s;
 
-struct ALLoadFilter;
-typedef struct ALLoadFilter ALLoadFilter;
 
 struct ALParam_s1C;
 struct ALParam_s1C {
@@ -25,16 +23,10 @@ struct ALParam_s1C {
 
 extern void alSynStopVoice(struct AudioSynthParamSamplesView *synth, void *voice);
 
-struct ALResampler;
-typedef struct ALResampler ALResampler;
 
 struct ALParam_s1C;
 typedef struct ALParam_s1C ALParam_s1C;
 
-struct ALLoadFilter;
-struct ALLoadFilter {
-    char pad[0x48];
-};
 
 struct ALFilter_sC;
 struct ALFilter_sC {
@@ -93,10 +85,6 @@ struct ALAuxBus_s {
     char fx[0x4C - 0x20];
 };
 
-struct ALResampler;
-struct ALResampler {
-    char pad[0x34];
-};
 
 struct ALSynConfig;
 typedef struct ALSynConfig ALSynConfig;
@@ -152,18 +140,8 @@ struct PVoice_s;
 struct ALMainBus_s;
 typedef struct ALMainBus_s ALMainBus_s;
 
-struct AudioStopVoiceUpdate;
-typedef struct AudioStopVoiceUpdate AudioStopVoiceUpdate;
 
 
-struct AudioStopVoiceUpdate;
-struct AudioStopVoiceUpdate {
-    s32 next;
-    char pad0[0x4 - 0x0 - sizeof(s32)];
-    s32 delta;
-    char pad4[0x8 - 0x4 - sizeof(s32)];
-    s16 type;
-};
 
 struct ALGlobals;
 typedef struct ALGlobals ALGlobals;

@@ -21,25 +21,6 @@ typedef struct AudioTask {
     void *yield; u32 yieldSize;
 #line 15
 } AudioTask;
-typedef struct AudioWork {
-    void *samples;
-#line 18
-    u8 reserved4[0x14]; AudioTask task;
-    void *queue;
-#line 20
-    void *message;
-#line 21
-    u8 reserved60[0x10];
-} AudioWork;
-typedef struct AudioCacheEntry {
-    void *next;
-    void *prev;
-#line 25
-    u32 state;
-    u8 reserved0C[4];
-    void *buffer;
-#line 28
-} AudioCacheEntry;
 #if defined(__has_include)
 #endif
 #endif

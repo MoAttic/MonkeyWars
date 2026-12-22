@@ -8,15 +8,7 @@
 
 
 
-struct TargetPakDisablePreviewSelection;
-struct TargetPakDisablePreviewSelection {
-    char pad0[0xA8];
-    s32 first;
-    char padAC[0xD0 - 0xAC];
-    s32 second;
-};
 struct PakPreviewSelectionView;
-struct TargetPakDisablePreviewSelection;
 
 struct PakPreviewSelectionView;
 

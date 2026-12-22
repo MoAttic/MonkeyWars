@@ -28,15 +28,6 @@ struct NavigationSearchNodeView {
 struct RouteRelationTableView;
 typedef struct RouteRelationTableView RouteRelationTableView;
 
-struct Node;
-struct Node {
-    int id;
-    char pad4[0xC];
-    void *next;
-#line 32
-    char pad14[0x18];
-    int active;
-};
 
 struct NavigationNodeFlagsView;
 typedef struct NavigationNodeFlagsView NavigationNodeFlagsView;
@@ -116,7 +107,6 @@ struct NavigationNodeFlagsView {
     NavigationPackedFlags flags;
 };
 
-struct Node;
 struct ObjNavAddGoalNode;
 struct ObjNavAddGoalNode {
     char pad[0x24];
@@ -135,8 +125,6 @@ extern float g_portalResetSearchValue;
 
 
 
-struct Node;
-typedef struct Node Node;
 
 
 extern float g_portalNodeInitialValue;

@@ -148,14 +148,6 @@ struct ModelEffectSpawnState;
 
 struct StaticObject;
 
-struct StaticModelMaterialDescriptor;
-struct StaticModelMaterialDescriptor {
-    char pad0[0xE];
-    s8 key;
-    char padF[3];
-    s8 argument;
-};
-struct StaticModelMaterialDescriptor;
 struct ModelOwner;
 
 

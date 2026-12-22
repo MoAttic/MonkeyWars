@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_SELECTIONSCREENSTATE_H
@@ -136,8 +135,6 @@ extern SlotSelectionLayout g_characterSelectionMenuEntries[];
 /* Focus_AdvanceActiveSlot_Menu advances the cursor word it is handed, the menu block's slot at +0x10C. */
 extern void *g_profileStatisticsScreen;
 extern void Focus_AdvanceActiveSlot(int *cursor);
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, SlotSelectionPlayerConfig [])
 extern void *Cache_AllocateMemory(s32 size);
 extern NodeMenuCreateOverlayNode *SmpOverlay_CreateOverlayNode(MenuOverlayOwnerView *, s32);
 extern void SmpOverlay_ShowSlotById(MenuMultiUserOwnerView *, s32, s32);

@@ -13,8 +13,8 @@ extern void *Playerai_ResetProfileState(void *actorObject);
 
 extern float g_playerHudSprite1FBCenterScale;
 
-struct Shared_ActorView;
-extern int Playerai_SelectedWeaponUsesAmmo(struct Shared_ActorView *actor);
+struct SharedPlayer;
+extern int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *actor);
 
 struct FragTagMatchRulesView;
 typedef struct FragTagMatchRulesView FragTagMatchRulesView;
@@ -134,7 +134,7 @@ typedef struct PlayerRecordDefaultsView {
     int reservedStateTwo;
 } PlayerRecordDefaultsView;
 
-extern void Playerai_ApplyDamageOverTime(struct Shared_ActorView *player, void *source);
+extern void Playerai_ApplyDamageOverTime(struct SharedPlayer *player, void *source);
 
 extern s32 Playerai_IsRoundEndState(void *);
 

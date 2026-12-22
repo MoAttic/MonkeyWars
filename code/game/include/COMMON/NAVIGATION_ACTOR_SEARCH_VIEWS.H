@@ -63,63 +63,27 @@
 
 extern float g_pickupCategoryNodeCost;
 
-struct NavigationActorSearchStateView;
-struct NavigationActorSearchStateView {
-    char pad0[0x1454];
-    void *resourceKeyRecord;
-#line 72
-};
-
-
-struct NavigationActorSearchStateView;
-typedef struct NavigationActorSearchStateView NavigationActorSearchStateView;
-
-
-
-struct Actor1DC;
-typedef struct Actor1DC Actor1DC;
-
-
-
-
-struct NavigationActorListEntryView;
-typedef struct NavigationActorListEntryView NavigationActorListEntryView;
-
-
-
-
-struct Actor1DC;
-struct Actor1DC {
-    char pad0[0x1D8];
-    void *info;
-#line 96
-};
 
 
 
 
 
-struct NavigationRouteControllerView;
-struct NavigationRouteControllerView {
-    char pad0[4];
-    s32 currentNode;
-    char pad8[4];
-    s32 requestedGoalNode;
-    s32 destinationNode;
-    s32 links[4]; /* 0x14 */
-    char pad24[4];
-    s32 committed; /* 0x28 */
-    char pad2C[0x1BC - 0x2C];
-    s32 linkState;
-    s32 selection;
-    char pad1C4[0x2F4 - 0x1C4];
-    s32 releaseFlags[3];
-};
 
 
 
-struct NavigationRouteControllerView;
-typedef struct NavigationRouteControllerView NavigationRouteControllerView;
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -137,12 +101,6 @@ extern float g_navigationNodeTickCostScale;
 
 extern float g_linkedActorNodeDefaultCost;
 
-struct NavigationActorListEntryView;
-struct NavigationActorListEntryView {
-    unsigned char padding_0[60];
-    void *actor;
-#line 144
-};
 
 
 

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef COMMON_PAKQUEUESTATE_H
 #define COMMON_PAKQUEUESTATE_H
 struct ControllerProfile;
@@ -9,19 +8,12 @@ struct ControllerProfile;
 #include "COMMON/ITEMRECAT20V1.H"
 
 /* Status and message queue for controller-pak operations. */
-typedef struct PakQueueState {
-    s8 status;
-    char reserved1[7];
-    OSMesgQueue queue;
-} PakQueueState;
 
 /* The controller read lock: true while a controller read or pak operation owns the pad state. */
 extern atomic_bool g_controllerReadLock;
 
 /* The four controller profiles, one per port. Pinned at an 8-mod-16 guest address,
  * so cap alignment to the 4-byte record alignment instead of the x86_64 16-byte array minimum. */
-extern unsigned char g_controllerProfiles[];
-#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, struct ControllerProfile [4])
 /* The combined input record of all four controllers (Control_ReadControllerStates). */
 extern struct ControllerProfile g_combinedControllerProfile;
 
@@ -32,22 +24,6 @@ struct ControllerInputByteStateView;
 typedef struct ControllerInputByteStateView ControllerInputByteStateView;
 
 
-struct ControllerRumbleView;
-struct ControllerRumbleView {
-    s32 flags;
-    s8 enabled;
-    char pad05[3];
-    s32 x;
-    s32 y;
-    s32 z;
-    char pad14[0xB4];
-    s32 active;
-    s32 state;
-    f32 amount;
-    f32 timer;
-    char status[104];
-    char object[1];
-};
 
 extern void Control_RefreshControllerConnection(void *controllerProfile);
 
@@ -98,8 +74,6 @@ extern void Control_ResetControllerPak(struct ControllerProfile *pakProfile);
 
 extern int Control_IsControllerPakPresent(int controllerPort);
 
-struct ControllerRumbleView;
-typedef struct ControllerRumbleView ControllerRumbleView;
 
 struct ControllerInputRenderView;
 struct ControllerInputRenderView {

@@ -7,14 +7,6 @@ extern float g_multiplayerNameEntryTimingLimits;
 
 struct NameSpinnerMenu;
 
-struct ActorPakEnterPlayerOptions;
-struct ActorPakEnterPlayerOptions {
-    char pad0[0x80];
-    s32 mask80;
-    char pad84[0xA8 - 0x84];
-    s32 maskA8;
-};
-struct ActorPakEnterPlayerOptions;
 struct PlayerOptionsEntry;
 
 struct PlayerOptionsEntry;

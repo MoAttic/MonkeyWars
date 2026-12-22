@@ -25,12 +25,6 @@ typedef signed int ( *MenuChoiceEventHandler)(void *, signed int, signed int, si
 struct Shared_Entry;
 typedef struct Shared_Entry Shared_Entry;
 
-struct CheatMenuInputView;
-struct CheatMenuInputView {
-    s16 state;
-    char pad2[0x1E];
-    s32 input;
-};
 
 extern int g_persistedOptionUnlockFlags;
 
@@ -53,8 +47,6 @@ typedef struct CheatCode CheatCode;
 
 extern void Preview_DrawMenuModelItem_Setupresults(char *);
 
-struct CheatMenuInputView;
-typedef struct CheatMenuInputView CheatMenuInputView;
 #if defined(__has_include)
 #endif
 #endif

@@ -6,10 +6,6 @@ typedef struct ReadWordByte {
     s32 word;
     u8 byte, value;
 } ReadWordByte;
-typedef struct PeripheralPortStatusByteView {
-    unsigned char padding_0[1];
-    u8 statusByte;
-} PeripheralPortStatusByteView;
 #if defined(__has_include)
 #endif
 #endif

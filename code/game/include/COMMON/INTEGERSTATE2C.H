@@ -35,8 +35,6 @@ extern float g_difficultyEngagementOtherMultiplier;
 
 extern float g_actionSettingsRandomRange;
 
-struct Shared_WeaponSlot;
-typedef struct Shared_WeaponSlot Shared_WeaponSlot;
 
 
 
@@ -95,29 +93,8 @@ extern float g_difficultyEngagementFirstMultiplier;
 extern float g_actionPulseChanceBase;
 
 
-struct Shared_Arg0;
-typedef struct Shared_Arg0 Shared_Arg0;
 
-struct Shared_Node;
-struct Shared_Node {
-    s32 nodeKey;
-    char pad4[0xC];
-    void *next;
-#line 102
-    char pad14[0x20];
-    void *linkedActor;
-#line 104
-};
 
-struct Shared_Arg0;
-struct Shared_Node;
-struct Shared_Arg0 {
-    void *pointStorage;
-#line 110
-    char pad4[0x20];
-    void *searchNodes;
-#line 112
-};
 
 
 
@@ -137,8 +114,6 @@ extern float g_timedActionWaitRandomScale;
 
 extern float g_aiAggressionBaseScale;
 
-struct Shared_Node;
-typedef struct Shared_Node Shared_Node;
 
 struct NavigationRawByteStorage;
 struct NavigationRawByteStorage {
@@ -148,20 +123,8 @@ struct NavigationRawByteStorage {
 
 extern float g_actionBurstAlternateChance;
 
-struct Shared_WeaponSlot;
 struct ActorModelIndexView;
-struct Shared_WeaponSlot {
-    char pad0[0x8];
-    char positionBytes;
-    char pad9[0xF];
-    void *model;
-#line 150
-    char pad1C[0xC8];
-    u16 objectId;
-    char padE6[0x2];
-};
 
-struct Shared_WeaponSlot;
 
 
 

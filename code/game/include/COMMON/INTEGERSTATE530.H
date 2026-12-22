@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_INTEGERSTATE530_H
@@ -133,8 +132,6 @@ extern MenuElementHandler FindKindHandler(s32 kind);
 
 struct MenuDrawEventArgs;
 
-extern unsigned int s_smackFormat[4];
-#define s_smackFormat STORAGE_VIEW(s_smackFormat, int)
 
 
 struct Element;

@@ -25,7 +25,6 @@ struct Other {
 
 
 
-struct Shared_ActorView;
 
 
 

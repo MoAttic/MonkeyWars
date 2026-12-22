@@ -21,8 +21,6 @@ struct WeaponMarkerControllerView {
 
 
 
-struct WeaponHandOffsetView;
-typedef struct WeaponHandOffsetView WeaponHandOffsetView;
 
 
 union PlayerProfileOwnerReference;
@@ -35,13 +33,6 @@ union PlayerProfileOwnerReference {
 union PlayerProfileOwnerReference;
 typedef union PlayerProfileOwnerReference PlayerProfileOwnerReference;
 
-struct PlayerProfileWeaponView;
-struct PlayerProfileWeaponView {
-    char pad0[0x5DC];
-    PlayerProfileOwnerReference camera;
-    char pad5DC[0x62E - 0x5DC - sizeof(PlayerProfileOwnerReference)];
-    s16 selectedAction;
-};
 
 
 extern float g_weaponChargeCooldownLimit;
@@ -83,14 +74,7 @@ struct ObjectWeaponsNextAvailableWeapon {
 };
 
 
-struct WeaponHandOffsetView;
-struct WeaponHandOffsetView {
-    unsigned char padding_0[56];
-    CVector3 handOffset;
-};
 
-struct PlayerProfileWeaponView;
-typedef struct PlayerProfileWeaponView PlayerProfileWeaponView;
 
 
 struct WeaponMarkerActorView;
@@ -147,8 +131,6 @@ extern float g_weaponAlternateChargeCueInterval;
 
 extern float g_weaponChargeSpinScale;
 
-struct PlayerProfileAttachmentView;
-typedef struct PlayerProfileAttachmentView PlayerProfileAttachmentView;
 
 
 extern int g_weaponHandMirrorZ;
@@ -164,14 +146,6 @@ typedef struct WeaponAnimationState WeaponAnimationState;
 
 extern int g_weaponHandMirrorY;
 
-struct PlayerProfileAttachmentView;
-struct PlayerProfileAttachmentView {
-    char pad0[0x50];
-    CVector3 scale;
-    char pad50[0x1D8 - 0x50 - sizeof(CVector3)];
-    void *owner;
-#line 166
-};
 
 
 

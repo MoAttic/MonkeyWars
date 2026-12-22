@@ -39,15 +39,7 @@ extern float g_actorBoneAimUpY;
 
 
 
-struct ActorDirectionTiltInput;
-typedef struct ActorDirectionTiltInput ActorDirectionTiltInput;
 
-struct ActorDirectionTiltInput;
-struct ActorDirectionTiltInput {
-    u8 state;
-    u8 pad[0x43];
-    CVector3 direction;
-};
 
 
 struct Probe;
@@ -98,12 +90,6 @@ typedef struct CollisionShapeResource {
     u8 pad24[4];
     f32 depth; /* 0x28 */
 } CollisionShapeResource;
-typedef struct {
-    u8 pad0[0x6F4];
-    f32 heightDelta; /* 0x6F4: AiProfile.heightDelta */
-    u8 pad6F8[0x80C - 0x6F8];
-    s32 active; /* 0x80C */
-} State_u1;
 typedef struct {
     u8 kind;
     u8 pad1[7];

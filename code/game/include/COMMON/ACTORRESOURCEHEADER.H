@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_ACTORRESOURCEHEADER_H
@@ -22,13 +21,6 @@ typedef struct ModelBoneRecord {
     u32 eventMask;
 } ModelBoneRecord;
 /* The impact-twist solver builds its ancestor chain at +0x14. */
-typedef struct ActorBoneTwistState {
-    u8 reserved0[0x12];
-    s8 count;
-    u8 reserved13;
-    s8 ancestorBones[32];
-    s8 state;
-} ActorBoneTwistState;
 
 struct ResourceLookupPointerView;
 struct ResourceLookupPointerView {
@@ -220,8 +212,6 @@ extern void Geometry_DrawResourceModel(s32, void **, void *, s32, void *, const 
 
 extern CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node);
 
-extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];
-#define g_unitScaleMultiplierAnimObjectInfoRev1Text STORAGE_VIEW(g_unitScaleMultiplierAnimObjectInfoRev1Text, char)
 extern void Geometry_ExpandExtendedModel(uintptr_t unused, void *modelResource);
 extern char s_animModelIndexText;
 extern char s_animatedModelText;

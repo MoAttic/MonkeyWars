@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_OBJB_H
@@ -181,41 +180,11 @@ struct Shared_World;
 extern void **Cache_RequestWordCountedResource(s32,void **,s32,void *,s32);
 extern void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle);
 extern void Scene_ScaleDefinitionFields(s32 unused0, void ***handle);
-extern const char g_cartridgeIndex[16];
-#define g_cartridgeIndex STORAGE_VIEW(g_cartridgeIndex, char)
 extern char g_sceneDirectoryResourceTag;
-extern const char g_textureSetsIndex[19];
-#define g_textureSetsIndex STORAGE_VIEW(g_textureSetsIndex, char)
 extern char g_objectTypesText;
-extern const char g_objectsIndex[14];
-#define g_objectsIndex STORAGE_VIEW(g_objectsIndex, char)
 extern char g_sceneGeometryResourceTag;
-extern const char g_particleEffects[17];
-#define g_particleEffects STORAGE_VIEW(g_particleEffects, char)
-extern const char g_binariesIndexText[15];
-#define g_binariesIndexText STORAGE_VIEW(g_binariesIndexText, char)
-extern const char g_particleSwooshes[18];
-#define g_particleSwooshes STORAGE_VIEW(g_particleSwooshes, char)
 extern char g_sceneSectionTwelveResourceTag;
-extern const char g_warpDests[11];
-#define g_warpDests STORAGE_VIEW(g_warpDests, char)
-extern const unsigned char g_curves[7];
-#define g_curves STORAGE_VIEW(g_curves, char)
-extern const char g_rumbleLabels[21];
-#define g_rumbleLabels STORAGE_VIEW(g_rumbleLabels, char)
 extern char g_sceneSectionFifteenResourceTag;
-extern const char g_graphicsetType[16];
-#define g_graphicsetType STORAGE_VIEW(g_graphicsetType, char)
-extern const char g_graphicsetIndex[17];
-#define g_graphicsetIndex STORAGE_VIEW(g_graphicsetIndex, char)
-extern const char g_cinemasIndexText[14];
-#define g_cinemasIndexText STORAGE_VIEW(g_cinemasIndexText, char)
-extern const char g_linkGroupTypes[17];
-#define g_linkGroupTypes STORAGE_VIEW(g_linkGroupTypes, char)
-extern const char g_constructBlLevelDataIndex[37];
-#define g_constructBlLevelDataIndex STORAGE_VIEW(g_constructBlLevelDataIndex, char)
-extern const char g_bloodlustWeaponData[22];
-#define g_bloodlustWeaponData STORAGE_VIEW(g_bloodlustWeaponData, char)
 
 extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 extern const char g_constructMapObjectIndex[];

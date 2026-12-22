@@ -18,20 +18,6 @@ typedef struct PakPromptContext PakPromptContext;
 extern s32 g_pakProfileLoadActive;
 
 
-struct Messages;
-struct Messages {
-    char pad0[0x554];
-    char text[1];
-};
-struct Messages;
-struct PlayerMessageMenuView;
-struct PlayerMessageMenuView {
-    char pad0[0x5DC];
-    void *messages;
-#line 29
-    char pad5E0[0xC];
-    s32 menu;
-};
 
 extern s32 g_pakMenuPromptAccepted;
 
@@ -44,7 +30,6 @@ extern s32 g_pakRequestLatched;
 extern int g_pakScoreBelow300Title;
 
 struct PakPromptContext;
-struct PlayerMessageMenuView;
 
 struct PakPromptContext;
 
@@ -80,8 +65,6 @@ extern int g_pakAlternatePromptEnabled;
 
 extern int g_pakScoreBelow6500Title;
 
-struct PlayerMessageMenuView;
-typedef struct PlayerMessageMenuView PlayerMessageMenuView;
 
 extern s32 g_pakUsable;
 

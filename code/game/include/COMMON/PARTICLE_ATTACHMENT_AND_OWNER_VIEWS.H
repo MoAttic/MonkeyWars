@@ -31,15 +31,7 @@ struct ObjParticleInitializeAttachmentsAndSound {
 
 
 
-struct ParticleContactStateLayout;
-struct ParticleContactStateLayout {
-    Triple first;
-    char pad[0xD0 - 0xC];
-    Triple second;
-};
 
-struct ParticleContactStateLayout;
-typedef struct ParticleContactStateLayout ParticleContactStateLayout;
 
 struct ParticleObjectLinkView;
 struct ParticleObjectLinkView {

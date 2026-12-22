@@ -109,8 +109,6 @@ typedef struct ALSeqPlayer ALSeqPlayer;
 
 
 
-struct SequencePlayerEventView;
-typedef struct SequencePlayerEventView SequencePlayerEventView;
 
 struct ALSeqPlayer;
 
@@ -136,24 +134,12 @@ typedef struct ALVoiceState ALVoiceState;
 
 struct ALSeqPlayer;
 
-struct SeqplayerVoicePool;
-typedef struct SeqplayerVoicePool SeqplayerVoicePool;
 
 extern void rw_audio_heap_init(void *heap, u8 *base, s32 byteCount);
 
 typedef signed int ( *Lane_ALOscUpdate)(void *, float *);
 
 
-struct SeqplayerVoicePool;
-struct SeqplayerVoicePool {
-    char pad[0x64];
-    void *head;
-#line 141
-    void *tail;
-#line 142
-    void *free;
-#line 143
-};
 
 
 
@@ -239,25 +225,6 @@ struct ALSound;
 struct ALVoiceState;
 
 
-struct SequencePlayerEventView;
-struct SequencePlayerEventView {
-    char pad0[0x18];
-    u32 sequence;
-    char pad18[8];
-#line 228
-    s32 microsecondsPerTick;
-    char pad24[0x2C - 0x24 - sizeof(s32)];
-    s32 state;
-    char pad2C[0x48 - 0x2C - sizeof(s32)];
-    char eventQueue;
-    char pad48[0x7C - 0x48 - sizeof(char)];
-    u32 loopStart;
-    char pad7C[0];
-    u32 loopEnd;
-    char pad80[0];
-#line 238
-    s32 loopCount;
-};
 
 
 typedef int ALMicroTime;

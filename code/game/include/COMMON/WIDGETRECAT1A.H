@@ -78,20 +78,8 @@ struct WidgetNode;
 struct WidgetNode;
 
 
-struct WidgetReferenceNodeView;
-typedef struct WidgetReferenceNodeView WidgetReferenceNodeView;
 
-struct WidgetFrontendDrawImageWidget;
-struct WidgetFrontendDrawImageWidget {
-    void *parent, *sibling, *child;
-    s16 id;
-    u16 kind, alphaAndPadding, flags;
-    char pad14[0x18];
-    s32 image;
-};
 
-struct WidgetFrontendDrawImageWidget;
-typedef struct WidgetFrontendDrawImageWidget WidgetFrontendDrawImageWidget;
 
 struct Widget;
 
@@ -175,16 +163,7 @@ struct WidgetNode;
 
 struct Pair14;
 
-struct WidgetFrontendUpdateSliderGeometry;
-struct WidgetFrontendUpdateSliderGeometry {
-    char pad0[0x14];
-    s16 x;
-    s16 y;
-    s16 width;
-    s16 height;
-};
 struct Slider;
-struct WidgetFrontendUpdateSliderGeometry;
 struct Slider {
     char pad0[0xC];
     s16 parentId;
@@ -211,30 +190,6 @@ typedef struct Slider Slider;
 struct WidgetLayout;
 typedef struct WidgetLayout WidgetLayout;
 
-struct WidgetReferenceNodeView;
-struct WidgetReferenceNodeView {
-    char pad0[4];
-    void *left;
-#line 200
-    void *right;
-#line 201
-    char padC[2];
-    u16 kind;
-    char pad10[2];
-    u16 flags;
-    char pad14[0x18];
-    void *ref2C;
-#line 207
-    void *ref30;
-#line 208
-    void *ref34;
-#line 209
-    void *ref38;
-#line 210
-    char pad3C[8];
-    void *ref44;
-#line 212
-};
 
 typedef struct t_dldc DrawArgsFrontendDrawVisibleWidgetClipped;
 

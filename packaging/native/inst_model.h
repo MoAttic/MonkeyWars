@@ -18,16 +18,23 @@
 /* The root group of the world slice that lists the objects. */
 #define INST_MODEL_GROUP 0u
 
+/* The part material flag bits that pick how the game shades a vertex (G_LIGHTING is set only when neither is on). */
+#define INST_MODEL_FLAG_UNSHADED 0x02u /* the combiner has no shade term, so the vertex bytes are never read */
+#define INST_MODEL_FLAG_BAKED 0x40u    /* lighting is off, so bytes 12 to 14 are a stored colour and not a normal */
+
 /**
- * Reads the colour and normal of one 16 byte vertex record. Bytes 12 to 14 are a colour when flag bit 0x80 of the
- * record is set (a baked vertex, which has no normal) and a signed normal otherwise (a lit vertex, which starts white).
+ * Reads the colour and normal of one 16 byte vertex record. The part material flags decide what bytes 12 to 14 are:
+ * a stored RGB colour when INST_MODEL_FLAG_BAKED is set (smooth Gouraud colour, no normal), a signed normal that the
+ * lights shade when neither flag is set (the vertex starts white), and unused when INST_MODEL_FLAG_UNSHADED is set.
  *
  * @param record The 16 byte record, big endian.
+ * @param flags The part material flag word.
  * @param prim Untextured material RGBA primary colour that tints the vertex, or nullptr for a textured part.
  * @param color Receives the RGBA bytes.
- * @param normal Receives the normal, zero for a baked vertex.
+ * @param normal Receives the normal, zero for a baked or unshaded vertex.
  */
-void inst_model_vertex_look(const uint8_t *record, const uint8_t *prim, uint8_t color[4], float normal[3]);
+void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
+                            float normal[3]);
 
 /**
  * Counts the objects of the world slice.

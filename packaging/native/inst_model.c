@@ -17,9 +17,6 @@ enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TE
 /* The N64 part flag bits the importer reads. */
 enum { FLAG_CLAMP = 0x20, FLAG_MIRROR = 0x800, FLAG_TRANSLUCENT = 0x700 };
 
-/* The vertex record flag bit that keeps the stored colour: the game's lighting never rewrites such a vertex. */
-enum { VERTEX_BAKED = 0x80 };
-
 /** What the decode collects. */
 typedef struct {
     InstGlbVertex *vertices;
@@ -66,10 +63,20 @@ static void mesh_free(Mesh *m)
     *m = (Mesh){0};
 }
 
-void inst_model_vertex_look(const uint8_t *record, const uint8_t *prim, uint8_t color[4], float normal[3])
+void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
+                            float normal[3])
 {
-    if (be16(record + 6) & VERTEX_BAKED) {
-        /* A baked vertex keeps its stored colour and carries no normal, so no light shades it again. */
+    if (flags & INST_MODEL_FLAG_UNSHADED) {
+        /* The combiner never reads the shade, so the vertex bytes are neither a colour nor a normal. */
+        for (int k = 0; k < 3; ++k) {
+            color[k] = prim ? prim[k] : 255;
+            normal[k] = 0.0f;
+        }
+        color[3] = prim ? prim[3] : record[15];
+        return;
+    }
+    if (flags & INST_MODEL_FLAG_BAKED) {
+        /* G_LIGHTING is off: bytes 12 to 14 are the vertex colour, interpolated smoothly and never lit again. */
         for (int k = 0; k < 3; ++k) {
             color[k] = prim ? (uint8_t)((unsigned)record[12 + k] * prim[k] / 255u) : record[12 + k];
             normal[k] = 0.0f;
@@ -94,11 +101,12 @@ void inst_model_vertex_look(const uint8_t *record, const uint8_t *prim, uint8_t 
  * @param tex_h Its height in pixels.
  * @param scale_s The material's u0.16 s scale factor, 0 when unset.
  * @param scale_t Its t scale factor.
+ * @param flags The part material flag word that says how the vertex bytes are read.
  * @param prim Untextured material RGBA primary color, or nullptr for textured white with record alpha.
  * @return The vertex index, -1 when memory is gone or the model has too many vertices.
  */
 static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const int16_t *st, uint32_t tex_w,
-                          uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, const uint8_t *prim)
+                          uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags, const uint8_t *prim)
 {
     if (m->vertex_count >= 65535u) return -1;
     if (m->vertex_count == m->vertex_capacity) {
@@ -114,7 +122,7 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
     v->uv[0] = tex_w && scale_s ? ((float)s / 32.0f) * ((float)scale_s / 65536.0f) / (float)tex_w : (float)s / 32.0f;
     v->uv[1] = tex_h && scale_t ? ((float)t / 32.0f) * ((float)scale_t / 65536.0f) / (float)tex_h : (float)t / 32.0f;
-    inst_model_vertex_look(record, prim, v->color, v->normal);
+    inst_model_vertex_look(record, flags, prim, v->color, v->normal);
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
     return (int32_t)m->vertex_count++;
@@ -150,11 +158,12 @@ static int add_index(Mesh *m, uint32_t index)
  * @param tex_h Its height in pixels.
  * @param scale_s The material's u0.16 s scale factor, 0 when unset.
  * @param scale_t Its t scale factor.
+ * @param flags The part material flag word.
  * @param prim Untextured material RGBA primary color, or nullptr for textured parts.
  * @return 0 on success, -1 with errno EILSEQ for a command that cannot run and ENOMEM when memory is gone.
  */
 static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count,
-                       uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, const uint8_t *prim)
+                       uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags, const uint8_t *prim)
 {
     int32_t slot[SLOTS];
     uint16_t bone = 0;
@@ -187,7 +196,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             if (m->record + n > record_count) goto bad;
             for (uint32_t k = 0; k < n; ++k) {
                 const int32_t index =
-                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, prim);
+                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags, prim);
                 if (index < 0) goto nomem;
                 slot[(first + k) % SLOTS] = index;
             }
@@ -208,7 +217,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             /* a changed coordinate is already scaled in s10.5 texels: divide by texture size without re-applying scale_s/scale_t */
             const InstGlbVertex old = m->vertices[slot[tag & 31]];
             const int32_t index =
-                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, prim);
+                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, flags, prim);
             if (index < 0) goto nomem;
             InstGlbVertex *v = &m->vertices[index];
             const float uv[2] = {v->uv[0], v->uv[1]};
@@ -309,7 +318,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
                        .mode = material[10]};
     const size_t first_vertex = m->vertex_count;
     const uint8_t *prim = texture == TEXTURE_GROUP_NONE ? material + 12 : nullptr;
-    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, eff_scale_s, eff_scale_t, prim))
+    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, eff_scale_s, eff_scale_t, flags, prim))
         return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];

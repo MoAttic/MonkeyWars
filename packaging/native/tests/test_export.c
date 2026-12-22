@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The world exports of the importer: images, models, levels, root groups and the cue table. A synthetic world slice
- * proves every output byte for byte, and a real ROM (argv[1] or RAGE_TEST_ROM, the USA rev 1 image) proves the count
- * of each product. */
+ * proves every output byte for byte, the layout tables are checked, and a real ROM (argv[1] or RAGE_TEST_ROM, the USA
+ * rev 1 image) proves the count of each product. */
 #define _POSIX_C_SOURCE 200809L
+#include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +12,10 @@
 
 #include "../../../tests/test_check.h"
 #include "export_support.h"
+#include "motech/fs.h"
+#include "motech/pack.h"
+#include "motech/status.h"
+#include "packaging/native/inst_cart_convert.h"
 #include "packaging/native/inst_cues.h"
 #include "packaging/native/inst_glb.h"
 #include "packaging/native/inst_images.h"
@@ -18,17 +23,7 @@
 #include "packaging/native/inst_model.h"
 #include "packaging/native/inst_world.h"
 
-enum { SKIPPED = 77 };
-
-/**
- * Reads a little endian word.
- * @param p Four readable bytes.
- * @return The word.
- */
-static uint32_t le32(const uint8_t *p)
-{
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
+enum { SKIPPED = 77, GROUP_MAX = 16384, BUFFER = 8192 };
 
 /**
  * Checks the GLB container of a file and returns its JSON text.
@@ -145,40 +140,93 @@ static void cue_table(void)
 }
 
 /**
- * Builds the synthetic world slice: root groups 0 to 23, group 0 two objects, group 3 two textures, group 5 one level.
- * @param out Receives the slice, 64 KiB at most.
+ * Gives the size of a named type of a layout.
+ * @param layout The layout.
+ * @param name The type name.
+ * @return The size in bytes, 0 when the layout has no such type.
+ */
+static size_t named_size(const InstCartLayout *layout, const char *name)
+{
+    for (uint16_t i = 0; i < layout->type_count; ++i)
+        if (!strcmp(layout->types[i].name, name)) return inst_cart_type_size(layout, i);
+    return 0;
+}
+
+/**
+ * Gives the size of a named type in any layout of the world map.
+ * @param name The type name.
+ * @return The size of its first occurrence, 0 when no layout has the type.
+ */
+static size_t world_size(const char *name)
+{
+    for (uint32_t g = 0; g <= INST_CART_ROOT_GROUPS; ++g) {
+        const InstCartLayout *layout = g < INST_CART_ROOT_GROUPS ? inst_cart_root_layout(g) : inst_cart_level_layout();
+        const size_t size = layout ? named_size(layout, name) : 0;
+        if (size) return size;
+    }
+    return 0;
+}
+
+/** Every layout holds its own rules, the retired groups have none and the fixed sizes are the engine's structs. */
+static void layout_tables(void)
+{
+    for (uint32_t g = 0; g < INST_CART_ROOT_GROUPS; ++g) {
+        const InstCartLayout *layout = inst_cart_root_layout(g);
+        if (g == 20 || g == 22) {
+            Test_Check(layout == nullptr && inst_level_root_name(g) == nullptr, "the retired groups have no layout and no name");
+            continue;
+        }
+        Test_Check(layout != nullptr && inst_level_root_name(g) != nullptr, "every live group has a layout and a name");
+        const int bad = inst_cart_layout_check(layout);
+        Test_Check(!bad, inst_cart_error());
+    }
+    Test_Check(inst_cart_root_layout(INST_CART_ROOT_GROUPS) == nullptr, "no layout past the 24 groups");
+    const InstCartLayout *level = inst_cart_level_layout();
+    const int bad = inst_cart_layout_check(level);
+    Test_Check(!bad, inst_cart_error());
+    Test_Check(inst_cart_level_section_type(8) == INST_CART_RAW && inst_cart_level_section_type(13) == INST_CART_RAW,
+               "section 8 and a section past the table are untyped");
+    for (uint32_t s = 0; s < INST_CART_LEVEL_SECTIONS; ++s)
+        Test_Check(s == 8 || inst_cart_level_section_type(s) < level->type_count, "a level section names a type of the level layout");
+    static const struct {
+        const char *name;
+        size_t size;
+    } fixed[] = {{"Vtx", 16}, {"PackedMeshMaterial", 24}, {"CROMNode", 112}, {"CinemaTrackEntry", 76},
+                 {"CROMWarpPoint_t", 20}, {"CROMSwoosh_t", 36}, {"CROMSwooshPoint_t", 12}, {"CROMCurve_t", 24},
+                 {"CollisionQuery", 28}, {"CROMBLLevelData_t", 22}, {"s_BLLevelData", 42}, {"NavigationPortal", 6},
+                 {"CROMDynamicLight_t", 8}, {"CROMLevel_t", 20}, {"CROMParticleEffect_t", 60}, {"VisibilityHeader", 24}};
+    for (size_t i = 0; i < sizeof fixed / sizeof fixed[0]; ++i) {
+        char what[96];
+        snprintf(what, sizeof what, "%s is %zu bytes", fixed[i].name, fixed[i].size);
+        Test_Check(world_size(fixed[i].name) == fixed[i].size, what);
+    }
+}
+
+/**
+ * Builds the metadata of one synthetic bundle: bounds and bindings.
+ * @param out Receives the section directory.
  * @return Its length.
  */
-static size_t synthetic_world(uint8_t *out)
+static size_t model_metadata(uint8_t *out)
 {
-    static uint8_t group[24][8192], scratch[8192], mesh[2048], stored[4096];
-    size_t group_size[24];
-    const uint8_t stub[8] = {0};
-    for (int g = 0; g < 24; ++g) {
-        memcpy(group[g], stub, 8);
-        group_size[g] = 8;
-    }
-    /* group 3: entry 0 an RGBA32 2 by 2 texture, entry 1 a CI4 2 by 2 texture in two palettes */
-    uint8_t info32[4] = {2, 0, 1, 1}, info4[4] = {1, 0, 1, 1}, frame32[16], frame4[2] = {0x12, 0x21};
-    for (int i = 0; i < 16; ++i) frame32[i] = (uint8_t)(i * 9);
-    uint8_t red[32] = {0}, blue[32] = {0}, palettes[256], frames32[64], frames4[64], block32[256], block4[256], empty[8] = {0};
-    red[2] = 0xF8, red[3] = 0x01;
-    blue[3] = 0x3F;
-    const uint8_t *two[2] = {red, blue};
-    const size_t two_sizes[2] = {32, 32};
-    const size_t palettes_size = pack_build(palettes, two, two_sizes, 2);
-    const uint8_t *one32[1] = {frame32}, *one4[1] = {frame4};
-    const size_t s16[1] = {16}, s2[1] = {2};
-    const size_t frames32_size = pack_build(frames32, one32, s16, 1), frames4_size = pack_build(frames4, one4, s2, 1);
-    const uint8_t *parts32[3] = {info32, frames32, empty}, *parts4[3] = {info4, frames4, palettes};
-    const size_t sizes32[3] = {4, frames32_size, 8}, sizes4[3] = {4, frames4_size, palettes_size};
-    const size_t block32_size = pack_build(block32, parts32, sizes32, 3), block4_size = pack_build(block4, parts4, sizes4, 3);
-    const uint8_t *textures[2] = {block32, block4};
-    const size_t texture_sizes[2] = {block32_size, block4_size};
-    group_size[3] = pack_build(group[3], textures, texture_sizes, 2);
-    /* group 0: object 0 holds a one triangle model on two bones, object 1 holds none */
-    memset(mesh, 0, sizeof mesh);
+    uint8_t bounds[32], bindings[12];
+    fill_pattern(bounds, sizeof bounds, 11);
+    leaf_build(bindings, 4, 1, 17);
+    const uint8_t *sections[2] = {bounds, bindings};
+    const size_t sizes[2] = {sizeof bounds, sizeof bindings};
+    return pack_build(out, sections, sizes, 2);
+}
+
+/**
+ * Builds one model frame of the synthetic world: a triangle on two bones.
+ * @param out Receives the frame, an uncompressed section directory of six sections.
+ * @return Its length.
+ */
+static size_t model_frame(uint8_t *out)
+{
     uint8_t vertices[8 + 3 * 16] = {0};
+    put_be32(vertices, 16);
+    put_be32(vertices + 4, 3);
     for (int v = 0; v < 3; ++v) {
         uint8_t *r = vertices + 8 + 16 * v;
         r[1] = (uint8_t)(10 * (v + 1)); /* x */
@@ -187,68 +235,591 @@ static size_t synthetic_world(uint8_t *out)
         r[12] = 1, r[13] = 2, r[14] = 3, r[15] = 255;
     }
     const uint8_t commands[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-    uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
+    const uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
     const uint8_t *part_sections[2] = {material, commands};
     const size_t part_sizes[2] = {24, sizeof commands};
-    uint8_t part[64], part_list[128], pad8[8] = {0};
+    uint8_t part[64], meshes[128], parts[28], nodes[120], pad[8], tail[8];
     const size_t part_size = pack_build(part, part_sections, part_sizes, 2);
-    const uint8_t *list[1] = {part};
-    const size_t list_sizes[1] = {part_size};
-    const size_t part_list_size = pack_build(part_list, list, list_sizes, 1);
-    const uint8_t *model_sections[3] = {vertices, pad8, part_list};
-    const size_t model_sizes[3] = {sizeof vertices, 8, part_list_size};
-    const size_t mesh_size = pack_build(mesh, model_sections, model_sizes, 3);
-    const size_t stored_size = rnc_store(stored, mesh, mesh_size);
-    const uint8_t *stream[1] = {stored};
-    const size_t stream_sizes[1] = {stored_size};
-    uint8_t resource[4096], plain[64], plain_resource[128], object0[4096], object1[256], bounds[8] = {0};
-    const size_t resource_size = pack_build(resource, stream, stream_sizes, 1);
-    const uint8_t *object_sections[3] = {bounds, resource, pad8};
-    const size_t object_sizes[3] = {8, resource_size, 8};
-    const size_t object0_size = pack_build(object0, object_sections, object_sizes, 3);
-    memset(plain, 0x11, sizeof plain);
-    const uint8_t *plain_list[1] = {plain};
-    const size_t plain_sizes[1] = {sizeof plain};
-    const size_t plain_resource_size = pack_build(plain_resource, plain_list, plain_sizes, 1);
-    const uint8_t *object1_sections[3] = {bounds, plain_resource, pad8};
-    const size_t object1_sizes[3] = {8, plain_resource_size, 8};
-    const size_t object1_size = pack_build(object1, object1_sections, object1_sizes, 3);
-    const uint8_t *objects[2] = {object0, object1};
-    const size_t object_entry_sizes[2] = {object0_size, object1_size};
-    group_size[0] = pack_build(group[0], objects, object_entry_sizes, 2);
-    /* group 5: one level of 13 sections, section 3 stored as an RNC stream, section 7 empty */
-    uint8_t level[2048], text[] = "hello", rnc[256];
-    const size_t rnc_size = rnc_store(rnc, (const uint8_t *)text, 5);
-    const uint8_t *level_sections[13];
-    size_t level_sizes[13];
-    static uint8_t names[13][4];
-    for (int s = 0; s < 13; ++s) {
-        names[s][0] = (uint8_t)s, names[s][1] = 0xAA, names[s][2] = 0xBB, names[s][3] = 0xCC;
-        level_sections[s] = names[s];
-        level_sizes[s] = 4;
+    const uint8_t *mesh_list[1] = {part};
+    const size_t mesh_sizes[1] = {part_size};
+    const size_t meshes_size = pack_build(meshes, mesh_list, mesh_sizes, 1);
+    fill_pattern(parts, sizeof parts, 23);
+    put_be32(parts, 0), put_be32(parts + 4, 1);
+    fill_pattern(nodes, sizeof nodes, 29);
+    put_be32(nodes, 0), put_be32(nodes + 4, 1); /* one node: no more bones than the part's two */
+    fill_pattern(pad, sizeof pad, 5);
+    fill_pattern(tail, sizeof tail, 7);
+    const uint8_t *sections[6] = {vertices, pad, meshes, parts, tail, nodes};
+    const size_t sizes[6] = {sizeof vertices, 8, meshes_size, sizeof parts, 8, sizeof nodes};
+    return pack_build(out, sections, sizes, 6);
+}
+
+/**
+ * Builds one animation clip of the synthetic world with all seven sections.
+ * @param out Receives the clip.
+ * @return Its length.
+ */
+static size_t model_clip(uint8_t *out)
+{
+    uint8_t angles[12], bones[12], orientations[28], root_header[16], root_tail[4], root[64], events[36], track_header[32];
+    uint8_t track_a[8], track_b[8], motion[160], bounds[24];
+    fill_pattern(angles, sizeof angles, 31);
+    angles[6] = 0, angles[7] = 2; /* the head's halfword at 6 counts two angles */
+    leaf_build(bones, 4, 1, 37);
+    leaf_build(orientations, 20, 1, 41);
+    fill_pattern(root_header, sizeof root_header, 43);
+    fill_pattern(root_tail, sizeof root_tail, 47);
+    const uint8_t *root_sections[2] = {root_header, root_tail};
+    const size_t root_sizes[2] = {sizeof root_header, sizeof root_tail};
+    const size_t root_size = pack_build(root, root_sections, root_sizes, 2);
+    leaf_build(events, 28, 1, 53);
+    events[8 + 2] = 0, events[8 + 3] = 1; /* the tag at offset 2 picks the word record */
+    fill_pattern(track_header, sizeof track_header, 59);
+    fill_pattern(track_a, sizeof track_a, 61);
+    fill_pattern(track_b, sizeof track_b, 67);
+    const uint8_t *motion_sections[3] = {track_header, track_a, track_b};
+    const size_t motion_sizes[3] = {sizeof track_header, sizeof track_a, sizeof track_b};
+    const size_t motion_size = pack_build(motion, motion_sections, motion_sizes, 3);
+    fill_pattern(bounds, sizeof bounds, 71);
+    const uint8_t *sections[7] = {angles, bones, orientations, root, events, motion, bounds};
+    const size_t sizes[7] = {sizeof angles, sizeof bones, sizeof orientations, root_size, sizeof events, motion_size,
+                             sizeof bounds};
+    return pack_build(out, sections, sizes, 7);
+}
+
+/**
+ * Builds the model bundles of group 0: bundle 0 holds a one triangle model on two bones and one clip, bundle 1 none.
+ * @param out Receives the group.
+ * @return Its length.
+ */
+static size_t group_models(uint8_t *out)
+{
+    static uint8_t metadata[128], frame[BUFFER], frame_stream[BUFFER], frames[BUFFER], clip[BUFFER], clip_stream[BUFFER],
+        clips[BUFFER], bundle0[BUFFER], bundle1[512], none[8], tail[8];
+    const size_t metadata_size = model_metadata(metadata);
+    const size_t frame_size = model_frame(frame);
+    const size_t frame_stream_size = rnc_store(frame_stream, frame, frame_size);
+    const uint8_t *frame_list[1] = {frame_stream};
+    const size_t frame_sizes[1] = {frame_stream_size};
+    const size_t frames_size = pack_build(frames, frame_list, frame_sizes, 1);
+    const size_t clip_size = model_clip(clip);
+    const size_t clip_stream_size = rnc_store(clip_stream, clip, clip_size);
+    const uint8_t *clip_list[1] = {clip_stream};
+    const size_t clip_sizes[1] = {clip_stream_size};
+    const size_t clips_size = pack_build(clips, clip_list, clip_sizes, 1);
+    fill_pattern(tail, sizeof tail, 73);
+    const uint8_t *sections0[4] = {metadata, frames, clips, tail};
+    const size_t sizes0[4] = {metadata_size, frames_size, clips_size, 8};
+    const size_t bundle0_size = pack_build(bundle0, sections0, sizes0, 4);
+    const size_t none_size = dir_empty(none);
+    const uint8_t *sections1[4] = {metadata, none, none, tail};
+    const size_t sizes1[4] = {metadata_size, none_size, none_size, 8};
+    const size_t bundle1_size = pack_build(bundle1, sections1, sizes1, 4);
+    const uint8_t *bundles[2] = {bundle0, bundle1};
+    const size_t bundle_sizes[2] = {bundle0_size, bundle1_size};
+    return pack_build(out, bundles, bundle_sizes, 2);
+}
+
+/**
+ * Builds the texture bundles of group 3: entry 0 an RGBA32 2 by 2 texture, entry 1 a CI4 2 by 2 texture in two
+ * palettes, each stored as an RNC stream.
+ * @param out Receives the group.
+ * @return Its length.
+ */
+static size_t group_textures(uint8_t *out)
+{
+    static uint8_t block32[BUFFER], block4[BUFFER], stream32[BUFFER], stream4[BUFFER];
+    const uint8_t info32[6] = {2, 0, 1, 1, 0, 0}, info4[6] = {1, 0, 1, 1, 0, 0};
+    uint8_t frame32[16], frame4[2] = {0x12, 0x21};
+    for (int i = 0; i < 16; ++i) frame32[i] = (uint8_t)(i * 9);
+    uint8_t red[32] = {0}, blue[32] = {0}, palettes[256], frames32[64], frames4[64], empty[8];
+    red[2] = 0xF8, red[3] = 0x01;
+    blue[3] = 0x3F;
+    const uint8_t *two[2] = {red, blue};
+    const size_t two_sizes[2] = {32, 32};
+    const size_t palettes_size = pack_build(palettes, two, two_sizes, 2);
+    const uint8_t *one32[1] = {frame32}, *one4[1] = {frame4};
+    const size_t s16[1] = {16}, s2[1] = {2};
+    const size_t frames32_size = pack_build(frames32, one32, s16, 1), frames4_size = pack_build(frames4, one4, s2, 1);
+    const size_t empty_size = dir_empty(empty);
+    const uint8_t *parts32[3] = {info32, frames32, empty}, *parts4[3] = {info4, frames4, palettes};
+    const size_t sizes32[3] = {6, frames32_size, empty_size}, sizes4[3] = {6, frames4_size, palettes_size};
+    const size_t block32_size = pack_build(block32, parts32, sizes32, 3), block4_size = pack_build(block4, parts4, sizes4, 3);
+    const uint8_t *textures[2] = {stream32, stream4};
+    const size_t texture_sizes[2] = {rnc_store(stream32, block32, block32_size), rnc_store(stream4, block4, block4_size)};
+    return pack_build(out, textures, texture_sizes, 2);
+}
+
+/**
+ * Builds the 13 sections of one level, every packed section an RNC stream.
+ * @param out Receives the level.
+ * @return Its length.
+ */
+static size_t level_pack(uint8_t *out)
+{
+    const InstCartLayout *lv = inst_cart_level_layout();
+    static uint8_t raw[13][BUFFER], stream[13][BUFFER];
+    const uint8_t *sections[13];
+    size_t sizes[13], raw_sizes[13] = {0};
+    /* 0 level info, raw */
+    fill_pattern(raw[0], 20, 3);
+    raw_sizes[0] = 20;
+    /* 1 collision: region sets, corners (two), regions, region blocks */
+    {
+        uint8_t set[64], corner[64], region[64], block[64];
+        const uint8_t *list[4] = {set, corner, region, block};
+        size_t list_sizes[4];
+        list_sizes[0] = planes_build(set, named_size(lv, "CROMRegionSet_t"), 0);
+        list_sizes[1] = planes_build(corner, named_size(lv, "CROMCorner_t"), 2);
+        list_sizes[2] = planes_build(region, named_size(lv, "CROMRegion_t"), 0);
+        list_sizes[3] = planes_build(block, named_size(lv, "CROMRegionBlock_t"), 0);
+        raw_sizes[1] = pack_build(raw[1], list, list_sizes, 4);
     }
-    level_sections[3] = rnc, level_sizes[3] = rnc_size;
-    level_sizes[7] = 0;
-    const size_t level_size = pack_build(level, level_sections, level_sizes, 13);
-    const uint8_t *levels[1] = {level};
-    const size_t levels_sizes[1] = {level_size};
-    group_size[5] = pack_build(group[5], levels, levels_sizes, 1);
-    /* the root */
+    /* 2 level paths: an empty directory */
+    raw_sizes[2] = dir_empty(raw[2]);
+    /* 3 animated instances: planes of two records */
+    raw_sizes[3] = planes_build(raw[3], named_size(lv, "CROMObjectInstance_t"), 2);
+    /* 4 grid bounds: four float leaves and the bounds leaf */
+    {
+        uint8_t f0[16], f1[16], f2[16], f3[16], bounds[64];
+        const uint8_t *list[5] = {f0, f1, f2, f3, bounds};
+        size_t list_sizes[5] = {leaf_build(f0, 4, 1, 79), leaf_build(f1, 4, 1, 83), leaf_build(f2, 4, 1, 89),
+                                leaf_build(f3, 4, 1, 97), leaf_build(bounds, named_size(lv, "CROMGridBounds_t"), 1, 101)};
+        raw_sizes[4] = pack_build(raw[4], list, list_sizes, 5);
+    }
+    /* 5 scene index: one model set of five sections */
+    {
+        static uint8_t set_bytes[BUFFER], set_stream[BUFFER];
+        uint8_t eff[64], sta[64], sim[64], rec[128], none[8];
+        const uint8_t *list[5] = {eff, sta, sim, rec, none};
+        size_t list_sizes[5];
+        list_sizes[0] = planes_build(eff, named_size(lv, "CROMEfficientStaticInstance_t"), 0);
+        list_sizes[1] = planes_build(sta, named_size(lv, "CROMStaticInstance_t"), 0);
+        list_sizes[2] = planes_build(sim, named_size(lv, "CROMSimpleInstance_t"), 0);
+        list_sizes[3] = planes_build(rec, named_size(lv, "Record76"), 1);
+        list_sizes[4] = dir_empty(none);
+        const size_t set_size = pack_build(set_bytes, list, list_sizes, 5);
+        const uint8_t *one[1] = {set_stream};
+        const size_t one_sizes[1] = {rnc_store(set_stream, set_bytes, set_size)};
+        raw_sizes[5] = pack_build(raw[5], one, one_sizes, 1);
+    }
+    /* 6 sky layers */
+    raw_sizes[6] = leaf_build(raw[6], named_size(lv, "CROMSkyLayer_t"), 1, 103);
+    /* 7 actor links */
+    {
+        uint8_t a[16], b[64], c[16], d[64];
+        const uint8_t *list[4] = {a, b, c, d};
+        size_t list_sizes[4] = {leaf_build(a, 4, 1, 107), leaf_build(b, named_size(lv, "CROMLink_t"), 1, 109),
+                                leaf_build(c, 4, 1, 113), leaf_build(d, named_size(lv, "CROMLink_t"), 1, 127)};
+        raw_sizes[7] = pack_build(raw[7], list, list_sizes, 4);
+    }
+    /* 8 name bytes: empty */
+    raw_sizes[8] = 0;
+    /* 9 nav points, 10 nav links, 11 nav vision */
+    raw_sizes[9] = leaf_build(raw[9], named_size(lv, "CROMCornerEnc_t"), 1, 131);
+    raw_sizes[10] = leaf_build(raw[10], named_size(lv, "NavigationPortal"), 2, 137);
+    raw_sizes[11] = leaf_build(raw[11], 1, 3, 139);
+    /* 12 visibility: one header of six words, not packed */
+    {
+        uint8_t header[24];
+        fill_pattern(header, sizeof header, 149);
+        const uint8_t *list[1] = {header};
+        const size_t list_sizes[1] = {sizeof header};
+        raw_sizes[12] = pack_build(raw[12], list, list_sizes, 1);
+    }
+    for (int s = 0; s < 13; ++s) {
+        if (s == 0 || s == 5 || s == 8 || s == 12) {
+            sections[s] = raw[s];
+            sizes[s] = raw_sizes[s];
+        } else {
+            sections[s] = stream[s];
+            sizes[s] = rnc_store(stream[s], raw[s], raw_sizes[s]);
+        }
+    }
+    return pack_build(out, sections, sizes, 13);
+}
+
+/**
+ * Builds the cinema index of group 18: the track table and 37 sequences, uncompressed.
+ * @param out Receives the group.
+ * @return Its length.
+ */
+static size_t group_cinemas(uint8_t *out)
+{
+    const InstCartLayout *cn = inst_cart_root_layout(18);
+    uint8_t points[32], weights[16], raw[4], part[128], parts[256], block[3][32], sequence[512], table[128];
+    const uint8_t *part_list[5] = {points, weights, points, weights, raw};
+    size_t part_sizes[5] = {leaf_build(points, 12, 1, 151), leaf_build(weights, 4, 1, 157), 0, 0, 4};
+    part_sizes[2] = part_sizes[0], part_sizes[3] = part_sizes[1];
+    fill_pattern(raw, sizeof raw, 163);
+    const size_t part_size = pack_build(part, part_list, part_sizes, 5);
+    const uint8_t *parts_list[1] = {part};
+    const size_t parts_sizes[1] = {part_size};
+    const size_t parts_total = pack_build(parts, parts_list, parts_sizes, 1);
+    size_t block_sizes[3];
+    for (int i = 0; i < 3; ++i) block_sizes[i] = leaf_build(block[i], 8, 1, 167 + 2u * (unsigned)i);
+    const uint8_t *sequence_list[4] = {parts, block[0], block[1], block[2]};
+    const size_t sequence_sizes[4] = {parts_total, block_sizes[0], block_sizes[1], block_sizes[2]};
+    const size_t sequence_size = pack_build(sequence, sequence_list, sequence_sizes, 4);
+    const size_t table_size = leaf_build(table, named_size(cn, "CinemaTrackEntry"), 1, 173);
+    const uint8_t *list[38];
+    size_t list_sizes[38];
+    list[0] = table, list_sizes[0] = table_size;
+    for (int i = 1; i < 38; ++i) list[i] = sequence, list_sizes[i] = sequence_size;
+    return pack_build(out, list, list_sizes, 38);
+}
+
+/**
+ * Builds a record of a named type with a patterned body.
+ * @param out Receives the record.
+ * @param layout The layout holding the type.
+ * @param name The type name.
+ * @param seed The pattern seed.
+ * @return The record's length.
+ */
+static size_t record_of(uint8_t *out, const InstCartLayout *layout, const char *name, unsigned seed)
+{
+    const size_t size = named_size(layout, name);
+    Test_Check(size > 0 && size <= 256, name);
+    fill_pattern(out, size, seed);
+    return size;
+}
+
+/**
+ * Builds the synthetic world slice: every live root group is valid for its layout, every packed group or entry is an
+ * RNC stream, group 0 holds two bundles, group 3 two textures, group 5 one level, group 16 one sprite bundle and
+ * group 22 holds bytes no layout could read.
+ * @param out Receives the slice, 64 KiB at most.
+ * @return Its length.
+ */
+static size_t synthetic_world(uint8_t *out)
+{
+    static uint8_t group[24][GROUP_MAX], body[BUFFER];
+    size_t group_size[24];
+    group_size[0] = group_models(group[0]);
+    group_size[3] = group_textures(group[3]);
+    {
+        static uint8_t level[BUFFER];
+        const size_t level_size = level_pack(level);
+        const uint8_t *levels[1] = {level};
+        group_size[5] = pack_build(group[5], levels, &level_size, 1);
+    }
+    group_size[18] = group_cinemas(group[18]);
+    /* the packed groups: the body is built first, then stored as a stream */
+#define PACK_GROUP(g, body_size) group_size[g] = rnc_store(group[g], body, (body_size))
+    {
+        const InstCartLayout *in = inst_cart_root_layout(1);
+        uint8_t statics[256], throwable[256];
+        const size_t a = record_of(statics, in, "CIntelligence_t_Static", 179);
+        const size_t b = record_of(throwable, in, "CIntelligence_t_Throwable", 181);
+        put_be32(statics, 0), put_be32(throwable, 5);
+        const uint8_t *list[2] = {statics, throwable};
+        const size_t sizes[2] = {a, b};
+        PACK_GROUP(1, pack_build(body, list, sizes, 2));
+    }
+    PACK_GROUP(2, leaf_build(body, 2, 3, 191));
+    {
+        const InstCartLayout *pe = inst_cart_root_layout(4);
+        uint8_t pool[20], words[16], effects[8 + 64];
+        fill_pattern(pool, sizeof pool, 193);
+        const size_t effect = named_size(pe, "CROMParticleEffect_t");
+        Test_Check(effect > 24 && effect <= 64, "the particle effect record fits its buffer");
+        const size_t words_size = leaf_build(words, 4, 1, 197);
+        const size_t effects_size = leaf_build(effects, effect, 1, 199);
+        memset(effects + 8 + 24, 0, effect - 24); /* the nine references: all null but the offset record */
+        put_be32(effects + 8 + 28, 8);            /* the second reference points 8 bytes into the pool */
+        const uint8_t *list[3] = {pool, words, effects};
+        const size_t sizes[3] = {sizeof pool, words_size, effects_size};
+        PACK_GROUP(4, pack_build(body, list, sizes, 3));
+    }
+    {
+        uint8_t count[4], bits[1] = {0x5A}, set[32], inner[64], groups[96];
+        put_be32(count, 5);
+        const uint8_t *set_list[2] = {count, bits};
+        const size_t set_sizes[2] = {4, 1};
+        const size_t set_size = pack_build(set, set_list, set_sizes, 2);
+        const uint8_t *inner_list[1] = {set};
+        const size_t inner_size = pack_build(inner, inner_list, &set_size, 1);
+        const uint8_t *groups_list[1] = {inner};
+        const size_t groups_size = pack_build(groups, groups_list, &inner_size, 1);
+        const uint8_t *tree_list[2] = {groups, set};
+        const size_t tree_sizes[2] = {groups_size, set_size};
+        PACK_GROUP(6, pack_build(body, tree_list, tree_sizes, 2));
+        const uint8_t *level_tree[1] = {groups};
+        PACK_GROUP(7, pack_build(body, level_tree, &groups_size, 1));
+    }
+    {
+        uint8_t ids[16], points[64];
+        const uint8_t *list[2] = {ids, points};
+        const size_t sizes[2] = {leaf_build(ids, 4, 2, 211),
+                                 leaf_build(points, named_size(inst_cart_root_layout(8), "CROMWarpPoint_t"), 1, 223)};
+        PACK_GROUP(8, pack_build(body, list, sizes, 2));
+    }
+    group_size[9] = dir_empty(group[9]);
+    PACK_GROUP(10, leaf_build(body, 2, 0, 227));
+    {
+        const InstCartLayout *sw = inst_cart_root_layout(11);
+        const size_t swoosh_size = named_size(sw, "CROMSwoosh_t") + 2 * named_size(sw, "CROMSwooshPoint_t");
+        uint8_t swoosh[256];
+        Test_Check(swoosh_size > 0 && swoosh_size <= sizeof swoosh, "the swoosh fits its buffer");
+        fill_pattern(swoosh, swoosh_size, 229);
+        const uint8_t *list[1] = {swoosh};
+        PACK_GROUP(11, pack_build(body, list, &swoosh_size, 1));
+    }
+    PACK_GROUP(12, leaf_build(body, 8, 2, 233));
+    {
+        const size_t size = named_size(inst_cart_root_layout(13), "CROMCurve_t");
+        const size_t used = leaf_build(body, size, 2, 239);
+        put_be32(body + 8, 0);
+        put_be32(body + 8 + size, 1);
+        PACK_GROUP(13, used);
+    }
+    PACK_GROUP(14, leaf_build(body, 4, 2, 241));
+    PACK_GROUP(15, leaf_build(body, 4, 2, 251));
+    {
+        static uint8_t sprite[128], sprite_stream[BUFFER];
+        fill_pattern(sprite, 72, 3);
+        sprite[0] = 0, sprite[1] = 1;                                   /* one entry */
+        put_be32(sprite + 8, 16);                                       /* the entry's reference: the grid after the entry */
+        sprite[12] = 0;                                                 /* a colour entry */
+        sprite[16] = 0, sprite[17] = 1, sprite[18] = 0, sprite[19] = 1; /* a one by one grid */
+        put_be32(sprite + 24, 4), put_be32(sprite + 28, 4);             /* a block of 4 by 4 texels, 40 payload bytes */
+        const uint8_t *list[1] = {sprite_stream};
+        const size_t sizes[1] = {rnc_store(sprite_stream, sprite, 72)};
+        group_size[16] = pack_build(group[16], list, sizes, 1);
+    }
+    PACK_GROUP(17, leaf_build(body, 4, 1, 17));
+    PACK_GROUP(19, leaf_build(body, 4, 2, 19));
+    group_size[20] = dir_empty(group[20]);
+    {
+        const InstCartLayout *bl = inst_cart_root_layout(21);
+        static uint8_t data[512], stream[BUFFER];
+        const size_t data_size = named_size(bl, "CROMBLLevelData_t") + 2 * named_size(bl, "s_BLLevelData");
+        Test_Check(data_size > 0 && data_size <= sizeof data, "the bloodlust level fits its buffer");
+        fill_pattern(data, data_size, 13);
+        const uint8_t *list[1] = {stream};
+        const size_t sizes[1] = {rnc_store(stream, data, data_size)};
+        group_size[21] = pack_build(group[21], list, sizes, 1);
+    }
+    memset(group[22], 0xEE, 8); /* a retired group: it is never read */
+    group_size[22] = 8;
+    {
+        const InstCartLayout *bw = inst_cart_root_layout(23);
+        uint8_t first[64], second[64];
+        const size_t size = named_size(bw, "CollisionQuery");
+        Test_Check(size > 0 && size <= sizeof first, "the collision query fits its buffer");
+        fill_pattern(first, size, 21), fill_pattern(second, size, 25);
+        const uint8_t *list[2] = {first, second};
+        const size_t sizes[2] = {size, size};
+        PACK_GROUP(23, pack_build(body, list, sizes, 2));
+    }
+#undef PACK_GROUP
     const uint8_t *roots[24];
     for (int g = 0; g < 24; ++g) roots[g] = group[g];
-    (void)scratch;
     return pack_build(out, roots, group_size, 24);
 }
 
-/** Every product of the synthetic world slice, byte for byte. */
+static const char *stage_root;
+
+/**
+ * Makes the folders above a file below the stage folder.
+ * @param path The file path, which starts with the stage folder.
+ * @return 0 when they exist, -1 with errno set.
+ */
+static int make_parents(const char *path)
+{
+    char copy[256];
+    if (strlen(path) >= sizeof copy) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    strcpy(copy, path);
+    for (char *p = copy + strlen(stage_root) + 1; *p; ++p)
+        if (*p == '/') {
+            *p = 0;
+            if (mkdir(copy, 0755) && errno != EEXIST) return -1;
+            *p = '/';
+        }
+    return 0;
+}
+
+/**
+ * The writer of the staged export: keeps the file in memory and writes it to the stage folder, refusing a path written
+ * twice.
+ * @param path The file path below the stage folder.
+ * @param bytes The content.
+ * @param size Its length.
+ * @return 0 on success, -1 with errno set.
+ */
+static int stage_write(const char *path, const uint8_t *bytes, size_t size)
+{
+    if (capture_write(path, bytes, size) || make_parents(path)) return -1;
+    FILE *f = fopen(path, "wbx");
+    if (!f) return -1;
+    const bool short_write = size && fwrite(bytes, 1, size, f) != size;
+    const bool bad_close = fclose(f) != 0;
+    return short_write || bad_close ? -1 : 0;
+}
+
+/**
+ * Counts what the pack validator refuses.
+ * @param user A size_t counter.
+ * @param path The refused path.
+ * @param layer The layer holding it.
+ * @param status The MoTechStatus.
+ */
+static void refused(void *user, const char *path, size_t layer, int status)
+{
+    (void)layer;
+    ++*(size_t *)user;
+    fprintf(stderr, "export: %s refused: %s\n", path, motech_status_name(status));
+}
+
+/**
+ * Checks every exported .bin held by the capture against the layouts: native verify, no RNC, every level file equal to
+ * its section of the level pack, no file for a retired group.
+ * @param levels The number of levels written.
+ * @return The number of files checked.
+ */
+static size_t check_bins(size_t levels)
+{
+    size_t files = 0;
+    const InstCartLayout *lv = inst_cart_level_layout();
+    Test_Check(!capture_find("/data/world/section_20.bin") && !capture_find("/data/world/section_22.bin"),
+               "no file is written for groups 20 and 22");
+    for (uint32_t g = 0; g < INST_CART_ROOT_GROUPS; ++g) {
+        const InstCartLayout *layout = inst_cart_root_layout(g);
+        const char *name = inst_level_root_name(g);
+        char path[96];
+        if (!layout) {
+            Test_Check(!name, "a retired group has no name");
+            continue;
+        }
+        snprintf(path, sizeof path, "/data/world/%s.bin", name);
+        const CapturedFile *f = capture_find(path);
+        Test_Check(f != nullptr, path);
+        InstCartCensus census = {0};
+        const int bad = inst_cart_verify(layout, layout->root, f->bytes, f->size, &census);
+        Test_Check(!bad, inst_cart_error());
+        Test_Check(inst_cart_rnc_magic_count(f->bytes, f->size) == 0, "a root group file holds no RNC stream");
+        ++files;
+    }
+    const CapturedFile *index = capture_find("/data/world/levels_index.bin");
+    Test_Check(index && inst_cart_section_count(index->bytes, index->size) == levels, "the level index holds every level");
+    for (size_t id = 0; id < levels; ++id) {
+        const uint8_t *pack;
+        size_t pack_size;
+        Test_Check(!inst_cart_section(index->bytes, index->size, (uint32_t)id, &pack, &pack_size), "a level pack of the index");
+        Test_Check(inst_cart_section_count(pack, pack_size) == INST_CART_LEVEL_SECTIONS, "a level pack of 13 sections");
+        for (uint32_t s = 0; s < INST_CART_LEVEL_SECTIONS; ++s) {
+            char path[96];
+            snprintf(path, sizeof path, "/levels/%04zu/%s.bin", id, inst_level_section_name(s));
+            const CapturedFile *f = capture_find(path);
+            Test_Check(f != nullptr, path);
+            const uint8_t *section;
+            size_t section_size;
+            Test_Check(!inst_cart_section(pack, pack_size, s, &section, &section_size), "a section of the level pack");
+            Test_Check(f->size == section_size && (!section_size || !memcmp(f->bytes, section, section_size)),
+                       "a level file is its section of the level pack");
+            Test_Check(inst_cart_rnc_magic_count(f->bytes, f->size) == 0, "a level file holds no RNC stream");
+            const InstCartTypeId type = inst_cart_level_section_type(s);
+            if (f->size && type != INST_CART_RAW) {
+                const int bad = inst_cart_verify(lv, type, f->bytes, f->size, nullptr);
+                Test_Check(!bad, inst_cart_error());
+            }
+            ++files;
+        }
+    }
+    return files;
+}
+
+/**
+ * Checks a few words of the converted synthetic world that were computed by hand.
+ * @param world The converted world.
+ */
+static void hand_words(const InstCartWorld *world)
+{
+    const InstCartBuffer *textures = &world->group[3];
+    Test_Check(textures->size && le32(textures->bytes) == 2, "the texture directory counts two entries");
+    const InstCartBuffer *lights = &world->group[12];
+    Test_Check(lights->size == 8 + 8 * 2 && le32(lights->bytes) == 8 && le32(lights->bytes + 4) == 2,
+               "the dynamic light leaf has stride 8 and count 2");
+    /* rumble labels hold two s16 in each record: each pair is reversed on its own */
+    uint8_t cart[8];
+    fill_pattern(cart, sizeof cart, 241);
+    const uint8_t *labels = world->group[14].bytes;
+    Test_Check(world->group[14].size >= 16 && labels[8] == cart[1] && labels[9] == cart[0] && labels[10] == cart[3] &&
+                   labels[11] == cart[2],
+               "a rumble record is two reversed halfwords, never one reversed word");
+    /* the 24 byte material of the first frame of the first bundle */
+    const InstCartBuffer *models = &world->group[0];
+    const uint8_t *bundle = nullptr, *frames = nullptr, *frame = nullptr, *meshes = nullptr, *mesh = nullptr,
+                  *material = nullptr;
+    size_t bundle_size = 0, frames_size = 0, frame_size = 0, meshes_size = 0, mesh_size = 0, material_size = 0;
+    Test_Check(!inst_cart_section(models->bytes, models->size, 0, &bundle, &bundle_size) &&
+                   !inst_cart_section(bundle, bundle_size, 1, &frames, &frames_size) &&
+                   !inst_cart_section(frames, frames_size, 0, &frame, &frame_size) &&
+                   !inst_cart_section(frame, frame_size, 2, &meshes, &meshes_size) &&
+                   !inst_cart_section(meshes, meshes_size, 0, &mesh, &mesh_size) &&
+                   !inst_cart_section(mesh, mesh_size, 0, &material, &material_size),
+               "the material of the first part is reachable in the native bundle");
+    Test_Check(material_size == 24 && material[0] == 0xFF && material[3] == 0xFF && material[4] == 0x48 &&
+                   material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 8 && material[11] == 0,
+               "the 24 byte material holds its flag word and mode little endian");
+    Test_Check(inst_cart_section_count(frames, frames_size) == 1, "the bundle has one frame");
+    const uint8_t *clips;
+    size_t clips_size;
+    Test_Check(!inst_cart_section(bundle, bundle_size, 2, &clips, &clips_size) && inst_cart_section_count(clips, clips_size) == 1,
+               "the bundle has one clip");
+    Test_Check(inst_cart_rnc_magic_count(models->bytes, models->size) == 0, "the model group holds no RNC stream");
+    Test_Check(world->group[20].size == 0 && world->group[22].size == 0, "the retired groups convert to nothing");
+    Test_Check(world->census.streams > 0 && world->census.rebuilt > 0 && world->census.plane_leaves > 0,
+               "the synthetic world unpacks streams, rebuilds directories and reverses planes");
+}
+
+/** Checks the level files of the synthetic world that were computed by hand. */
+static void level_words(void)
+{
+    const CapturedFile *info = capture_find("/levels/0000/level_info.bin");
+    uint8_t cart[20];
+    fill_pattern(cart, sizeof cart, 3);
+    Test_Check(info && info->size == 24 && info->bytes[0] == cart[3] && info->bytes[1] == cart[2] && info->bytes[2] == cart[1] &&
+                   info->bytes[3] == cart[0] && !memcmp(info->bytes + 4, cart + 4, 16) && !info->bytes[20] && !info->bytes[23],
+               "the level record is reversed in its word and padded to 8 bytes");
+    const CapturedFile *instances = capture_find("/levels/0000/animated_instances.bin");
+    Test_Check(instances && instances->size == 88 && le32(instances->bytes) == 40 && le32(instances->bytes + 4) == 2,
+               "the instance planes keep their header words little endian");
+    const uint8_t *planes = instances->bytes + 8;
+    Test_Check(planes[0] == plane_byte(3, 0) && planes[1] == plane_byte(3, 1) && planes[3 * 2] == plane_byte(0, 0) &&
+                   planes[4 * 2] == plane_byte(7, 0) && planes[39 * 2] == plane_byte(39, 0) &&
+                   planes[39 * 2 + 1] == plane_byte(39, 1),
+               "the four planes of a word are reversed and a byte plane is not");
+    const CapturedFile *name = capture_find("/levels/0000/section_08.bin");
+    Test_Check(name && name->size == 0, "an empty section is an empty file");
+    const CapturedFile *visibility = capture_find("/levels/0000/visibility.bin");
+    Test_Check(visibility && visibility->size >= 28 && le32(visibility->bytes) == 1 && le32(visibility->bytes + 4) == 12,
+               "the visibility directory holds one header, then the end");
+    const CapturedFile *level_json = capture_find("/levels/0000/level.json");
+    Test_Check(level_json && !strncmp((const char *)level_json->bytes,
+                                      "{\"id\":0,\"sections\":[\"level_info\",\"collision\",\"level_paths\",\"animated_instances\","
+                                      "\"grid_bounds\",\"scene_index\",\"sky_layers\",\"actor_links\",\"section_08\",\"nav_points\","
+                                      "\"nav_links\",\"nav_vision\",\"visibility\"]}",
+                                      level_json->size),
+               "level.json lists the section names and no geometry");
+}
+
+/** Every product of the synthetic world slice, written to a real folder, mounted and validated. */
 static void synthetic_exports(void)
 {
     static uint8_t world[1 << 16];
     const size_t size = synthetic_world(world);
     (void)mkdir("export_work", 0755);
+    char stage[] = "export_work/stage_XXXXXX";
+    Test_Check(mkdtemp(stage) != nullptr, "a stage folder");
+    stage_root = stage;
     capture_reset();
     size_t written = 0;
-    Test_Check(!inst_images_export("export_work", world, size, capture_write, &written), "the images export");
+    Test_Check(!inst_images_export(stage, world, size, stage_write, &written), "the images export");
     const CapturedFile *index = capture_find("/images/world/index.txt");
     Test_Check(index != nullptr, "the key index is written");
     size_t p_lines = 0, f_lines = 0;
@@ -290,33 +861,61 @@ static void synthetic_exports(void)
     float x;
     memcpy(&x, bin + 12, 4);
     Test_Check(x == 20.0f, "the second position is the second record's x");
+    char model_path[512];
+    Test_Check(snprintf(model_path, sizeof model_path, "%s/models/0000.glb", stage) < (int)sizeof model_path &&
+                   !stage_write(model_path, glb, glb_size),
+               "the model is written");
     free(json);
     free(glb);
     Test_Check(inst_model_build(world, size, 1, &glb, &glb_size) == -1 && errno == ENOENT, "an object with no model is ENOENT");
     Test_Check(inst_model_build(world, size, 9, &glb, &glb_size) == -1 && errno == ENOENT, "an object past the group is ENOENT");
+
+    InstCartWorld converted;
+    const int convert_bad = inst_cart_world_convert(world, size, &converted);
+    Test_Check(!convert_bad, inst_cart_error());
+    hand_words(&converted);
     size_t levels = 0;
-    Test_Check(!inst_level_write_all("export_work", world, size, capture_write, &levels) && levels == 1, "the level exports");
-    const CapturedFile *level_json = capture_find("/levels/0000/level.json");
-    Test_Check(level_json && !strncmp((const char *)level_json->bytes,
-                                      "{\"id\":0,\"sections\":[\"level_info\",\"collision\",\"level_paths\",\"animated_instances\","
-                                      "\"grid_bounds\",\"scene_index\",\"sky_layers\",\"actor_links\",\"section_08\",\"nav_points\","
-                                      "\"nav_links\",\"nav_vision\",\"visibility\"]}",
-                                      level_json->size),
-               "level.json lists the section names and no geometry");
-    const CapturedFile *unpacked = capture_find("/levels/0000/animated_instances.bin");
-    Test_Check(unpacked && unpacked->size == 5 && !memcmp(unpacked->bytes, "hello", 5), "an RNC section is written unpacked");
-    const CapturedFile *empty_section = capture_find("/levels/0000/actor_links.bin");
-    Test_Check(empty_section && empty_section->size == 0, "an empty section is an empty file");
-    const CapturedFile *raw = capture_find("/levels/0000/nav_vision.bin");
-    Test_Check(raw && raw->size == 4 && raw->bytes[0] == 11, "a plain section is written as it is");
-    Test_Check(!inst_level_write_roots("export_work", world, size, capture_write), "the root groups export");
-    for (unsigned g = 0; g < INST_LEVEL_ROOTS; ++g) {
-        char name[64];
-        snprintf(name, sizeof name, "/data/world/%s.bin", inst_level_root_name(g));
-        Test_Check(capture_find(name) != nullptr, "every root group has its file");
-    }
-    Test_Check(inst_level_write_roots("export_work", world, size, capture_write) == -1 && errno == EEXIST, "a second export is refused");
+    Test_Check(!inst_level_write_all(stage, &converted, stage_write, &levels) && levels == 1, "the level exports");
+    Test_Check(!inst_level_write_roots(stage, &converted, stage_write), "the root groups export");
+    Test_Check(inst_level_write_roots(stage, &converted, stage_write) == -1 && errno == EEXIST, "a second export is refused");
+    Test_Check(check_bins(levels) == 22 + 13, "22 root files and 13 level files hold the contract");
+    level_words();
+    inst_cart_world_free(&converted);
+
+    /* the folder mounts and every written path is a canonical pack path */
+    MoTechVfs *vfs = motech_vfs_create();
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "export", stage) == MOTECH_OK, "mount the export");
+    size_t reported = 0, problems = 0;
+    Test_Check(motech_vfs_validate(vfs, refused, &reported, &problems) == MOTECH_OK && problems == 0 && reported == 0,
+               "the pack validator reports 0 problems");
+    const size_t prefix = strlen(stage) + 1;
+    size_t bad_paths = 0;
+    for (size_t i = 0; i < captured_count; ++i)
+        if (motech_pack_validate_path(captured[i].path + prefix) != MOTECH_OK) {
+            fprintf(stderr, "export: %s is not a pack path\n", captured[i].path + prefix);
+            ++bad_paths;
+        }
+    Test_Check(bad_paths == 0, "every written path is a pack path");
+    motech_vfs_destroy(vfs);
     capture_reset();
+    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, stage) == MOTECH_OK, "clean the stage folder");
+    stage_root = nullptr;
+
+    /* a slice that does not fit the layouts is refused */
+    static uint8_t damaged[1 << 16];
+    memcpy(damaged, world, size);
+    InstCartWorld refused_world;
+    put_be32(damaged, 23);
+    Test_Check(inst_cart_world_convert(damaged, size, &refused_world) == -1 && errno == EILSEQ, "a root directory of 23 groups is refused");
+    inst_cart_world_free(&refused_world);
+    put_be32(damaged, 24);
+    Test_Check(inst_cart_world_convert(damaged, size - 4, &refused_world) == -1 && errno == EILSEQ,
+               "a slice shorter than its root directory is refused");
+    inst_cart_world_free(&refused_world);
+    const size_t group0 = read_be32(world + 4);
+    damaged[group0 + 8] ^= 0xFF; /* the second bundle's offset in the model directory */
+    Test_Check(inst_cart_world_convert(damaged, size, &refused_world) == -1 && errno == EILSEQ, "a damaged directory is refused");
+    inst_cart_world_free(&refused_world);
 }
 
 /** The skins render at the pack's sizes, and a world or ROM without the pictures is refused. */
@@ -344,7 +943,7 @@ static void synthetic_ui(void)
     Test_Check(inst_images_export_skins("export_work", capture_write) == -1 && errno == EEXIST, "a second skin export is refused");
     capture_reset();
     Test_Check(inst_images_export_whoosh("export_work", world, size, capture_write, nullptr) == -1 && errno == EILSEQ,
-               "a world with no sprite group has no whoosh");
+               "a world with no whoosh sprite has no whoosh");
     static uint8_t rom[1 << 12];
     Test_Check(inst_images_export_boot("export_work", rom, sizeof rom, capture_write) == -1 && errno == EILSEQ,
                "a ROM with no menu archive has no boot pictures");
@@ -365,6 +964,28 @@ static int count_write(const char *path, const uint8_t *bytes, size_t size)
 }
 
 /**
+ * Counts the frames and clips of the bundles of a converted world.
+ * @param world The converted world.
+ * @param frames Receives the frame count.
+ * @param clips Receives the clip count.
+ */
+static void model_census(const InstCartWorld *world, size_t *frames, size_t *clips)
+{
+    const InstCartBuffer *models = &world->group[0];
+    const size_t bundles = inst_cart_section_count(models->bytes, models->size);
+    *frames = *clips = 0;
+    for (size_t i = 0; i < bundles; ++i) {
+        const uint8_t *bundle, *list;
+        size_t bundle_size, list_size;
+        Test_Check(!inst_cart_section(models->bytes, models->size, (uint32_t)i, &bundle, &bundle_size), "a bundle");
+        Test_Check(!inst_cart_section(bundle, bundle_size, 1, &list, &list_size), "the frames of a bundle");
+        *frames += inst_cart_section_count(list, list_size);
+        Test_Check(!inst_cart_section(bundle, bundle_size, 2, &list, &list_size), "the clips of a bundle");
+        *clips += inst_cart_section_count(list, list_size);
+    }
+}
+
+/**
  * Exports the world slice of a real USA rev 1 ROM and counts each product.
  * @param world The slice.
  * @param size Its length.
@@ -374,8 +995,35 @@ static void real_world(const uint8_t *world, size_t size)
     size_t written = 0, levels = 0, objects = 0, models = 0, none = 0;
     (void)mkdir("export_work", 0755);
     Test_Check(!inst_images_export("export_work", world, size, count_write, &written) && written > 400, "the ROM's textures export");
-    Test_Check(!inst_level_write_all("export_work", world, size, count_write, &levels) && levels == 37, "37 levels export");
-    Test_Check(!inst_level_write_roots("export_work", world, size, count_write), "24 root groups export");
+    InstCartWorld converted;
+    const int convert_bad = inst_cart_world_convert(world, size, &converted);
+    Test_Check(!convert_bad, inst_cart_error());
+    capture_reset();
+    Test_Check(!inst_level_write_all("export_work", &converted, capture_write, &levels) && levels == 37, "37 levels export");
+    Test_Check(!inst_level_write_roots("export_work", &converted, capture_write), "22 root groups export");
+    Test_Check(check_bins(levels) == 22 + 37 * 13, "22 root files and 37 times 13 level files hold the contract");
+    capture_reset();
+    size_t frames, clips;
+    model_census(&converted, &frames, &clips);
+    const size_t bundles = inst_cart_section_count(converted.group[0].bytes, converted.group[0].size);
+    const size_t texture_entries = inst_cart_section_count(converted.group[3].bytes, converted.group[3].size);
+    const size_t sprites = inst_cart_section_count(converted.group[16].bytes, converted.group[16].size);
+    const size_t bloodlust = inst_cart_section_count(converted.group[21].bytes, converted.group[21].size);
+    size_t non_empty = 0;
+    for (uint32_t i = 0; i < texture_entries; ++i) {
+        const uint8_t *entry;
+        size_t entry_size;
+        Test_Check(!inst_cart_section(converted.group[3].bytes, converted.group[3].size, i, &entry, &entry_size), "a texture entry");
+        non_empty += entry_size > 0;
+    }
+    Test_Check(bundles == 347 && frames == 386 && clips == 408, "347 bundles, 386 frames and 408 clips");
+    Test_Check(texture_entries == 507 && sprites == 69 && bloodlust == 36, "507 texture entries, 69 sprites and 36 bloodlust levels");
+    Test_Check(non_empty > 0 && non_empty <= texture_entries, "the textures are not all empty");
+    printf("convert: %zu streams, %zu rebuilt, %zu directories, %zu records, %zu plane leaves, %zu references, %zu padding bytes, "
+           "%zu non empty textures\n",
+           converted.census.streams, converted.census.rebuilt, converted.census.directories, converted.census.records,
+           converted.census.plane_leaves, converted.census.references, converted.census.padding_bytes, non_empty);
+    inst_cart_world_free(&converted);
     size_t whoosh = 0;
     Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
     capture_reset();
@@ -415,6 +1063,7 @@ static void real_world(const uint8_t *world, size_t size)
  */
 int main(int argc, char **argv)
 {
+    layout_tables();
     glb_writer();
     cue_table();
     synthetic_exports();

@@ -310,25 +310,6 @@ static void camera_store_hud_projection(const void *camera, int index, const flo
     free_slot->built[index] = true;
 }
 
-/**
- * Fills a rectangle of the current view in view pixels through the native HUD pass.
- * @param red Fill red.
- * @param green Fill green.
- * @param blue Fill blue.
- * @param alpha Fill alpha.
- * @param left Left edge.
- * @param top Top edge.
- * @param right Right edge.
- * @param bottom Bottom edge.
- */
-static void camera_fill(u8 red, u8 green, u8 blue, u8 alpha, f32 left, f32 top, f32 right, f32 bottom) {
-    const uint8_t rgba[4] = {red, green, blue, alpha};
-    const int status = R_HudFill(left, top, right, bottom, rgba);
-    if (status != MOTECH_OK) {
-        G_Fatal("camera fill of %.0f,%.0f to %.0f,%.0f failed with status %d", left, top, right, bottom, status);
-    }
-}
-
 void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     SharedPlayer *owner;
     u8 color[4];
@@ -1380,10 +1361,10 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             const f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
             const f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
             if (view->monochrome != 0) {
-                camera_fill(0, 0, 0, 255, fx0, fy0, fx1, fy1);
+                Hud_Fill(fx0, fy0, fx1, fy1, 0, 0, 0, 255);
             } else {
-                camera_fill((u8)(red | (red >> 5)), (u8)(green | (green >> 5)), (u8)(blue | (blue >> 5)), 255, fx0,
-                            fy0, fx1, fy1);
+                Hud_Fill(fx0, fy0, fx1, fy1, (u8)(red | (red >> 5)), (u8)(green | (green >> 5)),
+                         (u8)(blue | (blue >> 5)), 255);
             }
             Hud_Flush();
         }
@@ -1893,7 +1874,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
             racer->viewports[g_lightingBufferIndex].vscale[1] = SCREEN_HT;
             racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
-            camera_fill(0, 0, 0, 255, 0, 0, (f32)SCREEN_WD, (f32)SCREEN_HT);
+            Hud_Fill(0, 0, (f32)SCREEN_WD, (f32)SCREEN_HT, 0, 0, 0, 255);
             Hud_Flush();
             Geometry_InvalidateMaterialKeys();
         }
@@ -1955,16 +1936,16 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
     width = ((GameplayCamera *)entity)->viewWidth;
     height = ((GameplayCamera *)entity)->viewHeight;
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
-    camera_fill(0, 0, 0, 255, x, y, x + width, y + 1);
+    Hud_Fill(x, y, x + width, y + 1, 0, 0, 0, 255);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
-    camera_fill(0, 0, 0, 255, x, y + height - 1, x + width, y + height);
+    Hud_Fill(x, y + height - 1, x + width, y + height, 0, 0, 0, 255);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
-    camera_fill(0, 0, 0, 255, x, y, x + 1, y + height);
+    Hud_Fill(x, y, x + 1, y + height, 0, 0, 0, 255);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
-    camera_fill(0, 0, 0, 255, x + width - 1, y, x + width + 1, y + height);
+    Hud_Fill(x + width - 1, y, x + width + 1, y + height, 0, 0, 0, 255);
     HUD_BORDER_END();
 }
 

@@ -47,7 +47,6 @@ typedef struct {
 } Sys_ControllerDevices;
 bool Sys_DiscoverControllers(Sys_ControllerDevices *devices);
 typedef enum { SYS_PATH_CONFIG, SYS_PATH_DATA } Sys_PathKind;
-typedef void (*Sys_Mixer)(void *context, float *stereo, size_t frames);
 struct R_CommandList;
 struct R_Mesh;
 struct R_RenderStats;
@@ -222,10 +221,6 @@ bool Sys_SetRenderResources(const struct R_Mesh *mesh);
 /* Like Sys_SetRenderResources, but the first keep textures are the ones the current set already holds, in order and
  * unchanged, so only the textures after them are uploaded. keep 0 is a full replacement. */
 bool Sys_UpdateRenderResources(const struct R_Mesh *mesh, size_t keep);
-bool Sys_AudioOpen(Sys_Mixer mixer, void *context);
-void Sys_AudioClose(void);
-void Sys_AudioLock(void);
-void Sys_AudioUnlock(void);
 const char *Sys_UserPath(Sys_PathKind kind);
 /* Bounded owned file bytes; free successful results with Sys_Free. */
 void *Sys_LoadFile(const char *path, size_t maximum, size_t *size);

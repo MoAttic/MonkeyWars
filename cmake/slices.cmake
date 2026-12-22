@@ -60,7 +60,7 @@ endfunction()
 #   rw_assets    code/assets and the pack files of code/qcommon
 #   rw_renderer  code/renderer and the video units of code/sys
 #   rw_ui        code/ui
-#   rw_input     code/input, code/client (the scenario runner is its own variant) and code/sys/sys_input.c
+#   rw_input     code/input, code/client (the scenario runner included) and code/sys/sys_input.c
 #   rw_audio     code/audio and code/sys/sys_audio.c
 #   rw_game      code/game/src, the cartridge game as plain sources
 function(rage_define_slices sdl_target)
@@ -85,7 +85,6 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c)
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
-        EXCLUDE "code/client/cl_runner[^/]*\\.c$"
         LINK ${sdl_target})
     rage_slice_library(rw_audio
         GLOB code/audio/*.c code/sys/sys_audio.c

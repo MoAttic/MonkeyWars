@@ -15,7 +15,7 @@ endforeach()
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
 foreach(module actions plugin pak)
     add_executable(in_test_${module} test_${module}.c in_test_support.c)
-    target_link_libraries(in_test_${module} PRIVATE rw_input)
+    target_link_libraries(in_test_${module} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
     target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input"
         "${CMAKE_CURRENT_SOURCE_DIR}")
     rw_warnings(in_test_${module})

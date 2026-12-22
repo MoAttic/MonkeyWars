@@ -173,7 +173,6 @@ void Sys_Shutdown(void) {
         SDL_DestroySemaphore(tick_ready);
     tick_ready = NULL;
     SDL_SetAtomicInt(&tick_stopping, 0);
-    Sys_AudioClose();
     Sys_InputShutdown();
     Sys_VideoShutdown();
     SDL_Quit();

@@ -27,11 +27,11 @@ if(TARGET rw_ui)
     ui_unit(button_icons test_button_icons.c)
     ui_unit(hud_flash test_ui_hud_flash.c)
     foreach(name scene console screen prompt_marks steel_caps button_icons hud_flash)
-        target_link_libraries(ui_test_${name} PRIVATE rw_ui rw_assets Threads::Threads)
+        target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
+            Threads::Threads)
     endforeach()
     # The button icons read the binds of the Input plugin, so the test runs on the plugin and its in memory support.
     target_sources(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
-    target_link_libraries(ui_test_button_icons PRIVATE rw_input)
     target_include_directories(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests")
 endif()

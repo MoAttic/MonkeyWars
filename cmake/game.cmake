@@ -7,9 +7,8 @@ target_include_directories(rw_game PUBLIC "${game_source_dir}/include" "${game_s
 target_compile_options(rw_game PRIVATE -w -Werror=unsequenced ${RAGE_ORIGINAL_C_WARNING_FLAGS})
 target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 
-# rage_game(<target> <install library> [RUNNER]): Windows links statically as a GUI program.
+# rage_game(<target> <install library>): Windows links statically as a GUI program.
 function(rage_game target install)
-    cmake_parse_arguments(PARSE_ARGV 2 game "RUNNER" "" "")
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
         set_source_files_properties("${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c" PROPERTIES
@@ -18,22 +17,14 @@ function(rage_game target install)
         # The program of the composition root (Sys_Main) is a unit of the executable itself.
         add_executable(${target} "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
     endif()
-    # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
-    if(NOT game_RUNNER AND NOT install STREQUAL "rage_install_test")
+    # Only the shipped game links through ThinLTO. The install test and runner builds link native code.
+    if(NOT install STREQUAL "rage_install_test" AND NOT target STREQUAL "monkeywars_runner")
         rage_release_lto(${target})
     endif()
-    if(game_RUNNER)
-        # The scenario runner replaces the live loop's script source (code/client/cl_runner*.c).
-        file(GLOB runner_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/code/client/cl_runner*.c")
-        if(NOT runner_sources)
-            message(FATAL_ERROR "${target}: code/client holds no cl_runner unit")
-        endif()
-        target_sources(${target} PRIVATE ${runner_sources})
-        if(WIN32)
-            target_link_libraries(${target} PRIVATE psapi)
-        endif()
-    endif()
     target_link_libraries(${target} PRIVATE ${install} rw_engine rw_crash_deps)
+    if(WIN32)
+        target_link_libraries(${target} PRIVATE psapi) # the scenario runner of rw_input reads the process memory
+    endif()
     if(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP
     endif()
@@ -134,6 +125,6 @@ endif()
 if(BUILD_TESTING)
     # The same game driven by the scenario runner (code/client): attract demos, split screen matches and menu
     # walks on scripted pads, with frame times. Never installed or packaged.
-    rage_game(monkeywars_runner rage_install RUNNER)
+    rage_game(monkeywars_runner rage_install)
 endif()
 include(cmake/package.cmake)

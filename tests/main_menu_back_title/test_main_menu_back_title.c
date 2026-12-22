@@ -67,11 +67,14 @@ int Frontend_BeginTitleFade(void) {
 }
 void PAKInterface_SetScreenPhase(int phase) { last_phase = phase; }
 void G_MenuTitleEnter(void) {}
+static int boot_presses;
+void G_BootPress(void) { ++boot_presses; }
 
 static void reset_world(void) {
     closed_count = opened_count = refreshes = cue_plays = quit_calls = fade_calls = 0;
     seated_one = seated_catalog = stats_profiles = resets = 0;
     last_cue = 0;
+    boot_presses = 0;
     last_phase = -1;
     voice_sounding = 0;
     fade_answer = 1;

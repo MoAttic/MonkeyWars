@@ -19,8 +19,11 @@ set_source_files_properties("${camera_unit}" ${world_units} PROPERTIES
 # The renderer is the real one: the lens, the view math and the interpolation come from rw_renderer, and no test unit
 # carries a copy of them.
 add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units})
+# -Werror belongs to the test's own sources only. The cartridge units above carry -w alone, so no target wide -Werror
+# can land after it and turn their old C warnings back into errors.
+set_source_files_properties(test_camera_far.c camera_far_gl.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set_source_files_properties(test_camera_split.c PROPERTIES
-    COMPILE_OPTIONS "-Wno-incompatible-pointer-types")
+    COMPILE_OPTIONS "-Werror;-Wno-incompatible-pointer-types")
 # The test's own stubs come first and win over the cartridge copies the layout reaches.
 add_executable(test_camera_split test_camera_split.c "${camera_unit}")
 target_link_options(test_camera_split PRIVATE -Wl,--allow-multiple-definition)
@@ -32,7 +35,7 @@ foreach(name camera_split camera_far)
     target_include_directories(${target} PRIVATE "${root}/code")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
-        -Werror ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
+        ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)

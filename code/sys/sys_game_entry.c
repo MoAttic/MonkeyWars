@@ -66,24 +66,6 @@ static MoTechVfs *vfs;
 static char user_dir[INST_PATH];
 
 /**
- * Returns the active engine instance.
- *
- * @return The engine, or nullptr before Sys_Main creates it.
- */
-MoTechEngine *Sys_Engine(void) {
-    return engine;
-}
-
-/**
- * Returns the host service table lent to the plugins.
- *
- * @return The table, or nullptr before Sys_Main creates the engine.
- */
-const MoTechHost *Sys_Host(void) {
-    return engine ? motech_engine_host(engine) : nullptr;
-}
-
-/**
  * Prints a message on stderr and, when dialogs are allowed, in a message box.
  *
  * @param dialogs True to open a message box.
@@ -780,6 +762,7 @@ static int run_engine(const SysOptions *options) {
         fprintf(stderr, "engine: cannot create the MoTech engine\n");
         return EXIT_RUNTIME;
     }
+    Sys_EngineBind(engine);
     MoTechConfig *settings = motech_engine_config(engine);
     motech_config_set_writer(settings, config_write, user_dir);
     motech_console_set_reader(motech_engine_console(engine), script_read, user_dir);
@@ -839,6 +822,7 @@ done:
     assets_bound = false;
     motech_vfs_destroy(vfs);
     vfs = nullptr;
+    Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     engine = nullptr;
     return result;

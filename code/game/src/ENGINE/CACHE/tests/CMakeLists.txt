@@ -14,10 +14,11 @@ set(sections_unit "${root}/code/game/src/ENGINE/CACHE/CACHE/CACHE_SECTIONS.c")
 set_source_files_properties("${sections_unit}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w")
-add_executable(test_cache_sections test_cache_sections.c "${sections_unit}" "${root}/code/sys/sys_jobs.c")
+add_executable(test_cache_sections test_cache_sections.c "${sections_unit}" "${root}/code/sys/sys_jobs.c"
+    "${root}/code/sys/sys_thread.c")
 target_include_directories(test_cache_sections PRIVATE "${root}/code" "${root}/code/game/include")
 target_compile_definitions(test_cache_sections PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_features(test_cache_sections PRIVATE c_std_23)
-target_link_libraries(test_cache_sections PRIVATE motech_pack Threads::Threads)
+target_link_libraries(test_cache_sections PRIVATE motech_pack ${RAGE_SDL_TARGET} Threads::Threads)
 add_test(NAME test_cache_sections COMMAND test_cache_sections)
 set_tests_properties(test_cache_sections PROPERTIES TIMEOUT 20)

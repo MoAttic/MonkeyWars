@@ -18,16 +18,29 @@ static constexpr float CULL_HALF_RADIANS_PER_DEGREE = 0.008726647f;
 static constexpr float DEG_TO_RAD = 0x1.1df46ap-6f;
 static constexpr float HALF_DEG_TO_RAD = 0x1.1df46ap-7f;
 
+/**
+ * Sets the horizontal cull widening of a wide window.
+ * @param widening Factor of the cull half width, values below one are raised to one.
+ */
 void Camera_SetCullWidening(float widening)
 {
     atomic_store_explicit(&cull_widening, fmaxf(1.0f, widening), memory_order_relaxed);
 }
 
+/**
+ * Sets the vertical cull heightening of a tall window.
+ * @param heightening Factor of the cull half height, values below one are raised to one.
+ */
 void Camera_SetCullHeightening(float heightening)
 {
     atomic_store_explicit(&cull_heightening, fmaxf(1.0f, heightening), memory_order_relaxed);
 }
 
+/**
+ * Derives the cull widening and heightening from the window shape against the four to three frame.
+ * @param width Window width in pixels, zero for the neutral shape.
+ * @param height Window height in pixels, zero for the neutral shape.
+ */
 void Camera_SetCullWindow(unsigned width, unsigned height)
 {
     float widening = 1.0f;
@@ -41,18 +54,35 @@ void Camera_SetCullWindow(unsigned width, unsigned height)
     Camera_SetCullHeightening(heightening);
 }
 
+/**
+ * Sets the gameplay field of view of every player.
+ * @param degrees Vertical field of view in degrees, zero for the scene default.
+ */
 void Camera_SetFov(int degrees)
 {
     for (int i = 0; i < CAMERA_LENS_PLAYERS; ++i)
         atomic_store_explicit(&gameplay_fov[i], degrees, memory_order_relaxed);
 }
 
+/**
+ * Sets the gameplay field of view of one player.
+ * @param player Player index, an index outside the four players is ignored.
+ * @param degrees Vertical field of view in degrees, zero for the scene default.
+ */
 void Camera_SetPlayerFov(int player, int degrees)
 {
     if (player < 0 || player >= CAMERA_LENS_PLAYERS) return;
     atomic_store_explicit(&gameplay_fov[player], degrees, memory_order_relaxed);
 }
 
+/**
+ * Computes the gameplay vertical field of view of a player with the zoom blended in.
+ * @param player Player index, an index outside the four players reads player zero.
+ * @param zoom_blend Zoom blend from zero to one.
+ * @param zoom_fov Field of view at full zoom in degrees.
+ * @param fovy Receives the field of view in degrees, clamped to one through 179.
+ * @return Nonzero when the player sets a field of view, zero to keep the scene default.
+ */
 int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fovy)
 {
     const int slot = (player >= 0 && player < CAMERA_LENS_PLAYERS) ? player : 0;
@@ -63,11 +93,24 @@ int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fov
     return 1;
 }
 
+/**
+ * Converts a tangent of the full angle into the tangent of the half angle.
+ * @param slope Tangent of the full angle.
+ * @return Tangent of the half angle.
+ */
 static float projection_slope(float slope)
 {
     return slope / (sqrtf(1.0f + slope * slope) + 1.0f);
 }
 
+/**
+ * Applies a custom field of view to a projection and widens the cull slopes to match.
+ * @param custom_fovy Custom vertical field of view in degrees.
+ * @param neutral_slope Tangent of the scene's neutral vertical angle.
+ * @param vertical_slope Vertical cull slope, scaled in place.
+ * @param horizontal_slope Horizontal cull slope, scaled in place.
+ * @return The vertical field of view to render with, in degrees.
+ */
 float Camera_ApplyFov(float custom_fovy, float neutral_slope, float *vertical_slope, float *horizontal_slope)
 {
     const float neutral = projection_slope(neutral_slope);
@@ -80,6 +123,15 @@ float Camera_ApplyFov(float custom_fovy, float neutral_slope, float *vertical_sl
     return atanf(rendered) * (2.0f / DEG_TO_RAD);
 }
 
+/**
+ * Grows the cull half extents to cover the view frustum at the far plane, then applies the window cull factors.
+ * @param far_plane Distance of the far plane.
+ * @param fovy Vertical field of view in degrees, a value outside zero to 180 adds no frustum extent.
+ * @param aspect Width over height of the view.
+ * @param half_x Cull half width, updated in place.
+ * @param half_y Cull half height, updated in place.
+ * @return Nonzero when either extent changed.
+ */
 int Camera_CullExtents(float far_plane, float fovy, float aspect, float *half_x, float *half_y)
 {
     float x = *half_x;
@@ -99,6 +151,10 @@ int Camera_CullExtents(float far_plane, float fovy, float aspect, float *half_x,
     return changed;
 }
 
+/**
+ * Writes the identity matrix.
+ * @param mf Column-major 4x4 matrix that receives the identity.
+ */
 static void mat4_identity(float mf[16])
 {
     memset(mf, 0, 16 * sizeof(float));
@@ -108,6 +164,19 @@ static void mat4_identity(float mf[16])
     mf[15] = 1.0f;
 }
 
+/**
+ * Builds a look-at view matrix.
+ * @param mf Column-major 4x4 matrix that receives the view.
+ * @param x_eye Eye x.
+ * @param y_eye Eye y.
+ * @param z_eye Eye z.
+ * @param x_at Target x.
+ * @param y_at Target y.
+ * @param z_at Target z.
+ * @param x_up Up hint x.
+ * @param y_up Up hint y.
+ * @param z_up Up hint z.
+ */
 void Camera_LookAt(float mf[16], float x_eye, float y_eye, float z_eye, float x_at, float y_at, float z_at,
                    float x_up, float y_up, float z_up)
 {
@@ -154,6 +223,16 @@ void Camera_LookAt(float mf[16], float x_eye, float y_eye, float z_eye, float x_
     mf[15] = 1.0f;
 }
 
+/**
+ * Builds a perspective projection matrix and its normalisation word.
+ * @param mf Column-major 4x4 matrix that receives the projection.
+ * @param persp_norm Receives the perspective normalisation word, or NULL to skip it.
+ * @param fovy Vertical field of view in degrees.
+ * @param aspect Width over height of the view.
+ * @param near_z Distance of the near plane.
+ * @param far_z Distance of the far plane.
+ * @param scale Factor applied to every matrix element.
+ */
 void Camera_Perspective(float mf[16], uint16_t *persp_norm, float fovy, float aspect, float near_z, float far_z,
                         float scale)
 {
@@ -177,6 +256,11 @@ void Camera_Perspective(float mf[16], uint16_t *persp_norm, float fovy, float as
     }
 }
 
+/**
+ * Converts a float to an unsigned 32 bit integer with the saturating rules of the original conversion.
+ * @param value Float to convert.
+ * @return The truncated value, saturated at the ends of the range, with NaN reading as 0x7FFFFFFF.
+ */
 uint32_t Game_F32ToU32(float value)
 {
     uint32_t bits;

@@ -1,3 +1,4 @@
+#include <string.h>
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -257,7 +258,7 @@ initialized:
 }
 
 void Player_ResetMenuPool(struct MenuPlayerPoolRecord *record) {
-    XPlus_FillMemory(record, 0, 68);
+    memset(record, 0, 68);
     List_InitializeIntrusive(&record->m_FreeList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
     List_InitializeIntrusive(&record->m_ActiveList, offsetof(Shared_ActorView, previousPlayer), offsetof(Shared_ActorView, next));
     record->m_pmePlayers = 0;

@@ -289,7 +289,6 @@ extern char g_pakOperationFiveStateTwoLabel[];
 
 extern MenuChoiceEventHandler g_settingsColumnEventHandlers;
 
-extern void XStdio_CloseMemoryStream(void);
 
 extern s32 g_team1SelectedNotice;
 
@@ -316,7 +315,6 @@ extern void *g_audioHeap;
 
 
 
-extern int XStdio_WriteMemoryStreamNoop(void);
 
 extern OSMesgQueue g_resourcePagerCompletionQueue;
 
@@ -593,7 +591,6 @@ extern char g_scenarioCatalogueFirstWidgetIds;
 extern const f32 g_playerImpactVerticalDamping;
 
 
-extern int XStdio_IsMemoryStreamAtEnd(void);
 
 extern char g_SelectPromptTextGroupThreeCase11Text[];
 
@@ -812,14 +809,12 @@ extern void *g_pakSaveMenuProfileChannelLabels[];
 
 extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 
-extern s32 XStdio_SeekMemoryStream(s32 handle, s32 offset, s32 origin);
 
 extern char g_cameraViewDisplayListSecond_de;
 
 
 extern s32 g_team2SelectedNoticesEuX[];
 
-extern s32 XStdio_OpenMemoryStream(const void *name, const void *mode);
 
 extern char g_pakOperationThreeStateThreeLabel[];
 
@@ -1378,7 +1373,6 @@ extern const f64 k_xmathFloorSignBoundary;
 
 extern char g_pakOperationHeadingLabel[];
 
-extern u32 osMemSize;
 
 extern f32 k_cinemaFadeRequestValue_de;
 
@@ -2323,7 +2317,6 @@ extern char g_SelectPromptTextGroupOneCase6Text[];
 extern void *g_matchResult5002PlayedTextEu[];
 
 
-extern s32 XStdio_ReadMemoryStream(s32 handle, void *destination, s32 bytes);
 
 extern float g_geometryInitialScale;
 
@@ -2430,7 +2423,7 @@ extern char g_SelectPromptTextGroupOneCase2Text[];
 
 extern s32 g_profileSecondaryMenuResource;
 
-extern s32 s_binaryBlockText;
+extern const char s_binaryBlockText[13];
 
 
 #include "COMMON/PROFILE_FIELDS.H"

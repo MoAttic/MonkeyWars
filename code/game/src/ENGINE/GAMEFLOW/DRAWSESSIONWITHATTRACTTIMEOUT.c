@@ -1,3 +1,4 @@
+#include "PORT/SCREEN_SWITCH.H"
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -62,15 +63,13 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
 
 
 
-extern void SmXlate_SwitchScreen(s32 index);
 extern void BeginModeTransition(GameSession *session, s32 targetMode);
 extern void Gsky_DrawPlayerListNoOp(void);
 extern void DrawSessionFade(struct GameSession *session);
 
 static void ReturnFromAttract(GameSession *session) {
     G_SequenceEnd();
-    stopRoundPlatform();
-    SmXlate_SwitchScreen(2);
+    G_ScreenSwitch(2);
     BeginModeTransition(session, 8);
     session->transitionTime = 0;
 }
@@ -96,26 +95,14 @@ void DrawSessionWithAttractTimeout(void *session) {
                 G_BootStart();
 #line 72
 
-#if defined(VERSION_EU)
-Tsmos_InitializeEuropeanFrontend
-#else
-InitFrontendMenus
-#endif
-();
-                SmXlate_SwitchScreen(2);
+                G_ScreenSwitch(2);
                 Frontend_RequestScreenMode(0);
                 BeginModeTransition(state, 1);
                 state->transitionTime = 0;
             } else if (g_combinedControllerProfile.buttons != 0) {
                 g_attractTimeoutEnabled = 0;
 
-#if defined(VERSION_EU)
-Tsmos_InitializeEuropeanFrontend
-#else
-InitFrontendMenus
-#endif
-();
-                SmXlate_SwitchScreen(2);
+                G_ScreenSwitch(2);
                 BeginModeTransition(state, 8);
                 state->transitionTime = 0;
             }
@@ -169,7 +156,6 @@ void AdvanceGameClock(GameSession *world) {
 #include "COMMON/SESSIONHANDLERROW.H"
 extern f32 g_roundTimeoutBegin, g_roundTimeoutFinish;
 extern void Gsky_DrawPlayerListNoOp(void);
-extern void SmXlate_SwitchScreen(s32);
 extern void BeginModeTransition(GameSession *, s32);
 extern void DrawSessionFade(GameSession *);
 
@@ -188,15 +174,13 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
                 counters->transitionActive = 0;
                 G_BootStart();
 #line 158
-                stopRoundPlatform();
-                SmXlate_SwitchScreen(2);
+                            G_ScreenSwitch(2);
                 Frontend_RequestScreenMode(0);
                 BeginModeTransition(session, 1);
                 session->transitionTime = 0;
             } else if (g_combinedControllerProfile.buttons != 0) {
                 counters->transitionActive = 0;
-                stopRoundPlatform();
-                SmXlate_SwitchScreen(2);
+                            G_ScreenSwitch(2);
                 BeginModeTransition(session, 8);
                 session->transitionTime = 0;
             }

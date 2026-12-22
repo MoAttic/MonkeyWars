@@ -46,7 +46,7 @@ extern void ScaleMatrixLocal(void *matrix, f32 sx, f32 sy, f32 sz);
 
 extern void Graphu64_ClampMatrixToFixedRange(f32 *matrixComponents);
 
-extern void Linked_AppendRibbonSegment(void *effectSystem, void *ribbon, f32 *local);
+extern void Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, f32 *local);
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
 
@@ -231,7 +231,7 @@ void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneM
 #line 270
                 ScaleMatrixLocal(quadMatrix, quadScale, quadScale, quadScale);
                 Graphu64_ClampMatrixToFixedRange(quadMatrix);
-                Linked_AppendRibbonSegment(ribbonWorld, node, quadMatrix);
+                Fx_AppendRibbonSegment(ribbonWorld, node, quadMatrix);
             }
             node = ((ItemMenuRenderNode *)(node->next));
 #line 275
@@ -262,7 +262,7 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
                 }
                 ScaleMatrixLocal(local, scale, scale, scale);
                 Graphu64_ClampMatrixToFixedRange(local);
-                Linked_AppendRibbonSegment(ribbonWorld, node, local);
+                Fx_AppendRibbonSegment(ribbonWorld, node, local);
             }
             node = ((ParticleRibbonNodeView *)(node->next));
 #line 302

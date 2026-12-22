@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "COMMON/GROUP.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
@@ -111,7 +112,6 @@ extern f32 Track_EvaluateTrackScalar(f32 time);
 
 /** Clear the word at offset 0x100 in the active object. */
 
-extern void XPlus_CopyString(void *destination, const void *source);
 
 /* Returns the globally selected record's float at 0xA0 scaled by g_cinemaTrackScalarScale. */
 
@@ -317,7 +317,7 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
 void Cinema_AddMessage(const char *goal) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int idx = record->messageCount;
-    XPlus_CopyString(record->messages[idx], goal);
+    snprintf(record->messages[idx], sizeof record->messages[idx], "%s", goal);
     record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     record->messageCount = record->messageCount + 1;
 }

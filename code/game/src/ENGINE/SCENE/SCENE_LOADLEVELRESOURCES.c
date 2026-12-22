@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/AIPROFILE.H"
@@ -147,6 +148,7 @@ extern void Cache_DrainAndCompactResources(s32);
 extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
 extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
 #include "SCENE/LEVEL_SECTIONS.H"
+extern int Graphu64_NextRandom(void);
 
 /* Level section numbers of the pack schema (levels/NNNN/<name>.bin). */
 enum {
@@ -172,7 +174,6 @@ extern void Scene_UnlockActiveSectionResources(void *owner);
 extern void Scene_ResetTransitionViewport(void);
 extern void Scene_ReleaseCachedLevelData(Shared_World *world);
 extern int GetDirectoryEntry(int *directory, int bankOffset, int level);
-extern s32 XPlus_NextRandomInteger(void);
 extern s32 OnScreen_StartFirstStatusBar(void *widget, void *owner, void *target);
 extern void OnScreen_StartSecondStatusBar(void *hud, void *owner, void *target);
 extern void Menu_TriggerTrackEvent(int event);
@@ -788,7 +789,7 @@ loop_114:
         }
     } else {
 block_122:
-        g_gameSettings.counters.m_nFragTagSkin = XPlus_NextRandomInteger() % 3;
+        g_gameSettings.counters.m_nFragTagSkin = Graphu64_NextRandom() % 3;
     }
     (world->mode) = 2;
     Scene_UpdatePendingObjects(table);
@@ -1057,7 +1058,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             offset += volumeSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            native_copy_bytes(base + offset, bitSet, GetPackSize(bitSet));
+            memcpy(base + offset, bitSet, GetPackSize(bitSet));
 
             blocks->count = n++;
             offset += bitSize;

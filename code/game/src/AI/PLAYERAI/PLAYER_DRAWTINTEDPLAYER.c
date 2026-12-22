@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -195,8 +196,6 @@ void Player_TransferRandomInventoryItems(Inventory *inventory, Receiver *receive
    unlimited at 0x1450), and the message "<amount> <type name>" with a plural suffix for more than one
    is built and shown through Playerai_PostMessageHistoryEntry. */
 
-extern void XPlus_CopyString(char *, char *);
-extern void XPlus_AppendString(char *, char *);
 extern int Weapon_GetIndexedTableValue(int tableIndex);
 extern void Playerai_PostMessageHistoryEntry(SharedPlayer *, char *, f32);
 
@@ -230,14 +229,9 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
 
     if (amount != 0) {
         player->views5E8.view5F4_12.ammo[type] = ((player->views5E8.view5F4_12.ammo[type] + amount) < (max_ammo(player, type)) ? (player->views5E8.view5F4_12.ammo[type] + amount) : (max_ammo(player, type)));
-        XPlus_FormatDecimalInteger(amount, number);
-        XPlus_CopyString(message, number);
-        XPlus_AppendString(message, s_ammoPickupMessageSeparator);
-        XPlus_AppendString(message, ((char *)(Weapon_GetIndexedTableValue(type))));
-#line 232
-        if (amount >= 2) {
-            XPlus_AppendString(message, s_ammoPickupPluralSuffix);
-        }
+        snprintf(number, sizeof number, "%d", amount);
+        snprintf(message, sizeof message, "%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
+                 (const char *)Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");
         Playerai_PostMessageHistoryEntry(player, message, 1.0f);
     }
 }

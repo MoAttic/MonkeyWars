@@ -14,12 +14,12 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "WORLD/SCENE_UNPACKIMAGESWITHHIGHBOOST.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+extern int Graphu64_NextRandom(void);
 
 /* Collects platform actors, records the special actor and selects one of three random states. */
 
 extern void *g_sceneSpecialActorTables[];
 extern void *g_sceneSpecialModelBd6Actor;
-extern s32 XPlus_NextRandomInteger(void);
 void Scene_CollectSecondarySpecialActors(LevelActorArrayView *scene) {
  s32 count=0,i=9,offset=36;LevelActor *actor=((LevelActor *)(scene->actors));
 #line 25
@@ -35,7 +35,7 @@ void Scene_CollectSecondarySpecialActors(LevelActorArrayView *scene) {
   actor++;
 
  }while(++i<scene->count);
- g_gameSettings.counters.m_nFragTagSkin=XPlus_NextRandomInteger()%3;
+ g_gameSettings.counters.m_nFragTagSkin=Graphu64_NextRandom()%3;
 }
 
 /* Remaps every 4-bit pixel of every image in each of the 256 entries of a table through the given

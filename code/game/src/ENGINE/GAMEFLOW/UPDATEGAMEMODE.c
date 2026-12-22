@@ -1,3 +1,4 @@
+#include "PORT/SCREEN_SWITCH.H"
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/VECTOR4F.H"
@@ -49,7 +50,6 @@ extern void Cinema_RequestSequenceFade(void);
 #include "PORT/BOOT_SEQUENCE.H"
 extern void Control_DisableAllControllerPaks(void);
 extern void Session_ResetMode4Effects(void);
-extern void SmXlate_SwitchScreen(s32 index);
 
 static int SkipBootSequence(GameSession *session) {
     if (g_attractTimeoutEnabled || g_gameSettings.counters.transitionActive ||
@@ -70,7 +70,7 @@ static int SkipBootSequence(GameSession *session) {
         }
     } else if (session->mode != BOOT_MODE_TITLE) {
         if (session->mode == BOOT_MODE_PAK_PROBE && session->target != BOOT_MODE_TITLE) {
-            SmXlate_SwitchScreen(2);
+            G_ScreenSwitch(2);
             Control_DisableAllControllerPaks();
         }
         SetTransitionTarget(session, BOOT_MODE_TITLE);

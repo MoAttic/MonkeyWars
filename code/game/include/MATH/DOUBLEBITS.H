@@ -74,7 +74,6 @@ extern float k_xmathArcSineCoefficientPairTwo[2];
 
 extern float k_xmathArcSineClampConstants[2];
 
-extern f32 XMath_EvaluateTangent(f32 angle);
 
 
 extern double k_xmathNaturalLogToBaseTenScale;

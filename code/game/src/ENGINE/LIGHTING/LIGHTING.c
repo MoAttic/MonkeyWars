@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
@@ -767,7 +768,7 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *b
             colors = allocData + pack[2];
         }
 #line 759
-        native_copy_bytes(copiedModel, model, modelBytes);
+        memcpy(copiedModel, model, modelBytes);
     } else {
         allocation = Cache_AllocateResource(0, modelBytes + 8, 0, s_litVerticesAllocationTag);
         if (allocation == 0) {
@@ -779,7 +780,7 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *b
             copiedModel = (Vertices38 *)(allocData + 8);
         }
 #line 767
-        native_copy_bytes(copiedModel, model, modelBytes);
+        memcpy(copiedModel, model, modelBytes);
     }
     table = GetPackSection(((void *)(modelResource)), 1);
 #line 770

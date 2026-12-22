@@ -84,7 +84,7 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
  * the weapon the seat has selected). */
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name);
 
-/* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
+/* The frontend (G_MenuFrameTick) asks once per frame while the screen owner is one an idle attract demo may start
  * from. Answers 1 once per request with the match to start and fills *match. The request is a scenario step or a
  * console command (Runner_RequestMatch in code/client/cl_runner.h): one queue serves both. */
 int Runner_TakeMatch(int owner, RunnerMatch *match);

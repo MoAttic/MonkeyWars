@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -116,18 +117,18 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
         hdr[2] = off1;
         hdr[3] = off2;
         hdr[4] = total;
-        native_copy_bytes(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
+        memcpy(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
         entry = GetPackSection(hdr, 1);
         entry[0] = 1;
         entry[1] = 16;
         entry[2] = len1;
-        native_copy_bytes(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
+        memcpy(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
         entry = GetPackSection(hdr, 2);
         if (count != 0) {
             entry[0] = 1;
             entry[1] = 16;
             entry[2] = len2;
-            native_copy_bytes(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
+            memcpy(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
         } else {
             entry[0] = 0;
             entry[1] = len2;

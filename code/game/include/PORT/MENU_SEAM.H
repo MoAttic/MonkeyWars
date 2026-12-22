@@ -5,6 +5,8 @@
 #ifndef PORT_MENU_SEAM_H
 #define PORT_MENU_SEAM_H
 
+#include <stdbool.h>
+
 #include "ui/mwui_input.h"
 
 #ifdef __cplusplus
@@ -55,6 +57,27 @@ void G_MenuClosed(int owner);
  * Called once per game tick.
  */
 void G_MenuFrameTick(void);
+
+/**
+ * Reports whether the native frontend currently owns the screen.
+ * @return true while any frontend screen is active.
+ */
+bool G_FrontendActive(void);
+
+/**
+ * Reads the frontend mode one flag.
+ * @return The current mode one flag value.
+ */
+int G_FrontendModeOne(void);
+
+/**
+ * Writes the frontend mode one flag.
+ * @param flag New mode one flag value.
+ */
+void G_FrontendSetModeOne(int flag);
+
+/** Asks the frontend to close at the next frame tick. */
+void G_FrontendRequestClose(void);
 
 #ifdef __cplusplus
 }

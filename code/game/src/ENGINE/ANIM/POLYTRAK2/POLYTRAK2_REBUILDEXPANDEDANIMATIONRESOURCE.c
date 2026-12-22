@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/STREAM.H"
 #include "COMMON/LONE/MOTION_TRACK_DECODE_RANGE_END.H"
@@ -81,7 +82,7 @@ loop:
 
 static inline void resource_copy(ResourceBlock *block, void *from, s32 bytes) {
     char *destination = resource_reserve(block, bytes);
-    if (from != 0) native_copy_bytes(destination, from, bytes);
+    if (from != 0) memcpy(destination, from, bytes);
 }
 
 static inline s32 motion_storage(s32 channels, s32 frames) {

@@ -177,17 +177,14 @@ extern f32 XMath_EvaluateSine(f32 angle);
 
 extern void XMath_EvaluateSineCosine(f32 angle, f32 *sinOut, f32 *cosOut);
 
-extern f32 XMath_EvaluateArcTangentTwo(f32 y, f32 x);
 
 extern void XMath_MultiplyMatrices(s32 matrix, s32 leftMatrix, s32 rightMatrix);
 
-extern s32 XMath_AbsoluteInteger(s32 value);
 
 extern void XMath_EvaluateCosine(f32 angle);
 
 extern f32 XMath_EvaluateArcSine(f32 x);
 
-extern s32 XPlus_ParseDecimalInteger(u8 *s);
 
 extern void ENG_GetScreenSize(int *widthOut, int *heightOut);
 

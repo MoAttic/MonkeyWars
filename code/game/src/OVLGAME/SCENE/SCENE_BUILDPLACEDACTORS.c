@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -438,7 +439,7 @@ void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
 
     if (Control_IsSnapshotActive() == 0) {
         persistentDataResource = Cache_RequestResource(0, previewToLoad->sectionSixAddress, previewToLoad->sectionSixAddress, previewToLoad->sectionSixSize, 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
-        native_copy_bytes(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
+        memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
 #line 332
         Cache_ReleaseResource(0, persistentDataResource);
         previewToLoad->reservedWord1 = 1;

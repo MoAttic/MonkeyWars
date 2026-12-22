@@ -1,3 +1,4 @@
+#include "PORT/SCREEN_SWITCH.H"
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/GAME_SESSION.H"
@@ -23,7 +24,6 @@
 #include "TYPES.H"
 #include "RESMGR/X_PLUS.H"
 #include "OVLGAME/NOTE_RELEASERENDERBUFFERS.H"
-#include "RESMGR/TSMOS_UPDATEFRONTEND.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
 #include "motech/status.h"
@@ -162,7 +162,7 @@ void Game_Boot(GameSession *session) {
     g_thirdPreviousFrameRetraceCount = 0;
     InitFrameRing((RenderState *)session);
     for (i = 0; i < g_renderFrameBufferCount; i++) {
-        XPlus_FillMemory(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
+        memset(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
     }
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
@@ -176,8 +176,7 @@ void Game_Boot(GameSession *session) {
     }
     Hud_ResetHudCharTables(&session->hud);
     Note_AllocateScratchBuffer();
-    Tsmos_InitFrontendOnce();
-    SmXlate_SwitchScreen(2);
+    G_ScreenSwitch(2);
     g_frontendEntryState = 3;
     g_pakScanActive = 0;
     g_pakRecheckRequested = 0;

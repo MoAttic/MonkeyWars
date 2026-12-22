@@ -62,7 +62,6 @@ struct Shared_MenuAmountColumn {
 #line 304
 void Player_IncrementLevelProgress(void *, int);
 
-s32 XPlus_NextRandomInteger(void);
 s32 Track_RequestTrackByKey(s32);
 typedef CPersistentPlayerData PlayerMenuData;
 extern unsigned char g_localPlayerProfiles[];
@@ -88,6 +87,7 @@ typedef Shared_MenuAmountColumn MenuAmountColumn;
 
 
 #include "COMMON/PROFILE_FIELDS.H"
+extern int Graphu64_NextRandom(void);
 #define g_playerAmmoBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x14))
 
 extern void * g_gamePlayerAndMenuState;
@@ -294,7 +294,7 @@ case_BD8:
                     }
                 } else {
                     preservedReactionFlags = recipientActor->reactionFlags & 0x6000;
-                    selectedReaction = 1 << (XPlus_NextRandomInteger() % 13);
+                    selectedReaction = 1 << (Graphu64_NextRandom() % 13);
                     recipientActor->reactionFlags = selectedReaction;
                     if (selectedReaction & 0x20) {
                         recipientActor->reactionTarget = -1;

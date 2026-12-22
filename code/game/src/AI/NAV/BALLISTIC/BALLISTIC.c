@@ -117,7 +117,7 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
                         actor->initialPitch = (f32) 90.0f;
                     }
                 } else {
-                    actor->initialPitch = (f32) (XMath_EvaluateArcTangentTwo(heightDelta, horizontalDistance) * 57.2957764f);
+                    actor->initialPitch = (f32) (atan2f(heightDelta, horizontalDistance) * 57.2957764f);
                 }
                 actor->trajectoryPending = 0;
                 actor->trajectoryComplete = 0;
@@ -132,7 +132,7 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
                             actor->targetPitch = 90.0f;
                         }
                     } else {
-                        actor->targetPitch = XMath_EvaluateArcTangentTwo(heightDelta, horizontalDistance) * 57.2957764f;
+                        actor->targetPitch = atan2f(heightDelta, horizontalDistance) * 57.2957764f;
                     }
                     actor->previousPitch = actor->targetPitch;
                     if (45.0f < actor->targetPitch) {
@@ -212,7 +212,7 @@ block_43:
                     horizontalDistance = sqrtf((delta.x * delta.x) + (delta.z * delta.z));
                     angleCosine = cosf(actor->targetPitch * 0.0174532942f);
                     angleCosineSquared = angleCosine * angleCosine;
-                    trajectoryHeight = (XMath_EvaluateTangent(actor->targetPitch * 0.0174532942f) * horizontalDistance) + ((lateral * (horizontalDistance * horizontalDistance)) / (2.0f * (scale * scale) * angleCosineSquared));
+                    trajectoryHeight = (tanf(actor->targetPitch * 0.0174532942f) * horizontalDistance) + ((lateral * (horizontalDistance * horizontalDistance)) / (2.0f * (scale * scale) * angleCosineSquared));
                     if (((heightDelta - 1.0f) <= trajectoryHeight) && (trajectoryHeight <= (heightDelta + 1.0f))) {
                         if (Nav_IsBallisticArcObstructed(actor, scale, lateral) != 0) {
                             obstructedQuadrant = actor->pitchSearchStep;

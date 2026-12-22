@@ -146,7 +146,6 @@ extern s32 Key_FindCharacterPreviewRow(s32);
 extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 extern void Widget_SetWidgetFlag08(SlotSelectionWidget *, s32);
 extern void Menu_ShowPlayerCharacterSelection(s32);
-extern void Tsmos_DeactivateControllerState(void);
 #if defined(__has_include)
 #endif
 #endif

@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <string.h>
 #include "PORT/STORAGE_VIEW.H"
 #line 1
 #include "COMMON/HOST_LIBC.H"
@@ -77,16 +79,16 @@ void Tengine_LoadSelectedTexture(void) {
     frame = texture;
     if (*entries == 4) {
         name = GetPackSection(entries, 3);
-        for (i = 0; i < (s32)native_string_length((const char *)name); i++) {
+        for (i = 0; i < (s32)strlen((const char *)name); i++) {
             if (name[i] == '.') {
                 name[i] = '\0';
                 break;
             }
         }
-        native_sprintf(g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
+        snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
                          *textures, name);
     } else {
-        native_sprintf(g_artsendTextureViewer.displayData, "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture,
+        snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture,
                          *textures);
     }
     g_artsendTextureViewer.frameCount = 0;

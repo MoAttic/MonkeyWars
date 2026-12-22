@@ -1,3 +1,4 @@
+#include <string.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "PORT/GAME_FAIL.H"
@@ -156,7 +157,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   u8 *sourceByte;
   u8 *destinationByte;
   first_column = 0;
-  native_copy_bytes(destinationBlock, sourceBlock, 8);
+  memcpy(destinationBlock, sourceBlock, 8);
   destinationByte = destinationBlock + 8;
   columnCount = ((struct IntPair *) sourceBlock)->second;
   rowCount = ((struct IntPair *) sourceBlock)->first;
@@ -185,7 +186,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   }
   if (copyBack != 0)
   {
-    native_copy_bytes(sourceBlock, destinationBlock, (columnCount * rowCount) + 8);
+    memcpy(sourceBlock, destinationBlock, (columnCount * rowCount) + 8);
   }
 }
 

@@ -22,8 +22,6 @@ constexpr int RESULTS_NEXT_CATALOG = 10;
 /** First level id past the trials ladder. */
 constexpr int RESULTS_LADDER_END = 35;
 
-extern void Tsmos_DeactivateControllerState(void);
-
 /**
  * Takes down the menu screen on top and opens another.
  * @param next Owner id to open.
@@ -48,7 +46,6 @@ static void results_switch(int next) {
  * Releases the controller state and opens the one player results screen.
  */
 void Achieve_OpenResultsFrontend(void) {
-    Tsmos_DeactivateControllerState();
     results_switch(RESULTS_SCREEN);
 }
 

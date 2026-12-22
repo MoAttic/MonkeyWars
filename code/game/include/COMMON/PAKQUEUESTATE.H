@@ -152,7 +152,6 @@ extern f32 Rumble_GetSpatialEffectLevel(void *effectPool, CVector3 position);
 
 extern void Control_ReadControllerStates(void);
 extern void Control_CommitProfileInput(void *controllerProfile);
-extern s32 Tsmos_IsControllerStateActive(void);
 
 extern s32 Control_IsAnyControllerPakEnabled(void);
 

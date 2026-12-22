@@ -7,7 +7,6 @@
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/WORLD.H"
-#include "COMMON/UNSIGNED_QUOTIENT.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/MODEL_BONE_FLAGS.H"
@@ -140,20 +139,20 @@ static inline void twistPart(Shared_PosePart *part, PoseMatrix cur, s32 n, s32 i
 
 #include "PORT/ANIM_CLIP.H"
 
-/* The pose reads the native clip through the token Gastate_PrepareAnimationFrames left in AnimInfo. A joint the clip does
- * not hold, or a token with no clip, poses as the identity. */
+/* The pose reads the native clip through the clip Gastate_PrepareAnimationFrames left in AnimInfo. A joint the clip does
+ * not hold, or a missing clip, poses as the identity. */
 static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
-    unsigned int token = ((uintptr_t)(t->boneIndexPairs));
+    const Pack_AnimClip *clip = t->boneIndexPairs;
     short translation;
     short rotation;
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
-    if (!pack_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
+    if (!Anim_ClipBone(clip, (unsigned int)i, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        const float *initial = pack_anim_token_initial_position(token, (unsigned int)i);
+        const float *initial = Anim_ClipInitialPosition(clip, (unsigned int)i);
 
         if (initial != 0) {
             out->x = initial[0];
@@ -161,8 +160,8 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
             out->z = initial[2];
         }
     } else {
-        const float *a = pack_anim_token_translation(token, translation, (unsigned int)t->translationFirst);
-        const float *b = pack_anim_token_translation(token, translation, (unsigned int)t->translationNext);
+        const float *a = pack_anim_clip_translation(clip, translation, (unsigned int)t->translationFirst);
+        const float *b = pack_anim_clip_translation(clip, translation, (unsigned int)t->translationNext);
 
         if (a == 0 || b == 0) {
             return;
@@ -174,18 +173,18 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
 }
 
 static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
-    unsigned int token = ((uintptr_t)(t->boneIndexPairs));
+    const Pack_AnimClip *clip = t->boneIndexPairs;
     short translation;
     short rotation;
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
     out->w = 1.0f;
-    if (!pack_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
+    if (!Anim_ClipBone(clip, (unsigned int)i, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = pack_anim_token_initial_rotation(token, (unsigned int)i);
+        const short *initial = Anim_ClipInitialRotation(clip, (unsigned int)i);
 
         if (initial != 0) {
             out->x = initial[0] * (1.0f / 32767.0f);
@@ -194,8 +193,8 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
             out->w = initial[3] * (1.0f / 32767.0f);
         }
     } else {
-        const float *a = pack_anim_token_rotation(token, rotation, (unsigned int)t->rotationFirst);
-        const float *b = pack_anim_token_rotation(token, rotation, (unsigned int)t->rotationNext);
+        const float *a = pack_anim_clip_rotation(clip, rotation, (unsigned int)t->rotationFirst);
+        const float *b = pack_anim_clip_rotation(clip, rotation, (unsigned int)t->rotationNext);
 
         if (a == 0 || b == 0) {
             return;

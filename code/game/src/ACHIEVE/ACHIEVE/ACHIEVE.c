@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -261,7 +262,7 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
     if (table == 0) {
         return 0;
     }
-    native_copy_bytes(&g_achievementPresetCopy, &table->rows[row].presets[column], sizeof(Preset));
+    memcpy(&g_achievementPresetCopy, &table->rows[row].presets[column], sizeof(Preset));
     return &g_achievementPresetCopy;
 }
 

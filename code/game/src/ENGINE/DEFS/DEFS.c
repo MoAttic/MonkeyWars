@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <stdio.h>
 #include <math.h>
 #include <link.h>
 #include "PORT/STORAGE_VIEW.H"
@@ -25,13 +26,7 @@ extern s32 Player_EffectLightKind(const void *pattern);
 /* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
 #line 14
-extern u32 osMemSize;
 
-/* Returns whether an address lies in either of two resident memory ranges. */
-extern char g_graphicsTaskYieldBuffer;
-extern unsigned char g_runtimeHeapStart[];
-extern char g_menuResidentRegionStart;
-extern char g_menuResidentRegionEnd;
 
 
 /* Update the active view lights and advance its eight slots. */
@@ -46,11 +41,15 @@ extern int Gdynlight_GetFirstLight(void *intrusiveList);
 
 extern int Gdynlight_GetNextLight(void *unused0, void *rangeNode);
 
+/** Total memory the game sees, the expanded size every native run has. */
+enum { DEFS_MEMORY_BYTES = 0x800000 };
+
+/**
+ * Reports the memory size of the run.
+ * @return The memory size in bytes.
+ */
 u32 Defs_GetMemorySize(void) {
-    if (osMemSize > 8388607U) {
-        return 0x700000;
-    }
-    return osMemSize;
+    return DEFS_MEMORY_BYTES;
 }
 
 void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
@@ -322,13 +321,6 @@ int Defs_IsAddressInStaticRanges(uintptr_t address) {
     return (flags & (PF_R | PF_X)) == PF_R;
 }
 
-int Defs_IsAddressInBufferRanges(const void *pointer) {
-    const uintptr_t address = (uintptr_t)pointer;
-    if (address >= (uintptr_t)&g_graphicsTaskYieldBuffer && address < (uintptr_t)g_runtimeHeapStart) return 1;
-    if (address >= (uintptr_t)&g_menuResidentRegionStart && address < (uintptr_t)&g_menuResidentRegionEnd) return 1;
-    return 0;
-}
-
 int Defs_IsAddressInCodeRanges(uintptr_t address) {
     return (dl_iterate_phdr(segment_flags, &address) & PF_X) != 0;
 }
@@ -336,21 +328,24 @@ int Defs_IsAddressInCodeRanges(uintptr_t address) {
 void Defs_NoOperation(void) {
 }
 
+/** Most bytes one formatted menu value takes, terminator included. */
+enum { DEFS_FORMAT_BYTES = 32 };
+
 /** Formats one value into buffer. */
 void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value) {
-    native_sprintf(buffer, format, value);
+    snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
 }
 /** Formats one value into buffer. */
 void Defs_FormatSingleInteger(char *buffer, const char *format, s32 value) {
-    native_sprintf(buffer, format, value);
+    snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
 }
 /** Formats three values into buffer. */
 void Defs_FormatThreeIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c) {
-    native_sprintf(buffer, format, a, b, c);
+    snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c);
 }
 /** Formats four values into buffer. */
 void Defs_FormatFourIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c, s32 d) {
-    native_sprintf(buffer, format, a, b, c, d);
+    snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c, d);
 }
 
 /**

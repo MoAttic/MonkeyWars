@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -95,15 +96,15 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     payload = state->effectPayload;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormatEuropean))[settings->language],
+    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormatEuropean))[settings->language],
 #else
-    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormatEuropean)),
+    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormatEuropean)),
 #endif
 #else
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormat))[settings->language],
+    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat))[settings->language],
 #else
-    native_sprintf(payload, ((void *)(g_playerSourceEffectOwnerFormat)),
+    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
 #endif
 #endif
                   ((struct Shared_ControlView *)(source->controls))->pad84);

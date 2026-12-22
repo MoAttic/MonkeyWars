@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
@@ -563,7 +564,6 @@ extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextRefe
 extern void Cinema_AddMessage(char *);
 #include "SCENE/LEVEL_SECTIONS.H"
 
-extern int XStdio_FormatBuffer(void *, const char *, ...);
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
 extern void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32);
@@ -640,50 +640,50 @@ void Scene_ShowResultsGoal(void) {
     switch (levelGoal->kind) {
     case 0:
         if (currentGame()->controllerMode == 2) {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
         } else if (((ResultsCourse *)(g_currentStagePreset))->rounds < 2) {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
         } else {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
         }
         break;
     case 1:
         if (currentGame()->controllerMode == 2) {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         } else if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         } else {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         }
         break;
     case 2:
         if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         } else {
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
         }
         break;
     case 3:
         switch (levelGoal->goal) {
         case 4:
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
             break;
         case 9:
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsGoalValueFormat, g_resultsGoalValueFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalValueFormat, g_resultsGoalValueFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
                              RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
             break;
         case 22:
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
             break;
         case 35:
-            XStdio_FormatBuffer(goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
             if (((ResultsCourse *)(g_currentStagePreset))->targetCount < 2) {
-                XStdio_FormatBuffer(goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
+                snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
                                  ((ResultsCourse *)(g_currentStagePreset))->targetCount);
             } else {
-                XStdio_FormatBuffer(goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
+                snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
                                  ((ResultsCourse *)(g_currentStagePreset))->targetCount);
             }
             break;
@@ -696,31 +696,31 @@ void Scene_ShowResultsGoal(void) {
         Cinema_AddMessage(goal);
         players = (Player_GetLevelProgress(g_localPlayerProfiles, g_localPlayerProfiles[0].slot) >> 1) + 1;
         if (players < 2) {
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), players);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), players);
         } else {
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), players);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), players);
         }
         Cinema_AddMessage(name);
         break;
     case 3:
         Cinema_AddMessage(goal);
         if (((ResultsCourse *)(g_currentStagePreset))->timeLimit <= 60) {
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->timeLimit);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->timeLimit);
         } else {
             minutes = ((ResultsCourse *)(g_currentStagePreset))->timeLimit / 60;
             if (minutes < 2) {
                 seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
                 if (seconds == 0) {
-                    XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesOneFormat, g_resultsMinutesOneFormatLocalized), minutes);
+                    snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesOneFormat, g_resultsMinutesOneFormatLocalized), minutes);
                 } else {
-                    XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsOneFormatLocalized), minutes, seconds);
+                    snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsOneFormatLocalized), minutes, seconds);
                 }
             } else {
                 seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
                 if (seconds == 0) {
-                    XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesTwoFormat, g_resultsMinutesTwoFormatLocalized), minutes);
+                    snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesTwoFormat, g_resultsMinutesTwoFormatLocalized), minutes);
                 } else {
-                    XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsMinutesSecondsTwoFormat, g_resultsMinutesSecondsTwoFormatLocalized), minutes, seconds);
+                    snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesSecondsTwoFormat, g_resultsMinutesSecondsTwoFormatLocalized), minutes, seconds);
                 }
             }
         }
@@ -729,14 +729,14 @@ void Scene_ShowResultsGoal(void) {
     case 4:
         challenge = findLevelChallenge(&g_world, g_selectedLevelId);
         character = &RESULTS_CHARACTERS[Key_FindKeyIndex(challenge->character)];
-        XStdio_FormatBuffer(name, RESULTS_NAME_FORMAT, ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
+        snprintf(name, sizeof name, RESULTS_NAME_FORMAT, ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
 #line 712
         Cinema_AddMessage(name);
         Cinema_AddMessage(goal);
         if (((ResultsCourse *)(g_currentStagePreset))->lives < 2) {
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
         } else {
-            XStdio_FormatBuffer(name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
         }
         Cinema_AddMessage(name);
         break;

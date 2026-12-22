@@ -36,7 +36,6 @@ extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32)
     SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
 #line 33
 #include "PORT/CENSORED_EFFECTS.H"
-extern int censored_models_active(void);
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
@@ -60,9 +59,6 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         return;
     }
 #endif
-    if (Censored_IsAttachedEffect(spawn.kind) && censored_models_active()) {
-        return;
-    }
     if (source->active == 0) {
         velocity.x = 0;
         velocity.y = 0;

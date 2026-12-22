@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/LEVEL_ACTOR.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -112,7 +113,7 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
 
     saved = ((void *)(actor->animation));
 #line 108
-    XPlus_FillMemory(actor, 0, sizeof(Dest));
+    memset(actor, 0, sizeof(Dest));
     actor->flags = 0x40;
     ((actor->animation) = (saved));
 #line 111

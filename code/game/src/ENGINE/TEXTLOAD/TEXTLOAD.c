@@ -1,3 +1,4 @@
+#include <string.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RESIDENTSTATE.H"
 #include "COMMON/WORLD.H"
@@ -42,7 +43,7 @@ void TextLoad_ResetArtsendTextureState(void) {
     g_artsendTextureViewerPaletteTable = 0;
     g_artsendTextureViewerFrameCount = 0;
 
-    XPlus_FillMemory(viewer->paletteData, 0xFF, sizeof viewer->paletteData);
+    memset(viewer->paletteData, 0xFF, sizeof viewer->paletteData);
     viewer->active = *(const s32 *)g_world.textureDirectory;
     g_artsendTextureSelection = (ResidentState){ .count = viewer->active };
 }

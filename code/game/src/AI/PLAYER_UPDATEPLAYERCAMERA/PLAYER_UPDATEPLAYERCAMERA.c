@@ -1,3 +1,7 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -16,7 +20,6 @@
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
-extern int UI_MenuSuppressTeamWheels(int clock_paused);
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -154,7 +157,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         if (((GameplayCamera *)view)->bobSuppressed == 0) {
             Playerai_DrawAnimatedSprite(((Shared_ActorView *)player)->hudEffect, view);
         }
-        if (!UI_MenuSuppressTeamWheels(g_gameSession.clockPaused)) {
+        if (!(g_gameSession.clockPaused != 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
         TeamSelect_DrawWeaponWheelSprites(((Shared_ActorView *)player)->strokes.records, view, player);
         TeamSelect_DrawTeamWheelSprites(((Shared_ActorView *)player)->strokes.records + 916, view, player);
         }
@@ -330,7 +333,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                     indent = 0;
                                 }
                                 scaleX *= nameZoom;
-                                native_sprintf(text, s_hudPlayerNameFormat, ((struct Shared_HudOwner *)(((Shared_ActorView *)(((Shared_ActorView *)player)->reset12CC[i]))->controls))->name);
+                                snprintf(text, sizeof text, s_hudPlayerNameFormat, ((struct Shared_HudOwner *)(((Shared_ActorView *)(((Shared_ActorView *)player)->reset12CC[i]))->controls))->name);
                                 Player_CollapseKillSpaces(text);
 #line 350
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
@@ -947,7 +950,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       Playerai_TryEnterMotionFlagState(player, actor);
       if (((Playerai_TryEnterBodyFlagState(player, actor) == 0) && (((Shared_ActorView *)player)->kickYaw != 0.0f)) && (!(((LevelActor *)actor)->motionState & 0x100)))
       {
-        if (((f32) XMath_AbsoluteInteger((s32) ((Shared_ActorView *)player)->kickYaw)) < 0.7853982448577881f)
+        if (((f32) abs((s32) ((Shared_ActorView *)player)->kickYaw)) < 0.7853982448577881f)
         {
           ((LevelActor *)actor)->yaw += ((Shared_ActorView *)player)->kickYaw;
         }

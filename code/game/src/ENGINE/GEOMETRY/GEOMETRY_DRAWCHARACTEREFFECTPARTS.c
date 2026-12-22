@@ -13,10 +13,10 @@
 #include "COMMON/DISPLAY.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RENDERCOUNTERS.H"
+extern int Graphu64_NextRandom(void);
 extern unsigned char g_tintedModelSharedMaterial[];
 #define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, char)
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
-extern s32 XPlus_NextRandomInteger(void);
 extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
 extern CGameStatus g_matchRoundCounters;
 extern const f32 g_geometryOpaqueTintAlpha;
@@ -39,7 +39,7 @@ static bool owner_filter(uint32_t flags, uint32_t part, void *context) {
  * stream as the original did. */
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
     const MeshMaterial *shared = (const MeshMaterial *)&g_geometryOverrideMaterial;
-    XPlus_NextRandomInteger();
+    Graphu64_NextRandom();
     g_menuModelFillEnabled = 1;
     Cache_MarkResourceInUse(0, resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, owner_filter, owner);
@@ -139,7 +139,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     if (matrix == 0) {
         return;
     }
-    XPlus_NextRandomInteger();
+    Graphu64_NextRandom();
     shared = (MeshMaterial *)&g_tintedModelSharedMaterial;
     shared->secondaryColor[0] = 128;
     shared->secondaryColor[1] = 95;

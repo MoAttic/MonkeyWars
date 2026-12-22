@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -31,7 +32,7 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
         if (block != NULL) {
             copySourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
             succeeded = 1;
-            native_copy_bytes(((void *)(*(void **)block)), ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
+            memcpy(((void *)(*(void **)block)), ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
 #line 56
         } else {
             succeeded = 0;

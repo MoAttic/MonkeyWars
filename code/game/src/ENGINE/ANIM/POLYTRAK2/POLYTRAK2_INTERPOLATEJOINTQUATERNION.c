@@ -23,11 +23,11 @@ void *Polytrak2_GetResidentResource(void *object) {
 
 #include "PORT/ANIM_CLIP.H"
 
-/* The two joint samplers read the native clip through the token Gastate_PrepareAnimationFrames left in the track (see
+/* The two joint samplers read the native clip through the clip Gastate_PrepareAnimationFrames left in the track (see
  * code/assets/anim_clip.h); a joint the clip does not hold samples as the identity. */
 void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex, void *translationOut) {
     BoneRotationTrackView *o = animationLinks;
-    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
+    const Pack_AnimClip *clip = o->boneIndexPairs;
     short translation;
     short rotation;
     Triple *out = translationOut;
@@ -37,18 +37,18 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
     f32 second[3];
 
     __builtin_memset(out, 0, sizeof(*out));
-    if (!pack_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!Anim_ClipBone(clip, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        a = pack_anim_token_initial_position(token, (unsigned int)jointIndex);
+        a = Anim_ClipInitialPosition(clip, (unsigned int)jointIndex);
         if (a != 0) {
             __builtin_memcpy(out, a, sizeof(*out));
         }
         return;
     }
-    a = pack_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
-    b = pack_anim_token_translation(token, translation, (unsigned int)o->translationNext);
+    a = pack_anim_clip_translation(clip, translation, (unsigned int)o->translationFirst);
+    b = pack_anim_clip_translation(clip, translation, (unsigned int)o->translationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -60,7 +60,7 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
 void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, void *cQuatern) {
     BoneRotationTrackView *o = animationLinks;
     CQuatern *out = cQuatern;
-    unsigned int token = ((uintptr_t)(o->boneIndexPairs));
+    const Pack_AnimClip *clip = o->boneIndexPairs;
     short translation;
     short rotation;
     const float *a;
@@ -73,11 +73,11 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
     out->y = 0.0f;
     out->z = 0.0f;
     out->w = 1.0f;
-    if (!pack_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!Anim_ClipBone(clip, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = pack_anim_token_initial_rotation(token, (unsigned int)jointIndex);
+        const short *initial = Anim_ClipInitialRotation(clip, (unsigned int)jointIndex);
 
         scale = g_jointInterpolationAngleScale;
         if (initial != 0) {
@@ -88,8 +88,8 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
         }
         return;
     }
-    a = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = pack_anim_clip_rotation(clip, rotation, (unsigned int)o->rotationFirst);
+    b = pack_anim_clip_rotation(clip, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }

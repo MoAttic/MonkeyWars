@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/LOCALDECODERANGE.H"
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
@@ -145,7 +146,7 @@ char *Polytrak2_AppendOutputPackSection(Pack *pack, const void *source, s32 size
     pack->offsets[i + 1] = pack->offsets[i] + size;
     data = (char *)pack + pack->offsets[i];
     if (source) {
-        native_copy_bytes(data, source, size);
+        memcpy(data, source, size);
     }
     return data;
 }

@@ -1,4 +1,5 @@
 extern void *g_resourceAllocationCandidate;
+#include "PORT/ANIM_CLIP.H"
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
@@ -69,8 +70,7 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
     cacheEntry->flags |= (requestFlags & 0xC);
     {
         /* A new owner of the node: the native animation clip decoded for an earlier owner is gone. */
-        extern void pack_anim_clip_drop_node(const void *node);
-        pack_anim_clip_drop_node(cacheEntry);
+        Anim_ClipDropNode(cacheEntry);
     }
 #line 99
     return cacheEntry;
@@ -80,8 +80,7 @@ void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress) {
     extern void *g_resourceFreeNodeStack;
     {
         /* The node leaves the cache: the native animation clip decoded from its block goes with it. */
-        extern void pack_anim_clip_drop_node(const void *node);
-        pack_anim_clip_drop_node((const void *)entryAddress);
+        Anim_ClipDropNode((const void *)entryAddress);
     }
     List_RemoveIntrusive((void *)&g_resourceRecencyList, ((void *)(entryAddress)));
 #line 82

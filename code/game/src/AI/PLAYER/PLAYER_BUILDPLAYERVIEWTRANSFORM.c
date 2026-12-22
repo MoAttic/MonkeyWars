@@ -1,3 +1,5 @@
+#include <string.h>
+#include "PORT/MENU_SEAM.H"
 #include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 extern void ContPad_BuildControllerState(void *, void *);
@@ -43,9 +45,9 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 #line 38
     states = ((char *)(list->players)) + playerSize;
 #line 39
-    XPlus_FillMemory(((void *)(list->players)), 0, playerSize);
+    memset(((void *)(list->players)), 0, playerSize);
 #line 40
-    XPlus_FillMemory(states, 0, stateSize);
+    memset(states, 0, stateSize);
     for (i = 0; i < count; i++) {
         ((Shared_ActorView *)list->players)[i].owner = states + i * sizeof(Brain);
 #line 43
@@ -74,7 +76,6 @@ extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
 
 extern s32 Control_IsStartPressed(Shared_Effect *);
 
-extern s32 Tsmos_IsFrontendActive(void);
 extern s32 Menu_CountLiveNodes(MenuWeaponsUpdateWorldPlayers *);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
@@ -114,7 +115,7 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (Tsmos_IsFrontendActive() == 0 && Menu_CountLiveNodes(&g_matchEndingTeamWheelClose) == 0 && ((Shared_ActorView *)player)->health != 0
+                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_matchEndingTeamWheelClose) == 0 && ((Shared_ActorView *)player)->health != 0
                            && ((uintptr_t)(((Shared_ActorView *)player)->message))!= 0 && ((struct View *)(((Shared_ActorView *)player)->message))->shieldActive == 0
 #line 104
                            && ((&g_matchEndingTeamWheelClose.rules)->locked == 0 || g_matchEndingTeamWheelClose.allowed == 0)) {

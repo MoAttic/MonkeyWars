@@ -67,10 +67,9 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     return effect;
 }
 #include "PORT/CENSORED_EFFECTS.H"
-extern int censored_models_active(void);
 #include "PORT/ANIM_CLIP.H"
 
-/* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip_guest.h): the
+/* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip.h): the
  * descriptor's section table, then the effect record of the clip pack. A descriptor or record that is cut short, or whose
  * offsets do not ascend, spawns nothing instead of being walked past its end. */
 SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
@@ -83,21 +82,17 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     unsigned short info[2];
     s32 count;
     s32 size;
-    s32 clip;
-    /* The German live model directory omits these four attachment effects. */
-    if (Censored_IsAnimationVariant(variant) && censored_models_active()) {
-        return 0;
-    }
+    s32 clipKey;
     effect = 0;
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
         key = GetDirectoryEntry(((void *)(((uintptr_t)((uintptr_t)(g_world.indexedDirectory))))), g_world.indexedBank, id);
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
-            if (pack_anim_locate_section(*(void **)descriptor, key, 0, &clip, &size) != 0) {
-                resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
+            if (Anim_LocateSection(*(void **)descriptor, key, 0, &clipKey, &size) != 0) {
+                resource = Cache_RequestResource(0, clipKey, clipKey, size, 0, 0, 0, &s_animObjectInfoText, 1);
                 if (resource != 0) {
-                    if (pack_anim_object_info_for_resource(*(void **)resource, info) != 0) {
+                    if (Anim_ObjectInfoForResource(*(void **)resource, info) != 0) {
                         count = ((int)(Scene_GetActorDefinition(&g_world, info[0])));
                         Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(info[1]));
                         effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);

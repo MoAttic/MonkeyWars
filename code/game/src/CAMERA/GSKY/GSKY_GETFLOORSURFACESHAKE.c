@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
 #include "COMMON/LONE/SCREEN_MESSAGE_ALLOCATION_LABEL.H"
@@ -114,7 +115,7 @@ void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count) {
 #line 113
     firstBlock = *allocation;
     buffer->first = firstBlock;
-    XPlus_FillMemory(((void *)(firstBlock)), 0, bytes);
+    memset(((void *)(firstBlock)), 0, bytes);
 #line 116
 }
 
@@ -130,7 +131,7 @@ void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int count) {
 #line 127
     firstBlock = *allocation;
     owner->storage.first = firstBlock;
-    XPlus_FillMemory(((void *)(firstBlock)), 0, bytes);
+    memset(((void *)(firstBlock)), 0, bytes);
 #line 130
 }
 

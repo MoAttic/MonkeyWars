@@ -83,7 +83,7 @@ void Scaled_UpdateTargetPitch(Brain *object) {
         if (horizontal == zero) {
             if (vertical < zero) brain->speed[0] = g_targetPitchDownAngle;
             else brain->speed[0] = g_targetPitchUpAngle;
-        } else brain->speed[0] = XMath_EvaluateArcTangentTwo(vertical, horizontal) * g_targetPitchRadiansToDegrees;
+        } else brain->speed[0] = atan2f(vertical, horizontal) * g_targetPitchRadiansToDegrees;
     } else brain->speed[0] = 0.0f;
     brain->speed[1] = brain->speed[0];
 }

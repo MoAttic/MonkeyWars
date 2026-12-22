@@ -242,7 +242,6 @@ extern s32 SmpOverlay_DispatchSlotEvent(void *, s32, s32, s32, s32);
 /* g_SmpOverlay_DrawOverlayWidgetAddress: SmpOverlay_DrawOverlayWidget_FrontendOpenresourcearchive */
 extern void SmpOverlay_DrawOverlayWidget();
 
-extern s32 GetMenuScreenOwner(void);
 #if defined(__has_include)
 #endif
 #endif

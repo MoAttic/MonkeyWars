@@ -1,3 +1,4 @@
+#include "PORT/SCREEN_SWITCH.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RENDERCOUNTERS.H"
@@ -54,7 +55,7 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_pakStartButtonLatched = 1;
     g_pakScanActive = 0;
     gameSession->timer = g_introInitialFadeTimer;
-    SmXlate_SwitchScreen(29);
+    G_ScreenSwitch(29);
 }
 
 void Session_ExitSessionAndDisablePaks(void *session) {

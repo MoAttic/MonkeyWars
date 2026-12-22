@@ -16,7 +16,6 @@ typedef struct LightData LightData;
 
 struct LightNode;
 
-extern int Defs_IsAddressInBufferRanges(const void *pointer);
 
 struct UnitLight;
 typedef struct UnitLight UnitLight;

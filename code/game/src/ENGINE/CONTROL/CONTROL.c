@@ -12,8 +12,9 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 extern float g_controllerInputScale;
-extern unsigned UI_MenuInputSerial(void);
 #include "TYPES.H"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include "input/in_pfs.h"
 #include "input/in_plugin.h"
 #include "sys/sys_public.h"
@@ -59,8 +60,6 @@ extern u8 g_controllerInputReady;
 extern s8 g_controllerPakFrontendState;
 
 extern void Rumble_InitPoolNodes(void *, void *, s32);
-
-extern void Controller_DispatchControllerProfileChanges(void *controllerProfile);
 
 void Control_ResetControllerPak(ControllerProfile *profile) {
     if (!g_controllerInputReady || !profile->connected) return;
@@ -133,17 +132,14 @@ static void Control_ClearInputSample(ControllerProfile *profile) {
 void Control_CommitControllerInputs(void) {
     s32 i;
     ControllerProfile *p;
-    s32 frontendActive;
-    s32 one;
 
     if (g_controllerInputReady != 0) {
         static unsigned committed_context;
-        const unsigned context = UI_MenuInputSerial();
+        const unsigned context = (unsigned)(UI_ScreenTop(UI_LAYER_MENU) + 1);
         const int changed_context = context != committed_context;
         int x = 0, y = 0;
         committed_context = context;
         i = 0;
-        one = 1;
         p = g_controllerProfiles;
         for (; i < 4; i++, p += 1) {
             if (changed_context || !p->connected) Control_ClearInputSample(p);
@@ -151,14 +147,6 @@ void Control_CommitControllerInputs(void) {
         if (changed_context) Control_ClearInputSample(&g_combinedControllerProfile);
             x += p->previousStickX;
             y += p->previousStickY;
-            frontendActive = Tsmos_IsFrontendActive();
-            if (frontendActive != one) {
-                continue;
-            }
-            if (Tsmos_IsControllerStateActive() != frontendActive) {
-                continue;
-            }
-            Controller_DispatchControllerProfileChanges(p);
         }
         /* The cartridge sums into signed bytes before scaling. Sum in wide
            locals so two deflected sticks cannot reverse the combined direction. */

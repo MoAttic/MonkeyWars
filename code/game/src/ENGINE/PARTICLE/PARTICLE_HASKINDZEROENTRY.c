@@ -1,3 +1,4 @@
+#include <string.h>
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
@@ -149,7 +150,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-    XPlus_FillMemory(&scratch, 0, 12);
+    memset(&scratch, 0, 12);
     if (((Shared_Particle *)particle)->inst.type == 1039) {
         G_SoundAt(3290, ((Shared_ActorView *)player)->position.vector, -1);
 #line 145

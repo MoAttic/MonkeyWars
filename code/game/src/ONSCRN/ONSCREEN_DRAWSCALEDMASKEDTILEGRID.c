@@ -1,3 +1,5 @@
+#include <string.h>
+#include "PORT/MENU_SEAM.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "include_asm.h"
@@ -10,7 +12,6 @@
 #include "COMMON/STATEPAIR.H"
 #include "COMMON/OBJRECAT18V6.H"
 #include "TYPES.H"
-#include "RESMGR/TSMOS_UPDATEFRONTEND.H"
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "COMMON/GAME_SESSION.H"
@@ -79,8 +80,8 @@ void OnScreen_DrawStatusBars(void *playerHud) {
     char pad[256];
     (void)pad;
 
-    if (Tsmos_IsFrontendActive() == 1) {
-        Tsmos_UpdateFrontend();
+    if (G_FrontendActive()) {
+        G_MenuFrameTick();
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
     }
@@ -350,7 +351,7 @@ void OnScreen_LoadFontTexture(void) {
         if (((u8 *)(view.data)) != 0) {
             ((view.data) = (((u8 *)(view.data)) + 0x10));
         }
-        native_copy_bytes(g_onScreenFontTextureStorage, ((u8 *)(view.data)), 144);
+        memcpy(g_onScreenFontTextureStorage, ((u8 *)(view.data)), 144);
         Cache_UnlockResource(0, handle);
 #line 357
         ((g_onScreenFontTexture) = (g_onScreenFontTextureStorage));

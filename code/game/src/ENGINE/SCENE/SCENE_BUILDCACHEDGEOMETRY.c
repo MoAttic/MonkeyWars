@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/WORLD.H"
 #include "PORT/STORAGE_VIEW.H"
@@ -265,8 +266,8 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     cache[1] = 24;
     ((s32 *)(world->geometryCache))[2] = count;
     ((s32 *)(world->geometryCache))[3] = offset;
-    native_copy_bytes(GetPackSection(((void *)(world->geometryCache)), 0), resources, resourceBytes);
-    native_copy_bytes(GetPackSection(((void *)(world->geometryCache)), 1), props, propBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 0), resources, resourceBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 1), props, propBytes);
 }
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
     PlacedProp *object;

@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include "DATA/WEAPON_CALLBACKS/ADDRLOW_WEAPONAI_INITIALIZESWITCHFORSINGLEROUND.H"
-#include "DATA/WEAPON_CALLBACKS/G_WEAPON_RESETCONTROLLERANDSPINENCODEDCALLBACK.H"
+extern void Weapon_ResetControllerAndSpin(void *actor, void *fireState);
 #include "DATA/WEAPON_CALLBACKS/ADDRLOW_WEAPON_RELEASEHANDLESANDEXITSTATE39.H"
 #include "DATA/WEAPON_CALLBACKS/PLAYER_HEALTH_CALLBACK_LABELS.H"
 #include "DATA/OVL1_F/WEAPON_CHARGE_CALLBACK_ADDRESS.H"
@@ -62,7 +62,7 @@ uintptr_t g_WeaponStateEntryCFEB8UsRev1[2] = {
 /* ROM-grounded data: rodata/unresolved/800CF230_unclaimed_CFEC0 */
 #line 65
 uintptr_t g_PlayeraiInitializeplayerhealthEncodedWordsBlock2[2] = {
-    (uintptr_t)g_Weapon_ResetControllerAndSpinEncodedCallback, 0x00000000,
+    (uintptr_t)Weapon_ResetControllerAndSpin, 0x00000000,
 };
 #line 68
 

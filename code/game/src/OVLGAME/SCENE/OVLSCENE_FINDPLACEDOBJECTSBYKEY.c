@@ -1,3 +1,4 @@
+#include <string.h>
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 extern void Cache_ReleaseResource(void *, void *);
@@ -31,7 +32,7 @@ void Scene_LoadPreviewBufferB(struct SceneLoadResourcesView *state) {
  int id;
  if(Control_IsSnapshotActive()==0) {
   resource=Cache_RequestResource(0,state->sectionSevenAddress,state->sectionSevenAddress,state->sectionSevenSize,0,0,CResource_UnpackRequest,g_gamePersistentData,1);
-  native_copy_bytes(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
+  memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
   Cache_ReleaseResource(0,resource);
  }

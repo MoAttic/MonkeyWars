@@ -58,7 +58,6 @@ void Scene_SetLevelRecordStateBit(void *, void *, s32);
 void *SpawnModelEffect(void *, s32 *, s32, CVector3, CVector3, s32, f32); /* extern */
 struct EffectPoolNode;
 void RecycleGlobalEffectNode(struct EffectPoolNode *);
-s32 XPlus_NextRandomInteger(void);
 void Player_ResetPlayerForRound(void *, int);         /* extern */
 void Player_PlacePlayerForRound(void *);
 void Player_ReleaseObjectHandles(void *);
@@ -272,12 +271,12 @@ case 7:
                 } else if (ammoDropActorKind == g_playerSpecialModelIds[1]) {
                     hasAmmoDrop = 0;
                 } else {
-                    switch (XPlus_NextRandomInteger() % 3) {            /* switch 2; irregular */
+                    switch (Graphu64_NextRandom() % 3) {            /* switch 2; irregular */
                     case 0:                         /* switch 2 */
                         firstAmmoCount = ((struct Shared_ActorView *)player)->ammo[0];
                         firstAmmoDrop = 0;
                         if (firstAmmoCount != 0) {
-                            firstAmmoRandom = XPlus_NextRandomInteger();
+                            firstAmmoRandom = Graphu64_NextRandom();
                             firstAmmoQuotient = firstAmmoRandom / firstAmmoCount;
                             if (firstAmmoCount == 0) {
 
@@ -299,7 +298,7 @@ case 7:
                         secondAmmoCount = ((struct Shared_ActorView *)player)->ammo[1];
                         secondAmmoDrop = 0;
                         if (secondAmmoCount != 0) {
-                            secondAmmoRandom = XPlus_NextRandomInteger();
+                            secondAmmoRandom = Graphu64_NextRandom();
                             secondAmmoQuotient = secondAmmoRandom / secondAmmoCount;
                             if (secondAmmoCount == 0) {
 
@@ -321,7 +320,7 @@ case 7:
                         thirdAmmoCount = ((struct Shared_ActorView *)player)->ammo[2];
                         thirdAmmoDrop = 0;
                         if (thirdAmmoCount != 0) {
-                            thirdAmmoRandom = XPlus_NextRandomInteger();
+                            thirdAmmoRandom = Graphu64_NextRandom();
                             thirdAmmoQuotient = thirdAmmoRandom / thirdAmmoCount;
                             if (thirdAmmoCount == 0) {
 
@@ -438,19 +437,19 @@ case 7:
             spawnVector.y = player->position.vector.y + g_playerDeathHeightOffsets.projectile;
             deathEffectFlags = 1;
             spawnVector.z = player->position.vector.z;
-            signedMotionRandomX = XPlus_NextRandomInteger();
+            signedMotionRandomX = Graphu64_NextRandom();
             motionRandomX = signedMotionRandomX;
             if (motionRandomX < 0) {
                 signedMotionRandomX = motionRandomX + 1023;
             }
             motionVector.x = (f32) (motionRandomX - ((signedMotionRandomX >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomY = XPlus_NextRandomInteger();
+            signedMotionRandomY = Graphu64_NextRandom();
             motionRandomY = signedMotionRandomY;
             if (motionRandomY < 0) {
                 signedMotionRandomY = motionRandomY + 1023;
             }
             motionVector.y = (f32) (motionRandomY - ((signedMotionRandomY >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomZ = XPlus_NextRandomInteger();
+            signedMotionRandomZ = Graphu64_NextRandom();
             motionRandomZ = signedMotionRandomZ;
             if (motionRandomZ < 0) {
                 signedMotionRandomZ = motionRandomZ + 1023;
@@ -697,6 +696,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "TYPES.H"
+extern int Graphu64_NextRandom(void);
 
 
 extern s32 Playerai_IsRoundEndState(void *actorObject);

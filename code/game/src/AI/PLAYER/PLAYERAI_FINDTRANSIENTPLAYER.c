@@ -1,3 +1,4 @@
+#include "PORT/MENU_SEAM.H"
 #include "COMMON/OBJRECV5.H"
 #include <stddef.h>
 #include "abi.h"
@@ -17,14 +18,13 @@
 #include "renderer/r_interp.h"
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
-   0x1640 (the first entry while Tsmos_IsFrontendActive reports a shared view, otherwise the entry for the current
+   0x1640 (the first entry while G_FrontendActive reports a shared view, otherwise the entry for the current
    view g_lightingBufferIndex), sets the render and geometry modes, fills the five vertices of a green pyramid in
    g_playerAimMarkerVertices and emits them with its four triangles. Adapted from Player_DrawRedMarkerPrism with the pyramid, the
    colour and the matrix selection changed. */
 extern s32 g_lightingBufferIndex;
 
 
-extern s32 Tsmos_IsFrontendActive(void);
 
 
 /* Scales damage by ownership and player state and suppresses friendly damage when configured. */
@@ -225,7 +225,7 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
 
     if (player->alive != 0) {
         {
-            const s32 marker_idx = Tsmos_IsFrontendActive() != 0 ? 0 : g_lightingBufferIndex;
+            const s32 marker_idx = G_FrontendActive() ? 0 : g_lightingBufferIndex;
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 4, 0,
                                             (uintptr_t)&player->markers[marker_idx], &player->markers[marker_idx],
                                             R_INTERP_FLAG_NONE);

@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <string.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include <stddef.h>
 #include "COMMON/LEVEL_ACTOR.H"
@@ -36,7 +38,7 @@ void Player_InitializeProfile(void *profileStorage) {
     s32 i;
     u8 *cursor;
 
-    XPlus_FillMemory(object, 0, 8);
+    memset(object, 0, 8);
     object[14] = 0;
     Player_SetProfileValue14(object, 0);
     Player_SetProfileValue15(object, 0);
@@ -64,35 +66,35 @@ void Player_InitializeProfile(void *profileStorage) {
     ((PlayerProfileStorage *)object)->state = 0;
     object[12] = 0;
     ((PlayerProfileStorage *)object)->resetSentinelByte = -1;
-    XPlus_FillMemory(((Profile *)object)->plays, 0, 36);
-    XPlus_FillMemory(&((Profile *)object)->groupFlags, 0, 1);
-    XPlus_FillMemory(&((Profile *)object)->achievementFlags[7], 0, 3);
-    XPlus_FillMemory(((Profile *)object)->slotLevels, 0, 100);
+    memset(((Profile *)object)->plays, 0, 36);
+    memset(&((Profile *)object)->groupFlags, 0, 1);
+    memset(&((Profile *)object)->achievementFlags[7], 0, 3);
+    memset(((Profile *)object)->slotLevels, 0, 100);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 0);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 5);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 7);
 #line 73
-    XPlus_FillMemory(&((Profile *)object)->kindFlags[3], 0, 20);
-    XPlus_FillMemory(((Profile *)object)->kindFlags, 0, 3);
-    XPlus_FillMemory(((Profile *)object)->achievementFlags, 0, 7);
-    XPlus_FillMemory(&((PlayerProfileStorage *)object)->unk78, 0, 1);
-    XPlus_FillMemory(((PlayerProfileStorage *)object)->unk79, 0, 2);
+    memset(&((Profile *)object)->kindFlags[3], 0, 20);
+    memset(((Profile *)object)->kindFlags, 0, 3);
+    memset(((Profile *)object)->achievementFlags, 0, 7);
+    memset(&((PlayerProfileStorage *)object)->unk78, 0, 1);
+    memset(((PlayerProfileStorage *)object)->unk79, 0, 2);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 0);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 2);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 3);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 4);
 #line 82
-    XPlus_FillMemory(((PlayerProfileStorage *)object)->unk7B, 0, 2);
-    XPlus_FillMemory(((Profile *)object)->levelFlags[0], 0, 5);
-    XPlus_FillMemory(((Profile *)object)->levelFlags[2], 0, 5);
-    XPlus_FillMemory(((Profile *)object)->levelFlags[3], 0, 5);
-    XPlus_FillMemory(((Profile *)object)->levelFlags[1], 0, 5);
+    memset(((PlayerProfileStorage *)object)->unk7B, 0, 2);
+    memset(((Profile *)object)->levelFlags[0], 0, 5);
+    memset(((Profile *)object)->levelFlags[2], 0, 5);
+    memset(((Profile *)object)->levelFlags[3], 0, 5);
+    memset(((Profile *)object)->levelFlags[1], 0, 5);
     i = 35;
     do {
         ((PlayerProfileStorage *)object)->counters[i] = 0;
         i--;
     } while (i >= 0);
-    XPlus_FillMemory(&((Profile *)object)->trackFlags, 0, 1);
+    memset(&((Profile *)object)->trackFlags, 0, 1);
     object[394] = 1;
     object[395] = 134;
     object[393] = 0;
@@ -138,7 +140,6 @@ extern u8 g_localPlayerProfiles[];
 #include "COMMON/SHARED_GAMESLOT.H"
 
 void Player_InitializeProfile(void *profileStorage);
-extern int XStdio_FormatBuffer(void *, const char *, ...);
 
 void Player_InitializeProfileSlot(s32 profileSlot) {
     s32 offset;
@@ -152,7 +153,11 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     g_profileSlotIndices[offset] = profileSlot;
     g_profileSlotResetFlags[offset] = 0;
     g_profileSlotEnabledFlags[offset] = 1;
-    XStdio_FormatBuffer(entry, "PLAYER%d", profileSlot + 1);
+    {
+        char profileName[9];
+        snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1);
+        memcpy(entry, profileName, 8);
+    }
     config = (u8 *)&g_gameSettings.playerSettings[profileSlot];
     g_profileSlotSettingsByte7B[offset] = config[123];
     g_profileSlotSettingsByte7D[offset] = config[125];
@@ -333,17 +338,12 @@ extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
-extern int mwui_enable_all_unlocks(void);
 void Player_SetAchievementFlag2F(Profile *player, s32 achievementIndex) {
     Defs_SetBitValue(player->unlockFlags, achievementIndex, 1);
 }
 
 s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex)
 {
-  if (mwui_enable_all_unlocks())
-  {
-    return 1;
-  }
   if (unlockIndex == 16)
   {
     return 1;
@@ -386,9 +386,6 @@ s32 Player_GetProfileAchievementFlag(Profile *profile, s32 achievementIndex) {
     u8 *achievementBits;
     s32 index = achievementIndex;
 
-    if (mwui_enable_all_unlocks()) {
-        return 1;
-    }
     switch (index) {
     case 16:
         achievementBits = (u8 *)profile + offsetof(Profile, achievementFlags) + 46;

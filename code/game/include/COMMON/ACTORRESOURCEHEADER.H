@@ -173,7 +173,7 @@ struct RecGobjinstSampleBoneTranslation;
 
 struct AnimInfo;
 struct AnimInfo {
-    /* Phase 2 Slice 2C: on a 64 bit host the four words below are no guest addresses. boneIndexPairs holds the token of the
+    /* Phase 2 Slice 2C: on a 64 bit host the four words below are no guest addresses. boneIndexPairs holds the pointer to the
      * native animation clip (PORT/ANIM_CLIP.H) that Gastate_PrepareAnimationFrames decoded, the other three are zero, and
      * the four sample indices are record numbers into the clip's channels. The guest layout (36 bytes) is unchanged. */
     void *boneIndexPairs;

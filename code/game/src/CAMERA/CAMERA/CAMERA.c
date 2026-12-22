@@ -1,7 +1,11 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
-extern int Geometry_SetModePreset(int);
+#include <stdio.h>
+#include <stdlib.h>
+#include "PORT/MENU_SEAM.H"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include "COMMON/SCREEN_SUBSTITUTION.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -881,8 +885,6 @@ extern void MatrixFromQuaternion(f32 *, f32 *);
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 f32 Region_GetPolygonHeight(void *, f32, f32);
-int Tsmos_IsFrontendActive(void);
-int Tsmos_GetModeOneFlag(void);
 
 extern s32 g_lightingBufferIndex;
 
@@ -892,19 +894,17 @@ typedef struct CameraWeaponProjection {
     f32 matrix[16];
 } CameraWeaponProjection;
 
-extern long long dbg_boot_missing(const char *symbol);
-
 /* Keep the weapon projections alive for the same two frame buffers as the world projection, scaling cleanly
  * across up to 32 simultaneous viewport cameras without hardcoded 1P or 4P limits. */
 #define CAMERA_MAX_VIEWS 32
 static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 
-/* The weapon projection of the camera's view. An index outside the viewport pool is a fault in the camera pool: the
- * run stops with its name (NULL only from a run-on diagnostic boot, which records the stop and goes on). */
+/* The weapon projection of the camera's view. An index outside the viewport pool is a fault in the camera pool and
+ * stops the run. */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
     if ((u32)camera->index >= CAMERA_MAX_VIEWS) {
-        dbg_boot_missing("camera index outside the viewport pool");
-        return 0;
+        fputs("camera index outside the viewport pool\n", stderr);
+        abort();
     }
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
@@ -1079,8 +1079,8 @@ actor_found:
     if (Cinema_IsSequenceInWindow() != 0) {
         fovy = Cinema_GetSequenceResponse();
     } else {
-        fovOverrideState = Tsmos_IsFrontendActive();
-        if ((fovOverrideState == 1) && (Tsmos_GetModeOneFlag() == fovOverrideState)) {
+        fovOverrideState = G_FrontendActive() ? 1 : 0;
+        if ((fovOverrideState == 1) && (G_FrontendModeOne() == fovOverrideState)) {
             fovy = 45.0f;
         } else if (zoomBlend != 0.0f) {
             fovy = (zoomBlend * (initial_zoom - 75.0f)) + 75.0f;
@@ -1116,7 +1116,7 @@ actor_found:
        use the original angle, and a cinematic owns its lens for the whole sequence. */
     f32 custom_fovy;
     const int custom_fov = cameraOwner != 0 &&
-                           (Tsmos_IsFrontendActive() == 0 || g_gameSession.clockPaused != 0) &&
+                           (!G_FrontendActive() || g_gameSession.clockPaused != 0) &&
                            Cinema_IsSequenceInWindow() == 0 && Cinema_IsSequenceActive() == 0 &&
                            Camera_GameplayFovy(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
     CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
@@ -1263,10 +1263,7 @@ extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
 extern void Geometry_SetViewEffect(s32);
 extern void Textload_SetTextureEffect(unsigned int);
-extern void Geometry_SelectEffectModes(void);
 extern void TextLoad_ResetTextureCache(void);
-extern s32 Tsmos_IsFrontendActive(void);
-extern s32 GetMenuScreenOwner(void);
 extern void ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
@@ -1346,14 +1343,12 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     if (view != (RacerViewport *)&g_gameSession.players->rendering) {
         Textload_SetTextureEffect(view->effect);
     }
-    Geometry_SelectEffectModes();
     TextLoad_ResetTextureCache();
     flag = 0;
-    if (Tsmos_IsFrontendActive() != 0) {
-        flag = GetMenuScreenOwner() != 2;
+    if (G_FrontendActive()) {
+        flag = UI_ScreenTop(UI_LAYER_MENU) != 2;
     }
     if (view != (RacerViewport *)&g_gameSession.players->rendering || g_gameSession.players->active.count == 0 || flag != 0) {
-        Geometry_SetModePreset(20);
         ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
         if (g_gameSettings.flags & 0x4000) {
             red = 0;
@@ -1670,15 +1665,14 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
             }
             break;
         case 3:
-            /* The 3 PLAYER LAYOUT option (mwui_three_player_centred). CENTRE: the first two views keep the top left
+            /* The 3 player layout is always centred: the first two views keep the top left
              * and top right panels and the third view is centred horizontally on the bottom half, whichever slots
              * are enabled. CLASSIC: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
              * 1 top right, 2 bottom left, 3 bottom right), or the views in order during a framing transition. */
             layout = &g_gameSettings.counters;
             settings = &g_gameSettings;
             {
-                extern int mwui_three_player_centred(void); /* ui/ui_menu.h */
-                const s32 centred = mwui_three_player_centred();
+                const s32 centred = 1;
                 s32 rank = 0;
                 s32 slot;
                 for (slot = 0; (slot < 4) && (view != 0); slot++) {
@@ -1907,7 +1901,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     }
     for (racer = ((RacerViewport *)(cameras->active.head)); racer != 0;) {
 #line 1686
-        const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && Tsmos_IsFrontendActive() != 0;
+        const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && G_FrontendActive();
         if (is_menu_preview) {
             s_viewStates[camera_owner_port(find_owner((View *)racer))].preview = true;
         }

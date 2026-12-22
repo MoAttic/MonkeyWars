@@ -1,3 +1,4 @@
+#include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
@@ -6,7 +7,6 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SHARED_MENUREPLY.H"
-#include "COMMON/UNSIGNED_QUOTIENT.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/TRIPLE.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
@@ -72,14 +72,14 @@ void UpdateFrameTiming(GameSession *world) {
     u64 unusedTimingTicks19;
 
     nowTicks = Game_ClockTicks();
-    elapsedUnits = __udivdi3((nowTicks-g_previousFrameSystemTime)<<6,3000);
+    elapsedUnits = ((nowTicks - g_previousFrameSystemTime) << 6) / 3000u;
 #if defined(VERSION_DE)
     scaledFrameTime = (f32)elapsedUnits * g_systemTimeFrameScale * g_systemTimeFrameRateDe;
 #else
     scaledFrameTime = (f32)elapsedUnits * g_systemTimeFrameScale * g_systemTimeFrameRate[0];
 #endif
     g_previousFrameSystemTime = nowTicks;
-    if (Tsmos_IsFrontendActive() == 0) {
+    if (!G_FrontendActive()) {
         if (IsModeThirteen() == 0) {
             world->clockPaused = 0;
         } else {

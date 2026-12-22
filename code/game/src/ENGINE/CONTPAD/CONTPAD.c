@@ -1,3 +1,5 @@
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/OBJRECAT5F14.H"
@@ -24,21 +26,15 @@ extern s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId);
 extern s32 Weaponai_NextAvailableWeapon(void *player);
 extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
-extern int mwui_control_scheme(void);
-extern unsigned UI_MenuCurrent(void);
 
 static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
-    if (mwui_control_scheme() >= 0) {
-        /* Native builds keep every player in Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so
-           Player Options (Game Bindings + Input Devices) owns all controls cleanly. */
-        profile->controlMode = 2;
-        profile->pitchMode = 0;
-        profile->remap = 0;
-        IN_LookScheme(port, 2);
-    } else {
-        IN_LookScheme(port, profile->controlMode);
-    }
+    /* Every player runs Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so Player Options
+       (Game Bindings + Input Devices) owns all controls cleanly. */
+    profile->controlMode = 2;
+    profile->pitchMode = 0;
+    profile->remap = 0;
+    IN_LookScheme(port, 2);
     return 1;
 }
 
@@ -319,7 +315,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     controller = ((struct ControllerProfile *)(input->controller));
 #line 53
     const int nativePort = Port_LocalControllerPort(controller);
-    if (apply_native_control_scheme(profile, nativePort) && UI_MenuCurrent()) {
+    if (apply_native_control_scheme(profile, nativePort) && UI_ScreenTop(UI_LAYER_MENU) >= 0) {
         /* The menu shares the raw pad. Keep input neutral while preserving
          * the controller and current pitch. */
         *input = (ControllerInput){.pitch = input->pitch, .shapedPitch = input->pitch};

@@ -208,6 +208,7 @@ static inline char *reactionText(void *text, MenuSettings *settings) { return ((
 #endif
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
+extern int Graphu64_NextRandom(void);
 extern void Gsky_PostScaledScreenMessage(void *,void *,char *,f32);
 static inline void nextMessage(s32 *next) {
     (*next)++;
@@ -269,7 +270,6 @@ s32 Player_GetMaxHealth(void *);
 int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, s32);
 void * Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
-s32 XPlus_NextRandomInteger(void);
 
 extern unsigned char g_actorParticleEffectSystem[];
 #define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, s32)
@@ -578,7 +578,7 @@ block_88:
                             if (damagedPlayer != 0) {
                                 ((damagedPlayer->lastKiller) = (creditedPlayer));
 #line 548
-                                damagedPlayer->deathReactionVariant = (s32) (XPlus_NextRandomInteger() % 7);
+                                damagedPlayer->deathReactionVariant = (s32) (Graphu64_NextRandom() % 7);
                             }
                             if (killerPlayerIndex == victimPlayerIndex) {
                                 suicideStatistics = ((void *)(damagedPlayer->statistics));

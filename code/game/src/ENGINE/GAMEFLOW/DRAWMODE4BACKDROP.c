@@ -1,3 +1,4 @@
+#include "PORT/SCREEN_SWITCH.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -34,7 +35,6 @@ extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 extern void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition);
 
-extern void SmXlate_SwitchScreen(s32 index);
 
 
 /* Cinema_SetResponse_GameFlowDrawmode4backdrop: types.abi.declared: reuse existing C; propagated semantic conflicts remain named */
@@ -123,7 +123,7 @@ void AdvanceBootOnPress(GameSession *session) {
     }
     if (!G_BootTake(session->phase == 2 ? -1 : mode)) return;
     if (mode == BOOT_MODE_PAK_PROBE) {
-        SmXlate_SwitchScreen(2);
+        G_ScreenSwitch(2);
         Control_DisableAllControllerPaks();
     } else if (mode == BOOT_MODE_FIRST_LOGO) {
         g_introExitPending = 0;
@@ -139,7 +139,7 @@ void Session_InitializeMode8Scene(void *owner) {
     g_gameSettings.counters.transitionActive = 0;
     if (!G_BootSkip()) G_SequenceEnd();
 #line 111
-    SmXlate_SwitchScreen(24);
+    G_ScreenSwitch(24);
     G_MusicPlay(MUSIC_TRACK_MENU);
 }
 

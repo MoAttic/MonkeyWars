@@ -23,7 +23,7 @@ extern void Graphu64_ClampMatrixToFixedRange(void *);
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 extern void Graphu64_GetMatrixScale(void *, void *);
 extern void ScaleMatrixLocal(void *, f32, f32, f32);
-extern void Linked_AppendRibbonSegment(void *, Node44 *, void *);
+extern void Fx_AppendRibbonSegment(void *, Node44 *, void *);
 
 void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
     Morph storage;
@@ -54,7 +54,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
         vertices = ((Vtx *)(Fx_AllocateRibbonVertices(pool, count)));
 #line 41
         if (vertices == 0) break;
-        Linked_BuildColoredRibbonVertices(actor, clock, vertices, &storage);
+        Fx_BuildColoredRibbonVertices(actor, clock, vertices, &storage);
         const void *first = vertices;
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                         (uintptr_t)&next->matrix[g_lightingBufferIndex],
@@ -62,7 +62,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
         vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
 #line 46
         if (vertices == 0) return;
-        Linked_BuildColoredRibbonVertices(actor, next, vertices, &storage);
+        Fx_BuildColoredRibbonVertices(actor, next, vertices, &storage);
         Effect_SetOwner((uint64_t)(uintptr_t)clock);
         Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
                                        &next->matrix[g_lightingBufferIndex], count,
@@ -204,7 +204,7 @@ loop_4:
                     }
                     ScaleMatrixLocal(&localMatrix, entityScale, entityScale, entityScale);
                     Graphu64_ClampMatrixToFixedRange(&localMatrix);
-                    Linked_AppendRibbonSegment(&g_actorParticleScene, ribbon, &localMatrix);
+                    Fx_AppendRibbonSegment(&g_actorParticleScene, ribbon, &localMatrix);
                 }
                 }
                 attachedEntity = ((Entity1DC *)(ribbon->attachedEntity));
@@ -321,16 +321,16 @@ void Fx_AttachActorRibbon(EffectWorld *world, FxActor *actor, s32 resourceId) {
     ++actor->references;
     if (*((u32 *)(actor->flags)) & 0x10000) {
         Graphu64_IdentityMatrix(matrix);
-        instance = ((EffectInstance *(*)(void *, void *, void *))Linked_AppendRibbonSegment)(world, node, matrix);
+        instance = ((EffectInstance *(*)(void *, void *, void *))Fx_AppendRibbonSegment)(world, node, matrix);
         if (instance) ((instance->actor) = (actor));
     }
     }
 }
 
 extern void TextLoad_ResetTextureCache(void);
-extern void Linked_UpdateLinkedNodeTransforms(RibbonActor *ribbon);
-extern void Linked_UpdateRibbonMatrices(RibbonActor *ribbon, GameplayCamera *camera);
-extern void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera);
+extern void Fx_UpdateLinkedNodeTransforms(RibbonActor *ribbon);
+extern void Fx_UpdateRibbonMatrices(RibbonActor *ribbon, GameplayCamera *camera);
+extern void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera);
 struct VertexArena {
     u8 pad[0x7528];
     void * ribbons; /* 0x7528 */
@@ -338,14 +338,14 @@ struct VertexArena {
 /* Updates one ribbon's linked transforms and points, then draws it once it has at least two points. */
 static inline void Render_DrawLinkedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera) {
     if (ribbon->flags & 8) {
-        Linked_UpdateLinkedNodeTransforms(ribbon);
+        Fx_UpdateLinkedNodeTransforms(ribbon);
     }
     if (ribbon->flags & 4) {
-        Linked_UpdateRibbonMatrices(ribbon, camera);
+        Fx_UpdateRibbonMatrices(ribbon, camera);
     }
     if (ribbon->pointCount >= 2) {
         if (ribbon->layer >= 0) {
-            Linked_DrawTexturedRibbon(pool, ribbon, camera);
+            Fx_DrawTexturedRibbon(pool, ribbon, camera);
         } else {
             Fx_DrawColoredRibbon(pool, ribbon, camera);
         }

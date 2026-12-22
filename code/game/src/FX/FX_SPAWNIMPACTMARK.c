@@ -101,7 +101,7 @@ done:
 }
 
 /* 802A6AC0_2.CPP */
-extern s32 Linked_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
+extern s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state);
 
 extern float g_frameElapsedTime;
 
@@ -123,15 +123,15 @@ extern void Graphu64_GetMatrixScale(void *matrix, f32 *scaleOutput);
 
 
 
-extern void Linked_UpdateLinkedNodeTransforms(void *owner);
+extern void Fx_UpdateLinkedNodeTransforms(void *owner);
 
-extern void Linked_UpdateRibbonMatrices(void *, void *);
+extern void Fx_UpdateRibbonMatrices(void *, void *);
 
-extern void Linked_DrawTexturedRibbon(void *, void *, void *);
+extern void Fx_DrawTexturedRibbon(void *, void *, void *);
 
 extern void Fx_DrawColoredRibbon(void *, void *, void *);
 
-extern void Linked_AppendRibbonSegment(void *ribbonOwner, void *attachmentState, f32 *local);
+extern void Fx_AppendRibbonSegment(void *ribbonOwner, void *attachmentState, f32 *local);
 
 void Fx_RecycleOwnerParticles(RibbonWorld *particlePool, s32 ownerId) {
     s32 count;
@@ -173,7 +173,7 @@ void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
         do {
             next = ((ItemMenuRenderNode *)(state->next));
 #line 171
-            if (Linked_UpdateRibbonLifetime(owner, state) == 0) {
+            if (Fx_UpdateRibbonLifetime(owner, state) == 0) {
 #line 172
                 object = ((u8 *)(state->object));
 #line 173
@@ -362,15 +362,15 @@ void Fx_UpdateNodeFractions(void *ribbonState) {
 void Fx_DrawEffectGeometry(s32 pool, void *ribbon, s32 camera) {
     ItemMenuRenderNode *state = ribbon;
     if (state->flags & 8) {
-        Linked_UpdateLinkedNodeTransforms(ribbon);
+        Fx_UpdateLinkedNodeTransforms(ribbon);
     }
     if (state->flags & 4) {
-        Linked_UpdateRibbonMatrices(ribbon, ((void *)(camera)));
+        Fx_UpdateRibbonMatrices(ribbon, ((void *)(camera)));
 #line 358
     }
     if (state->vertexCount >= 2) {
         if (state->renderMode >= 0) {
-            Linked_DrawTexturedRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
+            Fx_DrawTexturedRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
             return;
         }
         Fx_DrawColoredRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
@@ -394,7 +394,7 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
         }
         ScaleMatrixLocal(local, scale, scale, scale);
         Graphu64_ClampMatrixToFixedRange(local);
-        Linked_AppendRibbonSegment(ribbonOwner, state, local);
+        Fx_AppendRibbonSegment(ribbonOwner, state, local);
     }
 }
 
@@ -426,14 +426,14 @@ void Fx_DrawEffectPasses(void *pool, void *camera) {
     while (node != 0) {
         if (node->renderMode < 0) {
             if (node->flags & 8) {
-                Linked_UpdateLinkedNodeTransforms(node);
+                Fx_UpdateLinkedNodeTransforms(node);
             }
             if (node->flags & 4) {
-                Linked_UpdateRibbonMatrices(node, camera);
+                Fx_UpdateRibbonMatrices(node, camera);
             }
             if (node->vertexCount >= 2) {
                 if (node->renderMode >= 0) {
-                    Linked_DrawTexturedRibbon(pool, node, camera);
+                    Fx_DrawTexturedRibbon(pool, node, camera);
                 } else {
                     Fx_DrawColoredRibbon(pool, node, camera);
 #line 421
@@ -449,14 +449,14 @@ void Fx_DrawEffectPasses(void *pool, void *camera) {
     while (node != 0) {
         if (node->renderMode > 0) {
             if (node->flags & 8) {
-                Linked_UpdateLinkedNodeTransforms(node);
+                Fx_UpdateLinkedNodeTransforms(node);
             }
             if (node->flags & 4) {
-                Linked_UpdateRibbonMatrices(node, camera);
+                Fx_UpdateRibbonMatrices(node, camera);
             }
             if (node->vertexCount >= 2) {
                 if (node->renderMode >= 0) {
-                    Linked_DrawTexturedRibbon(pool, node, camera);
+                    Fx_DrawTexturedRibbon(pool, node, camera);
                 } else {
                     Fx_DrawColoredRibbon(pool, node, camera);
 #line 441

@@ -161,7 +161,7 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
     if (g_world.visibilityEnabled != 0) {
         enabled = 0;
     }
-    if (g_playerCount >= 2) {
+    if (g_gameSession.menu[0].count >= 2) {
         enabled = 0;
     }
     if (sequenceType == 12) {

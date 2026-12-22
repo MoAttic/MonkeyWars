@@ -32,7 +32,7 @@ f32 Rumble_GetSpatialEffectLevel(RumbleNodePoolView *pool, CVector3 position) {
     f32 value;
     RumbleEffectNode *node;
     f32 distance, amount, first, second, limit;
-    __builtin_memcpy(&value, &pool->baseLevel, sizeof(value));
+    value = pool->baseLevel;
     if (g_gameSettings.counters.transitionActive == 1 || Cinema_IsSequenceInWindow() != 0) {
         value = 0.0f;
     } else {
@@ -177,7 +177,7 @@ void Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount) {
             p++;
         } while (i < nodeCount);
     }
-    ((RumbleNodePoolView *)effectPool)->baseLevel = 0;
+    ((RumbleNodePoolView *)effectPool)->baseLevel = 0.0f;
 }
 
 RumbleEffectNode *Rumble_AllocatePoolNode(RumbleNodePoolView *pool, Clip *key, CVector3 position, f32 value0, f32 value1, RumbleEffectNode **owner) {
@@ -239,7 +239,7 @@ void Rumble_FreeAllPoolNodes(void *effectPool) {
             node = next;
         } while (node != 0);
     }
-    ((RumbleNodePoolView *)effectPool)->baseLevel = 0;
+    ((RumbleNodePoolView *)effectPool)->baseLevel = 0.0f;
 }
 
 

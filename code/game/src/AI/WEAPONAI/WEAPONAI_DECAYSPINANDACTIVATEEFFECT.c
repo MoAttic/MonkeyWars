@@ -67,15 +67,17 @@ void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon)
     weapon->pitch += weapon->charge * g_frameElapsedTime * 2.0f;
     model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 66
-    if (!(weapon->charge < 0.0f ? 1.0f < -weapon->charge * 1.7904929f
-                                                   : 1.0f < weapon->charge * 1.7904929f)) {
-        if (weapon->charge < 0.0f) {
-            ((WeaponAnimationState *)(model))->speed = -weapon->charge * 1.7904929f;
+    if (model != 0) {
+        if (!(weapon->charge < 0.0f ? 1.0f < -weapon->charge * 1.7904929f
+                                                       : 1.0f < weapon->charge * 1.7904929f)) {
+            if (weapon->charge < 0.0f) {
+                ((ControllerProfile *)(model))->effectPool.baseLevel = -weapon->charge * 1.7904929f;
+            } else {
+                ((ControllerProfile *)(model))->effectPool.baseLevel = weapon->charge * 1.7904929f;
+            }
         } else {
-            ((WeaponAnimationState *)(model))->speed = weapon->charge * 1.7904929f;
+            ((ControllerProfile *)(model))->effectPool.baseLevel = 1.0f;
         }
-    } else {
-        ((WeaponAnimationState *)(model))->speed = 1.0f;
     }
     if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->ammo[1] > 0) {
         if (!(((SharedPlayer *)(player))->fxFlags & 0x18400)) {

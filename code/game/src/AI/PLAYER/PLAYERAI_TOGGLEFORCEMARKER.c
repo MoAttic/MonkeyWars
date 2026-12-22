@@ -82,7 +82,7 @@ int Playerai_IsAlternateFireHeld(struct SharedPlayer *object) {
     return object->marker;
 }
 
-void Player_ReleasePlayerParticleEmitters(s32 actor) {
+void Player_ReleasePlayerParticleEmitters(void *actor) {
     Particle_ReleaseOwnerEmitters(&g_world.batchSlotPool, actor);
 }
 

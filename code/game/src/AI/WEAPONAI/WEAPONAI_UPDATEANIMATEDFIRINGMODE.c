@@ -153,18 +153,21 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
     remainingSpin = fireState->charge;
     weaponAnimation = ((void *)(entity->controller));
 #line 142
+    if (weaponAnimation == 0) {
+        return;
+    }
     if (!(remainingSpin < 0.0f
               ? g_weaponNegativeSpinSpeedLimit < (-remainingSpin * g_weaponNegativeSpinSpeedScale)
               : g_weaponPositiveSpinSpeedLimit < (remainingSpin * g_weaponPositiveSpinSpeedScale))) {
         animationSpin = fireState->charge;
         if (animationSpin < 0.0f) {
-            ((WeaponAnimationState *)weaponAnimation)->speed = (f32) (-animationSpin * g_weaponReverseAnimationSpinScale);
+            ((ControllerProfile *)weaponAnimation)->effectPool.baseLevel = (f32) (-animationSpin * g_weaponReverseAnimationSpinScale);
             return;
         }
-        ((WeaponAnimationState *)weaponAnimation)->speed = (f32) (animationSpin * g_weaponForwardAnimationSpinScale);
+        ((ControllerProfile *)weaponAnimation)->effectPool.baseLevel = (f32) (animationSpin * g_weaponForwardAnimationSpinScale);
         return;
     }
-    ((WeaponAnimationState *)weaponAnimation)->speed = (f32) g_weaponStoppedAnimationSpeed;
+    ((ControllerProfile *)weaponAnimation)->effectPool.baseLevel = (f32) g_weaponStoppedAnimationSpeed;
 }
 
 /* Runs a player's rapid-fire action: when the current action is not allowed a type 2 request drops to type 1

@@ -414,7 +414,7 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
         state->controllerTimer = 0;
     } else if ((state->selectedWeapon == 12) &&
                ((state->inputFlags & 0x4000) != 0)) {
-        Player_ReleasePlayerParticleEmitters(((s32)(state)));
+        Player_ReleasePlayerParticleEmitters(state);
 #line 394
     }
 }
@@ -429,12 +429,11 @@ extern int Weaponai_FindNextUsableWeapon(void *player);
 
 
 void Weapon_ReleaseHandlesAndExitState39(void *weaponActor) {
-    s32 weaponOwner;
-    weaponOwner = (((LevelActor *)(weaponActor))->behavior.animation);
-    Player_ReleaseObjectHandles(((void *)(weaponOwner)));
+    void *weaponOwner = ((LevelActor *)weaponActor)->behavior.animation;
+    Player_ReleaseObjectHandles(weaponOwner);
 #line 411
-    if ((((SharedPlayer *)(((s8 *)(weaponOwner))))->actionState) == 39) {
-        Player_SetPlayerState(((void *)(weaponOwner)), ((void *)(weaponOwner)), 2);
+    if (((SharedPlayer *)weaponOwner)->actionState == 39) {
+        Player_SetPlayerState(weaponOwner, weaponOwner, 2);
 #line 413
     }
 }
@@ -448,35 +447,38 @@ void Weapon_PlayStartupCue9E2(void *weaponActor) {
     }
 }
 
-void Weapon_AdvanceSpinAndTriggerMode(struct WeaponActorStateView *actor, void *attack) {
+void Weapon_AdvanceSpinAndTriggerMode(void *actor, void *attack) {
     f32 spinStep;
     f32 feedbackSpinStep;
-    void *value;
-    void *controller;
+    SharedPlayer *value;
+    ControllerProfile *controller;
+    Dest *fire = (Dest *)attack;
 
-    value = ((void *)(actor->value));
+    value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
 #line 431
-    ((struct WeaponChargeAccumulatorView *)(attack))->value += (((struct WeaponOriginScalarView *)(attack))->value * g_frameElapsedTime) * 2.0f;
-    spinStep = ((struct WeaponOriginScalarView *)(attack))->value;
-    controller = ((void *)(((struct PlayerHeldWeaponView *)(value))->value));
+    fire->pitch += (fire->charge * g_frameElapsedTime) * 2.0f;
+    spinStep = fire->charge;
+    controller = (ControllerProfile *)(value->controller);
 #line 434
-    if (!(spinStep < 0.0f
-              ? g_weaponSpinNegativeFeedbackLimit < (-spinStep * g_weaponEightChargeRateScale[1])
-              : g_weaponSpinFeedbackConstants[0] < (spinStep * g_weaponSpinPositiveFeedbackScale))) {
-        feedbackSpinStep = ((struct WeaponOriginScalarView *)(attack))->value;
-        if (feedbackSpinStep < 0.0f) {
-            ((struct WeaponSpinRateView *)(controller))->value = (f32) (-feedbackSpinStep * g_weaponSpinFeedbackConstants[1]);
+    if (controller != 0) {
+        if (!(spinStep < 0.0f
+                  ? g_weaponSpinNegativeFeedbackLimit < (-spinStep * g_weaponEightChargeRateScale[1])
+                  : g_weaponSpinFeedbackConstants[0] < (spinStep * g_weaponSpinPositiveFeedbackScale))) {
+            feedbackSpinStep = fire->charge;
+            if (feedbackSpinStep < 0.0f) {
+                controller->effectPool.baseLevel = (f32) (-feedbackSpinStep * g_weaponSpinFeedbackConstants[1]);
+            } else {
+                controller->effectPool.baseLevel = (f32) (feedbackSpinStep * g_weaponSpinPositiveOutputScale);
+            }
         } else {
-            ((struct WeaponSpinRateView *)(controller))->value = (f32) (feedbackSpinStep * g_weaponSpinPositiveOutputScale);
+            controller->effectPool.baseLevel = (f32) g_weaponSpinClampedFeedback;
         }
-    } else {
-        ((struct WeaponSpinRateView *)(controller))->value = (f32) g_weaponSpinClampedFeedback;
     }
 
-    if (((struct WeaponFireLatchView *)(attack))->value != 0) {
-        ((struct WeaponAttackPhaseView *)(attack))->value = 2;
+    if ((s8)fire->busy != 0) {
+        fire->fireMode = 2;
         if (Weaponai_TryRequestFiringState(actor, attack) != 0) {
-            ((struct WeaponAttackPhaseView *)(attack))->value = 1;
+            fire->fireMode = 1;
             Playerai_StopSecondaryAttachedSound(value);
         }
     }
@@ -670,7 +672,7 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
 #line 630
              g_gameSettings.counters.m_bFragTagOn == 0) &&
             (((SharedPlayer *)(actor))->inputFlags & 0x4000)) {
-            Player_ReleasePlayerParticleEmitters(((s32)(actor)));
+            Player_ReleasePlayerParticleEmitters(actor);
 #line 633
         }
     }
@@ -714,34 +716,38 @@ void Weapon_UpdateAlternateTriggerCompletion(LevelActor *actor, struct Dest *fir
     }
 }
 
-void Weapon_EaseSpinForActionFive(struct WeaponActorStateView *actor, void *fireState) {
+void Weapon_EaseSpinForActionFive(void *actor, void *fireState) {
     f32 spinStep;
     f32 feedbackSpinStep;
-    void *value;
-    void *controller;
+    SharedPlayer *value;
+    ControllerProfile *controller;
+    Dest *fire = (Dest *)fireState;
 
-    value = ((void *)(actor->value));
+    value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
 #line 680
-    if (((struct WeaponModeByteView *)(fireState))->value == 5) {
-        Graphu64_EaseValueToward(&((struct Dest *)fireState)->charge, (f32) g_weaponActionFiveSpinTarget * g_weaponActionFiveSpinTargetScale, 0.4f);
+    if (fire->state == 5) {
+        Graphu64_EaseValueToward(&fire->charge, (f32) g_weaponActionFiveSpinTarget * g_weaponActionFiveSpinTargetScale, 0.4f);
     } else {
-        Graphu64_EaseValueToward(&((struct Dest *)fireState)->charge, 0.0f, 0.4f);
+        Graphu64_EaseValueToward(&fire->charge, 0.0f, 0.4f);
     }
-    spinStep = ((struct WeaponOriginScalarView *)(fireState))->value;
-    controller = ((void *)(((struct PlayerHeldWeaponView *)(value))->value));
+    spinStep = fire->charge;
+    controller = (ControllerProfile *)(value->controller);
 #line 687
+    if (controller == 0) {
+        return;
+    }
     if (!(spinStep < 0.0f
               ? g_weaponActionFiveNegativeFeedbackLimit < (-spinStep * g_weaponActionFiveNegativeFeedbackScale)
               : g_weaponActionFiveFeedbackConstants[0] < (spinStep * g_weaponActionFivePositiveFeedbackScale))) {
-        feedbackSpinStep = ((struct WeaponOriginScalarView *)(fireState))->value;
+        feedbackSpinStep = fire->charge;
         if (feedbackSpinStep < 0.0f) {
-            ((struct WeaponSpinRateView *)(controller))->value = (f32) (-feedbackSpinStep * g_weaponActionFiveFeedbackConstants[1]);
+            controller->effectPool.baseLevel = (f32) (-feedbackSpinStep * g_weaponActionFiveFeedbackConstants[1]);
             return;
         }
-        ((struct WeaponSpinRateView *)(controller))->value = (f32) (feedbackSpinStep * g_weaponActionFivePositiveOutputScale);
+        controller->effectPool.baseLevel = (f32) (feedbackSpinStep * g_weaponActionFivePositiveOutputScale);
         return;
     }
-    ((struct WeaponSpinRateView *)(controller))->value = (f32) g_weaponActionFiveClampedFeedback;
+    controller->effectPool.baseLevel = (f32) g_weaponActionFiveClampedFeedback;
 }
 
 void Weapon_ApproachSpinPhaseAndRelease(void *actor, struct Dest *fireState) {

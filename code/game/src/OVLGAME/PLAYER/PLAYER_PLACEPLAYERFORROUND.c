@@ -35,7 +35,7 @@ extern u8 g_motionVisibilitySettings; /* MIXED Player_PlacePlayerForRound */
 void Player_PlacePlayerForRound(SharedPlayer *player) {
     s32 scale;
 
-    scale = (g_playerCount >= 2) * 2;
+    scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_motionVisibilitySettings != 0) {
         if (g_gameControllerMode == 1 && player->computerControlled == 0) {
             player->laps = ((u8)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], ((struct Record *)(player->record))->characterId) >> 1) + 1;
@@ -64,7 +64,7 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
  * the run is settled through Player_SetPlayerState, except for a local idle player whose profile has no bonus. */
 void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
 {
-    s32 modelScale = (g_playerCount >= 2) * 2;
+    s32 modelScale = (g_gameSession.menu[0].count >= 2) * 2;
 
     if (!(g_gameSettings.flags & 2) || g_gameSettings.local) {
         if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && player->computerControlled == 0) {

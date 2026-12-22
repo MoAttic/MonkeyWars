@@ -97,7 +97,8 @@ static inline void *body_setup(char *obj) {
         return 0;
     }
     if (kind == 11) {
-        for (i = 0; i < g_playerCount; i++) {
+        const s32 count = g_gameSession.menu[0].count;
+        for (i = 0; i < count; i++) {
             player = ((char *)(g_gameSession.menu[0].m_Players)) + i * sizeof(SharedPlayer);
             if (player == obj) {
                 return 0;

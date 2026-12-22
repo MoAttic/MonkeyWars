@@ -266,7 +266,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             if (playerProfile->assigned == 0) {
                                 allPlayersView = ((GameplayCamera *)(player->view));
 #line 214
-                                if ((allPlayersView != 0) && (allPlayersView->disabled == 0)) {
+                                if ((allPlayersView != 0) && (allPlayersView->messageList.list.count == 0)) {
                                     allPlayersViewWidth = allPlayersView->viewWidth;
                                     allPlayersViewHeight = allPlayersView->viewHeight;
                                     scaled5x = allPlayersViewWidth * banner_half;
@@ -339,7 +339,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 rotatingPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case3_entry->m_FragTagPlayerPos % eligiblePlayerCount));
                 rotatingView = ((GameplayCamera *)(rotatingPlayer->view));
 #line 283
-                if ((rotatingView != 0) && (rotatingView->disabled == 0)) {
+                if ((rotatingView != 0) && (rotatingView->messageList.list.count == 0)) {
                     rotatingViewWidth = rotatingView->viewWidth;
                     rotatingViewHeight = rotatingView->viewHeight;
                     scaled_x = rotatingViewWidth * g_fragTagRotatingViewCenterScale;
@@ -425,7 +425,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 chosenPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case4_entry->m_FragTagPlayerPos % eligiblePlayerCount));
                 chosenView = ((GameplayCamera *)(chosenPlayer->view));
 #line 364
-                if ((chosenView != 0) && (chosenView->disabled == 0)) {
+                if ((chosenView != 0) && (chosenView->messageList.list.count == 0)) {
                     chosenViewWidth = chosenView->viewWidth;
                     chosenViewHeight = chosenView->viewHeight;
                     scaled_x4 = chosenViewWidth * g_fragTagChosenViewCenterScale;
@@ -519,7 +519,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             if (priorFlipProfile->fragTagEnabled == 0) {
                                 flippedView = ((GameplayCamera *)(flippedPlayer->view));
 #line 452
-                                if ((flippedView != 0) && (flippedView->disabled == 0)) {
+                                if ((flippedView != 0) && (flippedView->messageList.list.count == 0)) {
                                     flippedViewWidth = flippedView->viewWidth;
                                     flippedViewHeight = flippedView->viewHeight;
                                     scaled6x = flippedViewWidth * banner_half;
@@ -982,7 +982,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
             if (owner == 0) {
                 blocked = 0;
             } else {
-                blocked = ((GameplayCamera *)(owner))->sceneEffects.entries != 0;
+                blocked = ((GameplayCamera *)(owner))->messageList.list.count != 0;
             }
             if (blocked == 0) {
                 LevelActor *base;

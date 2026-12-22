@@ -153,33 +153,36 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
         fire->charge += fire->charge * g_frameElapsedTime * 2.0f;
         model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 148
-        if (!(fire->charge < 0.0f ? 1.0f < -fire->charge * 1.7904929f
-                                                     : 1.0f < fire->charge * 1.7904929f)) {
-            if (fire->charge < 0.0f) {
-                ((WeaponAnimationState *)(model))->speed = -fire->charge * 1.7904929f;
+        if (model != 0) {
+            if (!(fire->charge < 0.0f ? 1.0f < -fire->charge * 1.7904929f
+                                                         : 1.0f < fire->charge * 1.7904929f)) {
+                if (fire->charge < 0.0f) {
+                    ((ControllerProfile *)(model))->effectPool.baseLevel = -fire->charge * 1.7904929f;
+                } else {
+                    ((ControllerProfile *)(model))->effectPool.baseLevel = fire->charge * 1.7904929f;
+                }
             } else {
-                ((WeaponAnimationState *)(model))->speed = fire->charge * 1.7904929f;
+                ((ControllerProfile *)(model))->effectPool.baseLevel = 1.0f;
             }
-        } else {
-            ((WeaponAnimationState *)(model))->speed = 1.0f;
         }
         fire->pitch = fire->charge * g_frameElapsedTime * 2.0f;
         fire->fireMode = 1;
     }
 }
 
-void Weaponai_SelectReleasedFireState(struct WeaponActorStateView *actor, void *stateController) {
+void Weaponai_SelectReleasedFireState(void *actor, void *stateController) {
     s16 weaponMode;
     s32 fireMode;
-    void *value;
+    SharedPlayer *value;
+    Dest *fire = (Dest *)stateController;
 
-    value = ((void *)(actor->value));
+    value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
 #line 169
-    if (!(((struct WeaponAlternateFireFlagsView *)(value))->value & 0x2000)) {
-        weaponMode = ((struct PlayerWeaponClassView *)(value))->value;
+    if (!(value->inputFlags & 0x2000)) {
+        weaponMode = value->selectedWeapon;
         if (weaponMode != 0) {
             if (weaponMode == 2) {
-                fireMode = ((struct WeaponAttackPhaseView *)(stateController))->value;
+                fireMode = fire->fireMode;
                 if (fireMode == 1) {
                     Actor_RequestActorState(actor, stateController, 5);
                 } else if (fireMode == weaponMode) {
@@ -192,7 +195,7 @@ void Weaponai_SelectReleasedFireState(struct WeaponActorStateView *actor, void *
             }
         } else {
 check_height:
-            if (!(((struct WeaponReleasedFireLevelView *)(stateController))->value > g_weaponAlternateFireDelayLimit)) {
+            if (!(fire->stateTimer > g_weaponAlternateFireDelayLimit)) {
                 Actor_RequestActorState(actor, stateController, 9);
             } else {
                 Actor_RequestActorState(actor, stateController, 5);

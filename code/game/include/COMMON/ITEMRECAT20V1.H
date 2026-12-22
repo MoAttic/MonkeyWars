@@ -133,7 +133,7 @@ struct RumbleEffectNode {
 struct RumbleNodePoolView {
     IntrusiveList free;
     IntrusiveList active;
-    s32 baseLevel;
+    f32 baseLevel;
 };
 
 struct GlyphBuffer;
@@ -890,10 +890,6 @@ typedef struct ActorKindDefinitionPointerView ActorKindDefinitionPointerView;
 
 struct MenuTextOwnerView;
 typedef struct MenuTextOwnerView MenuTextOwnerView;
-
-
-
-extern int g_playerCount;
 
 
 

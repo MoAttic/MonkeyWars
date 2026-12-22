@@ -140,7 +140,7 @@ special_entry:
     goto selected;
 valid_type:
     if (type == 11) {
-        count = g_playerCount;
+        count = g_gameSession.menu[0].count;
         i = 0;
         if (count > 0) {
             limit = count;

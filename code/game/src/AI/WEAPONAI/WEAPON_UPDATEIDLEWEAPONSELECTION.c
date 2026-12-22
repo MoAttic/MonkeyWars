@@ -42,7 +42,9 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
     }
     Playerai_EndHeldAlternateFire(actor);
     ((SharedPlayer *)actor)->zoom = 0;
-    (((WeaponAnimationState *)(((SharedPlayer *)actor)->controller)))->speed = 0;
+    if (((SharedPlayer *)actor)->controller != 0) {
+        ((ControllerProfile *)((SharedPlayer *)actor)->controller)->effectPool.baseLevel = 0.0f;
+    }
 #line 45
     ((Dest *)weaponFireState)->fireCounter = 0;
 

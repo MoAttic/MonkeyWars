@@ -49,7 +49,7 @@ int Playerai_HasActiveView(void *object) {
     GameplayCamera *nested = ((GameplayCamera *)(object_record->view));
 #line 48
     if (nested != 0) {
-        return nested->disabled != 0;
+        return nested->messageList.list.count != 0;
     }
     return 0;
 }

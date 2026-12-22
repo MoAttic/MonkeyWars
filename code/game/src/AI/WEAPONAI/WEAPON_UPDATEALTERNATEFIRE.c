@@ -227,7 +227,9 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
     }
     Playerai_EndHeldAlternateFire(actor);
     ((SharedPlayer *)actor)->zoom = 0;
-    ((WeaponAnimationState *)((SharedPlayer *)actor)->controller)->speed = 0;
+    if (((SharedPlayer *)actor)->controller != 0) {
+        ((ControllerProfile *)((SharedPlayer *)actor)->controller)->effectPool.baseLevel = 0.0f;
+    }
     ((Dest *)weaponSlot)->fireCounter = 0;
 
     audio = &g_gameSettings.counters;

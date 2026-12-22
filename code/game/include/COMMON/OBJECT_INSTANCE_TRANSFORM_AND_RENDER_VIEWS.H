@@ -45,7 +45,7 @@ struct Lookup;
 struct Lookup {
     s32 drawModel;
     s32 drawShadow;
-    u32 pad8;
+    void *camera;
     void *value;
 #line 101
 };

@@ -3,6 +3,7 @@
 #include "COMMON/INTEGERSTATE1250.H"
 #include "TYPES.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
 /* 8022AE90_10.CPP */
@@ -63,5 +64,5 @@ void *Playerai_FindHighestScoringOtherPlayer(Context *context) {
 /** Read the global word at VRAM 0x80145048. */
 
 int Playerai_GetPlayerCount(void) {
-    return g_playerCount;
+    return g_gameSession.menu[0].count;
 }

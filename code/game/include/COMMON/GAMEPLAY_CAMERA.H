@@ -139,7 +139,6 @@ struct GameplayCamera {
     s8 fadeRed, fadeGreen, fadeBlue;
     s8 fadeStart, fadeEnd, fadeStep, fadeState;
     MessageList messageList; /* 0x554 */
-    s32 disabled;
     struct Scene sceneEffects;
     IntrusiveList objects;
     f32 faceScreen[16]; /* 0xE54: billboard rotation facing the screen (m_mfFaceScreen) */

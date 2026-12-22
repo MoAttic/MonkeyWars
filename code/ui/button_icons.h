@@ -79,8 +79,11 @@ const char *button_icon_label(InputFamily family, PromptGlyph glyph);
 /* Name of the steel cap a family draws for a glyph, from the same row as its label. */
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph);
 
-/* Maps an NativeAction enum value to the closest standardized prompt glyph. */
-PromptGlyph button_icon_glyph_for_action(int action);
+/* Maps an IN_Target game bind target to the closest standardized prompt glyph. */
+PromptGlyph button_icon_glyph_for_target(int target);
+
+/* Maps an IN_MenuTarget menu bind target to its prompt glyph: BACK for IN_MENU_BACK, else CONFIRM. */
+PromptGlyph button_icon_glyph_for_menu_target(int target);
 
 static inline int button_icon_width(int scale) {
     if (scale < 1)

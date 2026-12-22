@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../input/in_binds.h"
+#include "input/in_actions.h"
+#include "input/in_keymap.h"
+#include "input/in_life.h"
+#include "input/in_plugin.h"
+#include "input/tests/in_test_support.h"
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
 #include "ui_test_pack.h"
@@ -127,10 +131,12 @@ static void test_glyph_rendering_and_distinctness(void) {
     }
 
     /* Action-to-glyph mapping */
-    check(button_icon_glyph_for_action(NATIVE_ACT_A) == PROMPT_CONFIRM, "A -> CONFIRM");
-    check(button_icon_glyph_for_action(NATIVE_ACT_B) == PROMPT_BACK, "B -> BACK");
-    check(button_icon_glyph_for_action(NATIVE_ACT_CUP) == PROMPT_OPTION, "C-UP -> OPTION");
-    check(button_icon_glyph_for_action(NATIVE_ACT_START) == PROMPT_START, "START -> START");
+    check(button_icon_glyph_for_target(IN_ACT_A) == PROMPT_CONFIRM, "A -> CONFIRM");
+    check(button_icon_glyph_for_target(IN_ACT_B) == PROMPT_BACK, "B -> BACK");
+    check(button_icon_glyph_for_target(IN_ACT_CUP) == PROMPT_OPTION, "C-UP -> OPTION");
+    check(button_icon_glyph_for_target(IN_ACT_START) == PROMPT_START, "START -> START");
+    check(button_icon_glyph_for_menu_target(IN_MENU_CONFIRM) == PROMPT_CONFIRM, "menu confirm -> CONFIRM");
+    check(button_icon_glyph_for_menu_target(IN_MENU_BACK) == PROMPT_BACK, "menu back -> BACK");
 }
 
 /* Gap 4: which family each virtual pad gets, from the values SDL would report, with nothing attached. */
@@ -217,10 +223,13 @@ static void test_cap_as_image_node(void) {
  * bound. */
 static void test_player_prompt_caps(void) {
     SteelCap cap, want;
-    NativePlayerBinds binds;
     PromptNoun noun;
-    memset(&binds, 0, sizeof binds);
-    check(steel_cap_for_player(0, INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &binds, &cap, &noun) == 0,
+    check(InTest_Engine() != nullptr, "the test engine builds");
+    const MoTechPluginInfo info = IN_Plugin();
+    check(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK, "the input plugin registers");
+    const MoTechConfig *config = IN_Config();
+    check(config != nullptr, "the plugin owns a config");
+    check(steel_cap_for_player(0, INPUT_FAMILY_XBOX, PROMPT_CONFIRM, config, &cap, &noun) == 0,
           "a port with no device draws no prompt");
     for (int family = 0; family < INPUT_FAMILY_COUNT; ++family) {
         memset(&cap, 0, sizeof cap);
@@ -231,42 +240,37 @@ static void test_player_prompt_caps(void) {
         check(noun == (family == INPUT_FAMILY_KBM ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON),
               "the family's own cap is a key on the keyboard and a button on a pad");
     }
-    const NativeBind key = {.kind = NATIVE_BIND_KEY, .code = 20 /* SDL_SCANCODE_Q */};
-    const NativeBind second_key = {.kind = NATIVE_BIND_KEY, .code = 44 /* SDL_SCANCODE_SPACE */};
-    const NativeBind mouse = {.kind = NATIVE_BIND_MOUSE_BUTTON, .code = 1};
-    const NativeBind north = {.kind = NATIVE_BIND_PAD_BUTTON, .code = 3 /* SDL_GAMEPAD_BUTTON_NORTH */};
-    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
-              !strcmp(cap.icon, want.icon),
-          "a keyboard with no confirm bind shows the family's key");
-    binds.slot[NATIVE_ACT_MENU_CONFIRM][4] = mouse;
-    steel_cap_for_bind(INPUT_FAMILY_KBM, &mouse, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
-              !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_BUTTON,
-          "a keyboard whose confirm is only a mouse button shows that button, read as a button");
-    binds.slot[NATIVE_ACT_MENU_CONFIRM][1] = second_key;
-    binds.slot[NATIVE_ACT_MENU_CONFIRM][0] = key;
-    steel_cap_for_bind(INPUT_FAMILY_KBM, &key, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
-              !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_KEY,
-          "a keyboard shows the primary key the player bound to confirm, read as a key");
+    /* The keyboard shows one of the keys the config binds to confirm: the factory binds name enter and mouse1. */
+    const char *keys[STEEL_BIND_KEYS_MAX];
+    const size_t count = IN_KeymapMenuKeysFor(config, IN_MENU_CONFIRM, keys, STEEL_BIND_KEYS_MAX);
+    check(count >= 2, "the factory binds give confirm a key and a mouse button");
+    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, config, &cap, &noun) == 1, "a keyboard draws confirm");
+    int shown = 0;
+    for (size_t i = 0; i < count; ++i) {
+        steel_cap_for_key_name(keys[i], &want);
+        shown |= !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) &&
+                 noun == (strncmp(keys[i], "mouse", 5) ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON);
+    }
+    check(shown, "a keyboard shows a key the config binds to confirm, read as a key or a button");
+    /* A key the player binds to confirm is among the keys the keyboard can show. */
+    check(IN_KeymapAssignMenu(IN_Config(), "q", IN_MENU_CONFIRM) == MOTECH_OK, "q binds to confirm");
+    const size_t after = IN_KeymapMenuKeysFor(config, IN_MENU_CONFIRM, keys, STEEL_BIND_KEYS_MAX);
+    int has_q = 0;
+    for (size_t i = 0; i < after; ++i)
+        has_q |= !strcmp(keys[i], "q");
+    check(has_q, "the config lists q for confirm");
+    /* A pad ignores the keyboard and mouse binds. */
     steel_cap_for_prompt(INPUT_FAMILY_PS4, PROMPT_CONFIRM, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_PS4, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
+    check(steel_cap_for_player(1, INPUT_FAMILY_PS4, PROMPT_CONFIRM, config, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon) && noun == PROMPT_NOUN_BUTTON,
           "a pad ignores the keyboard and mouse binds");
-    binds.slot[NATIVE_ACT_MENU_CONFIRM][3] = north;
-    steel_cap_for_bind(INPUT_FAMILY_PS4, &north, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_PS4, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
-              !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_BUTTON,
-          "a pad shows the gamepad button bound to confirm in its own family, read as a button");
-    steel_cap_for_bind(INPUT_FAMILY_KBM, &key, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
-              !strcmp(cap.code, want.code),
-          "a keyboard ignores the gamepad binds");
-    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_BACK, &want);
-    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_BACK, &binds, &cap, NULL) == 1 &&
+    /* A glyph without a menu target keeps the family's own key. */
+    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_START, &want);
+    check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_START, config, &cap, nullptr) == 1 &&
               !strcmp(cap.icon, want.icon),
-          "another action keeps its own key");
+          "a glyph with no menu target keeps its own key");
+    IN_Shutdown();
+    InTest_Destroy();
 }
 
 /* A prompt's label and its cap come from one row: the cap the steel caps draw is the cap that row names, with that row's

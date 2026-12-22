@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "motech/status.h"
-#include "tests/test_check.h"
+#include "../test_check.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 

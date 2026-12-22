@@ -6,7 +6,9 @@
 #ifndef STEEL_CAPS_H
 #define STEEL_CAPS_H
 
-#include "input/in_binds.h"
+#include "input/in_actions.h"
+#include "input/in_keymap.h"
+#include "motech/config.h"
 #include "button_icons.h"
 #include "mwui_menu.h"
 #include <stdint.h>
@@ -20,6 +22,7 @@ enum {
     STEEL_CODE_MAX = 5,      /* a blank cap shows at most 5 characters */
     STEEL_NAME_MAX = 24,
     STEEL_CAP_MAX_W = 48,    /* widest cap in the pack or blank form */
+    STEEL_BIND_KEYS_MAX = 8, /* keys read from the config for one prompt */
 };
 
 /* One cap to draw: a pack icon by name, or a blank cap with a code when icon[0] is 0. */
@@ -55,16 +58,16 @@ int steel_cap_for_key(int scancode, SteelCap *out);
 int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out);
 int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out);
 int steel_cap_for_mouse_button(int button, SteelCap *out);
-int steel_cap_for_bind(InputFamily family, const NativeBind *bind, SteelCap *out);
+int steel_cap_for_key_name(const char *name, SteelCap *out);
 void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out);
 
-/* The cap that names glyph for the device one player plays on: the primary bind of the glyph's menu action on that
- * device (the first bound keyboard then mouse slot for the keyboard family, the first bound gamepad slot for a pad),
- * else the family's own cap. present: a device plays the player's port, else nothing is drawn and the result is 0.
- * binds: the table the player is sampled from, or NULL for the family's own cap. Returns 1 with *out filled, and
+/* The cap that names glyph for the device one player plays on: the first key the config binds to the glyph's menu
+ * target for the keyboard family (a "mouseN" key is a mouse button), else the family's own cap. A pad always shows its
+ * family's own cap. present: a device plays the player's port, else nothing is drawn and the result is 0.
+ * config: the config that holds the binds, or NULL for the family's own cap. Returns 1 with *out filled, and
  * *noun (when not NULL) the noun of the input the cap shows. */
-int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph,
-                              const NativePlayerBinds *binds, SteelCap *out, PromptNoun *noun);
+int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph, const MoTechConfig *config,
+                         SteelCap *out, PromptNoun *noun);
 
 /* Blank cap for any text: capitals, a character the font lacks becomes '?', first 5 characters kept. */
 void steel_cap_blank(const char *text, SteelCap *out);

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "input/in_pak.h"
+#include "input/in_plugin.h"
 #include "motech/status.h"
 #include "ui/name_entry.h"
 #include "ui/screens/pak_pages.h"

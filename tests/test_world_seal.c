@@ -2,7 +2,7 @@
 /* The world seal (code/sys/sys_world_seal.c): which passes it follows and its rule on the CPU, which the shaders follow.
  * A T junction gap in fog red between two wall pixels is sealed with the wall's colour; a real edge, a slope, a wide
  * opening and a pixel outside the run's scissor stay as drawn. */
-#include "sys_world_seal.h"
+#include "sys/sys_world_seal.h"
 #include "test_check.h"
 
 #include <stdint.h>

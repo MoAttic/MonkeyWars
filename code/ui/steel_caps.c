@@ -122,8 +122,8 @@ int steel_cap_for_mouse_button(int button, SteelCap *out) {
     case 3: return icon_or_blank(out, "mouse_right", code);
     case 4: return icon_or_blank(out, "mouse_4", code);
     case 5: return icon_or_blank(out, "mouse_5", code);
-    case NATIVE_MOUSE_WHEEL_UP: return icon_or_blank(out, "mouse_wheel_up", "WHL+");
-    case NATIVE_MOUSE_WHEEL_DOWN: return icon_or_blank(out, "mouse_wheel_down", "WHL-");
+    case IN_CODE_WHEEL_UP: return icon_or_blank(out, "mouse_wheel_up", "WHL+");
+    case IN_CODE_WHEEL_DOWN: return icon_or_blank(out, "mouse_wheel_down", "WHL-");
     default: return icon_or_blank(out, NULL, code);
     }
 }
@@ -191,55 +191,44 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
     return icon_or_blank(out, NULL, code);
 }
 
-int steel_cap_for_bind(InputFamily family, const NativeBind *b, SteelCap *out) {
-    char code[16];
+int steel_cap_for_key_name(const char *name, SteelCap *out) {
+    char icon[STEEL_NAME_MAX];
     memset(out, 0, sizeof *out);
-    if (!b)
+    if (!name || !*name)
         return -1;
-    switch (b->kind) {
-    case NATIVE_BIND_KEY: return steel_cap_for_key(b->code, out);
-    case NATIVE_BIND_PAD_BUTTON: return steel_cap_for_pad_button(family, b->code, out);
-    case NATIVE_BIND_PAD_AXIS: return steel_cap_for_pad_axis(family, b->code, b->dir, out);
-    case NATIVE_BIND_MOUSE_BUTTON: return steel_cap_for_mouse_button(b->code, out);
-    case NATIVE_BIND_MOUSE_LOOK:
-        snprintf(code, sizeof code, "M-%c", b->code ? (b->dir > 0 ? 'D' : 'U') : (b->dir > 0 ? 'R' : 'L'));
-        return icon_or_blank(out, b->code ? (b->dir > 0 ? "mouse_look_down" : "mouse_look_up")
-                                          : (b->dir > 0 ? "mouse_look_right" : "mouse_look_left"),
-                             code);
-    default: return -1;
-    }
+    if (!strncmp(name, "mouse", 5) && name[5] >= '1' && name[5] <= '9' && !name[6])
+        return steel_cap_for_mouse_button(name[5] - '0', out);
+    snprintf(icon, sizeof icon, "kb_%s", name);
+    return icon_or_blank(out, icon, name);
 }
 
 void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out) {
     icon_or_blank(out, button_icon_cap_name(family, glyph), button_icon_label(family, glyph));
 }
 
-/* The menu action each prompt glyph stands for, or -1 where the game's text names a pad button with no menu action. */
-static int menu_action_for_glyph(PromptGlyph glyph) {
+/* The menu target each prompt glyph stands for, or -1 where the game's text names a pad button with no menu target. */
+static int menu_target_for_glyph(PromptGlyph glyph) {
     switch (glyph) {
-    case PROMPT_CONFIRM: return NATIVE_ACT_MENU_CONFIRM;
-    case PROMPT_BACK: return NATIVE_ACT_MENU_BACK;
-    case PROMPT_START: return NATIVE_ACT_MENU_PAUSE;
+    case PROMPT_CONFIRM: return IN_MENU_CONFIRM;
+    case PROMPT_BACK: return IN_MENU_BACK;
     default: return -1;
     }
 }
 
-int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph,
-                              const NativePlayerBinds *binds, SteelCap *out, PromptNoun *noun) {
+int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph, const MoTechConfig *config,
+                         SteelCap *out, PromptNoun *noun) {
     if (!present)
         return 0;
     const int keyboard = family == INPUT_FAMILY_KBM;
-    const int action = binds ? menu_action_for_glyph(glyph) : -1;
-    if (action >= 0) {
-        /* Slots run keyboard, gamepad, mouse, primary before secondary: the keyboard family reads its keys then its
-         * mouse buttons, a pad its own gamepad slots. */
-        for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
-            const NativeBind *bind = &binds->slot[action][slot];
-            if ((IN_BindSlotDevice(slot) == NATIVE_DEV_GAMEPAD) == keyboard || bind->kind == NATIVE_BIND_NONE)
-                continue;
-            if (steel_cap_for_bind(family, bind, out) >= 0) {
+    const int target = keyboard && config ? menu_target_for_glyph(glyph) : -1;
+    if (target >= 0) {
+        /* The keyboard family reads the keys the config binds to the menu target, first bound key first. */
+        const char *names[STEEL_BIND_KEYS_MAX];
+        const size_t count = IN_KeymapMenuKeysFor(config, target, names, STEEL_BIND_KEYS_MAX);
+        for (size_t i = 0; i < count; ++i) {
+            if (steel_cap_for_key_name(names[i], out) >= 0) {
                 if (noun)
-                    *noun = bind->kind == NATIVE_BIND_KEY ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON;
+                    *noun = strncmp(names[i], "mouse", 5) ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON;
                 return 1;
             }
         }

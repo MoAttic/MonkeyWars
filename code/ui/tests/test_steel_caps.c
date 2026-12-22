@@ -54,16 +54,11 @@ static void test_mouse(void) {
     check(steel_cap_for_mouse_button(3, &c) == 1 && is_icon(&c, "mouse_right"), "right mouse");
     check(steel_cap_for_mouse_button(4, &c) == 1 && is_icon(&c, "mouse_4"), "mouse 4");
     check(steel_cap_for_mouse_button(5, &c) == 1 && is_icon(&c, "mouse_5"), "mouse 5");
-    check(steel_cap_for_mouse_button(NATIVE_MOUSE_WHEEL_UP, &c) == 1 && is_icon(&c, "mouse_wheel_up"), "wheel up");
-    check(steel_cap_for_mouse_button(NATIVE_MOUSE_WHEEL_DOWN, &c) == 1 && is_icon(&c, "mouse_wheel_down"),
+    check(steel_cap_for_mouse_button(IN_CODE_WHEEL_UP, &c) == 1 && is_icon(&c, "mouse_wheel_up"), "wheel up");
+    check(steel_cap_for_mouse_button(IN_CODE_WHEEL_DOWN, &c) == 1 && is_icon(&c, "mouse_wheel_down"),
           "wheel down");
-    NativeBind look = {NATIVE_BIND_MOUSE_LOOK, 1, 0};
-    check(steel_cap_for_bind(INPUT_FAMILY_KBM, &look, &c) == 1 && is_icon(&c, "mouse_look_right"),
-          "mouse look right");
-    look.code = 1;
-    look.dir = -1;
-    check(steel_cap_for_bind(INPUT_FAMILY_KBM, &look, &c) == 1 && is_icon(&c, "mouse_look_up"),
-          "mouse look up");
+    check(steel_cap_for_key_name("mouse1", &c) == 1 && is_icon(&c, "mouse_left"), "mouse1 names the left button");
+    check(steel_cap_for_key_name("mouse2", &c) == 1 && is_icon(&c, "mouse_right"), "mouse2 names the right button");
     check(steel_cap_for_mouse_button(9, &c) == 0 && !strcmp(c.code, "M9"), "mouse 9 is a blank cap");
 }
 
@@ -144,18 +139,14 @@ static void test_blank_cap_truncation(void) {
     check(!strcmp(c.code, "?"), "null text still draws a cap");
 
     /* an unrecognized bound code draws as a blank cap of at most 5 characters */
-    NativeBind key = {NATIVE_BIND_KEY, 0, 30000};
-    check(steel_cap_for_bind(INPUT_FAMILY_KBM, &key, &c) == 0 && !c.icon[0] &&
-              !strcmp(c.code, "K3000"),
-          "unknown key code cut to 5");
-    NativeBind pad = {NATIVE_BIND_PAD_BUTTON, 0, 25};
-    check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &pad, &c) == 0 && !strcmp(c.code, "B25"),
-          "unknown pad button");
-    NativeBind axis = {NATIVE_BIND_PAD_AXIS, 1, 12345};
-    check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &axis, &c) == 0 && !strcmp(c.code, "A1234"),
+    check(steel_cap_for_key(30000, &c) == 0 && !c.icon[0] && !strcmp(c.code, "K3000"), "unknown key code cut to 5");
+    check(steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 25, &c) == 0 && !strcmp(c.code, "B25"), "unknown pad button");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 12345, 1, &c) == 0 && !strcmp(c.code, "A1234"),
           "unknown axis code cut to 5");
-    NativeBind none = {NATIVE_BIND_NONE, 0, 0};
-    check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &none, &c) == -1, "nothing bound draws no cap");
+    check(steel_cap_for_key_name("zzzzzzzz", &c) == 0 && !c.icon[0] && !strcmp(c.code, "ZZZZZ"),
+          "unknown key name cut to 5");
+    check(steel_cap_for_key_name("", &c) == -1 && steel_cap_for_key_name(nullptr, &c) == -1,
+          "nothing bound draws no cap");
 
     /* the blank cap is drawn: width is text plus 8, left, middle and right slices, clear outside the rim */
     steel_cap_blank("AB", &c);
@@ -191,16 +182,20 @@ static int render_opaque(const SteelCap *c, uint8_t *px, int *w) {
 
 /* Gap 3: an input code outside the atlas draws a real blank cap of at most 5 characters, never an empty box. */
 static void test_unknown_code_draws_pixels(void) {
-    static const NativeBind unknown[] = {
-        {NATIVE_BIND_KEY, 0, 30000},         {NATIVE_BIND_KEY, 0, 3},        {NATIVE_BIND_PAD_BUTTON, 0, 77},
-        {NATIVE_BIND_PAD_AXIS, 1, 9},        {NATIVE_BIND_MOUSE_BUTTON, 0, 9}, {NATIVE_BIND_MOUSE_BUTTON, 0, 12345},
-    };
     uint8_t a[STEEL_CAP_MAX_W * STEEL_CAP_H * 4], b[sizeof a];
     uint8_t empty[sizeof a] = {0};
-    for (size_t i = 0; i < sizeof unknown / sizeof *unknown; ++i) {
+    for (int i = 0; i < 6; ++i) {
         SteelCap c;
-        int w;
-        check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &unknown[i], &c) == 0, "unknown input is not an icon");
+        int w, status = -1;
+        switch (i) {
+        case 0: status = steel_cap_for_key(30000, &c); break;
+        case 1: status = steel_cap_for_key(3, &c); break;
+        case 2: status = steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 77, &c); break;
+        case 3: status = steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 9, 1, &c); break;
+        case 4: status = steel_cap_for_mouse_button(9, &c); break;
+        default: status = steel_cap_for_mouse_button(12345, &c); break;
+        }
+        check(status == 0, "unknown input is not an icon");
         check(!c.icon[0] && c.code[0] && strlen(c.code) <= 5, "unknown input has a code of 1 to 5 characters");
         const int opaque = render_opaque(&c, a, &w);
         check(opaque > w * STEEL_CAP_H / 2, "unknown input cap has an opaque steel body");
@@ -209,9 +204,8 @@ static void test_unknown_code_draws_pixels(void) {
     /* two different unknown codes draw two different pictures, and a lettered one differs from a blank code */
     SteelCap k1, k2, q;
     int w1, w2;
-    const NativeBind b1 = {NATIVE_BIND_KEY, 0, 30000}, b2 = {NATIVE_BIND_KEY, 0, 29999};
-    steel_cap_for_bind(INPUT_FAMILY_KBM, &b1, &k1);
-    steel_cap_for_bind(INPUT_FAMILY_KBM, &b2, &k2);
+    steel_cap_for_key(30000, &k1);
+    steel_cap_for_key(29999, &k2);
     render_opaque(&k1, a, &w1);
     render_opaque(&k2, b, &w2);
     check(w1 != w2 || memcmp(a, b, (size_t)w1 * STEEL_CAP_H * 4) != 0, "two unknown codes draw different pixels");

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "button_icons.h"
-#include "input/in_binds.h"
+#include "input/in_actions.h"
 #include "steel_caps.h"
 #include <stdatomic.h>
 #include <string.h>
@@ -127,31 +127,29 @@ const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph) {
     return prompt_row(family, glyph)->cap;
 }
 
-PromptGlyph button_icon_glyph_for_action(int action) {
-    switch (action) {
-    case NATIVE_ACT_A:
+PromptGlyph button_icon_glyph_for_target(int target) {
+    switch (target) {
+    case IN_ACT_A:
         return PROMPT_CONFIRM;
-    case NATIVE_ACT_B:
+    case IN_ACT_B:
         return PROMPT_BACK;
-    case NATIVE_ACT_CUP:
+    case IN_ACT_CUP:
         return PROMPT_OPTION;
-    case NATIVE_ACT_Z:
+    case IN_ACT_Z:
         return PROMPT_ACTION;
-    case NATIVE_ACT_START:
+    case IN_ACT_START:
         return PROMPT_START;
-    case NATIVE_ACT_L:
+    case IN_ACT_L:
         return PROMPT_BUMPER_L;
-    case NATIVE_ACT_R:
+    case IN_ACT_R:
         return PROMPT_BUMPER_R;
-    case NATIVE_ACT_MENU_CONFIRM:
-        return PROMPT_CONFIRM;
-    case NATIVE_ACT_MENU_BACK:
-        return PROMPT_BACK;
-    case NATIVE_ACT_MENU_PAUSE:
-        return PROMPT_START;
     default:
         return PROMPT_CONFIRM;
     }
+}
+
+PromptGlyph button_icon_glyph_for_menu_target(int target) {
+    return target == IN_MENU_BACK ? PROMPT_BACK : PROMPT_CONFIRM;
 }
 
 /* ---- Steel caps (code/assets/ui/buttons): one cap per prompt, centred in the icon cell ---- */

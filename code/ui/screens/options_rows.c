@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "motech/audio.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
 
@@ -29,11 +30,11 @@ static const char *const k_spatial[] = {"OFF", "HRTF", "SURROUND", nullptr};
 static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullptr};
 
 #define LABEL(text) {.kind = OPT_ROW_LABEL, .caption = (text)}
-#define TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff}
-#define RANGE(text, name, lo, hi, by) \
+#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff}
+#define OPT_RANGE(text, name, lo, hi, by) \
     {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by)}
 #define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = (text), .cvar = (name)}
-#define CHOICE(text, name, list) {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list)}
+#define OPT_CHOICE(text, name, list) {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list)}
 #define CHOICE_TEXT(text, name, list, texts) \
     {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts)}
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = (text), .target = (index), .labels = k_onoff}
@@ -42,10 +43,10 @@ static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullpt
 #define BACK {.kind = OPT_ROW_BACK, .caption = "BACK"}
 
 static const OptRow k_archive_rows[] = {
-    CHOICE("BLOOD COLOR", "g_bloodColor", k_blood),
-    CHOICE("TWO PLAYER SCREEN", "g_twoPlayerLayout", k_two_player),
-    RANGE("GAMMA", "r_brightness", 0, 100, 5),
-    TOGGLE("EXPANSION PAK", SYS_CVAR_EXPANSION_PAK),
+    OPT_CHOICE("BLOOD COLOR", "g_bloodColor", k_blood),
+    OPT_CHOICE("TWO PLAYER SCREEN", "g_twoPlayerLayout", k_two_player),
+    OPT_RANGE("GAMMA", "r_brightness", 0, 100, 5),
+    OPT_TOGGLE("EXPANSION PAK", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };
 static const OptRow k_volume_rows[] = {
@@ -75,35 +76,35 @@ static const OptRow k_options_rows[] = {
     BACK,
 };
 static const OptRow k_video_rows[] = {
-    CHOICE("WINDOW MODE", SYS_CVAR_FULLSCREEN, k_window),
-    RANGE("RENDER SCALE", SYS_CVAR_RENDER_SCALE, 1, 200, 5),
-    CHOICE("ASPECT RATIO", SYS_CVAR_ASPECT_RATIO, k_aspect),
-    TOGGLE("FRAME INTERPOLATION", SYS_CVAR_FPS_UNLOCK),
-    TOGGLE("VSYNC", SYS_CVAR_VSYNC),
-    TOGGLE("VARIABLE REFRESH", SYS_CVAR_VRR),
-    RANGE("BRIGHTNESS", "r_brightness", 0, 100, 5),
-    RANGE("ANTIALIASING", "r_msaa", 0, 8, 2),
+    OPT_CHOICE("WINDOW MODE", SYS_CVAR_FULLSCREEN, k_window),
+    OPT_RANGE("RENDER SCALE", SYS_CVAR_RENDER_SCALE, 1, 200, 5),
+    OPT_CHOICE("ASPECT RATIO", SYS_CVAR_ASPECT_RATIO, k_aspect),
+    OPT_TOGGLE("FRAME INTERPOLATION", SYS_CVAR_FPS_UNLOCK),
+    OPT_TOGGLE("VSYNC", SYS_CVAR_VSYNC),
+    OPT_TOGGLE("VARIABLE REFRESH", SYS_CVAR_VRR),
+    OPT_RANGE("BRIGHTNESS", "r_brightness", 0, 100, 5),
+    OPT_RANGE("ANTIALIASING", "r_msaa", 0, 8, 2),
     LINK("ADVANCED VIDEO", 20007),
     BACK,
 };
 static const OptRow k_game_rows[] = {
-    TOGGLE("SKIP INTRO", "g_skipIntro"),
-    TOGGLE("FLYOVER RUN", "g_flyoverRun"),
-    TOGGLE("FRAG TAG BUG", "g_fragTagBug"),
-    TOGGLE("CENSORED MODELS", "g_censoredModels"),
-    CHOICE("WEAPON MODELS", "g_weaponModels", k_weapons),
-    CHOICE("THREE PLAYER LAYOUT", "g_threePlayerLayout", k_three_player),
-    TOGGLE("ENHANCED MENUS", "ui_enhancedMenus"),
+    OPT_TOGGLE("SKIP INTRO", "g_skipIntro"),
+    OPT_TOGGLE("FLYOVER RUN", "g_flyoverRun"),
+    OPT_TOGGLE("FRAG TAG BUG", "g_fragTagBug"),
+    OPT_TOGGLE("CENSORED MODELS", "g_censoredModels"),
+    OPT_CHOICE("WEAPON MODELS", "g_weaponModels", k_weapons),
+    OPT_CHOICE("THREE PLAYER LAYOUT", "g_threePlayerLayout", k_three_player),
+    OPT_TOGGLE("ENHANCED MENUS", "ui_enhancedMenus"),
     BACK,
 };
 static const OptRow k_advanced_rows[] = {
-    CHOICE("TEXTURE FILTER", "r_textureFilter", k_filter),
-    TOGGLE("DYNAMIC LIGHTING", "r_dynamicLighting"),
-    CHOICE("LIGHTING MODE", "r_lightingMode", k_lighting),
-    CHOICE("SHADOW QUALITY", "r_shadowQuality", k_shadow),
-    TOGGLE("SHOW FPS", "r_showFps"),
-    TOGGLE("HUD CORNERS", "r_hudCorners"),
-    TOGGLE("SMOOTH MENU FILTER", "ui_smoothFilter"),
+    OPT_CHOICE("TEXTURE FILTER", "r_textureFilter", k_filter),
+    OPT_TOGGLE("DYNAMIC LIGHTING", "r_dynamicLighting"),
+    OPT_CHOICE("LIGHTING MODE", "r_lightingMode", k_lighting),
+    OPT_CHOICE("SHADOW QUALITY", "r_shadowQuality", k_shadow),
+    OPT_TOGGLE("SHOW FPS", "r_showFps"),
+    OPT_TOGGLE("HUD CORNERS", "r_hudCorners"),
+    OPT_TOGGLE("SMOOTH MENU FILTER", "ui_smoothFilter"),
     LABEL("ENHANCED OPTIONS"),
     {.kind = OPT_ROW_TOGGLE, .caption = "THREADED PRESENT (EXPERIMENTAL)", .cvar = SYS_CVAR_SMP,
      .labels = k_onoff, .experimental = true},
@@ -121,8 +122,8 @@ static const OptRow k_cheats_rows[] = {
     CHEAT("CHEAT TWO", 1),
     CHEAT("CHEAT THREE", 2),
     CHEAT("CHEAT FOUR", 3),
-    TOGGLE("ENABLE ALL CHEATS", "g_enableAllCheats"),
-    TOGGLE("ENABLE ALL UNLOCKS", "g_enableAllUnlocks"),
+    OPT_TOGGLE("ENABLE ALL CHEATS", "g_enableAllCheats"),
+    OPT_TOGGLE("ENABLE ALL UNLOCKS", "g_enableAllUnlocks"),
     LINK("CREDITS", 20033),
     BACK,
 };

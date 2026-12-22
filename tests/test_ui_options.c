@@ -2,6 +2,7 @@
 /* The thirteen options row tables over the real cvar table: every page registers and builds, rows read and turn their
  * cvars, links and the cvar defaults hold, and r_smp stays an Experimental toggle that defaults to 0 under Enhanced
  * Options. The screen registry, the screen calls and the audio events are mocked. */
+#include "motech/audio.h"
 #include "motech/cvar.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"

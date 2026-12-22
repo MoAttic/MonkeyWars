@@ -4,9 +4,11 @@
  * check, every tree builds, every text and value key has words, every focusable id is unique and the focus starts on a row.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "in_actions.h"
+#include "in_control_labels.h"
 #include "in_life.h"
 #include "in_plugin.h"
 #include "in_test_support.h"

@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
 #include "COMMON/GAME_SESSION.H"
@@ -362,9 +363,7 @@ s32 Items_SelectFirstListModeText(struct PakActionLabelView *field) {
 }
 
 s32 Items_AdjustGameOption1F(void *first, void *second) {
-    u8 *option = &g_gameSettings.twoPlayerScreenPreference;
-
-    *option = Menu_AdjustValue(second, *option, 1, 0, 1, 1);
+    G_TwoPlayerColumnsSet(Menu_AdjustValue(second, G_TwoPlayerColumns() ? 1 : 0, 1, 0, 1, 1) != 0);
     return 0;
 }
 
@@ -376,7 +375,7 @@ s32 Items_SelectGameOption1FText(MenuOptionLabelView *textRow) {
     } else {
         textRow->flags = textRow->flags | 0x01000000;
     }
-    switch (g_gameSettings.twoPlayerScreenPreference) {                           /* irregular */
+    switch (G_TwoPlayerColumns() ? 1 : 0) {                                       /* irregular */
     case 0:
         ((textRow->label) = (&g_gameOptionOneFZeroText));
 #line 349

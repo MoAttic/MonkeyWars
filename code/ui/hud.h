@@ -17,8 +17,57 @@ typedef struct {
     float left, top, right, bottom;
 } HudCorner;
 
+/* The seats the per seat HUD corner cvars r_hudCorners1 to r_hudCorners8 name. */
+enum { HUD_CORNER_SEATS = 8 };
+
+/**
+ * Names the HUD corner cvar of a seat.
+ * @param seat Zero based seat.
+ * @return The cvar name, or null for a seat outside the table.
+ */
+static inline const char *hud_corners_cvar(int seat) {
+    static const char *const names[HUD_CORNER_SEATS] = {"r_hudCorners1", "r_hudCorners2", "r_hudCorners3",
+                                                        "r_hudCorners4", "r_hudCorners5", "r_hudCorners6",
+                                                        "r_hudCorners7", "r_hudCorners8"};
+    return seat >= 0 && seat < HUD_CORNER_SEATS ? names[seat] : 0;
+}
+
+/**
+ * Tells whether a seat draws its HUD to the corners of its view. The global r_hudCorners switch and the seat switch
+ * must both be on, so the global one turns every seat to the centred inset.
+ * @param global Value of r_hudCorners.
+ * @param seat Value of the r_hudCorners cvar of the seat.
+ * @return Non zero for corners.
+ */
+static inline int hud_corners_on(int global, int seat) {
+    return global != 0 && seat != 0;
+}
+
+/**
+ * Fits the 4:3 inset of a rectangle, centred.
+ * @param x Left edge, updated.
+ * @param y Top edge, updated.
+ * @param width Width, updated.
+ * @param height Height, updated.
+ * @param aspect Width over height of the inset.
+ */
+static inline void hud_centre_inset(float *x, float *y, float *width, float *height, float aspect) {
+    if (*width > *height * aspect) {
+        const float fitted = *height * aspect;
+        *x += (*width - fitted) * 0.5f;
+        *width = fitted;
+    } else {
+        const float fitted = *width / aspect;
+        *y += (*height - fitted) * 0.5f;
+        *height = fitted;
+    }
+}
+
 static inline HudCorner hud_flash_corner(float x, float y, float width, float height,
-                                         float ref_w, float ref_h, float dx, float dy) {
+                                         float ref_w, float ref_h, float dx, float dy, int corners) {
+    if (!corners) {
+        hud_centre_inset(&x, &y, &width, &height, ref_w / ref_h);
+    }
     /* Match the presenter's conversion to 320 by 240 before fitting the panel. */
     const float scale = width / ref_w < height / ref_h ? width / ref_w : height / ref_h;
     const float sx = scale * ref_w / 320.0f, sy = scale * ref_h / 240.0f;

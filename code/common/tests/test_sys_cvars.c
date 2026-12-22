@@ -67,6 +67,17 @@ int main(void) {
                "weapon models accept original (0), enhanced (1) and remastered (2)");
     Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
                "a game setting is empty or in range");
+    int layout = -1;
+    Test_Check(Sys_CvarInt(registry, "g_twoPlayerLayout", &layout) == MOTECH_OK && layout == 0 &&
+                   takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&
+                   !takes(registry, "g_twoPlayerLayout", ""),
+               "the two player layout always holds side by side (0) or stacked (1)");
+    static const char *const seat_cvars[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4", "r_fov5", "r_fov6", "r_fov7",
+                                             "r_fov8", "r_hudCorners1", "r_hudCorners2", "r_hudCorners3",
+                                             "r_hudCorners4", "r_hudCorners5", "r_hudCorners6", "r_hudCorners7",
+                                             "r_hudCorners8"};
+    for (size_t i = 0; i < sizeof seat_cvars / sizeof *seat_cvars; ++i)
+        Test_Check(motech_cvar_find(registry, seat_cvars[i]) != nullptr, "every seat of the contract has its cvars");
     Test_Check(takes(registry, SYS_CVAR_FS_GAME, "my-mod_1.2") && !takes(registry, SYS_CVAR_FS_GAME, "../escape") &&
                    takes(registry, SYS_CVAR_FS_GAME, ""),
                "a mod name is one folder name");

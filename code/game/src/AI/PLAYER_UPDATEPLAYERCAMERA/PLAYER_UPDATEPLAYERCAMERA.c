@@ -7,6 +7,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "ui/hud.h"
+#include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -93,11 +94,16 @@ static inline CGameStatus *hudRules(void) {
 }
 static void draw_flash(GameplayCamera *view, u32 tint) {
     int k;
+    const char *seat_cvar = hud_corners_cvar(Camera_PlayerOf(view));
+    if (seat_cvar == 0) {
+        G_Fatal("the seat of a HUD view has no r_hudCorners cvar");
+    }
+    const int corners = hud_corners_on(G_OptionInt("r_hudCorners"), G_OptionInt(seat_cvar));
     for (k = 0; k < 4; ++k) {
         const float dx = g_hudSpriteVerticalOffsets[k + 4];
         const HudCorner corner = hud_flash_corner(((GameplayCamera *)view)->viewLeft, ((GameplayCamera *)view)->viewTop, ((GameplayCamera *)view)->viewWidth, ((GameplayCamera *)view)->viewHeight,
                                                   g_hudReferenceViewportWidth, g_hudReferenceViewportHeight,
-                                                  dx, g_hudSpriteHorizontalOffsets[k + 4]);
+                                                  dx, g_hudSpriteHorizontalOffsets[k + 4], corners);
         HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(dx));
         OnScreen_DrawFlashCorner(k, &corner, tint);
         HUD_ANCHOR_END();

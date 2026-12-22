@@ -77,6 +77,11 @@ int main(void)
     S_ListenerSet(-1, origin, forward);
     S_ListenerSet(S_EVENT_PLAYERS, origin, forward);
     S_ListenerSet(0, origin, forward);
+    /* every local seat owns a listener, so the camera of each seat can place its own */
+    for (int seat = 0; seat < S_EVENT_PLAYERS; ++seat) {
+        const float seat_position[3] = {(float)seat, 0, 0};
+        S_ListenerSet(seat, seat_position, forward);
+    }
     S_EventsDetach();
     return 0;
 }

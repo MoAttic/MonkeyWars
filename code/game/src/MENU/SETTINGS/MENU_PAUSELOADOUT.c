@@ -3,6 +3,7 @@
  * game mode, the seated bots and the loadout of the seat the pause bay shows.
  */
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 #include "COMMON/WORLD.H"
@@ -26,14 +27,14 @@ void UI_Options_SetBloodColor(int value) {
     g_gameSettings.bloodMode = value;
 }
 
-/** The two player screen layout byte of the game settings. */
+/** The two player screen layout: 1 for side by side, from the g_twoPlayerLayout cvar. */
 int UI_Options_GetTwoPlayerLayout(void) {
-    return g_gameSettings.twoPlayerScreenPreference;
+    return G_TwoPlayerColumns() ? 1 : 0;
 }
 
-/** Sets the two player screen layout byte of the game settings. */
+/** Sets the two player screen layout through the g_twoPlayerLayout cvar: non zero for side by side. */
 void UI_Options_SetTwoPlayerLayout(int value) {
-    g_gameSettings.twoPlayerScreenPreference = value;
+    G_TwoPlayerColumnsSet(value != 0);
 }
 
 /** The game mode: the controller mode byte of the game settings. */

@@ -29,6 +29,25 @@ static inline bool G_OptionToggle(const char *name) {
 }
 
 /**
+ * Tells whether two views divide side by side. The g_twoPlayerLayout cvar is the one store of the choice: 0 is side by
+ * side, 1 is stacked.
+ * @return True for side by side columns.
+ */
+static inline bool G_TwoPlayerColumns(void) {
+    return G_OptionInt("g_twoPlayerLayout") == 0;
+}
+
+/**
+ * Chooses the two player layout through the g_twoPlayerLayout cvar, so the live apply and the camera see it at once.
+ * @param columns True for side by side columns, false for stacked rows.
+ */
+static inline void G_TwoPlayerColumnsSet(bool columns) {
+    if (motech_cvar_set(motech_engine_cvars(Sys_Engine()), "g_twoPlayerLayout", columns ? "0" : "1") != MOTECH_OK) {
+        G_Fatal("the option cvar g_twoPlayerLayout refused the layout");
+    }
+}
+
+/**
  * Tells whether the player weapons draw as the enhanced and remastered models. The g_weaponModels option picks original
  * (0), enhanced (1, only for the models of the weapon class mode 1) or remastered (2).
  * @param player_weapon_class_mode Weapon class mode of the player.

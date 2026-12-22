@@ -11,7 +11,14 @@
 #include "renderer/r_model.h"
 #include "renderer/r_public.h"
 
-enum { CAMERA_VIEW_PLAYERS = 4 };
+/**
+ * Gives a seat a surface of its own or hands it back to the shared reference surface. A fault stops the run.
+ * @param seat Zero based seat below COM_SEAT_MAX.
+ * @param window OS window id of the dedicated surface, 0 for the shared reference surface.
+ * @param width Width of the dedicated surface in pixels.
+ * @param height Height of the dedicated surface in pixels.
+ */
+void Camera_SeatSurfaceSet(int seat, int window, float width, float height);
 
 /**
  * The viewport, scissor and preview flag of one player view.
@@ -28,7 +35,7 @@ typedef struct CameraViewState {
 
 /**
  * Gives the view state the camera solved for a player this frame.
- * @param player Zero based player index below CAMERA_VIEW_PLAYERS.
+ * @param player Zero based player index below COM_SEAT_MAX.
  * @return The state, or null when the index is out of range or the camera has not solved that player.
  */
 const CameraViewState *Camera_ViewState(int player);
@@ -42,7 +49,7 @@ const CameraViewState *Camera_ActiveViewState(void);
 /**
  * Gives the player index that owns a camera.
  * @param camera The gameplay camera, a view of one player.
- * @return Zero based player index below CAMERA_VIEW_PLAYERS.
+ * @return Zero based player index below COM_SEAT_MAX.
  */
 int Camera_PlayerOf(const void *camera);
 

@@ -5,6 +5,7 @@
  * mode or backend. */
 #include "motech/cvar.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_live.h"
 #include "sys/sys_live_apply.h"
@@ -28,7 +29,7 @@ typedef struct Platform {
     bool lights;
     int light_mode, shadow;
     int fog_level;
-    int fov_all, fov_player[4];
+    int fov_all, fov_player[COM_SEAT_MAX];
     SysLiveAudio audio;
     char device[64];
     char fs_game[64];
@@ -152,7 +153,7 @@ static void p_fov(void *user, int player, int degrees) {
     Platform *p = user;
     if (player < 0) {
         p->fov_all = degrees;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < COM_SEAT_MAX; ++i)
             p->fov_player[i] = degrees;
     } else {
         p->fov_player[player] = degrees;
@@ -284,6 +285,17 @@ static void test_graphics_live(void) {
                "the field of view and the player override reached the platform");
     set(&rig, "r_msaa", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 1, "msaa 0 is one sample, off");
+    /* Every seat of the contract has its own field of view, up to the eighth. */
+    static const char *const seat_names[COM_SEAT_MAX] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4",
+                                                         "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        char value[8];
+        snprintf(value, sizeof value, "%d", 60 + seat);
+        set(&rig, seat_names[seat], value);
+    }
+    Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat)
+        Test_Check(rig.platform.fov_player[seat] == 60 + seat, "each seat field of view reached the platform");
     rig_close(&rig);
 }
 

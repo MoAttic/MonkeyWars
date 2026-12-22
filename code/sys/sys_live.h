@@ -30,7 +30,7 @@ typedef enum SysLiveDomain {
 } SysLiveDomain;
 
 /** The most cvars one domain owns. */
-#define SYS_LIVE_DOMAIN_CVARS 12
+#define SYS_LIVE_DOMAIN_CVARS 16
 /** The longest cvar text the rollback snapshot keeps. */
 #define SYS_LIVE_TEXT 128
 /** The longest refusal text. */

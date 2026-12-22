@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 
 /**
@@ -218,14 +219,16 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
     int brightness, filter, msaa, dynamic, mode, shadow, fov, fog;
-    int player_fov[4];
-    static const char *const player_names[4] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
+    int player_fov[COM_SEAT_MAX];
+    static const char *const player_names[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4",
+                                               "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
+    static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
         Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_dynamicLighting", &dynamic) ||
         Sys_CvarInt(cvars, "r_lightingMode", &mode) || Sys_CvarInt(cvars, "r_shadowQuality", &shadow) ||
         Sys_CvarInt(cvars, "r_fov", &fov) || Sys_CvarInt(cvars, "r_fog", &fog))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
-    for (int player = 0; player < 4; ++player)
+    for (int player = 0; player < COM_SEAT_MAX; ++player)
         if (Sys_CvarInt(cvars, player_names[player], &player_fov[player]))
             return refuse(error, capacity, "graphics", "a field of view cvar is not registered");
     char cause[SYS_LIVE_ERROR] = "";
@@ -245,7 +248,7 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     platform->lighting(platform->user, dynamic != 0, mode, shadow);
     platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
-    for (int player = 0; player < 4; ++player)
+    for (int player = 0; player < COM_SEAT_MAX; ++player)
         if (player_fov[player])
             platform->fov(platform->user, player, player_fov[player]);
     return true;

@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The split screen camera decisions: the two player layout, the seat port, the aspect, the clamp, the surface routing
+ * and the listener forward of a seat. */
+#include "qcommon/com_split.h"
+#include "test_check.h"
+#include <math.h>
+
+static bool near_to(float a, float b) {
+    return fabsf(a - b) <= 0.001f;
+}
+
+static void test_layout(void) {
+    bool columns = false;
+    Test_Check(Com_SplitPreferColumns(0, &columns) == COM_SPLIT_OK && columns, "layout 0 is side by side columns");
+    Test_Check(Com_SplitPreferColumns(1, &columns) == COM_SPLIT_OK && !columns, "layout 1 is stacked rows");
+    Test_Check(Com_SplitPreferColumns(2, &columns) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitPreferColumns(-1, &columns) == COM_SPLIT_ERR_LAYOUT,
+               "a value that names no layout is refused");
+
+    /* The layout reaches the grid: two views are two columns or two rows, and a change applies on the next plan. */
+    Com_ViewportSpec spec = {0};
+    Com_ViewportGrid grid;
+    spec.width = 640.0f;
+    spec.height = 480.0f;
+    spec.ideal_cell_aspect = 4.0f / 3.0f;
+    spec.count = 2;
+    for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
+        Test_Check(Com_SplitPreferColumns(layout, &spec.prefer_columns) == COM_SPLIT_OK, "layout accepted");
+        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "plans");
+        Test_Check(layout == 0 ? grid.columns == 2 && grid.rows == 1 : grid.columns == 1 && grid.rows == 2,
+                   "two views divide as the layout says");
+    }
+}
+
+static void test_ports(void) {
+    /* More than four seats: the seventh controller port keeps its seat. */
+    const int seven[] = {6, 5, 4};
+    Test_Check(Com_SplitPortOf(seven, 3, 0, COM_SEAT_MAX) == 6 && Com_SplitPortOf(seven, 3, 2, COM_SEAT_MAX) == 4,
+               "a port inside the eight seats is kept");
+    /* Owners with no port take the lowest free ports in list order. */
+    const int none[] = {-1, 1, -1, 0};
+    Test_Check(Com_SplitPortOf(none, 4, 0, COM_SEAT_MAX) == 2 && Com_SplitPortOf(none, 4, 2, COM_SEAT_MAX) == 3,
+               "an owner with no port takes the lowest free one");
+    int crowded[COM_SEAT_MAX + 1];
+    for (int i = 0; i <= COM_SEAT_MAX; ++i)
+        crowded[i] = -1;
+    Test_Check(Com_SplitPortOf(crowded, COM_SEAT_MAX + 1, COM_SEAT_MAX, COM_SEAT_MAX) == 0 &&
+                   Com_SplitPortOf(crowded, COM_SEAT_MAX + 1, COM_SEAT_MAX - 1, COM_SEAT_MAX) == COM_SEAT_MAX - 1,
+               "the eighth seat is free and a ninth owner has none");
+    Test_Check(Com_SplitPortOf(none, 4, 4, COM_SEAT_MAX) == 0 && Com_SplitPortOf(none, 0, 0, COM_SEAT_MAX) == 0,
+               "an owner outside the list has no port");
+}
+
+static void test_aspect_and_clamp(void) {
+    Test_Check(near_to(Com_SplitAspect(320.0f, 240.0f), 4.0f / 3.0f), "320 by 240 is 4:3, not the integer 1");
+    Test_Check(near_to(Com_SplitAspect(427.0f, 240.0f), 427.0f / 240.0f), "a wide reference surface keeps its fraction");
+    Test_Check(Com_SplitAspect(320.0f, 0.0f) == 0.0f, "a surface with no height has no aspect");
+    Com_ViewportSafe out;
+    Test_Check(Com_SplitClamp(-10.0f, -5.0f, 500.0f, 300.0f, 427.0f, 240.0f, &out) && near_to(out.left, 0.0f) &&
+                   near_to(out.top, 0.0f) && near_to(out.right, 427.0f) && near_to(out.bottom, 240.0f),
+               "a view clamps into the reference surface, not into 320 by 240");
+    Test_Check(!Com_SplitClamp(500.0f, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, &out), "a view outside has no area");
+}
+
+static void test_routing(void) {
+    Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
+    Com_ViewportSpec spec = {0};
+    Com_SplitRoute route;
+    Com_SurfaceTarget target;
+    spec.ideal_cell_aspect = 4.0f / 3.0f;
+    spec.prefer_columns = true;
+    /* Seat 1 holds a window of its own; seats 0 and 2 divide the reference surface. */
+    surfaces[1] = (Com_SplitSeatSurface){7, 800.0f, 600.0f};
+    const int ports[] = {0, 1, 2};
+    Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, 3, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK,
+               "three views route");
+    Test_Check(route.shared == 2, "two views share the reference surface");
+    Test_Check(Com_SplitTarget(&route, 1, &target) == COM_SPLIT_OK && target.kind == COM_SURFACE_DEDICATED &&
+                   near_to(target.rect.width, 800.0f) && near_to(target.rect.height, 600.0f) &&
+                   near_to(target.rect.left, 0.0f),
+               "the dedicated seat reads the whole of its own surface");
+    Test_Check(Com_SplitTarget(&route, 0, &target) == COM_SPLIT_OK && target.kind == COM_SURFACE_SHARED &&
+                   near_to(target.rect.width, 160.0f) && near_to(target.rect.left, 0.0f),
+               "the first shared seat reads the left half of the reference surface");
+    Test_Check(Com_SplitTarget(&route, 2, &target) == COM_SPLIT_OK && target.kind == COM_SURFACE_SHARED &&
+                   near_to(target.rect.left, 160.0f),
+               "the second shared seat reads the right half");
+    Test_Check(Com_SplitTarget(&route, 3, &target) == COM_SPLIT_ERR_RANGE, "a view outside the routing is refused");
+
+    /* No dedicated surface: eight seats all share one surface. */
+    Com_SplitSeatSurface shared[COM_SEAT_MAX] = {0};
+    const int eight[] = {0, 1, 2, 3, 4, 5, 6, 7};
+    Test_Check(Com_SplitRouteViews(&route, spec, shared, eight, 8, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
+                   route.shared == 8,
+               "eight views share one surface");
+    for (int view = 0; view < 8; ++view)
+        Test_Check(Com_SplitTarget(&route, view, &target) == COM_SPLIT_OK && target.kind == COM_SURFACE_SHARED,
+                   "each seat reads a shared target");
+
+    /* Every seat dedicated: no shared surface is made. */
+    Com_SplitSeatSurface own[COM_SEAT_MAX];
+    for (int i = 0; i < COM_SEAT_MAX; ++i)
+        own[i] = (Com_SplitSeatSurface){i + 1, 640.0f, 480.0f};
+    Test_Check(Com_SplitRouteViews(&route, spec, own, eight, 8, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_OK &&
+                   route.shared == 0,
+               "eight dedicated surfaces route");
+    const int bad[] = {0, 9};
+    Test_Check(Com_SplitRouteViews(&route, spec, shared, bad, 2, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_ERR_RANGE &&
+                   Com_SplitRouteViews(&route, spec, shared, eight, 9, 320.0f, 240.0f, 4.0f / 3.0f) ==
+                       COM_SPLIT_ERR_RANGE,
+               "a seat or a view count outside the contract is refused");
+}
+
+static void test_forward(void) {
+    float matrix[16] = {0};
+    float forward[3] = {9.0f, 9.0f, 9.0f};
+    matrix[2] = 0.0f;
+    matrix[6] = 0.0f;
+    matrix[10] = 2.0f;
+    Test_Check(Com_SplitForward(matrix, forward) && near_to(forward[0], 0.0f) && near_to(forward[1], 0.0f) &&
+                   near_to(forward[2], -1.0f),
+               "the listener looks down the camera axis with a unit forward");
+    matrix[2] = -3.0f;
+    matrix[10] = 0.0f;
+    Test_Check(Com_SplitForward(matrix, forward) && near_to(forward[0], 1.0f) && near_to(forward[2], 0.0f),
+               "the forward follows the third row");
+    float empty[16] = {0};
+    forward[0] = 5.0f;
+    Test_Check(!Com_SplitForward(empty, forward) && near_to(forward[0], 5.0f), "a matrix with no direction is refused");
+}
+
+int main(void) {
+    test_layout();
+    test_ports();
+    test_aspect_and_clamp();
+    test_routing();
+    test_forward();
+    return 0;
+}

@@ -6,6 +6,7 @@
  */
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -105,7 +106,7 @@ void G_PauseSnapshot(PauseView *view) {
     view->skip_row = pause_skip_row();
     view->tab = s_tab;
     view->blood = g_gameSettings.bloodMode != 0;
-    view->layout = g_gameSettings.twoPlayerScreenPreference != 0;
+    view->layout = G_TwoPlayerColumns();
     view->gamma = pause_clamp((int)g_gameSettings.lightingGamma, 0, PAUSE_GAMMA_MAX);
     view->laps = g_gameSettings.laps;
     view->players = g_gameSettings.players;
@@ -216,7 +217,7 @@ int G_PauseCompactAction(const MwuiAction *action) {
         return UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     if (action->id == PAUSE_ROW_LAYOUT && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        g_gameSettings.twoPlayerScreenPreference = g_gameSettings.twoPlayerScreenPreference ? 0 : 1;
+        G_TwoPlayerColumnsSet(!G_TwoPlayerColumns());
         return UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     return MOTECH_OK;

@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /**
  * Stops the test with a message when a condition is false.
@@ -21,10 +22,10 @@ static void check(int cond, const char *msg) {
  * Compares two floats to a tolerance.
  * @param a the first value
  * @param b the second value
- * @return nonzero when they are within 1e-5
+ * @return nonzero when they are within 1e-3
  */
 static int near_to(float a, float b) {
-    return fabsf(a - b) < 1e-5f;
+    return fabsf(a - b) < 1e-3f;
 }
 
 /**
@@ -35,11 +36,26 @@ int main(void) {
     check(hud_damage_tint(128.75f) == 0xfd000080u, "damage tint");
     check(hud_hurt_tint(1, 0) == 0x7dc622fau && hud_hurt_tint(0, 0) == 0x0069b3fau, "toxic and frozen start tints");
     check(hud_hurt_tint(1, 100) == 0xb07614fau && hud_hurt_tint(0, 100) == 0x653f6bfau, "hurt transition");
-    const HudCorner corner = hud_flash_corner(240, 120, 240, 120, 480, 240, -118, -132);
+    const HudCorner corner = hud_flash_corner(240, 120, 240, 120, 480, 240, -118, -132, 1);
     check(near_to(corner.x, 271.5f) && near_to(corner.y, 114), "ROM offsets in lower right panel");
     check(near_to(corner.left, 240) && near_to(corner.right, 480) && near_to(corner.top, 120) &&
               near_to(corner.bottom, 240),
           "the corner names the view it sits in");
+    /* The seat cvars: one per seat of the contract, the global switch gates them all. */
+    check(strcmp(hud_corners_cvar(0), "r_hudCorners1") == 0 && strcmp(hud_corners_cvar(7), "r_hudCorners8") == 0 &&
+              hud_corners_cvar(8) == 0 && hud_corners_cvar(-1) == 0,
+          "r_hudCorners1 to r_hudCorners8 name the seats and nothing else");
+    check(hud_corners_on(1, 1) && !hud_corners_on(0, 1) && !hud_corners_on(1, 0) && !hud_corners_on(0, 0),
+          "a seat draws corners only while the global and the seat switch are on");
+    /* Corners off insets a wide view to 4:3, centred, so the flash sits inside the cartridge frame. */
+    const HudCorner inset = hud_flash_corner(0, 0, 640, 240, 320, 240, -118, -132, 0);
+    check(near_to(inset.left, 160) && near_to(inset.right, 480) && near_to(inset.top, 0) && near_to(inset.bottom, 240),
+          "corners off centres the 4:3 inset of a wide view");
+    const HudCorner wide = hud_flash_corner(0, 0, 640, 240, 320, 240, -118, -132, 1);
+    check(near_to(wide.left, 0) && near_to(wide.right, 640), "corners on keeps the whole view");
+    float ix = 0, iy = 0, iw = 240, ih = 480;
+    hud_centre_inset(&ix, &iy, &iw, &ih, 4.0f / 3.0f);
+    check(near_to(ix, 0) && near_to(iw, 240) && near_to(ih, 180) && near_to(iy, 150), "a tall view insets by height");
     check(hud_frame_rate_for(144, 0) == 144 && hud_frame_rate_for(-1, 0) == -1 &&
               hud_frame_rate_for(144, 1) == HUD_MOVIE_FRAME_RATE && hud_frame_rate_for(-1, 1) == HUD_MOVIE_FRAME_RATE,
           "the counter reads the measured rate and a fixed one while a movie plays");

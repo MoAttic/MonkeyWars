@@ -59,6 +59,8 @@
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_seat.h"
 #include "qcommon/com_surface.h"
+#include "qcommon/com_split.h"
+#include "audio/s_events.h"
 #include "qcommon/com_viewport.h"
 #include <stdbool.h>
 #include <string.h>
@@ -211,26 +213,19 @@ static inline SharedPlayer *find_owner(GameplayCamera *entity) {
 }
 
 static int camera_owner_port(const void *owner) {
+    enum { CAMERA_OWNER_MAX = 64 };
     SharedPlayer *p;
-    bool taken[CAMERA_VIEW_PLAYERS] = {false};
-    int port;
+    int devices[CAMERA_OWNER_MAX];
+    int count = 0;
+    int self = -1;
     if (!owner) return 0;
-    port = Port_LocalControllerPort((const struct ControllerProfile *)(((const SharedPlayer *)owner)->controller));
-    if (port >= 0 && port < CAMERA_VIEW_PLAYERS) return port;
     for (p = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; p != 0; p = (SharedPlayer *)p->next) {
-        int h = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
-        if (h >= 0 && h < CAMERA_VIEW_PLAYERS) taken[h] = true;
+        if (count >= CAMERA_OWNER_MAX) G_Fatal("the active player list exceeds %d owners", CAMERA_OWNER_MAX);
+        if (p == owner) self = count;
+        devices[count++] = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
     }
-    for (p = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; p != 0; p = (SharedPlayer *)p->next) {
-        int h = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
-        int slot = 0;
-        if (h >= 0 && h < CAMERA_VIEW_PLAYERS) continue;
-        while (slot < CAMERA_VIEW_PLAYERS && taken[slot]) slot++;
-        if (slot >= CAMERA_VIEW_PLAYERS) return 0;
-        if (p == owner) return slot;
-        taken[slot] = true;
-    }
-    return 0;
+    if (self < 0) return 0;
+    return Com_SplitPortOf(devices, count, self, COM_SEAT_MAX);
 }
 
 enum { CAMERA_HUD_SLOTS = 8, CAMERA_HUD_BUFFERS = 3 };
@@ -241,8 +236,25 @@ typedef struct CameraHudSlot {
     bool built[CAMERA_HUD_BUFFERS];
 } CameraHudSlot;
 
-static CameraViewState s_viewStates[CAMERA_VIEW_PLAYERS];
+static_assert(COM_SEAT_MAX <= S_EVENT_PLAYERS, "every seat of the contract has an audio listener");
+static CameraViewState s_viewStates[COM_SEAT_MAX];
+/* The surface each seat renders into: window 0 shares the reference surface, any other id is a dedicated surface. */
+static Com_SplitSeatSurface s_seatSurfaces[COM_SEAT_MAX];
 static int s_activePlayer = -1;
+
+/**
+ * Gives a seat a surface of its own, or hands it back to the shared reference surface.
+ * @param seat Zero based seat below COM_SEAT_MAX.
+ * @param window OS window id of the dedicated surface, 0 for the shared reference surface.
+ * @param width Width of the dedicated surface in pixels, ignored for window 0.
+ * @param height Height of the dedicated surface in pixels, ignored for window 0.
+ */
+void Camera_SeatSurfaceSet(int seat, int window, float width, float height) {
+    if (seat < 0 || seat >= COM_SEAT_MAX || window < 0 || (window != 0 && !(width > 0.0f && height > 0.0f))) {
+        G_Fatal("seat %d refuses the surface of window %d size %gx%g", seat, window, width, height);
+    }
+    s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, window ? width : 0.0f, window ? height : 0.0f};
+}
 static CameraHudSlot s_hudSlots[CAMERA_HUD_SLOTS];
 static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
@@ -252,7 +264,7 @@ static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0
  * @return The state, or null when the index is out of range or the player has no solved view.
  */
 const CameraViewState *Camera_ViewState(int player) {
-    if (player < 0 || player >= CAMERA_VIEW_PLAYERS || !s_viewStates[player].valid) {
+    if (player < 0 || player >= COM_SEAT_MAX || !s_viewStates[player].valid) {
         return NULL;
     }
     return &s_viewStates[player];
@@ -894,7 +906,9 @@ static Com_ViewportSpec Camera_ViewSpec(int views) {
     spec.safe = (Com_ViewportSafe){g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
                                    g_cameraViewportBottomInset};
     spec.ideal_cell_aspect = CAMERA_BASE_ASPECT;
-    spec.prefer_columns = g_gameSettings.twoPlayerScreenPreference != 0;
+    if (Com_SplitPreferColumns(G_OptionInt("g_twoPlayerLayout"), &spec.prefer_columns) != COM_SPLIT_OK) {
+        G_Fatal("g_twoPlayerLayout holds %d, which names no two player layout", G_OptionInt("g_twoPlayerLayout"));
+    }
     spec.centre_last_row = views >= 2 && G_OptionInt("g_threePlayerLayout") != 0;
     spec.count = views;
     return spec;
@@ -929,16 +943,37 @@ static bool Camera_ViewsLeaveGap(int views) {
     return grid.columns * grid.rows > views;
 }
 
+/* The views of the owner that divide the reference surface: every active view whose seat holds no surface of its own. */
+static int Camera_SharedViews(const struct ScreenMessageOwner *state) {
+    int shared = 0;
+    for (const GameplayCamera *view = (const GameplayCamera *)state->active.head; view != 0;
+         view = (const GameplayCamera *)view->next) {
+        shared += s_seatSurfaces[camera_owner_port(find_owner((GameplayCamera *)view))].window == 0;
+    }
+    return shared;
+}
+
+/* The aspect the projection of a camera is built for: the base aspect of a seat with a surface of its own, the contract
+ * of a dedicated target, and the grid cell shape of the shared views for every other seat. */
+static float Camera_SeatAspect(const GameplayCamera *camera) {
+    const int seat = camera_owner_port(find_owner((GameplayCamera *)camera));
+    if (s_seatSurfaces[seat].window != 0) {
+        return CAMERA_BASE_ASPECT;
+    }
+    return Camera_ViewAspect(Camera_SharedViews(g_gameSession.players));
+}
+
 /* Solves the rectangle of every active view through the seat and surface contract: one shared surface of the
  * reference size, one seat per view in list order. Without the centred option, views that leave a cell of the grid
  * empty keep the cell of their slot (slot 0 top left, 1 top right, 2 bottom left, 3 bottom right). */
 static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     const int views = (int)state->active.count;
-    Com_SurfaceMap map;
-    Com_ViewportSpec spec = Camera_ViewSpec(views);
+    Com_SplitRoute route;
+    int ports[COM_SEAT_MAX];
+    int shared = 0;
+    Com_ViewportSpec spec;
     unsigned char cells[COM_VIEWPORT_MAX_CELLS];
     Com_ViewportGrid grid;
-    int surface;
     GameplayCamera *view = (GameplayCamera *)state->active.head;
     if (views < 1) {
         return;
@@ -946,33 +981,37 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     if (views > COM_SEAT_MAX) {
         G_Fatal("%d views exceed the %d seats of the viewport contract", views, COM_SEAT_MAX);
     }
-    if (views >= 2) {
-        Camera_PlanViews(views, &grid);
-        if (grid.columns * grid.rows > views && !spec.centre_last_row && g_gameSettings.counters.transitionActive == 0) {
+    for (int i = 0; i < views && view != 0; i++, view = (GameplayCamera *)view->next) {
+        ports[i] = camera_owner_port(find_owner(view));
+        shared += s_seatSurfaces[ports[i]].window == 0;
+    }
+    view = (GameplayCamera *)state->active.head;
+    spec = Camera_ViewSpec(shared);
+    if (shared >= 2) {
+        Camera_PlanViews(shared, &grid);
+        if (grid.columns * grid.rows > shared && !spec.centre_last_row && g_gameSettings.counters.transitionActive == 0) {
             int rank = 0;
-            for (int slot = 0; slot < CAMERA_VIEW_PLAYERS && rank < views; slot++) {
-                if (g_gameSettings.slots[slot].enabled == 1) {
+            for (int slot = 0; slot < COM_SEAT_MAX && rank < shared; slot++) {
+                if (g_gameSettings.slots[slot].enabled == 1 && s_seatSurfaces[slot].window == 0) {
                     cells[rank++] = (unsigned char)slot;
                 }
             }
-            if (rank != views) {
-                G_Fatal("%d views have %d enabled slots to anchor them", views, rank);
+            if (rank != shared) {
+                G_Fatal("%d views have %d enabled slots to anchor them", shared, rank);
             }
             spec.columns = grid.columns;
             spec.cell_count = grid.columns * grid.rows;
             spec.cells = cells;
         }
     }
-    if (Com_SurfaceMapInit(&map, views) != COM_SURFACE_OK ||
-        Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, (float)g_hudReferenceViewportWidth,
-                          (float)g_hudReferenceViewportHeight, 0, &surface) != COM_SURFACE_OK ||
-        Com_SurfaceMapSplit(&map, surface, 0, &spec, CAMERA_BASE_ASPECT) != COM_SURFACE_OK) {
+    if (Com_SplitRouteViews(&route, spec, s_seatSurfaces, ports, views, (float)g_hudReferenceViewportWidth,
+                            (float)g_hudReferenceViewportHeight, CAMERA_BASE_ASPECT) != COM_SPLIT_OK) {
         G_Fatal("the seat surface map of %d views is refused", views);
     }
-    for (int seat = 0; seat < views && view != 0; seat++) {
+    for (int i = 0; i < views && view != 0; i++) {
         Com_SurfaceTarget target;
-        if (Com_SurfaceMapTarget(&map, seat, &target) != COM_SURFACE_OK) {
-            G_Fatal("seat %d has no surface target", seat);
+        if (Com_SplitTarget(&route, i, &target) != COM_SPLIT_OK) {
+            G_Fatal("view %d has no surface target", i);
         }
         view->viewWidth = target.rect.width;
         view->viewHeight = target.rect.height;
@@ -1166,7 +1205,7 @@ actor_found:
     if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_gameSession.players->rendering)) {
         aspect = camera->viewWidth / camera->viewHeight;
     } else {
-        aspect = Camera_ViewAspect((int)g_gameSession.players->active.count);
+        aspect = Camera_SeatAspect(camera);
     }
     fovy = fovy * 0.017453294f;
     fovSine = sinf(fovy);
@@ -1293,7 +1332,7 @@ actor_found:
     MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->cached.y);
     {
-        Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, (f32) ((s32) g_hudReferenceViewportWidth / g_hudReferenceViewportHeight), 16.0f, 7168.0f, 1.0f);
+        Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, Com_SplitAspect((f32) g_hudReferenceViewportWidth, (f32) g_hudReferenceViewportHeight), 16.0f, 7168.0f, 1.0f);
         Graphu64_IdentityMatrix(worldToViewMatrix);
         Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
         Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
@@ -1357,25 +1396,26 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     s16 uly, ulx, lrx, lry;
     s32 flag;
     u32 color;
-    s16 vx, vy;
     s16 maxx, maxy;
     f32 width, height, x, y;
-    s32 frame;
+    SharedPlayer *const owner = find_owner(view);
+    const int seat = camera_owner_port(owner);
+    /* The seat clamps into its own surface: the dedicated one when it holds one, the reference surface otherwise. */
+    const f32 surfaceW = s_seatSurfaces[seat].window ? s_seatSurfaces[seat].width : (f32)g_hudReferenceViewportWidth;
+    const f32 surfaceH = s_seatSurfaces[seat].window ? s_seatSurfaces[seat].height : (f32)g_hudReferenceViewportHeight;
     view->pixelXScale = view->fadeScalarOne;
     view->pixelYScale = view->fadeScalarTwo;
     x = view->viewLeft;
     y = view->viewTop;
     width = view->viewWidth;
-    maxx = SCREEN_WD - 1;
+    maxx = (s16)surfaceW - 1;
     height = view->viewHeight;
     ulx = x;
-    maxy = SCREEN_HT - 1;
-    vx = (width + width) * view->pixelXScale;
-    vy = (height + height) * view->pixelYScale;
+    maxy = (s16)surfaceH - 1;
     uly = y;
     lrx = x + width;
     lry = y + height;
-    if (lrx > SCREEN_WD - 1) {
+    if (lrx > surfaceW - 1) {
         lrx = maxx;
     }
     if (ulx < 0) {
@@ -1384,16 +1424,11 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     if (uly < 0) {
         uly = 0;
     }
-    if (lry > SCREEN_HT - 1) {
+    if (lry > surfaceH - 1) {
         lry = maxy;
     }
-    frame = g_lightingBufferIndex;
-    view->viewports[frame].vscale[0] = vx;
-    view->viewports[frame].vscale[1] = vy;
-    view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewLeft) * 4.0f;
-    view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewTop) * 4.0f;
     {
-        const int player = camera_owner_port(find_owner((GameplayCamera *)view));
+        const int player = seat;
         CameraViewState *state = &s_viewStates[player];
         uint32_t targetW = 0, targetH = 0;
         const int status = R_ViewSet(player, ((const GameplayCamera *)view)->viewProjection, k_identityModelview);
@@ -1404,15 +1439,21 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         if (targetW == 0 || targetH == 0) {
             G_Fatal("Camera_SetupViewportAndFog ran with no open native render target");
         }
-        f32 fx0 = x < 0.0f ? 0.0f : x;
-        f32 fy0 = y < 0.0f ? 0.0f : y;
-        f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
-        f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
+        Com_ViewportSafe clamped;
+        (void)Com_SplitClamp(x, y, width, height, surfaceW, surfaceH, &clamped);
         /* The open HUD frame maps the view: the full target, or the 4:3 frame of a boot screen. */
-        const f32 vx0 = Hud_TargetX(fx0);
-        const f32 vy0 = Hud_TargetY(fy0);
-        const f32 vx1 = Hud_TargetX(fx1);
-        const f32 vy1 = Hud_TargetY(fy1);
+        const f32 vx0 = Hud_TargetX(clamped.left);
+        const f32 vy0 = Hud_TargetY(clamped.top);
+        const f32 vx1 = Hud_TargetX(clamped.right);
+        const f32 vy1 = Hud_TargetY(clamped.bottom);
+        if (owner != 0) {
+            /* The listener of every local seat follows the camera of that seat. */
+            float listener[3] = {view->position.x, view->position.y, view->position.z};
+            float forward[3];
+            if (Com_SplitForward(view->worldToView, forward)) {
+                S_ListenerSet(player, listener, forward);
+            }
+        }
         /* The scissor is the cover the HUD pass of the same view uses, so both draw the same pixels. */
         state->valid = false;
         if (vx1 > vx0 && vy1 > vy0) {
@@ -1474,10 +1515,12 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             }
         }
         if (view != (GameplayCamera *)&g_gameSession.players->rendering || g_gameSession.mode == 3) {
-            const f32 fx0 = x < 0.0f ? 0.0f : x;
-            const f32 fy0 = y < 0.0f ? 0.0f : y;
-            const f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
-            const f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
+            Com_ViewportSafe fill;
+            (void)Com_SplitClamp(x, y, width, height, surfaceW, surfaceH, &fill);
+            const f32 fx0 = fill.left;
+            const f32 fy0 = fill.top;
+            const f32 fx1 = fill.right;
+            const f32 fy1 = fill.bottom;
             if (view->monochrome != 0) {
                 Hud_Fill(fx0, fy0, fx1, fy1, 0, 0, 0, 255);
             } else {
@@ -1855,7 +1898,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     if (cameras->allocation != 0) {
         Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
-    if (g_gameSession.clockPaused != 0 || Camera_ViewsLeaveGap((int)cameras->active.count)) {
+    if (g_gameSession.clockPaused != 0 || Camera_ViewsLeaveGap(Camera_SharedViews(cameras))) {
         g_cameraFramingTransitionTimer = 30.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {
@@ -1868,11 +1911,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         racer = ((GameplayCamera *)(cameras->active.head));
 #line 1666
         if (racer != 0) {
-            racer->viewports[g_lightingBufferIndex].vscale[0] = SCREEN_WD;
-            racer->viewports[g_lightingBufferIndex].vscale[1] = SCREEN_HT;
-            racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
-            racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
-            Hud_Fill(0, 0, (f32)SCREEN_WD, (f32)SCREEN_HT, 0, 0, 0, 255);
+            Hud_Fill(0, 0, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
             Hud_Flush();
             Geometry_InvalidateMaterialKeys();
         }

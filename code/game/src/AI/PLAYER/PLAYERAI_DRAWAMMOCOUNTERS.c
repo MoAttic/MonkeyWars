@@ -35,8 +35,8 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, GameplayCamera *view) {
         ((SharedPlayer *)player)->hudMovers[0].handle=((SharedPlayer *)player)->ammo[0]; DBG_AMMO_PROBE(0, ((SharedPlayer *)player)->ammo[0]);
     }
     if(((SharedPlayer *)player)->ammo[1]!=((SharedPlayer *)player)->hudMovers[1].handle || ((SharedPlayer *)player)->secondaryChanged) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript-12);
-        else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript);
+        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript);
+        else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript+12);
         ((SharedPlayer *)player)->secondaryChanged=0;
         ((SharedPlayer *)player)->hudMovers[1].handle=((SharedPlayer *)player)->ammo[1]; DBG_AMMO_PROBE(1, ((SharedPlayer *)player)->ammo[1]);
     }

@@ -28,11 +28,6 @@ struct GlobalMode {
     char pad[0x1295];
     u8 mode;
 };
-struct ScenePackResourceView {
-    unsigned char padding_0[112];
-    void *pack;
-#line 51
-};
 typedef struct DraftStreamTable {
     s32 stride, count;
     union { f32 coordinates[1]; DraftStreamCell cells[1]; u8 bytes[1]; } data;

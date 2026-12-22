@@ -34,18 +34,6 @@ struct Entry190 {
 struct CacheResourceBlockView;
 
 
-struct PlayerViewRenderListNode;
-struct PlayerViewRenderListNode {
-    char pad0[0xE4];
-    u16 modelKind;
-    char padE4[0x5DC - 0xE4 - sizeof(u16)];
-    void *view;
-#line 40
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
-#line 41
-    void *next;
-#line 42
-};
 
 
 
@@ -91,17 +79,6 @@ struct PlayerWeaponsGetAmmoCapacity;
 typedef struct PlayerWeaponsGetAmmoCapacity PlayerWeaponsGetAmmoCapacity;
 
 
-struct Node_Weapons_EndRound;
-struct Node_Weapons_EndRound {
-    u8 pad0[0x5D8];
-    void *state;
-#line 100
-    u8 pad5DC[0x280];
-    s32 roundEndTimer;
-    u8 pad860[0xE80];
-    void *next;
-#line 104
-};
 
 
 
@@ -112,14 +89,6 @@ struct IntegerStateD4 {
 };
 
 
-struct PlayerTimeScaleListNode;
-struct PlayerTimeScaleListNode {
-    char pad0[0x670];
-    f32 timeScale;
-    char pad670[0x16E0 - 0x670 - sizeof(f32)];
-    void *next;
-#line 121
-};
 
 extern int Playerai_SetPositionAndFloor(void *player, void *newPosition);
 
@@ -152,8 +121,6 @@ extern float g_playerUndefinedActorHeight;
 
 
 
-struct Node_Weapons_EndRound;
-typedef struct Node_Weapons_EndRound Node_Weapons_EndRound;
 
 struct GlobalState;
 typedef struct GlobalState GlobalState;
@@ -161,8 +128,6 @@ typedef struct GlobalState GlobalState;
 
 
 
-struct PlayerPositionListNode;
-typedef struct PlayerPositionListNode PlayerPositionListNode;
 
 
 struct TrackedRecordValueView;
@@ -185,8 +150,6 @@ struct TrackedRecordValueView {
 struct PlayerViewListNode;
 typedef struct PlayerViewListNode PlayerViewListNode;
 
-struct PlayerViewRenderListNode;
-typedef struct PlayerViewRenderListNode PlayerViewRenderListNode;
 
 struct GlobalState;
 struct GlobalState {
@@ -201,23 +164,8 @@ struct GlobalState {
     s32 restrictionActive; /* 0x68 */
 };
 
-struct Node_Weapons_EndRound;
 
-struct PlayerTimeScaleListNode;
-typedef struct PlayerTimeScaleListNode PlayerTimeScaleListNode;
 
-struct PlayerPositionListNode;
-struct PlayerPositionListNode {
-    char pad0[0x8];
-    f32 positionX;
-    char pad8[0xC - 0x8 - sizeof(f32)];
-    f32 positionY;
-    char padC[0x10 - 0xC - sizeof(f32)];
-    f32 positionZ;
-    char pad10[0x16E0 - 0x10 - sizeof(f32)];
-    void *next;
-#line 220
-};
 
 extern float g_playerDefaultOwnerHeight;
 #if defined(__has_include)

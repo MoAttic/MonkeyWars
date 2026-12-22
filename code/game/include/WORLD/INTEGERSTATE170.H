@@ -10,7 +10,6 @@ extern float k_motionOpenCompletionSpeed;
 
 
 struct LevelActor;
-struct ActorMotionState;
 
 
 typedef struct ActorMotionEvent {

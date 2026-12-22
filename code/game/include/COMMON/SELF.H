@@ -9,26 +9,7 @@ extern float g_wheelNegativeAngleWrap;
 
 
 
-struct Self;
 struct BrainNavUpdateVisiblePursuit;
-struct Self {
-    char pad0[8];
-    CVector3 pos;
-    char pad14[0x24];
-    s32 flags;
-    char pad3C[0x30];
-    f32 yaw;
-    char pad70[0x168];
-    void *self;
-#line 21
-    char pad1DC[0x3F8];
-    s32 slot;
-    char pad5D8[0xCC];
-    f32 strafe;
-    char pad6A8[0xDAC];
-    void *brain;
-#line 27
-};
 
 struct BrainNavUpdateVisiblePursuit {
     void *player;
@@ -57,7 +38,6 @@ struct BrainNavUpdateVisiblePursuit {
 };
 
 
-struct CloseAttackActor;
 
 
 struct CloseAttackBrain;
@@ -66,32 +46,8 @@ typedef struct CloseAttackBrain CloseAttackBrain;
 
 extern float g_wheelMinimumSectorAngle;
 
-struct CloseAttackActor;
-typedef struct CloseAttackActor CloseAttackActor;
 
-struct CloseAttackActor;
 struct CloseAttackBrain;
-struct CloseAttackActor {
-    char pad0[8];
-    CVector3 pos;
-    char pad14[0x24];
-    s32 flags;
-    char pad3C[0x30];
-    f32 yaw;
-    char pad70[0x168];
-    void *self;
-#line 76
-    char pad1DC[0x3F8];
-    s32 slot;
-    char pad5D8[0xCC];
-    f32 strafe;
-    f32 forward;
-    s32 w6AC;
-    s32 buttons;
-    char pad6B4[0xDA0];
-    void *brain;
-#line 85
-};
 
 struct CloseAttackBrain {
     void *player;
@@ -192,8 +148,6 @@ typedef struct SweepHit SweepHit;
 extern float g_wheelAngleToSectorScale;
 
 
-struct Self;
-typedef struct Self Self;
 
 
 extern float g_wheelSectorAngleOffset;

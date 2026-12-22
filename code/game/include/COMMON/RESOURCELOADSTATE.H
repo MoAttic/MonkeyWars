@@ -6,10 +6,7 @@
 
 extern float g_playerMovementForwardAnimationThreshold;
 
-struct FragTagRespawnActorView;
-typedef struct FragTagRespawnActorView FragTagRespawnActorView;
 
-struct FragTagRespawnActorView;
 
 
 

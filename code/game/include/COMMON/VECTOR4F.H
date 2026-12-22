@@ -16,6 +16,8 @@
 #endif
 
 #include "COMMON/LEVEL_ACTOR.H"
+/* SharedPlayer.hudMovers embeds the overlay movers, so their record must be complete here. */
+#include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 
 struct CompactOptionsPageView;
 struct CompactOptionsPageView {
@@ -57,7 +59,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 /* A player: its body actor, its weapon actor and the player state. One field per meaning, no view. */
 struct SharedPlayer {
     LevelActor actor;
@@ -206,9 +207,9 @@ struct SharedPlayer {
     f32 rightAxisValue;
     void *effectLights[3];
     f32 reserve;
-    s32 splitsA[8];
+    struct SharedPlayer *killHistory[8];
     s32 materialEffectActive;
-    s32 splitsB[8];
+    s32 killHistoryTimers[8];
     f32 nameWidths[8];
     s32 laps;
     s32 lapTimer;
@@ -241,6 +242,18 @@ struct SharedPlayer {
     u16 pendingBonus;
     void *previousPlayer;
     void *next;
+    s32 scoreFrame;
+    s32 impactTwistPending;
+    struct SharedPlayer *lastCountRuleVictim;
+    struct SharedPlayer *lastSquadVictim;
+    s32 killHistoryTail;
+    s32 killHistoryIndex;
+    u16 forceMarkerCounter;
+    s32 messageNext;
+    s32 shots;
+    CQuatern rotation;
+    CVector3 smoothVelocity; /* eased velocity the camera and body follow */
+    COverlay hudMovers[15]; /* on screen movers of the player HUD */
 };
 
 struct TurretRiderTargetView {
@@ -340,25 +353,7 @@ struct SliderTransitionView {
 struct SettingsE;
 typedef struct SettingsE SettingsE;
 
-struct Owner;
 struct NavigationTrack;
-struct Owner {
-    char pad0[8];
-    CVector3 position;
-    char pad14[4];
-    union {
-        void *track;
-#line 1769
-        void *navigationTrack;
-#line 1770
-    };
-    char pad1C[0x34];
-    CVector3 scale;
-    CQuatern orientation;
-    f32 heading;
-    char pad70[4];
-    struct Mtx transform;
-};
 
 struct CompactOptionsPageView;
 typedef struct CompactOptionsPageView CompactOptionsPageView;

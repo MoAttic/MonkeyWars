@@ -5,6 +5,8 @@
 #include "TYPES.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LEVEL_ACTOR.H"
 /* Contact positions and interpolation outputs used by the movement solver. */
 /* Contact result beginning at ActorMotion.collisionState; also passed separately
  * by the actor collision resolver to the contact flag helpers. */
@@ -15,26 +17,25 @@ typedef struct MotionContactResult {
     s32 material;
     s32 flags;
 } MotionContactResult;
+/* The one frame of an actor move: the sweep input, the nearest contact found so far and the ground probe. */
 typedef struct ActorMotion {
-    void *actor;
-#line 18
-    s32 actorFlags; /* 0x04 */
-    f32 sweepExtentFirst; /* 0x08 */
-    f32 radius; /* 0x0C */
-    f32 height; /* 0x10 */
-    f32 bottom; /* 0x14 */
-    f32 sweepExtentLast; /* 0x18 */
-    s32 iteration; /* 0x1C */
-    s32 candidate; /* 0x20 */
+    void *actor; /* the LevelActor or SharedPlayer being moved */
+    s32 actorFlags;
+    f32 sweepExtentFirst;
+    f32 radius;
+    f32 height;
+    f32 bottom;
+    f32 sweepExtentLast;
+    f32 heightMargin;
+    s32 candidate;
     s32 grounded;
-    s32 candidateIndex; /* 0x28 */
+    s32 candidateIndex;
     s32 orientationActive;
     s32 horizontalTicks;
     s32 verticalTicks;
     s32 transitionActive;
     u32 flags;
-    void *surface;
-#line 34
+    CCollisionInfo2_t *motionSettings;
     CVector3 start;
     CVector3 end;
     CVector3 velocity;
@@ -44,22 +45,38 @@ typedef struct ActorMotion {
     CVector3 boundsMin;
     CVector3 boundsMax;
     f32 horizontalBounds[4];
-    s32 queryFlags; /* 0xAC */
+    u16 *floorPolygon;
     s32 collisionState;
     f32 damping;
     s32 mode;
-    u8 reservedBC[8];
+    s32 contactAuxValue;
+    s32 contactValue;
     s32 contactCount;
     CVector3 contacts[4];
     CVector3 normal;
-    void *unk104;
-#line 52
-    u8 reserved108[0x74];
+    LevelActor *hitActor;
+    s32 blockValue;
+    Block70 block10C;
     f32 blend;
     CVector3 interpolated;
-    u8 reserved18C[12];
+    CVector3 contactNormal;
     CVector3 position;
     CVector3 projectedOrientation;
+    s32 segmentProjection;
+    f32 groundProbeX;
+    f32 groundProbeY;
+    f32 groundProbeZ;
+    f32 previousContactX;
+    s32 previousContactBits;
+    f32 previousContactZ;
+    u32 probeFlags;
+    s32 probeWord1;
+    s32 probeWord2;
+    s32 probeWord3;
+    s32 probeWord4;
+    s32 probeWord5;
+    s32 probeWord6;
+    f32 heading;
 } ActorMotion;
 #if defined(__has_include)
 #endif

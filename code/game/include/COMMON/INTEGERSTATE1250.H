@@ -10,8 +10,6 @@ extern f32 g_playerDamageTimerDurationScale;
 struct PlayerForceMarkerStateView;
 typedef struct PlayerForceMarkerStateView PlayerForceMarkerStateView;
 
-struct PlayerTintBlendStateView;
-typedef struct PlayerTintBlendStateView PlayerTintBlendStateView;
 
 
 extern int Playerai_HasForceMarker(char *object);
@@ -20,7 +18,6 @@ extern int Playerai_HasForceMarker(char *object);
 struct ScoredPlayerRecord;
 typedef struct ScoredPlayerRecord ScoredPlayerRecord;
 
-struct PlayerForceMarkerCounterView;
 
 extern int Playerai_GetPlayerCount(void);
 
@@ -48,7 +45,6 @@ struct ScoredPlayerRecord {
     u8 pad16E4[4];
 };
 
-struct PlayerTintBlendStateView;
 
 struct PlayerForceMarkerHandleView;
 typedef struct PlayerForceMarkerHandleView PlayerForceMarkerHandleView;
@@ -78,8 +74,6 @@ struct PlayerForceMarkerHandleView;
 
 extern void Playerai_DrawForceMarker(char *player);
 
-struct PlayerForceMarkerCounterView;
-typedef struct PlayerForceMarkerCounterView PlayerForceMarkerCounterView;
 
 struct PlayerEffectTimerSet;
 typedef struct PlayerEffectTimerSet PlayerEffectTimerSet;

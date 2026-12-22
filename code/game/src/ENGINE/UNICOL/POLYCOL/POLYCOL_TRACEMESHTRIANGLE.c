@@ -42,7 +42,7 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
         G_Fatal("collision part %u names material %u of %u", (unsigned)index, (unsigned)part->material,
                 (unsigned)model->material_count);
     }
-    Ray180 *ray = ((Ray180 *)(context->ray));
+    ActorMotion *ray = context->ray;
     /* Bit 4 of the query flags marks a double sided surface, which is a material that culls nothing. */
     context->flags = model->materials[part->material].cull_mode == 0 ? 4u : 0u;
     const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
@@ -60,13 +60,13 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
             point.z = source[2];
             vertex->x = context->transform.m[0][0] * point.x + context->transform.m[1][0] * point.y +
                 context->transform.m[2][0] * point.z + context->transform.m[3][0];
-            vertex->clipFlags = Clip_AxisOutside(&vertex->x, &ray->radius, 0);
+            vertex->clipFlags = Clip_AxisOutside(&vertex->x, &ray->sweepExtentLast, 0);
             vertex->y = context->transform.m[0][1] * point.x + context->transform.m[1][1] * point.y +
                 context->transform.m[2][1] * point.z + context->transform.m[3][1];
-            vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->radius, 2);
+            vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->sweepExtentLast, 2);
             vertex->z = context->transform.m[0][2] * point.x + context->transform.m[1][2] * point.y +
                 context->transform.m[2][2] * point.z + context->transform.m[3][2];
-            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->radius) << 4;
+            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->sweepExtentLast) << 4;
             vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5;
         }
         if (vertices[0].clipFlags & vertices[1].clipFlags & vertices[2].clipFlags)
@@ -84,14 +84,14 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
 extern void Graphu64_CrossVectors(CVector3*,CVector3*,CVector3*);
 
 void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
-    extern s32 CCollision_TestSegmentPolygon(CapsuleSweep*,PolygonCCollisionTestSegmentPolygon*,s32);
+    extern s32 CCollision_TestSegmentPolygon(ActorMotion*,PolygonCCollisionTestSegmentPolygon*,s32);
     CVector3 vertex;
     CVector3 edgeA;
     CVector3 edgeB;
     Polygon polygon;
     CVector3 offset;
     CCollisionInfo2_t *surface;
-    CapsuleSweep *ray;
+    ActorMotion *ray;
     s32 i;
     s32 byteOffset;
     s32 sideType;
@@ -108,8 +108,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     /* Vertex storage starts at 0x18 in the shared collision query. */
     byteOffset=24;
     cursor=points;
-    ray=((CapsuleSweep *)(mesh->ray));
-#line 119
+    ray=mesh->ray;
     polygon.vertexCount=3;
     do {
         const float *position=((const float *)((*cursor)->position));
@@ -127,8 +126,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     Graphu64_SubtractVectors(&edgeB,&polygon.vertices[2],&polygon.vertices[1]);
     Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
     Graphu64_NormalizeVec3(&polygon.normal);
-    surface=((CCollisionInfo2_t *)(ray->surface));
-#line 135
+    surface=ray->motionSettings;
     polygon.input=mesh->element;
     polygon.index=-1;
     polygon.category=mesh->kind;
@@ -143,7 +141,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
         CCollision_TestSegmentPolygon(ray,&polygon,1);
         polygon.type=5;
         polygon.kind=(surface->dwFlags&0x100000)?7:surface->GroundBehavior;
-        if(polygon.normal.y!=0.0f) shift=ray->height;
+        if(polygon.normal.y!=0.0f) shift=ray->heightMargin;
         else shift=0.0f;
         i=0;
         do {
@@ -172,12 +170,12 @@ flatFace:
     }
 dispatch:
     if((u32)(polygon.type-5)<2) {
-        CCollision_TestOffsetPolygon(ray,0,ray->radius,&polygon,1);
-    } else if(ray->radius==0.0f && ray->secondaryRadius==0.0f) {
+        CCollision_TestOffsetPolygon(ray,0,ray->sweepExtentFirst,&polygon,1);
+    } else if(ray->sweepExtentFirst==0.0f && ray->radius==0.0f) {
         CCollision_TestSegmentPolygon(ray,&polygon,1);
     } else {
         offset.x=0.0f;
-        offset.y=ray->radius;
+        offset.y=ray->sweepExtentFirst;
         offset.z=0.0f;
         i=mesh->segments;
         while(--i!=-1) {
@@ -189,7 +187,7 @@ dispatch:
                 goto sweep;
             } else if((u32)(polygon.type-1)>=2) {
 sweep:
-                CCollision_TestOffsetPolygon(ray,&offset,ray->radius,&polygon,1);
+                CCollision_TestOffsetPolygon(ray,&offset,ray->sweepExtentFirst,&polygon,1);
             }
 skipSweep:
             offset.y+=mesh->step;

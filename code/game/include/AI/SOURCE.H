@@ -71,26 +71,6 @@ struct AiTarget;
 
 
 
-struct Source;
-struct Source {
-    u8 pad0;
-    s8 first; /* +0x1..0x3: copied from the definition by Actor_ApplyActorDefinition */
-    s8 second;
-    s8 send;
-    u8 pad4[4];
-    CVector3 position;
-    void *surface;
-#line 85
-    void *definition;
-#line 86
-    CVector3 velocity;
-    u8 pad28[0x10];
-    s32 flags38;
-    u8 pad3c[0x30];
-    f32 height;
-    u8 reserved070[0x90];
-    u32 flags; /* +0x100; probe 20261019T012702233005Z */
-};
 
 extern int g_navigationNodeCount;
 
@@ -115,8 +95,6 @@ typedef struct NavigationChaseResetView NavigationChaseResetView;
 
 
 
-struct Source;
-typedef struct Source Source;
 
 
 

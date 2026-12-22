@@ -1,4 +1,5 @@
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
 #include "TYPES.H"
 #include "ENGINE/UNICOL/PLANE.H"
@@ -23,7 +24,7 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
-static inline s32 accepts(CapsuleSweep *ray, Polygon *poly) {
+static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -31,17 +32,17 @@ static inline s32 accepts(CapsuleSweep *ray, Polygon *poly) {
         if ((u32)(poly->type - 5) < 2) {
             return 0;
         }
-        if (poly->t * ray->slack < -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de)) {
+        if (poly->t * ray->distance < -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de)) {
             return 0;
         }
     }
-    if (poly->t >= ray->nearest.t) {
+    if (poly->t >= ray->blend) {
         return 0;
     }
     return 1;
 }
 
-s32 CCollision_TestOffsetPolygon(CapsuleSweep *ray, CVector3 *offset, f32 radius, Polygon *poly, s32 keep) {
+s32 CCollision_TestOffsetPolygon(ActorMotion *ray, CVector3 *offset, f32 radius, Polygon *poly, s32 keep) {
     CVector3 start;
     CVector3 end;
     CVector3 shift;
@@ -69,7 +70,7 @@ s32 CCollision_TestOffsetPolygon(CapsuleSweep *ray, CVector3 *offset, f32 radius
     }
     Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
     if (keep != 0) {
-        ray->nearest = *poly;
+        ActorMotion_StoreNearestPolygon(ray, poly);
     }
     return 1;
 }

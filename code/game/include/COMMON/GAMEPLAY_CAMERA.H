@@ -118,7 +118,7 @@ struct GameplayCamera {
     char pad11C[4];
     s32 monochrome; /* 0x120: ribbons draw grey while set */
     u16 kickStep; /* +0x124: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    s16 reservedHalf;
+    u16 effectArg;
     CVector3 position; /* +0x128: camera position */
     char pad134[0x4];
     f32 roll; /* +0x138: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
@@ -135,7 +135,8 @@ struct GameplayCamera {
     f32 viewHeight; /* +0x2A0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 viewLeft;
     f32 viewTop;
-    char pad2AC[0x44];
+    char pad2AC[4];
+    UnitVp viewports[2];
     CQuatern clipPlanes[6];
     CVector3 clipBounds[2];
     CVector3 volumeBounds[2];
@@ -156,14 +157,14 @@ struct GameplayCamera {
     s32 fogNear; /* 0x53C */
     s32 previousFogNear;
     s32 fadeEnabled; /* 0x544 */
-    u8 reservedByteI;
-    u8 pad549;
+    s8 mode548;
+    s8 mode549;
     s8 fadeMode; /* 0x54A */
     s8 fadeRed, fadeGreen, fadeBlue;
     s8 fadeStart, fadeEnd, fadeStep, fadeState;
     u8 pad552[2];
     MessageList messageList; /* 0x554 */
-    u8 pad56C[4];
+    s32 disabled;
     struct Scene sceneEffects;
     IntrusiveList objects;
     f32 faceScreen[16]; /* 0xE54: billboard rotation facing the screen (m_mfFaceScreen) */

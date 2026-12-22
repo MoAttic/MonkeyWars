@@ -37,7 +37,6 @@ typedef struct PathMotionActorView PathMotionActorView;
 extern float k_deviceInitialCharge;
 
 
-struct ActorMotionState;
 struct LevelActor;
 
 struct PathMotionInterpolationState;
@@ -166,78 +165,6 @@ typedef struct ActorMotionResource {
 } ActorMotionResource;
 typedef struct ActorMotionHooks { void *reserved[2]; void *onStep; u8 padC[0x10]; s32 flags; } ActorMotionHooks;
 #line 166
-/* The motion record of a device actor. It is the behavior record of the actor, struct Dest, seen under the names the
-   device code reads: every member sits at the place the same member of struct Dest has. */
-typedef struct ActorMotionState {
-    s32 flags;
-    s32 health;
-    s32 maxHealth;
-    s32 handle;
-    s8 level;
-    u8 state12, state13;
-    s8 state14[4];
-    f32 initialScale;
-    void *table;
-    void *hooks;
-    s8 mode;
-    s8 action;
-    s8 state;
-    u32 old_entry_flags;
-    u32 entry_flags;
-    f32 timer;
-    f32 motionThreshold;
-    CVector3 position;
-    CVector3 previousPosition;
-    f32 height;
-    f32 speed;
-    void *target;
-    s32 animationCount[3];
-    void *lockOn;
-    f32 height8C;
-    f32 height90;
-    s8 routeMode;
-    u8 route;
-    u16 start;
-    u16 destination;
-    f32 height9C;
-    CVector3 base;
-    void *surfaceAC;
-    CVector3 positionB0;
-    void *surfaceBC;
-    f32 scale;
-    f32 entry_scale;
-    s16 result;
-    s8 state_result;
-    s8 actionPending;
-    s8 secondaryLevel;
-    s32 actionReady;
-    CVector3 muzzle;
-    void *sound;
-    u8 pending;
-    s16 channel;
-    void *update;
-    void *secondaryUpdate;
-    void *event;
-    void *updateStatus;
-    void *transform;
-    void *updateAngle;
-    s32 fireSequence;
-    s32 animation;
-    s32 remainingCount;
-    s32 reservedWord12C;
-    s32 reservedWord130;
-    f32 initialCharge;
-    f32 chargeReserve;
-    f32 yaw;
-    f32 pitch;
-    f32 progress;
-    s32 reservedWord144;
-    s32 reservedWord148;
-    s32 reservedWord14C;
-    s32 reservedWord150;
-    s32 reservedWord168;
-    s32 openTimer;
-} ActorMotionState;
 #if defined(__has_include)
 #endif
 #endif

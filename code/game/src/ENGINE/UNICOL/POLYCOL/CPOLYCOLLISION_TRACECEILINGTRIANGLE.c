@@ -14,13 +14,13 @@
 #include "COMMON/OBJB.H"
 #include "COMMON/TRIPLE.H"
 #include "ANIM/CPOLYCOLLISION_TRACECEILINGTRIANGLE.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "assets/pack_model.h"
 
 extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
 
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
 extern void CPlane_BuildTriangleNormal(QueryE0 *query);
 
@@ -65,32 +65,30 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     }
 }
 
-void CPolyCollision_TraceCeilingTriangle(ActorB0 *actor) {
-    extern s32 CCollision_TestSegmentPolygon(ActorB0 *, QueryE0 *, s32);
+void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor) {
+    extern s32 CCollision_TestSegmentPolygon(ActorMotion *, QueryE0 *, s32);
     QueryE0 query;
     u8 *data;
-    s32 *flags;
-    void *resource;
+    CCollisionInfo2_t *flags;
+    const Shared_Surface *resource;
     s32 i;
     f32 height;
 
     __builtin_memset(&query, 0, sizeof(query));
 
-    data = ((u8 *)(actor->data));
-#line 78
-    flags = ((s32 *)(actor->flags));
-#line 79
+    data = (u8 *)actor->floorPolygon;
+    flags = actor->motionSettings;
     if (data != 0) {
-        resource = Scene_GetModelRecordByIndexPointer(&g_world, (u16 *)data);
+        resource = Scene_GetModelRecordByIndexPointer(&g_world, actor->floorPolygon);
         if (resource != 0) {
-          if ((*flags & 8) != 0) {
-           if ((*flags & 0x100000) == 0) {
+          if ((flags->dwFlags & 8) != 0) {
+           if ((flags->dwFlags & 0x100000) == 0) {
             query.word14 = 3;
             for (i = 0; i < 3; i++) {
                 CollisionBuildVertex *vtx = ((CollisionBuildVertex *)(((CollisionBuildTriangle *)data)->fields.v[i]));
                 query.vectors[2 - i].x = vtx->x;
                 query.vectors[2 - i].y = vtx->ceiling +
-                                         actor->height;
+                                         actor->heightMargin;
                 query.vectors[2 - i].z = vtx->z;
 #line 90
             }
@@ -98,15 +96,14 @@ void CPolyCollision_TraceCeilingTriangle(ActorB0 *actor) {
             height = query.result.y;
             if ((0.10000000149011612f) < height) {
                 query.word0 = 5;
-                query.word4 = ((CCollisionInfo2_t *)flags)->WaterFriction;
-                query.word8 = ((CCollisionInfo2_t *)flags)->GroundBehavior;
-                ((query.input) = (void *)(0));
-#line 98
+                query.word4 = flags->WaterFriction;
+                query.word8 = flags->GroundBehavior;
+                query.input = 0;
                 query.index = -1;
                 query.word10 = 0;
-                if ((((Shared_Surface *)resource)->flags & 0x400000) != 0) {
+                if ((resource->flags & 0x400000) != 0) {
                     query.wordC = 7;
-                } else if ((((Shared_Surface *)resource)->flags52 & 0x80) != 0) {
+                } else if ((resource->flags52 & 0x80) != 0) {
                     query.wordC = 8;
                 } else {
                     query.wordC = 1;

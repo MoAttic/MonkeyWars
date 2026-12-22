@@ -8,8 +8,6 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHAREDPLAYER.H"
 struct LevelActor;
-struct SceneActorUpdateLists;
-typedef struct SceneActorUpdateLists SceneActorUpdateLists;
 
 
 struct SceneModelIdTable;
@@ -23,8 +21,6 @@ typedef struct Entity Entity;
 
 
 
-struct ScenePackResourceView;
-typedef struct ScenePackResourceView ScenePackResourceView;
 
 struct SceneModelBankView;
 typedef struct SceneModelBankView SceneModelBankView;
@@ -68,20 +64,8 @@ struct GlobalMode;
 struct ObjectSceneDrawCachedOpaqueGeometry;
 typedef struct ObjectSceneDrawCachedOpaqueGeometry ObjectSceneDrawCachedOpaqueGeometry;
 
-struct ScenePackResourceView;
 
 
-struct SceneActorUpdateLists;
-struct SceneActorUpdateLists {
-    char pad0[0xC50];
-    void *objects[128];
-#line 95
-    s32 count;
-    char padE54[0x10BC - 0xE54];
-    s32 lateCount;
-    void *late[64];
-#line 99
-};
 
 struct SceneModelBankView;
 struct SceneModelIdTable;

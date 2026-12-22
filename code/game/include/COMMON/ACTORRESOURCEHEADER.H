@@ -125,24 +125,7 @@ extern float g_actorDefaultOffsetValue;
 extern float g_affinePackUnsignedThresholdsRowZero[2];
 
 
-struct ActorAnimationResourceView;
-typedef struct ActorAnimationResourceView ActorAnimationResourceView;
 
-struct ActorAnimationResourceView;
-struct ActorAnimationResourceView {
-    char pad0[0x8];
-    CVector3 position;
-    char pad14[0xC4 - 0x14];
-    s32 resource;
-    char padC8[8];
-    s32 resourceFlags;
-    char padD4[0x100 - 0xD4];
-    s32 flags;
-    f32 animationTime;
-    char pad108[0x1D8 - 0x108];
-    void *owner;
-#line 154
-};
 
 struct ResourceLookupPointerView;
 typedef struct ResourceLookupPointerView ResourceLookupPointerView;
@@ -192,7 +175,7 @@ extern float g_affinePackUnsignedThresholdsRowTwo[2];
 struct ActorEffectFlagsView;
 typedef struct ActorEffectFlagsView ActorEffectFlagsView;
 
-struct Shared_CollisionActor;
+struct LevelActor;
 
 extern float g_affinePackUnsignedThresholdsRowOne[2];
 

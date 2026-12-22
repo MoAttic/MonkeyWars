@@ -18,8 +18,6 @@ extern void Playerai_NoopRoundEndViewAngles_de(void);
 
 extern void Playerai_SetRunEndFlag(struct SharedPlayer *player);
 
-struct PlayerSequenceRunEndActorView;
-typedef struct PlayerSequenceRunEndActorView PlayerSequenceRunEndActorView;
 
 extern void Player_AimPreviousPositionAtReset(void *aimPlayerState);
 
@@ -105,28 +103,6 @@ extern void Player_ResetStunFlags(void *actorState);
 
 extern void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de(void);
 
-struct PlayerSequenceRunEndActorView;
-struct PlayerSequenceRunEndActorView {
-    char pad0[0x50];
-    f32 scaleX;
-    char pad50[0x54 - 0x50 - sizeof(f32)];
-    f32 scaleY;
-    char pad54[0x58 - 0x54 - sizeof(f32)];
-    f32 scaleZ;
-    char pad58[0x658 - 0x58 - sizeof(f32)];
-    f32 poseTimer;
-    char pad658[0x122C - 0x658 - sizeof(f32)];
-    s32 reactionFlags;
-    char pad122C[0x1230 - 0x122C - sizeof(s32)];
-    s32 tintTime;
-    char pad1230[0x1238 - 0x1230 - sizeof(s32)];
-    s32 tintMode;
-    char pad1238[0x13C8 - 0x1238 - sizeof(s32)];
-    s32 overkill;
-    char pad13C8[0x1454 - 0x13C8 - sizeof(s32)];
-    void *controller;
-#line 126
-};
 
 
 extern float g_playerFloatReverseAnimationThreshold;

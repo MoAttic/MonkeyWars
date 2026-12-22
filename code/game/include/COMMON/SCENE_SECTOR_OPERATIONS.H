@@ -4,5 +4,5 @@
 #include "COMMON/WORLDSORTENTRY.H"
 s32 Scene_TestSectorSectionTwoEntries(struct Shared_World *world);
 void *Scene_GetStridedActorRecord(struct Shared_World *world, int index);
-void Scene_CollectSecondarySpecialActors(LevelActorArrayView *scene);
+void Scene_CollectSecondarySpecialActors(struct Shared_World *scene);
 #endif

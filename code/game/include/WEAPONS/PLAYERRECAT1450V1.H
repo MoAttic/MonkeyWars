@@ -104,7 +104,7 @@ typedef struct WeaponSwitchActionView WeaponSwitchActionView;
 
 extern s32 Weapon_IsSpecialSwitchGroup(s32 weaponId);
 
-struct Shared_ActorView;
+struct SharedPlayer;
 
 
 extern float g_weaponEightChargeRateScale[2];
@@ -137,7 +137,7 @@ extern void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFir
 
 
 extern void YawMatrixLocal(void *, float);
-extern void Playerai_StartPrimaryAttachedSound(struct Shared_ActorView *actor, s32 soundId);
+extern void Playerai_StartPrimaryAttachedSound(struct SharedPlayer *actor, s32 soundId);
 extern void YawMatrixLocal(void *, f32);
 #if defined(__has_include)
 #endif

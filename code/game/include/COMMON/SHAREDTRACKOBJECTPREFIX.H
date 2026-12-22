@@ -7,7 +7,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 
 
-struct SharedTrackObject;
 
 
 

@@ -40,8 +40,6 @@ struct SourceBarrelUpdateActorController {
     s32 active;
 };
 
-struct CActor_t;
-typedef struct CActor_t CActor_t;
 
 struct BarrelAnchorActorView;
 struct s_CTargetInfo;
@@ -110,18 +108,6 @@ extern float g_barrelClearAimClearance;
 struct DestBarrelUpdateActorController;
 typedef struct DestBarrelUpdateActorController DestBarrelUpdateActorController;
 
-struct CActor_t;
-struct CActor_t {
-    u8 type;
-    u8 pad001[0x1B];
-    CVector3 position;
-    u8 pad028[0xBC];
-    u16 objectId;
-    u8 pad0E6[0x10A];
-    s32 eventValue;
-    u8 pad1F4[0xA8];
-    s32 eventCount;
-};
 
 
 

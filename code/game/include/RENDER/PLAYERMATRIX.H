@@ -11,6 +11,6 @@ extern void PlayerMatrix_EnableCollisionFlags(void *object);
 extern void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags);
 extern void PlayerMatrix_DisableEventActor(void *event);
 extern void PlayerMatrix_MarkCloseRequested(char *object, unsigned int *flags);
-extern void PlayerMatrix_MarkOpenAndResetTimer(struct LevelActor *actor, struct ActorMotionState *motionState);
+extern void PlayerMatrix_MarkOpenAndResetTimer(struct LevelActor *actor, struct Dest *motionState);
 extern int PlayerMatrix_ClearCollisionBit(void * player);
 #endif

@@ -8,6 +8,14 @@
 #include "COMMON/OSTHREAD_S.H"
 #include "COMMON/PAK_MENU.H"
 #include "COMMON/SHAREDPLAYER.H"
+
+/* Defined before the player header because the overlay mover table of GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H
+ * needs it while SharedPlayer is being declared. */
+typedef struct ImageTableEntry {
+    s32 offset;
+    u8 pad4[4];
+} ImageTableEntry;
+
 #include "COMMON/VECTOR4F.H"
 
 
@@ -400,15 +408,6 @@ struct ResourceSmpFlickerCreateFlickerWidget {
 };
 
 struct Field_s32_2E0;
-
-struct ImageTableEntry;
-typedef struct ImageTableEntry ImageTableEntry;
-
-struct ImageTableEntry;
-struct ImageTableEntry {
-    s32 offset;
-    u8 pad4[4];
-};
 
 struct ControllerPortView;
 struct ControllerPortView {
@@ -1015,8 +1014,6 @@ struct ChoiceMenuState {
     s32 nextScreen;
 };
 
-struct CachedPlayerModelView;
-typedef struct CachedPlayerModelView CachedPlayerModelView;
 
 struct PlayerBodyPositionYawView;
 typedef struct PlayerBodyPositionYawView PlayerBodyPositionYawView;
@@ -1225,8 +1222,6 @@ struct UnitVtx;
 typedef struct UnitVtx UnitVtx;
 
 
-struct ActorBarrelIsTargetInViewCone;
-typedef struct ActorBarrelIsTargetInViewCone ActorBarrelIsTargetInViewCone;
 
 struct Shield;
 struct Shield {
@@ -1552,7 +1547,6 @@ struct PlayerBodyPositionYawView {
     f32 yaw;
 };
 
-struct Field_void_80;
 
 
 struct GameModeEnableView;
@@ -1751,22 +1745,6 @@ typedef struct ListPreviousLinkView ListPreviousLinkView;
 struct NavigationBrainView;
 typedef struct NavigationBrainView NavigationBrainView;
 
-struct CachedPlayerModelView;
-struct CachedPlayerModelView {
-    char pad0[0x8];
-    f32 positionX;
-    char pad8[0x10 - 0x8 - sizeof(f32)];
-    f32 positionZ;
-    char pad10[0xC4 - 0x10 - sizeof(f32)];
-    s32 resourceKey;
-    char padC4[0xD0 - 0xC4 - sizeof(s32)];
-    s32 resourceFlags;
-    char padD0[0x100 - 0xD0 - sizeof(s32)];
-    s32 renderFlags;
-    char pad100[0x1D8 - 0x100 - sizeof(s32)];
-    void *player;
-#line 1877
-};
 
 struct TrackRequestIds;
 typedef struct TrackRequestIds TrackRequestIds;
@@ -2104,16 +2082,7 @@ struct TrackAngleKindView;
 typedef struct TrackAngleKindView TrackAngleKindView;
 
 
-struct ActorBarrelIsTargetInViewCone;
-struct ActorBarrelIsTargetInViewCone {
-    char pad0[8];
-    CVector3 position;
-    char pad14[0x70 - 0x14];
-    f32 eye;
-};
 
-struct WorldSceneDispatchEnabledEntityTrigger;
-typedef struct WorldSceneDispatchEnabledEntityTrigger WorldSceneDispatchEnabledEntityTrigger;
 
 struct BreakableDamageScaleView;
 typedef struct BreakableDamageScaleView BreakableDamageScaleView;
@@ -2162,20 +2131,8 @@ struct TrackRequestIds {
     unsigned short variantId;
 };
 
-struct WorldSceneDispatchEnabledEntityTrigger;
-struct WorldSceneDispatchEnabledEntityTrigger {
-    u8 padding000[0x80];
-    void *levels;
-#line 2314
-    void *secondaryLevels;
-#line 2315
-    u8 padding088[0x1B384];
-    s32 level; /* 0x1B40C */
-};
 
 
-struct Field_void_80;
-typedef struct Field_void_80 Field_void_80;
 
 struct CacheResourceNode;
 struct CacheResourceNode {

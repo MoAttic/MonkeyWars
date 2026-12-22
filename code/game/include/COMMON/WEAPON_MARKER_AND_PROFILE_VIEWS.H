@@ -56,12 +56,6 @@ extern int g_weaponHandMirrorX;
 
 extern float g_weaponMarkerDeltaScale;
 
-struct WeaponMarkerCallbackView;
-struct WeaponMarkerCallbackView {
-    unsigned char padding_0[92];
-    void *callback;
-#line 66
-};
 
 extern void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState);
 
@@ -135,8 +129,6 @@ extern float g_weaponChargeSpinScale;
 
 extern int g_weaponHandMirrorZ;
 
-struct WeaponMarkerCallbackView;
-typedef struct WeaponMarkerCallbackView WeaponMarkerCallbackView;
 
 struct WeaponAnimationState;
 typedef struct WeaponAnimationState WeaponAnimationState;

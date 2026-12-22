@@ -49,7 +49,6 @@ struct Shared_MenuData {
 #include "COMMON/SHAREDPLAYER.H"
 typedef void (*Shared_ContextCallback)(void *);
 typedef void (*Shared_MenuVoidCallback)(void);
-struct SharedTrackObject;
 #include "COMMON/KEYRECAT1C.H"
 typedef struct Shared_MenuContext Shared_MenuContext;
 struct Shared_MenuContext {

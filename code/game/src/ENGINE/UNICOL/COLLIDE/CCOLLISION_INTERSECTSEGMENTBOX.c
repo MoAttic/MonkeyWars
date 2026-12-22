@@ -29,8 +29,7 @@ s32 CCollision_ApplyMotionResponse(ActorMotion *a) {
     CVector3 *delta;
     f32 step, highest, d, scale, damping, fraction;
     s32 i, active, type, timer;
-    settings=((CCollisionInfo2_t *)(a->surface));
-#line 33
+    settings=a->motionSettings;
     if (a->collisionState!=0) {
     Graphu64_NormalizeVec3(&a->normal.x);
     step=k_collisionRetreatStepBase_de*g_collisionRetreatStepScale;
@@ -179,7 +178,7 @@ if(a->horizontalTicks==0){a->velocity.x=a->velocity.z=0.0f;} timer=a->horizontal
  * approaches, and the first such hit nearer than the ray's current nearest hit whose point lies within the
  * face's other two extents is written out. Returns whether the box was hit. */
 
-s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out) {
+s32 CCollision_IntersectSegmentBox(ActorMotion *ray, Box *box, f32 *out) {
     CVector3 hit;
     CVector3 *start;
     CVector3 *end;
@@ -198,9 +197,9 @@ s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out) {
         } else {
             t = (start->x - box->max.x) / (start->x - end->x);
         }
-        if (t < ray->nearest) {
-            hit.y = start->y + t * ray->dir.y;
-            hit.z = start->z + t * ray->dir.z;
+        if (t < ray->blend) {
+            hit.y = start->y + t * ray->velocity.y;
+            hit.z = start->z + t * ray->velocity.z;
             if (box->min.y <= hit.y && hit.y <= box->max.y && box->min.z <= hit.z && hit.z <= box->max.z) {
                 *out = t;
                 return 1;
@@ -213,9 +212,9 @@ s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out) {
         } else {
             t = (start->y - box->max.y) / (start->y - end->y);
         }
-        if (t < ray->nearest) {
-            hit.x = start->x + t * ray->dir.x;
-            hit.z = start->z + t * ray->dir.z;
+        if (t < ray->blend) {
+            hit.x = start->x + t * ray->velocity.x;
+            hit.z = start->z + t * ray->velocity.z;
             if (box->min.x <= hit.x && hit.x <= box->max.x && box->min.z <= hit.z && hit.z <= box->max.z) {
                 *out = t;
                 return 1;
@@ -228,9 +227,9 @@ s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out) {
         } else {
             t = (start->z - box->max.z) / (start->z - end->z);
         }
-        if (t < ray->nearest) {
-            hit.x = start->x + t * ray->dir.x;
-            hit.y = start->y + t * ray->dir.y;
+        if (t < ray->blend) {
+            hit.x = start->x + t * ray->velocity.x;
+            hit.y = start->y + t * ray->velocity.y;
             if (box->min.x <= hit.x && hit.x <= box->max.x && box->min.y <= hit.y && hit.y <= box->max.y) {
                 *out = t;
                 return 1;
@@ -246,7 +245,7 @@ s32 CCollision_IntersectSegmentBox(Ray *ray, Box *box, f32 *out) {
  * the other axis's extent (using the ray's direction at 0x5C/0x64); the accepted parameter is stored and 1
  * is returned, 0 when the segment misses. */
 
-s32 CCollision_IntersectSegmentRectangle(Ray *ray, CQuatern *rect, f32 *t) {
+s32 CCollision_IntersectSegmentRectangle(ActorMotion *ray, CQuatern *rect, f32 *t) {
     CVector3 *start;
     CVector3 *end;
     f32 a;
@@ -268,8 +267,8 @@ s32 CCollision_IntersectSegmentRectangle(Ray *ray, CQuatern *rect, f32 *t) {
         } else {
             param = (a - rect->z) / (a - b);
         }
-        if (param < ray->nearest) {
-            hit.z = start->z + param * ray->dir.z;
+        if (param < ray->blend) {
+            hit.z = start->z + param * ray->velocity.z;
             if (rect->y <= hit.z && hit.z <= rect->w) {
                 *t = param;
                 return 1;
@@ -286,10 +285,10 @@ s32 CCollision_IntersectSegmentRectangle(Ray *ray, CQuatern *rect, f32 *t) {
     } else {
         param = (a - rect->w) / (a - b);
     }
-    if (!(param < ray->nearest)) {
+    if (!(param < ray->blend)) {
         return 0;
     }
-    hit.x = start->x + param * ray->dir.x;
+    hit.x = start->x + param * ray->velocity.x;
     if (rect->x <= hit.x && hit.x <= rect->z) {
         *t = param;
         return 1;

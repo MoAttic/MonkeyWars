@@ -69,18 +69,6 @@ struct SpecialPickupPlayerOptions {
     u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
 };
 
-typedef struct SpecialPickupLinkedPlayerView SpecialPickupLinkedPlayerView;
-struct SpecialPickupLinkedPlayerView {
-    char pad0[__builtin_offsetof(SpecialPickupRecipientView, options)];
-    void *options; void *messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0xBFC];
-    f32 bonusDuration; /* +0x11DC: src/Pickup_ApplySpecialPickup.c */
-    char pad11E0[0x4C];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    char pad1230[0x4B0];
-    void *nextPlayer; /* +0x16E0: src/Pickup_ApplySpecialPickup.c */
-    char pad16E4[0x4];
-};
 
 typedef struct SpecialPickupLinkedPlayerOptions SpecialPickupLinkedPlayerOptions;
 struct SpecialPickupLinkedPlayerOptions {
@@ -92,10 +80,10 @@ struct SpecialPickupLinkedPlayerOptions {
    g_frontendScreenStatus at +0x44, whose modes block g_matchRoundCounters (+0x185C) the pickup commands write. */
 typedef struct Shared_FullPlayerMenuGlobals Shared_FullPlayerMenuGlobals;
 struct Shared_FullPlayerMenuGlobals {
-    struct SpecialPickupLinkedPlayerView * entries; /* +0x0: player records, native pointer */
+    struct SharedPlayer * entries; /* +0x0: player records, native pointer */
     s32 count; /* +0x4 */
     u8 pad8[0x14];
-    struct SpecialPickupLinkedPlayerView * players; /* +0x1C: active players, native pointer */
+    struct SharedPlayer * players; /* +0x1C: active players, native pointer */
     u8 pad20[0x24];
     union {
         MenuMatchGlobals match; /* +0x44: g_frontendScreenStatus */

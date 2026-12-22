@@ -7,31 +7,10 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
+#include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/FIELD_VEC_B0.H"
-struct Ray180;
 struct CCollisionInfo2_t;
-struct Ray180 {
-    char pad0[0x8];
-    f32 spacing;
-    f32 secondaryRadius;
-    f32 length;
-    char pad14[0x4];
-    f32 radius;
-    f32 height; /* 0x1C */
-    char pad20[0x1C];
-    u32 flags; /* 0x3C */
-    void *surface;
-#line 23
-    CVector3 start;
-    CVector3 end;
-    char pad5C[0x24];
-    f32 scale;
-    Box box;
-    CQuatern rect;
-    char padAC[0xD0];
-    f32 nearest;
-};
 
 struct EntryC;
 typedef struct EntryC EntryC;
@@ -64,8 +43,6 @@ extern float g_frontPlaneIntersectionFallbackFraction;
 struct RayEntryBlock;
 typedef struct RayEntryBlock RayEntryBlock;
 
-struct PlatformSavedCollisionQueryView;
-typedef struct PlatformSavedCollisionQueryView PlatformSavedCollisionQueryView;
 
 struct PlatformCollisionEntryOwner;
 typedef struct PlatformCollisionEntryOwner PlatformCollisionEntryOwner;
@@ -77,20 +54,6 @@ struct PlatformCollisionEntryOwner {
 #line 72
 };
 
-struct ActorCPlatformCollisionTraceShape;
-struct ActorCPlatformCollisionTraceShape {
-    void *owner;
-#line 77
-    u8 pad04[8];
-    f32 radius;
-    u8 pad10[0x30];
-    void *collisionShape;
-#line 81
-    u8 pad44[0x18];
-    f32 movementX;
-    f32 movementY;
-    f32 movementZ;
-};
 
 struct InputCPlatformCollisionLiftActorToSurface;
 typedef struct InputCPlatformCollisionLiftActorToSurface InputCPlatformCollisionLiftActorToSurface;
@@ -98,12 +61,8 @@ typedef struct InputCPlatformCollisionLiftActorToSurface InputCPlatformCollision
 struct ContextB0;
 typedef struct ContextB0 ContextB0;
 
-struct PlatformMovementView;
-typedef struct PlatformMovementView PlatformMovementView;
 
 
-struct Ray180;
-typedef struct Ray180 Ray180;
 
 struct SurfaceHit;
 typedef struct SurfaceHit SurfaceHit;
@@ -142,8 +101,6 @@ struct PlatformCollisionQuery {
     u8 pad5C[0x84];
 };
 
-struct ActorCPlatformCollisionTraceShape;
-typedef struct ActorCPlatformCollisionTraceShape ActorCPlatformCollisionTraceShape;
 
 struct Footprint;
 typedef struct Footprint Footprint;
@@ -168,41 +125,14 @@ struct Footprint {
 };
 
 
-struct ActorB0;
-struct ActorB0 {
-    u8 pad0[0x1C];
-    f32 height; /* 0x1C */
-    u8 pad20[0x20];
-    void *flags;
-#line 166
-    u8 pad44[0x68];
-    void *data;
-#line 168
-};
 
 
-struct PlatformRadiusMovementView;
-struct PlatformRadiusMovementView {
-    unsigned char padding_0[12];
-    f32 radius;
-    unsigned char padding_10[76];
-    f32 movementX;
-    f32 movementY;
-    f32 movementZ;
-};
 
 struct PlatformCollisionQuery;
 typedef struct PlatformCollisionQuery PlatformCollisionQuery;
 
 struct IntPair;
 
-struct PlatformMovementView;
-struct PlatformMovementView {
-    unsigned char padding_0[92];
-    f32 movementX;
-    f32 movementY;
-    f32 movementZ;
-};
 
 struct RayCornerBounds;
 struct RayCornerBounds {
@@ -243,13 +173,26 @@ struct SurfaceHit {
     u8 pad5C[0x80];
 };
 
-struct PlatformSavedCollisionQueryView;
-struct PlatformSavedCollisionQueryView {
-    u8 pad00[0x3C];
-    s32 flags;
-    u8 pad40[0x70];
-    SurfaceHit saved_query;
-};
+/* Keeps a surface hit as the nearest contact of a motion: the last 0x80 bytes of the hit are the motion block, the blend
+ * and the interpolated position. */
+static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const struct SurfaceHit *hit) {
+    motion->collisionState = hit->word0;
+    __builtin_memcpy(&motion->damping, &hit->word4, sizeof(motion->damping));
+    motion->mode = hit->word8;
+    motion->contactAuxValue = hit->wordC;
+    motion->contactValue = hit->word10;
+    motion->contactCount = hit->valid;
+    motion->contacts[0] = hit->point;
+    __builtin_memcpy(&motion->contacts[1], hit->pad24, sizeof(motion->contacts[1]) * 3);
+    motion->normal = hit->normal;
+    motion->hitActor = hit->input;
+    motion->blockValue = hit->index;
+    __builtin_memcpy(&motion->block10C, hit->pad5C, sizeof(motion->block10C));
+    __builtin_memcpy(&motion->blend, hit->pad5C + sizeof(motion->block10C), sizeof(motion->blend));
+    __builtin_memcpy(&motion->interpolated, hit->pad5C + sizeof(motion->block10C) + sizeof(motion->blend),
+                     sizeof(motion->interpolated));
+}
+
 
 struct PlatformActivityPhaseView;
 typedef struct PlatformActivityPhaseView PlatformActivityPhaseView;
@@ -263,8 +206,6 @@ struct CollisionKindRecord {
 struct QueryE0;
 typedef struct QueryE0 QueryE0;
 
-struct ActorB0;
-typedef struct ActorB0 ActorB0;
 
 
 struct ContextB0;
@@ -290,8 +231,6 @@ struct ContextB0 {
     char padAC[0x4];
 };
 
-struct PlatformRadiusMovementView;
-typedef struct PlatformRadiusMovementView PlatformRadiusMovementView;
 
 
 struct CollisionProbe;
@@ -333,15 +272,6 @@ struct QueryE0 {
     u8 pad5C[0x84];
 };
 
-struct ActorCPlatformCollisionPushActorFromBox;
-struct ActorCPlatformCollisionPushActorFromBox {
-    u8 pad00[0x3C];
-    s32 flags;
-    u8 pad40[0x1C];
-    CVector3 movement; /* 0x5C */
-    u8 pad68[0x48];
-    SurfaceHit saved_query;
-};
 
 struct PlatformActivityPhaseView;
 struct PlatformActivityPhaseView {
@@ -351,20 +281,7 @@ struct PlatformActivityPhaseView {
     f32 bottom;
 };
 
-struct ActorCPlatformCollisionProcessRiderMotion;
-struct ActorCPlatformCollisionProcessRiderMotion {
-    void *owner;
-#line 336
-    u8 pad04[0x3C];
-    void *flags;
-#line 338
-    Triple previous;
-    Triple position;
-    Triple delta;
-};
 
-struct ActorCPlatformCollisionProcessRiderMotion;
-typedef struct ActorCPlatformCollisionProcessRiderMotion ActorCPlatformCollisionProcessRiderMotion;
 
 struct CollisionProbe;
 typedef struct CollisionProbe CollisionProbe;
@@ -389,8 +306,6 @@ struct InputCPlatformCollisionLiftActorToSurface {
 struct PlatformHeightView;
 typedef struct PlatformHeightView PlatformHeightView;
 
-struct ActorCPlatformCollisionPushActorFromBox;
-typedef struct ActorCPlatformCollisionPushActorFromBox ActorCPlatformCollisionPushActorFromBox;
 
 
 struct RayCornerBounds;

@@ -4,5 +4,4 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 
 
-struct SharedTrackObject;
 #endif

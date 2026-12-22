@@ -4,30 +4,6 @@
 #define COMMON_PARTICLE_ATTACHMENT_AND_OWNER_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-struct ObjParticleInitializeAttachmentsAndSound;
-struct ObjParticleInitializeAttachmentsAndSound {
-    char pad0[4];
-    u16 modelId;
-    char pad6[2];
-    s32 positionX;
-    s32 positionY;
-    s32 positionZ;
-    char pad14[8];
-    CVector3 rotation; /* 0x1C */
-    char pad28[0x34];
-    u32 flags;
-    char pad60[0xB8];
-    void *effectFlags;
-#line 19
-    char pad11C[0x10];
-    void *effectResource;
-#line 21
-    s32 effectIndex; /* 0x130 */
-    s32 effectCount; /* 0x134 */
-    s32 soundHandle;
-    char pad13C[0x1D9 - 0x13C];
-    u8 active1D9;
-};
 
 
 
@@ -47,8 +23,6 @@ struct ParticleObjectLinkView {
     s32 reservedWord1E4;
 };
 
-struct TrailActor;
-typedef struct TrailActor TrailActor;
 
 
 
@@ -72,8 +46,6 @@ struct ParticleKindFlagsView {
     s32 flags;
 };
 
-struct ObjParticleInitializeAttachmentsAndSound;
-typedef struct ObjParticleInitializeAttachmentsAndSound ObjParticleInitializeAttachmentsAndSound;
 
 
 
@@ -105,26 +77,7 @@ struct TrailNode {
     void *state;
 #line 109
 };
-struct TrailActor;
 struct TrailNode;
-struct TrailActor {
-    char pad0[4];
-    u16 model;
-    char pad6[2];
-    Triple origin;
-    char pad14[8];
-    Triple position;
-    char pad28[0x118 - 0x28];
-    void *node;
-#line 121
-    char pad11C[0x12C - 0x11C];
-    void *owner;
-#line 123
-    s32 property;
-    s32 type;
-    char pad138[0x168 - 0x138];
-    Triple end;
-};
 
 extern float g_particleAveragePositionConstants[2];
 

@@ -3,6 +3,7 @@
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MOTION_STEP.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RENDERSORTRECORD.H"
 #include "TYPES.H"
@@ -63,8 +64,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     special = 0;
     owner = ((LevelActor *)(motion->actor));
 #line 64
-    surface = ((CCollisionInfo2_t *)(motion->surface));
-#line 65
+    surface = motion->motionSettings;
     if (owner->kind == 1 && ((struct ActorDefinitionFlagsView *)(owner->definition))->kind == 2) {
 #line 66
         if (entity->kind == owner->kind) {
@@ -145,7 +145,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     contact.kind = special != 0 ? 7 : surface->InstanceBehavior;
     CCollision_TestRayCylinder(motion, &entity->position0, radius,
                     top - sweep->bottom, bottom - sweep->top, 1, &contact, 1);
-    if (special != 0 && ((LevelActor *)(motion->unk104))!= entity &&
+    if (special != 0 && motion->hitActor != entity &&
 #line 142
         sweep->bottom1 <= top && bottom < sweep->top1) {
         deltaX = entityX - ownerX;
@@ -156,7 +156,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
             contact.normal.y = 0.0f;
             contact.normal.z = 0.0f;
             contact.hit = motion->start;
-            *(BoxContactPolygon *)&motion->collisionState = contact;
+            ActorMotion_StoreNearestBoxContact(motion, &contact);
         }
     }
 }
@@ -170,7 +170,7 @@ typedef struct Query Query;
 
 extern void Instcol_TestEntityContact(ActorMotion *, Query *, LevelActor *);
 
-void CInstanceCollision_TraceInteractiveActors(char *obj) {
+void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj) {
     Query query;
     Query *q;
     CCollisionInfo2_t *shape;
@@ -182,43 +182,42 @@ void CInstanceCollision_TraceInteractiveActors(char *obj) {
     f32 radius;
     f32 bound;
 
-    shape = ((CCollisionInfo2_t *)(((ActorMotion *)obj)->surface));
-#line 178
+    shape = obj->motionSettings;
     if (shape->InstanceBehavior == 0 || shape == (void *)&g_collisionSurfaceExcludedFromTrace) {
         return;
     }
     table = &g_world;
     q = &query;
-    radius = ((ActorMotion *)obj)->radius;
-    self = ((void *)(((ActorMotion *)obj)->actor));
+    radius = obj->radius;
+    self = ((void *)(obj->actor));
 #line 185
     q->radius = radius;
     count = table->interactiveCount;
     q->flag = shape->dwFlags & 0x400;
-    q->bottom = ((ActorMotion *)obj)->bottom;
-    q->top = q->bottom + ((ActorMotion *)obj)->height;
-    q->bottom1 = ((ActorMotion *)obj)->start.y + q->bottom;
-    q->top1 = ((ActorMotion *)obj)->start.y + q->top;
-    q->bottom2 = ((ActorMotion *)obj)->end.y + q->bottom;
-    q->top2 = ((ActorMotion *)obj)->end.y + q->top;
-    bound = ((ActorMotion *)obj)->end.x;
-    if (!(bound <= ((ActorMotion *)obj)->start.x)) {
-        bound = ((ActorMotion *)obj)->start.x;
+    q->bottom = obj->bottom;
+    q->top = q->bottom + obj->height;
+    q->bottom1 = obj->start.y + q->bottom;
+    q->top1 = obj->start.y + q->top;
+    q->bottom2 = obj->end.y + q->bottom;
+    q->top2 = obj->end.y + q->top;
+    bound = obj->end.x;
+    if (!(bound <= obj->start.x)) {
+        bound = obj->start.x;
     }
     q->minX = bound - radius;
-    bound = ((ActorMotion *)obj)->end.x;
-    if (!(((ActorMotion *)obj)->start.x <= bound)) {
-        bound = ((ActorMotion *)obj)->start.x;
+    bound = obj->end.x;
+    if (!(obj->start.x <= bound)) {
+        bound = obj->start.x;
     }
     q->maxX = bound + radius;
-    bound = ((ActorMotion *)obj)->end.z;
-    if (!(bound <= ((ActorMotion *)obj)->start.z)) {
-        bound = ((ActorMotion *)obj)->start.z;
+    bound = obj->end.z;
+    if (!(bound <= obj->start.z)) {
+        bound = obj->start.z;
     }
     q->minZ = bound - radius;
-    bound = ((ActorMotion *)obj)->end.z;
-    if (!(((ActorMotion *)obj)->start.z <= bound)) {
-        bound = ((ActorMotion *)obj)->start.z;
+    bound = obj->end.z;
+    if (!(obj->start.z <= bound)) {
+        bound = obj->start.z;
     }
     q->maxZ = bound + radius;
     for (i = 0; i < count; i++) {
@@ -252,8 +251,7 @@ void CInstanceCollision_BuildSweepQuery(ActorMotion *motion, f32 *queryStorage)
   f32 value;
   u32 *surfaceFlags;
   f32 bound;
-  surfaceFlags = &((CCollisionInfo2_t *)(motion->surface))->dwFlags;
-#line 245
+  surfaceFlags = &motion->motionSettings->dwFlags;
   ((Query *)queryStorage)->radius = motion->radius;
   ((Query *)queryStorage)->flag = (*surfaceFlags) & 0x400;
   bottomOffset = motion->bottom;

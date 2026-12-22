@@ -5,7 +5,6 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 
 
-struct SharedTrackObject;
 
 
 

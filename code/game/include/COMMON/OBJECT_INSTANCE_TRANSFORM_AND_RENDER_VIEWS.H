@@ -13,8 +13,6 @@
 
 extern float g_actorBlendedViewEffectTuning[2];
 
-struct BoneBoundsActorView;
-typedef struct BoneBoundsActorView BoneBoundsActorView;
 
 struct ActorModelLoadState;
 typedef struct ActorModelLoadState ActorModelLoadState;
@@ -88,20 +86,6 @@ struct Lookup {
 
 
 
-struct BoneBoundsActorView;
-struct BoneBoundsActorView {
-    unsigned char padding_0[1];
-    s8 team;
-    unsigned char padding_2[178];
-    void *poseMatrices;
-#line 111
-    void *previousPoseMatrices;
-#line 112
-    unsigned char padding_BC[68];
-    s32 flags;
-    unsigned char padding_104[120];
-    s32 boneMask;
-};
 
 struct LevelPlacedActorRecord;
 
@@ -156,13 +140,7 @@ typedef struct BlendPartBlockView BlendPartBlockView;
 
 
 
-struct ActorModelCallbackView;
 struct CollisionInfo;
-struct ActorModelCallbackView {
-    unsigned char padding_0[644];
-    u32 callback;
-#line 178
-};
 
 
 
@@ -177,8 +155,6 @@ typedef struct ActorCollisionDataView ActorCollisionDataView;
 
 extern float g_actorGroundRotationUnitW;
 
-struct RootMotionActorView;
-typedef struct RootMotionActorView RootMotionActorView;
 
 struct ActorCollisionResourceView;
 typedef struct ActorCollisionResourceView ActorCollisionResourceView;
@@ -186,25 +162,7 @@ typedef struct ActorCollisionResourceView ActorCollisionResourceView;
 
 
 
-struct RootMotionActorView;
-struct RootMotionActorView {
-    unsigned char padding_0[1];
-    s8 team;
-    unsigned char padding_2[6];
-    CVector3 position0;
-    unsigned char padding_14[164];
-    void *previousPoseMatrices;
-#line 210
-    unsigned char padding_BC[40];
-    u16 type;
-    unsigned char padding_E6[26];
-    s32 flags;
-    unsigned char padding_104[120];
-    s32 boneMask;
-};
 
-struct ActorModelCallbackView;
-typedef struct ActorModelCallbackView ActorModelCallbackView;
 
 
 struct CollisionInfo;

@@ -12,7 +12,7 @@ struct ActionTrackCallbackRecord {
 extern void Actionai_SetDrawHandler(void *unused0, void *motionState);
 extern void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord);
 extern void Actionai_DisableTrigger(struct Trigger *trigger);
-extern void Actionai_InitBreakableMotion(struct LevelActor *actor, struct ActorMotionState *motionState);
+extern void Actionai_InitBreakableMotion(struct LevelActor *actor, struct Dest *motionState);
 extern s32 Actionai_UpdateHealthFlag(struct LevelActor *actor);
 extern void Actionai_ClearMotionFlags(struct LevelActor *object);
 extern void Actionai_EnableTrigger(struct Trigger *trigger);

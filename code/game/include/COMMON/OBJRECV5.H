@@ -202,7 +202,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 struct PlayerWorldActorTables;
 struct PlayerWorldActorTables {
@@ -347,15 +346,6 @@ struct FadeEmitterView;
 struct Game;
 typedef struct Game Game;
 
-struct MenuWeaponsUpdateWorldPlayers;
-struct MenuWeaponsUpdateWorldPlayers {
-    char pad0[0xCC9];
-    u8 allowed;
-    char padCCA[0x1278 - 0xCCA];
-    s32 open;
-    char pad127C[0x1284 - 0x127C];
-    MenuRules rules;
-};
 
 struct TransientPlayerDamagePacket;
 struct TransientDamagePlayerView;
@@ -411,7 +401,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 
 struct Inventory;
@@ -435,8 +424,6 @@ typedef struct ViewState ViewState;
 struct Root;
 typedef struct Root Root;
 
-struct MenuWeaponsUpdateWorldPlayers;
-typedef struct MenuWeaponsUpdateWorldPlayers MenuWeaponsUpdateWorldPlayers;
 
 struct TransientDamagePlayerView;
 typedef struct TransientDamagePlayerView TransientDamagePlayerView;

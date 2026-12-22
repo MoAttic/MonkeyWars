@@ -11,7 +11,6 @@ struct FadedActorRenderView;
 struct ActionFadeInput;
 struct ResourceHandle;
 struct Player;
-struct ActorMotionState;
 struct Damageable;
 struct Health;
 struct Hit;
@@ -305,7 +304,7 @@ extern char g_geometryInitialScaleMatrix;
 
 extern int g_profileRank4LocalizedTitles[];
 
-extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct ActorMotionState *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct Dest *rider);
 
 extern char g_staticDataRegionStart;
 
@@ -2399,8 +2398,6 @@ struct GameAudioContext;
 struct SoundDescriptor;
 typedef struct SoundDescriptor SoundDescriptor;
 
-struct Def;
-typedef struct Def Def;
 
 struct Dest;
 typedef struct Dest Dest;
@@ -3635,7 +3632,6 @@ struct Shared_Profile;
 struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
-struct View;
 struct PlayerViewModeView;
 struct Body;
 struct Character;
@@ -3679,7 +3675,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 struct FragTagProfileFlagView;
 struct Shared_AnimState;
 struct Shared_AnimState {
@@ -3964,8 +3959,6 @@ struct ImageHeader;
 typedef struct ImageHeader ImageHeader;
 struct Inner;
 typedef struct Inner Inner;
-struct Instance;
-typedef struct Instance Instance;
 struct Kind;
 typedef struct Kind Kind;
 struct CROMLevel_t;

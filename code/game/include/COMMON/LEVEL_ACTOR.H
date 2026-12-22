@@ -83,6 +83,7 @@ struct Dest {
     f32 chargeLevel;
     s32 triggered;
     s32 alternate;
+    s32 openTimer;
 };
 
 typedef struct LevelActor LevelActor;
@@ -136,6 +137,12 @@ struct LevelActor {
     struct Dest behavior;
     s32 renderFlags;
     s32 flags2E4;
+    s32 boneMask; /* animated parts drawn or tested for this actor */
+    u8 colorFrame; /* game frame counter of the last color update */
+    s32 eventCount; /* remaining triggers of a barrel event */
+    s32 frameValue;
+    void *owner; /* the actor that launched this one */
+    CVector3 focus;
 };
 /* SharedPlayer embeds two LevelActor records, so its header follows the complete type. */
 #include "COMMON/VECTOR4F.H"

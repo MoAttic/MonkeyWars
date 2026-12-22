@@ -59,7 +59,6 @@ struct BreakableHitStateView {
 struct Dest;
 
 
-struct ActorMotionState;
 struct LevelActor;
 
 extern float k_actionMotionThreshold;

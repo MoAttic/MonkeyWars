@@ -4,6 +4,7 @@
 #define COMMON_BOX_CONTACT_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/MOTION_STEP.H"
 struct ItemsHandleOwner;
 /* The bone matrices are the words Graphu64_PackFixedMatrix stores (upper: integer halves of two elements per word, the
  * even element high), so a reader takes an element's integer half from its word, never a halfword by address. */
@@ -52,12 +53,6 @@ typedef struct ContactProjectile {
     u8 reserved140[12];
     u16 contactState;
 } ContactProjectile;
-typedef struct BoxContactMaterial {
-    u32 flags;
-    s8 kind, alternateKind;
-    u8 reserved6[10];
-    f32 response;
-} BoxContactMaterial;
 /* A collision part: its eight box corners, a sphere radius, flags and the part mask it belongs to. */
 typedef struct BoxContactTransform {
     CVector3 corners[8];
@@ -89,19 +84,25 @@ typedef struct BoxContactPartTable {
     s32 stride;
     s32 count;
 } BoxContactPartTable;
-typedef struct BoxContactRay {
-    void *projectile;
-#line 86
-    u8 reserved4[0x3C];
-    void *material;
-#line 88
-    CVector3 start, end, direction;
-    u8 reserved68[0x18];
-    f32 slack;
-    Box bounds;
-    u8 reserved9C[0x14];
-    BoxContactPolygon nearest;
-} BoxContactRay;
+_Static_assert(sizeof(BoxContactTransform) == sizeof(Block70), "the contact part is the motion block");
+
+/* Keeps a box contact as the nearest contact of a motion. */
+static inline void ActorMotion_StoreNearestBoxContact(ActorMotion *motion, const BoxContactPolygon *polygon) {
+    motion->collisionState = polygon->type;
+    motion->damping = polygon->response;
+    motion->mode = polygon->kind;
+    motion->contactAuxValue = polygon->count;
+    motion->contactValue = polygon->flags;
+    motion->contactCount = polygon->valid;
+    motion->contacts[0] = polygon->point;
+    __builtin_memcpy(&motion->contacts[1], polygon->reserved24, sizeof(motion->contacts[1]) * 3);
+    motion->normal = polygon->normal;
+    motion->hitActor = (LevelActor *)polygon->actor;
+    motion->blockValue = polygon->index;
+    __builtin_memcpy(&motion->block10C, &polygon->transform, sizeof(motion->block10C));
+    motion->blend = polygon->t;
+    motion->interpolated = polygon->hit;
+}
 typedef struct ContactEffectStyle {
     s16 kind, flags;
     s8 mode, red, green, blue;

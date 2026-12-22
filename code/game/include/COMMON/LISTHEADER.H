@@ -180,9 +180,9 @@ struct ParticleAmmoRewardView {
 };
 
 
-struct ActorMotionState;
 struct Player;
-extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct ActorMotionState *guard, struct Player *actor);
+struct Dest;
+extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct Dest *guard, struct Player *actor);
 
 extern CVector3 g_particleZeroVector;
 

@@ -134,8 +134,8 @@ typedef struct PlayerRecordDefaultsView {
     int reservedStateTwo;
 } PlayerRecordDefaultsView;
 
-struct Shared_ActorView;
-extern void Playerai_ApplyDamageOverTime(struct Shared_ActorView *player, void *source);
+struct SharedPlayer;
+extern void Playerai_ApplyDamageOverTime(struct SharedPlayer *player, void *source);
 
 extern s32 Playerai_IsRoundEndState(void *);
 

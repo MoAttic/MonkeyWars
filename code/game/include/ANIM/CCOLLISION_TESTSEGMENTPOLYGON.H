@@ -2,7 +2,7 @@
 #define ANIM_CCOLLISION_TESTSEGMENTPOLYGON_H
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/OUTPUT.H"
-extern void CCollision_ClearContactNormal(void *contactStorage);
-extern s32 CCollision_HasMatchingNormal(struct Input *input, PolygonCCollisionTestSegmentPolygon *polygon);
-extern void CCollision_CopyPolygonNormal(void *contactStorage, void *polygonStorage);
+extern void CCollision_ClearContactNormal(ActorMotion *motion);
+extern s32 CCollision_HasMatchingNormal(ActorMotion *motion, PolygonCCollisionTestSegmentPolygon *polygon);
+extern void CCollision_CopyPolygonNormal(ActorMotion *motion, const Polygon *polygon);
 #endif

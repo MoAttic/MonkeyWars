@@ -28,14 +28,14 @@ struct PlayerControllerReleaseView;
 struct PlayerControllerReleaseView {
     char pad0[0x8];
     CVector3 position;
-    char pad8[__builtin_offsetof(Shared_ActorView, model) - 8 - sizeof(CVector3)];
+    char pad8[__builtin_offsetof(SharedPlayer, actor.definition) - 8 - sizeof(CVector3)];
     ObjectLinks4_3 model;
-    char pad18[__builtin_offsetof(Shared_ActorView, mode) - __builtin_offsetof(Shared_ActorView, model) - sizeof(ObjectLinks4_3)];
+    char pad18[__builtin_offsetof(SharedPlayer, playerIndex) - __builtin_offsetof(SharedPlayer, actor.definition) - sizeof(ObjectLinks4_3)];
     s32 playerIndex;
     char pad5D4[0x5D8 - 0x5D4 - sizeof(s32)];
     void *profile;
 #line 34
-    char pad5D8[__builtin_offsetof(Shared_ActorView, actionTimer) - __builtin_offsetof(Shared_ActorView, controls) - sizeof(void *)];
+    char pad5D8[__builtin_offsetof(SharedPlayer, stateTime) - __builtin_offsetof(SharedPlayer, record) - sizeof(void *)];
 #line 35
     s32 stride;
     char pad658[0x668 - 0x658 - sizeof(s32)];
@@ -226,24 +226,11 @@ typedef struct CompactAnimationState {
     u8 reserved13;
 } CompactAnimationState;
 
-typedef struct AnimationSprite {
-    u8 reserved0[8];
-    s32 model;
-    u8 reservedC[4];
-    u8 matrices[2][0x40];
-    f32 scaleX, scaleY, scaleZ;
-    f32 pitch, yaw;
-    u8 reservedA4[4];
-    CVector3 position;
-    s32 active;
-} AnimationSprite;
-
 void Particle_RetireOwnedActors(void *, void *);
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);
 extern s32 g_teamScores[];
 
-struct Shared_ActorView;
-s32 Playerai_SelectCharacterSound(struct Shared_ActorView *, s32);
+s32 Playerai_SelectCharacterSound(SharedPlayer *, s32);
 void Playerai_ResetDamageTimers(s32);
 extern void *g_fragTagObjectiveActor;
 

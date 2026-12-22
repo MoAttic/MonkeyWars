@@ -4,20 +4,20 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/BOX_CONTACT.H"
-#include "COMMON/LEGACY_COLLISION_ACTOR.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "ANIM/CCOLLISION_TESTSEGMENTDISK.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 
-/* Tests a ray against a polygon with a radius: intersects the ray from 0x44 to 0x50 with the polygon's plane
- * through CCollision_IntersectFrontPlaneFraction and accepts a parameter nearer than the ray's nearest hit, also allowing a slightly
- * negative one (above -g_collisionSlackThreshold * g_collisionSegmentPolygonSlackFactor[1] scaled by the ray's 0x80 factor) except for kind 7 and
+/* Tests a motion against a polygon with a radius: intersects the segment from start to end with the polygon's plane
+ * through CCollision_IntersectFrontPlaneFraction and accepts a parameter nearer than the motion's nearest hit, also allowing a slightly
+ * negative one (above -g_collisionSlackThreshold * g_collisionSegmentPolygonSlackFactor[1] scaled by the motion's distance) except for kind 7 and
  * types 5 and 6; the hit point is then placed with Graphu64_InterpolateVector and tested against the polygon with the
- * given point and radius through CCollision_IsPointInsideDisk. On a hit the polygon record is optionally kept as the ray's
- * nearest hit. Adapted from CCollision_TestSegmentPolygon with the radius test and the slack constant. */
+ * given point and radius through CCollision_IsPointInsideDisk. On a hit the polygon record is optionally kept as the motion's
+ * nearest contact. Adapted from CCollision_TestSegmentPolygon with the radius test and the slack constant. */
 
 
 
@@ -33,7 +33,7 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 extern s32 CCollision_IsPointInsideDisk(PolygonCCollisionTestSegmentPolygon *, CVector3 *, f32, CVector3 *);
 
-static inline s32 accepts(CapsuleSweep *ray, PolygonCCollisionTestSegmentPolygon *poly) {
+static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -41,11 +41,11 @@ static inline s32 accepts(CapsuleSweep *ray, PolygonCCollisionTestSegmentPolygon
         if ((u32)(poly->type - 5) < 2) {
             return 0;
         }
-        if (poly->t * ray->slack < -(g_collisionSlackThreshold * g_collisionSegmentDiskSlackFactor)) {
+        if (poly->t * ray->distance < -(g_collisionSlackThreshold * g_collisionSegmentDiskSlackFactor)) {
             return 0;
         }
     }
-    if (poly->t >= ray->nearest.t) {
+    if (poly->t >= ray->blend) {
         return 0;
     }
     return 1;
@@ -53,9 +53,7 @@ static inline s32 accepts(CapsuleSweep *ray, PolygonCCollisionTestSegmentPolygon
 
 extern void *g_collisionCurrentActor;
 
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
-
-s32 CCollision_TestSegmentDisk(CapsuleSweep *ray, PolygonCCollisionTestSegmentPolygon *poly, CVector3 *point, f32 radius, s32 keep) {
+s32 CCollision_TestSegmentDisk(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly, CVector3 *point, f32 radius, s32 keep) {
     if (CCollision_IntersectFrontPlaneFraction(poly, &ray->start, &ray->end, &poly->t) == 0) {
         return 0;
     }
@@ -67,7 +65,7 @@ s32 CCollision_TestSegmentDisk(CapsuleSweep *ray, PolygonCCollisionTestSegmentPo
         return 0;
     }
     if (keep != 0) {
-        ray->nearest = *poly;
+        ActorMotion_StoreNearestPolygon(ray, poly);
     }
     return 1;
 }
@@ -123,41 +121,36 @@ void CCollision_UpdateMaterialFlags(ActorMotion *motion, MotionContactResult *co
     }
 }
 
-void CCollision_UpdateModelSurfaceFlags(void *motionStorage, u16 *surfaceKey)
+void CCollision_UpdateModelSurfaceFlags(ActorMotion *motion, u16 *surfaceKey)
 {
-  char *o = (char *) motionStorage;
   s32 initialMotionFlags;
   s32 currentMotionFlags;
-  s32 updatedMotionFlags;
-  void *surfaceRecord;
-  initialMotionFlags = ((Shared_CollisionMoveFrame *)o)->motionFlags;
+  const Shared_Surface *surfaceRecord;
+  initialMotionFlags = motion->flags;
   if (initialMotionFlags & 0x1000)
   {
-    ((Shared_CollisionMoveFrame *)o)->motionFlags = initialMotionFlags & (~0x2000);
+    motion->flags = initialMotionFlags & (~0x2000);
   }
-  currentMotionFlags = ((Shared_CollisionMoveFrame *)o)->motionFlags;
-  ((Shared_CollisionMoveFrame *)o)->motionFlags = currentMotionFlags & 0xFFFC7FFF;
+  currentMotionFlags = motion->flags;
+  motion->flags = currentMotionFlags & 0xFFFC7FFF;
   if (currentMotionFlags & 0x7000)
   {
     surfaceRecord = Scene_GetModelRecordByIndexPointer(&g_world, surfaceKey);
     if (surfaceRecord != 0)
     {
-      if ((((ModelBlend *)surfaceRecord)->collisionFlags) & 0x400000)
+      if (surfaceRecord->flags & 0x400000)
       {
-        ;
-        ((Shared_CollisionMoveFrame *)o)->motionFlags = (((Shared_CollisionMoveFrame *)o)->motionFlags) | 0x8000;
+        motion->flags = motion->flags | 0x8000;
       }
-      else
-        if ((((ModelBlend *)surfaceRecord)->materialFlags) & 0x80)
+      else if (surfaceRecord->flags52 & 0x80)
       {
-        updatedMotionFlags = (((Shared_CollisionMoveFrame *)o)->motionFlags) | 0x10000;
-        ((Shared_CollisionMoveFrame *)o)->motionFlags = updatedMotionFlags;
+        motion->flags = motion->flags | 0x10000;
       }
     }
   }
 }
 
-s32 CCollision_IsNearerContact(BoxContactRay *ray, BoxContactPolygon *polygon) {
+s32 CCollision_IsNearerContact(ActorMotion *ray, BoxContactPolygon *polygon) {
     f32 hitT;
     s32 isNearer;
 
@@ -169,14 +162,14 @@ s32 CCollision_IsNearerContact(BoxContactRay *ray, BoxContactPolygon *polygon) {
         if ((u32) (polygon->type - 5) < 2) {
             return 0;
         }
-        if ((hitT * ray->slack) < -(g_collisionSlackThreshold * g_collisionContactSlackFactor)) {
+        if ((hitT * ray->distance) <-(g_collisionSlackThreshold * g_collisionContactSlackFactor)) {
             return 0;
         }
     }
     isNearer = 0;
     {
         f32 b = polygon->t;
-        if (!(ray->nearest.t <= b)) {
+        if (!(ray->blend <= b)) {
             isNearer = 1;
         }
     }

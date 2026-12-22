@@ -59,9 +59,9 @@ extern void Nav_ResetPatrolRouteSelection(void *object);
 
 extern void Nav_SelectFlaggedRoamingGoal(void *actor);
 
-struct AimPlayer;
 
-extern void Playerai_DispatchWeaponFireEffect(struct AimPlayer *aimPlayer, s32 effect);
+struct SharedPlayer;
+extern void Playerai_DispatchWeaponFireEffect(struct SharedPlayer *aimPlayer, s32 effect);
 
 extern s32 Player_HasAmmoForMode(void *, s32);
 
@@ -202,11 +202,10 @@ extern s32 Pickup_ApplyAmmo(void *player, void *pickupEntry);
 
 extern s32 Pickup_ApplyLifePoints(void *player, void *pickup);
 
-struct ActorPickupCanCollect;
 
 struct MultiChannelItemEffect;
 
-extern s32 Pickup_ApplyAmmoBundle(struct ActorPickupCanCollect *player, struct MultiChannelItemEffect *ammoBundle);
+extern s32 Pickup_ApplyAmmoBundle(struct SharedPlayer *player, struct MultiChannelItemEffect *ammoBundle);
 
 extern void osUnmapTLB(int tlbIndex);
 #include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"

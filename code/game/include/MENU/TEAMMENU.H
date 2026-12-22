@@ -13,8 +13,6 @@ extern float g_weaponWheelPositiveAnglePeriod;
 
 extern float g_teamMenuFloatConstantDe;
 
-struct Shared_ActorView;
-
 /* The weapon barrel (wheel) menu: CBarrel_t and CBarrelWeapon_t of the debug catalog. */
 typedef struct CBarrelWeapon_t {
     s32 m_Weapon;
@@ -206,7 +204,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 struct ControllerButtonFlagsView;
 
 extern float g_barrelApproachClearance;

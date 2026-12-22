@@ -98,7 +98,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 struct Body;
 struct Character;
@@ -122,7 +121,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 /* This transition uses the canonical player record; its original fields have identical offsets. */
 
 struct PlayerRespawnBodyView;
@@ -186,7 +184,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 /* Movement and transition share the canonical player record. */
 
 struct BodyPlayerUpdateFloatingState;
@@ -222,7 +219,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 
 struct PlayerGroundContactView;
@@ -321,8 +317,6 @@ struct Tuning;
 typedef struct Tuning Tuning;
 
 
-struct PlayerFlyModeView;
-typedef struct PlayerFlyModeView PlayerFlyModeView;
 
 
 extern float g_playerFlyStrafeSpeedDecay;
@@ -399,7 +393,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 struct Shared_HudOwner;
 struct Shared_HudOwner {
@@ -543,11 +536,9 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 extern float g_playerFlyRiseAcceleration;
 
-struct View;
 
 struct BodyWeaponsUpdatePlayerCamera;
 typedef struct BodyWeaponsUpdatePlayerCamera BodyWeaponsUpdatePlayerCamera;
@@ -594,7 +585,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
 extern float g_playerFlyReverseSpeedScale;
 
@@ -619,33 +609,7 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 
-struct PlayerFlyModeView;
-struct PlayerFlyModeView {
-    char pad0[0x5DC];
-    void *view;
-#line 617
-    char pad5E0[0x650 - 0x5E0];
-    s16 action;
-    char pad652[0x698 - 0x652];
-    void *controller;
-#line 621
-    char pad69C[0x6A4 - 0x69C];
-    f32 forwardInput;
-    f32 lateralInput;
-    s32 motionFlags;
-    s32 inputFlags;
-    char pad6B4[0x6C0 - 0x6B4];
-    f32 forwardSpeed;
-    f32 lateralSpeed;
-    char pad6C8[0x6E8 - 0x6C8];
-    CVector3 previousPosition;
-    char pad6F4[0x724 - 0x6F4];
-    f32 pitch;
-    s32 yawSway;
-    s32 lean;
-};
 
 
 

@@ -3,7 +3,7 @@
 #ifndef CAMERA_COLLISION_SWEEP_VIEWS_H
 #define CAMERA_COLLISION_SWEEP_VIEWS_H
 #include "COMMON/GROUP.H"
-#include "COMMON/LEGACY_COLLISION_ACTOR.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/SHAREDPLAYER.H"
 struct CollisionState {
@@ -37,24 +37,14 @@ struct VectorPair {
     CVector3 second;
     char pad[8];
 };
-struct CollisionSweepWork {
-    char data[440];
-};
-struct UnicolCurrentActorRoom {
-    u8 pad[216]; /* +0x0: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-    s32 x; /* +0xD8: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-    f32 y; /* +0xDC: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-    s32 z; /* +0xE0: src/Unicol_MoveActorWithCollision_CollisionSweepViews.c */
-};
 struct Access_s8_E6 {
     char pad[0xE6];
     s8 field;
 };
-struct Range;
 extern s32 CCollision_TraceActorMotion(ActorMotion *object);
-extern void CCollision_SetSweepRange(struct Range *range, f32 low, float mid, f32 high, f32 extra);
-extern s32 Unicol_MoveActorWithCollision(UnicolActor *actor, CVector3 position, u32 *flags);
-extern s32 CCollision_SweepUniformExtent(char *actorStorage, CVector3 startPosition, CVector3 endPosition, struct CCollisionInfo2_t *sweepSurfaceSettings, f32 sweepExtent);
+extern void CCollision_SetSweepRange(ActorMotion *range, f32 low, float mid, f32 high, f32 extra);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 position, u32 *flags);
+extern s32 CCollision_SweepUniformExtent(LevelActor *actor, CVector3 startPosition, CVector3 endPosition, CCollisionInfo2_t *sweepSurfaceSettings, f32 sweepExtent);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

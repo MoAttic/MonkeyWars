@@ -78,7 +78,7 @@ void Random_PinRunnerWeapons(const RunnerMatch *match);
 /* The weapon id a computer seat is pinned to, or -1. record is the seat's player settings record. Only a runner match
  * pins a seat, so every other program answers -1. */
 int Runner_PinnedWeapon(const void *record);
-/* Game side (WEAPONSELECT.c): for a pinned player (a Shared_ActorView) owns the pinned weapon, keeps its ammunition up
+/* Game side (WEAPONSELECT.c): for a pinned player (a SharedPlayer) owns the pinned weapon, keeps its ammunition up
  * and makes it the next weapon. Answers 1 for a pinned player, 0 for every other. */
 int Weapon_HoldPinned(void *player);
 /* Game side (RANDOM_SETUPRANDOMTEAMS.c): tells the runner which weapon a pinned seat holds. */

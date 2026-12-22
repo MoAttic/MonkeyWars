@@ -61,13 +61,10 @@ struct Record14 {
     u8 reserved13;
 };
 
-struct TriggerActorTransformView;
 
 struct TriggerActivationView;
 typedef struct TriggerActivationView TriggerActivationView;
 
-struct TriggerActorTransformView;
-typedef struct TriggerActorTransformView TriggerActorTransformView;
 
 struct TriggerSoundIdView;
 typedef struct TriggerSoundIdView TriggerSoundIdView;

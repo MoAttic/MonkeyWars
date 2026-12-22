@@ -24,22 +24,12 @@ struct SceneActiveResourceCountView {
     char pad0[0x10BC];
     int activeResourceCount;
 };
-struct SceneNestedPackSectionTableView {
-    char pad0[0x7C];
-    void *nestedSectionTable;
-#line 28
-};
 
 typedef struct AnimationPoseFrameSet {
     s32 stride;
     s32 count;
     AnimationPoseFrame frames[1];
 } AnimationPoseFrameSet;
-struct Field_void_80 {
-    char pad[0x80];
-    void *value;
-#line 49
-};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -106,11 +106,11 @@ struct MovingPlatformActorView {
 };
 extern int MovingAI_GetDeviceHealth(void *unused0, struct Dest *deviceState);
 extern void MovingAI_DisableTriggerActor(struct Trigger *trigger);
-extern void MovingAI_InitializeMotionDispatch(struct LevelActor *actor, struct ActorMotionState *motionState);
+extern void MovingAI_InitializeMotionDispatch(struct LevelActor *actor, struct Dest *motionState);
 extern void MovingAI_DeviceHealthNoOp(void);
 extern s32 MovingAI_CanSpawnActorKind(s32 actorKind);
 extern void MovingAI_EnableTriggerActor(struct Trigger *trigger);
-extern void MovingAI_RequestMotionAnimation(void *a, struct ActorMotionState *b, s32 c);
+extern void MovingAI_RequestMotionAnimation(void *a, struct Dest *b, s32 c);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

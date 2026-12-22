@@ -8,8 +8,6 @@
 struct ActorSurfaceSampleVector;
 typedef struct ActorSurfaceSampleVector ActorSurfaceSampleVector;
 
-struct ActorSurfaceHeightView;
-typedef struct ActorSurfaceHeightView ActorSurfaceHeightView;
 
 struct InstanceItemValueView;
 struct InstanceItemValueView {
@@ -23,14 +21,6 @@ struct InstanceItemValueView {
 extern int InstHdr_GetTypeOneItemValue(void *actorStorage);
 
 
-struct ActorSurfaceHeightView;
-struct ActorSurfaceHeightView {
-    unsigned char padding_0[12];
-    f32 surfaceBaseHeight;
-    unsigned char padding_10[4];
-    void *groundTriangle;
-#line 29
-};
 
 
 struct LevelActor;

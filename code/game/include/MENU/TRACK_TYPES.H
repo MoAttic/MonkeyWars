@@ -9,12 +9,6 @@ typedef struct SharedTrackObjectPrefix {
     u8 reservedBytes[0x3C];
 } SharedTrackObjectPrefix;
 
-typedef struct SharedTrackObject {
-    SharedTrackObjectPrefix prefix;
-    u8 reservedBytes1[0x1C];
-    f32 yaw;
-} SharedTrackObject;
-
 typedef struct SharedTrackCamera {
     u8 reservedBytes2[0x28];
     f32 distance;

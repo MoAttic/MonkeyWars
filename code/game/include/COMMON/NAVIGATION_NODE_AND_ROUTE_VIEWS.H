@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LEVEL_ACTOR.H"
 struct NavigationSearchNodeView;
 struct NavigationSearchNodeView {
     s32 key;
@@ -155,7 +156,7 @@ typedef struct NavigationPlatform {
     u8 pad1C[0xC8];
     u16 objectId;
     u8 padE6[0x8A];
-    ActorMotionState motion;
+    struct Dest motion;
     u8 pad2E0[8];
 } NavigationPlatform;
 typedef struct PlatformRoute { s16 reserved; s16 count; } PlatformRoute;

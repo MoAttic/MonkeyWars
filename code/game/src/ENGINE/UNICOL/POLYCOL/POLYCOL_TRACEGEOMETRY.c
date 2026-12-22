@@ -6,6 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "ANIM/RAY180.H"
+#include "COMMON/MOTION_STEP.H"
 #include "ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.H"
 #include "WEAPONS/BARREL_GETIMPACTSLOT.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -48,24 +49,24 @@ struct {
     EntryC entries[128]; /* 0x5B0: 128 rows, up to g_actorParticleEffectSystem at +0xBB0 */
 } g_worldCollisionElementTable;
 
-extern s32 CCollision_IntersectSegmentBox(Ray180 *, Box *, f32 *);
+extern s32 CCollision_IntersectSegmentBox(ActorMotion *, Box *, f32 *);
 
-extern s32 CCollision_IntersectSegmentRectangle(Ray180 *, CQuatern *, f32 *);
+extern s32 CCollision_IntersectSegmentRectangle(ActorMotion *, CQuatern *, f32 *);
 
 extern void CPolyCollision_TraceElementMesh(ContextB0 *);
 
 extern void PpDecom_QuickSortRecords(char *, u32, u32, void *, void *);
 
-s32 CPolyCollision_TraceBoxFaces(void *ray, void *unusedPlatform, void *corners, s32 *quad) {
+s32 CPolyCollision_TraceBoxFaces(ActorMotion *ray, void *unusedPlatform, void *corners, s32 *quad) {
     s32 result;
 
     result = 0;
-    if (((struct PlatformMovementView *) ray)->movementY > 0.0f) {
+    if (ray->velocity.y > 0.0f) {
         *quad = 2;
         Plane_BuildBoxFace1(quad, corners);
         result = CCollision_TestSegmentPolygon(ray, quad, 1);
     }
-    if ((((struct PlatformMovementView *) ray)->movementX != 0.0f) || (((struct PlatformMovementView *) ray)->movementZ != 0.0f)) {
+    if ((ray->velocity.x != 0.0f) || (ray->velocity.z != 0.0f)) {
         *quad = 3;
         Plane_BuildBoxFace2(quad, corners);
         result |= CCollision_TestSegmentPolygon(ray, quad, 1);
@@ -76,7 +77,7 @@ s32 CPolyCollision_TraceBoxFaces(void *ray, void *unusedPlatform, void *corners,
         Plane_BuildBoxFace5(quad, corners);
         result |= CCollision_TestSegmentPolygon(ray, quad, 1);
     }
-    if (((struct PlatformMovementView *) ray)->movementY < 0.0f) {
+    if (ray->velocity.y < 0.0f) {
         *quad = 9;
         Plane_BuildBoxFace0(quad, corners);
         result |= CCollision_TestSegmentPolygon(ray, quad, 1);
@@ -84,25 +85,24 @@ s32 CPolyCollision_TraceBoxFaces(void *ray, void *unusedPlatform, void *corners,
     return result;
 }
 
-s32 CPolyCollision_TraceCylinderFaces(void *ray, void *platform, void *corners, s32 *contactPolygon) {
+s32 CPolyCollision_TraceCylinderFaces(ActorMotion *ray, LevelActor *platform, void *corners, s32 *contactPolygon) {
     f32 radius;
     s32 hitFound;
     void *point;
 
     hitFound = 0;
-    point = platform + 8;
-    radius = (((struct PlatformHeightView *)(((struct ActorDefinitionPointerView *) platform)->definition)))->cylinderRadius + ((struct PlatformRadiusMovementView *) ray)->radius;
-#line 95
-    if ((((struct PlatformRadiusMovementView *) ray)->movementX != 0.0f) || (((struct PlatformRadiusMovementView *) ray)->movementZ != 0.0f)) {
+    point = &platform->position0;
+    radius = (((struct PlatformHeightView *)(platform->definition)))->cylinderRadius + ray->radius;
+    if ((ray->velocity.x != 0.0f) || (ray->velocity.z != 0.0f)) {
         *contactPolygon = 3;
         hitFound = CCollision_TestRayCylinder(ray, point, radius, ((struct PlatformActivityPhaseView *) corners)->top, ((struct PlatformActivityPhaseView *) corners)->bottom, 1, contactPolygon, 1);
     }
-    if (((struct PlatformRadiusMovementView *) ray)->movementY > 0.0f) {
+    if (ray->velocity.y > 0.0f) {
         *contactPolygon = 2;
         Plane_BuildBoxFace1(contactPolygon, corners);
         hitFound |= CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1);
     }
-    if (((struct PlatformRadiusMovementView *) ray)->movementY < 0.0f) {
+    if (ray->velocity.y < 0.0f) {
         *contactPolygon = 9;
         Plane_BuildBoxFace0(contactPolygon, corners);
         hitFound |= CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1);
@@ -110,7 +110,7 @@ s32 CPolyCollision_TraceCylinderFaces(void *ray, void *platform, void *corners, 
     return hitFound;
 }
 
-void CPolyCollision_TraceWorldElements(Ray180 *ray) {
+void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     Box box;
     CQuatern rect;
     ContextB0 ctx;
@@ -137,11 +137,11 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
 #line 135
     ((ctx.end) = (end));
 #line 136
-    ctx.reach = ray->scale * ray->nearest + ray->radius;
-    if (ray->spacing != 0.0f) {
-        segments = ((2) > ((s32) (ray->length / ray->spacing) + 1) ? (2) : ((s32) (ray->length / ray->spacing) + 1));
+    ctx.reach = ray->distance * ray->blend + ray->sweepExtentLast;
+    if (ray->sweepExtentFirst != 0.0f) {
+        segments = ((2) > ((s32) (ray->height / ray->sweepExtentFirst) + 1) ? (2) : ((s32) (ray->height / ray->sweepExtentFirst) + 1));
         ctx.segments = segments;
-        ctx.step = (ray->length - 2.0f * ray->spacing) / (f32) (segments - 1);
+        ctx.step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
     } else {
         ctx.segments = 1;
         ctx.step = 1.0f;
@@ -151,16 +151,12 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
     table = g_worldCollisionElementTable.entries;
     count = g_worldCollisionElementTable.count;
     for (i = 0; i < count; i++) {
-        rect.x = ((CQuatern *)(table[i].rect))->x - ray->radius;
-#line 151
-        rect.y = ((CQuatern *)(table[i].rect))->y - ray->radius;
-#line 152
-        rect.z = ((CQuatern *)(table[i].rect))->z + ray->radius;
-#line 153
-        rect.w = ((CQuatern *)(table[i].rect))->w + ray->radius;
-#line 154
-        if (ray->rect.x < rect.z && rect.x < ray->rect.z && ray->rect.y < rect.w &&
-            rect.y < ray->rect.w && CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
+        rect.x = ((CQuatern *)(table[i].rect))->x - ray->sweepExtentLast;
+        rect.y = ((CQuatern *)(table[i].rect))->y - ray->sweepExtentLast;
+        rect.z = ((CQuatern *)(table[i].rect))->z + ray->sweepExtentLast;
+        rect.w = ((CQuatern *)(table[i].rect))->w + ray->sweepExtentLast;
+        if (ray->horizontalBounds[0] < rect.z && rect.x < ray->horizontalBounds[2] && ray->horizontalBounds[1] < rect.w &&
+            rect.y < ray->horizontalBounds[3] &&CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
             model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
 #line 157
             remaining = model->count;
@@ -170,14 +166,14 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
                     break;
                 }
                 if (!(element->flags & 0x10)) {
-                    box.min.x = element->box.min.x - ray->radius;
-                    box.min.y = element->box.min.y - ray->radius;
-                    box.min.z = element->box.min.z - ray->radius;
-                    box.max.x = element->box.max.x + ray->radius;
-                    box.max.y = element->box.max.y + ray->radius;
-                    box.max.z = element->box.max.z + ray->radius;
-                    if (box.min.x < ray->box.max.x && ray->box.min.x < box.max.x && box.min.z < ray->box.max.z &&
-                        ray->box.min.z < box.max.z && box.min.y < ray->box.max.y && ray->box.min.y < box.max.y &&
+                    box.min.x = element->box.min.x - ray->sweepExtentLast;
+                    box.min.y = element->box.min.y - ray->sweepExtentLast;
+                    box.min.z = element->box.min.z - ray->sweepExtentLast;
+                    box.max.x = element->box.max.x + ray->sweepExtentLast;
+                    box.max.y = element->box.max.y + ray->sweepExtentLast;
+                    box.max.z = element->box.max.z + ray->sweepExtentLast;
+                    if (box.min.x < ray->boundsMax.x && ray->boundsMin.x < box.max.x && box.min.z < ray->boundsMax.z &&
+                        ray->boundsMin.z < box.max.z && box.min.y < ray->boundsMax.y && ray->boundsMin.y < box.max.y &&
                         CCollision_IntersectSegmentBox(ray, &box, &t) != 0) {
                         hitCount++;
                         ((hit->element) = (element));
@@ -195,7 +191,7 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
         PpDecom_QuickSortRecords((char *) hits, hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
         hit = hits;
         for (j = 0; j < hitCount; j++, hit++) {
-            if (!(hit->t < ray->nearest)) {
+            if (!(hit->t < ray->blend)) {
                 break;
             }
             element = ((ElementE8 *)(hit->element));

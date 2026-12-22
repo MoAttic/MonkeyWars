@@ -23,8 +23,7 @@ void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
 
     if (motion->orientationActive != 0) {
         dt = g_frameElapsedTime * g_collisionMotionTimeScale;
-        surface = ((CCollisionInfo2_t *)(motion->surface));
-#line 26
+        surface = motion->motionSettings;
         if (dt != 0.0f) {
             drag = surface->AirFriction;
             drag *= g_collisionMotionDragScale;
@@ -57,13 +56,12 @@ void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
 }
 
 /* 8023CFD0.CPP */
-extern void CInstanceCollision_TraceInteractiveActors(void *obj);
-extern void CPolyCollision_TraceWorldElements(void *ray);
-extern void CPolyCollision_TraceCeilingTriangle(void *actor);
+extern void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj);
+extern void CPolyCollision_TraceWorldElements(ActorMotion *ray);
+extern void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor);
 
 s32 CCollision_TraceActorMotion(ActorMotion *object) {
-    u32 *flags = &((CCollisionInfo2_t *)(object->surface))->dwFlags;
-#line 64
+    u32 *flags = &object->motionSettings->dwFlags;
     f32 magnitude;
     f32 minimumX;
     f32 maximumX;

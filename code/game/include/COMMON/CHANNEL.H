@@ -60,8 +60,7 @@ extern int Gsky_StartFadeModeTwo(void *outputStorage);
 
 
 
-struct ScreenMessagePool;
-extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool);
+extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool);
 
 extern void Gsky_ReleaseMessageBuffer(void *bufferOwner);
 
@@ -157,16 +156,8 @@ struct ScreenMessageOwner {
     IntrusiveList entryList, spareList;
     s32 state, reservedWord;
 };
-struct ScreenMessagePool {
-    u8 padding000[4];
-    void *next;
-#line 161
-    u8 padding008[__builtin_offsetof(GameplayCamera, objects) - 2 * sizeof(void *)];
-    IntrusiveList freeMessages; /* 0xE40 */
-};
-
 struct CCameraText_t;
-extern CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool, u8 *text);
+extern CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text);
 
 #endif
 #if defined(__has_include)

@@ -40,7 +40,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
 struct PlayerCharacterKindView;
 
 struct MenuCMenuProfileUpdatePlayerAnimationChoice;

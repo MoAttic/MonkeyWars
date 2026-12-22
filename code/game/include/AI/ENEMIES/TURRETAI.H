@@ -1,8 +1,8 @@
 #ifndef AI_ENEMIES_TURRETAI_H
 #define AI_ENEMIES_TURRETAI_H
 #include "COMMON/OBJ.H"
-extern int Turret_Anim_ACTIVATE(struct Owner *owner);
 struct LevelActor;
+extern int Turret_Anim_ACTIVATE(struct LevelActor *owner);
 extern void Turret_Construct(struct LevelActor *owner, struct TurretSetupState *record);
 extern void Turret_SpecialEffects(void *actor, ActorEffectEventView *event);
 extern CQuatern CVector3_GetDirectionRotation2(CVector3*dir);

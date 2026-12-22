@@ -9,17 +9,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 typedef struct WorldSortEntry { void *item; f32 distance; } WorldSortEntry;
 
-struct Def;
-struct Def {
-    s32 type;
-    s32 flags; /* 0x4 */
-    char pad8[0x20];
-    s16 id;
-};
-struct Def;
 
-struct LevelActorArrayView;
-typedef struct LevelActorArrayView LevelActorArrayView;
 
 
 
@@ -38,14 +28,6 @@ struct Shared_World;
 
 
 struct LevelActor;
-struct LevelActorArrayView;
-struct LevelActorArrayView {
-    char pad[0x138];
-    void *actors;
-#line 72
-    s32 pad13C;
-    s32 count;
-};
 
 extern float g_sceneImageVectorTolerance;
 

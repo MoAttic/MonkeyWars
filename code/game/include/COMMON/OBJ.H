@@ -160,7 +160,6 @@ extern float k_turretTurnAngleScale;
 struct Segment;
 typedef struct Segment Segment;
 
-struct ItemMenuSelectionView;
 struct TurretSetupState;
 
 struct TurretAimOwnerView;
@@ -173,7 +172,7 @@ extern void Libsn_InstallDebuggerExceptionHooks();
 extern int Libgultra_TrwGetSr();
 extern void Libgultra_TrwSetSr(int sampleRate);
 
-typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; TrackerAimActorView actor; struct Owner owner; } NavActor;
+typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; TrackerAimActorView actor; LevelActor owner; } NavActor;
 typedef struct NavVec { CVector3 v; f32 fourth; } NavVec;
 
 

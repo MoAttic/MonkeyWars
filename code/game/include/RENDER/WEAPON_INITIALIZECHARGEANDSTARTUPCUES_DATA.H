@@ -5,16 +5,6 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/INTEGERSTATE1250.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct PlayerForceMarkerCounterView {
-    unsigned char padding_0[5848];
-    u16 eventCounter;
-};
-struct PlayerTintBlendStateView {
-    unsigned char padding_0[1508];
-    s32 health;
-    unsigned char padding_5E8[3288];
-    f32 reactionReserve;
-};
 struct PlayerEffectTimerSet {
     char pad[0x1248];
     Timer timers[5];

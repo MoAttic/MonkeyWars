@@ -44,8 +44,6 @@ typedef struct ObjectCSceneStartEventClips ObjectCSceneStartEventClips;
 struct Container;
 typedef struct Container Container;
 
-struct SceneActorMatchRecord;
-typedef struct SceneActorMatchRecord SceneActorMatchRecord;
 
 struct SceneActorMatchDescriptor;
 struct SceneActorMatchDescriptor {
@@ -53,19 +51,9 @@ struct SceneActorMatchDescriptor {
     char pad4[8];
     s16 teamId;
 };
-struct SceneActorMatchRecord;
 struct SceneActorMatchDescriptor;
-struct SceneActorMatchRecord {
-    char pad0[0x18];
-    void *kindDescriptor;
-#line 59
-    char pad1C[0xC8];
-    u16 modelId;
-    char padE6[0x2E8 - 0xE6];
-};
 
 struct Container;
-struct SceneActorMatchRecord;
 
 
 
@@ -96,7 +84,6 @@ struct SceneActiveResourceCountView;
 
 
 
-struct SceneNestedPackSectionTableView;
 
 
 struct ScenePackSectionTableView;
@@ -110,8 +97,6 @@ struct OwnerSceneUnlockActiveSectionResources;
 
 
 
-struct SceneNestedPackSectionTableView;
-typedef struct SceneNestedPackSectionTableView SceneNestedPackSectionTableView;
 
 
 /* Clip section 1 has a stride/count header and 0x38-byte pose records.

@@ -173,37 +173,6 @@ struct Record {
     u8 display;
 };
 
-struct View;
-typedef struct View View;
-struct View {
-    char pad0[0x58];
-    void *key;
-#line 192
-    f32 blendOffset; /* 0x5C */
-    char pad60[0x128 - 0x60];
-    CVector3 position;
-    char pad134[0x29C - 0x134];
-    f32 viewport[4]; /* 0x29C: width, height, x, y */
-    char pad2AC[0x340 - 0x2AC];
-    CVector3 normal;
-    f32 distance;
-    char pad350[0x518 - 0x350];
-    s32 lastKey; /* 0x518 */
-    f32 blendTime;
-    u8 color[4];
-    u8 secondaryColor[4];
-    f32 blendA;
-    f32 previousA;
-    f32 blendB;
-    f32 previousB;
-    char pad538[4];
-    u32 blendN;
-    u32 previousN;
-    char pad544[0x554 - 0x544];
-    char menu[16]; /* 0x554 */
-    s32 shieldActive;
-};
-
 struct Shared_Body;
 struct Shared_Body {
     char pad0[0xC];
@@ -345,8 +314,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct View;
-
 struct ActorOwnerView;
 typedef struct ActorOwnerView ActorOwnerView;
 

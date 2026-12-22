@@ -72,14 +72,7 @@ struct Shared_CharInfo {
     s16 pad6; /* +0x6: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     s16 ammo; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     s16 padA; /* +0xA: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    union {
-        struct {
-            s16 next_s; /* +0xC: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-        } viewC_0;
-        struct {
-            u16 next_u; /* +0xC: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-        } viewC_1;
-    } viewsC;
+    s16 next;
     char padE[0x2];
 };
 

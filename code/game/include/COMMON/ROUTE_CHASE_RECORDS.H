@@ -6,10 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 /* Chase and patrol records retained by the legacy US revision C and its exact
  * native identity measurements. Named members preserve those measured offsets. */
-typedef struct RouteChaseThing {
-    u8 pad0[8];
-    CVector3 pos;
-} RouteChaseThing;
 typedef struct RouteChaseBot {
     void *self;
 #line 13

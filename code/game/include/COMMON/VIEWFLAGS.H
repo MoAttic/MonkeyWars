@@ -14,9 +14,6 @@ struct Triple;
 struct CameraObjectPositionView;
 
 
-struct RacerViewport;
-typedef struct RacerViewport RacerViewport;
-
 struct Overlay;
 typedef struct Overlay Overlay;
 
@@ -87,52 +84,6 @@ typedef struct WorldCameraDrawActiveViews WorldCameraDrawActiveViews;
 struct UnitVp;
 typedef struct UnitVp UnitVp;
 
-struct RacerViewport;
-struct RacerViewport {
-    char pad0[4];
-    void *next;
-#line 91
-    char pad8[4];
-    f32 screenScaleX; /* 0xC */
-    f32 screenScaleY; /* 0x10 */
-    char pad14[0x44];
-    void *floorPoly;
-    f32 zoomBlend, zoomFov;
-    s32 visibilityFlags; /* 0x64 */
-    u16 perspectiveNorm; /* 0x68 */
-    char pad6A[0xA6];
-    f32 viewportScaleX; /* 0x110 */
-    f32 viewportScaleY; /* 0x114 */
-    char pad118[8];
-    s32 effect;
-    u16 pad124;
-    u16 effectArg;
-    char pad128[0x174];
-    f32 viewportWidth; /* 0x29C */
-    f32 viewportHeight;
-    f32 viewportX;
-    f32 viewportY;
-    char pad2AC[4];
-    UnitVp viewports[2];
-    char pad2D0[0x80];
-    CVector3 clipBounds[2]; /* 0x350 */
-    CVector3 volumeBounds[2]; /* 0x368 */
-    u32 projectionMatrices[2][16]; /* 0x380 */
-    u32 lights[2][8]; /* 0x400 */
-    char pad440[0xE0];
-    u8 hit;
-    u8 boost;
-    u8 spin;
-    char pad523[0x19];
-    s32 fogNear; /* 0x53C: word storage; fog command uses its low 16 bits. */
-    char pad540[8];
-    s8 mode548; /* 0x548 */
-    s8 mode549; /* 0x549 */
-    char pad54A[0xA];
-    _Alignas(void *) char sound[64];
-    char pad594[0xE40 - 0x594 + sizeof(void *) + sizeof(IntrusiveList)];
-};
-
 struct WorldCameraDrawActiveViews;
 struct WorldCameraDrawActiveViews {
     char pad0[0x12A5];
@@ -140,7 +91,6 @@ struct WorldCameraDrawActiveViews {
 };
 
 struct Race;
-struct RacerViewport;
 typedef struct RaceHeader {
     s32 music;
     char pad4[0x1C];
@@ -151,9 +101,6 @@ typedef struct RaceHeader {
 } RaceHeader;
 struct Race {
     RaceHeader header;
-    RacerViewport self;
-    char padRaceTail[0xF24 - 0x40 - sizeof(RacerViewport)];
-    IntrusiveList freeMessages; /* 0xF24 */
 };
 
 

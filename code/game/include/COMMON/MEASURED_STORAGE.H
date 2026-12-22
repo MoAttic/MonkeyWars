@@ -7,9 +7,7 @@
 /* Shared storage-access views. Each describes one measured field, not an object stride. */
 struct ItemValueBindingView { unsigned char padding[20]; void *value; };
 #line 7
-struct RegionFreeBlockSizeView { unsigned char padding[20]; s32 value; };
 struct WorldResourceKeyView { unsigned char padding[12]; s32 value; };
-struct RegionAllocatedBlockSizeView { unsigned char padding[16]; s32 value; };
 struct WorldResourceHandleView { unsigned char padding[20]; void *value; };
 #line 11
 struct PlayerWeaponClassView { unsigned char padding[1582]; s16 value; };

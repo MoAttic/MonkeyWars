@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/RECORDRECATCV1.H"
 #include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Updates display flags and activates the selected resource. */
 s32 Player_GetPlayerIndex(void *, void *);
@@ -68,7 +69,7 @@ void Player_ConfigureAndProbeControllerPak(ControllerPakMenuContext *menuContext
     }
     playerId = menuContext->playerAddress;
     if (playerId != 0) {
-        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(playerId)));
+        controllerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(playerId)));
     }
     Control_EnableControllerPak(controllerIndex);
     Note_ProbeStatus(controllerIndex);
@@ -91,7 +92,7 @@ void Player_ConfigureControllerPakMenu(ControllerPakMenuContext *menuContext) {
     g_pakPlayerMessagePending[0] = 0;
     controllerIndex = 0;
     if (playerId != 0) {
-        controllerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(playerId)));
+        controllerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(playerId)));
     }
     Control_EnableControllerPak(controllerIndex);
     profileWidgets = ((ControllerPakMenuActorView *)(menuContext->actor));

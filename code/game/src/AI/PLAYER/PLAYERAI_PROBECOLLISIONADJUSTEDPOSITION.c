@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -17,23 +17,18 @@ extern f32 g_playerMotionResetAndProbeScales[2];
 
 
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
-typedef struct CollisionInfo CollisionInfo;
 
-extern CollisionInfo g_defaultProbeMotionSettings;
 
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
 
-extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, CollisionInfo *);
+extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *);
 
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
 void Playerai_ApplyLinkedProjectileStatus(void *unused1, s32 unused2, s32 projectileEvent) {
-    Playerai_ApplyProjectileStatus(((void *)((((struct ActorLinkedControllerView *) ((s8 *) unused1))->link))), unused1, unused2, ((void *)(projectileEvent)));
+    Playerai_ApplyProjectileStatus(((void *)((((LevelActor *)(unused1))->behavior.animation))), unused1, unused2, ((void *)(projectileEvent)));
 #line 34
 }
 
@@ -100,9 +95,9 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
         void **gentry;
         void **gscan;
         if (player->computer != 0) {
-            if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode)) gentry = &resource->weaponClass;
+            if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode.classMode)) gentry = &resource->weaponClass;
             else gentry = resource->computerClasses;
-        } else if (g_playerWeaponClassMode != 1) {
+        } else if (g_playerWeaponClassMode.classMode != 1) {
             gentry = resource->computerClasses;
         } else {
             gentry = &resource->weaponClass;

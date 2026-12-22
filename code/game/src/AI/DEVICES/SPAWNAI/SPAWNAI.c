@@ -23,6 +23,7 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "LISTS/LISTS.H"
 #include "include_asm.h"
+#include "COMMON/GAME_SESSION.H"
 
 /* Dispatch configured object, particle, or weighted-choice spawns and update the owner count. */
 
@@ -98,7 +99,7 @@ static __inline__ s32 available(s32 id) {
             actor = ((SpawnDispatchActor *)(actor->next));
 #line 96
         }
-        return Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
+        return Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
     }
     return 1;
 }
@@ -119,7 +120,7 @@ static __inline__ s32 availableChoice(s32 id) {
         actor = ((SpawnDispatchActor *)(actor->next));
 #line 114
     }
-    return id = Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
+    return id = Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
 done:
     return id;
 }
@@ -187,7 +188,7 @@ static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatch
 
 static __inline__ void spawnGroup(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
         CVector3 position, s32 count) {
-    owner->remaining -= Particle_SpawnEffectGroup((EffectSystem *)g_actorParticleEffectSystem, (EffectActor *)object, (EffectActor *)object, &owner->spawn,
+    owner->remaining -= Particle_SpawnEffectGroup((EffectSystem *)&g_actorParticleEffectSystem, (EffectActor *)object, (EffectActor *)object, &owner->spawn,
             0, count, object->rotation, object->motion, position, 0, -1, 0);
 }
 
@@ -343,8 +344,6 @@ void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
 }
 
 /* Starts an eligible actor action with a random delay and descriptor duration, applies its flags and callback, then clears the pending flag when required. */
-_Static_assert(offsetof(LevelActor, animationState) == offsetof(LevelActor, behavior.old_state), "animation reset");
-_Static_assert(offsetof(LevelActor, lean) == offsetof(LevelActor, behavior.state_result), "animation result");
 _Static_assert(offsetof(ActorMotionState, table) == offsetof(struct Dest, table), "motion dispatch");
 
 void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {

@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
@@ -11,6 +12,8 @@
 #include "WEAPONS/PLAYERRECAT1450V1.H"
 #include "RENDER/PLAYERAI_TOGGLEFORCEMARKER.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 
 extern void Playerai_BeginHeldAlternateFire(void *);
 /* Runs a player's aiming action: refreshes the idle state when the action is not allowed; while the aim
@@ -27,7 +30,6 @@ extern void *g_weaponLockedNoticeTextEuX[];
 #else
 #endif
 
-extern void *g_weaponLockedNoticeText[];
 
 
 extern s32 Weaponai_FindNextUsableWeapon(void *);
@@ -59,11 +61,11 @@ static inline s32 can_fire(char *player, f32 *scale) {
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 60
 #if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #else
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((u8 *)(g_weaponLockedNoticeText[0])), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((u8 *)(g_weaponLockedNoticeText)), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 66
 #endif
                           *scale);
@@ -72,7 +74,7 @@ static inline s32 can_fire(char *player, f32 *scale) {
     return ammo;
 }
 
-void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
     char *player;
     s32 action;
 
@@ -131,12 +133,12 @@ typedef struct HeldPlayerState {
     s32 handled78C;
 } HeldPlayerState;
 
-void Weaponai_UpdateHeldFire(LevelActor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
     HeldPlayerState *state;
     s32 finished;
     state = ((HeldPlayerState *)(actor->behavior.animation));
 #line 135
-    if (attack->triggerMode != 0) {
+    if (attack->busy != 0) {
         if (state->mode == 4 || state->mode == 14 || state->mode == 15) {
             goto no;
         }
@@ -158,8 +160,8 @@ void Weaponai_UpdateHeldFire(LevelActor *actor, WeaponFireState *attack) {
             finished = Weaponai_TryRequestFiringState(actor, attack);
         }
         if (finished != 0) {
-            attack->triggerMode = 0;
-            attack->queuedAction = -1;
+            attack->busy = 0;
+            attack->old_state = -1;
         } else {
             if (state->mode == 5) {
                 Playerai_StopSecondaryAttachedSound(state);

@@ -2,7 +2,6 @@
  * @module What the pause bay and the options pages read from the game settings: the blood and screen layout bytes, the
  * game mode, the seated bots and the loadout of the seat the pause bay shows.
  */
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"

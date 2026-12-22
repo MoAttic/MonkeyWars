@@ -589,7 +589,6 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->reservedWord130 = 0;
     motionState->speed = value;
     scaled = motionDefinition->speed;
-    motionState->reservedWord140 = 0;
     motionState->reservedWord144 = 0;
     scaled = scaled * k;
     motionState->reservedWord148 = 0;
@@ -598,7 +597,7 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->openTimer = 0;
     motionState->progress = scaled;
     if (motionResource->motion.flags & 4) {
-        actor->flags = actor->flags & ~0x2000;
+        actor->weaponFlags = actor->weaponFlags & ~0x2000;
     }
 }
 

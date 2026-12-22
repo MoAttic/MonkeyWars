@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef COMMON_LEVEL_SPAWN_H
 #define COMMON_LEVEL_SPAWN_H
 #include "COMMON/LEVEL_ACTOR.H"
@@ -12,7 +11,6 @@ typedef struct LevelNode {
     s32 count;
     LevelPlacedActorRecord records[1];
 } LevelNode;
-extern void *g_gamePlayerAndMenuState;
 #if defined(__has_include)
 #endif
 #endif

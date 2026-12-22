@@ -175,7 +175,7 @@ extern float g_wheelPositiveAngleWrap;
 extern float g_wheelMaximumSectorAngle;
 
 
-struct Shared_Actor;
+struct LevelActor;
 
 
 

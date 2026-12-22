@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef MENU_HOLDERRECAT1CV2_H
@@ -19,8 +18,6 @@ struct PlayerOptions {
     char pad7F[0x82 - 0x7F];
     u8 flag82;
 };
-extern unsigned char g_playerPartnerNameFallback[];
-#define g_playerPartnerNameFallback STORAGE_VIEW(g_playerPartnerNameFallback, struct PlayerOptions)
 struct PlayerSettingsTextHolder;
 struct PlayerSettingsOwnerView;
 struct PlayerSettingsTextHolder {

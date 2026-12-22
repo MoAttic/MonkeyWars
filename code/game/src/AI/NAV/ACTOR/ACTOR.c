@@ -81,7 +81,7 @@ void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, Level
     }
     source->renderPass = send;
     source->team = first;
-    source->pad2 = second;
+    source->modelVariant = second;
     actor->health = pitch;
     actor->level = (s32) level;
     actor->secondaryLevel = (s32) level2;
@@ -134,11 +134,7 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
     actor->animationCount[2] = 0;
     actor->initialHeight = source->yaw;
     actor->cueTimer = 0;
-    actor->reserved78[0] = 0;
-    actor->reserved78[1] = 0;
-    actor->reserved78[2] = 0;
-    actor->reserved78[3] = 0;
-    actor->reserved78[4] = 0;
+    actor->lockOn = 0;
     actor->height8C = source->yaw;
     actor->height90 = source->position0.y;
     actor->height9C = source->yaw;
@@ -159,7 +155,7 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
     value = 20;
     actor->state13 = value;
     value = 0xFF;
-    actor->state95 = value;
+    actor->routeCursor.clip = value;
     bits = -1;
     actor->result = bits;
     actor->old_state = bits;
@@ -168,18 +164,11 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
     actor->state14[2] = bits;
     actor->state14[3] = bits;
     actor->channel = bits;
-    actor->state96 = bits;
-    actor->count = 0;
-    actor->reservedD0 = 0;
-    actor->reservedWordBeforeTail = 0;
-    actor->reserved44 = 0;
+    actor->routeCursor.frame = bits;
+    actor->busy = 0;
     actor->state12 = 0;
-    actor->reserved1C[0] = 0;
-    actor->reserved1C[1] = 0;
-    actor->reserved1C[2] = 0;
-    actor->reserved1C[3] = 0;
     actor->pending = 0;
-    actor->state94 = 0;
+    actor->routeCursor.state = 0;
     ((actor->sound) = (void *)(0));
 #line 168
     actor->scale = scale;
@@ -191,7 +180,7 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
     }
     bits = 0x8000000;
     if (source->flags & bits) {
-        actor->count = 1;
+        actor->busy = 1;
     }
 }
 

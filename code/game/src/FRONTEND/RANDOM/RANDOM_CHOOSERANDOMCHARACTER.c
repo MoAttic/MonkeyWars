@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -23,15 +22,13 @@ s32 Random_GetStageTransitionResource(void) {
     return (g_gameSettings.controllerMode == 1 ? Scene_GetBlLevelData(&g_world, g_selectedLevelId)->flags : g_selectedLevelId) * 10 + 3010;
 }
 
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, Shared_PlayerSettingsRecord [])
 
 
 /* Characters 0 and 5 may appear only once among the eight enabled players. */
 static inline s32 characterAvailable(s32 character, s32 firstUniqueCharacter, s32 secondUniqueCharacter) {
     s32 available;
     s32 i;
-    Shared_PlayerSettingsRecord *players = g_playerSettings;
+    Shared_PlayerSettingsRecord *players = g_gameSettings.playerSettings;
     if (character == firstUniqueCharacter || character == secondUniqueCharacter) {
         for (available = 1, i = 0; i < 8; i++) {
             if (players[i].enabled && players[i].character == character) {

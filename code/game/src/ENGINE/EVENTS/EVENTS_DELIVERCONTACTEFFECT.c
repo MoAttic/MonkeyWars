@@ -6,12 +6,12 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 typedef struct ContactNode ContactNode;
 struct ContactNode {
     u8 pad0[0x16E0];
     void *next; /* 0x16E0 */
 };
-extern void *g_transientPlayerList;
 static inline void dispatchEffect(void *object, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
     if (((uintptr_t)(g_effectCallbackFlags[effect].handler))!= 0) {
 #line 17

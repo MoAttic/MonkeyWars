@@ -5,6 +5,7 @@ extern void Scene_SetSelection(void *, int, int);
 #include "COMMON/NUMBERPADSCREEN.H"
 #include "TYPES.H"
 #include "COMMON/GLOBALS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Tears down the match display: calls Cinema_ReleaseSequenceContext_FrontendHandletaboptionsshortcut, stops the objects at g_frontendScreenStatus and 0x48 bytes
    before it through Pools_ResetActorPools and Player_InitializePlayerPool, releases resource 0x24 of g_world_AchieveUpdateresultsscreen through
@@ -28,8 +29,7 @@ void Menu_ReleaseOptionsScene(void) {
 }
 
 void Menu_SetOptionsSceneSelection(int key) {
- GlobalsMenuSetOptionsSceneSelection *g = &g_gameplayCameraList;
- GameplayCamera *o = ((GameplayCamera *)(g->camera));
+ GameplayCamera *o = ((GameplayCamera *)(g_gameplayCameraList));
 #line 31
  float width = 45.0f;
  float height = g_cameraAspectRatios[1];
@@ -40,7 +40,6 @@ void Menu_SetOptionsSceneSelection(int key) {
  selection = Track_RequestTrackByKey(key);
  if (!Cache_GetResourceActivityState()) Cache_SetResourceActivityState(1);
  Scene_SetSelection(&g_world, ~selection, 0);
- g->width = width; width = height; g->height = width;
 }
 
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US)

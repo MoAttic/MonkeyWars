@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 #include "COMMON/RG.H"
@@ -6,10 +5,6 @@
 #include "OVLGAME/SHAREDRECAT224.H"
 #include "PORT/GAME_OPTIONS.H"
 
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
-extern unsigned char g_menuOptionAvailabilityFlags[];
-#define g_menuOptionAvailabilityFlags STORAGE_VIEW(g_menuOptionAvailabilityFlags, s32)
 #define MENU_OPTION_AVAILABILITY_FLAGS (G_OptionToggle("g_enableAllCheats") ? -1 : g_menuOptionAvailabilityFlags)
 
 /* Updates the option item's flag bit and selects its associated text pointer. */
@@ -19,7 +14,7 @@ s32 Option_UpdateOptionBit0Item(TextBoundsText *optionItem) {
     } else {
         optionItem->flags &= 0xFEFFFFFF;
     }
-    if (g_gameSettings & 1) {
+    if (g_gameSettings.flags & 1) {
         ((optionItem->text) = (&g_menuOptionBit0EnabledText));
 #line 19
     } else {
@@ -32,16 +27,15 @@ s32 Option_UpdateOptionBit0Item(TextBoundsText *optionItem) {
 
 /* Toggles bit 1 of the settings flag word g_gameSettings and returns 0. */
 s32 Option_ToggleOptionBit1(void) {
-    g_gameSettings ^= 2;
+    g_gameSettings.flags ^= 2;
     return 0;
 }
 
 #if !(defined(VERSION_US_REV1))
 s32 Option_UpdateOptionBit1Item(TextBoundsText *item) {
-    extern s32 g_gameSettings, g_menuOptionAvailabilityFlags;
     extern s32 g_menuOptionBit1EnabledText, g_menuOptionBit1DisabledText;
     if (MENU_OPTION_AVAILABILITY_FLAGS & 2) item->flags |= 0x01000000; else item->flags &= 0xFEFFFFFF;
-    if (g_gameSettings & 2) item->text = &g_menuOptionBit1EnabledText; else item->text = &g_menuOptionBit1DisabledText;
+    if (g_gameSettings.flags & 2) item->text = &g_menuOptionBit1EnabledText; else item->text = &g_menuOptionBit1DisabledText;
     return 0;
 }
 #endif
@@ -57,7 +51,7 @@ s32 Option_RefreshOptionBit1Item(struct MenuOptionLabel *optionItem) {
     } else {
         optionItem->flags &= 0xFEFFFFFF;
     }
-    if (g_gameSettings & 2) {
+    if (g_gameSettings.flags & 2) {
         ((optionItem->text) = (&g_menuOptionBit1EnabledText));
 #line 55
     } else {
@@ -72,13 +66,13 @@ s32 Option_RefreshOptionBit1Item(struct MenuOptionLabel *optionItem) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit2(void) {
-    g_gameSettings ^= 4;
+    g_gameSettings.flags ^= 4;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x4 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit2EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit2DisabledText otherwise; returns zero. */
+   set in g_gameSettings.flags and g_menuOptionBit2DisabledText otherwise; returns zero. */
 
 
 
@@ -88,7 +82,7 @@ s32 Option_UpdateOptionBit2Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x4) {
+    if (g_gameSettings.flags & 0x4) {
         ((item->label) = (g_menuOptionBit2EnabledText));
 #line 84
     } else {
@@ -102,13 +96,13 @@ s32 Option_UpdateOptionBit2Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit3(void) {
-    g_gameSettings ^= 8;
+    g_gameSettings.flags ^= 8;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x8 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit3EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit3DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit3DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -118,7 +112,7 @@ s32 Option_UpdateOptionBit3Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x8) {
+    if (g_gameSettings.flags & 0x8) {
         ((item->label) = (g_menuOptionBit3EnabledText));
 #line 112
     } else {
@@ -132,13 +126,13 @@ s32 Option_UpdateOptionBit3Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit4(void) {
-    g_gameSettings ^= 0x10;
+    g_gameSettings.flags ^= 0x10;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x10 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit4EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit4DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit4DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -148,7 +142,7 @@ s32 Option_UpdateOptionBit4Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x10) {
+    if (g_gameSettings.flags & 0x10) {
         ((item->label) = (g_menuOptionBit4EnabledText));
 #line 140
     } else {
@@ -162,13 +156,13 @@ s32 Option_UpdateOptionBit4Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit5(void) {
-    g_gameSettings ^= 0x20;
+    g_gameSettings.flags ^= 0x20;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x20 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit5EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit5DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit5DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -178,7 +172,7 @@ s32 Option_UpdateOptionBit5Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x20) {
+    if (g_gameSettings.flags & 0x20) {
         ((item->label) = (g_menuOptionBit5EnabledText));
 #line 168
     } else {
@@ -192,13 +186,13 @@ s32 Option_UpdateOptionBit5Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit6(void) {
-    g_gameSettings ^= 0x40;
+    g_gameSettings.flags ^= 0x40;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x40 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit6EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit6DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit6DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -208,7 +202,7 @@ s32 Option_UpdateOptionBit6Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x40) {
+    if (g_gameSettings.flags & 0x40) {
         ((item->label) = (g_menuOptionBit6EnabledText));
 #line 196
     } else {
@@ -222,13 +216,13 @@ s32 Option_UpdateOptionBit6Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit7(void) {
-    g_gameSettings ^= 0x80;
+    g_gameSettings.flags ^= 0x80;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x80 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit7EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit7DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit7DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -238,7 +232,7 @@ s32 Option_UpdateOptionBit7Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x80) {
+    if (g_gameSettings.flags & 0x80) {
         ((item->label) = (g_menuOptionBit7EnabledText));
 #line 224
     } else {
@@ -252,13 +246,13 @@ s32 Option_UpdateOptionBit7Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit8(void) {
-    g_gameSettings ^= 0x100;
+    g_gameSettings.flags ^= 0x100;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x100 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit8EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit8DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit8DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -268,7 +262,7 @@ s32 Option_UpdateOptionBit8Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x100) {
+    if (g_gameSettings.flags & 0x100) {
         ((item->label) = (g_menuOptionBit8EnabledText));
 #line 252
     } else {
@@ -282,13 +276,13 @@ s32 Option_UpdateOptionBit8Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit9(void) {
-    g_gameSettings ^= 0x200;
+    g_gameSettings.flags ^= 0x200;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x200 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit9EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit9DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit9DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -298,7 +292,7 @@ s32 Option_UpdateOptionBit9Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x200) {
+    if (g_gameSettings.flags & 0x200) {
         ((item->label) = (g_menuOptionBit9EnabledText));
 #line 280
     } else {
@@ -312,13 +306,13 @@ s32 Option_UpdateOptionBit9Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit10(void) {
-    g_gameSettings ^= 0x400;
+    g_gameSettings.flags ^= 0x400;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x400 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit10EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit10DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit10DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -328,7 +322,7 @@ s32 Option_UpdateOptionBit10Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x400) {
+    if (g_gameSettings.flags & 0x400) {
         ((item->label) = (g_menuOptionBit10EnabledText));
 #line 308
     } else {
@@ -342,13 +336,13 @@ s32 Option_UpdateOptionBit10Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit11(void) {
-    g_gameSettings ^= 0x800;
+    g_gameSettings.flags ^= 0x800;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x800 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit11EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit11DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit11DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -358,7 +352,7 @@ s32 Option_UpdateOptionBit11Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x800) {
+    if (g_gameSettings.flags & 0x800) {
         ((item->label) = (g_menuOptionBit11EnabledText));
 #line 336
     } else {
@@ -372,13 +366,13 @@ s32 Option_UpdateOptionBit11Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit12(void) {
-    g_gameSettings ^= 0x1000;
+    g_gameSettings.flags ^= 0x1000;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x1000 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit12EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit12DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit12DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -388,7 +382,7 @@ s32 Option_UpdateOptionBit12Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x1000) {
+    if (g_gameSettings.flags & 0x1000) {
         ((item->label) = (g_menuOptionBit12EnabledText));
 #line 364
     } else {
@@ -402,13 +396,13 @@ s32 Option_UpdateOptionBit12Item(struct MenuOptionLabelView *item) {
    run each toggle the next bit. */
 
 s32 Option_ToggleOptionBit13(void) {
-    g_gameSettings ^= 0x2000;
+    g_gameSettings.flags ^= 0x2000;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x2000 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit13EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit13DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit13DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -418,7 +412,7 @@ s32 Option_UpdateOptionBit13Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x2000) {
+    if (g_gameSettings.flags & 0x2000) {
         ((item->label) = (g_menuOptionBit13EnabledText));
 #line 392
     } else {
@@ -432,13 +426,13 @@ s32 Option_UpdateOptionBit13Item(struct MenuOptionLabelView *item) {
    functions that each toggle one bit of that word. */
 
 s32 Option_ToggleOptionBit14(void) {
-    g_gameSettings ^= 0x4000;
+    g_gameSettings.flags ^= 0x4000;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x4000 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit14EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit14DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit14DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -448,7 +442,7 @@ s32 Option_UpdateOptionBit14Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x4000) {
+    if (g_gameSettings.flags & 0x4000) {
         ((item->label) = (g_menuOptionBit14EnabledText));
 #line 420
     } else {
@@ -462,13 +456,13 @@ s32 Option_UpdateOptionBit14Item(struct MenuOptionLabelView *item) {
    functions that each toggle one bit of that word. */
 
 s32 Option_ToggleOptionBit15(void) {
-    g_gameSettings ^= 0x8000;
+    g_gameSettings.flags ^= 0x8000;
     return 0;
 }
 
 /* Refreshes option item item from bit 0x8000 of the option words: the item's flag 0x1000000 at 0x8
    follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit15EnabledText when the bit is
-   set in g_gameSettings and g_menuOptionBit15DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
+   set in g_gameSettings.flags and g_menuOptionBit15DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
 
@@ -478,7 +472,7 @@ s32 Option_UpdateOptionBit15Item(struct MenuOptionLabelView *item) {
     } else {
         item->flags &= ~0x1000000;
     }
-    if (g_gameSettings & 0x8000) {
+    if (g_gameSettings.flags & 0x8000) {
         ((item->label) = (g_menuOptionBit15EnabledText));
 #line 448
     } else {

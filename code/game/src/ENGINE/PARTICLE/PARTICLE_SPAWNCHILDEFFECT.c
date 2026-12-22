@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 typedef struct Owner Owner;
 
@@ -57,8 +58,8 @@ reset_state:
         resource = ((char *)(((ParticleOwnerActorView *)(actor))->owner));
 #line 54
         if (resource != 0 && *(u8 *)resource == 1 &&
-            (((Shared_Actor *)(resource))->flags & 0x300000) != 0) {
-            Player_SetPlayerState(((SharedPlayer *)(((Shared_Actor *)(resource))->behavior.animation)), resource, 2);
+            (((LevelActor *)(resource))->flags & 0x300000) != 0) {
+            Player_SetPlayerState(((SharedPlayer *)(((LevelActor *)(resource))->behavior.animation)), resource, 2);
 #line 57
         }
     }

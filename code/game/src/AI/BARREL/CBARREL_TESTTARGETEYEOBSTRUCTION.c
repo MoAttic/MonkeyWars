@@ -5,16 +5,13 @@
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
 
-typedef struct CollisionInfo CollisionInfo;
 
 
 
 
 
-extern CollisionInfo g_defaultProbeMotionSettings;
-extern void *g_currentActorInstance;
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *actor);
-extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 current, CVector3 desired, CollisionInfo *motionSettings);
+extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 current, CVector3 desired, void *motionSettings);
 
 
 
@@ -37,7 +34,7 @@ s32 Cbarrel_TestTargetEyeObstruction(ActorInstanceHeader *attacker, void *unused
     desired.y += ((ActorBarrelIsTargetInViewCone *)(target))->eye;
 
     collisions = CCollision_SweepPoint(attacker, ((struct BarrelAnchorActorView *)attacker)->pos, desired, &g_defaultProbeMotionSettings);
-    if (((ActorInstanceHeader *)(g_currentActorInstance)) == target)
+    if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == target)
         collisions = 0;
 
     *attacker = saved;

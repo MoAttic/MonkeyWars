@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/PLAYERSETTINGS.H"
@@ -14,11 +13,7 @@
 #include "MENU/MISC/CMENUPROFILE_ACTIVATEFIRSTCONFIRMINGPLAYER.H"
 
 /* Clears eight player active flags, then marks the first settings slot whose controller profile is active. */
-extern unsigned char g_gameSettingsRecordActiveFlagBase[];
-#define g_gameSettingsRecordActiveFlagBase STORAGE_VIEW(g_gameSettingsRecordActiveFlagBase, StatusStep [])
 
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, PlayerSettings [])
 
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
@@ -75,23 +70,17 @@ extern void Control_SetProfileMode(PakMenuSlot *, s32);
 extern s32 Menu_AdjustValue(void *menu, s32 value, s32 step, s32 minimum, s32 maximum, s32 wrap);
 
 void CMenuProfile_ActivateFirstConfirmingPlayer(void) {
-    StatusStep *status;
-    PlayerSettings *settings;
     s32 i;
     s32 active;
-    i = 7;
-    status = g_gameSettingsRecordActiveFlagBase;
-    for (; i >= 0; i--) {
-        ((StatusView *)status)->active = 0;
-        status--;
+    for (i = 7; i >= 0; i--) {
+        g_gameSettings.playerSettings[i].enabled = 0;
     }
     i = 0;
     active = 1;
-    settings = g_playerSettings;
     for (; i < 4; i++) {
         if (Control_IsAButtonPressed(&g_controllerProfiles[i]) != 0) {
-            settings[i].active = active;
-            settings[i].selected = i;
+            g_gameSettings.playerSettings[i].enabled = active;
+            g_gameSettings.playerSettings[i].slot = i;
             break;
         }
     }

@@ -19,7 +19,6 @@
 #include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 
-void * g_sceneSpecialActorTables[10];
 u64 g_sceneCollisionStorage[0x5000 / 8];
 u64 g_worldSnapshotNoteData[22528 / 8];
 int g_playerHitCounts[8];
@@ -38,14 +37,8 @@ ControllerInitStatusBytes g_pagerTlbSlots[6];
 Region g_pagerFirstRegion;
 u16 g_pagerPageCounters[44];
 void *g_collisionCurrentActor;
-unsigned char g_particleCollisionProbeResult[32];
-struct CollisionInfo g_defaultProbeMotionSettings;
-unsigned char g_playerCollisionProbe[128];
 Shape g_collisionSurfaceExcludedFromTrace;
 u32 g_collisionNoDetachSettingsSecond[8];
-void *g_currentActorInstance;
-unsigned char g_particleContactState[12];
-unsigned char g_supportingPlatformCollisionQuery[160];
 u64 g_defaultActorCollisionInfo[4];
 struct ResMgr g_resourceCacheManager;
 void *g_resourceFreeNodeStack;
@@ -85,7 +78,6 @@ CVector3 g_regionCachedEdgeCross;
 CVector3 g_regionCachedUnitNormal;
 ActorDefinitionHeader g_particleActorDefinition;
 f32 g_particlePitchMatrixScratch[16];
-unsigned char g_particleSpriteVertices[72];
 EffectDefinitionBounds g_boundedEffectDefinition;
 ActorDefinitionHeader g_defaultEffectDefinition;
 void *g_navigationPlatformActors;
@@ -93,29 +85,18 @@ s32 g_navigationPlatformActorCount;
 void * g_playerAimCandidateActors[194];
 IntrusiveList g_sceneEffectSpawnList;
 IntrusiveList g_spawnedActorList;
-u8 g_activeLinkSequenceId[8];
 struct MemoryUsageStats g_activeSequenceTargetFound;
 u32 g_nearestPlacedObjectResult[5];
-unsigned char g_activeActorKind[24];
 struct CNavData_t g_navigationGraph;
 #include "SCENE/SCENEFONTRESOURCES.H"
-Shared_SceneFontResources g_tutorialStatusBars;
 u8 g_fontGlyphLookup[256];
 u8 g_fontAlternateGlyphLookup[256];
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-_Alignas(Shared_MenuData) unsigned char g_playerViewRenderContext[sizeof(Shared_MenuData)];
-void *g_gamePlayerAndMenuState;
 int g_playerCount;
-void * g_transientPlayerList;
 GameState g_gameStateBlock;
-unsigned char g_playerWeaponClassMode[8];
-unsigned char g_fallbackScreenMessageEmitter[56];
 u32 g_mode4TextureEffectState[16];
-void *g_matchEndingTeamWheelClose;
 IntrusiveList g_cameraShakeEffectList;
-u8 g_menuOptionAvailabilityFlags[4];
 
-u8 g_playerSettings[4 * 128];
 struct CGameStatus_t g_matchRoundCounters;
 s32 g_attractTimeoutEnabled;
 unsigned long long g_previousFrameSystemTime;

@@ -88,7 +88,7 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     Graphu64_SubtractVectors(&delta, &target, &eye);
     if (((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2)) {
 #line 90
-        actor = ((SharedTrackObject *)(g_transientPlayerList.actorList));
+        actor = ((SharedTrackObject *)(g_transientPlayerList));
 #line 91
         if ((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
 #line 92
@@ -126,7 +126,7 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
             Scene_UnlockActiveSectionResources(&g_world);
             actor->prefix = saved;
             if (collisionHit != 0) {
-                eye = *(CVector3 *)&g_particleContactState;
+                eye = g_currentActorInstance.origin;
             }
         }
     }

@@ -621,10 +621,10 @@ loop_81:
     primarySlotByteOffset = 3 * sizeof(void *);
 
     (world->specialActorCount) = i;
-    ((g_sceneSpecialActorTables.primary.kindBd7) = (void *)(0));
+    ((g_sceneSpecialActorTables.primaryModelActor) = (void *)(0));
 #line 572
     do {
-        ((*(void **)((char *)g_sceneSpecialActorTables.primary.actors + primarySlotByteOffset)) = (void *)(0));
+        ((*(void **)((char *)g_sceneSpecialActorTables.primaryActors + primarySlotByteOffset)) = (void *)(0));
         actorIndex -= 1;
         primarySlotByteOffset -= sizeof(void *);
     } while (actorIndex >= 0);
@@ -643,7 +643,7 @@ loop_89:
             if (Scene_GetModelIdAtIndex(&g_world, primaryActorDefinition->flags) != actor_kind_bd7) {
                 goto block_108;
             }
-            ((g_sceneSpecialActorTables.primary.kindBd7) = (scene_actor_ptr));
+            ((g_sceneSpecialActorTables.primaryModelActor) = (scene_actor_ptr));
 #line 593
             goto block_109;
         } else {
@@ -666,19 +666,19 @@ loop_89:
                 }
                 goto block_108;
 actor_kind_653:
-                ((g_sceneSpecialActorTables.primary.actors[0]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[0]) = (scene_actor_ptr));
 #line 615
                 goto block_108;
 actor_kind_654:
-                ((g_sceneSpecialActorTables.primary.actors[1]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[1]) = (scene_actor_ptr));
 #line 618
                 goto block_108;
 actor_kind_655:
-                ((g_sceneSpecialActorTables.primary.actors[2]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[2]) = (scene_actor_ptr));
 #line 621
                 goto block_108;
 actor_kind_656:
-                ((g_sceneSpecialActorTables.primary.actors[3]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[3]) = (scene_actor_ptr));
 #line 624
             }
 block_108:
@@ -699,10 +699,10 @@ block_109:
 #line 641
     secondarySlotByteOffset = 9 * sizeof(void *);
 
-    ((g_sceneSpecialActorTables.kindBd6) = (void *)(0));
+    ((g_sceneSpecialActorTables.secondaryModelActor) = (void *)(0));
 #line 644
     do {
-        ((*(void **)((char *)g_sceneSpecialActorTables.kind64e + secondarySlotByteOffset)) = (void *)(0));
+        ((*(void **)((char *)g_sceneSpecialActorTables.platformActors + secondarySlotByteOffset)) = (void *)(0));
         actorScanCursor -= 1;
         secondarySlotByteOffset -= sizeof(void *);
     } while (actorScanCursor >= 0);
@@ -718,12 +718,12 @@ loop_114:
         secondaryDefinitionType = secondaryActorDefinition->kind;
         if (secondaryDefinitionType == second_type3) {
             if (secondaryActorDefinition->flags == second_kind_bd6) {
-                ((g_sceneSpecialActorTables.kindBd6) = (secondaryActor));
+                ((g_sceneSpecialActorTables.secondaryModelActor) = (secondaryActor));
 #line 662
             }
         } else if (secondaryDefinitionType == second_type10) {
             if (((LevelActor *)secondaryActor)->type == second_kind_64e) {
-                ((g_sceneSpecialActorTables.kind64e[j]) = (secondaryActor));
+                ((g_sceneSpecialActorTables.platformActors[j]) = (secondaryActor));
 #line 666
                 j += 1;
             }

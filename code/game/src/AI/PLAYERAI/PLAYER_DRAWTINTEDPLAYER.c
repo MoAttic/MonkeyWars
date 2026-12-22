@@ -48,12 +48,12 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
     PlayerControllerView *player;
 
     if (actor != 0) {
-        player = ((PlayerControllerView *)(actor->controller));
+        player = ((PlayerControllerView *)(actor->behavior.animation));
 #line 56
         if (player != 0) {
-            if (g_matchRoundCounters->countRule != 0 && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled != 0) {
+            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled != 0) {
 #line 60
-                actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
+                actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
             } else {
                 actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 63
@@ -118,7 +118,7 @@ void Playerai_UpdateDamageTimers(void *actor) {
         damageEffect = (char *)actor + damageEffectOffset;
         remainingFrames = ((CPlayerDamageOverTime *)(damageEffect))->m_FramesRemaining;
         if (remainingFrames > zero) {
-            damageProgressValue = g_frameElapsedTime.value;
+            damageProgressValue = g_frameElapsedTime;
             frameDamage = *(f32 *)damageEffect * damageProgressValue;
             damageProgressValue = remainingFrames - damageProgressValue;
             frameDamage *= damageUnitScale;

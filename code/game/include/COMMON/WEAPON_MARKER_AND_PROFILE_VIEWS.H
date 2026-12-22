@@ -63,7 +63,7 @@ struct WeaponMarkerCallbackView {
 #line 66
 };
 
-extern void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireState);
+extern void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState);
 
 
 struct ObjectWeaponsNextAvailableWeapon;

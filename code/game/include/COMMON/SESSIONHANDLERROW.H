@@ -74,7 +74,6 @@ extern u32 g_secondPreviousFrameRetraceCount;
 extern u32 g_thirdPreviousFrameRetraceCount;
 extern u32 g_lastFrameRetraceCount;
 extern f32 g_displayedFramebufferAndRefreshRate[2];
-extern void *g_matchEndingTeamWheelClose;
 
 extern u32 g_maximumDisplayListBytes;
 extern f32 rwFrameBuildSeconds;

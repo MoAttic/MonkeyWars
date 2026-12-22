@@ -24,6 +24,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
+#include "SCENE/LEVEL_SECTIONS.H"
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *block);
 
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 cache, void *handle, s32 size);
@@ -413,7 +414,7 @@ void Scene_InitPreview(Shared_World *world, s32 level) {
     Scene_LoadPreviewBufferB((SceneLoadResourcesView *)world);
     world->previewState = 0;
     world->previewTimer = 21;
-    world->previewStart = g_menuOptionAvailabilityFlags.value;
+    world->previewStart = g_menuOptionAvailabilityFlags;
 }
 
 extern void Cache_ReleaseResource(void *, void *); /* extern */
@@ -434,13 +435,12 @@ void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
     s32 bufferSize;
 
     if (Control_IsSnapshotActive() == 0) {
-        persistentDataResource = Cache_RequestResource(0, previewToLoad->sectionSixAddress, previewToLoad->sectionSixAddress, previewToLoad->sectionSixSize, 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
+        persistentDataResource = Cache_RequestResource(0, Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionSize(Cache_RootSections(), 6), 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
         if (persistentDataResource == 0) {
-            G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)previewToLoad->sectionSixAddress, (int)previewToLoad->sectionSixSize);
+            G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)Cache_SectionKey(Cache_RootSections(), 6), (int)Cache_SectionSize(Cache_RootSections(), 6));
         }
         memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
 #line 332
         Cache_ReleaseResource(0, persistentDataResource);
-        previewToLoad->reservedWord1 = 1;
     }
 }

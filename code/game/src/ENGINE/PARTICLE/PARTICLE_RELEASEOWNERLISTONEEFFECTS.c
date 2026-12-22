@@ -264,7 +264,7 @@ void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound
                   ((s32 *)(source->effectIndex)),
 #line 245
                   source->effectCount, kind,
-                  pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactPosition.w,
+                  pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -396,8 +396,8 @@ void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
 
 void Particle_CaptureSharedTrailState(void *particle) {
     ((ObjParticleInitializeAttachmentsAndSound *)particle)->flags |= 0x20000;
-    ((TrailActor *)particle)->origin = g_particleContactState.first;
-    ((TrailActor *)particle)->position = g_particleContactState.second;
+    *(CVector3 *)&((TrailActor *)particle)->origin = g_currentActorInstance.origin;
+    *(CVector3 *)&((TrailActor *)particle)->position = g_currentActorInstance.pointHitPosition;
 }
 
 void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 attachmentMode) {
@@ -408,32 +408,30 @@ void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 a
     s32 mode;
     Shared_ParticleTarget *current;
     f32 *matrix_ptr;
-    SceneState *scene;
     CVector3 *direction_ptr;
 
     actor = particle;
     mode = attachmentMode;
-    current = ((Shared_ParticleTarget *)(g_currentActorInstance.current));
+    current = ((Shared_ParticleTarget *)(g_currentActorInstance.actor));
 #line 384
     if (attachmentMatrix != 0) {
         Graphu64_InvertAffineMatrix(matrix, attachmentMatrix);
     } else {
         Graphu64_ConvertMatrixToFloat(source,
-            &((PackedMatrixWords *)(current->drawMatrices))[g_currentActorInstance.frame]);
+            &((PackedMatrixWords *)(current->drawMatrices))[g_currentActorInstance.matrixIndex]);
 #line 389
         Graphu64_InvertAffineMatrix(matrix, source);
     }
     matrix_ptr = matrix;
-    scene = &g_particleContactState;
-    Graphu64_TransformPoint(matrix_ptr, scene, &((Shared_Particle *)actor)->attachmentPosition);
+    Graphu64_TransformPoint(matrix_ptr, &g_currentActorInstance.origin, &((Shared_Particle *)actor)->attachmentPosition);
     direction_ptr = &direction;
-    direction = scene->direction;
+    direction = g_currentActorInstance.direction;
     Graphu64_NormalizeVec3((f32 *)direction_ptr);
     Graphu64_TransformDirection(matrix_ptr, direction_ptr, &((Shared_Particle *)actor)->inst.velocity);
     ((((Shared_Particle *)actor)->target) = (current));
 #line 399
     ((Shared_Particle *)actor)->flags |= 0x10000;
-    ((Shared_Particle *)actor)->collisionNode = scene->actor_byte;
+    ((Shared_Particle *)actor)->collisionNode = (u8)g_currentActorInstance.matrixIndex;
     if (((Shared_Particle *)actor)->inst.type == 86 && mode == 2) {
         ((Shared_Particle *)actor)->flags |= 0x04000000;
     }

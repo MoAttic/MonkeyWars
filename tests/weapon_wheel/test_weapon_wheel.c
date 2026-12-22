@@ -22,7 +22,6 @@
 #include "input/in_look_host.h"
 #include "weapon_select.h"
 
-extern void ContPad_BuildControllerState(ControllerInput *input, Player *player);
 extern int ContPad_NativeWeaponWheelHeld(const void *player);
 extern void TeamSelect_UpdateDraftPanel(void *state, void *player, s32 unused2);
 extern void TeamSelect_ResetWeaponWheel(CBarrel *menu);
@@ -34,9 +33,7 @@ static struct {
     WeaponInfo weaponInfo[22];
 } arena;
 
-#undef g_controllerProfiles
-_Alignas(struct ControllerProfile) unsigned char g_controllerProfiles[sizeof(struct ControllerProfile[4])];
-#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, struct ControllerProfile[4])
+struct ControllerProfile g_controllerProfiles[4];
 
 f32 g_frameElapsedTime = 0.5f;
 f32 g_weaponWheelInitialSlotScale = 1.0f;
@@ -138,7 +135,7 @@ static void setup_player(unsigned serial) {
 }
 
 static void step_frame(void) {
-    ContPad_BuildControllerState(&arena.input, (Player *)&arena.player);
+    ContPad_BuildControllerState(&arena.input, &arena.player);
     TeamSelect_UpdateDraftPanel(barrel_of(), &arena.player, 0);
 }
 

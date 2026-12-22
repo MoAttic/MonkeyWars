@@ -219,7 +219,7 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
         return;
     }
     {
-        entry = &g_emacText[world->selectionState];
+        entry = &((ColorEntry *)&g_emacText)[world->selectionState];
         if (entry->value != 0.0f) {
             color[0] = entry->red;
             color[1] = entry->green;

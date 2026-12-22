@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "RENDER/render_controller_input.H"
 #include "COMMON/TRIPLE.H"
 #include "include_asm.h"
@@ -116,7 +117,6 @@ void Control_ReadControllerStates(void) {
  * pak; states 1 to 3 reset to 0), then releases the lock. */
 
 extern u8 g_controllerInputReady;
-extern char g_controllerRumblePool;
 
 
 extern void Control_UpdateControllerRumble(ControllerProfile *);

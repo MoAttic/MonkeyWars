@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -8,6 +8,7 @@
 #include "COMMON/MENURECAT20V1.H"
 #include "COMMON/ACTORRECAT260.H"
 #include "SYSTEM/DEFS.H"
+#include "COMMON/GAME_SESSION.H"
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 
@@ -18,11 +19,7 @@
    format g_fmtDec4PadDe four bytes before the length Menu_CountLineChars reports. Returns zero. */
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern struct LocalizedInputState g_playerViewRenderContext;
 #else
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 #endif
 
 extern char g_fmtDec4Pad[];
@@ -32,17 +29,17 @@ extern s32 Menu_CountLineChars(LayeredText *);
 s32 Player_FormatPlayerResultHalfword(LayeredText *field, struct MenuRules *holder) {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    struct LocalizedInputState *players = &g_playerViewRenderContext;
+    CPlayerPool *players = &g_gameSession.menu[0];
     s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
 #else
-    s32 player = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->locked)));
 #endif
 
     s32 value = g_gameSettings.playerSettings[player].unknown02;
     char *text =
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        (char *)field->text[players->language];
+        (char *)field->text[g_gameSettings.language];
 #else
         ((char *)(*((void **)(field->text))));
 #line 45

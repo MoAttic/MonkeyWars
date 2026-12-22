@@ -19,7 +19,8 @@
 
 
 
-int Playerai_SelectedWeaponUsesAmmo(Shared_ActorView *actor) {
+int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
+    Shared_ActorView *actor = (Shared_ActorView *)player;
     short index = actor->selectedAction;
     return ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->capacity > 0;
 }
@@ -39,7 +40,7 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind
     if (g_world.frozen != 0) {
         return;
     }
-    if (g_gameSettings & 1) {
+    if (g_gameSettings.flags & 1) {
         return;
     }
     if ((u16)(((SharedPlayer *)(player))->actionState) < 2) {

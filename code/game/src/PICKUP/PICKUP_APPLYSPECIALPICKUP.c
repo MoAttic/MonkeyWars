@@ -58,6 +58,7 @@ struct Shared_MenuAmountColumn {
 };
 
 #include "COMMON/PICKUP_VIEWS.H"
+#include "COMMON/GAME_SESSION.H"
 
 #line 304
 void Player_IncrementLevelProgress(void *, int);
@@ -121,7 +122,7 @@ extern int Graphu64_NextRandom(void);
 
 typedef SpecialPickupRecipientView ObjRecV4;
 typedef SpecialPickupDefinition ObjRecV9;
-typedef SpecialPickupMatchModeView ObjRecV12;
+typedef CGameStatus ObjRecV12;
 typedef SpecialPickupPlayerOptions ObjRecV13;
 typedef SpecialPickupLinkedPlayerView ObjRecV3;
 
@@ -130,7 +131,7 @@ typedef Shared_FullPlayerMenuGlobals FullPlayerMenuGlobals;
 /* PAL builds declare the match globals inside the game root, so their message context and language
    come from g_gamePlayerAndMenuState; the other builds post through g_frontendScreenStatus with the one language. */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#define PICKUP_CONTEXT (&g_gamePlayerAndMenuState.game.match)
+#define PICKUP_CONTEXT (&g_frontendScreenStatus)
 #define PICKUP_TEXT(table) ((table)[PICKUP_CONTEXT->settings.language])
 #else
 #define PICKUP_CONTEXT (&g_frontendScreenStatus)
@@ -177,7 +178,6 @@ s32 Pickup_ApplySpecialPickup(ObjRecV4 *recipientActor, ObjRecV9 *pickupActor) {
     void *messageCamera9;
     ObjRecV3 *linkedPlayer;
     ObjRecV3 **loopEntries;
-    FullPlayerMenuGlobals *menuGlobals;
     ObjRecV12 *loopMenuData;
     ObjRecV12 *commandMenuData;
     ObjRecV13 *playerOptions;
@@ -229,10 +229,10 @@ s32 Pickup_ApplySpecialPickup(ObjRecV4 *recipientActor, ObjRecV9 *pickupActor) {
 case_BD6:
                 playerOptions = ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options));
                 previousFlagState = playerOptions->carryingFlag;
-                if ((previousFlagState == 1) && ((commandMenuData = &g_gamePlayerAndMenuState.game.view.modes)->flagPickupEnabled != 0)) {
+                if ((previousFlagState == 1) && ((commandMenuData = &g_gameSettings.counters)->m_bFragTagOn != 0)) {
                     playerOptions->carryingFlag = 0U;
                     ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->flagReturned = previousFlagState;
-                    commandMenuData->flagReturnState = 2;
+                    commandMenuData->m_FragTagMode = 2;
                     g_pickupSavedMusicPlaybackEnabled = (s32)G_MusicCurrent();
                     if (G_MusicCurrent() != 0) {
                         G_MusicPlay(61);
@@ -242,15 +242,15 @@ case_BD6:
                 goto command_done;
 case_BD7:
             {
-                ObjRecV12 *listMenuData = &g_gamePlayerAndMenuState.game.view.modes;
+                ObjRecV12 *listMenuData = &g_gameSettings.counters;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                 MenuSettings *settings;
                 MenuMatchGlobals *game;
 #endif
-                listMenuData->flagDropped = 0;
-                listMenuData->flagCarried = 1;
+                listMenuData->m_CTFMode = 0;
+                listMenuData->m_CTFPlayerWithFlag = 1;
                 ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->carryingFlag = 1U;
-                linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(g_gamePlayerAndMenuState.players));
+                linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(g_gameSession.menu[0].m_ActiveList.head));
                 handled = 1;
                 if (linkedPlayer != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -303,14 +303,13 @@ case_BD8:
                     case 1:                       /* switch 3 */
                         G_SoundFlat(350);
                         playerIndex = 0;
-                        if (playerIndex < g_gamePlayerAndMenuState.count) {
-                            menuGlobals = &g_gamePlayerAndMenuState;
-                            loopEntries = &menuGlobals->entries;
-                            loopMenuData = &menuGlobals->game.view.modes;
+                        if (playerIndex < g_gameSession.menu[0].count) {
+                            loopEntries = (ObjRecV3 **)&g_gameSession.menu[0].m_Players;
+                            loopMenuData = &g_gameSettings.counters;
                             loopBonus = 195.0f;
                             do {
                                 linkedPlayer = &((ObjRecV3 *)(*(void **)loopEntries))[playerIndex];
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teamMode) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->options))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
+                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->options))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
                                     linkedPlayer->reactionFlags = (s32) (linkedPlayer->reactionFlags | 0x2000);
                                     linkedPlayer->bonusDuration = (f32) (linkedPlayer->bonusDuration + loopBonus);
                                 }
@@ -318,7 +317,7 @@ case_BD8:
                                 if (messageCamera3 != 0) {
                                     Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera3, PICKUP_TEXT(g_pickupReactionOneText));
                                 }
-                            } while (++playerIndex < g_gamePlayerAndMenuState.count);
+                            } while (++playerIndex < g_gameSession.menu[0].count);
                         }
                         break;
                     case 2:                       /* switch 3 */

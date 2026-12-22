@@ -11,7 +11,7 @@ struct SharedPlayer;
 
 extern f32 Playerai_EvaluateCubicComplement(f32 curveInput);
 
-extern s32 Playerai_IsSpeedAboveThreshold(struct SharedPlayer *actor);
+extern s32 Playerai_IsSpeedAboveThreshold(struct Shared_ActorView *actor);
 
 
 struct WeaponChargeAmmunitionView;
@@ -217,7 +217,8 @@ extern s32 Playerai_IsStateThreeUpperAnimationGroup(struct SharedPlayer *player)
 struct PlayerRangedPitchEventView;
 typedef struct PlayerRangedPitchEventView PlayerRangedPitchEventView;
 
-extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor);
+struct Shared_ActorView;
+extern void Playerai_UpdateActionTransitionBlend(struct Shared_ActorView *actor);
 
 extern float g_playerWeaponChargeBlendTarget;
 

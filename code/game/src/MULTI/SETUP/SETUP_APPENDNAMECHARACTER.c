@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 
 #include "COMMON/MENURECAT20V1.H"
@@ -7,23 +6,19 @@
 #include "stddef.h"
 #include "TYPES.H"
 #include "MULTI/SETUP_COMPAREBYTESEQUENCE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Append one selected character to an eight-character entry buffer. */
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-extern struct LocalizedInputState g_playerViewRenderContext;
 #endif
 
-extern int g_multiplayerNameEntryStates[];
-#define g_multiplayerNameEntryStates STORAGE_VIEW(g_multiplayerNameEntryStates, NameSpinnerEntry [])
 
 extern s32 Player_GetPlayerIndex(void *,void *);
 
 s32 Setup_AppendNameCharacter(TextEntryBufferView *textEntry, MenuRules *menuRules) {
- s32 value; s32 count; s32 index=Player_GetPlayerIndex(&g_playerViewRenderContext,((void *)(menuRules->locked)));
+ s32 value; s32 count; s32 index=Player_GetPlayerIndex(&g_gameSession.menu[0],((void *)(menuRules->locked)));
  g_multiplayerNameEntryStates[index].timer=0;
  if(g_multiplayerNameEntryStates[index].count == 8) return 0;
  {
@@ -32,7 +27,7 @@ s32 Setup_AppendNameCharacter(TextEntryBufferView *textEntry, MenuRules *menuRul
      *((u8 *)(*((void **)(textEntry->textBuffer))));
 #line 29
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-     *textEntry->textBuffer[g_playerViewRenderContext.language];
+     *textEntry->textBuffer[g_gameSettings.language];
 #endif
  value=g_multiplayerNameEntryStates[index].value+1;
  count=g_multiplayerNameEntryStates[index].count+1;

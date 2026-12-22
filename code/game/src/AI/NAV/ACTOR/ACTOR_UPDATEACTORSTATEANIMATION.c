@@ -50,13 +50,13 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
                             src->limit = 0.0f;
                         }
                     }
-                    dst->count = 0;
+                    dst->busy = 0;
                     dst->flags &= ~1U;
                 }
             }
             dst->old_state = (u8)dst->state;
         } else if ((dst->state_result == -1) || (dst->result == -1)) {
-            dst->count++;
+            dst->busy++;
             dst->flags |= 1;
         } else if (src->current_state == dst->state_result) {
             if (!(dst->flags & 1)) {
@@ -66,14 +66,14 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
                     converted += g_actorAnimationUnsignedConversionBias;
                 }
                 if ((f32)converted <= src->limit) {
-                    dst->count++;
+                    dst->busy++;
                     dst->flags |= 1;
                 }
             }
             if (src->state_changed != 0) {
                 src->state_changed = 0;
                 if (!(dst->flags & 1)) {
-                    dst->count++;
+                    dst->busy++;
                 }
                 dst->flags &= ~1U;
             }
@@ -87,12 +87,12 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
         g_frameElapsedTime *= factor;
         Gobjinst_RequestAnimationIndex(src, dst->state_result, (dst->entry_flags >> 5) & 1);
         if ((dst->state_result != -1) && (src->previous_state != dst->state_result)) {
-            dst->count = 0;
+            dst->busy = 0;
             dst->flags &= ~1U;
             src->state_changed = 0;
         }
         if (src->flags & 0x08000000) {
-            dst->count++;
+            dst->busy++;
         }
     }
 }
@@ -115,8 +115,8 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
     }
 
     ((Dest *)stateController)->requestedState = ((Dest *)stateController)->state;
-    ((LevelActor *)actor)->animationChanged = 1;
-    ((LevelActor *)actor)->stateChanged = 1;
+    ((LevelActor *)actor)->currentTrack.active = 1;
+    ((LevelActor *)actor)->previousTrack.active = 1;
     if ((((uintptr_t)(((Dest *)stateController)->entry))!= 0) && (((Dest *)stateController)->state == action)) {
 #line 113
         return 1;
@@ -153,7 +153,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
 #line 142
     ((LevelActor *)actor)->renderFlags &= 0x1F80007F;
     if ((((LevelActor *)actor)->flags & 0x08000000) == 0) {
-        ((Dest *)stateController)->count = 0;
+        ((Dest *)stateController)->busy = 0;
         ((Dest *)stateController)->flags &= ~1U;
     }
     if (((uintptr_t)(((Dest *)stateController)->sound))!= 0) {

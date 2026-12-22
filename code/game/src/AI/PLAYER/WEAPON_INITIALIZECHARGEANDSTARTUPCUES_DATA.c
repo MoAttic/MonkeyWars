@@ -55,9 +55,9 @@ void Playerai_StartSecondaryAttachedSound(Shared_ActorView *actor, s32 soundId) 
 }
 
 void Playerai_StopSecondaryAttachedSound(void *player) {
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)((((struct PlayerStartupSoundView *) ((s8 *) player))->startupSoundNode)))));
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)((((SharedPlayer *)(player))->startupSoundNode)))));
 #line 55
-    (((struct PlayerStartupSoundView *) ((s8 *) player))->startupSoundNode) = 0;
+    (((SharedPlayer *)(player))->startupSoundNode) = 0;
 }
 
 void Playerai_StartTransitionState(void *player, s32 transitionParameter) {

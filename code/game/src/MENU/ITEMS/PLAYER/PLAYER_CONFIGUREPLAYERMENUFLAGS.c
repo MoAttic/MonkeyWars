@@ -6,6 +6,9 @@ extern int Menu_CountLineChars(void *);
 #include "TYPES.H"
 #include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
 #include "SYSTEM/DEFS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Sets bit 24 of the flag word at offset 0x120 of the object at offset 0xC of a record when
    g_resultExitPending is set, and clears it otherwise. */
@@ -25,15 +28,15 @@ extern int Menu_CountLineChars(void *);
 char g_fmtDec4Pad[] = "%04d";
 
 s32 Player_FormatPlayerFirstHalfword(Shared_DebugWidget *field, Shared_MenuHandle *holder) {
-    s32 player = Player_GetPlayerIndex(&g_playerViewRenderContext, ((void *)(holder->owner)));
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->owner)));
 #line 25
     /* g_playerSettings_Achieve is the hub's SlotSelectionPlayerConfig array (0x96-byte records); index player*150 then reads the record's first halfword */
-    s32 value = *(s16 *) &g_playerSettings[player];
+    s32 value = *(s16 *)&g_gameSettings.playerSettings[player];
 
     char *text;
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    text = field->inner->text[g_playerViewRenderContext.object.language];
+    text = field->inner->text[g_gameSettings.language];
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);
 #else
     text = ((char *)(*((void **)(((struct PlayerRankInner *)(field->inner))->text))));

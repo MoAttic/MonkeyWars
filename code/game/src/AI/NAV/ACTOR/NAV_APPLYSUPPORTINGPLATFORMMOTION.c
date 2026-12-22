@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "AI/SOURCE.H"
@@ -7,8 +6,6 @@
 
 typedef struct CollisionInfo CollisionInfo;
 
-extern unsigned char g_supportingPlatformCollisionQuery[];
-#define g_supportingPlatformCollisionQuery STORAGE_VIEW(g_supportingPlatformCollisionQuery, CollisionInfo)
 
 extern u8 *InstHdr_GetEnabledItemValue(Source *item);
 extern void InstHdr_GetActorTargetOffset(u8 *player, CVector3 *vector);

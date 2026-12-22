@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -41,9 +40,6 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
 extern void Geometry_DrawIntensityMask(void *model, s32 pass, unsigned int alpha);
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 
 
 extern char s_particleModelResourceTag;
@@ -51,7 +47,6 @@ extern char s_particleModelResourceTag;
 extern char g_simpPartModelsIndexText;
 
 
-extern void Geometry_ExpandModelWithSentinel();
 #include "RENDER/GEOMETRY_MODEL.H"
 
 
@@ -60,7 +55,6 @@ extern void Geometry_ExpandModelWithSentinel();
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 
 
-extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 #line 68
@@ -78,7 +72,7 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     CQuatern roll;
     Shared_ParticleInstance probe;
     void *model;
-    Ground *ground;
+    CollisionResult *ground;
     f32 angle;
     f32 height;
     f32 alpha;
@@ -101,7 +95,7 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     point.z = probe.pos.z;
     Unicol_MoveActorWithCollision(&probe, point, &g_defaultProbeMotionSettings);
     ground = &g_currentActorInstance;
-    if (ground->found == 0) {
+    if (ground->actor == 0) {
         return;
     }
     angle = 0.78539824f;
@@ -111,7 +105,7 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     roll.z = 0.0f;
     roll.w = cosf(angle);
     MultiplyQuaternions(&rotation, &roll, &tilt);
-    floor = ground->height;
+    floor = ground->origin.y;
     height = actor->inst.pos.y - floor;
     alpha = ((RW_MIN(200.0f - height * 0.30517578f, 255.0f)) < (0.0f) ? (0.0f) : (RW_MIN(200.0f - height * 0.30517578f, 255.0f)));
     size = actor->size.z * 7.68f;
@@ -152,7 +146,7 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
     f32 amount;
 
     index = 0;
-    if (g_playerWeaponClassMode == 1) {
+    if (g_playerWeaponClassMode.classMode == 1) {
         matrix = &particle->mtx[g_lightingBufferIndex];
     } else {
         matrix = ((void *)(Map_ReserveEntries(1)));

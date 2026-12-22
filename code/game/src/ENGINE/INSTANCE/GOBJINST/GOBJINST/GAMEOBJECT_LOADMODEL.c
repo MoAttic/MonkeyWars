@@ -263,9 +263,9 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
         }
         if (collided && !(view->flags & 0x300000) && definition && *definition == 1 &&
-            ((uintptr_t)(g_currentActorInstance.text)) && *((u8 *)(g_currentActorInstance.text)) == 1) {
+            ((uintptr_t)(g_currentActorInstance.actor)) && *((u8 *)(g_currentActorInstance.actor)) == 1) {
 #line 218
-            Link_DispatchActorLinks(((void *)(g_currentActorInstance.text)), 32, actor);
+            Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
 #line 219
         }
         callback = (void (*)(void *, void *, CollisionInfo *))

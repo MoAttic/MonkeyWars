@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/OBJRECAT4V7.H"
 extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
@@ -23,8 +22,6 @@ R_ModelState g_selectPreviewState;
 
 
 
-extern unsigned int g_menuPlayerScissorRects[16];
-#define g_menuPlayerScissorRects STORAGE_VIEW(g_menuPlayerScissorRects, struct CacheResourceBlockView [])
 
 extern s32 g_hudReferenceViewportWidth;
 
@@ -33,8 +30,6 @@ extern s32 g_hudReferenceViewportWidth;
 extern void Preview_DrawModelPreview(void *);
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, HudStatusShared_Settings [])
 
 /* Enables character choices unlocked by active players and highlights the selected profile's unlocked characters. */
 #if defined(VERSION_DE)
@@ -45,19 +40,16 @@ enum { UNLOCK_MARK = 135 };
 enum { UNLOCK_MARK = 131 };
 #endif
 
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles (*(char (*)[][0x190])(void *)&g_localPlayerProfiles)
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ProfilePlayerBytes()
 
 
 #include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #define g_profileUnlockedTrialBits ((u8 *)(ProfileStorage() + 0x54))
 
 
-extern unsigned char g_frontendKeyUnlockEntries[];
-#define g_frontendKeyUnlockEntries STORAGE_VIEW(g_frontendKeyUnlockEntries, s32 [][28])
 
 
 extern s32 Player_TestAchievementFlag7(void *profile, s32 character);
@@ -156,7 +148,6 @@ extern void Preview_SetPreviewTransformUpdate(void *, int);
 
 
 
-extern s_CharacterData g_frontendKeyEntries[];
 
 
 
@@ -232,11 +223,11 @@ static void character_unlock_bits(u8 bits[4]) {
         found = 0;
         for (j = 0; j < 4 && !found; j++) {
             if (g_profileSlotIndices[j * 400] >= 0) {
-                found = found || Player_TestAchievementFlag7(g_localPlayerProfiles[j], g_frontendKeyUnlockEntries[i][0]);
+                found = found || Player_TestAchievementFlag7(&g_localPlayerProfiles[j], g_frontendKeyEntries[i].characterIndex);
             }
         }
-        if (g_gameSettings->trialKind == 0 || g_gameSettings->trialKind == 2) {
-            if (g_gameSettings->flags & 0x8000000) {
+        if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
+            if (g_gameSettings.flags & 0x8000000) {
                 found = 1;
             }
         }
@@ -245,13 +236,13 @@ static void character_unlock_bits(u8 bits[4]) {
         }
         Defs_SetBitValue(bits, i, found);
     }
-    if (g_gameSettings->trialKind == 1) {
+    if (g_gameSettings.controllerMode == 1) {
         Defs_SetBitValue(bits, 11, 0);
         Defs_SetBitValue(bits, 12, 0);
         Defs_SetBitValue(bits, 13, 0);
         Defs_SetBitValue(bits, 14, 0);
     }
-    if (g_gameSettings->trialKind == 0 || g_gameSettings->trialKind == 2) {
+    if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
         Defs_SetBitValue(bits, 1, 1);
     }
 }
@@ -286,7 +277,7 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     int i;
     int j;
     int count;
-    ListScreenRecord *slot;
+    Shared_PlayerSettingsRecord *slot;
     int kind;
 
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 3;
@@ -306,22 +297,22 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
         return;
     }
 
-    slot = g_gameSettings->roster;
+    slot = g_gameSettings.playerSettings;
     for (i = 0; i < 8; i++) {
-        slot[i].active = 0;
+        slot[i].enabled = 0;
         if (selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->selectionState == 3) {
-            slot[i].m_IsBot = 0;
-            slot[i].active = 1;
-            slot[i].m_nController = i;
+            slot[i].locked = 0;
+            slot[i].enabled = 1;
+            slot[i].slot = i;
             kind = Key_GetCharacterPreviewModel(selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->kind);
-            slot[i].m_nCharacter = kind;
-            if (g_gameSettings->trialKind == 1) {
+            slot[i].character = kind;
+            if (g_gameSettings.controllerMode == 1) {
                 g_profileCharacterSelections[i * 400] = kind;
             }
             slot[i].variant = (u8)selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->choice;
         }
     }
-    G_ScreenSwitch(g_gameSettings->trialKind == 1 ? 10 : 8);
+    G_ScreenSwitch(g_gameSettings.controllerMode == 1 ? 10 : 8);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {
@@ -340,7 +331,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     do {
         const s32 roster = Graphu64_NextRandom() % 17;
 
-        id = g_frontendKeyEntries[roster].id;
+        id = g_frontendKeyEntries[roster].key;
         if (Defs_TestBit(unlocked, roster) && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
 #line 375
             done = 1;
@@ -364,7 +355,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
         scale.y = g_frontendKeyEntries[index].scale[player];
         scale.z = g_frontendKeyEntries[index].scale[player];
         Preview_InitModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 9, kind + 911, 75, 24000, scale,
-                      g_frontendKeyEntries[index].m_vPos[player], g_frontendKeyEntries[index].m_fRotY[player],
+                      g_frontendKeyEntries[index].position[player], g_frontendKeyEntries[index].rotationY[player],
                       g_frontendKeyEntries[index].flags[player]);
     }
     costumes = g_profileCharacterUnlockCounts[player][kind];

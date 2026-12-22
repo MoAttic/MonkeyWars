@@ -11,6 +11,8 @@
 #include "COMMON/INTEGERSTATEB0.H"
 #include "TYPES.H"
 #include "RENDER/INITIALIZEMODE17CREDITS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 extern s32 g_hudReferenceViewportWidth;
 
 
@@ -51,7 +53,7 @@ void Session_InitializeMode16Credits(void *sessionAddress) {
     g_creditsCurrentLine = 0;
     g_creditsScrollPosition = (f32)g_hudReferenceViewportHeight;
     g_creditsSkipRequested = 0;
-    Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+    Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
     g_creditsSelectSpawnOnExit = 0;
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, 130);
@@ -82,14 +84,14 @@ void Session_DrawMode16Credits(void *session) {
 
 /* Initializes the game state for a new game phase with sessionAddress and updates the game state flag. */
 void Session_InitializeMode17Credits(void *sessionAddress) {
-    Shared_Game *game = &g_playerViewRenderContext.game;
+    Shared_Game *game = &g_gameSettings;
 
     game->local = 0;
     g_creditsReturnToFrontend = 0;
     g_creditsCurrentLine = 0;
     g_creditsScrollPosition = (f32)g_hudReferenceViewportHeight;
     g_creditsSkipRequested = 0;
-    Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+    Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
     g_creditsSelectSpawnOnExit = 0;
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, 130);

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/LEVEL.H"
@@ -12,6 +11,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/GAME_SESSION.H"
 
 s32 Match_InitParticleQuad(void) {
     Vtx *vertices = (Vtx *)&g_particleQuadVertices;
@@ -48,13 +48,10 @@ s32 Match_InitParticleQuad(void) {
 }
 
 /* Resets a match: calls Control_SetControllerMode_Optiontransition with zero, Rumble_FreeAllPoolNodes_Match on g_controllerRumblePool and Playerai_ResetPlayerControllers_Match on
-   g_playerViewRenderContext, clears five state words of g_matchRoundCounters, and sets the byte at offset 0x26DC1 of the
+   &g_gameSession.menu[0], clears five state words of g_matchRoundCounters, and sets the byte at offset 0x26DC1 of the
    match block to 2 and its word at 0x26DBC to one. */
 
 
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 
 extern void Rumble_FreeAllPoolNodes(void *);
 struct Context;
@@ -68,7 +65,7 @@ void Match_ResetMatchControllerState(char *match) {
 
     Control_SetControllerMode(0);
     Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
-    Playerai_ResetPlayerControllers(g_playerViewRenderContext);
+    Playerai_ResetPlayerControllers(&g_gameSession.menu[0]);
     state = &g_gameSettings.counters;
     state->teams = 0;
     state->m_bFragTagOn = 0;
@@ -121,7 +118,7 @@ void Match_StartMatchTransition(GameSession *session, s32 key) {
     g_gameSettings.counters.first = 0;
     session->selectionActive = 0;
     session->selector = key;
-    if (session->local != 0) {
+    if (g_gameSettings.local != 0) {
         if (g_gameSettings.counters.transitionActive != 0) {
             session->phase = 2;
             session->target = 13;

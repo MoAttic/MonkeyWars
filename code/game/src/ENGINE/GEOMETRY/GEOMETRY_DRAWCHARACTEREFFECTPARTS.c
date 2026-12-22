@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MODEL_RENDER.H"
@@ -14,8 +13,6 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RENDERCOUNTERS.H"
 extern int Graphu64_NextRandom(void);
-extern unsigned char g_tintedModelSharedMaterial[];
-#define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, char)
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
 extern CGameStatus g_matchRoundCounters;

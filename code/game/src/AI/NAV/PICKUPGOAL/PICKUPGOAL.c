@@ -79,7 +79,6 @@ s32 Nav_RebuildRequestedGoalRoute(void *controller) {
     return 1;
 }
 
-extern u8 g_actorParticleEffectSystem[];
 extern s32 Portal_FindNearestPointIndex(s32 *, void *);
 extern void *Portal_FindSearchNode(void *, s32);
 /* Finds the nav node of obj and stores weight as its goal weight (+0x18). */
@@ -90,7 +89,7 @@ void Nav_SetPickupGoalWeights(void *arg) {
     u8 *node;
     u8 *link;
     s32 i;
-    u8 *tbl = g_actorParticleEffectSystem;
+    u8 *tbl = (u8 *)&g_actorParticleEffectSystem;
     if (ctrl == 0) {
         return;
     }

@@ -36,22 +36,10 @@ struct StyleMultiDrawNameCursor {
     f32 alpha;
     f32 fade;
 };
-struct NameSpinnerEntry {
-    s32 value;
-    f32 timer;
-    s32 count;
-    u8 text[12];
-};
 struct NameEditMenuContext {
     char pad[0x1C];
     void *profileOwner;
 #line 44
-};
-struct Spinner {
-    s32 value;
-    f32 timer;
-    s32 max;
-    char name[12];
 };
 struct PlayerNameTextEntry {
     s32 length;

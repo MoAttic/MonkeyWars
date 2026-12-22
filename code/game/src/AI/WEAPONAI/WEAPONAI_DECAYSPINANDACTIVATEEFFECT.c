@@ -1,5 +1,5 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -25,12 +25,9 @@
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
 #endif
-extern s32 g_weaponLockedNoticeText;
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "WEAPONS/WEAPONAI_DECAYSPINANDACTIVATEEFFECT.H"
+#include "COMMON/GAME_SESSION.H"
 
 extern s32 Player_GetProfileAchievementFlag(void *, int);
 extern s32 Player_GetPlayerIndex(void *, void *);
@@ -52,30 +49,30 @@ static inline s32 can_fire(char *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 51
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 52
                           1.0f);
         }
     }
     return ammo;
 }
-void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, WeaponFireState *weapon) {
+void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon) {
     char *player;
     char *model;
     player = ((char *)(actor->behavior.animation));
 #line 61
-    if (weapon->variant != 4) {
-        weapon->spin = Graphu64_DecayToZero(weapon->spin, 0.013613569f);
+    if (weapon->state != 4) {
+        weapon->charge = Graphu64_DecayToZero(weapon->charge, 0.013613569f);
     }
-    weapon->spinStep += weapon->spin * g_frameElapsedTime * 2.0f;
+    weapon->pitch += weapon->charge * g_frameElapsedTime * 2.0f;
     model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 66
-    if (!(weapon->spin < 0.0f ? 1.0f < -weapon->spin * 1.7904929f
-                                                   : 1.0f < weapon->spin * 1.7904929f)) {
-        if (weapon->spin < 0.0f) {
-            ((WeaponAnimationState *)(model))->speed = -weapon->spin * 1.7904929f;
+    if (!(weapon->charge < 0.0f ? 1.0f < -weapon->charge * 1.7904929f
+                                                   : 1.0f < weapon->charge * 1.7904929f)) {
+        if (weapon->charge < 0.0f) {
+            ((WeaponAnimationState *)(model))->speed = -weapon->charge * 1.7904929f;
         } else {
-            ((WeaponAnimationState *)(model))->speed = weapon->spin * 1.7904929f;
+            ((WeaponAnimationState *)(model))->speed = weapon->charge * 1.7904929f;
         }
     } else {
         ((WeaponAnimationState *)(model))->speed = 1.0f;

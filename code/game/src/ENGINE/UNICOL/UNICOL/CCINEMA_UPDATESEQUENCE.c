@@ -34,7 +34,6 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 #include "COMMON/GAME_SESSION.H"
 #line 36
 
-extern char g_controllerRumblePool;
 
 
 extern struct MemoryUsageStats g_activeSequenceTargetFound;
@@ -104,12 +103,12 @@ void CCinema_EnterSequenceScene(void) {
     }
     if (target != -1) {
         table = &g_world;
-        if (g_activeLinkSequenceId.value != target) {
+        if (g_activeLinkSequenceId != target) {
             origin.w[0] = 0;
             origin.w[1] = 0;
             origin.w[2] = 0;
             found = Scene_FindNearestPlacedObject(table, &origin, target, &g_nearestPlacedObjectResult);
-            g_activeActorKind.value = found;
+            g_activeActorKind = found;
             g_activeSequenceTargetFound.value = found != 0;
             Scene_LoadLevelResources(table, target, found != 0);
         }

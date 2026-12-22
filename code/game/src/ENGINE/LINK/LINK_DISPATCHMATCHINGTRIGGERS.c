@@ -88,9 +88,9 @@ extern void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackReques
 
 extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 
-extern void Animpool_ReleaseSceneEffect(struct Shared_Actor *node);
+extern void Animpool_ReleaseSceneEffect(struct LevelActor *node);
 
-void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 event, void *context) {
+void Link_DispatchActorLinks(struct LevelActor *actor, s32 event, void *context) {
     uintptr_t triggers;
     s32 triggerCount;
 
@@ -186,7 +186,7 @@ void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {
     G_MusicPlay(trigger->trackArgument);
 }
 
-void Link_DeactivateActorState(struct Shared_Actor *actor, s32 *stateFlags) {
+void Link_DeactivateActorState(struct LevelActor *actor, s32 *stateFlags) {
     s32 flags;
 
     Barrel_StopActorLoopingSound(actor, stateFlags);
@@ -237,13 +237,13 @@ void Link_SetTriggerTrack(void *trigger) {
     G_MusicPlay((((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
 }
 
-void Link_ClearActorStateBit(struct Shared_Actor *actor) {
+void Link_ClearActorStateBit(struct LevelActor *actor) {
     actor->flags &= ~0x10000;
 }
 
 /** Set flag 0x10000 in the word at offset 0x100. */
 void Link_SetActorStateBit(void *object) {
-    Shared_Actor *actor = object;
+    LevelActor *actor = object;
     actor->flags |= 0x10000;
 }
 

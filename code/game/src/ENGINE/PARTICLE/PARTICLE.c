@@ -1,7 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -28,7 +27,6 @@ extern void *g_collisionCurrentActor;
 
 
 
-extern void *g_transientPlayerList;
 
 s32 Unicol_MoveActorWithCollision(Shared_Particle *particle, CVector3 pos, s32 *flags);
 
@@ -348,13 +346,13 @@ void Particle_Update(Shared_Particle *particle) {
         } else {
             particle->flags &= ~4;
         }
-        if (particle->inst.type == 104 && ((void *)(g_currentActorInstance.current))!= NULL) {
+        if (particle->inst.type == 104 && ((void *)(g_currentActorInstance.actor))!= NULL) {
 #line 345
-            ((particle->target) = (void *)(((uintptr_t)(g_currentActorInstance.current))));
+            ((particle->target) = (void *)(((uintptr_t)(g_currentActorInstance.actor))));
 #line 346
         }
         if (die) {
-            if (((void *)(g_currentActorInstance.current))!= NULL) {
+            if (((void *)(g_currentActorInstance.actor))!= NULL) {
 #line 349
                 Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, &g_currentActorInstance.origin);
             } else if (g_currentActorInstance.pointHit != 0) {
@@ -387,9 +385,9 @@ void Particle_Update(Shared_Particle *particle) {
                 }
             }
             if (particle->flags & 0x100) {
-                if (((void *)(g_currentActorInstance.current))!= NULL) {
+                if (((void *)(g_currentActorInstance.actor))!= NULL) {
 #line 379
-                    if ((particle->collisionFlags & 0x4000) && ((Shared_ParticleTarget *)(g_currentActorInstance.current))->kind == 0) {
+                    if ((particle->collisionFlags & 0x4000) && ((Shared_ParticleTarget *)(g_currentActorInstance.actor))->kind == 0) {
 #line 380
                         Particle_ApplyImpactResponse(particle);
                     } else {
@@ -682,8 +680,6 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
 }
 
 typedef struct ImpactContext { CVector3 position; char padC[0xE8 - 0xC]; CVector3 normal; } ImpactContext;
-extern unsigned char g_particleContactState[];
-#define g_particleContactState STORAGE_VIEW(g_particleContactState, ImpactContext)
 extern char g_actorParticleScene, g_dynamicLightPool;
 extern s32 Barrel_GetImpactSlot(void *);
 extern void Particle_UpdateMatrix(void *);
@@ -714,11 +710,11 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     CVector3 direction;
     Shared_ParticleTarget *attached;
     ParticleAttachmentState *scene;
-    attached=((Shared_ParticleTarget *)(g_currentActorInstance.current));
+    attached=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
 #line 675
     if (transform) Graphu64_InvertAffineMatrix(inverse, transform);
     else {
-        Graphu64_ConvertMatrixToFloat(localTransform, &((PackedMatrixWords *)(attached->drawMatrices))[g_currentActorInstance.frame]);
+        Graphu64_ConvertMatrixToFloat(localTransform, &((PackedMatrixWords *)(attached->drawMatrices))[g_currentActorInstance.matrixIndex]);
 #line 678
         Graphu64_InvertAffineMatrix(inverse, localTransform);
     }
@@ -730,7 +726,7 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     particle->flags|=0x10000;
     ((particle->target) = (attached));
 #line 687
-    particle->collisionNode=g_currentActorInstance.frame;
+    particle->collisionNode=g_currentActorInstance.matrixIndex;
     if (particle->inst.type==86 && action==2) particle->flags|=0x4000000;
 }
 #if defined(VERSION_DE)
@@ -764,7 +760,7 @@ void Particle_HitTarget(void *particle) {
     struct Shared_ParticleDesc *definition;
     s32 draw;
     owner=0;
-    source=((Shared_ParticleTarget *)(g_currentActorInstance.current));
+    source=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
 #line 722
     enabled=1;
     special=0;
@@ -774,19 +770,19 @@ void Particle_HitTarget(void *particle) {
     if (InstHdr_UsesDefaultDefinitionHandling(source)) mode=actor->particle.mode1;
     else mode=actor->particle.mode0;
     if (!actor->particle.inst.region) actor->particle.inst.region=0;
-    if (g_currentActorInstance.frame!=-1) {
+    if (g_currentActorInstance.matrixIndex!=-1) {
         action=Barrel_GetImpactSlot(source);
         if (action!=9) {
-            action=g_currentActorInstance.mode;
+            action=g_currentActorInstance.bounds.effectKind;
             if (actor->particle.inst.type==13) action=4;
-            owner=((Shared_ParticleTarget *)(g_currentActorInstance.current));
+            owner=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
 #line 735
             if (owner->flags&0x3000000) {
-                Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.frame]);
+                Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
 #line 737
                 hasMatrix=1;
                 if (owner->flags&0x1000000) {
-                    Gobjinst_ApplyImpactBoneTwist(owner, &owner->stateFlags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.frame);
+                    Gobjinst_ApplyImpactBoneTwist(owner, &owner->stateFlags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.matrixIndex);
                 }
                 if (owner->flags&0x2000000) {
                     type=actor->particle.inst.type;
@@ -833,7 +829,7 @@ void Particle_HitTarget(void *particle) {
         }
         other=source;
         if (g_effectCallbackFlags[effect].flags&2) other=actor;
-        Events_DeliverContactEffect(other, actor, effect, -1, g_particleContactState.position, VALUE_BITS(ContactEffectStyle, primary));
+        Events_DeliverContactEffect(other, actor, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, primary));
     }
     if (action!=4) {
         draw=1;
@@ -851,7 +847,7 @@ void Particle_HitTarget(void *particle) {
                 if (g_effectCallbackFlags[extraEffect].flags&4) {
                     other=source;
                     if (g_effectCallbackFlags[extraEffect].flags&2) other=actor;
-                    Events_DeliverContactEffect(other, actor, extraEffect, -1, g_particleContactState.position, VALUE_BITS(ContactEffectStyle, secondary));
+                    Events_DeliverContactEffect(other, actor, extraEffect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, secondary));
                 }
             }
         }
@@ -861,7 +857,7 @@ void Particle_HitTarget(void *particle) {
 #if defined(VERSION_DE)
         if (actor->particle.inst.type!=297)
 #endif
-            G_SoundAt((s16)sound, g_particleContactState.position, ((s32)(actor)));
+            G_SoundAt((s16)sound, g_currentActorInstance.origin, ((s32)(actor)));
 #line 808
 #if defined(VERSION_DE)
         else Particle_DispatchSurfaceContact(actor);
@@ -871,12 +867,12 @@ void Particle_HitTarget(void *particle) {
         if (actor->particle.inst.type==1007 && ((LiveParticle *)(g_particleLinkedAttachmentEffect)) && ((uintptr_t)(owner->bones)) && ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.inst.type==1054 && action!=9) {
 #line 814
             ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.rot=((ParticleAttachmentState *)(g_collisionCurrentActor))->point;
-            if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.frame]);
+            if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
 #line 816
             PitchMatrixLocal(boneMatrix, 3.141593f);
             if (((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current))->kind==1) {
 #line 818
-                if (*((s32 *)(((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current))->category))==2) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.frame]);
+                if (*((s32 *)(((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current))->category))==2) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
 #line 819
                 hit=((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current));
 #line 820
@@ -918,7 +914,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
     struct IntPair controlledParams;
     Shared_ParticleOwner *owner;
 
-    target = ((Shared_ParticleTarget *)(g_currentActorInstance.current));
+    target = ((Shared_ParticleTarget *)(g_currentActorInstance.actor));
 #line 858
     desc = ((struct Shared_ParticleDesc *)(particle->desc));
 #line 859
@@ -954,7 +950,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
         case 2:
         case 3:
             if (desc->flags & 0x800000) {
-                Fx_SpawnImpactMark(&g_actorParticleScene, g_particleContactState.position, g_particleContactState.normal, hit, 0);
+                Fx_SpawnImpactMark(&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.normal, hit, 0);
             }
             break;
         }
@@ -962,7 +958,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             if ((g_particleOwnerEffectFlags & 0x1000000) && (owner = ((Shared_ParticleOwner *)(particle->owner))) && owner->kind == 1 && (owner->flags & 0x300000)) {
 #line 892
                 particle->flags |= 0x20000;
-                particle->inst.pos = g_particleContactState.position;
+                particle->inst.pos = g_currentActorInstance.origin;
                 particle->inst.velocity = g_particleZeroVector;
                 Player_SetPlayerResetPosition(((void *)(((struct Shared_ParticleOwner *)(particle->owner))->player)), &particle->inst.pos);
 #line 896
@@ -973,7 +969,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
         if (particle->inst.type == 86 || particle->inst.type == 294 || particle->inst.type == 205 ||
             particle->inst.type == 15) {
             particle->flags |= 0x20000;
-            particle->inst.pos = g_particleContactState.position;
+            particle->inst.pos = g_currentActorInstance.origin;
             particle->inst.velocity = g_particleZeroVector;
             if (particle->drawWhenHidden) {
                 Particle_UpdateMatrix(particle);
@@ -985,7 +981,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
                 particle->handle = 0;
             }
         }
-        normal = g_particleContactState.normal;
+        normal = g_currentActorInstance.normal;
         Graphu64_NormalizeVec3(&normal.x);
         Graphu64_ScaleVector(&normal, &normal, 1.024f);
         Graphu64_AddVec3(&particle->inst.pos, &particle->inst.pos, &normal);
@@ -1002,13 +998,13 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             if (g_effectCallbackFlags[effect].flags & 2) {
                 eventSource = particle;
             }
-            Events_DeliverContactEffect(eventSource, particle, effect, -1, g_particleContactState.position, VALUE_BITS(ContactEffectStyle, params));
+            Events_DeliverContactEffect(eventSource, particle, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, params));
         }
         if (model != 0xFFFF) {
             Particle_SpawnChildEffect(particle, model, -8, 1);
         }
         if (sound != 0xFFFF) {
-            G_SoundAt(sound, g_particleContactState.position, ((s32)(particle)));
+            G_SoundAt(sound, g_currentActorInstance.origin, ((s32)(particle)));
 #line 934
         }
         if (particle->flags & 0x30000) {

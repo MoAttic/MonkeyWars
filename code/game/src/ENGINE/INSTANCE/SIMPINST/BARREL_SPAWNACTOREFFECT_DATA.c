@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -34,8 +33,6 @@ extern ScalarFloatView g_simpleObjectScaleTransitionTarget;
 
 extern float g_frameElapsedTime;
 
-extern unsigned char g_simpleObjectPauseState[];
-#define g_simpleObjectPauseState STORAGE_VIEW(g_simpleObjectPauseState, ModelEffectSpawnState)
 
 void Simpinst_UpdateModelAndScale(void *staticObject) {
     char *o = (char *) staticObject;
@@ -47,7 +44,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
     ((StaticObject *)(o))->material = (((PropGeometry *)((((StaticObject *)(o))->type))))->material;
 #line 45
 
-    if (g_simpleObjectPauseState.paused == 0) {
+    if (g_simpleObjectPauseState == 0) {
         char *state = ((char *)(((StaticObject *)(o))->type));
 #line 48
         if (*(s32 *)state == 12) {
@@ -133,11 +130,9 @@ void Simpinst_BuildObjectTransform(void *staticObject) {
     Graphu64_ConvertMatrixToFixed(matrix, &((StaticObject *)o)->matrices[g_lightingBufferIndex]);
 }
 
-extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
-extern void Geometry_ExpandModelWithSentinel();
 #include "RENDER/GEOMETRY_MODEL.H"
 
 void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {

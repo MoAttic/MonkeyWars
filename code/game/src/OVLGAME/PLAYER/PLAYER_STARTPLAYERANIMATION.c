@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
+#include "COMMON/ACTOR_DEFINITION.H"
 
 /* Releases the two handles at offsets 0x11BC and 0x11C0 of an object: each goes to SoundVoicePool_StopNode
    with what SoundVoicePool_GetGlobalState returns, and each is then cleared. */
@@ -51,7 +52,7 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
 #line 51
         modelResource = g_fragTagModelId;
     } else {
-        modelResource = g_characterModelIds[(((Shared_PickupAmmoDefinition *)(animatedPlayer->actor.definition)))->firstAmmoDrop];
+        modelResource = g_characterModelIds[(((ActorDefinitionHeader *)(animatedPlayer->actor.definition)))->character];
 #line 54
         animatedPlayer->actor.renderPass = (((Shared_ControlView *)(animatedPlayer->record)))->playerId;
 #line 55

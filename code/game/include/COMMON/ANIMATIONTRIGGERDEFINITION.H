@@ -2,7 +2,7 @@
 #line 1
 #ifndef COMMON_ANIMATIONTRIGGERDEFINITION_H
 #define COMMON_ANIMATIONTRIGGERDEFINITION_H
-struct Shared_Actor;
+struct LevelActor;
 struct SharedPlayer;
 #ifndef COMMON_ANIMATIONTRIGGERDEFINITION_BODY_H
 #define COMMON_ANIMATIONTRIGGERDEFINITION_BODY_H
@@ -251,7 +251,7 @@ typedef struct {
 } Obj5324;
 struct Shared_World;
 extern void Rumble_SetActorStateBit(struct Shared_World *, void *, s32);
-extern void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 eventFlags, void *eventActor);
+extern void Link_DispatchActorLinks(struct LevelActor *actor, s32 eventFlags, void *eventActor);
 extern void Barrel_SpawnActorEffect(void *, s32, Triple, s32);
 struct Player;
 extern void Barrel_SpawnFlaggedEffects(struct Player *, s32 *, s32, s32, s32);

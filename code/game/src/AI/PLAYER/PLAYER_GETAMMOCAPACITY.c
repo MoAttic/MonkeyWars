@@ -65,7 +65,7 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
 
     WorldPlayerHeadView *object;
 
-    nearestDistanceSquared = g_playerDamageAndDistanceConstants[1];
+    nearestDistanceSquared = g_playerDamageTimerDurationScale;
     object = world;
     candidatePlayer = ((PlayerPositionListNode *)(object->players));
     result = 0;
@@ -348,7 +348,7 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     new_value = ((Shared_ActorView *)player)->effectId;
     g_frameElapsedTime = saved_value;
     if (old_value != new_value) {
-        ((LevelActor *)player)->animationPending = 0;
+        ((LevelActor *)player)->currentTrack.blending = 0;
     }
     ((Shared_ActorView *)player)->weapon.position0 = ((LevelActor *)player)->position0;
     ((Shared_ActorView *)player)->weapon.yaw = ((LevelActor *)player)->yaw;
@@ -376,7 +376,7 @@ f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
 
 s32 Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId) {
     void *p = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((Shared_ActorView *)aimPlayer)->weapon.gear == 1) {
+    if (((Shared_ActorView *)aimPlayer)->weapon.behavior.fireMode == 1) {
         return ((GlobalState *)p)->primaryFireMode;
     }
     return ((GlobalState *)p)->alternateFireMode;
@@ -387,7 +387,7 @@ s16 Playerai_GetWeaponClassId(Player *player, s32 weaponId) {
     WeaponInfo *weaponDefinition;
 
     weaponDefinition = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((Shared_ActorView *)player)->weapon.gear == 1) {
+    if (((Shared_ActorView *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->weaponClass));
 #line 375
     } else {

@@ -104,10 +104,10 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     u32 flags;
     u32 t1, t2, t3;
     InitView *view;
-    ((part[0]->controller) = (actor));
+    ((part[0]->behavior.animation) = (actor));
     Gobjinst_InitializePlacedActor(actor, rec, mode, 0);
 #line 113
-    ((part[0]->controller) = (actor));
+    ((part[0]->behavior.animation) = (actor));
     t1 = part[0]->flags | 0x100000;
     t2 = t1 | 0x10000;
     t3 = t2 | 0x1000000;
@@ -123,16 +123,16 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     if (g_gameSettings.local != 0) {
         ((part[0]->behavior.draw) = (ACTORPART_ACTION));
     }
-    ((part[1]->controller) = (actor));
+    ((part[1]->behavior.animation) = (actor));
     Gobjinst_InitializePlacedActor(&record->weapon, rec, mode, 0);
 #line 131
     ((part[1]->behavior.callback11C) = (ACTORPART_PART1_T28C));
-    part[1]->animationState = -1;
+    part[1]->behavior.old_state = -1;
     part[1]->flags |= 0x200000;
     part[1]->scale.x = g_respawnPlayerInitialPartScale;
     part[1]->scale.y = g_respawnPlayerInitialPartScale;
     part[1]->scale.z = g_respawnPlayerInitialPartScale;
-    ((part[1]->controller) = (actor));
+    ((part[1]->behavior.animation) = (actor));
     ((part[1]->behavior.hit) = (ACTORPART_T280));
     ((part[1]->behavior.updateStatus) = (ACTORPART_T288));
     record->selectedAction = -1;

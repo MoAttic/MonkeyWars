@@ -1,8 +1,8 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "TYPES.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 
 /* Fills player p's column values on the screen g_equipmentAndResultsScreen from what the player owns: unless the
@@ -19,16 +19,9 @@
 
 
 extern void *g_equipmentAndResultsScreen;
-extern u8 g_playerSettings[];
-extern unsigned char g_loadoutColumnOneItems[];
-#define g_loadoutColumnOneItems STORAGE_VIEW(g_loadoutColumnOneItems, struct CacheResourceBlockView [])
-extern unsigned char g_loadoutColumnFourItems[];
-#define g_loadoutColumnFourItems STORAGE_VIEW(g_loadoutColumnFourItems, struct CacheResourceBlockView [])
-extern unsigned int g_loadoutWeaponItems[32];
-#define g_loadoutWeaponItems STORAGE_VIEW(g_loadoutWeaponItems, struct CacheResourceBlockView [])
 
 void Equip_LoadEquipmentSelections(s32 player) {
-    struct CacheResourceBlockView *source;
+    EquipEntry *source;
     u8 *record;
     s32 column;
     s32 count;
@@ -38,7 +31,7 @@ void Equip_LoadEquipmentSelections(s32 player) {
     if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 0) {
         return;
     }
-    record = &g_playerSettings[player * 150];
+    record = (u8 *)&g_gameSettings.playerSettings[player];
     for (column = 0; column < 8; column++) {
         if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 1) {
             switch (column) {
@@ -82,7 +75,7 @@ void Equip_LoadEquipmentSelections(s32 player) {
             }
         }
         for (i = 0; i < count; i++) {
-            if ((record + source[i].third)[76] == 1) {
+            if ((record + source[i].kind)[76] == 1) {
                 ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].values[slot++] = i;
             }
         }
@@ -100,15 +93,15 @@ void Equip_LoadEquipmentSelections(s32 player) {
 
 void Equip_ApplySelectedPlayerLoadouts(void) {
     u8 *record;
-    struct CacheResourceBlockView *source;
-    struct CacheResourceBlockView *row;
+    EquipEntry *source;
+    EquipEntry *row;
     s32 level;
     s32 item;
     s32 i;
     s32 column;
 
     for (i = 0; i < 4; i++) {
-        record = &g_playerSettings[i * 150];
+        record = (u8 *)&g_gameSettings.playerSettings[i];
         if (record[120] != 1) {
             continue;
         }
@@ -138,10 +131,10 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
             default:
                 continue;
             }
-            item = source[((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column]].third;
+            item = source[((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column]].kind;
             row = source + ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column];
             (record + item)[76] = 1;
-            (record + row->third)[98] = level;
+            (record + row->kind)[98] = level;
         }
         record[76] = 1;
         record[98] = 0;

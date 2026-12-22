@@ -52,7 +52,7 @@ void Player_UpdateSwimmingState(SharedPlayer *player, SharedPlayer *body) {
         player->pitch = 0.0f;
         player->turnAccumulator = 0.0f;
         if (InstHdr_GetActorMotionState(body) == 0) {
-            detachDistance = g_playerSwimConstants;
+            detachDistance = g_playerSwimConstants[0];
             player->movementPosition.x -= sinf(body->actor.yaw) * detachDistance;
             player->movementPosition.z -= cosf(body->actor.yaw) * detachDistance;
         }

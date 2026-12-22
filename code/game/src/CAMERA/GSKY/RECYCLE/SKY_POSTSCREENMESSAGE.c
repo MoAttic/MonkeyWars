@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCREEN_SUBSTITUTION.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -48,7 +48,6 @@ f32 Gsky_StepValueTowardTarget(s32 unused0, f32 value, f32 target, f32 step) {
  * list at 0xE40 of the pool) and set up as a message centred horizontally 80 pixels above the bottom of the
  * screen, scaled by the given size. Returns the last message node. */
 
-extern void *g_screenMessageSubstitutionReplacement;
 
 extern void *g_screenMessageSubstitutionSource;
 

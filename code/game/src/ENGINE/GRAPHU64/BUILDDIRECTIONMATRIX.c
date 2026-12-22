@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/MTX.H"
 #include "COMMON/VECTOR4F.H"
@@ -11,6 +10,7 @@
 #include "COMMON/POOLED_FLOATS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/BALLISTICPARAMS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Builds an orientation matrix whose third row is the given direction: the first row is the cross product of the up vector g_directionMatrixUnitConstants_us_rev1 with it, or the X axis when the direction is within the vertical thresholds, the second row is the cross product of the first row with it, all three rows are normalised and the rest is identity. */
 
@@ -18,8 +18,6 @@
 
 
 
-extern unsigned char g_directionMatrixUnitConstants_de[];
-#define g_directionMatrixUnitConstants_de STORAGE_VIEW(g_directionMatrixUnitConstants_de, CVector3 [2])
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -140,10 +138,8 @@ void Graphu64_BuildPlaneProjectionMatrix(void *projection, void *projectionDirec
 }
 
 void BuildDirectionMatrix(Mtx *m, CVector3 *direction) {
-    CVector3 up;
-    CVector3 *upVector = (void *)&g_directionMatrixUnitConstants_de[0].y;
+    CVector3 up = {g_directionMatrixUnitConstants_de[1], 1.0f, 1.52587891e-05f};
 
-    up = *upVector;
     if (direction->y < 0.0f ? g_planeProjectionAndDirectionConstants[1] <= -direction->y : g_directionVerticalThreshold.value <= direction->y) {
         m->right.y = 0;
         m->right.z = 0;

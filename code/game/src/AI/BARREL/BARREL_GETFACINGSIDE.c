@@ -169,7 +169,7 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
     f32 cosine, sine, offset, angle, bias;
     s32 step, side, parity;
     if ((actor->flags & 0x200) && Gobjinst_ProbeActorMovement(actor, point, &hit)) {
-        if (target != 0 && ((s32)(g_currentActorInstance)) == ((s32)(target))) return heading;
+        if (target != 0 && ((s32)(g_currentActorInstance.actor)) == ((s32)(target))) return heading;
         parity = (((u32)(actor)) % 744U) & 1;
 #line 162
         probe.y = actor->position.y;

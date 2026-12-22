@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_BALLISTICPARAMS_H
@@ -70,9 +69,6 @@ extern void MatrixFromQuaternion(f32 *, f32 *);
 void Particle_UpdateSineMotion(void *, f32);
 f32 native_sqrtf(f32);
 CQuatern Graphu64_BuildDirectionQuaternion(f32 *);            /* extern */
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, Shared_MenuData)
 #if defined(__has_include)
 #endif
 #endif

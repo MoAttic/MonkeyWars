@@ -121,9 +121,9 @@ f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *targe
         if (target->type == 1028 || target->type == 1026) {
             special = 1;
         }
-        if (target->kind == 2 && ((ActorEventsComputeDamageScale *)(g_currentActorInstance.owner))== self && g_currentActorInstance.slot != -1 && !special) {
+        if (target->kind == 2 && ((ActorEventsComputeDamageScale *)(g_currentActorInstance.actor))== self && g_currentActorInstance.matrixIndex != -1 && !special) {
 #line 120
-            shield = &g_currentActorInstance.shield;
+            shield = &g_currentActorInstance.bounds;
             falloff = 0;
             goto have;
         }

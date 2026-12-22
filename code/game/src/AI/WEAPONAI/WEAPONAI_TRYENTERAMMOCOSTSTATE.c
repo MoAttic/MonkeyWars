@@ -1,5 +1,5 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/VECTOR4F.H"
@@ -23,10 +23,8 @@
 
 
 
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/GAME_SESSION.H"
 
 extern int Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, int);
@@ -52,7 +50,7 @@ static inline s32 can_fire(char *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 52
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 53
                           g_ammoCostFirstMessageDuration);
         }
@@ -60,14 +58,14 @@ static inline s32 can_fire(char *player) {
     return ammo;
 }
 
-void Weaponai_TryEnterAmmoCostState(LevelActor *actor, WeaponFireState *fireState) {
+void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
     char *player;
     s32 action;
 
     player = ((char *)(actor->behavior.animation));
 #line 64
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
-    fireState->mode = 1;
+    fireState->fireMode = 1;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
         ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
         return;
@@ -77,7 +75,7 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, WeaponFireState *fireStat
             {
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
-                __builtin_memcpy(&soundPosition, ((SharedPlayer *)(player))->actor.position0, sizeof(soundPosition));
+                __builtin_memcpy(&soundPosition, &((SharedPlayer *)(player))->actor.position0, sizeof(soundPosition));
                 G_SoundAt(1070, soundPosition, -1);
             }
 #line 74
@@ -86,9 +84,9 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, WeaponFireState *fireStat
             G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 78
-                Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
+                Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 79
-                              Player_GetPlayerIndex(g_playerViewRenderContext, player), g_ammoCostSecondMessageDuration);
+                              Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_ammoCostSecondMessageDuration);
             }
         }
         return;

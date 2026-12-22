@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/EFFECTRENDER.H"
 #include "TYPES.H"
@@ -52,25 +51,21 @@ void Achieve_EnableLevelWeapons(Shared_ActorView *player) {
 }
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, MatchMenuApplySlotValueGfx)
 
 s32 Achieve_MatchQualifies(void) {
-    MatchMenuApplySlotValueGfx *match;
     s32 i;
     s32 count;
     s32 result;
-    RosterSlot *slot;
+    Shared_PlayerSettingsRecord *slot;
 
-    match = &g_gameSettings;
-    if (match->matchQualifierFirst <= 0 && match->matchQualifierSecond <= 0) {
+    if (g_gameSettings.laps <= 0 && g_gameSettings.players <= 0) {
         return 0;
     }
     result = 1;
     count = 0;
     for (i = 0; i < 8; i++) {
-        slot = &g_gameSettings.slots[i];
-        if (slot->active == 1 && slot->m_IsBot != slot->active && g_playerCountedShots[i] >= 76) {
+        slot = &g_gameSettings.playerSettings[i];
+        if (slot->enabled == 1 && slot->locked != slot->enabled && g_playerCountedShots[i] >= 76) {
             count++;
         }
     }

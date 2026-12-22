@@ -22,6 +22,7 @@ extern int Graphu64_NextRandom(void);
 #include "SYSTEM/LIST.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 /* Apply player transitions, regional control gates, and localized linked-actor notifications. */
 
 
@@ -87,9 +88,9 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     struct CVector3_t spawnVector;
     struct CVector3_t motionVector;
     CPlayerPool *playersGlobal;
-    struct Shared_GlobalFlowState *flow;
-    struct Shared_GlobalFlowState *laterFlow;
-    struct GameLocalizationState *localization;
+    CGameStatus *flow;
+    CGameStatus *laterFlow;
+    Shared_Game *localization;
     s32 *messageContext;
     CQuatern motionOutput;
     s32 spawnProbeResult;
@@ -132,9 +133,9 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     s32 signedMotionRandomY;
     s32 signedMotionRandomZ;
     s32 movingAtDeath;
-    struct Shared_PickupAmmoDefinition *thirdAmmoDropRecord;
-    struct Shared_PickupAmmoDefinition *firstAmmoDropRecord;
-    struct Shared_PickupAmmoDefinition *secondAmmoDropRecord;
+    struct PickupAmmoRecord *thirdAmmoDropRecord;
+    struct PickupAmmoRecord *firstAmmoDropRecord;
+    struct PickupAmmoRecord *secondAmmoDropRecord;
     u16 ammoDropActorKind;
     u16 deathEffectActorKind;
     u32 ammoPickupMode;
@@ -159,16 +160,16 @@ void Playerai_HandlePlayerDeath(struct Shared_ActorView *player, void *attacker,
     ((struct Shared_ActorView *)player)->marker.time = 0;
     Particle_ReleaseOwnerListTwoEffects(&g_actorParticleEffectSystem, ((s32)(player)));
 #line 163
-    flow = &g_transientPlayerList.flow;
-    if ((flow->active != 0)
+    flow = &g_gameSettings.counters;
+    if ((flow->enabled != 0)
         && gameplayTransitionEnabled(((struct Shared_ControlView *)(player->controls))->germanActive)
 #line 166
         && (i = 0, (((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->mode == 14))) {
 #line 167
-        flow->count = (s32) (flow->count + 1);
+        flow->m_nTalsetLives = (s32) (flow->m_nTalsetLives + 1);
         playersGlobal = g_gameSession.menu;
         if (playersGlobal->count > 0) {
-            settingsBase = (s8 *)&g_playerSettings;
+            settingsBase = (s8 *)&g_gameSettings.playerSettings[0];
             playerSettingsRecord = (struct Shared_PlayerSettingsRecord *)settingsBase;
             playerArrayOffset = 0;
 settings_loop:
@@ -182,7 +183,7 @@ settings_loop:
                     roundPlayerModel = ((void *)(((struct Shared_ActorView *)roundPlayer)->model));
 #line 181
                     ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) (((struct Shared_ModelView *)roundPlayerModel)->flags & ~4);
-                    Actor_RequestActorState(&((struct Shared_ActorView *)roundPlayer)->weapon, &((struct Shared_ActorView *)roundPlayer)->weapon.behaviorFlags, 2);
+                    Actor_RequestActorState(&((struct Shared_ActorView *)roundPlayer)->weapon, &((struct Shared_ActorView *)roundPlayer)->weapon.behavior.flags, 2);
                     Player_PlacePlayerAtSpawnPoint(roundPlayer, ((struct Shared_PlayerSettingsView *)settingsBase)->effect, 0, 0);
                     List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
                     List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
@@ -281,9 +282,9 @@ case 7:
                         if (firstAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             firstAmmoDropRecord = &g_pickupAmmoDefinitions[((struct Shared_ActorView *)player)->projectileBase + ((struct Shared_ActorView *)player)->projectileIndex];
-                            firstAmmoDropRecord->firstAmmoDrop = (s16) firstAmmoDrop;
-                            firstAmmoDropRecord->secondAmmoDrop = 0;
-                            firstAmmoDropRecord->thirdAmmoDrop = 0;
+                            firstAmmoDropRecord->h1[4] = (s16) firstAmmoDrop;
+                            firstAmmoDropRecord->h1[5] = 0;
+                            firstAmmoDropRecord->h1[6] = 0;
                         }
                         break;
                     case 1:                         /* switch 2 */
@@ -303,9 +304,9 @@ case 7:
                         if (secondAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             secondAmmoDropRecord = &g_pickupAmmoDefinitions[((struct Shared_ActorView *)player)->projectileBase + ((struct Shared_ActorView *)player)->projectileIndex];
-                            secondAmmoDropRecord->secondAmmoDrop = (s16) secondAmmoDrop;
-                            secondAmmoDropRecord->firstAmmoDrop = 0;
-                            secondAmmoDropRecord->thirdAmmoDrop = 0;
+                            secondAmmoDropRecord->h1[5] = (s16) secondAmmoDrop;
+                            secondAmmoDropRecord->h1[4] = 0;
+                            secondAmmoDropRecord->h1[6] = 0;
                         }
                         break;
                     case 2:                         /* switch 2 */
@@ -325,9 +326,9 @@ case 7:
                         if (thirdAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             thirdAmmoDropRecord = &g_pickupAmmoDefinitions[((struct Shared_ActorView *)player)->projectileBase + ((struct Shared_ActorView *)player)->projectileIndex];
-                            thirdAmmoDropRecord->thirdAmmoDrop = (s16) thirdAmmoDrop;
-                            thirdAmmoDropRecord->firstAmmoDrop = 0;
-                            thirdAmmoDropRecord->secondAmmoDrop = 0;
+                            thirdAmmoDropRecord->h1[6] = (s16) thirdAmmoDrop;
+                            thirdAmmoDropRecord->h1[4] = 0;
+                            thirdAmmoDropRecord->h1[5] = 0;
                         }
                         break;
                     }
@@ -353,18 +354,18 @@ case 7:
                 }
                 ((struct Shared_ActorView *)player)->projectileIndex = (s32) (((struct Shared_ActorView *)player)->projectileIndex == 0);
             }
-            if ((((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->transientFlag != 0) && (laterFlow = &g_transientPlayerList.flow, laterFlow->transition != 0)) {
+            if ((((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->transientFlag != 0) && (laterFlow = &g_gameSettings.counters, laterFlow->m_bCTFOn != 0)) {
 #line 349
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->segment, 1);
                     ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->reset = 0;
-                    laterFlow->reset = 0;
+                    laterFlow->m_CTFPlayerWithFlag = 0;
                     G_SoundFlat(720);
-                    resetMessageActor = ((void *)(g_transientPlayerList.actorList));
+                    resetMessageActor = ((void *)(g_transientPlayerList));
 #line 355
                     if (resetMessageActor != 0) {
-                        messageContext = &g_transientPlayerList.messageContext;
-                        localization = &g_transientPlayerList.localization;
+                        messageContext = (s32 *)&g_frontendScreenStatus;
+                        localization = &g_gameSettings;
                         do {
                             resetMessageTarget = ((void *)(((struct Shared_ActorView *)resetMessageActor)->message));
 #line 360
@@ -381,11 +382,11 @@ case 7:
                 ((struct Shared_ControlView *)(((struct Shared_ActorView *)player)->controls))->resetFlag = 0;
 #line 369
             }
-            childActor = ((void *)(g_transientPlayerList.actorList));
+            childActor = ((void *)(g_transientPlayerList));
 #line 371
             if (childActor != 0) {
-                messageContext = &g_transientPlayerList.messageContext;
-                localization = &g_transientPlayerList.localization;
+                messageContext = (s32 *)&g_frontendScreenStatus;
+                localization = &g_gameSettings;
                 do {
                     if ((childActor != player) && (((struct Shared_ActorView *)(((struct Shared_ActorView *)childActor)->parent))== player)) {
 #line 376
@@ -583,9 +584,9 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         }
     }
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-    if (FIELD(s32, player, 5200) != 0 && FIELD(s32, state = g_matchRoundCounters, 152) != 0 &&
+    if (FIELD(s32, player, 5200) != 0 && FIELD(s32, state = (char *)&g_matchRoundCounters, 152) != 0 &&
 #else
-    state = g_matchRoundCounters;
+    state = (char *)&g_matchRoundCounters;
     if (FIELD(s32, state, 152) != 0 &&
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
@@ -630,8 +631,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             }
         }
     }
-    ((LevelActor *)player)->active = ((Shared_ActorView *)player)->health;
-    ((Shared_ActorView *)player)->weapon.active = ((Shared_ActorView *)player)->health;
+    ((LevelActor *)player)->behavior.health = ((Shared_ActorView *)player)->health;
+    ((Shared_ActorView *)player)->weapon.behavior.health = ((Shared_ActorView *)player)->health;
     dead = ((Shared_ActorView *)player)->health == 0;
     if (dead != 0) {
         if (wasDead == 0) {

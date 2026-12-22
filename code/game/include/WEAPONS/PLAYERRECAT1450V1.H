@@ -105,7 +105,6 @@ typedef struct WeaponSwitchActionView WeaponSwitchActionView;
 extern s32 Weapon_IsSpecialSwitchGroup(s32 weaponId);
 
 struct Shared_ActorView;
-struct WeaponFireState;
 
 
 extern float g_weaponEightChargeRateScale[2];

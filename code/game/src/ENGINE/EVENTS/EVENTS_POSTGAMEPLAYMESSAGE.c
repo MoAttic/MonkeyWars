@@ -9,6 +9,7 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "TYPES.H"
 
+extern float k_eventEmitterAngleConstants[2];
 extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amplitudeZ, f32 scale, s32 value, CVector3 pos);
 #line 10
 
@@ -16,7 +17,7 @@ extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amp
 void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
     Vec4s v;
     __builtin_memcpy(&v, &vBits, sizeof v);
-    Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_playerEventClipScale[1], 1, t);
+    Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 1, t);
 }
 
 _Static_assert(sizeof(Vec4s) == sizeof(ContactEffectStyle), "Events_StartDisabledCameraEmitter payload has the size of the handler payload");

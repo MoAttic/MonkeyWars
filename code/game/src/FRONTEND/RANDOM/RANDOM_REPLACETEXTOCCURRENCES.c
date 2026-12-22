@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "COMMON/ACTIVE.H"

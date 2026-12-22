@@ -72,7 +72,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                     actor->attachmentPosition = pos;
                     actorDefinitionKind = *((s32 *)(actor->definition));
 #line 68
-                    if (((actorDefinitionKind == 1) && (actor->action == 33)) || ((actorDefinitionKind == 11) && (((PlayerWeaponStateView *)(actor->player))->action == 38))) {
+                    if (((actorDefinitionKind == 1) && (actor->action == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->player))->actionState == 38))) {
 #line 69
                         InstHdr_CopyActorPositionAndModel(actor, pos, &mapped, &room, 0, 1);
                         rotation = Graphu64_BuildDirectionQuaternion(&actor->attachmentDirection);

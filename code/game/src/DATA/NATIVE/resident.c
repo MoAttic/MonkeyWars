@@ -172,9 +172,6 @@ float g_cosineEaseOutputConstants[2] = {
     1.0f, 0.5f,
 };
 float g_geometryInitialScale = 2.0f;
-unsigned char g_directionMatrixUnitConstants_de[8] = {
-    63, 128, 0, 0, 0, 0, 0, 0,
-};
 float g_matrixUnpackHomogeneousScale = 1.0f;
 float g_quaternionInterpolationUnitScale = 1.52587891e-05f;
 float g_matrixAndSlerpUnitConstants[2] = {
@@ -541,7 +538,6 @@ u32 g_secondStatusBarMoverScript[12] = {
     0x00000003, 0x00000000, 0x00000000, 0x00000002, 0x00000000, 0x00000003, 0x00000000, 0xffffffd8,
     0x00000002, 0x00000000, 0x454e5420, 0x4f4e2053,
 };
-char g_screenMessageSubstitutionReplacement[] = "";
 char g_screenMessageSubstitutionSource[] = "<use this to fade out cinema text>";
 void *g_pickupFlagCarriedText = "Flag was claimed";
 void *g_pickupReactionOneText = "Slow Time...";
@@ -690,21 +686,6 @@ u8 g_formatSpacePadding[16] = {
 u8 g_formatZeroPadding[16] = {
     48, 48, 48, 48, 48, 48, 48, 48,
     48, 48, 48, 48, 48, 48, 48, 48,
-};
-unsigned char g_frontendKeyUnlockEntries[104] = {
-    0, 0, 0, 0, 0, 0, 0, 35,
-    62, 15, 92, 41, 62, 15, 92, 41,
-    62, 15, 92, 41, 62, 15, 92, 41,
-    67, 32, 0, 0, 67, 72, 0, 0,
-    67, 32, 0, 0, 67, 72, 0, 0,
-    66, 32, 0, 0, 194, 112, 0, 0,
-    194, 200, 0, 0, 194, 32, 0, 0,
-    194, 112, 0, 0, 194, 200, 0, 0,
-    65, 232, 0, 0, 194, 190, 0, 0,
-    194, 140, 0, 0, 193, 232, 0, 0,
-    194, 190, 0, 0, 194, 140, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    255, 255, 255, 236, 255, 255, 255, 236,
 };
 void *g_currentStagePreset;
 s32 g_scenarioArenaSelectionTable[157] = {

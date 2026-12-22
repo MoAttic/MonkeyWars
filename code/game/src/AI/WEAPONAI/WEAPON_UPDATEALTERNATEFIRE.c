@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Weaponai_FindNextUsableWeapon(void *);
@@ -24,6 +25,8 @@ extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/PLAYER_GETPLAYERINDEX.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 /* AttackTrigger* are unresolved canonical player/actor/control/attack types. */
 
 
@@ -98,8 +101,8 @@ static inline s32 can_fire(char *player) {
     if (ammo == 0) {
         G_SoundFlat(3405);
         if (((void *)(((AttackTriggerPlayer *)(player))->camera)) != 0) {
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(((AttackTriggerPlayer *)(player))->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
-                          Player_GetPlayerIndex(&g_playerViewRenderContext, player), g_alternateFireMessageDuration);
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((AttackTriggerPlayer *)(player))->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+                          Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_alternateFireMessageDuration);
         }
     }
     return ammo;
@@ -152,16 +155,16 @@ static inline s32 can_toggle_mode(Player *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->camera))) {
 #line 153
-            Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
 #line 154
-                                             Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
+                                             Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
         }
     }
     return allowed;
 }
 void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
     Player *player = (Player *)((char *)(((AttackTriggerActor *)actor)->player));
-    s32 action = g_weaponActionRecords[player->pose * 12];
+    s32 action = g_weaponActionRecords[player->pose].action;
     AlternateModeInfo *info = (AlternateModeInfo *)((void *)(g_weaponInfoByType[player->selectedAction]));
     if (!Player_HasAmmoForMode(player, player->selectedAction)) {
         if (((AttackTriggerAction *)attack)->fireMode != 2) {
@@ -182,10 +185,10 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
                 G_SoundFlat(3405);
                 if (((uintptr_t)(player->camera))) {
 #line 181
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)),
+                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)),
 #line 182
-                                                     ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.game.language))),
-                                                     Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
+                                                     ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
+                                                     Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
                 ((AttackTriggerAction *)attack)->fireMode = 1;
             } else if (info->flags & 0x20) {
@@ -234,10 +237,9 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
     CGameStatus *audio;
     s32 mode;
 
-    actor = levelActor->controller;
-    state = *(s16 *)((char *)g_weaponActionRecords +
-                     (((Shared_ActorView *)actor)->action * sizeof(struct WeaponActionRecord)));
-    if ((s8)((Dest *)weaponSlot)->count != 0) {
+    actor = levelActor->behavior.animation;
+    state = g_weaponActionRecords[((Shared_ActorView *)actor)->action].action;
+    if ((s8)((Dest *)weaponSlot)->busy != 0) {
         if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
             if (((Dest *)weaponSlot)->fireMode == 2) {
                 ((Dest *)weaponSlot)->fireMode = 1;
@@ -270,7 +272,7 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
             }
         }
     } else if ((state != 1) && (state != 7) &&
-               ((s8)((Dest *)weaponSlot)->count != 0)) {
+               ((s8)((Dest *)weaponSlot)->busy != 0)) {
         Weaponai_ApplyWeaponSwitch(levelActor, weaponSlot);
         Actor_RequestActorState(levelActor, weaponSlot, 0);
     }

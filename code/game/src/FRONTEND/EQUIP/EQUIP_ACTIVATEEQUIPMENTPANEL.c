@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
@@ -12,24 +11,9 @@
 
 extern void *g_equipmentAndResultsScreen;
 
-typedef struct EquipEntry {
-    s32 item;
-    s32 resource;
-    s32 kind;
-    void *label;
-} EquipEntry;
-extern unsigned int g_loadoutWeaponItems[32];
-#define g_loadoutWeaponItems STORAGE_VIEW(g_loadoutWeaponItems, EquipEntry [])
-
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, HudStatusShared_Settings)
 
 extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
 
-extern unsigned char g_loadoutColumnOneItems[];
-#define g_loadoutColumnOneItems STORAGE_VIEW(g_loadoutColumnOneItems, EquipEntry [])
-extern unsigned char g_loadoutColumnFourItems[];
-#define g_loadoutColumnFourItems STORAGE_VIEW(g_loadoutColumnFourItems, EquipEntry [])
 extern void Model_SetPreviewModel(void *, s32);
 
 /**

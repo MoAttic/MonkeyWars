@@ -16,6 +16,7 @@
 extern f32 Gobjinst_GetActorHeight(FadedActorRenderView *actor);
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
+#include "COMMON/GAME_SESSION.H"
 
 extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
 
@@ -104,7 +105,7 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
     s32 count;
     s32 limit;
     char *object;
-    ObjectList *list;
+    CPlayerPool *list;
 
     ActorKindDefinitionPointerView *actor = (void *)actorStorage;
 
@@ -114,12 +115,12 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
         return 0;
     }
     if (type == 11) {
-        list = (ObjectList *)&g_playerViewRenderContext;
+        list = &g_gameSession.menu[0];
         count = list->count;
         i = 0;
         if (count > 0) {
             limit = count;
-            object = ((char *)(list->objects));
+            object = ((char *)(list->m_Players));
 #line 119
             do {
                 if (object == actorStorage) {

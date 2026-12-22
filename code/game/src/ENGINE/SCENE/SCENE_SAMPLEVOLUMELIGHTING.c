@@ -484,7 +484,7 @@ static inline s32 transitionId(Shared_World *scene) {
 }
 void Scene_UpdateSelectionTransition(Shared_World *scene)
 {
-    ColorEntry *entry = &g_emacText[scene->selectionState];
+    ColorEntry *entry = &((ColorEntry *)&g_emacText)[scene->selectionState];
     s32 id;
     MenuSettings *settings;
     switch (scene->frozen) {

@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -11,6 +12,8 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/PLAYER_GETPLAYERINDEX.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 
 /* Starts a player's action: when the current action is not allowed the idle state is refreshed; a player
  * flagged 0x4000 with no cooldown, no lock and the ammo option enabled checks its weapon's ammo, playing sound
@@ -23,7 +26,6 @@
 #else
 #endif
 
-extern s32 g_weaponLockedNoticeText;
 
 
 extern int Weaponai_FindNextUsableWeapon(void *);
@@ -49,11 +51,11 @@ static inline s32 can_fire(char *player) {
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 51
 #if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #else
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)((g_weaponLockedNoticeText))), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)((g_weaponLockedNoticeText))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 57
 #endif
                           g_alternateStateEightMessageDuration);

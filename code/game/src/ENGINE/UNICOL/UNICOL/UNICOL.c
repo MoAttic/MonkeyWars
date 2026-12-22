@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/GROUP.H"
 #include "COMMON/VECTOR4F.H"
@@ -46,13 +45,9 @@ s32 CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
                          /* extern */
 extern void *g_collisionCurrentActor;
 
-extern unsigned char g_particleCollisionProbeResult[];
-#define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, s32)
 
 extern s32 g_collisionNoDetachSettingsSecond;
 
-extern unsigned char g_supportingPlatformCollisionQuery[];
-#define g_supportingPlatformCollisionQuery STORAGE_VIEW(g_supportingPlatformCollisionQuery, s32)
 
 extern float k_collisionUpNormalY_de;
 
@@ -311,7 +306,7 @@ block_71:
             frame.traceEnabled = 0;
             frame.horizontalResponseTicks = 0;
             frame.verticalResponseTicks = 0;
-            ((frame.motionSettings) = (&g_playerCollisionProbe.flags));
+            ((frame.motionSettings) = (&g_playerCollisionProbe.dwFlags));
 #line 301
             frame.targetX -= headingSine * k_collisionWallProbeReach_de;
             frame.targetZ -= headingCosine * k_collisionWallProbeReach_de;

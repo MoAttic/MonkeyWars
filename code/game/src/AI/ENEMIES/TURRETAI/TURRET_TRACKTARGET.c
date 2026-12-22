@@ -88,7 +88,7 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
     CTurretIntelligence *turret;
 
     inFireCone = 0;
-    turret = &((struct NavigationTrack *)(actor->player.views18.navigationTrack))->segment;
+    turret = &((struct NavigationTrack *)(actor->player.actor.definition))->segment;
 #line 92
     work.heading = actor->player.actor.yaw - riderState->nav.heading;
     Graphu64_WrapPeriodicValue(&work.heading);
@@ -177,7 +177,7 @@ s32 Turret_BuildPlaneRot(s32 out, s32 actor, struct RotationObject *rotation) {
     *((CQuatern *)(out)) = CVector3_GetDirectionRotation2(&angles);
     return out;
 }
-void Turret_Construct(struct ItemMenuSelectionView *owner, struct TurretSetupState *record)
+void Turret_Construct(LevelActor *owner, struct TurretSetupState *record)
 {
     ((record->table) = (g_turretDispatchTable));
 #line 182
@@ -189,7 +189,7 @@ void Turret_Construct(struct ItemMenuSelectionView *owner, struct TurretSetupSta
 #line 185
     ((record->fourth) = (Turret_SpecialEffects));
 #line 186
-    if (owner->id == 1036) {
+    if (owner->type == 1036) {
         record->a = 0;
         record->b = 0;
         ((record->fourth) = (Turret_SpecialEffects));
@@ -240,7 +240,7 @@ void Turret_Advance(char *actor, Obj *state) {
         ((void (*)(void *, void *))(((struct Hook *)(state->hook))->fn))(actor, state);
 #line 232
     }
-    if (((struct ItemMenuSelectionView *)(actor))->id == 1036) {
+    if (((LevelActor *)(actor))->type == 1036) {
         state->timer += g_frameElapsedTime;
         if (k_turretStateTimeout < state->timer || state->count <= 0) {
             Actor_RequestActorState(actor, state, 64);

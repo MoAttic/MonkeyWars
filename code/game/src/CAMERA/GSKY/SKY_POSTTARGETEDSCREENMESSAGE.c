@@ -1,5 +1,5 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCREEN_SUBSTITUTION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/VIEWFLAGS.H"
@@ -23,8 +23,6 @@
 
 
 
-extern void * g_screenMessageSubstitutionReplacement;
-#define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
 extern void *g_screenMessageSubstitutionSource;
 
@@ -55,7 +53,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
 #line 55
     }
     p = text;

@@ -1,6 +1,5 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/WORLD.H"
@@ -211,12 +210,6 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
 }
 
 typedef struct NavigationCollisionQuery { s32 flags, word4, word8, wordC, word10, word14, word18; } NavigationCollisionQuery;
-extern unsigned char g_portalDefaultCollisionQuery[];
-#define g_portalDefaultCollisionQuery STORAGE_VIEW(g_portalDefaultCollisionQuery, NavigationCollisionQuery)
-extern unsigned char g_portalModeCollisionQuery[];
-#define g_portalModeCollisionQuery STORAGE_VIEW(g_portalModeCollisionQuery, NavigationCollisionQuery)
-extern unsigned char g_portalNoModelFlagCollisionQuery[];
-#define g_portalNoModelFlagCollisionQuery STORAGE_VIEW(g_portalNoModelFlagCollisionQuery, NavigationCollisionQuery)
 s32 InstHdr_GetActorMotionState(Player *);
 s32 Insthdr_GetModelCollisionFlag1(Player *);
 s32 Insthdr_IsInactiveOrCollisionOption4(Player *);
@@ -235,14 +228,14 @@ static __inline__ s32 navigationBlocked(Player *actor, CNavData *graph, s32 inde
 #line 287
     position.y += 61.44f;
     if (actor->kind == 1 && (actor->weaponFlags & 0x300000)) {
-        query = g_portalAlternateCollisionQuery;
+        query = *(NavigationCollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         mode = Insthdr_GetModelCollisionFlag1(actor);
         if (Insthdr_IsInactiveOrCollisionOption4(actor) == 0) {
-            if (mode != 0) query = g_portalModeCollisionQuery;
-            else query = g_portalAlternateCollisionQuery;
-        } else if (Insthdr_GetModelCollisionFlag8(actor) == 0) query = g_portalNoModelFlagCollisionQuery;
-        else query = g_portalDefaultCollisionQuery;
+            if (mode != 0) query = *(NavigationCollisionQuery *)&g_portalModeCollisionQuery;
+            else query = *(NavigationCollisionQuery *)&g_portalAlternateCollisionQuery;
+        } else if (Insthdr_GetModelCollisionFlag8(actor) == 0) query = *(NavigationCollisionQuery *)&g_portalNoModelFlagCollisionQuery;
+        else query = *(NavigationCollisionQuery *)&g_portalDefaultCollisionQuery;
     }
     query.flags = 0x4000;
     __builtin_memcpy(saved, actor, sizeof(saved));

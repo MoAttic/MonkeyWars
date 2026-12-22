@@ -7,7 +7,6 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "ui/hud.h"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -70,9 +69,6 @@ extern void *g_weaponInfoByType[];
    power-up icon and status sprite, the zoom gauge, the ammo pips for weapon 12, and finally the
    team and squad overlays. */
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
@@ -323,7 +319,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                         for (i = ((Shared_ActorView *)player)->reservedWord1338; i >= ((Shared_ActorView *)player)->reservedWord1334; i--) {
                             if (((void *)(((Shared_ActorView *)player)->reset12CC[i]))!= NULL) {
 #line 341
-                                if (g_frontendCurrentVideoModeIndex == 0 && g_playerWeaponClassMode == 1) {
+                                if (g_frontendCurrentVideoModeIndex == 0 && g_playerWeaponClassMode.classMode == 1) {
                                     nameZoom = 0.75f;
                                     indent = 15;
                                 } else {
@@ -650,7 +646,6 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
 
 /* 8021CD70_8.CPP */
 
-extern void *g_currentActorInstance;
 
 extern void *g_collisionCurrentActor;
 
@@ -1008,7 +1003,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
           }
           player->effectCountdown = material->timer;
         }
-        player->reservedWord12EC = 0;
+
       }
     }
     held = ((LevelActor *)actor)->motionState & 0xC0000;
@@ -1150,9 +1145,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     Scene_UpdateMovementTriggers(&g_world, actor, &prev, &actor->actor.position0);
     if (hit != 0)
     {
-      if ((((u8 *)(g_currentActorInstance)) != 0) && ((*((u8 *)(g_currentActorInstance))) == 1))
+      if ((((u8 *)(g_currentActorInstance.actor)) != 0) && ((*((u8 *)(g_currentActorInstance.actor))) == 1))
       {
-        Link_DispatchActorLinks(((u8 *)(g_currentActorInstance)), soundFlags | 2, actor);
+        Link_DispatchActorLinks(((u8 *)(g_currentActorInstance.actor)), soundFlags | 2, actor);
       }
       if (((StateFlags *)(g_collisionProbeActorOne)) != 0)
       {
@@ -1171,9 +1166,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((Shared_ActorView *)player)->forwardSpeed *= 0.001f;
       }
     }
-    if ((((u8 *)(g_currentActorInstance)) != 0) && ((*((u8 *)(g_currentActorInstance))) == 3))
+    if ((((u8 *)(g_currentActorInstance.actor)) != 0) && ((*((u8 *)(g_currentActorInstance.actor))) == 3))
     {
-      Pickup_TryCollectActor(player, ((u8 *)(g_currentActorInstance)));
+      Pickup_TryCollectActor(player, ((u8 *)(g_currentActorInstance.actor)));
     }
     if ((before != 0) && (after != 0))
     {
@@ -1416,11 +1411,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 1398
   if ((((Shared_ActorView *)player)->remote != 0) && (g_gameSettings.counters.transitionActive == 0))
   {
-    offset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
+    offset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode.classMode) ? 0 : 23;
   }
   else
   {
-    offset = use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
+    offset = use_hd_weapon_models(g_playerWeaponClassMode.classMode) ? 0 : 23;
   }
   {
     Shared_ActorView *view = (Shared_ActorView *)player;
@@ -1681,7 +1676,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
     s16 *condition;
 
     definition = ((void *)(g_weaponInfoByType[weapon]));
-    if (((Shared_ActorView *)player)->weapon.gear == 1) {
+    if (((Shared_ActorView *)player)->weapon.behavior.fireMode == 1) {
         condition = ((s16 *)(definition->weaponClass));
 #line 1636
     } else {
@@ -1690,7 +1685,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
     }
     slot = condition != 0 ? condition[0] : -1;
     if (slot != -1) {
-        if (((Shared_ActorView *)player)->weapon.gear == 2) {
+        if (((Shared_ActorView *)player)->weapon.behavior.fireMode == 2) {
             switch (weapon) {
             default: {
                 s16 *alternate = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->alternateClass));
@@ -1706,7 +1701,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
                 return ((Shared_ActorView *)player)->ammo[slot] >= 25;
             }
         }
-        if (((Shared_ActorView *)player)->weapon.gear == 1) {
+        if (((Shared_ActorView *)player)->weapon.behavior.fireMode == 1) {
             switch (weapon) {
             default: {
                 s16 *primary = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->weaponClass));
@@ -1908,7 +1903,7 @@ s32 Player_TryThrowSelectedActor(void *playerObject, void *positionObject, s32 *
     ThrowActor *actor, *selected;
     s32 kind;
     f32 offset, scale, xSpeed, angle;
-    { void *object = ((u8 *)(g_currentActorInstance)); actor = object; }
+    { void *object = ((u8 *)(g_currentActorInstance.actor)); actor = object; }
     if (!(player->flags & 0x8000)) goto invalid;
     if (!actor) return 0;
     selected = ((ThrowActor *)(player->selected));

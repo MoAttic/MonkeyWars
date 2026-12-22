@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -16,6 +15,7 @@ extern void Cache_UnlockResource(void *, void *);
 extern s32 GetDirectoryEntry(void *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 extern void *GetPackSection(void *, s32);
 extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
@@ -106,9 +106,6 @@ s32 Gobjinst_UpdateActorRootDisplacement(void *);
 s32 Gobjinst_DrawVisibleCachedActor(void *, void *);
 s32 Gobjinst_RotatePoseMatrixBuffers(void *);
 s32 PitchMatrixLocal(void *, f32);
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, MenuModelScreen [])
 /* Optional dedicated guest projection matrix so an in-match preview (Pause Bay) never collides with the match
  * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
 static void *s_preview_proj_override;
@@ -121,10 +118,10 @@ void Preview_SetProjectionOverride(void *mtx) {
 void Preview_DrawModelPreview(ModelPreview *self) {
     CVector3 local10;
     CVector3 local20;
-    MenuModelScreen *view;
+    GameplayCamera *view;
     ModelPreviewActor *draw;
     s32 saved;
-    view = g_fallbackScreenMessageEmitter;
+    view = &g_fallbackScreenMessageEmitter;
     draw = &self->sub190;
     if (self->modelLoaded != 0) {
         saved = g_geometryFogEffectEnabled;
@@ -134,7 +131,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
             projection = (const char *)view + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
         Preview_SetView(projection);
         local10 = self->facing;
-        Graphu64_TransformPoint(&view->camera, &local10, &local20);
+        Graphu64_TransformPoint(view->viewOrient, &local10, &local20);
         if (Cache_GetResourceActivityState() == 0) {
             Cache_SetResourceActivityState(1);
         }
@@ -182,13 +179,13 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     CVector3 local60;
     CVector3 local70;
     CVector3 local80;
-    MenuModelScreen *view;
+    GameplayCamera *view;
     ModelPreviewActor *draw;
     f32 ratio;
     PreviewActorDefinition *source;
     memset(&local60, 0, sizeof(local60));
-    view = g_fallbackScreenMessageEmitter;
-    Preview_SetView(&view->matrices[g_lightingBufferIndex]);
+    view = &g_fallbackScreenMessageEmitter;
+    Preview_SetView(&view->projection[g_lightingBufferIndex]);
     self->updatePose = 1;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
@@ -209,13 +206,13 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     self->copy4.boundsA = 0;
     self->copy4.boundsB = 0;
     self->copy4.presetFloat = 10240.0f;
-    ratio = view->width / (f32)g_hudReferenceViewportWidth;
+    ratio = view->viewWidth / (f32)g_hudReferenceViewportWidth;
     scales.x = self->position.x * ratio;
     scales.z = self->position.z * ratio;
-    scales.y = self->position.y * (view->height / (f32)g_hudReferenceViewportHeight);
+    scales.y = self->position.y * (view->viewHeight / (f32)g_hudReferenceViewportHeight);
     draw->scale = scales;
     local70 = self->facing;
-    Graphu64_TransformPoint(&view->camera, &local70, &local80);
+    Graphu64_TransformPoint(view->viewOrient, &local70, &local80);
     Gobjinst_InitializeActor(draw, -1, previewModelId, g_defaultCameraSurfaceType, &self->copy4, -1, 0, self->angleDegrees * 0.017453294f, local80, 0,
                      self->position, local60);
     Gobjinst_DispatchActorTypeUpdate(draw);

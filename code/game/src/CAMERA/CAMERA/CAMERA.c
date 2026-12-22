@@ -1,7 +1,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include <stddef.h>
 #include "PORT/GAME_OPTIONS.H"
-#include "PORT/STORAGE_VIEW.H"
 #include <stdio.h>
 #include <stdlib.h>
 #include "PORT/MENU_SEAM.H"
@@ -59,6 +58,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include "PORT/FRAME_RATE_HUD.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "PORT/MOUSE_LOOK.H"
 #line 48
 #include "COMMON/OBJB.H"
@@ -579,9 +579,6 @@ found:
 #endif
 
 /* 80233920_4.CPP */
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, s32)
 extern void MultiplyQuaternions(void*,void*,void*);
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis*);
 extern void Graphu64_MultiplyAffineMatrices(f32*,f32*,f32*);
@@ -909,14 +906,10 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
 void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
 
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, s32)
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
 extern s32 g_hudReferenceViewportWidth;
 typedef struct SharedCameraOwnerView CameraOwnerView;
-typedef struct SharedCameraRenderView CameraGlobalRenderView;
 typedef struct CameraRuntimeMode CameraRuntimeModeView;
 typedef struct Lights CameraFrameLights;
 typedef struct CameraFloorSurfaceView CameraFloorPolygonView;
@@ -936,9 +929,6 @@ extern CameraModeCallbackEntry g_cameraModeCallbacks[];
 /* Warning: Gap in callee-saved word stack region.
  * Saved: [0x268, 0x26c, 0x270, 0x274, 0x278, 0x27c, 0x280, 0x284, 0x288, 0x298, 0x29c, 0x2a8, 0x2ac, 0x2b0, 0x2b4], gap at: 0x28c. */
 /* Updates the actor view and projection matrices and applies camera effects. */
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
 void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 ground_x;
     CameraFloorPolygonView *floorPolygon;
@@ -992,7 +982,7 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     CameraOwnerView *cameraOwner;
     CameraOwnerView *actorCursor;
 
-    actorCursor = ((CameraOwnerView *)(g_transientPlayerList.actorList));
+    actorCursor = ((CameraOwnerView *)(g_transientPlayerList));
 #line 826
     while (actorCursor != 0) {
         if (((GameplayCamera *)(actorCursor->camera)) == camera) {
@@ -1255,9 +1245,6 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
 extern void Geometry_SetViewEffect(s32);
 extern void Textload_SetTextureEffect(unsigned int);
 extern void TextLoad_ResetTextureCache(void);
@@ -1362,7 +1349,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
                 Camera_UnpackColor(color, &red, &green, &blue);
             }
         }
-        if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.state.mode == 3) {
+        if (view != (RacerViewport *)&g_fallbackScreenMessageEmitter || g_frontendScreenStatus.status[0] == 3) {
             if (view->effect != 0) {
                 camera_fill(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
             } else {
@@ -1371,7 +1358,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
             }
         }
     }
-    if (view != &g_playerWeaponClassMode.view) {
+    if (view != (RacerViewport *)&g_fallbackScreenMessageEmitter) {
         Defs_SetupPointLights(view);
     }
 }
@@ -1973,8 +1960,6 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
 
 
 
-extern void * g_screenMessageSubstitutionReplacement;
-#define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
 extern void *g_screenMessageSubstitutionSource;
 
@@ -2014,7 +1999,7 @@ static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, struct S
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
 #line 1813
     }
     p = text;

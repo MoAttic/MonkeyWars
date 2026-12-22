@@ -32,8 +32,6 @@ extern float g_frameElapsedTime;
 
 extern void *g_currentStagePreset;
 
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles (*(char (*)[][0x190])(void *)&g_localPlayerProfiles)
 
 extern int Player_GetLevelProgress(char *, int);
 
@@ -114,12 +112,12 @@ void Playerai_UpdateCountdown(void *player) {
 void Playerai_InitializeLivesAndRespawn(PlayerFragTagSelectionView *player) {
     short state;
 
-    if (g_gameSettings.started != 0) {
-        if (g_gameSettings.mode == 1 && player->isBot == 0) {
-            player->lives = (unsigned char)Player_GetLevelProgress(g_localPlayerProfiles[player->character], ((PlayerCharacterKindView *)(player->info))->characterKind) / 2 + 1;
+    if (g_gameSettings.local != 0) {
+        if (g_gameSettings.controllerMode == 1 && player->isBot == 0) {
+            player->lives = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->character], ((PlayerCharacterKindView *)(player->info))->characterKind) / 2 + 1;
 #line 116
         }
-        if (g_gameSettings.mode == 4 && player->isBot == 0 && ((Course *)(g_currentStagePreset)) != 0) {
+        if (g_gameSettings.controllerMode == 4 && player->isBot == 0 && ((Course *)(g_currentStagePreset)) != 0) {
             player->lives = ((Course *)(g_currentStagePreset))->laps;
         }
         state = 1;

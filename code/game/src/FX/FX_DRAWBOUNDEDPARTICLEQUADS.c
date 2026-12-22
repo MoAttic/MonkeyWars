@@ -20,6 +20,7 @@ extern Box g_cameraVolumeBounds;
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -48,7 +49,6 @@ extern void Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, f32 *local)
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
 
-extern f32 g_effectContributionInitialScale;
 
 CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
     CVector3 axis;
@@ -316,7 +316,7 @@ void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, int object) {
 
 void Fx_ResetEffectContribution(EffectContribution *contribution, s32 effectId)
 {
-  contribution->scale = (f32) g_effectContributionInitialScale;
+  contribution->scale = (f32) g_effectContributionInitialScale[0];
   contribution->id = effectId;
   contribution->state = 0;
   contribution->stateC = 0;

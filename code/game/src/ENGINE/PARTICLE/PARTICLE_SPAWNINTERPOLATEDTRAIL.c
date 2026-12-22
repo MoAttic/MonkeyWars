@@ -1,6 +1,12 @@
+#include "GAMEFLOW/GAMEFLOW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+/* A pack reference of an effect record is a byte offset into section 0 of the pack: resolve it, zero stays zero. */
+static inline void *effect_ref(void *resource, u32 ref) {
+    return ref != 0 ? (char *)GetPackSection(resource, 0) + ref : 0;
+}
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -21,12 +27,10 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "particle/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Particle_UpdateMatrix_ParticleSpawninterpolatedtrail.CPP */
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32 [])
 extern s32 g_lightingBufferIndex;
 
 void Particle_UpdateMatrix(Shared_Particle *particle) {
@@ -35,7 +39,7 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
     f32 amount;
     s32 *state;
 
-    state = g_playerWeaponClassMode;
+    state = g_playerWeaponClassMode.classMode;
     if (state[0] == 1) {
         camera = ((GameplayCamera *)(state[-4]));
 #line 37
@@ -225,7 +229,7 @@ void Particle_ReleaseFirstHandle(char *obj, unsigned char count) {
 void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEntry *effectEntry) {
     void *record;
 
-    record = ((void *)(((struct EffectParams *)(effectEntry->params))->listIndex[effectSystem->lists].head));
+    record = ((void *)(((struct EffectParams *)(effect_ref(effectSystem->resource, effectEntry->generalRef)))->listIndex[effectSystem->lists].head));
 #line 214
     if (effectEntry != 0) {
         if (record != 0) {
@@ -433,8 +437,8 @@ void Particle_UpdateForcesAndMotion(ParticleEffect *effect)
     f32 x, y, z;
     CVector3 *velocity;
 
-    Playerai_ApplyPlayerForces(&g_playerViewRenderContext, effect);
-    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(((struct EffectEntry *)(effect->entry))->motion))->acceleration);
+    Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect);
+    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->entry))->physicsRef)))->acceleration);
 #line 410
     if (acceleration != 0.0f) {
         direction = effect->direction;
@@ -445,7 +449,7 @@ void Particle_UpdateForcesAndMotion(ParticleEffect *effect)
         y = effect->velocity.y;
         z = effect->velocity.z;
         speed = sqrtf(x * x + y * y + z * z);
-        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(((struct EffectEntry *)(effect->entry))->motion))->speedLimit);
+        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->entry))->physicsRef)))->speedLimit);
 #line 420
         if (acceleration > 0.0f) {
             if (!(limit < speed)) goto finished;
@@ -484,7 +488,7 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
         return;
     }
     radius_sq *= g_particleNearestEffectDistanceTuning[0];
-    node = ((void *)(g_transientPlayerList.actorList));
+    node = ((void *)(g_transientPlayerList));
 #line 457
     radius_sq *= radius_sq;
     if (node == 0) {
@@ -515,11 +519,9 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
     } while (node != 0);
 }
 
-typedef struct CollisionInfo CollisionInfo;
 
-extern CollisionInfo g_defaultProbeMotionSettings;
 extern ActorInstanceHeader *Gsky_FindScreenMessage(ParticleTrailEmitterView *messageId);
-extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, CollisionInfo *);
+extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *);
 
 s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, ParticleTrailEmitterView *messageId) {
     ActorInstanceHeader saved;

@@ -6,12 +6,13 @@
  * reads (+0x80/+0x95) corroborate the shared record. */
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
 struct Shared_PlayerSettingsRecord {
-    char pad0[2];
+    s16 total; /* +0x00: total statistic, Frontend_AwardMatchAchievements */
     s16 unknown02; /* +0x02: results halfword, Player_FormatPlayerResultHalfword */
     s16 score; /* +0x04: end-of-match reward statistic */
     s16 resultScore; /* +0x06: results ordering score */
     s16 resultAlternate; /* +0x08: alternate results ordering score */
-    char padA[0x4C - 0xA];
+    s16 rewardStatistic; /* +0x0A: end-of-match reward statistic */
+    char padC[0x4C - 0xC];
     u8 weapons[22]; /* +0x4C: owned flag per weapon id (results weapon menu) */
     char pad62[0x78 - 0x62];
     u8 enabled; /* +0x78: Frontend_ApplyModeChoice ROM joining-player stores */

@@ -1,6 +1,5 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/VECTOR4F.H"
@@ -8,6 +7,7 @@
 #include "COMMON/OBJ.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 typedef struct Owner Owner;
 
@@ -36,12 +36,9 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 
 
-extern void *g_transientPlayerList;
 
 extern void *g_collisionCurrentActor;
 
-extern unsigned char g_particleCollisionProbeResult[];
-#define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, char[])
 
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 
@@ -164,7 +161,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                     from.y += Gobjinst_GetActorHeight(player) * lift;
                     to = other->actor.position0;
                     to.y += Gobjinst_GetActorHeight(other) * lift;
-                    blocked = CCollision_SweepPoint(player, from, to, g_particleCollisionProbeResult);
+                    blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
                     valid = 1;
                     if (blocked != 0) {
                         valid = ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == other;

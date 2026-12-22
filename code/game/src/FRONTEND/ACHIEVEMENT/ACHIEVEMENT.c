@@ -18,10 +18,11 @@ extern void Defs_SetBitValue(u8 *, s32, s32);
 
 
 #include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #define g_matchAchievementQualificationFlagA (*((u8 *)(SettingsStorage() + 0x24)))
  /* MIXED Frontend_AwardMatchAchievements */
 void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
-    SlotSelectionPlayerConfig *status;
+    Shared_PlayerSettingsRecord *status;
     Shared_Game *globals;
     CGameStatus *rules;
 
@@ -38,11 +39,11 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     if (Achieve_MatchQualifies() == 0) {
         return;
     }
-    status = &g_playerSettings[player];
-    if (status->active != 1) {
+    status = &g_gameSettings.playerSettings[player];
+    if (status->enabled != 1) {
         return;
     }
-    if (status->out != 0) {
+    if (status->locked != 0) {
         return;
     }
     for (i = 0; i < 36; i++) {
@@ -55,8 +56,8 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     }
     if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 36) == 0) {
         ok = 0;
-        if ((g_matchAchievementQualificationFlagA - 1U < 5 && status->kills >= 15) ||
-            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->kills >= 15 &&
+        if ((g_matchAchievementQualificationFlagA - 1U < 5 && status->score >= 15) ||
+            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->score >= 15 &&
              (elapsed = rules->timeLimit * (1.0f / 15.0f),
               elapsed = (f32) (s32) (elapsed * (1.0f / 60.0f)),
               (f32) g_gameSettings.laps - elapsed) <= 5.0f)) {
@@ -71,8 +72,8 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     }
     if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 37) == 0) {
         ok = 0;
-        if ((g_matchAchievementQualificationFlagA - 1U < 10 && status->kills >= 25) ||
-            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->kills >= 25 &&
+        if ((g_matchAchievementQualificationFlagA - 1U < 10 && status->score >= 25) ||
+            ((rules = &g_gameSettings.counters)->timeLimit >= 0.0f && status->score >= 25 &&
              (elapsed = rules->timeLimit * (1.0f / 15.0f),
               elapsed = (f32) (s32) (elapsed * (1.0f / 60.0f)),
               (f32) g_gameSettings.laps - elapsed) <= 10.0f)) {
@@ -85,7 +86,7 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
             }
         }
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 38) == 0 && status->kills == 0 &&
+    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 38) == 0 && status->score == 0 &&
         (globals = &g_gameSettings)->laps >= 10 && globals->players >= 20) {
         Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 38, 1);
         if (count < 2) {
@@ -99,7 +100,7 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
         }
     }
     if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 40) == 0 && (globals = &g_gameSettings)->players >= 20) {
-        score = status->kills;
+        score = status->score;
         ok = 1;
         for (i = 0; i < 4; i++) {
             if (ok != 1) {
@@ -136,7 +137,7 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
             awarded[count++] = 43;
         }
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 44) == 0 && status->score == 0 &&
+    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 44) == 0 && status->unknown02 == 0 &&
         (globals = &g_gameSettings)->laps >= 10 && globals->players >= 20) {
         Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 44, 1);
         if (count < 2) {

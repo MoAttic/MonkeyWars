@@ -45,7 +45,7 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
 
     Nav_RunBehaviorHandler(state);
     if (--((NavigationBrainView *)state)->jumpTimer == 0) {
-        actor_state = ((PlayerWeaponStateView *)(((NavigationBrainView *)state)->player))->action;
+        actor_state = ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionState;
 #line 46
         flags = ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x0038;
 #line 47

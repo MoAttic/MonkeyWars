@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -18,15 +17,13 @@ s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) 
     s32 player;
     s32 i;
     s32 delay;
-    u8 *settings;
     struct Screen42 *screen;
     player = event & 0xFFFF;
     if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state != 1) return 0;
     if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].selection != 5) return 0;
     {
         ((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state = 2;
-        settings = (u8 *)((struct Screen42 *)(g_equipmentAndResultsScreen)) + (player * sizeof(struct Entry42) + 8);
-        { void *panel = settings; settings = (u8 *)g_playerSettings; Preview_SetPreviewTransformUpdate(panel, 0); }
+        Preview_SetPreviewTransformUpdate((void *)((u8 *)((struct Screen42 *)(g_equipmentAndResultsScreen)) + (player * sizeof(struct Entry42) + 8)), 0);
         for (i = 0; i < 4; i++) {
             if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[i].state == 1) return 0;
         }
@@ -35,7 +32,7 @@ s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) 
             screen = ((struct Screen42 *)(g_equipmentAndResultsScreen));
             screen->state = 5;
             screen->next = 4;
-            switch (settings[-195]) {
+            switch (g_gameSettings.controllerMode) {
             case 0: delay = 20; break;
             case 3: delay = 10; break;
             case 2: delay = 15; break;

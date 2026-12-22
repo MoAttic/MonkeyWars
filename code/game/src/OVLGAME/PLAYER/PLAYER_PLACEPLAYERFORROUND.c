@@ -27,6 +27,7 @@ extern void Playerai_EndRound(void *);
 
 
 #include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/GAME_SESSION.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
  /* MIXED Player_PlacePlayerForRound */
 extern u8 g_motionVisibilitySettings; /* MIXED Player_PlacePlayerForRound */
@@ -64,19 +65,19 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
 {
     s32 modelScale = (g_playerCount >= 2) * 2;
 
-    if (!(g_playerViewRenderContext.game.flags & 2) || g_playerViewRenderContext.game.local) {
-        if ((g_playerViewRenderContext.game.controllerMode == 1 || g_playerViewRenderContext.game.controllerMode == 4) && player->computerControlled == 0) {
+    if (!(g_gameSettings.flags & 2) || g_gameSettings.local) {
+        if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && player->computerControlled == 0) {
             if (player->laps > 0) {
                 player->laps--;
             }
             if (player->laps == 0) {
-                g_playerViewRenderContext.game.humanWon = 0;
-                Playerai_EndRound(&g_playerViewRenderContext);
+                g_gameSettings.humanWon = 0;
+                Playerai_EndRound(&g_gameSession.menu[0]);
             }
         }
     }
     {
-        Shared_Game *game = &g_playerViewRenderContext.game;
+        Shared_Game *game = &g_gameSettings;
 
         if ((game->controllerMode == 1 || game->controllerMode == 4) && player->computerControlled == 0) {
             if (player->laps <= 0) {

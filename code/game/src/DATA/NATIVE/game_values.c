@@ -576,7 +576,7 @@ char g_playerSecondaryLightPattern[8] = {
 char g_playerAlternateModeLightPattern[8] = {
     3, -1, 0, 64, 0, 0, 0, -1,
 };
-int g_playerDeathEffectModelIds = 1122;
+int g_playerDeathEffectModelIds[2] = {1122, 3};
 u32 g_playerAmmoFirstMoverScript[24] = {
     0x00000003, 0x00000078, 0xffffffe0, 0x00000002, 0x00000002, 0x00000060, 0x00000004, 0x0004cccc,
     0x00000002, 0x00000060, 0x00000006, 0x00000000, 0x00000003, 0x00000078, 0xffffffd2, 0x00000002,
@@ -634,7 +634,7 @@ s32 g_weaponReleaseSpinApproachRate = 1106247680;
 short g_ammoClassIconIds[8] = {
     3050, 3051, 3052, -1, 3053, 3054, 3055, 3056,
 };
-float g_materialCurrentStrengthScales = 0.300000012f;
+float g_materialCurrentStrengthScales[2] = {0.300000012f, 0.800000012f};
 float g_boneTwistImpulseCurve[24] = {
     0.800000012f, 0.899999976f, 0.914583981f, 0.844434977f, 0.711762011f, 0.538774014f, 0.347678989f, 0.160684004f,
     0.0f, -0.117057003f, -0.192728996f, -0.234150007f, -0.248454005f, -0.242773995f, -0.224244997f, -0.200000003f,
@@ -845,26 +845,6 @@ void *g_trialCatalogueScreen;
 void *g_setupScreen;
 void *g_pakProfileScreenState;
 void *g_equipmentAndResultsScreen;
-unsigned char g_loadoutColumnFourItems[8] = {
-    0, 0, 0, 152, 0, 0, 19, 151,
-};
-int g_trialSpecialWeaponIds[10] = {
-    10, -2146602724, 173, 5014, 12, -2146602716, 175, 5037,
-    11, -2146602720,
-};
-int g_loadoutWeaponIds[30] = {
-    1, -2146602760, 162, 5019, 15, -2146602704, 154, 5025,
-    13, -2146602712, 155, 5026, 9, -2146602728, 153, 5018,
-    8, -2146602732, 170, 5005, 14, -2146602708, 174, 5007,
-    7, -2146602736, 176, 5004, 2, -2146602756,
-};
-unsigned char g_loadoutColumnOneItems[8] = {
-    0, 0, 0, 169, 0, 0, 19, 167,
-};
-int g_trialBonusWeaponIds[14] = {
-    5, -2146602744, 171, 5022, 3, -2146602752, 172, 5011,
-    6, -2146602740, 177, 5003, 4, -2146602748,
-};
 u8 g_encodedCheatCode[100] = {
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,

@@ -8,13 +8,11 @@
 
 extern s32 g_combineRenderStateEnabled;
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
-    RecGobjinstSampleBoneTranslation groups;
-    groups.x = (flags & 0x5) == 0x5;
-    groups.y = (flags & 0x30) == 0x30;
-    groups.z = (flags & 0x300) == 0x300;
-    groups.pad0 = (flags & 0x3000) == 0x3000;
-    groups.pad1 = (flags & 0x30000) == 0x30000;
+    g_combineRenderSwitches[0] = (flags & 0x5) == 0x5;
+    g_combineRenderSwitches[1] = (flags & 0x30) == 0x30;
+    g_combineRenderSwitches[2] = (flags & 0x300) == 0x300;
+    g_combineRenderSwitches[3] = (flags & 0x3000) == 0x3000;
+    g_combineRenderSwitches[4] = (flags & 0x30000) == 0x30000;
     Rect_ResetRenderState();
     g_combineRenderStateEnabled = 1;
-    g_combineRenderSwitches = groups;
 }

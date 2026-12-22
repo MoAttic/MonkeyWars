@@ -42,7 +42,7 @@ s32 Nav_CheckCloseAttackRoute(Brain *brain) {
         return 1;
     }
     pos = Scaled_GetControllerPosition(brain);
-    if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(g_navigationGraph, brain->destination)) < 100.0f) {
+    if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(&g_navigationGraph, brain->destination)) < 100.0f) {
         UpdateCloseAttack(brain);
     }
     return 1;

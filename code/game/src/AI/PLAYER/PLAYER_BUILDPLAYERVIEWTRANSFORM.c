@@ -1,7 +1,6 @@
 #include <string.h>
 #include "PORT/MENU_SEAM.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -22,6 +21,7 @@ extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/S2.H"
 #include "COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 
 /* 800C7C6C.CPP */
 
@@ -65,8 +65,6 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
    Player_UpdateFragTagSelection and Player_ReleaseWaitingPlayer run and the frame time is restored. */
 
 extern float g_frameElapsedTime;
-extern unsigned char g_gameplayRoundState[];
-#define g_gameplayRoundState STORAGE_VIEW(g_gameplayRoundState, Game)
 extern void Playerai_BuildEyeMarkerTransform(SharedPlayer *);
 extern void Player_UpdateBodyMovementAndActions(SharedPlayer *);
 extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
@@ -85,13 +83,13 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
     SharedPlayer *player;
     Rules *rules;
 
-    if (g_gameplayRoundState.state != 11 && g_gameplayRoundState.state != 8) {
+    if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
         frameTime = g_frameElapsedTime;
         world->spin += 5;
         if (world->spin >= 360) {
             world->spin = 0;
         }
-        rules = &g_gameplayRoundState.rules;
+        rules = &g_gameSettings.counters;
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 86
             ContPad_BuildControllerState((struct ControllerInput *)((Shared_ActorView *)player)->profile, (Player *)player);
@@ -112,11 +110,11 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_matchEndingTeamWheelClose) == 0 && ((Shared_ActorView *)player)->health != 0
+                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && ((Shared_ActorView *)player)->health != 0
                            && ((uintptr_t)(((Shared_ActorView *)player)->message))!= 0 && ((struct View *)(((Shared_ActorView *)player)->message))->shieldActive == 0
 #line 104
-                           && ((&g_matchEndingTeamWheelClose.rules)->locked == 0 || g_matchEndingTeamWheelClose.allowed == 0)) {
-                    g_matchEndingTeamWheelClose.open = 1;
+                           && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
+                    g_gameSettings.gameplayMenuOpen = 1;
                     TeamSelect_EmptyWeaponWheelHook();
                     player->selection = -1;
                     player->choice = -1;

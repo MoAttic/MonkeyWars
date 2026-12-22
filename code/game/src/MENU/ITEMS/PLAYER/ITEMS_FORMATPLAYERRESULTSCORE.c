@@ -1,4 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "SYSTEM/DEFS.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -13,14 +14,14 @@
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "SYSTEM/DEFS.H"
-extern Shared_MenuData g_playerViewRenderContext;
+#include "COMMON/GAME_SESSION.H"
 extern s16 g_playerResultScoreFields[];
 
 s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder) {
-    Shared_MenuData *players = &g_playerViewRenderContext;
+    CPlayerPool *players = &g_gameSession.menu[0];
     s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
     s32 value = g_playerResultScoreFields[player * 75];
-    char *text = (char *)field->text[players->game.language];
+    char *text = (char *)field->text[g_gameSettings.language];
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);
     return 0;
 }
@@ -36,11 +37,7 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
    format g_fmtDec4PadDe four bytes before the length Menu_CountLineChars reports. Returns zero. */
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern struct LocalizedInputState g_playerViewRenderContext;
 #else
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 #endif
 
 extern char g_fmtDec4Pad[];
@@ -51,17 +48,17 @@ extern s32 Menu_CountLineChars(LayeredText *);
 s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder) {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    struct LocalizedInputState *players = &g_playerViewRenderContext;
+    CPlayerPool *players = &g_gameSession.menu[0];
     s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
 #else
-    s32 player = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->locked)));
 #endif
 
     s32 value = g_gameSettings.playerSettings[player].resultScore;
     char *text =
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        (char *)field->text[players->language];
+        (char *)field->text[g_gameSettings.language];
 #else
         ((char *)(*((void **)(field->text))));
 #line 64

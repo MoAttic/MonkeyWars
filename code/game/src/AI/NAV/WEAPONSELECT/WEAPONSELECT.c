@@ -174,7 +174,7 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
 #line 85
             return;
         }
-        if (Particle_CountOwnerListOneEffects(g_actorParticleEffectSystem, ((SharedPlayer *)(brain->player))) > 0) {
+        if (Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, ((SharedPlayer *)(brain->player))) > 0) {
 #line 88
             return;
         }

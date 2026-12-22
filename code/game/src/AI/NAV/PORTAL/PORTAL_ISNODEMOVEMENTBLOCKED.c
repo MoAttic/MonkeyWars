@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -35,16 +34,9 @@ static inline int isTwoWay(Link *link) {
     return 0;
 }
 
-extern unsigned char g_portalDefaultCollisionQuery[];
-#define g_portalDefaultCollisionQuery STORAGE_VIEW(g_portalDefaultCollisionQuery, CollisionQuery)
 
-extern unsigned char g_portalModeCollisionQuery[];
-#define g_portalModeCollisionQuery STORAGE_VIEW(g_portalModeCollisionQuery, CollisionQuery)
 
-extern unsigned char g_portalNoModelFlagCollisionQuery[];
-#define g_portalNoModelFlagCollisionQuery STORAGE_VIEW(g_portalNoModelFlagCollisionQuery, CollisionQuery)
 
-extern CollisionQuery g_portalAlternateCollisionQuery;
 
 extern s32 Insthdr_GetModelCollisionFlag1(void *);
 
@@ -227,19 +219,19 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
     position.y += g_portalNodeWaitAndHeightOffset[1];
 
     if ((((LevelActor *)instance)->kind == 1) && (((LevelActor *)instance)->flags & 0x300000)) {
-        collision = g_portalAlternateCollisionQuery;
+        collision = *(CollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         first_test = Insthdr_GetModelCollisionFlag1(instance);
         if (Insthdr_IsInactiveOrCollisionOption4(instance) == 0) {
             if (first_test != 0) {
-                collision = g_portalModeCollisionQuery;
+                collision = *(CollisionQuery *)&g_portalModeCollisionQuery;
             } else {
-                collision = g_portalAlternateCollisionQuery;
+                collision = *(CollisionQuery *)&g_portalAlternateCollisionQuery;
             }
         } else if (Insthdr_GetModelCollisionFlag8(instance) == 0) {
-            collision = g_portalNoModelFlagCollisionQuery;
+            collision = *(CollisionQuery *)&g_portalNoModelFlagCollisionQuery;
         } else {
-            collision = g_portalDefaultCollisionQuery;
+            collision = *(CollisionQuery *)&g_portalDefaultCollisionQuery;
         }
     }
     collision.w[0] = 0x4000;

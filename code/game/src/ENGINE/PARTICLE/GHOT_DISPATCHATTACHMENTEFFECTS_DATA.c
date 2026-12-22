@@ -1,5 +1,4 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -26,9 +25,6 @@ extern void *g_collisionCurrentActor;
 
 extern CVector3 g_particleZeroVector;
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 
 
 extern f32 g_particleInitialVelocityScale;
@@ -121,7 +117,11 @@ static inline ParticleEffect *effect_spawn_allocate(EffectSystem *sys, u8 index)
     return effect;
 }
 
-static inline void effect_spawn_aim(ParticleEffect *effect, EffectTarget *aimTarget, CVector3 *vel, s32 sourceType) {
+/* A pack reference of an effect record is a byte offset into section 0 of the pack: resolve it, zero stays zero. */
+static inline void *effect_ref(void *resource, u32 ref) {
+    return ref != 0 ? (char *)GetPackSection(resource, 0) + ref : 0;
+}
+static inline void effect_spawn_aim(ParticleEffect *effect, CollisionResult *aimTarget, CVector3 *vel, s32 sourceType) {
     MatrixF targetMtx;
     MatrixF targetInv;
     CVector3 up;
@@ -132,11 +132,11 @@ static inline void effect_spawn_aim(ParticleEffect *effect, EffectTarget *aimTar
         effect->mode = -4;
         targetActor = ((EffectActor *)(g_currentActorInstance.actor));
 #line 120
-        targetTeam = aimTarget->victimTeam;
+        targetTeam = aimTarget->bounds.effectKind;
         Graphu64_ConvertMatrixToFloat(&targetMtx, &((PackedMatrixWords *)(targetActor->u60.link.matrixArray))[g_currentActorInstance.matrixIndex]);
 #line 122
         Graphu64_InvertAffineMatrix(targetInv.m[0], targetMtx.m[0]);
-        Graphu64_TransformPoint(&targetInv, &aimTarget->pos, &effect->startPosition);
+        Graphu64_TransformPoint(&targetInv, &aimTarget->origin, &effect->startPosition);
         up = g_particleZeroVector;
         Graphu64_NormalizeVec3(&up.x);
         Graphu64_TransformDirection(&targetInv, &up, vel);
@@ -159,7 +159,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
     CVector3 offsetOut;
     CVector3 delta;
     CQuatern quat;
-    EffectTarget target;
+    CollisionResult target;
     CVector3 aimDelta;
     s32 first;
     s32 last;
@@ -192,7 +192,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
     ParticleEffect *effect;
     CCollisionInfo2_t *render;
     CVector3 *vel;
-    EffectTarget *aimTarget;
+    CollisionResult *aimTarget;
     GameplayCamera *camera;
     f32 distSq;
     f32 scale;
@@ -201,7 +201,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
     s32 sound;
     u32 target_pin;
 
-    if (g_transientPlayerList.frozen != 0) {
+    if (g_gameSettings.gameplayMenuOpen != 0) {
         return 0;
     }
     count = 0;
@@ -216,9 +216,9 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
         entries = ((EffectBlock *)GetPackSection(((void *)(resource)), 2))->entries;
 #line 197
         anchor = 0;
-        if (((uintptr_t)(g_transientPlayerList.actorList))!= 0) {
+        if (((uintptr_t)(g_transientPlayerList))!= 0) {
 #line 199
-            anchor = ((EffectActor *)(g_transientPlayerList.actorList));
+            anchor = ((EffectActor *)(g_transientPlayerList));
 #line 200
         }
         ownerId = 0;
@@ -243,7 +243,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
             entry = &entries[i];
             ok = (entry->playerMask & mask) != 0;
             if ((entry->flags & 0x80) && ownerId != 0) {
-                if (effect_spawn_find_owned(&sys->lists[((struct EffectParams *)(entry->params))->listIndex], ownerId, entry) != 0) {
+                if (effect_spawn_find_owned(&sys->lists[((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->listIndex], ownerId, entry) != 0) {
 #line 223
                     ok = 0;
                 }
@@ -263,7 +263,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     ok = 0;
                 }
             }
-            switch (((struct EffectParams *)(entry->params))->attachmentMode) {
+            switch (((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->attachmentMode) {
 #line 242
                 case 6:
                     mode = -7;
@@ -315,9 +315,9 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     ok = 0;
                 }
             }
-            if (((struct EffectParams *)(entry->params))->chance != 100) {
+            if (((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->chance != 100) {
 #line 293
-                if (Graphu64_NextRandom() % 1000 + 1 > ((struct EffectParams *)(entry->params))->chance * 10) {
+                if (Graphu64_NextRandom() % 1000 + 1 > ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->chance * 10) {
 #line 294
                     ok = 0;
                 }
@@ -330,8 +330,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 switch (source->type) {
                     case 2:
                         if (!(source->flags & 0x100000)) {
-                            if (g_playerWeaponClassMode == 1) {
-                                camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
+                            if (g_playerWeaponClassMode.classMode == 1) {
+                                camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 307
                                 Graphu64_TransformPoint(camera->worldToView, &source->pos, &aimDelta);
                                 depth = aimDelta.z;
@@ -374,15 +374,15 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 MatrixFromQuaternion(&quat.x, &mtx.m[0][0]);
             }
-            n = ((struct EffectParams *)(entry->params))->countBase + effect_spawn_random_count(((struct EffectParams *)(entry->params))->countRange);
+            n = ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->countBase + effect_spawn_random_count(((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->countRange);
 #line 347
             for (j = 0; j < n; j++) {
-                life = ((struct EffectParams *)(entry->params))->lifeBase + effect_spawn_random_count(((struct EffectParams *)(entry->params))->lifeRange);
+                life = ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->lifeBase + effect_spawn_random_count(((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->lifeRange);
 #line 349
                 if (life == 0) {
                     continue;
                 }
-                effect = effect_spawn_allocate(sys, ((struct EffectParams *)(entry->params))->listIndex);
+                effect = effect_spawn_allocate(sys, ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->listIndex);
 #line 353
                 if (effect == 0) {
                     break;
@@ -427,41 +427,41 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 *bits |= (u32)layer << 30;
                 effect->releaseRequested = 0;
-                spread = ((struct EffectParams *)(entry->params))->emitSpread;
+                spread = ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->emitSpread;
 #line 390
                 if (spread < 0) {
                     effect->spreadAngle = spread;
                 } else {
                     effect->spreadAngle = -(f32) effect_spawn_random_count(spread);
                 }
-                effect->sampledAngularRates[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[2]) * g_particleAngularVelocityScale;
+                effect->sampledAngularRates[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[2]) * g_particleAngularVelocityScale;
 #line 396
-                effect->sampledAngularRates[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[1]) * 0.41887906f;
+                effect->sampledAngularRates[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[1]) * 0.41887906f;
 #line 397
-                effect->sampledAngularRates[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[0]);
+                effect->sampledAngularRates[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[0]);
 #line 398
-                effect->sampledAngularRates[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[5]) * g_particleAngularVelocityScale;
+                effect->sampledAngularRates[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[5]) * g_particleAngularVelocityScale;
 #line 399
-                effect->sampledAngularRates[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[4]) * 0.41887906f;
+                effect->sampledAngularRates[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[4]) * 0.41887906f;
 #line 400
-                effect->sampledAngularRates[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedAngularRanges))[3]);
+                effect->sampledAngularRates[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->sineWaveRef)))[3]);
 #line 401
                 if (entry->flags & 2) {
                     effect->initialLifeOffset = effect_spawn_random_count(life);
                 } else {
                     effect->initialLifeOffset = 0.0f;
                 }
-                effect->animationParameter = ((struct EffectParams *)(entry->params))->animationParameter;
+                effect->animationParameter = ((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->animationParameter;
 #line 407
                 effect->life = life;
                 effect->reserved14E = 0;
                 effect->reserved14F = -1;
                 if (aim == 0) {
-                    dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[0]);
+                    dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[0]);
 #line 412
-                    dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[1]);
+                    dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[1]);
 #line 413
-                    dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[2]);
+                    dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[2]);
 #line 414
                     Graphu64_NormalizeVec3(&dir.x);
                     if (dir.x != 0.0f || dir.y != 0.0f || dir.z != 0.0f) {
@@ -476,43 +476,43 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         effect->direction = dirOut;
                     }
                 }
-                effect->sampledRangesA[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[0]);
+                effect->sampledRangesA[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[0]);
 #line 428
-                effect->sampledRangesA[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[2]);
+                effect->sampledRangesA[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[2]);
 #line 429
-                effect->sampledRangesA[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[4]);
+                effect->sampledRangesA[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[4]);
 #line 430
-                effect->sampledRangesA[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[1]);
+                effect->sampledRangesA[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[1]);
 #line 431
-                effect->sampledRangesA[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[3]);
+                effect->sampledRangesA[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[3]);
 #line 432
-                effect->sampledRangesA[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesA))[5]);
+                effect->sampledRangesA[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->scaleRef)))[5]);
 #line 433
                 if (entry->rangeModeFlag != 0) {
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[0]);
+                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[0]);
 #line 435
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[2]);
+                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[2]);
 #line 436
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[4]);
+                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[4]);
 #line 437
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[1]);
+                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[1]);
 #line 438
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[3]);
+                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[3]);
 #line 439
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[5]);
+                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[5]);
 #line 440
                 } else {
-                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[0]);
+                    effect->sampledRangesB[0] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[0]);
 #line 442
-                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[2]);
+                    effect->sampledRangesB[1] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[2]);
 #line 443
-                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[4]);
+                    effect->sampledRangesB[2] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[4]);
 #line 444
-                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[1]);
+                    effect->sampledRangesB[3] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[1]);
 #line 445
-                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[3]);
+                    effect->sampledRangesB[4] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[3]);
 #line 446
-                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->packedRangesB))[5]);
+                    effect->sampledRangesB[5] = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->rotationRef)))[5]);
 #line 447
                 }
                 if ((entry->flags & 0x80000) && entry->alphaMode == 1) {
@@ -524,11 +524,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 effect->reserved14 = 0;
                 effect->pos = pos;
-                offset.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[0]);
+                offset.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->offsetRef)))[0]);
 #line 458
-                offset.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[1]);
+                offset.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->offsetRef)))[1]);
 #line 459
-                offset.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->offset))[2]);
+                offset.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->offsetRef)))[2]);
 #line 460
                 if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
                     Graphu64_TransformPoint(&mtx, &offset, &offsetOut);
@@ -545,11 +545,11 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         effect->direction = g_particleSharedInitialDirection;
                         Graphu64_NormalizeVec3(&effect->direction.x);
                     } else {
-                        dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[0]);
+                        dir.x = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[0]);
 #line 476
-                        dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[1]);
+                        dir.y = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[1]);
 #line 477
-                        dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(entry->direction))[2]);
+                        dir.z = Rumble_SamplePackedFloatRange(((CharacterScreenCell *)(effect_ref(resource, entry->directionRef)))[2]);
 #line 478
                         Graphu64_NormalizeVec3(&dir.x);
                         if (dir.x != 0.0f || dir.y != 0.0f || dir.z != 0.0f) {
@@ -562,35 +562,35 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 }
                 effect->previousPosition = effect->pos;
                 effect->startPosition = effect->pos;
-                Graphu64_ScaleVector(&effect->velocity, &dirOut, Rumble_SamplePackedFloatRange(((struct EffectMotion *)(entry->motion))->speed));
+                Graphu64_ScaleVector(&effect->velocity, &dirOut, Rumble_SamplePackedFloatRange(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->speed));
 #line 490
                 if (entry->flags & 0x20) {
                     Graphu64_AddVec3(&effect->velocity, &effect->velocity, &inheritedVelocity);
                 }
                 hue = 0;
-                if (((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue != 0) {
+                if (((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeHue != 0) {
 #line 495
-                    hue = Graphu64_NextRandom() % (((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue * 2) - (u8) ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeHue;
+                    hue = Graphu64_NextRandom() % (((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeHue * 2) - (u8) ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeHue;
 #line 496
                 }
-                sat = ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeSaturation != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeSaturation : 0;
+                sat = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeSaturation != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeSaturation : 0;
 #line 498
-                val = ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeValue != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(entry->color))->m_RandomizeValue : 0;
+                val = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeValue != 0 ? Graphu64_NextRandom() % ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_RandomizeValue : 0;
 #line 499
-                r = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[0];
+                r = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_WhiteColor[0];
 #line 500
-                g = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[1];
+                g = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_WhiteColor[1];
 #line 501
-                b = ((struct CROMParticleColor_t *)(entry->color))->m_WhiteColor[2];
+                b = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_WhiteColor[2];
 #line 502
                 Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
                 Gregion_DarkenColor(val, r, g, b, &r0, &g0, &b0);
-                r = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[0];
+                r = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_BlackColor[0];
 #line 506
-                g = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[1];
+                g = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_BlackColor[1];
 #line 507
-                b = ((struct CROMParticleColor_t *)(entry->color))->m_BlackColor[2];
+                b = ((struct CROMParticleColor_t *)(effect_ref(resource, entry->colorRef)))->m_BlackColor[2];
 #line 508
                 Gregion_ShiftColorHue(hue, r, g, b, &h, &sv, &v);
                 Gregion_DesaturateColor(sat, h, sv, v, &r, &g, &b);
@@ -606,21 +606,21 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 render->WallBehavior = entry->wallBehavior;
                 render->InstanceBehavior = entry->instanceBehavior;
                 render->GroundBehavior = entry->groundBehavior;
-                render->GravityAcceleration = Rumble_SamplePackedFloatRange(((struct EffectMotion *)(entry->motion))->gravity);
+                render->GravityAcceleration = Rumble_SamplePackedFloatRange(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->gravity);
 #line 523
 #if defined(VERSION_EU)
-                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(entry->motion->bounceEnergy);
-                render->GroundFriction = Menu_ExpandFloatHighWord(entry->motion->groundFriction);
-                render->AirFriction = Menu_ExpandFloatHighWord(entry->motion->airFriction);
-                render->WaterFriction = Menu_ExpandFloatHighWord(entry->motion->waterFriction);
+                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->bounceEnergy);
+                render->GroundFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->groundFriction);
+                render->AirFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->airFriction);
+                render->WaterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->waterFriction);
 #else
-                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->bounceEnergy);
+                render->BounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->bounceEnergy);
 #line 530
-                render->GroundFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->groundFriction);
+                render->GroundFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->groundFriction);
 #line 531
-                render->AirFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->airFriction);
+                render->AirFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->airFriction);
 #line 532
-                render->WaterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(entry->motion))->waterFriction);
+                render->WaterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->waterFriction);
 #line 533
 #endif
                 if (render->WallBehavior == 8 || render->GroundBehavior == 8 || render->InstanceBehavior == 8) {
@@ -642,7 +642,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                 if (entry->flags & 0x40000000) {
                     render->dwFlags |= 0x4000;
                 }
-                if (((struct EffectParams *)(entry->params))->groupMode != 3) {
+                if (((struct EffectParams *)(effect_ref(resource, entry->generalRef)))->groupMode != 3) {
 #line 552
                     ParticleEffect *other;
 
@@ -663,7 +663,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                     }
                     effect->flags |= 0x1000000;
                 }
-                if ((g_effectCallbackFlags[((struct EffectModel *)(entry->model))->callbackKind].flags & 1) || kind == 104) {
+                if ((g_effectCallbackFlags[((struct EffectModel *)(effect_ref(resource, entry->impactRef)))->callbackKind].flags & 1) || kind == 104) {
 #line 569
                     render->dwFlags |= 0x20000;
                 }

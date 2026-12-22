@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SELF.H"
@@ -7,6 +6,7 @@
 #include "AI/SOURCE.H"
 #include "TYPES.H"
 #include "AI/NAV/CARRIER.H"
+#include "COMMON/GAME_SESSION.H"
 
 void Nav_InitCarrierRoute(AiTarget *aiTarget) {
     AiController *controller;
@@ -22,9 +22,6 @@ extern void Nav_RunBehaviorHandler(void *);
 extern f32 Scaled_DistanceToNode(s32 *, s32);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdateTargetSteering(s32 *);
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
 
 
 
@@ -37,7 +34,7 @@ void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
 
     controller = ((AiController *)(((Player *)(aiTarget->player))->controller));
 #line 35
-    v0 = Playerai_FindPlayerWithMarker(&g_playerViewRenderContext);
+    v0 = Playerai_FindPlayerWithMarker(&g_gameSession.menu[0]);
     if (v0 == 0 || v0 != ((void *)(controller->player))) {
 #line 37
         Scaled_SetBehaviourState(controller, 2);

@@ -1,3 +1,4 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #if defined(VERSION_US_REV1)
-int g_multiplayerNameEntryStates[3] = { 0 };
+struct NameSpinnerEntry g_multiplayerNameEntryStates[4];
 #endif

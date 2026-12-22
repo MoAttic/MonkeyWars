@@ -19,6 +19,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "WEAPONS/PLAYER_BUILDWEAPONHANDTRANSFORM.H"
 #include "PORT/AWARDS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
 void Player_SetProfileValue15(void *object, unsigned char value);
@@ -102,7 +103,6 @@ void Player_InitializeProfile(void *profileStorage) {
     object[397] = 0;
 }
 
-extern u8 g_localPlayerProfiles[];
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotResetWord ((u8 *)(ProfileStorage() + 0x8))
@@ -147,7 +147,7 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     u8 *config;
 
     offset = profileSlot * sizeof(Profile);
-    entry = g_localPlayerProfiles + offset;
+    entry = (u8 *)g_localPlayerProfiles + offset;
     Player_InitializeProfile(entry);
     *(s32 *)(g_profileSlotResetWord + offset) = 0;
     g_profileSlotIndices[offset] = profileSlot;
@@ -422,7 +422,7 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
     char *object;
     char *orientation;
 
-    object = ((char *)(((LevelActor *)weaponActor)->controller));
+    object = ((char *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 394
     handOffset = ((WeaponInfo *) ((void *)(g_weaponInfoByType[((Shared_ActorView *)object)->selectedAction])))->handOffset;
     if (g_weaponHandMirrorX != 0) {
@@ -474,7 +474,7 @@ static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
     if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
         return 0;
     }
-    record = (Profile *)(g_localPlayerProfiles + profile * AWARD_PROFILE_STRIDE);
+    record = (Profile *)((u8 *)g_localPlayerProfiles + profile * AWARD_PROFILE_STRIDE);
     *bit = index;
     switch (bank) {
     case AWARD_BADGE:

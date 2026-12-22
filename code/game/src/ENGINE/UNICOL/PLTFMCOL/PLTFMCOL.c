@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MOTION_STEP.H"
@@ -143,8 +142,6 @@ struct CCollisionInfo2_t;
 
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
-extern unsigned char g_supportingPlatformCollisionQuery[];
-#define g_supportingPlatformCollisionQuery STORAGE_VIEW(g_supportingPlatformCollisionQuery, char)
 
 extern void Plane_BuildBoxFace5(void *, RayCornerBounds *);
 extern void Plane_BuildBoxFace4(void *, RayCornerBounds *);

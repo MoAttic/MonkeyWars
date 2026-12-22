@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
@@ -9,8 +8,6 @@
 
 typedef struct CollisionInfo CollisionInfo;
 
-extern unsigned char g_particleCollisionProbeResult[];
-#define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, CollisionInfo)
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
 extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 current, CVector3 desired, CollisionInfo *motionSettings);
 

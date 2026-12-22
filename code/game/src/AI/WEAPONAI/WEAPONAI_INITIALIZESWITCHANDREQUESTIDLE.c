@@ -27,7 +27,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
     void *owner;
     void *state;
 
-    state = ((void *)(((LevelActor *)actor)->controller));
+    state = ((void *)(((LevelActor *)actor)->behavior.animation));
 #line 28
     Weapon_HoldPinned(state);
     index = ((Shared_ActorView *)state)->nextWeapon;
@@ -41,29 +41,29 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
             ((Shared_ActorView *)state)->specialChanged = 1;
         }
         ((Shared_ActorView *)state)->selectedAction = unsigned_index;
-        ((WeaponFireState *)weaponFireState)->animation = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
-        ((WeaponFireState *)weaponFireState)->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
+        ((struct Dest *)weaponFireState)->table = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
+        ((struct Dest *)weaponFireState)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
         owner = ((void *)(((Shared_ActorView *)state)->message));
 #line 42
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
                 ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])))))));
         }
-        ((WeaponFireState *)weaponFireState)->spinStep = 0;
-        ((WeaponFireState *)weaponFireState)->spin = 0;
+        ((struct Dest *)weaponFireState)->pitch = 0;
+        ((struct Dest *)weaponFireState)->charge = 0;
         ((LevelActor *)actor)->team = 0;
-        ((WeaponFireState *)weaponFireState)->charge = 0;
+        ((struct Dest *)weaponFireState)->chargeReserve = 0;
     }
     Actor_RequestActorState(actor, weaponFireState, 0);
 }
 
-void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireState) {
+void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState) {
     s16 nextWeapon;
     u16 nextWeaponUnsigned;
     void *messageOwner;
     char *player;
 
-    player = ((char *)(((LevelActor *)actor)->controller));
+    player = ((char *)(((LevelActor *)actor)->behavior.animation));
 #line 61
     Weapon_HoldPinned(player);
     nextWeapon = ((Shared_ActorView *)player)->nextWeapon;
@@ -77,21 +77,21 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
             ((Shared_ActorView *)player)->specialChanged = 1;
         }
         ((Shared_ActorView *)player)->selectedAction = nextWeaponUnsigned;
-        fireState->animation = ((WeaponInfo *)(((void *)(g_weaponInfoByType[(s16)nextWeaponUnsigned]))))->animation;
-        fireState->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]))))->animationCount;
+        fireState->table = ((WeaponInfo *)(((void *)(g_weaponInfoByType[(s16)nextWeaponUnsigned]))))->animation;
+        fireState->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]))))->animationCount;
         messageOwner = ((void *)(((Shared_ActorView *)player)->message));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, messageOwner,
                           ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction])))))));
         }
-        fireState->spinStep = 0;
-        fireState->spin = 0;
-        ((LevelActor *)actor)->team = 0;
+        fireState->pitch = 0;
         fireState->charge = 0;
+        ((LevelActor *)actor)->team = 0;
+        fireState->chargeReserve = 0;
     }
-    fireState->mode = 1;
-    fireState->rounds = 1;
+    fireState->fireMode = 1;
+    fireState->fireEnabled = 1;
 }
 #endif
 

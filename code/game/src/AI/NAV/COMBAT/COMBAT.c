@@ -61,7 +61,7 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
     brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
 #line 62
     Nav_RunBehaviorHandler(brain);
-    target = ((CloseAttackActor *)(brain->target));routes=g_navigationGraph;
+    target = ((CloseAttackActor *)(brain->target));routes=&g_navigationGraph;
 #line 64
     if (target != 0) {
         if (!(brain->frames & 3)) {
@@ -231,7 +231,7 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
     Nav_RunBehaviorHandler(brain);
     player = ((CloseAttackActor *)(brain->target));
 #line 209
-    routes = g_navigationGraph;
+    routes = &g_navigationGraph;
     if (player != 0) {
         if (!(brain->frames & 3)) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
@@ -484,7 +484,7 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
     }
     if (node != brain->node) {
         brain->node = node;
-        if (Route_GetRouteRelation(g_navigationGraph, brain->route, node) == 0) {
+        if (Route_GetRouteRelation(&g_navigationGraph, brain->route, node) == 0) {
             ((brain->target) = (void *)(0));
 #line 424
             Scaled_SetBehaviourState(brain, 2);

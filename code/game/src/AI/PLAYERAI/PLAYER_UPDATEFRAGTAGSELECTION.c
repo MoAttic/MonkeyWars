@@ -1,6 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -800,8 +799,6 @@ static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) 
     return player;
 }
 
-extern unsigned char g_gameplayRoundState[];
-#define g_gameplayRoundState STORAGE_VIEW(g_gameplayRoundState, s32)
 
 
 
@@ -831,9 +828,6 @@ extern void Playerai_DrawAimMarker(void *);
 
 extern s32 g_gameLoopFrameCount;
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 
 s32 Player_CheckTotalScoreWin(Root *root) {
     GameRules *initial=g_gameSession.match.rules; GameRules *state;
@@ -916,7 +910,7 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
         rules = g_gameSession.match.rules; RUNNER_ROUND_CLOCK(rules->timeLimit);
-        if (rules->locked != 0 || g_gameSession.match.settings.allowed == 0) {
+        if (rules->locked != 0 || g_gameSettings.local == 0) {
             return;
         }
         if (Menu_CountLiveNodes(&g_gameSession.match.messages.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.clockPaused == 0) {
@@ -982,7 +976,7 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
 void Playerai_StopInactivePlayerSounds(char *game) {
     char *actor;
 
-    if (g_gameplayRoundState == 11 || g_gameplayRoundState == 8) {
+    if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
         return;
     }
     actor = ((CPlayerPool *)game)->m_ActiveList.head;
@@ -1190,7 +1184,7 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
         return;
     }
 
-    if (g_playerWeaponClassMode == 1) {
+    if (g_playerWeaponClassMode.classMode == 1) {
         if (g_frontendCurrentVideoModeIndex == 0) {
             center_x = (f32)g_hudReferenceViewportWidth * g_playerMatchCountdownCenterXScale;
             scale_x *= g_playerMatchCountdownSpriteScale;

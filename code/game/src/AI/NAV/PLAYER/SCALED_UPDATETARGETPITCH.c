@@ -59,7 +59,7 @@ void Scaled_UpdateTargetPitch(Brain *object) {
 #line 55
         ownHeight = delta.y - ((LevelActor *)brain->player)->position0.y;
 #line 56
-        target = ((LevelActor *)brain->target)->controller;
+        target = ((LevelActor *)brain->target)->behavior.animation;
 #line 57
         if (target->remote) {
             Player_GetPlayerViewTranslation(target, &delta.x);

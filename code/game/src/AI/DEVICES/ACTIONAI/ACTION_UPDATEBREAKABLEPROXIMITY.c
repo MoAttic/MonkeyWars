@@ -1,6 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJ.H"
@@ -24,6 +23,8 @@
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 
 /* 8020402C.CPP */
 #if defined(VERSION_EU_X)
@@ -39,7 +40,6 @@ extern s32 g_breakableNotificationText;
 #endif
 extern u8 *Playerai_FindTransientPlayer(u8 *);
 extern void Playerai_UpdateTeamScore(void *, void *, s32);
-extern void Camera_PostScreenMessage(u8 *, void *, void *);
 /* 182/182 words in us-rev1 and de (local j targets aside); not exact on the ROM path only because the switch jump table (k_actionUpdateBreakableProximityJumpTable) still lives in a separate rodata file; us/eu/eu-x differ in prologue size */
 typedef struct LvDelta {
     f32 x, y, z;
@@ -59,9 +59,9 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
     u32 t1;
     switch (kind) {
     case 1614:
-        player = Playerai_FindTransientPlayer((u8 *)&g_playerViewRenderContext);
+        player = Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player != 0 && LV_FIELD(player, s32, 1508) != 0 && LV_FIELD(hit, s8, 54) != LV_FIELD(hit, s8, 52)) {
-            table = (u8 *)&((Shared_MenuData *)&g_playerViewRenderContext)->game.counters;
+            table = (u8 *)&g_gameSettings.counters;
             if (LV_FIELD(table, s32, 104) == 0 && LV_FIELD(hit, s32, 300) == 0) {
                 if (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 1) {
                     LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
@@ -81,7 +81,7 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
         if (LV_FIELD(hit, s8, 54) == LV_FIELD(hit, s8, 52)) {
             return;
         }
-        player = Playerai_FindTransientPlayer((u8 *)&g_playerViewRenderContext);
+        player = Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player == 0 || LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 0) {
 #line 80
             return;
@@ -96,7 +96,7 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u16, 8) += 1;
 #line 90
             Playerai_UpdateTeamScore(player, player, 3);
-            table2 = (u8 *)&((Shared_MenuData *)&g_playerViewRenderContext)->game.counters;
+            table2 = (u8 *)&g_gameSettings.counters;
             LV_FIELD(table2, s32, 132) = 0;
             LV_FIELD(table2, s32, 128) = 0;
             switch (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 146)) {
@@ -161,9 +161,6 @@ typedef struct SoundActor {
     u8 kind; char pad1[0xFF]; s32 flags;
     char pad104[0x1D8 - 0x104]; void *parent;
 } SoundActor;
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, char)
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
@@ -356,7 +353,7 @@ void Actionai_SetDrawHandler(void *unused0, void *motionState) {
 
 /** Clear two flag groups when the object's 0x1B0 field exceeds a tunable. */
 void Actionai_ClearMotionFlags(LevelActor *object) {
-    if (object->motionThreshold > k_actionMotionThreshold) {
+    if (object->behavior.motionThreshold > k_actionMotionThreshold) {
         int flags = object->flags;
         flags &= ~0x2000;
         flags &= ~0x100;

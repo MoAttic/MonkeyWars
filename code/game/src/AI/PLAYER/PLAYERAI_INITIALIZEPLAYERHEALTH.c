@@ -75,7 +75,7 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player) {
         }
         ((player->held) = (void *)(0));
 #line 67
-        Playerai_ApplyDamagePacket(player, player->actor.behavior, &hit);
+        Playerai_ApplyDamagePacket(player, &player->actor.behavior, &hit);
     }
 }
 

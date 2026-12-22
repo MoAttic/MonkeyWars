@@ -149,7 +149,7 @@ void Items_ResetScreenModeFadeCooldown(void) {
 }
 
 char *Items_GetPlayerSettingsText(struct PlayerSettingsTextHolder *actor) {
-    char *name = g_playerPartnerNameFallback.text;
+    char *name = ((struct PlayerOptions *)g_playerPartnerNameFallback)->text;
 
     if (((uintptr_t)(actor->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(actor->owner))->settings))!= 0) {
 #line 155
@@ -202,7 +202,7 @@ s32 Items_SelectSceneMaskText(SceneMaskLabelItem *item) {
 }
 
 s32 Items_AdjustPlayerOption7B(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 203
@@ -214,7 +214,7 @@ s32 Items_AdjustPlayerOption7B(void *first, struct PlayerSettingsTextHolder *hol
 }
 
 s32 Items_SelectPlayerOption7BText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 213
@@ -235,7 +235,7 @@ s32 Items_SelectPlayerOption7BText(struct Field *field, struct PlayerSettingsTex
 }
 
 s32 Items_AdjustPlayerOption7C(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 230
@@ -248,7 +248,7 @@ s32 Items_AdjustPlayerOption7C(void *first, struct PlayerSettingsTextHolder *hol
 
 s32 Items_SelectPlayerOption7CText(struct PakActionLabelView *field, struct PlayerSettingsTextHolder *holder) {
     s32 result = 0;
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 241
@@ -268,7 +268,7 @@ s32 Items_SelectPlayerOption7CText(struct PakActionLabelView *field, struct Play
 }
 
 s32 Items_AdjustPlayerOption7D(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 257
@@ -280,7 +280,7 @@ s32 Items_AdjustPlayerOption7D(void *first, struct PlayerSettingsTextHolder *hol
 }
 
 s32 Items_SelectPlayerOption7DText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 267
@@ -301,7 +301,7 @@ s32 Items_SelectPlayerOption7DText(struct Field *field, struct PlayerSettingsTex
 }
 
 s32 Items_AdjustPlayerOption7E(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 284
@@ -313,7 +313,7 @@ s32 Items_AdjustPlayerOption7E(void *first, struct PlayerSettingsTextHolder *hol
 }
 
 s32 Items_SelectPlayerOption7EText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = &g_playerPartnerNameFallback;
+    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((struct PlayerSettingsOwnerView *)(holder->owner))->settings))!= 0) {
 #line 294

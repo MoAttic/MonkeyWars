@@ -64,7 +64,7 @@ void Portal_DispatchActorBehavior(void *controller)
         return;
     }
 
-    mode = actor->weapon.gear;
+    mode = actor->weapon.behavior.fireMode;
     type = actor->selectedAction;
     mode -= 1;
     {
@@ -182,7 +182,7 @@ void Portal_UpdateAlternatingActionBursts(AiController *controller, AiConfig *ai
     {
         LevelActor *p = ((LevelActor *)(controller->target));
 #line 179
-        Player *q = ((Player *)(p->controller));
+        Player *q = ((Player *)(p->behavior.animation));
 #line 180
         if (!(f20 < Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
 #line 181
@@ -289,7 +289,7 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
         controller->fireRequested = 1;
         controller->actionDuration += minus_one;
     } else {
-        record = ((Player *)(((LevelActor *)(controller->target))->controller));
+        record = ((Player *)(((LevelActor *)(controller->target))->behavior.animation));
 #line 282
         distance = Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
 #line 283
@@ -337,7 +337,7 @@ void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
         ((AiController *)controller)->fireRequested = 1;
         ((AiController *)controller)->actionDuration += minus_one;
     } else {
-        record = ((Player *)(((LevelActor *)(((AiController *)controller)->target))->controller));
+        record = ((Player *)(((LevelActor *)(((AiController *)controller)->target))->behavior.animation));
 #line 346
         distance = Barrel_GetSignedAngleToPoint(((Player *)(((AiController *)controller)->player)), record->pos);
 #line 347
@@ -376,7 +376,7 @@ void Portal_UpdateHeldActionBurst(void *controller, void *settings) {
         return;
     }
     brain->actionDelay = -1;
-    record = ((Player *)(((LevelActor *)(brain->target))->controller));
+    record = ((Player *)(((LevelActor *)(brain->target))->behavior.animation));
 #line 383
     distance = Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), record->pos);
 #line 384

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "PORT/SCREEN_SWITCH.H"
@@ -23,14 +22,13 @@
 #include "ACHIEVE/ACHIEVE.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "client/cl_quick_match.h"
+#include "COMMON/GAME_SESSION.H"
 
 extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
 extern void Frontend_StartNextQuickmatch(void);
 
 extern void *g_matchResultBadgeScreen;
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, Shared_Rec3 [8])
 
 /* Clears the words at offsets 0x78 and 0x54 of g_matchRoundCounters, then calls G_ScreenSwitch with 0x14
    unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
@@ -47,9 +45,6 @@ extern void Stage_StartConfiguredMatch(void);
    the rule set's own target (Player_CheckTeamPointWin_PlayerUpdatefragtagselection for rule set 0, the Frag Tag limit Player_CheckTotalScoreWin_MatchReason for
    rule set 1), or otherwise whether the last-player-standing check reached its end. */
 
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MatchResultsGameSettingsView)
 
 
 
@@ -126,8 +121,6 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 
 extern void Scene_LoadLevelResources(void *, s32, s32);
 
-extern struct Shared_MenuReply g_selectionMessageReply;
-#define g_selectionMessageReply STORAGE_VIEW(g_selectionMessageReply, s32 [])
 
 /** Opens the match results screen over the menu layer. */
 void Frontend_InitMatchResultsMenu(void) {
@@ -159,27 +152,25 @@ void Frontend_OpenControllerModeResults(void) {
 }
 
 s32 Frontend_GetMatchEndReason(void) {
-    MatchTimeSettingView *settings;
-    settings = &g_matchEndingTeamWheelClose.settings;
-    if (settings->timeSetting > 0 && g_matchEndingTeamWheelClose.rules.timeLeft == 0.0f) {
+    if (g_gameSettings.laps > 0 && g_gameSettings.counters.timeLimit == 0.0f) {
         return MATCH_END_TIME_UP;
     }
-    if (Player_CheckScoreLimit((World *)&g_playerViewRenderContext) != 0) {
+    if (Player_CheckScoreLimit((World *)&g_gameSession.menu[0]) != 0) {
         return MATCH_END_SCORE_LIMIT;
     }
     switch (g_currentResultMode.kind) {
     case 0:
-        if (Player_CheckTeamPointWin((World *)&g_playerViewRenderContext) != 0) {
+        if (Player_CheckTeamPointWin((World *)&g_gameSession.menu[0]) != 0) {
             return MATCH_END_POINT_TARGET;
         }
         break;
     case 1:
-        if (Player_CheckTotalScoreWin((World *)&g_playerViewRenderContext) != 0) {
+        if (Player_CheckTotalScoreWin((World *)&g_gameSession.menu[0]) != 0) {
             return MATCH_END_TAG_LIMIT;
         }
         break;
     }
-    return g_matchEndingTeamWheelClose.rules.lastStanding == 1;
+    return g_gameSettings.counters.enabled == 1;
 }
 
 void Frontend_AwardResultAchievements(void)
@@ -187,24 +178,21 @@ void Frontend_AwardResultAchievements(void)
   s32 i;
   MatchScoreScreen *obj;
   int absentPlayer;
-  Shared_Rec3 *recs;
   for (i = 0; i < 8; i++)
   {
     s32 val;
     absentPlayer = -1;
     obj = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
-    recs = g_playerSettings;
     val = obj->players[i];
     if (val == absentPlayer)
     {
       continue;
     }
-    if ((recs + val)->flag != 0)
+    if (g_gameSettings.playerSettings[val].locked != 0)
     {
       continue;
     }
     Frontend_AwardMatchAchievements(val, obj->icons[val]);
-    recs = g_playerSettings;
     Achieve_UpdateUnlockTiers(val);
   }
 
@@ -213,15 +201,13 @@ void Frontend_AwardResultAchievements(void)
 void Frontend_AwardResultMilestones(void) {
     s32 id;
     s32 i;
-    Shared_Rec3 *record;
 
     for (i = 0; i < 8; i += 1) {
         id = ((MatchScoreScreen *)(g_matchResultBadgeScreen))->players[i];
         if (id == -1) {
             continue;
         }
-        record = &g_playerSettings[id];
-        if (record->flag != 0) {
+        if (g_gameSettings.playerSettings[id].locked != 0) {
             continue;
         }
         ((MatchScoreScreen *)(g_matchResultBadgeScreen))->selection = Achieve_AwardMilestoneCompletion(id);

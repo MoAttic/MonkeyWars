@@ -173,18 +173,6 @@ struct GameplayCamera {
 
 
 
-typedef struct SharedCameraRenderView SharedCameraRenderView;
-struct SharedCameraRenderView {
-    s32 renderMode; /* +0x0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    s32 reservedWord; /* +0x4: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    s32 alternateViewEnabled; /* +0x8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char padC[4];
-    RacerViewport view; /* +0x10: g_fallbackScreenMessageEmitter, the render view embedded in g_playerWeaponClassMode */
-    char padView[0x122F - 0x10 - sizeof(RacerViewport)];
-    u8 sequenceViewReady; /* +0x122F: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad1230[0x590];
-    CameraRuntimeMode state; /* +0x17C0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-};
 
 
 

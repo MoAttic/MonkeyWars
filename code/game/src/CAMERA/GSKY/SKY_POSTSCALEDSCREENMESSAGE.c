@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCREEN_SUBSTITUTION.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -47,8 +47,6 @@ extern s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
 
 
 
-extern void * g_screenMessageSubstitutionReplacement;
-#define g_screenMessageSubstitutionReplacement STORAGE_VIEW(g_screenMessageSubstitutionReplacement, ScreenMessageTextView)
 
 extern void *g_screenMessageSubstitutionSource;
 
@@ -79,7 +77,7 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
         return message;
     }
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-        text = ((u8 *)(g_screenMessageSubstitutionReplacement.text));
+        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
 #line 80
     }
     p = text;

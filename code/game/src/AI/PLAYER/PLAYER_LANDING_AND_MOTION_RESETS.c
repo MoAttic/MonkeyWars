@@ -153,7 +153,7 @@ void Player_AimPreviousPositionAtReset(void *aimPlayerState) {
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
 
-    weaponAimPositionPtr = &((Shared_ActorView *)aimPlayerState)->weapon.aimPosition;
+    weaponAimPositionPtr = &((Shared_ActorView *)aimPlayerState)->weapon.behavior.initialPosition;
     Graphu64_SubtractVectors(&vector, &((Shared_ActorView *)aimPlayerState)->resetPosition, weaponAimPositionPtr);
     Graphu64_NormalizeVec3(&vector);
     Graphu64_ScaleVector(&vector, &vector, 30.0f);

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -17,8 +16,6 @@
 #include "include_asm.h"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
-extern unsigned char g_tintedModelSharedMaterial[];
-#define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, SharedModelTintMaterial)
 
 /** Part filter of the tint and blend draws: only the parts whose mode bits are all set. */
 static bool blend_parts(uint32_t flags, uint32_t part, void *context) {

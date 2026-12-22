@@ -166,60 +166,77 @@ typedef struct ActorMotionResource {
 } ActorMotionResource;
 typedef struct ActorMotionHooks { void *reserved[2]; void *onStep; u8 padC[0x10]; s32 flags; } ActorMotionHooks;
 #line 166
+/* The motion record of a device actor. It is the behavior record of the actor, struct Dest, seen under the names the
+   device code reads: every member sits at the place the same member of struct Dest has. */
 typedef struct ActorMotionState {
-    s32 flags; /* 0x0 */
-    u8 pad4[0x28];
+    s32 flags;
+    s32 health;
+    s32 maxHealth;
+    s32 handle;
+    s8 level;
+    u8 state12, state13;
+    s8 state14[4];
+    f32 initialScale;
     void *table;
-#line 170
     void *hooks;
-#line 171
-    s8 mode; /* 0x34 */
-    s8 action; /* 0x35 */
-    u8 pad36;
-    s8 state; /* 0x37 */
-    u8 pad38[0x8];
-    f32 timer; /* 0x40 */
-    u8 pad44[0x4];
-    CVector3 position; /* 0x48 */
-    u8 pad54[0xC];
-    f32 height; /* 0x60 */
-    f32 speed; /* 0x64 */
+    s8 mode;
+    s8 action;
+    s8 state;
+    u32 old_entry_flags;
+    u32 entry_flags;
+    f32 timer;
+    f32 motionThreshold;
+    CVector3 position;
+    CVector3 previousPosition;
+    f32 height;
+    f32 speed;
     void *target;
-#line 183
-    u8 pad6C[0x28];
-    s8 routeMode; /* 0x94 */
-    u8 route; /* 0x95 */
-    u16 start; /* 0x96 */
-    u16 destination; /* 0x98 */
-    u8 pad9A[0x6];
-    CVector3 base; /* 0xA0 */
-    u8 padAC[0x1F];
-    s8 actionPending; /* 0xCB */
-    u8 padCC[0x3C];
+    s32 animationCount[3];
+    void *lockOn;
+    f32 height8C;
+    f32 height90;
+    s8 routeMode;
+    u8 route;
+    u16 start;
+    u16 destination;
+    f32 height9C;
+    CVector3 base;
+    void *surfaceAC;
+    CVector3 positionB0;
+    void *surfaceBC;
+    f32 scale;
+    f32 entry_scale;
+    s16 result;
+    s8 state_result;
+    s8 actionPending;
+    s8 secondaryLevel;
+    s32 actionReady;
+    CVector3 muzzle;
+    void *sound;
+    u8 pending;
+    s16 channel;
     void *update;
-#line 194
     void *secondaryUpdate;
-#line 195
     void *event;
-#line 196
-    u8 pad114[8];
+    void *updateStatus;
     void *transform;
-#line 198
-    u8 pad120[0x4];
-    s32 animation; /* 0x124 */
-    s32 remainingCount; /* 0x128 */
-    s32 reservedWord12C; /* 0x12C */
-    s32 reservedWord130; /* 0x130 */
-    f32 yaw; /* 0x134 */
-    f32 pitch; /* 0x138 */
-    f32 progress; /* 0x13C */
-    s32 reservedWord140; /* 0x140 */
-    s32 reservedWord144; /* 0x144 */
-    s32 reservedWord148; /* 0x148 */
-    s32 reservedWord14C; /* 0x14C */
-    u8 pad150[0x18];
-    s32 reservedWord168; /* 0x168 */
-    s32 openTimer; /* 0x16C */
+    void *updateAngle;
+    s32 fireSequence;
+    s32 animation;
+    s32 remainingCount;
+    s32 reservedWord12C;
+    s32 reservedWord130;
+    f32 initialCharge;
+    f32 chargeReserve;
+    f32 yaw;
+    f32 pitch;
+    f32 progress;
+    s32 reservedWord144;
+    s32 reservedWord148;
+    s32 reservedWord14C;
+    s32 reservedWord150;
+    s32 reservedWord168;
+    s32 openTimer;
 } ActorMotionState;
 #if defined(__has_include)
 #endif

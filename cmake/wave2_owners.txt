@@ -16,7 +16,6 @@ views-slice0 code/game/include/COMMON/SHARED_GAMESLOT.H
 views-slice0 code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 views-slice0 code/game/include/COMMON/VECTOR4F.H
 views-slice0 code/game/include/COMMON/WORLD.H
-views-slice0 code/game/include/PORT/STORAGE_VIEW.H
 views-slice0 tests/runtime_overlay_lint/*
 views-slice0 tools/ci/check.sh
 views-slice0 tools/ci/ci.sh

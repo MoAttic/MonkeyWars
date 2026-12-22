@@ -1,5 +1,4 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "COMMON/GROUP.H"
@@ -20,6 +19,7 @@
 #include "LISTS/LISTS.H"
 #include "COMMON/LEVEL_INPUT.H"
 #include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Returns the collisions an object would meet moving to a position, without committing the move: picks the collision set for the object
  * (g_portalAlternateCollisionQuery for flagged players; otherwise by Insthdr_IsInactiveOrCollisionOption4 and then Insthdr_GetModelCollisionFlag8 or Insthdr_GetModelCollisionFlag1 among
@@ -31,14 +31,8 @@
 
 
 
-extern unsigned char g_portalDefaultCollisionQuery[];
-#define g_portalDefaultCollisionQuery STORAGE_VIEW(g_portalDefaultCollisionQuery, char)
 
-extern unsigned char g_portalModeCollisionQuery[];
-#define g_portalModeCollisionQuery STORAGE_VIEW(g_portalModeCollisionQuery, char)
 
-extern unsigned char g_portalNoModelFlagCollisionQuery[];
-#define g_portalNoModelFlagCollisionQuery STORAGE_VIEW(g_portalNoModelFlagCollisionQuery, char)
 
 
 extern s32 Insthdr_GetModelCollisionFlag1(ActorInstanceHeader *);
@@ -64,7 +58,6 @@ extern int InstHdr_GetActorMotionIndex(void *record);
 
 
 
-extern void *g_gamePlayerAndMenuState;
 
 extern void *g_actorTypeOperations[];
 
@@ -105,7 +98,7 @@ static inline void *body_setup(char *obj) {
     }
     if (kind == 11) {
         for (i = 0; i < g_playerCount; i++) {
-            player = ((char *)(g_gamePlayerAndMenuState)) + i * sizeof(Shared_ActorView);
+            player = ((char *)(g_gameSession.menu[0].m_Players)) + i * sizeof(Shared_ActorView);
             if (player == obj) {
                 return 0;
             }
@@ -188,7 +181,7 @@ s32 Gobjinst_HasClearInstancePath(ActorInstanceHeader *actorState, CVector3 posi
     Unicol_MoveActorWithCollision(actorState, position, &collision_info);
     *actorState = saved;
 
-    collisions = g_currentActorInstance.active0 || g_currentActorInstance.active9c;
+    collisions = g_currentActorInstance.actor || g_currentActorInstance.materialHit;
     return !collisions;
 }
 

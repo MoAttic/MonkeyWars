@@ -31,6 +31,7 @@
 #endif
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
+#include "COMMON/GAME_SESSION.H"
 extern void TeamSelect_CloseTeamWheel(TeamMenu *);
 extern void Cteamselect_InitTeamChoices(TeamMenu *);
 extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);
@@ -45,7 +46,7 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
     if (Cinema_IsSequenceActive() != 0) {
         return;
     }
-    if (g_matchEndingTeamWheelClose != 0 && menu->state != 0) {
+    if (g_gameSession.match.messages.head != 0 && menu->state != 0) {
         TeamSelect_CloseTeamWheel(menu);
         return;
     }

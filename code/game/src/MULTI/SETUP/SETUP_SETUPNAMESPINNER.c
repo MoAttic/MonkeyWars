@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/MENURECAT20V1.H"
@@ -7,11 +7,6 @@
 #include "MULTI/SETUP_SETUPNAMESPINNER.H"
 
 #if defined(VERSION_US) || defined(VERSION_US_REV1) || defined(VERSION_EU) || defined(VERSION_EU_X)
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
-extern int g_multiplayerNameEntryStates[];
-#define g_multiplayerNameEntryStates STORAGE_VIEW(g_multiplayerNameEntryStates, Spinner [])
 extern s32 Player_GetPlayerIndex(void *, void *);
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern void *g_defaultPlayerNameOne;
@@ -19,6 +14,8 @@ extern void *g_defaultPlayerNameOne;
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/EFFECTRENDER.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #endif
 /* Highlights the name slot Player_GetPlayerIndexDe finds for the menu (display flags 0x1800000 on its model part,
    cleared on the other three), resets that spinner's timer and copies the slot's name (trailing blanks
@@ -34,7 +31,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     u8 defaultChar;
     s32 remaining;
     s32 nameChar;
-    index = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
+    index = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
     switch (index) {
         default:
         case 0:
@@ -79,7 +76,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
             break;
     }
     g_multiplayerNameEntryStates[index].timer = 0;
-    destination = g_multiplayerNameEntryStates[index].name;
+    destination = g_multiplayerNameEntryStates[index].text;
     source = g_gameSettings.playerSettings[index].name;
     i = 8;
     trailing = 0;
@@ -114,7 +111,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     }
     *destination = 0;
     g_multiplayerNameEntryStates[index].value = 8 - trailing;
-    g_multiplayerNameEntryStates[index].max = 8 - trailing;
+    g_multiplayerNameEntryStates[index].count = 8 - trailing;
 }
 #endif
 
@@ -124,8 +121,6 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
 
 
 
-extern char g_playerViewRenderContext[];
-extern Spinner g_multiplayerNameEntryStates[];
 
 extern s32 Player_GetPlayerIndex(void *, void *);
 
@@ -135,7 +130,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
+    i = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= (15.0f)) {
@@ -146,7 +141,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
             g_multiplayerNameEntryStates[i].value--;
             g_multiplayerNameEntryStates[i].timer = 0.0f;
         } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
-            if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].max) {
+            if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].count) {
                 g_multiplayerNameEntryStates[i].value++;
                 g_multiplayerNameEntryStates[i].timer = 0.0f;
             }
@@ -168,7 +163,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(g_playerViewRenderContext, ((void *)(menu->id)));
+    i = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= g_multiplayerNameEntryTimingLimits) {
@@ -179,7 +174,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
             g_multiplayerNameEntryStates[i].value--;
             g_multiplayerNameEntryStates[i].timer = 0;
         } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
-            if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].max) {
+            if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].count) {
                 g_multiplayerNameEntryStates[i].value++;
                 g_multiplayerNameEntryStates[i].timer = 0;
             }

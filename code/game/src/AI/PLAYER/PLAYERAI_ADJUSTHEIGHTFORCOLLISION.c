@@ -249,7 +249,7 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     f32 amount;
 
     PlayerRangedPitchEventView *event = poseEvent;
-    ActorPlayerControllerView *object;
+    LevelActor *object;
 
     range = ((PlayerRangedPitchLimits *)(event->pitchLimits));
 #line 252
@@ -261,9 +261,9 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
         return;
     }
 
-    object = ((ActorPlayerControllerView *)(event->actor));
+    object = ((LevelActor *)(event->actor));
 #line 261
-    actor = ((PlayerRangedPitchStateView *)(object->player));
+    actor = ((PlayerRangedPitchStateView *)(object->behavior.animation));
 #line 262
     amount = -actor->rangedPitch;
     if (actor->action == 15) {

@@ -16,6 +16,7 @@ extern void Cache_ReleaseResource(void *, void *);
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "SCENE/LEVEL_SECTIONS.H"
 
 /* Loads the preview resource into the sound buffer when idle, while the adjacent helper resets a changed selection. */
 
@@ -31,8 +32,8 @@ void Scene_LoadPreviewBufferB(struct SceneLoadResourcesView *state) {
  void **resource;
  int id;
  if(Control_IsSnapshotActive()==0) {
-  resource=Cache_RequestResource(0,state->sectionSevenAddress,state->sectionSevenAddress,state->sectionSevenSize,0,0,CResource_UnpackRequest,g_gamePersistentData,1);
-  if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)state->sectionSevenAddress,(int)state->sectionSevenSize);
+  resource=Cache_RequestResource(0,Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionSize(Cache_RootSections(), 7),0,0,CResource_UnpackRequest,g_gamePersistentData,1);
+  if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)Cache_SectionKey(Cache_RootSections(), 7),(int)Cache_SectionSize(Cache_RootSections(), 7));
   memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
   Cache_ReleaseResource(0,resource);

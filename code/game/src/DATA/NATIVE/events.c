@@ -4,7 +4,6 @@
 
 CVector3 g_vertexLightAccumulation[3072];
 void *g_sceneLightSources;
-_Alignas(16) unsigned char g_tintedModelSharedMaterial[112];
 int g_geometryOverrideMaterial[7];
 int g_sessionOptionResetMode;
 

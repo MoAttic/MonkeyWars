@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/PROBE.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/VECTOR4F.H"
@@ -9,6 +8,7 @@
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Returns the rotation that turns an actor's aim toward a target point: a player's forward axis is its
  * aiming orientation from Gobjinst_BuildActorAimQuaternion applied to +z, anyone else looks along +z; the target is the
@@ -21,9 +21,6 @@
 
 
 
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
 
 
 extern CQuatern Gobjinst_BuildActorAimQuaternion(char *);
@@ -76,7 +73,7 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
         forward.z = 1.0f;
     }
     if (target == 0) {
-        found = Playerai_FindNearestPlayer(&g_playerViewRenderContext, point);
+        found = Playerai_FindNearestPlayer(&g_gameSession.menu[0], point);
         if (found != 0) {
             target = found;
         }

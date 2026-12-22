@@ -446,7 +446,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
         }
         chainSlot = 0;
         do {
-            *(twistState + chainSlot + ((ptrdiff_t)offsetof(ActorBoneTwistState, ancestorBones))) = ancestorBoneIndex;
+            *(twistState + chainSlot + 0x14) = ancestorBoneIndex;
             ancestorBoneIndex = boneEntry[100];
             chainSlot++;
             if (ancestorBoneIndex != -1) {

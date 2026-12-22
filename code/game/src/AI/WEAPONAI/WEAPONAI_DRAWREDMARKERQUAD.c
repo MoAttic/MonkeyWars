@@ -305,7 +305,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
     void *owner;
     void *state;
 
-    state = ((void *)(((LevelActor *)part)->controller));
+    state = ((void *)(((LevelActor *)part)->behavior.animation));
 #line 296
     index = ((Shared_ActorView *)state)->nextWeapon;
     unsigned_index = (u16)((Shared_ActorView *)state)->nextWeapon;
@@ -318,8 +318,8 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
             ((Shared_ActorView *)state)->specialChanged = 1;
         }
         ((Shared_ActorView *)state)->selectedAction = unsigned_index;
-        ((WeaponFireState *)body)->animation = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
-        ((WeaponFireState *)body)->animationCount = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
+        ((struct Dest *)body)->table = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
+        ((struct Dest *)body)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
         owner = ((void *)(((Shared_ActorView *)state)->message));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
@@ -330,9 +330,9 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
                 ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])))))));
 #endif
         }
-        ((WeaponFireState *)body)->spinStep = 0;
-        ((WeaponFireState *)body)->spin = 0;
+        ((struct Dest *)body)->pitch = 0;
+        ((struct Dest *)body)->charge = 0;
         ((LevelActor *)part)->team = 0;
-        ((WeaponFireState *)body)->charge = 0;
+        ((struct Dest *)body)->chargeReserve = 0;
     }
 }

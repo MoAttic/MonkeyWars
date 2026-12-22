@@ -13,6 +13,7 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Finds the hit box of an object nearest a point: with the object's bone matrices (0xB4, else 0xB8) and its
  * hit-box resource from Gobjinst_RequestAnimatedModelVariant, each box whose mask matches the object's mask 0x17C has the average
@@ -43,7 +44,6 @@ extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
 extern void *g_actorTypeOperations[];
 
-extern void *g_gamePlayerAndMenuState;
 
 
 extern void *Scene_GetActorDefinition(void *, s32);
@@ -139,7 +139,7 @@ valid_type:
         i = 0;
         if (count > 0) {
             limit = count;
-            object = ((char *)(g_gamePlayerAndMenuState));
+            object = ((char *)(g_gameSession.menu[0].m_Players));
             do {
                 if (object == actor) {
                     goto zero_entry;

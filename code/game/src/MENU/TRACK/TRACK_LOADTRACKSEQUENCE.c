@@ -134,7 +134,7 @@ s32 Track_LoadTrackSequence(s32 index) {
     Shared_TrackClip *clip;
     Shared_MenuContext *context,*scanContext;
     f32 total;
-    captured=((SharedTrackObject *)(g_transientPlayerList.actorList));
+    captured=((SharedTrackObject *)(g_transientPlayerList));
 #line 135
     pending=((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId;
     resources=&g_world;

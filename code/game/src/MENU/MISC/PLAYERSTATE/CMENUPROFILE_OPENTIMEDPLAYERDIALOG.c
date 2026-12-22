@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "MENU/PLAYERSETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "MENU/CMENUPROFILE_OPENTIMEDPLAYERDIALOG.H"
@@ -8,6 +7,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include "MENU/MISC/CMENUPROFILE_OPENTIMEDPLAYERDIALOG.H"
+#include "COMMON/GAME_SESSION.H"
 
 extern int Menu_AdjustValue(ProfileModeMenuContext *menu, int value, s32 step, s32 minimum, s32 maximum, s32 wrap);
 
@@ -42,9 +42,6 @@ extern void Control_EnableControllerPak(s32 kind);
    fresh scoreboard entry via Menu_OpenDialog using menuContext's fields at 0x1C and 0x20, and always
    reports success. */
 
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 
 extern s32 g_pakProfileActionDialogResource;
 
@@ -116,7 +113,7 @@ s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, Arg1Struct *menuContext) {
     s32 val1C;
 
     val1C = menuContext->player;
-    Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakProfileActionDialogResource, val1C, menuContext->controller, 0);
+    Menu_OpenDialog(&g_gameSession.match.messages, &g_pakProfileActionDialogResource, val1C, menuContext->controller, 0);
     return 1;
 }
 

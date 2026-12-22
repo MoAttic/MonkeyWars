@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
@@ -28,9 +27,6 @@
 extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
 
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
@@ -115,11 +111,11 @@ void Playerai_UpdateHeldWeaponModel(Player *actor) {
 
     if (((Shared_ActorView *)actor)->remote != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
-            modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
+            modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode.classMode) ? 0 : 23;
             goto after;
         }
     }
-    modelOffset = use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
+    modelOffset = use_hd_weapon_models(g_playerWeaponClassMode.classMode) ? 0 : 23;
 after:
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((Shared_ActorView *)actor)->weapon,
         ((WeaponInfo *)((void *)(g_weaponInfoByType[((Shared_ActorView *)actor)->selectedAction])))->model + modelOffset,

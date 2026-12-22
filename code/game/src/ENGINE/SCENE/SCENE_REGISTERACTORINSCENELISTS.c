@@ -21,6 +21,7 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_SAMPLEWORLDLIGHTING.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
+#include "COMMON/GAME_SESSION.H"
 
 extern void Link_DispatchTriggerExit(RecGobjinstSampleBoneTranslation *trigger);
 
@@ -225,9 +226,9 @@ SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *wo
     s32 i;
 
 #ifdef VERSION_EU
-    player = Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+    player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
 #else
-    player = Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+    player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
 #endif
     best = 9999999;
     nearest = 0;
@@ -422,11 +423,11 @@ struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryO
 
 
 
-ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id) {
+LevelActor *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id) {
     int i;
-    ActorLinkedControllerView *found;
+    LevelActor *found;
     int count;
-    ActorLinkedControllerView **list;
+    LevelActor **list;
 
     i = 0;
     found = 0;
@@ -434,17 +435,17 @@ ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *
     {
         void **glist = obj->actors;
         for (; i < count; i++) {
-            ActorLinkedControllerView *a = ((ActorLinkedControllerView *)(glist[i]));
-            if (a->link == id) {
+            LevelActor *a = ((LevelActor *)(glist[i]));
+            if ((intptr_t)a->behavior.animation == id) {
                 found = a;
-                found->link = 0;
+                found->behavior.animation = 0;
                 break;
             }
         }
         for (i = 0; i < count; i++) {
-            ActorLinkedControllerView *a = ((ActorLinkedControllerView *)(glist[i]));
-            if (a->link == id) {
-                a->link = ((int)(found));
+            LevelActor *a = ((LevelActor *)(glist[i]));
+            if ((intptr_t)a->behavior.animation == id) {
+                a->behavior.animation = found;
             }
         }
     }
@@ -465,8 +466,8 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
         if (count > 0) {
             do {
                 entry = ((void *)(*garr));
-                if (((ActorLinkedControllerView *)((entry)))->link == linkId) {
-                    ((ActorLinkedControllerView *)((entry)))->link = 0;
+                if ((intptr_t)((LevelActor *)((entry)))->behavior.animation == linkId) {
+                    ((LevelActor *)((entry)))->behavior.animation = 0;
                 }
                 i += 1;
                 garr += 1;

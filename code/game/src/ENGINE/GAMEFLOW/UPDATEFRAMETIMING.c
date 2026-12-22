@@ -30,7 +30,7 @@ static inline u32 averageFour(void) {
  { s32 adjusted=maximum-2; return ((u32)sum-(u32)adjusted)/3; }
 }
 static inline s32 idlePause(GameSession *world) {
- if(Menu_CountLiveNodes(&g_matchEndingTeamWheelClose)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
+ if(Menu_CountLiveNodes(&g_gameSession.match.messages)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
  if(g_gameSettings.counters.first==0) {
  if(world->clockPaused==0) { g_gameSettings.counters.first=1;Track_RequestCameraRefresh(); }
  goto checkFlag;

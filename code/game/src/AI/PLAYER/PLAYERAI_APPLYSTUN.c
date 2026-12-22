@@ -24,11 +24,11 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;
 
     if (amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
-        && !(g_matchRoundCounters->rule != 0
+        && !(g_matchRoundCounters.enabled != 0
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
             && player->record->team != 0
 #endif
-            && ((struct Controls *)(player->record))->mode == 11 && g_matchRoundCounters->protect > 0)
+            && ((struct Controls *)(player->record))->mode == 11 && g_matchRoundCounters.m_nBastilleShield > 0)
 #line 32
         && !(player->fxFlags & 0x8000)) {
         stun = player->jumpCooldown + amount * 15.0f;
@@ -36,7 +36,7 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
             stun = 75.0f;
         }
         player->jumpCooldown = stun;
-        Actor_RequestActorState(player->weapon, player->weapon.behavior, 2);
+        Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 2);
         if (player->marker != 0) {
             if (player->health != 0) {
                 Player_SetPlayerState(player, player, 2);

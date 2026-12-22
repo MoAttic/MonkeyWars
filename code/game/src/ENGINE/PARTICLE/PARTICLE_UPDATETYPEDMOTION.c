@@ -15,6 +15,7 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/APPROACHLOCATION.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* 8027A0F4.CPP */
 static inline void makeImpulse(CVector3 *input,f32 scale,CVector3 *out){Graphu64_ScaleVector(out,input,scale);}
@@ -218,7 +219,7 @@ create_sound:
         distance = sqrtf(v68.x * v68.x + v68.y * v68.y + v68.z * v68.z);
         if (distance < g_homingParticleNearTargetDistance && homingParticle->time > g_homingParticleNearTargetDelay) {
             Particle_DispatchActorContactEvents(homingParticle);
-            Particle_Release(g_actorParticleEffectSystem, homingParticle);
+            Particle_Release(&g_actorParticleEffectSystem, homingParticle);
             Particle_StopSound(homingParticle);
             return;
         }
@@ -349,7 +350,6 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
 /* 8027A0F4_2.CPP */
 /* Reports an actor to the active collision state g_currentActorInstance when that state is of kind 1: an actor whose owner is a kind 1 object flagged 0x300000 is reported with bit 8, 4 or 0x10 for each of three type groups its type belongs to, and otherwise an actor whose descriptor is of kind 1 or 4 is reported with bit 0x80, 0x40 or 0x100 for the same groups, each through Link_DispatchActorLinks. */
 
-extern void *g_currentActorInstance;
 
 extern void Link_DispatchActorLinks(ActorEmitterSource *state, s32 bits, ActorParticleDispatchOwnerContactLinks *actor);
 
@@ -538,7 +538,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   }
   goto block_common;
   block_46:
-  nearbyActorCursor = ((void *)(g_transientPlayerList.actorList));
+  nearbyActorCursor = ((void *)(g_transientPlayerList));
 #line 520
 
   if (nearbyActorCursor != ((void *) 0))
@@ -601,7 +601,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 
   return;
   block_26:
-  Playerai_ApplyPlayerForces(&g_playerViewRenderContext, particle);
+  Playerai_ApplyPlayerForces(&g_gameSession.menu[0], particle);
 
 #if defined(VERSION_EU)
   targetMotionSpeed = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->motionSpeedHi);
@@ -740,31 +740,31 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 void Particle_DispatchOwnerContactLinks(ActorParticleDispatchOwnerContactLinks *actor) {
     ActorEmitterSource *owner;
 
-    if (((ActorEmitterSource *)(g_currentActorInstance)) == 0 || ((ActorEmitterSource *)(g_currentActorInstance))->actorKind != 1) {
+    if (((ActorEmitterSource *)(g_currentActorInstance.actor)) == 0 || ((ActorEmitterSource *)(g_currentActorInstance.actor))->actorKind != 1) {
         return;
     }
     owner = ((ActorEmitterSource *)(actor->owner));
 #line 713
     if (owner != 0 && owner->actorKind == 1 && (owner->flags & 0x300000)) {
         if (is_group_a(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 8, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 8, actor);
         }
         if (is_group_b(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 4, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 4, actor);
         }
         if (is_group_c(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 16, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 16, actor);
         }
     } else if (((struct MemoryUsageStats *)(actor->descriptor))->value == 1 || ((struct MemoryUsageStats *)(actor->descriptor))->value == 4) {
 #line 724
         if (is_group_a(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 128, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 128, actor);
         }
         if (is_group_b(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 64, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 64, actor);
         }
         if (is_group_c(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance)), 0x100, actor);
+            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 0x100, actor);
         }
     }
 }

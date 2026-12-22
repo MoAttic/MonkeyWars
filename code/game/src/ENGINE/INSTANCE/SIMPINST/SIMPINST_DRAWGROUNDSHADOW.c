@@ -53,7 +53,6 @@ extern void Geometry_DrawIntensityMask(void *, s32, unsigned int);
 
 
 
-extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 
@@ -61,7 +60,6 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 extern void Cache_UnlockResource(void *, void *);
 
-extern void Geometry_ExpandModelWithSentinel();
 #include "RENDER/GEOMETRY_MODEL.H"
 
 

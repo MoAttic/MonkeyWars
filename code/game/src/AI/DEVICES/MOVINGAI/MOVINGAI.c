@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -23,6 +22,7 @@
 #include "RENDER/MOVINGAI.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "include_asm.h"
+#include "COMMON/GAME_SESSION.H"
 
 /* 80204E78_7.CPP */
 /* 80204E78_7.CPP */
@@ -140,9 +140,6 @@ extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, s
 #line 130
 
 
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
 
 struct Context;
 extern int Playerai_CountLocalActivePlayers(struct Context *context);
@@ -227,7 +224,7 @@ s32 MovingAI_CanSpawnActorKind(s32 actorKind) {
             node = ((SpawnDispatchActor *)(node->next));
 #line 214
         }
-        return Playerai_CountLocalActivePlayers(&g_playerViewRenderContext) == 0;
+        return Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
     }
     return 1;
 }
@@ -263,7 +260,7 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
 }
 
 void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
-    deviceState->definitionHealth = (((ActorHealthDefinition *)(actor->definition)))->health;
+    deviceState->actionTimer = (((ActorHealthDefinition *)(actor->definition)))->health;
 #line 249
     Actor_RequestActorState(actor, deviceState, 0);
     deviceState->charge = k_deviceInitialCharge;
@@ -287,7 +284,7 @@ void MovingAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *c
 }
 
 int MovingAI_GetDeviceHealth(void *unused0, Dest *deviceState) {
-    return deviceState->definitionHealth;
+    return deviceState->actionTimer;
 }
 
 void MovingAI_DeviceHealthNoOp(void) {

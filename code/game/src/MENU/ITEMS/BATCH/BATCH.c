@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
@@ -23,8 +23,6 @@ typedef struct PoolVertex {
     u8 color[4];
 } PoolVertex;
 
-extern unsigned char g_particleSpriteVertices[];
-#define g_particleSpriteVertices STORAGE_VIEW(g_particleSpriteVertices, PoolVertex [4])
 
 
 

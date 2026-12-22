@@ -69,7 +69,7 @@ void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *m
     SpawnDispatchOwner *owner = spawnDispatchOwner;
     Lookup *lookup = modelLookup;
 
-    actor->mask = 1 << owner->spawn;
+    actor->behavior.handle = 1 << owner->spawn;
     if (lookup->drawModel != 0) {
         Geometry_QueueModelInstance(((void **)(lookup->value)), ((void *)(actor->animationMatrices)), 1,
 #line 72

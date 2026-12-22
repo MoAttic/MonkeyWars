@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #ifndef MENU_PAK_LOAD_H
 #define MENU_PAK_LOAD_H
 #include "COMMON/RECORDRECAT1C.H"
@@ -6,9 +5,6 @@
 #include "COMMON/PAK_MENU.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 extern struct Saved g_pakControllerRecord;
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, Shared_MenuData)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern struct Saved g_pakLoadedProfileEuropean;
 extern void *g_pakProfileGameNames[], *g_pakSnapshotGameNames[], *g_pakCompanyCodes[], *g_pakLegacySnapshotGameNames[], *g_pakDefaultNoteNamesLocalized[];

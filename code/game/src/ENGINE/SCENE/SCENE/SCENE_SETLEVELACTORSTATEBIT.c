@@ -31,7 +31,7 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
         return;
     }
     if (((Shared_World *)world)->level == index) {
-        entry = (char *)&((ActorLinkedControllerView *)(((LevelActorArrayView *)world)->actors))[(s32)actorIndex];
+        entry = (char *)&((LevelActor *)(((LevelActorArrayView *)world)->actors))[(s32)actorIndex];
 #line 35
         cond = ((struct Def *)(((LevelActor *)entry)->definition));
 #line 36

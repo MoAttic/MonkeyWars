@@ -379,7 +379,8 @@ extern void Playerai_ResetMotionAndSelectIdleAnimation(FragTagRespawnActorView *
 extern void Playerai_SelectMovementAnimation(FragTagRespawnActorView *object);
 extern void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState);
 extern void Playerai_EmptyMovementAnimationHook(void);
-extern void Playerai_ToggleActionFlagMode(SharedPlayer *player);
+struct Player;
+extern void Playerai_ToggleActionFlagMode(struct Player *player);
 extern void Playerai_AdvanceCurrentRunEndState(void);
 extern void Playerai_EmptyPlayerResourceHook(void);
 extern void Playerai_EmptySurfaceHeightEffectHook(void);

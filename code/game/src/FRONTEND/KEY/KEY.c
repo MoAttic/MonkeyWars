@@ -5,15 +5,12 @@
 #include "TYPES.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /** Number of characters in the roster table. */
 static constexpr s32 KEY_ROSTER_COUNT = 17;
 
-/** Words in one roster entry, 0x70 bytes. */
-static constexpr s32 KEY_ENTRY_WORDS = 28;
-
-/** Roster table: word 0 of each entry is the character key, word 1 is its preview model. */
-extern u32 g_frontendKeyEntries[];
+/** Roster table: each row holds the character key and its preview model. */
 
 /** Declared here because the shared selection state header is far heavier than this unit needs. */
 s32 Key_FindCharacterPreviewRow(s32 key);
@@ -25,7 +22,7 @@ s32 Key_FindCharacterPreviewRow(s32 key);
  */
 static s32 key_find_row(s32 key) {
     for (s32 i = 0; i < KEY_ROSTER_COUNT; i++) {
-        if ((s32)g_frontendKeyEntries[i * KEY_ENTRY_WORDS] == key) {
+        if (g_frontendKeyEntries[i].key == key) {
             return i;
         }
     }
@@ -62,5 +59,5 @@ s32 Key_FindCharacterPreviewRow(s32 key) {
 s32 Key_GetCharacterPreviewModel(s32 key) {
     const s32 row = key_find_row(key);
 
-    return row < 0 ? 0 : (s32)g_frontendKeyEntries[row * KEY_ENTRY_WORDS + 1];
+    return row < 0 ? 0 : g_frontendKeyEntries[row].characterIndex;
 }

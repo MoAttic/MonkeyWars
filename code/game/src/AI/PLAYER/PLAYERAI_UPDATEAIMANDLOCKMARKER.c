@@ -1,7 +1,7 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "input/in_look.h"
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -27,8 +27,6 @@ extern const f32 g_playerAimTargetSpringScale;
 extern const f32 g_playerAimTargetHeightScale;
 extern float g_frameElapsedTime;
 extern void *g_collisionCurrentActor;
-extern unsigned char g_playerCollisionProbe[];
-#define g_playerCollisionProbe STORAGE_VIEW(g_playerCollisionProbe, char)
 extern void *g_weaponInfoByType[];
 extern void CopyMatrix(void *, void *);
 void Player_BuildPlayerViewTransform(void *, f32 *);
@@ -117,7 +115,7 @@ block_15:
     } else {
         actor->aimPoint2 = desired;
     }
-    if (actor->selectedAction == 1 && actor->weapon.gear == 2) {
+    if (actor->selectedAction == 1 && actor->weapon.behavior.fireMode == 2) {
         aimIcon = 710;
     } else {
         weapon=((void *)(g_weaponInfoByType[actor->selectedAction])); aimIcon=weapon->idle;
@@ -253,7 +251,7 @@ block_15:
                     aimResult.xyz.y = aimResult.xyz.y + lockedTarget->height;
                     aimResult.xyz.y += Gobjinst_GetActorHeight(lockedTarget) * g_playerAimTargetHeightScale;
                 }
-                if (actor->selectedAction == 1 && actor->weapon.gear == 2) {
+                if (actor->selectedAction == 1 && actor->weapon.behavior.fireMode == 2) {
                     aimIcon = 711;
                 } else {
                     weapon=((void *)(g_weaponInfoByType[actor->selectedAction])); aimIcon=weapon->locked;

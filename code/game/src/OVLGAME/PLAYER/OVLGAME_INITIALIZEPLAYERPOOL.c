@@ -247,7 +247,7 @@ initialize_object:
     }
 
 initialized:
-    state = g_matchRoundCounters;
+    state = (char *)&g_matchRoundCounters;
     ((PlayerPoolModeStateView *)(state))->fragTagMode = 1;
     ((PlayerPoolModeStateView *)(state))->ctfMode = 3;
 }

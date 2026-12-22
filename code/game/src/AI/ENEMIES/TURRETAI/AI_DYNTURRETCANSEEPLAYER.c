@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/VECTOR4F.H"
@@ -57,16 +56,14 @@ extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
 extern void *g_collisionCurrentActor;
 
-extern unsigned char g_particleCollisionProbeResult[];
-#define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, char[])
 
 extern f32 Gobjinst_GetActorHeight(Player *);
 
 extern s32 CCollision_SweepPoint(Player *, CVector3, CVector3, char *);
 
-void Turret_LinkEffect_Activate(void *actor, WeaponFireState *state, s32 unusedArg) {
+void Turret_LinkEffect_Activate(void *actor, struct Dest *state, s32 unusedArg) {
     if ((Rumble_TestActorStateBit(&g_world, actor) == 0) &&
-        (state->variant == 0)) {
+        (state->state == 0)) {
         Turret_LinkEffect_MakeVisible(actor);
         Actor_RequestActorState(actor, state, 1);
     }
@@ -155,7 +152,7 @@ s32 AI_DynTurretCanSeePlayer(Player *player, TurretTargetVisibilityView *rider, 
     from.y += Gobjinst_GetActorHeight(player) * lift;
     to = other->pos;
     to.y += Gobjinst_GetActorHeight(other) * lift;
-    blocked = CCollision_SweepPoint(player, from, to, g_particleCollisionProbeResult);
+    blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
     if (blocked != 0 && ((Player *)(*(void **)((void *)(g_collisionCurrentActor)))) != other) {
         return 0;
     }

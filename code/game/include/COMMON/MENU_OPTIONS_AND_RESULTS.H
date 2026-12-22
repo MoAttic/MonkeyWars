@@ -57,9 +57,6 @@ struct CompactOptionsCommitContext {
 
 
 
-extern int g_loadoutWeaponIds[];
-extern int g_trialBonusWeaponIds[];
-extern int g_trialSpecialWeaponIds[];
 
 
 

@@ -133,7 +133,7 @@ halt:
         }
         if (route != brain->node) {
             brain->node = route;
-            if (Route_GetRouteRelation(g_navigationGraph, brain->start, route) == 0) {
+            if (Route_GetRouteRelation(&g_navigationGraph, brain->start, route) == 0) {
                 Scaled_SetBehaviourState(brain, 1);
             }
         }

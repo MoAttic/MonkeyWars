@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -11,6 +10,8 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "GAME/CCOLLISION_COPYPOSITIONANDGETMODELFLAGS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Tests target visibility against range and horizontal and vertical angles; volatile zero accesses and identical normalization branches preserve scheduling and register allocation. */
 
@@ -195,13 +196,7 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
     return 0;
 }
 
-typedef struct CollisionInfo CollisionInfo;
 extern f32 g_barrelInitialBestTargetDistance;
-extern CollisionInfo g_defaultProbeMotionSettings;
-extern void *g_currentActorInstance;
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
 extern s32 Cinema_IsSequenceInWindow(void);
 extern s32 Cinema_GetSequenceRequest(void);
 extern BarrelAnchorActorView *Playerai_FindNearestLivePlayer(void *players, CVector3 point, void *exclude);
@@ -211,7 +206,7 @@ extern f32 Barrel_GetEyeDistanceSquared(void *candidate, CVector3 point);
 extern f32 Barrel_GetFlatDistanceSquared(void *candidate, CVector3 point);
 extern s32 Insthdr_HasActorTerritory(void *actor);
 extern f32 InstHdr_GetActorTerritoryRadius(void *actor);
-extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, CollisionInfo *info);
+extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *info);
 
 /* The two player-record fields the picker reads from a found player (lives 0x5EA, state 0x650). */
 typedef struct CombatPlayerView {
@@ -270,10 +265,10 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
         if ((((s32 *)(actor->kind))[1] & 0x400) == 0) {
 #line 257
             if ((actor->flags100 & 0x300000) != 0) {
-                candidate = Playerai_FindNearestLivePlayer(g_playerViewRenderContext, actor->pos, ((void *)(actor->controller)));
+                candidate = Playerai_FindNearestLivePlayer(&g_gameSession.menu[0], actor->pos, ((void *)(actor->controller)));
 #line 259
             } else {
-                candidate = Playerai_FindNearestPlayer(g_playerViewRenderContext, actor->pos);
+                candidate = Playerai_FindNearestPlayer(&g_gameSession.menu[0], actor->pos);
             }
             if (candidate != 0) {
                 /* i and best are both reset again before the loop */
@@ -323,7 +318,7 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
                 target.y += Gobjinst_GetActorHeight((ActorBarrelIsTargetInViewCone *)candidate);
                 target.y += candidate->height;
                 blocked = CCollision_SweepPoint(actor, actor->pos, target, &g_defaultProbeMotionSettings);
-                if (((ActorInstanceHeader *)(g_currentActorInstance)) == (ActorInstanceHeader *)candidate) {
+                if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == (ActorInstanceHeader *)candidate) {
                     blocked = 0;
                 }
                 *(ActorInstanceHeader *)actor = saved;

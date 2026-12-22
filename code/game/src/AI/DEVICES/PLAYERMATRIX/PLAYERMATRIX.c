@@ -299,7 +299,7 @@ void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, ActorMotionState *mot
 void PlayerMatrix_MarkCloseRequested(char *object, unsigned int *flags) {
     Player *actor = (void *)object;
     *flags |= 0x20000;
-    actor->flags |= 0x2100;
+    actor->weaponFlags |= 0x2100;
 }
 
               /* size 0x0 */
@@ -308,8 +308,8 @@ s32 PlayerMatrix_ClearCollisionBit(void *player) {
     Player *actor = player;
     s32 updatedFlags;
 
-    updatedFlags = actor->flags & ~0x2000;
-    actor->flags = updatedFlags;
+    updatedFlags = actor->weaponFlags & ~0x2000;
+    actor->weaponFlags = updatedFlags;
     return updatedFlags;
 }
 

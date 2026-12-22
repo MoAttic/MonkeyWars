@@ -1,5 +1,4 @@
 #include <stddef.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/WORLD.H"
@@ -24,7 +23,6 @@ static const float k_item_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0
 #include "stddef.h"
 
 /* 8043962C_13.CPP */
-extern MenuModelScreen g_fallbackScreenMessageEmitter[];
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth;
 #if defined(VERSION_DE)
 extern float g_menuModelPreviewPitchSpeedScale;
@@ -62,10 +60,10 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  if (item->model != -1) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
-  (void)R_ViewSet(0, (const float *)((const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex), k_item_modelview);
+  (void)R_ViewSet(0, (const float *)((const char *)&g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex), k_item_modelview);
 #line 65
   position=item->position;
-  Graphu64_TransformPoint(&g_fallbackScreenMessageEmitter[0].camera,&position,&transformed);
+  Graphu64_TransformPoint(g_fallbackScreenMessageEmitter.viewOrient,&position,&transformed);
   Graphu64_BuildTranslationMatrix(&matrix, transformed.x, transformed.y, transformed.z);
   time=g_gameLoopFrameCount;
   if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,time*item->speed.x*g_menuModelPreviewPitchSpeedScale);
@@ -84,10 +82,10 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   if(item->rotation.x!=0.0f)PitchMatrixLocal(&matrix,item->rotation.x*(g_menuModelPreviewRollAndRotationScales[1]));
   if(item->rotation.y!=0.0f)YawMatrixLocal(&matrix,item->rotation.y*(g_menuModelPreviewRollAndRotationScales[2]));
   if(item->rotation.z!=0.0f)RollMatrixLocal(&matrix,item->rotation.z*(g_menuModelPreviewRollAndRotationScales[3]));
-  ratio=g_fallbackScreenMessageEmitter[0].width/(f32)g_hudReferenceViewportWidth;
+  ratio=g_fallbackScreenMessageEmitter.viewWidth/(f32)g_hudReferenceViewportWidth;
   scale.x=item->scale.x*ratio;
   scale.z=item->scale.z*ratio;
-  scale.y=item->scale.y*(g_fallbackScreenMessageEmitter[0].height/(f32)g_hudReferenceViewportHeight);
+  scale.y=item->scale.y*(g_fallbackScreenMessageEmitter.viewHeight/(f32)g_hudReferenceViewportHeight);
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+(g_lightingBufferIndex<<6));
   model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();

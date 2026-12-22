@@ -2,7 +2,7 @@
 #line 1
 #ifndef COMMON_LISTHEADER_H
 #define COMMON_LISTHEADER_H
-struct Shared_Actor;
+struct LevelActor;
 #ifndef COMMON_LISTHEADER_BODY_H
 #define COMMON_LISTHEADER_BODY_H
 #include "TYPES.H"
@@ -69,7 +69,7 @@ struct Lists18 {
 
 extern void Link_SetTriggerTrackCallback(int unused0, int unused1, void *trigger);
 
-extern void Link_ClearActorStateBit(struct Shared_Actor *actor);
+extern void Link_ClearActorStateBit(struct LevelActor *actor);
 
 struct WeightedTable;
 struct WeightedTable {

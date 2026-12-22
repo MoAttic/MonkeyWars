@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <string.h>
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -12,6 +11,7 @@
 #include "acmd.h"
 #include "TYPES.H"
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* 8040B45C_21.CPP */
 /* Selects the video mode and applies framebuffer and display configuration; the mode-to-word-array cast preserves configuration-store and mode-load scheduling. */
@@ -170,19 +170,11 @@ s32 Frontend_GetScreenMode(void) {
 /* Selects the video mode and resets viewport dimensions on the linked views. */
 extern int g_frontendVideoModeVariantBit;
 extern unsigned int VideoModeIds[3][8];
-struct VideoViewList {
-    void *head;
-    char reserved[0x1C];
-    FrontendScreenViewport defaultView;
-};
-extern void * g_gameplayCameraList;
-#define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, struct VideoViewList)
 
 void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int offsetX, int offsetY, int borderX, int borderY) {
     int flags = 0;
     int region = 0;
     FrontendScreenViewport *node;
-    float height;
 
     switch (CONSOLE_TV_TYPE) {
     case 0: region = 1; break;
@@ -196,15 +188,7 @@ void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int o
     if (wide) flags |= 1;
     g_frontendVideoModeId = VideoModeIds[region][flags];
     Frontend_SetVideoViewport(width, viewportHeight, offsetX, offsetY, borderX, borderY);
-    node = &g_gameplayCameraList.defaultView;
-    if (node) {
-        node->width = g_hudReferenceViewportWidth;
-        height = g_hudReferenceViewportHeight;
-        node->x = 0;
-        node->y = 0;
-        node->height = height;
-    }
-    node = ((FrontendScreenViewport *)(g_gameplayCameraList.head));
+    node = ((FrontendScreenViewport *)(g_gameplayCameraList));
     while (node) {
         node->x = 0;
         node->y = 0;

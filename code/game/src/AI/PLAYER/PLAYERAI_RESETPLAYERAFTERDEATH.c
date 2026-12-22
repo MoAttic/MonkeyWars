@@ -1,6 +1,5 @@
 #include <stdint.h>
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -29,9 +28,6 @@ extern char g_playerDeathDialogSlotFirst;
 extern char g_playerDeathDialogSlotSecond;
 extern char g_playerDeathDialogSlotThird;
 extern char g_playerDeathDialogSlotFourth;
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
 
 extern void Player_ReleaseObjectHandles(void *);
 extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);

@@ -171,7 +171,6 @@ void GameObject_ResetActorMotion(void *levelActor) {
     ((LevelActor *)levelActor)->floorDirection.y = k;
 }
 
-extern CollisionQuery g_portalAlternateCollisionQuery;
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
 extern s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, s32 *);
 
@@ -187,9 +186,9 @@ void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z)
     position.x = x;
     position.y = actor->pos.y;
     position.z = z;
-    keep = g_portalAlternateCollisionQuery.w[0];
-    Unicol_MoveActorWithCollision(actor, position, g_portalAlternateCollisionQuery.w);
-    g_portalAlternateCollisionQuery.w[0] = keep;
+    keep = g_portalAlternateCollisionQuery.dwFlags;
+    Unicol_MoveActorWithCollision(actor, position, &g_portalAlternateCollisionQuery);
+    g_portalAlternateCollisionQuery.dwFlags = keep;
     actor->velocity = saved;
     actor->pos.y = Region_GetPolygonHeight(((void *)(actor->region)), actor->pos.x, actor->pos.z) + height;
 }

@@ -60,7 +60,7 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         do {
             pick = Graphu64_NextRandom() % 17;
             g_joinRequestEntries[i].id = g_rewardItemTiers[tier * 17 + pick].id;
-            strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + pick].text[g_languageIndex]);
+            strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
         } while (g_joinRequestEntries[i].id == -1);
     }
 }

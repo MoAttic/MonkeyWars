@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELF.H"
@@ -13,8 +13,6 @@
  * scaled by 1/sqrt 2, components tested against the zeroed y), or the full ray length on a miss. */
 extern CVector3 g_actorRadialDirections[8];
 extern void *g_collisionCurrentActor;
-extern unsigned char g_particleCollisionProbeResult[];
-#define g_particleCollisionProbeResult STORAGE_VIEW(g_particleCollisionProbeResult, CCollisionInfo2_t)
 extern f32 InstHdr_GetActorReach(Player *);
 extern f32 Gobjinst_GetActorRadius(Player *);
 extern f32 Gobjinst_GetActorHeight(Player *);

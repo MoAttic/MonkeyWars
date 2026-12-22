@@ -207,7 +207,7 @@ void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 abso
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
         if ((victim->flags & 0x300000) && (hitFlags & 0x200)) {
-            Link_DispatchActorLinks((struct Shared_Actor *)source, 16, victim);
+            Link_DispatchActorLinks((struct LevelActor *)source, 16, victim);
         }
     }
     if (((DamageDefinition *)(source->definition))->kind == 1 || ((DamageDefinition *)(source->definition))->kind == 11) {
@@ -236,7 +236,6 @@ extern void Barrel_RunDamageHook(void *, struct ActorDamageHookView *, CDamageIn
 extern s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *);
 extern s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *);
 extern s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *);
-extern void *g_currentActorInstance;
 extern s32 g_damageShieldSelection;
 extern Shield g_damageFallbackShield;
 static inline void storeActorHealth(Shared_ReactionActor *actor, s32 value) { actor->health = value; }
@@ -338,7 +337,7 @@ static inline f32 scaleHit(Shared_ReactionActor *self, Shared_ReactionActor *tar
         if (target->type == 1028 || target->type == 1026) {
             special = 1;
         }
-        if (target->category == 2 && ((void *)(g_currentActorInstance)) == (void *)self && g_damageShieldSelection != -1 && !special) {
+        if (target->category == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_damageShieldSelection != -1 && !special) {
             shield = &g_damageFallbackShield;
             falloff = 0;
             goto have;

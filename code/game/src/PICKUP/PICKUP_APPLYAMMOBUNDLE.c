@@ -62,21 +62,13 @@ s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect
 }
 
 void *Pickup_FindBonusEntry(s32 bonusId) {
-    char *v1;
     s32 i;
-    Shared_PickupAmmoDefinition *record;
 
-    v1 = (char *)g_pickupAmmoDefinitions;
-    i = 15;
-    do {
-        record = (Shared_PickupAmmoDefinition *)v1;
-        i -= 1;
-        if (record->id != bonusId) {
-            v1 += sizeof(PickupDefinition24);
-        } else {
-            return v1;
+    for (i = 0; i < 16; i++) {
+        if (g_pickupAmmoDefinitions[i].h1[0] == bonusId) {
+            return &g_pickupAmmoDefinitions[i];
         }
-    } while (i != -1);
+    }
     return 0;
 }
 

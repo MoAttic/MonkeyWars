@@ -310,7 +310,7 @@ void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
 
 
     out = &value;
-    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask.value);
+    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask);
 #line 387
     if (node->key != resourceKey) {
         goto not_initial;

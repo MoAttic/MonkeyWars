@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
@@ -539,17 +538,17 @@ block_88:
 #line 518
                         if (countedDeathStatistics->counted == 0) {
                             countedDeathStatistics->counted = 1U;
-                            killerPlayerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, creditedPlayer);
+                            killerPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], creditedPlayer);
                             victimKillStatistics = ((void *)(damagedPlayer->statistics));
 #line 522
-                            if ((victimKillStatistics->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
+                            if ((victimKillStatistics->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
                                 victimKillStatistics->kills_special[killerPlayerIndex]++;
                             } else {
                                 ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->kills_normal[killerPlayerIndex]++;
 #line 526
                             }
-                            victimPlayerIndex = Player_GetPlayerIndex(&g_playerViewRenderContext, damagedPlayer);
-                            if ((((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) && ((((struct Shared_ReactionMatchState *)(&g_playerViewRenderContext))->flagModeEnabled) != 0)) {
+                            victimPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], damagedPlayer);
+                            if ((((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
 #line 529
                                 ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->deaths_special[victimPlayerIndex]++;
 #line 530
@@ -615,7 +614,7 @@ block_88:
                                 actorStatisticsNode->secondaryReactionCount = (s32) (actorStatisticsNode->secondaryReactionCount + 1);
                                 if (((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) {
 #line 582
-                                    if (g_matchRoundCounters->countRule != 0) {
+                                    if (g_matchRoundCounters.m_bFragTagOn != 0) {
                                         specialKillStatistics = ((void *)(creditedPlayer->statistics));
 #line 584
                                         ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
@@ -646,7 +645,7 @@ block_88:
                                                 }
                                             }
                                         }
-                                    } else if (g_matchRoundCounters->squads != 0) {
+                                    } else if (g_matchRoundCounters.m_bCTFOn != 0) {
                                         ((creditedPlayer->lastSquadVictim) = (damagedPlayer));
 #line 610
                                     } else {
@@ -710,7 +709,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
     void **resource;
     s32 temporaryFlag, model;
 
-    player = ((PlayerControllerView *)(actor->controller));
+    player = ((PlayerControllerView *)(actor->behavior.animation));
 #line 666
     if (0.0f < player->ghost) {
         temporaryFlag = 1;
@@ -729,7 +728,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->camera))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-        if (g_matchRoundCounters->countRule && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
+        if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 683
         else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
@@ -753,12 +752,12 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
         if (g_frontendScreenStatus.settings.local) {
             if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
 #line 701
-            if (g_frontendScreenStatus.settings.local && (player->hidden || player->kind == g_playerDeathEffectModelIds) &&
+            if (g_frontendScreenStatus.settings.local && (player->hidden || player->kind == g_playerDeathEffectModelIds[0]) &&
                 player->health == 0) return;
         }
         if (player->flags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-            if (g_matchRoundCounters->countRule && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);
+            if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 707
             else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
@@ -900,9 +899,6 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     ((PlayerControllerReleaseView *)(object))->score = 0;
 }
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
@@ -943,7 +939,7 @@ void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
     if (mode) {
         WeaponInfo *table = ((void *)(g_weaponInfoByType[aimPlayer->selectedWeapon]));
         void **gentries;
-        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode)) gentries=&table->weaponClass;
+        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode.classMode)) gentries=&table->weaponClass;
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #line 882
@@ -1135,7 +1131,7 @@ void Player_ResetPlayerWeapons(struct Player *player) {
         weaponInfo = ((void *)(g_weaponInfoByType[actor->nextWeapon]));
         actor->weapon.behavior.table = weaponInfo->animation;
         weaponInfo = ((void *)(g_weaponInfoByType[actor->selectedAction]));
-        actor->weapon.behavior.definitionHealth = weaponInfo->animationCount;
+        actor->weapon.behavior.actionTimer = weaponInfo->animationCount;
     }
 }
 
@@ -1176,7 +1172,7 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
         bestDistance = 0.0f;
         for (i = 0; i < count; i++) {
             distance = k_spawnNearestPlayerInitialDistance;
-            for (other = ((Shared_ActorView *)(g_transientPlayerList.actorList)); other; other = ((Shared_ActorView *)(other->next))) {
+            for (other = ((Shared_ActorView *)(g_transientPlayerList)); other; other = ((Shared_ActorView *)(other->next))) {
 #line 1096
                 f32 d = Graphu64_GetPointDistance(&points[i].pos, &other->position.vector);
                 if (d < distance) distance = d;

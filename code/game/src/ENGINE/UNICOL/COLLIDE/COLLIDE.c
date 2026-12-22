@@ -17,7 +17,7 @@
 extern CCollisionSetup_t g_collisionSetupTable[];
 
 void CCollision_Initialize(void) {
-    ((g_collisionCurrentActor) = (g_currentActorInstance));
+    ((g_collisionCurrentActor) = (&g_currentActorInstance));
     CCollision_ApplySetupTable(g_collisionSetupTable);
 }
 

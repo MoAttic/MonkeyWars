@@ -34,7 +34,7 @@ static void join_seat_model(int row, s32 variant, s32 model) {
 
     g_joinRequestEntries[row].variant = variant;
     g_joinRequestEntries[row].id = entry->id;
-    strcpy(g_joinRequestEntries[row].name, entry->text[g_languageIndex]);
+    strcpy(g_joinRequestEntries[row].name, entry->text[g_gameSettings.language]);
     g_joinRequestEntries[row].variantC = variant;
     Select_PlayCue(3713);
 }

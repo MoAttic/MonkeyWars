@@ -16,6 +16,7 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "AI/NAV/FARTHEST.H"
 #include "include_asm.h"
+#include "COMMON/GAME_SESSION.H"
 
 /* 802106E0_17.CPP */
 void *Portal_GetStridedTableEntry(CNavData *object, int index);
@@ -41,7 +42,7 @@ void Nav_SelectFarthestReachableNeighbor(AiController *object)
     Link *link;
     void *graph = &g_navigationGraph;
 
-    actor = ((LevelActor *)object->target)->controller;
+    actor = ((LevelActor *)object->target)->behavior.animation;
 #line 43
     actor_node = ((AiController *)((Shared_ActorView *)actor)->owner)->current;
 #line 44
@@ -269,13 +270,13 @@ void Nav_SeekUnclaimedMarker(void *actorStorage) {
     s32 *rec;
     void *v0;
 
-    ActorPlayerControllerView *object = actorStorage;
-    NavigationActorWordBrainView *actor = ((NavigationActorWordBrainView *)(object->player));
+    LevelActor *object = actorStorage;
+    NavigationActorWordBrainView *actor = ((NavigationActorWordBrainView *)(object->behavior.animation));
 #line 252
 
     rec = ((s32 *)(actor->brainWords));
 #line 254
-    v0 = Playerai_FindPlayerWithMarker((char *)&g_playerViewRenderContext);
+    v0 = Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]);
     if (v0 == ((void *)(*rec))) {
 #line 256
         Scaled_SetBehaviourState(rec, 10);

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "include_asm.h"
@@ -9,6 +8,7 @@
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /** Join requests a match setup seats. */
 static constexpr int JOIN_REQUEST_COUNT = 3;
@@ -16,8 +16,6 @@ static constexpr int JOIN_REQUEST_COUNT = 3;
 /** Menu choice the scenario setup reads after the join screen closes. */
 static constexpr s32 JOIN_CHOICE_DONE = 21;
 
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, PlayerFrontendCountOpenPlayerSlots [])
 
 /** Clears the three join requests: id -1 and zero everywhere else. */
 void Join_ResetJoinRequestEntries(void) {
@@ -35,12 +33,10 @@ s32 Join_CountOpenPlayerSlots(void) {
     s32 count;
     s32 i;
     s32 result;
-    PlayerFrontendCountOpenPlayerSlots *player;
 
     count = 0;
-    player = g_playerSettings;
     for (i = 0; i < 4; i++) {
-        if (player[i].active == 1) {
+        if (g_gameSettings.playerSettings[i].enabled == 1) {
             count++;
         }
     }

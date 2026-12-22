@@ -6,6 +6,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
 #include "ENGINE/GRAPHU64_MATH.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Transforms an axis-aligned box by a matrix: starts the new minimum and maximum at the matrix translation and, for every matrix entry, adds the smaller of its products with the old minimum and maximum to the new minimum and the larger to the new maximum. */
 
@@ -103,7 +104,7 @@ void Graphu64_InvertAffineMatrix(f32 *out, f32 *m) {
         return;
     }
 
-    affineHomogeneousOne = g_directionMatrixUnitConstants_de;
+    affineHomogeneousOne = g_directionMatrixUnitConstants_de[0];
     reciprocalDeterminant = affineHomogeneousOne / determinant;
     out[0] = (m[5] * m[10] - m[9] * m[6]) * reciprocalDeterminant;
     m01TimesM22 = m[1] * m[10];

@@ -9,6 +9,7 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
+#include "COMMON/GAME_SESSION.H"
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern void *Playerai_GetFirstPlayer(void *world);
@@ -23,7 +24,7 @@ void CCredits_UpdateScroll(void *session) {
         remainingTime = g_creditsLineTimer - g_frameElapsedTime;
         g_creditsLineTimer = remainingTime;
         if (remainingTime <= 0.0f) {
-            Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+            Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (g_creditsSelectSpawnOnExit != 0) {
                 if (g_creditsReturnToFrontend == 0) {
                     SelectSpawnAfterCredits(session, 1999);

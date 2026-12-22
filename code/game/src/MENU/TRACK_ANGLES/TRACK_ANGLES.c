@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/KEYRECAT1C.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -10,6 +9,7 @@
 #include "TYPES.H"
 
 #include "RENDER/GETPACKSECTION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
@@ -75,7 +75,6 @@ CVector3 Menu_GetTrackStartAngles(void) {
 
 extern int g_cinemaPlaybackFlag;
 
-extern void *g_transientPlayerList;
 
 extern s32 Track_RequestTrackByKey(int);
 

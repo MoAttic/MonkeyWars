@@ -1,6 +1,6 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
@@ -17,7 +17,6 @@ extern char g_actorParticleScene, g_dynamicLightPool;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
 
-extern void * g_transientPlayerList;
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor, ActorParticleMarkCrowdedActor **others, s32 count) {
@@ -297,9 +296,6 @@ typedef struct ParticleDrawWorld {
     IntrusiveList free;
     IntrusiveList render;
 } ParticleDrawWorld;
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern s32 g_lightingBufferIndex;
 extern float g_particleRibbonHeightScale;
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
@@ -395,7 +391,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
             do {
                 if (visible) {
                     if (!built) {
-                        if (g_playerWeaponClassMode == 1) {
+                        if (g_playerWeaponClassMode.classMode == 1) {
                             camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 361
                             Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
@@ -474,7 +470,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
 #line 377
                 } else {
                     if (!node->particle.drawWhenHidden || built) break;
-                    if (g_playerWeaponClassMode == 1) {
+                    if (g_playerWeaponClassMode.classMode == 1) {
                         camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 381
                         Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);

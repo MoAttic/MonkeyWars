@@ -147,7 +147,7 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
         if (tutorial->enabled != 0) {
             if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->characterId == 11) {
 #line 149
-                OnScreen_SetFirstBarTarget(g_tutorialStatusBars, (f32)tutorial->m_nBastilleShield);
+                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (f32)tutorial->m_nBastilleShield);
                 if (tutorial->m_nBastilleTimer > 0) {
                     tutorial->m_nBastilleTimer--;
                     ContPad_ClearControllerInput(((Shared_ActorView *)brain->player)->profile);
@@ -165,9 +165,9 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
             }
             if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->display == 1) {
 #line 163
-                OnScreen_SetFirstBarTarget(g_tutorialStatusBars, meter);
+                OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, meter);
             } else {
-                OnScreen_SetSecondBarTarget(g_tutorialStatusBars, meter);
+                OnScreen_SetSecondBarTarget(&g_tutorialStatusBars, meter);
             }
         }
     }
@@ -702,7 +702,7 @@ f32 Nav_SteerTowardPoint(PlayerAimBrainView *brain, CVector3 *target, f32 rate, 
 #line 675
         }
     }
-    Scaled_SetPitchFromAngle(brain, (((Shared_ActorView *)brain->player)->weapon.gear == 2 ? brain->speed[1] + brain->speed[3] : brain->speed[0] + brain->speed[2]) * 0.017453294f);
+    Scaled_SetPitchFromAngle(brain, (((Shared_ActorView *)brain->player)->weapon.behavior.fireMode == 2 ? brain->speed[1] + brain->speed[3] : brain->speed[0] + brain->speed[2]) * 0.017453294f);
 #line 678
     return angle;
 }

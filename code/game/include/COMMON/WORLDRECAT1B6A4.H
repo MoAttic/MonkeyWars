@@ -33,7 +33,7 @@ struct SceneActorLinkGroupView {
 struct SceneActorLinkGroupView;
 typedef struct SceneActorLinkGroupView SceneActorLinkGroupView;
 
-extern ActorLinkedControllerView *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id);
+extern struct LevelActor *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id);
 
 
 struct ScenePlayerObjectListView;
@@ -229,7 +229,8 @@ typedef struct SceneActorCategoryListsView SceneActorCategoryListsView;
 struct ScenePlayerObjectListView;
 typedef struct ScenePlayerObjectListView ScenePlayerObjectListView;
 
-extern Player *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world);
+struct SharedPlayer;
+extern struct SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world);
 
 
 

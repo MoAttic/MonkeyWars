@@ -22,6 +22,7 @@ static inline PowerupIdEntry *find_entry(char *table, s32 count, s32 size, s32 i
     }
     return 0;
 }
+extern void *Pickup_FindBonusEntry(s32 bonusId);
 s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
     PowerupIdEntry *powerup;
     PowerupIdEntry *weapon;
@@ -78,7 +79,7 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
         if (item != 0) {
             return player->count < Player_GetMaxHealth(player);
         }
-        bonus = find_entry((char *)g_pickupAmmoDefinitions, 15, 24, id);
+        bonus = Pickup_FindBonusEntry(id);
         if (bonus != 0) {
             return 1;
         }
@@ -95,7 +96,6 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
 }
 typedef struct Handler Handler;
 /* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each item handler table in turn (g_pickupPowerupDefinitions, g_pickupWeaponDefinitions, g_pickupHealthDefinitions, g_pickupSingleDefinitions, g_pickupAmmoDefinitions, g_pickupTargetedDefinitions and g_pickupSpecialDefinitions) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the g_pickupAmmoDefinitions handler. */
-extern void *g_transientPlayerList;
 static inline Handler *find_handler(char *table, s32 count, s32 size, s32 id) {
     Handler *entry;
     s32 i;
@@ -148,9 +148,9 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)g_pickupAmmoDefinitions, 15, 24, id);
+        entry = (Handler *)Pickup_FindBonusEntry(id);
         if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
+            result = ((s32 (*)(void *actor, struct Handler *entry))(((struct PickupAmmoRecord *)entry)->w2))(actor, entry);
 #line 147
         }
         for (other = ((Other *)(g_transientPlayerList)); other != 0; other = ((Other *)(other->next))) {

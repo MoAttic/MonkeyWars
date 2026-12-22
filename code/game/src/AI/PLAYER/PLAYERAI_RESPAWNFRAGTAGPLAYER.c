@@ -337,7 +337,7 @@ void Playerai_RespawnFragTagPlayer(void *player) {
     }
     TeamSelect_EmptyWeaponWheelHook();
     ((FragTagRespawnActorView *)player)->unk_0x11B4 = 0;
-    Actor_RequestActorState(&((Shared_ActorView *)player)->weapon, &((Shared_ActorView *)player)->weapon.behaviorFlags, 1);
+    Actor_RequestActorState(&((Shared_ActorView *)player)->weapon, &((Shared_ActorView *)player)->weapon.behavior.flags, 1);
     Player_PlacePlayerAtSpawnPoint(player, ((Shared_ActorView *)player)->spawn, 0, 1);
     Playerai_InitializePlayerHealth(player);
 }

@@ -22,7 +22,7 @@ void Playerai_UpdateDelayedDamage(void *player) {
     if (previousDelay > 0.0f) {
         remainingDelay = previousDelay - g_frameElapsedTime;
         ((PlayerWeaponDelayStateView *)(player))->delayedDamageTimer = remainingDelay;
-        if ((remainingDelay <= 0.0f) && !(g_gameSettings & 1)) {
+        if ((remainingDelay <= 0.0f) && !(g_gameSettings.flags & 1)) {
             Barrel_FillDamagePacket(&damage,
                           ((void *)(((PlayerWeaponDelayStateView *)(player))->damageSource)),
                           ((PlayerWeaponDelayStateView *)(player))->delayedDamage + 6400,

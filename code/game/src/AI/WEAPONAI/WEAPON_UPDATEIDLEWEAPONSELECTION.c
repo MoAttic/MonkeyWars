@@ -27,10 +27,10 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
     CGameStatus *audio;
     s32 mode;
 
-    actor = ((void *)(levelActor->controller));
+    actor = ((void *)(levelActor->behavior.animation));
 #line 31
     state = g_weaponActionRecords[((Shared_ActorView *)actor)->action].action;
-    if ((s8)((Dest *)weaponFireState)->count != 0) {
+    if ((s8)((Dest *)weaponFireState)->busy != 0) {
         if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
             if (((Dest *)weaponFireState)->fireMode == 2) {
                 ((Dest *)weaponFireState)->fireMode = 1;
@@ -68,7 +68,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
             }
         }
     } else if ((state != 1) && (state != 7) &&
-               ((s8)((Dest *)weaponFireState)->count != 0)) {
+               ((s8)((Dest *)weaponFireState)->busy != 0)) {
         Weaponai_InitializeSwitchAndRequestIdle(levelActor, weaponFireState);
     }
 }

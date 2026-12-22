@@ -49,7 +49,7 @@ void Nav_SetLinkedActorNodeCosts(char *actor) {
         for (i = 0; i < 10; i++) {
             LevelActor *a = ((AiController *)actor)->candidates[i];
             if (a) {
-                Shared_ActorView *player = a->controller;
+                Shared_ActorView *player = a->behavior.animation;
                 AiController *other = player->owner;
                 NavigationSearchNode *node = Portal_FindSearchNode(table, other->current);
                 node->extra = value;

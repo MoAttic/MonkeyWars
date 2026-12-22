@@ -1,12 +1,11 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 
 #include "TYPES.H"
-typedef struct AchieveRecord { u8 pad0[0x78]; u8 active; u8 pad79[0x18]; u8 team; u8 pad92[4]; } AchieveRecord;
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileAchievementProgressRows ((u8 (*)[0x96])(SettingsStorage() + 0x161))
@@ -27,12 +26,7 @@ typedef struct AchieveRecord { u8 pad0[0x78]; u8 active; u8 pad79[0x18]; u8 team
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_matchAchievementQualificationFlagB (*((s8 *)(SettingsStorage() + 0x25)))
 
-extern unsigned char g_playerSettings[];
-#define g_playerSettings STORAGE_VIEW(g_playerSettings, AchieveRecord [])
 extern s32 g_playerCountedShots[];
-typedef struct { s8 pad[0x24]; s8 a; s8 b; } Settings;
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, Settings)
 /* Increment the capped player match count and eligible level count. */
 void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     s32 count;
@@ -40,8 +34,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     s32 eligible;
     s32 value;
     s32 result;
-    AchieveRecord *rec;
-    Settings *cfg;
+    Shared_PlayerSettingsRecord *rec;
     if (g_profileAchievementProgressRows[playerIndex][0] == 1) {
         return;
     }
@@ -57,9 +50,9 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
         eligible = 1;
         count = 0;
         for (i = 0; i < 8; i++) {
-            rec = &g_playerSettings[i];
-            if (rec->active == 1) {
-                if (rec->team != rec->active) {
+            rec = &g_gameSettings.playerSettings[i];
+            if (rec->enabled == 1) {
+                if (rec->locked != rec->enabled) {
                     if (g_playerCountedShots[i] >= 76) {
                         count++;
                     }
@@ -72,8 +65,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
         result = eligible;
     }
     if (result == 1) {
-        cfg = &g_gameSettings;
-        if (cfg->a >= 10 || cfg->b >= 10) {
+        if (g_gameSettings.laps >= 10 || g_gameSettings.players >= 10) {
             value = g_profileAchievementCounters[counterIndex + playerIndex * 400] + 1;
             if (value >= 6) {
                 g_profileAchievementCounters[counterIndex + playerIndex * 400] = 5;

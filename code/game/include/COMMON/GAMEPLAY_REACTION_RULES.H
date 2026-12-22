@@ -1,6 +1,7 @@
 #ifndef COMMON_GAMEPLAY_REACTION_RULES_H
 #define COMMON_GAMEPLAY_REACTION_RULES_H
 #include "TYPES.H"
+#include "COMMON/RENDERCOUNTERS.H"
 typedef struct Shared_MatchRules Shared_MatchRules;
 struct Shared_MatchRules {
     char pad0[0x20];
@@ -17,9 +18,9 @@ struct Shared_MatchRules {
     char pad7C[0x1C];
     s32 markers;        /* +0x98: src/Player_DrawHeadsUpDisplay_GameplayReactionRules.c */
 };
-static inline u8 MatchRules_GetFragTagPalette(const Shared_MatchRules *rules)
+static inline u8 MatchRules_GetFragTagPalette(const CGameStatus *rules)
 {
-    return (u8)rules->teamColour;
+    return (u8)rules->m_nFragTagSkin;
 }
 
 /* Match-rule fields from src/Player_DrawHeadsUpDisplay_GameplayReactionRules.c. */

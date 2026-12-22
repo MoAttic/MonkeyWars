@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
@@ -11,6 +10,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
+#include "COMMON/GAME_SESSION.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Returns the address sizeof(Profile) bytes into the block at offset 0x20 of an object, or null when the
@@ -278,9 +278,6 @@ void *Menu_AllocateMenu(struct MenuCreationOwnerView *owner, struct ParamsPakAll
    the node's optional handler at 0xC of its table at 0x14, clears the three words at 0xB0, 0xB4 and
    0xBC of the state it owns at 0x20, unlinks it with List_RemoveIntrusive and releases its handle at 0x8
    through Cache_ReleaseResource. */
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MessageList)
 extern s32 Menu_UpdateMenuEntries(CMenu *, MessageList *);
 
 void Menu_UpdateDialogList(MessageList *list) {
@@ -293,7 +290,7 @@ void Menu_UpdateDialogList(MessageList *list) {
     while (node != 0) {
         next = ((CMenu *)(node->next));
 #line 284
-        if (!((node->kind == 2) && (list != &g_matchEndingTeamWheelClose) && (g_matchEndingTeamWheelClose.flag != 0))) {
+        if (!((node->kind == 2) && (list != &g_gameSession.match.messages) && (g_gameSession.match.messages.flag != 0))) {
             if (Menu_UpdateMenuEntries(node, list) != 0) {
                 if (((uintptr_t)(((struct TablePakUpdateDialogList *)(node->table))->handler))!= 0) {
 #line 287

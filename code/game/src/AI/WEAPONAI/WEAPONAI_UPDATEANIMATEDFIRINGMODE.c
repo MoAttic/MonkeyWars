@@ -1,5 +1,5 @@
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -21,6 +21,8 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_MATCH_GLOBALS.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -30,9 +32,6 @@
  * otherwise). */
 
 
-#undef g_playerWeaponClassMode
-extern unsigned char g_playerWeaponClassMode[];
-#define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
@@ -76,7 +75,7 @@ static inline s32 released(void *actor, Player *player) {
     return Player_HasAmmoForMode(player, player->selectedAction) == 0;
 }
 
-void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     Player *player;
     CVector3 *position;
     PlayerCameraTargetView *target;
@@ -98,11 +97,11 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, WeaponFireState *attack)
 #line 89
         return;
     }
-    Graphu64_EaseValueToward(&attack->spin, (f32)g_weaponChargeSpinTarget * g_weaponChargeSpinScale, 0.4f);
+    Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponChargeSpinTarget * g_weaponChargeSpinScale, 0.4f);
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
-        if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode)) {
+        if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode.classMode)) {
             Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {
@@ -114,7 +113,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, WeaponFireState *attack)
 
 
 
-void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, WeaponFireState *fireState) {
+void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
     f32 spin;
     f32 remainingSpin;
     f32 animationSpin;
@@ -123,40 +122,40 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, WeaponFireState *fireStat
 
     entity = ((Player *)(actor->behavior.animation));
 #line 113
-    if (fireState->variant != 4) {
-        spin = fireState->spin;
+    if (fireState->state != 4) {
+        spin = fireState->charge;
         if (spin > 0.0f) {
-            fireState->spin = Graphu64_DecayToZero(spin, g_weaponThirdTurnSpinDecay);
+            fireState->charge = Graphu64_DecayToZero(spin, g_weaponThirdTurnSpinDecay);
         } else {
-            f32 value = fireState->spinStep;
+            f32 value = fireState->pitch;
             f32 period = g_weaponThirdTurnSpinPeriod;
-            fireState->spin = 0.0f;
+            fireState->charge = 0.0f;
             if (period <= value) {
                 do {
                     value -= period;
-                    fireState->spinStep = value;
+                    fireState->pitch = value;
                 } while (period <= value);
             }
-            period = fireState->spinStep;
+            period = fireState->pitch;
             if (period < g_weaponFirstThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->spinStep, 0.0f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 0.0f, 0.125f);
             } else if (period < g_weaponSecondThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->spinStep, 2.0943952f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 2.0943952f, 0.125f);
             } else if (period < g_weaponFinalThirdTurnLimit) {
-                Graphu64_EaseValueToward(&fireState->spinStep, 4.1887903f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 4.1887903f, 0.125f);
             } else {
-                Graphu64_EaseValueToward(&fireState->spinStep, 6.2831855f, 0.125f);
+                Graphu64_EaseValueToward(&fireState->pitch, 6.2831855f, 0.125f);
             }
         }
     }
-    fireState->spinStep += (fireState->spin * g_frameElapsedTime) * 2.0f;
-    remainingSpin = fireState->spin;
+    fireState->pitch += (fireState->charge * g_frameElapsedTime) * 2.0f;
+    remainingSpin = fireState->charge;
     weaponAnimation = ((void *)(entity->weaponAnimation));
 #line 142
     if (!(remainingSpin < 0.0f
               ? g_weaponNegativeSpinSpeedLimit < (-remainingSpin * g_weaponNegativeSpinSpeedScale)
               : g_weaponPositiveSpinSpeedLimit < (remainingSpin * g_weaponPositiveSpinSpeedScale))) {
-        animationSpin = fireState->spin;
+        animationSpin = fireState->charge;
         if (animationSpin < 0.0f) {
             ((WeaponAnimationState *)weaponAnimation)->speed = (f32) (-animationSpin * g_weaponReverseAnimationSpinScale);
             return;
@@ -199,14 +198,14 @@ static inline s32 can_fire(Player *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->camera))!= 0) {
 #line 189
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 190
                           1.0f);
         }
     }
     return ammo;
 }
-void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, WeaponFireState *fireState) {
+void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
     Player *player;
     s32 action;
     s32 single;
@@ -214,45 +213,45 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, WeaponFireState *fireS
 #line 200
     action = g_weaponActionRecords[player->pose].action;
     if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
-        if (fireState->mode != 2) {
+        if (fireState->fireMode != 2) {
             goto idle;
         }
-        fireState->mode = 1;
+        fireState->fireMode = 1;
         if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
         idle:
             player->weapon = Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
-    if ((player->actionFlags & 0x4000) && can_fire(player) && fireState->rounds > 0) {
+    if ((player->actionFlags & 0x4000) && can_fire(player) && fireState->fireEnabled > 0) {
         single = 1;
-        if (fireState->mode == single) {
-            fireState->mode = 2;
+        if (fireState->fireMode == single) {
+            fireState->fireMode = 2;
             if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
                 G_SoundFlat(3405);
                 if (((uintptr_t)(player->camera))!= 0) {
 #line 219
-                    Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.object.language))),
+                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_frontendScreenStatus.settings.language))),
 #line 220
-                                  Player_GetPlayerIndex(&g_playerViewRenderContext, player), 1.0f);
+                                  Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
-                fireState->mode = single;
+                fireState->fireMode = single;
                 goto spin;
             }
         } else {
-            fireState->mode = single;
+            fireState->fireMode = single;
         }
-        fireState->rounds = single;
+        fireState->fireEnabled = single;
     }
 spin:
-    if (fireState->mode == 1) {
+    if (fireState->fireMode == 1) {
         if (player->fireSpin > 1.0f) {
             player->fireSpin -= 0.5f;
         }
         if (player->fireSpin < 1.0f) {
             player->fireSpin = 1.0f;
         }
-    } else if (fireState->mode == 2) {
+    } else if (fireState->fireMode == 2) {
         if (player->fireSpin < 2.0f) {
             player->fireSpin += 0.05f;
         }

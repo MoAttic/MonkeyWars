@@ -28,32 +28,6 @@ unsigned short g_frontendLoadoutResourceHalfwords[150] = {
 };
 #endif
 
-/* g_LoadoutEquipmentItemsUsRev1_Ovl1J.CPP */
-#if defined(VERSION_US_REV1)
-unsigned int g_LoadoutEquipmentItemsUsRev1[12] = {
-    0x00000098, 0x00001397, 0x0000000A, 0x800D711C, 0x000000AD, 0x00001396, 0x0000000C, 0x800D7124,
-    0x000000AF, 0x000013AD, 0x0000000B, 0x800D7120,
-};
-#endif
-
-/* g_loadoutWeaponItems_Ovl1J.CPP */
-#if defined(VERSION_US_REV1)
-unsigned int g_loadoutWeaponItems[32] = {
-    0x000000B3, 0x000013A9, 0x00000001, 0x800D70F8, 0x000000A2, 0x0000139B, 0x0000000F, 0x800D7130,
-    0x0000009A, 0x000013A1, 0x0000000D, 0x800D7128, 0x0000009B, 0x000013A2, 0x00000009, 0x800D7118,
-    0x00000099, 0x0000139A, 0x00000008, 0x800D7114, 0x000000AA, 0x0000138D, 0x0000000E, 0x800D712C,
-    0x000000AE, 0x0000138F, 0x00000007, 0x800D7110, 0x000000B0, 0x0000138C, 0x00000002, 0x800D70FC,
-};
-#endif
-
-/* g_LoadoutAbilitiesItemsUsRev1_Ovl1J.CPP */
-#if defined(VERSION_US_REV1)
-unsigned int g_LoadoutAbilitiesItemsUsRev1[16] = {
-    0x000000A9, 0x000013A7, 0x00000005, 0x800D7108, 0x000000AB, 0x0000139E, 0x00000003, 0x800D7100,
-    0x000000AC, 0x00001393, 0x00000006, 0x800D710C, 0x000000B1, 0x0000138B, 0x00000004, 0x800D7104,
-};
-#endif
-
 /* g_MenuEventHandlersE6834UsRev1_Ovl1J.CPP */
 #if defined(VERSION_US_REV1)
 uintptr_t g_MenuEventHandlersE6834UsRev1[27] = {0};

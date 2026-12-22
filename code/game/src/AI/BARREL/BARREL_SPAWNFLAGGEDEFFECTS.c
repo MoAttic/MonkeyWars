@@ -44,7 +44,7 @@ void Barrel_SpawnFlaggedEffects(Player *actor, s32 *emittedFlags, s32 emissionFl
                 Insthdr_PlayActorGraphSound(actor,
                               actor->pos,
                               entry[1],
-                              Graphu64_RandomBetween(g_barrelFlaggedEffectRandomRanges, k_barrelPrimarySoundRandomMaximum));
+                              Graphu64_RandomBetween(g_barrelFlaggedEffectRandomRanges[0], k_barrelPrimarySoundRandomMaximum));
             }
             entry += 2;
         } while (entry[0] != 0);

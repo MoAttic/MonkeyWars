@@ -67,7 +67,6 @@ extern PresetTable *Scene_GetBlLevelData(void *table, s32 key);
    record in g_localPlayerProfiles lacks bit 0x31 while the set at 0x124 has bits 0 to 3, it sets bit 0x31
    through Defs_SetBitValue and stores 0x31 through the second argument. */
 
-extern u8 g_playerSettings[];
 
 /* Counts the enabled entries in a fifty-entry player table. */
 #include "COMMON/PROFILE_FIELDS.H"
@@ -321,7 +320,7 @@ void Achieve_AwardAllMilestoneAchievement(s32 player, s32 *award) {
     s32 all;
     s32 i;
 
-    record = &g_playerSettings[player * 150];
+    record = (u8 *)&g_gameSettings.playerSettings[player];
     all = 1;
     if (record[120] == 1 && record[145] == 0) {
         if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 49) == 0) {

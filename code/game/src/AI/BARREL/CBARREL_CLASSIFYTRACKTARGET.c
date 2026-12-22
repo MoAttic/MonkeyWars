@@ -32,7 +32,7 @@ s32 Cbarrel_ClassifyTrackTarget(LevelActor *actor, RouteChaseBot *routeChaseBot,
     }
     if (g_world.visibilityEnabled == 0) {
         if (target->flags & 0x300000) {
-            controller = ((void *)(target->controller));
+            controller = ((void *)(target->behavior.animation));
 #line 34
             if ((((LevelActor *)(((Shared_ActorView *)controller)->controllerOwner))== actor) &&
 #line 35

@@ -12,6 +12,8 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 
 /* 80263760_8.CPP */
 extern void Rumble_FreeAllPoolNodes(s32 *);
@@ -171,9 +173,9 @@ void Control_CycleActorSnapshotMode(void) {
         }
         Control_SaveActorSnapshot();
         snapshot->savedActorId = g_activeActorKind;
-        options = &g_playerViewRenderContext.game;
+        options = &g_gameSettings;
         if (options->local == 0) {
-            player = Playerai_GetFirstPlayer(&g_playerViewRenderContext);
+            player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (player != 0) {
                 if (snapshot->mode == 1 &&
                     (g_activeActorKind != ((Shared_ActorView *)player)->spawn ||
@@ -217,12 +219,12 @@ void Control_RestoreActorSnapshot(void) {
     s32 i;
     SnapshotActorView *actor;
     Snapshot *snapshot;
-    ActorList *list;
+    CPlayerPool *list;
 
-    list = (ActorList *)&g_playerViewRenderContext;
+    list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
-    for (i = 0; i < list->count; i++, list = (ActorList *)&g_playerViewRenderContext) {
-        actor = &((struct SnapshotActorView *)(list->actors))[i];
+    for (i = 0; i < list->count; i++, list = &g_gameSession.menu[0]) {
+        actor = &((struct SnapshotActorView *)(list->m_Players))[i];
 #line 227
         actor->block = snapshot->blocks[i];
         if (snapshot->mode == 1) {
@@ -249,18 +251,18 @@ void Control_SaveActorSnapshot(void) {
     s32 i;
     SnapshotActorView *actor;
     Snapshot *snapshot;
-    ActorList *list;
+    CPlayerPool *list;
 
-    list = (ActorList *)&g_playerViewRenderContext;
+    list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
     for (i = 0; i < list->count; i++) {
-        actor = &((struct SnapshotActorView *)(list->actors))[i];
+        actor = &((struct SnapshotActorView *)(list->m_Players))[i];
 #line 258
         snapshot->blocks[i] = actor->block;
         snapshot->positions[i] = actor->position;
         snapshot->values[i] = actor->yaw;
         snapshot->handles[i] = Scene_GetModelSectionTwoIndex(&g_world, actor->id);
-        list = (ActorList *)&g_playerViewRenderContext;
+        list = &g_gameSession.menu[0];
     }
 }
 

@@ -223,10 +223,10 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     opacity = context->fade * context->alpha;
     g_menuTintAlpha = (s32)(opacity * (wobble * 50.0f + 50.0f));
     if (context->selection == cursor->selection) {
-        ((draw->update) = (Bound_DrawActorWithRedMenuEffect));
+        ((draw->behavior.draw) = (Bound_DrawActorWithRedMenuEffect));
 #line 211
     } else {
-        ((draw->update) = (Bound_DrawActorWithMenuLighting));
+        ((draw->behavior.draw) = (Bound_DrawActorWithMenuLighting));
 #line 213
     }
     if (Cache_GetResourceActivityState() == 0) {
@@ -241,14 +241,14 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     }
     draw->scale = scaled;
     draw->position0 = placed;
-    draw->referencePosition = placed;
+    draw->behavior.previousPosition = placed;
     Gobjinst_RotatePoseMatrixBuffers(draw);
     draw->position0 = placed;
-    draw->referencePosition = placed;
+    draw->behavior.previousPosition = placed;
     Gobjinst_UpdateActorRootDisplacement(draw);
     draw->yaw = draw->yaw + def->rotationSpeed * literals_Scene_GetPlatformRoutePoint;
     draw->position0 = placed;
-    draw->referencePosition = placed;
+    draw->behavior.previousPosition = placed;
     Geometry_BeginModelBatch();
     Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->screen)));
     Geometry_FlushModelBatch();

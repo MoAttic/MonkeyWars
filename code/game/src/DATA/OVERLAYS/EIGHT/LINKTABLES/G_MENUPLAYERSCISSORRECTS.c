@@ -1,13 +1,16 @@
 
 #if defined(VERSION_US_REV1)
+#include "COMMON/RUNTIME_GLOBALS.H"
 /* ROM-grounded data: rodata/unresolved/800E3A7F_remaining_E4680_unclaimed_E4DAC_unclaimed_E4DBC */
 extern char g_characterPreviewTextReferenceShared5[];
 void *g_GMenuplayerscissorrectsEncodedWords[1] = {
     { 0x800D7374u },
 };
 
-unsigned int g_menuPlayerScissorRects[16] = {
-    0x00000012, 0x0000000F, 0x00000034, 0x0000005E, 0x000000E8, 0x0000000F, 0x0000010B, 0x0000005E,
-    0x00000012, 0x00000080, 0x00000034, 0x000000CE, 0x000000E8, 0x00000080, 0x0000010B, 0x000000CE,
+MenuScissorRect g_menuPlayerScissorRects[4] = {
+    {0x12, 0xF, 0x34, 0x5E},
+    {0xE8, 0xF, 0x10B, 0x5E},
+    {0x12, 0x80, 0x34, 0xCE},
+    {0xE8, 0x80, 0x10B, 0xCE},
 };
 #endif

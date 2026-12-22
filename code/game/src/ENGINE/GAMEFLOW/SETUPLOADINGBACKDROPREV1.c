@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/GAME_SESSION.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -20,9 +19,6 @@
 #include "RENDER/DRAWTEXTLINES.H"
 extern s32 g_lightingBufferIndex;
 extern f32 g_backdropModelFillValue, g_backdropYawRate, g_backdropTextScalePair[2];
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, char)
 extern s32 g_backdropTextLines;
 extern s32 Scene_FindModelIdIndex(void *, s32);
 extern s32 Scene_GetIndexedModelResource(void *, s32);

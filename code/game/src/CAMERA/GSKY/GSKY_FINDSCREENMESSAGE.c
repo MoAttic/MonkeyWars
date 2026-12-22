@@ -1,7 +1,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 
-extern void *g_transientPlayerList;
 
 
 

@@ -73,7 +73,7 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         strcpy(g_joinRequestEntries[i].name,
                (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
 #else
-        strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + col].text[g_languageIndex]);
+        strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + col].text[g_gameSettings.language]);
 #endif
     }
 }

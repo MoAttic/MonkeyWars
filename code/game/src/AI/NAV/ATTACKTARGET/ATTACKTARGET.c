@@ -50,7 +50,7 @@ extern s32 Route_GetRouteRelation(void *table, s32 from, s32 to);
    route links the two. A candidate that hit this player in the last 50 frames is accepted again, its
    distance weighted by the angle band and the aggression. */
 s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
-    Shared_ActorView *target = ((LevelActor *)brain->candidates[index])->controller;
+    Shared_ActorView *target = ((LevelActor *)brain->candidates[index])->behavior.animation;
 #line 90
     s32 accept = 0;
     s32 nearLimit, middleLimit, farLimit;

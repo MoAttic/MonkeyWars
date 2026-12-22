@@ -453,7 +453,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
         if (!(((LevelActor *)actor)->flags & 0x300000)) {
             return 0;
         }
-        if ((((SharedPlayer *)(((Shared_Actor *)actor)->behavior.animation)))->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
+        if ((((SharedPlayer *)(((LevelActor *)actor)->behavior.animation)))->mount != 0 || Cinema_IsSequenceInWindow() != 0) {
 #line 466
             return 1;
         }

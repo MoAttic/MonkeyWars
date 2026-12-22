@@ -75,7 +75,8 @@ struct Player;
  * @param env Environment colour of a shared material, or null.
  * @param effect True for the effect pass part choice, false for the body pass.
  */
-void Geometry_DrawCharacterParts(void **resource, struct Player *owner, void *matrix, int segment, void *lights,
+struct SharedPlayer;
+void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, int segment, void *lights,
                                  const uint8_t *prim, const uint8_t *env, bool effect);
 
 /**

@@ -41,7 +41,6 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     s16 viewportExtent;
     s32 viewportIndex;
     Floats *orientationValues;
-    Floats *transformDefaults;
     Floats *firstEffectDefaults;
     Floats *secondEffectDefaults;
     Floats *thirdEffectDefaults;
@@ -76,13 +75,8 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     camera->verticalFieldOfView = (f32) 47.5f;
     camera->previousFieldOfView = (f32) 47.5f;
     Gsky_ResetFadeState(camera);
-    transformDefaults = ((void *)&((GameplayCamera *)camera)->padA0);
     camera->shakeHorizontal = zero;
     camera->shakeVertical = zero;
-    transformDefaults->floatAt8 = zero;
-    transformDefaults->floatAtC = zero;
-    transformDefaults->floatAt10 = zero;
-    transformDefaults->floatAt14 = unitValue;
     firstEffectDefaults = ((void *)&((GameplayCamera *)camera)->shakeAxisX);
     firstEffectDefaults->floatAt4 = zero;
     firstEffectDefaults->floatAt8 = zero;

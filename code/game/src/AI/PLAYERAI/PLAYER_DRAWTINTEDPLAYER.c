@@ -159,7 +159,7 @@ void Playerai_UpdateDamageTimers(void *actor) {
 
 s32 Graphu64_NextRandom(void); /* extern */
 
-void Player_TransferRandomInventoryItems(Inventory *inventory, Receiver *receiver) {
+void Player_TransferRandomInventoryItems(SharedPlayer *player, Receiver *receiver) {
  s32 amount;
  s32 index;
  s32 value;
@@ -167,19 +167,19 @@ void Player_TransferRandomInventoryItems(Inventory *inventory, Receiver *receive
  if (receiver->amount == 0) {
   amount=15;
   index=Graphu64_NextRandom()%3;
-  value=inventory->items[index];
+  value=player->ammo[index];
   if(value<16) amount=value;
   if(amount==0) {
    Graphu64_NextRandom();
-   scan=inventory;
+   scan=player;
    for(index=0;index<3;index++) {
-    s16 item=inventory->items[index];
+    s16 item=player->ammo[index];
     if(item>0) { s32 v=item; if(amount<v) v=amount; amount=v; }
    }
    index=2;
   }
   if(amount!=0) {
-   inventory->items[index]-=amount;
+   player->ammo[index]-=amount;
    receiver->index=index;
    receiver->amount=amount;
   }

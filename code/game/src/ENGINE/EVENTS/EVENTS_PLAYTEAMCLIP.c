@@ -177,7 +177,7 @@ void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVec
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)sourceActor;
     if (actorKind == 1) {
-        ((Field_s32_2E0 *)(sourceActor))->value = ((Field_s32_2E0 *)(sourceActor))->value | (actorKind << params.first);
+        ((LevelActor *)(sourceActor))->renderFlags = ((LevelActor *)(sourceActor))->renderFlags | (actorKind << params.first);
     }
 }
 
@@ -186,6 +186,6 @@ void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)actor;
     if (actorKind == 1) {
-        ((Field_s32_2E0 *)(actor))->value = ((Field_s32_2E0 *)(actor))->value & ~(actorKind << params.first);
+        ((LevelActor *)(actor))->renderFlags = ((LevelActor *)(actor))->renderFlags & ~(actorKind << params.first);
     }
 }

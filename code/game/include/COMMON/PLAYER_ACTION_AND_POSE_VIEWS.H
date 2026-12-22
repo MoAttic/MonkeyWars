@@ -178,7 +178,7 @@ extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor);
 extern float g_playerWeaponChargeBlendTarget;
 
 
-extern void Playerai_UpdateWeaponEffectBlend(void *player);
+extern void Playerai_UpdateWeaponEffectBlend(struct SharedPlayer *player);
 
 #endif
 #if defined(__has_include)

@@ -316,7 +316,7 @@ void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
             Graphu64_ConvertMatrixToFloat(local, &((struct EffectActor *)entry)->u60.matrices[g_lightingBufferIndex]);
 #line 314
             scale = g_childTransformDefaultScale;
-            if (((struct EffectEntry *)(((ParticleEffect *)entry)->entry))->rangeModeFlag != 0) {
+            if (((struct EffectEntry *)(((Shared_Particle *)entry)->desc))->rangeModeFlag != 0) {
 #line 316
                 scale = g_childTransformAlternateScale;
             }

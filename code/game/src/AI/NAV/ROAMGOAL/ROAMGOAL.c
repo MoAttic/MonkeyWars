@@ -3,6 +3,7 @@
 #include "AI/SOURCE.H"
 #include "TYPES.H"
 #include "COMMON/SELF.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 
 extern CNavData g_navigationGraph; /* the navigation graph header (NAVIGATION_GRAPH.H) */
 
@@ -54,33 +55,33 @@ void Nav_SelectFlaggedRoamingGoal(void *controller)
         s32 tries = 0;
         s32 candidate;
         if (global_count >= 2) {
-            candidate = ((NavigationBrainView *)controller)->goal;
+            candidate = ((AiController *)controller)->goal;
 loop:
             if (tries < 10) {
                 candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                 if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(table, candidate)) & 0x400) {
-                    candidate = ((NavigationBrainView *)controller)->goal;
+                    candidate = ((AiController *)controller)->goal;
                 }
                 tries++;
-                if (candidate != ((NavigationBrainView *)controller)->goal) {
+                if (candidate != ((AiController *)controller)->goal) {
                     goto store_both;
                 }
                 goto loop;
             } else {
-                ((NavigationBrainView *)controller)->goal = candidate;
+                ((AiController *)controller)->goal = candidate;
                 goto store_c;
             }
         } else {
             candidate = 1;
         }
 store_both:
-        ((NavigationBrainView *)controller)->goal = candidate;
+        ((AiController *)controller)->goal = candidate;
 store_c:
-        ((NavigationBrainView *)controller)->nextNode = candidate;
+        ((AiController *)controller)->mode = candidate;
     } else {
         result = choices[Graphu64_NextRandom() % count];
     }
 
-    ((NavigationBrainView *)controller)->goal = result;
-    ((NavigationBrainView *)controller)->nextNode = result;
+    ((AiController *)controller)->goal = result;
+    ((AiController *)controller)->mode = result;
 }

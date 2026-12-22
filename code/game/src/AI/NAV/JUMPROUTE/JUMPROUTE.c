@@ -3,6 +3,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -37,33 +38,33 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
 
     state = ((void *)(((SharedPlayer *)(actor->player))->aiController));
 #line 38
-    if ((((Shared_ControlView *)(((SharedPlayer *)(((NavigationBrainView *)state)->player))->record)))->transientFlag == 0) {
+    if ((((Shared_ControlView *)(((SharedPlayer *)(((AiController *)state)->player))->record)))->transientFlag == 0) {
 #line 39
         Scaled_SetBehaviourState(state, 2);
         return;
     }
 
     Nav_RunBehaviorHandler(state);
-    if (--((NavigationBrainView *)state)->jumpTimer == 0) {
-        actor_state = ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionState;
+    if (--((AiController *)state)->jumpTimer == 0) {
+        actor_state = ((SharedPlayer *)(((AiController *)state)->player))->actionState;
 #line 46
-        flags = ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actor.motionState;
+        flags = ((SharedPlayer *)(((AiController *)state)->player))->actor.motionState;
 #line 47
         actor_state ^= 15;
         flags = (flags & 0x3000) != 0;
         if (actor_state != 0 && !flags) {
-            ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionFlags |= 0x10;
+            ((SharedPlayer *)(((AiController *)state)->player))->actionFlags |= 0x10;
 #line 51
         }
     }
 
-    if (((NavigationBrainView *)state)->jumpTimer < 0) {
+    if (((AiController *)state)->jumpTimer < 0) {
         random = Graphu64_NextRandom();
-        ((NavigationBrainView *)state)->jumpTimer = ((random % 5) + 3) * 15;
+        ((AiController *)state)->jumpTimer = ((random % 5) + 3) * 15;
     }
 
-    if (Scaled_DistanceToNode(state, ((NavigationBrainView *)state)->nextNode) < g_timedJumpRouteArrivalDistance) {
-        ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionFlags |= 0x10;
+    if (Scaled_DistanceToNode(state, ((AiController *)state)->mode) < g_timedJumpRouteArrivalDistance) {
+        ((SharedPlayer *)(((AiController *)state)->player))->actionFlags |= 0x10;
 #line 61
     }
     Nav_SteerAlongRoute(state);

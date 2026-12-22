@@ -338,7 +338,7 @@ typedef struct SceneStaticSection {
 } SceneStaticSection;
 extern s32 g_textureVariationBypassEnabled;
 extern s32 g_gameLoopFrameCount;
-extern SharedCameraOwnerView *Gsky_FindScreenMessage(GameplayCamera *camera);
+extern SharedPlayer *Gsky_FindScreenMessage(GameplayCamera *camera);
 extern s32 Visdata_TestVisibilityGridBit(void *grid, s32 x, s32 z, s32 index);
 extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Statinst_RegisterGeometryResources(CGameStaticInstance_t *prop);
@@ -368,7 +368,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     s32 viewMask;
     s32 shipModel;
     s32 showShip;
-    SharedCameraOwnerView *player;
+    SharedPlayer *player;
     WorldSector *sector;
     WorldSector *sectors;
     CGameSimpleInstance_t *statics;

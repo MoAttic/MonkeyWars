@@ -19,6 +19,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "TYPES.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -105,8 +106,8 @@ static inline s32 released(void *actor, char *player) {
     if ((((LevelActor *)actor)->flags & 0x300000) && ((SharedPlayer *)player)->computerControlled != 0) {
         control = ((char *)(((SharedPlayer *)player)->aiController));
 #line 105
-        latch = ((NavigationBrainView *)control)->triggerLatch;
-        ((NavigationBrainView *)control)->triggerLatch = 0;
+        latch = ((AiController *)control)->fireRequested;
+        ((AiController *)control)->fireRequested = 0;
         return latch == 0;
     }
     if (!(((SharedPlayer *)player)->inputFlags & 0x2000)) {

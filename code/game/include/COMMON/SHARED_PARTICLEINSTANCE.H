@@ -189,6 +189,8 @@ struct Shared_Particle {
     void *desc;
 #line 226
     s32 model;
+    void *effectOwnerId; /* the owner id the spawning group was keyed to */
+    void *source; /* the particle or actor the effect was spawned from */
     void *owner;
 #line 229
     s32 ownerId;
@@ -220,7 +222,10 @@ struct Shared_Particle {
     s8 mode1;
     s8 mode2;
     f32 restGate;
+    f32 bounceReturnEnergy;
     f32 rotationScale;
+    f32 airFriction;
+    f32 waterFriction;
     s8 space; /* reference frame the particle is placed in (-8..2): Particle_ParentTransform_SharedParticleinstance picks its parent transform, Particle_BuildMatrix_SharedParticleinstance its ground clamp */
     union {
         s8 collisionNode; /* 0x1D1: skeleton node of the target a riding particle (flags 0x10000) follows */
@@ -233,7 +238,7 @@ struct Shared_Particle {
     u8 reserved1DA[2];
     u8 activeSwooshes; /* CParticle_t m_ActiveSwooshes */
     u8 releaseRequested; /* an effect asked to be released */
-    void *ownerTag; /* identifies the owner an effect belongs to */
+    f32 initialMotion; /* the motion scale the effect starts with */
     void *list; /* the list the particle is queued on (m_pActiveList) */
     void *last; /* previous particle in that list */
     void *next; /* next particle in that list */

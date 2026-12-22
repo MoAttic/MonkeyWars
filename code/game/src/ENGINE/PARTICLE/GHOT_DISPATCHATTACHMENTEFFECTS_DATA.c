@@ -112,7 +112,7 @@ static inline Shared_Particle *effect_spawn_allocate(EffectSystem *sys, u8 index
     List_PrependIntrusive(list, effect);
     effect->list = list;
 #line 104
-    effect->drawNext = NULL;
+    effect->groupNext = NULL;
 #line 105
     effect->drawLast = NULL;
     effect->flags = 0x100;
@@ -652,7 +652,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 552
                     Shared_Particle *other;
 
-                    for (other = ((Shared_Particle *)(sys->groups.head)); other != 0; other = ((Shared_Particle *)(other->drawNext))) {
+                    for (other = ((Shared_Particle *)(sys->groups.head)); other != 0; other = ((Shared_Particle *)(other->groupNext))) {
 #line 555
                         if (((uintptr_t)(other->desc))== ((uintptr_t)(effect->desc))) {
 #line 556

@@ -53,24 +53,24 @@ void Events_StopActorLoopingSound(void *unused, u8 *object, s32 third, struct In
 
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-extern void Playerai_AddCappedEventCounter(EventCounterPlayerView *, s32);
+extern void Playerai_AddCappedEventCounter(void *, s32);
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_IncrementNearbyPlayerCounter payload has the size of the handler payload");
 void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
-    EventCounterActorView * sourceActor = sourceActorArg;
+    LevelActor * sourceActor = sourceActorArg;
     SharedPlayer * player = playerArg;
     struct IntPair blastParams;
     __builtin_memcpy(&blastParams, &blastParamsBits, sizeof blastParams);
     CVector3 delta;
-    EventCounterPlayerView *owner;
+    SharedPlayer *owner;
     f32 range;
     f32 dist;
 
     if (sourceActor->kind == 1 && (sourceActor->flags & 0x300000) != 0) {
-        owner = ((EventCounterPlayerView *)(sourceActor->owner));
-        if (owner->alive != 0) {
+        owner = ((SharedPlayer *)(sourceActor->owner));
+        if (owner->score != 0) {
             range = (f32)blastParams.first * k_nearbyPlayerBlastConstants[1];
-            Graphu64_SubtractVectors(&delta, &owner->pos, &player->actor.position0);
+            Graphu64_SubtractVectors(&delta, &owner->actor.position0, &player->actor.position0);
             dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
             range = range * range;
             if (range < dist) {

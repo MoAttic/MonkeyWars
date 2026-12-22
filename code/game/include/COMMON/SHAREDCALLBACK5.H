@@ -130,7 +130,9 @@ typedef struct AiController {
 #line 142
     s32 state; /* 0x21C */
     s32 handlerIndex; /* 0x220 */
-    u8 pad224[0x14];
+    u8 pad224[8];
+    s32 goal; /* 0x22C: the roaming goal node */
+    u8 pad230[8];
     s32 arrived;
     s32 fireRequested; /* 0x23C */
     s32 actionFlagFrames; /* 0x240 */
@@ -167,7 +169,7 @@ typedef struct AiController {
     s32 linkTraversalPhase; /* 0x314 */
     s32 reservedWord; /* 0x318 */
     s32 reservedWord1; /* 0x31C */
-    s32 reservedWord2; /* 0x320 */
+    s32 jumpTimer; /* 0x320: frames until the next jump */
     s32 attackedTimer; /* 0x324: set to 500 when hit, counts down */
     void *lastAttacker;
 #line 172

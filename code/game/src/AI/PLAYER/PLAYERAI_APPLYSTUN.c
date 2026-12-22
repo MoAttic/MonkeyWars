@@ -3,6 +3,7 @@
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/OBJRECV5.H"
 #include "WEAPONS/PLAYERAI_APPLYSTUN.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
@@ -18,7 +19,6 @@ typedef struct {
 } StunProtectionRules;
 
 
-extern void Gsky_StartFade(GameplayCamera *, s32, s32, s32, s32, s32, s32, s32);
 
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;

@@ -237,10 +237,10 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
     f32 saved;
     void (*callback)(void *, void *, CollisionInfo *);
 
-    if ((((ActorModelResourceView *)(actor))->flags & 0x10000) && ((ActorModelResourceView *)(actor))->collisionResource != 0) {
-        ActorModelResourceView *view = (ActorModelResourceView *)actor;
-        ActorCollisionResourceView *resource = ((void *)(uintptr_t)(view->collisionResource));
-        u32 previous = view->model;
+    if ((((LevelActor *)(actor))->flags & 0x10000) && ((LevelActor *)(actor))->behavior.entry != 0) {
+        LevelActor *view = (LevelActor *)actor;
+        ActorCollisionResourceView *resource = view->behavior.entry;
+        void *previous = view->model;
         u16 *current;
         s32 *definition;
         collision = resource ? ((void *)(uintptr_t)(resource->collisionInfo)) : 0;
@@ -249,17 +249,17 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             collision = &g_defaultActorCollisionInfo;
         }
         saved = ((ActorCollisionDataView *)(collision))->collisionParams.v0;
-        if ((u32)(((ActorModelResourceView *)(actor))->typeId - 11020) < 8) {
+        if ((u32)(((LevelActor *)(actor))->behavior.result - 11020) < 8) {
             ((ActorCollisionDataView *)(collision))->collisionParams.v1 = 0;
         }
-        old_contact = ((void *)(uintptr_t)(previous));
+        old_contact = previous;
         collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
-        if (previous != view->model) view->previousModel = previous;
+        if (previous != view->model) view->behavior.previousModel = previous;
         ((ActorCollisionDataView *)collision)->collisionParams.v0 = saved;
-        current = ((void *)(uintptr_t)(view->model));
-        definition = ((void *)(uintptr_t)(view->definition));
+        current = view->model;
+        definition = view->model;
         if (old_contact && current && *old_contact != *current && definition && *definition == 1) {
-            Link_DispatchObjectLinks(((void *)(previous)), 128, actor);
+            Link_DispatchObjectLinks(previous, 128, actor);
             Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
         }
         if (collided && !(view->flags & 0x300000) && definition && *definition == 1 &&
@@ -275,6 +275,6 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             callback(actor, &((LevelActor *)actor)->behavior.flags, collision);
         }
     } else {
-        ((ActorModelResourceView *)(actor))->position0 = *destination;
+        ((LevelActor *)(actor))->position0 = *destination;
     }
 }

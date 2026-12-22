@@ -125,9 +125,9 @@ s32 Gobjinst_ProbeActorMovement(ActorInstanceHeader *actorState, CVector3 positi
     char *set;
     s32 grounded;
     s32 collisions;
-    struct BarrelAnchorActorView *actor = (struct BarrelAnchorActorView *)actorState;
+    LevelActor *actor = (LevelActor *)actorState;
 
-    if (actor->type == 1 && (actor->flags100 & 0x300000) != 0) {
+    if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
         set = &g_portalAlternateCollisionQuery;
     } else {
         grounded = Insthdr_GetModelCollisionFlag1(actorState);
@@ -160,8 +160,8 @@ s32 Gobjinst_HasClearPathToActor(ActorInstanceHeader *from, ActorInstanceHeader 
 
     savedFrom = *from;
     scale = g_actorVisibilityProbeHeightScale;
-    ((struct BarrelAnchorActorView *)from)->pos.y += Gobjinst_GetActorHeight(from) * scale;
-    desired = ((struct BarrelAnchorActorView *)to)->pos;
+    ((LevelActor *)from)->position0.y += Gobjinst_GetActorHeight(from) * scale;
+    desired = ((LevelActor *)to)->position0;
     desired.y += Gobjinst_GetActorHeight(to) * scale;
     collisions = Unicol_MoveActorWithCollision(from, desired, &g_particleCollisionProbeResult);
     *from = savedFrom;

@@ -25,7 +25,7 @@
 const unsigned int k_InsthdrGetactorshadowradiusTrailingBytes[1] = {
     0x00000000,
 };
-f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor) {
+f32 InstHdr_GetActorShadowRadius(LevelActor *actor) {
     Resource_u1 *state;
 
     {
@@ -79,7 +79,7 @@ f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor) {
     } while (0);
 }
 
-f32 InstHdr_GetInactiveActorHeight(Actor_u1 *actor) {
+f32 InstHdr_GetInactiveActorHeight(LevelActor *actor) {
     Resource_u1 *resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 76
     s32 kind = resource->kind;
@@ -162,7 +162,7 @@ extern void Barrel_ComputeTargetOffset(void *player, void *motionState, void *re
 
 /** Return a nested float field when the nested record type is one, else zero. */
 float InstHdr_GetTypeOneResourceValue50(void *object) {
-    Actor_u1 *actor = object;
+    LevelActor *actor = object;
     Resource_u1 *nested = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 171
     if (nested->kind == 1) {
@@ -173,7 +173,7 @@ float InstHdr_GetTypeOneResourceValue50(void *object) {
 
 /** Return a nested float field when the nested record type is one, else zero. */
 float InstHdr_GetActorTerritoryRadius(void *object) {
-    Actor_u1 *actor = object;
+    LevelActor *actor = object;
     Resource_u1 *nested = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 181
     if (nested->kind == 1) {

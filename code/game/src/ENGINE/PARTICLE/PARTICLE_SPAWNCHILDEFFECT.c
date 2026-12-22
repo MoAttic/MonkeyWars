@@ -25,13 +25,13 @@ extern void Player_GiveAmmoWithMessage(void *player, s32 type, s32 amount);
 
 
 void Particle_FinishActorEffects(void *actorStorage) {
-    char *actor = actorStorage;
+    Shared_Particle *actor = actorStorage;
     char *state;
     char *owner;
     char *resource;
 
-    if (((ParticleOwnerActorView *)(actor))->kindId != 1044) {
-        if (((ParticleOwnerActorView *)(actor))->kindId == 1069) {
+    if (actor->inst.type != 1044) {
+        if (actor->inst.type == 1069) {
             state = ((char *)(Particle_GetEffectResource(actor)));
 #line 35
             if (((ParticleAmmoRewardView *)(state))->ammoAmount != 0 && Playerai_IsPlayerInactive(state) == 0) {
@@ -50,10 +50,10 @@ reset_state:
         }
     }
 
-    if (((ParticleOwnerActorView *)(actor))->stateByte0 == 8 ||
-        ((ParticleOwnerActorView *)(actor))->stateByte1 == 8 ||
-        ((ParticleOwnerActorView *)(actor))->stateByte2 == 8) {
-        resource = ((char *)(((ParticleOwnerActorView *)(actor))->owner));
+    if (actor->mode1 == 8 ||
+        actor->mode2 == 8 ||
+        actor->mode0 == 8) {
+        resource = ((char *)(actor->owner));
 #line 54
         if (resource != 0 && *(u8 *)resource == 1 &&
             (((LevelActor *)(resource))->flags & 0x300000) != 0) {
@@ -63,7 +63,7 @@ reset_state:
     }
 
     Particle_StopSound(actor);
-    owner = ((char *)(((ParticleOwnerActorView *)(actor))->def));
+    owner = ((char *)(actor->desc));
 #line 62
     if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->firstSoundId != 0xFFFF) {
 #line 63

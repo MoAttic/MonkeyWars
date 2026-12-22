@@ -79,7 +79,7 @@ void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void 
 
         offset.x = -offset.x;
         offset.z = -offset.z;
-        parent = ((char *)((((struct ActorOwnerView *)(((LevelActor *) actor)->behavior.animation)))->owner));
+        parent = ((char *)(((SharedPlayer *)(((LevelActor *) actor)->behavior.animation))->view));
 #line 73
         if (parent != 0) {
             Graphu64_TransformPoint((char *)&((GameplayCamera *)parent)->viewOrient, &offset, &target);

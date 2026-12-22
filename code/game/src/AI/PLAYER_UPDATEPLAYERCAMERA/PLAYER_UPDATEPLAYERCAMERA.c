@@ -650,7 +650,6 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
 /* 8021CD70_8.CPP */
 
 
-extern void *g_collisionCurrentActor;
 
 extern void Portal_UpdateActorCurrentNode(void *, void *);
 extern void Actor_ApplySupportingPlatformMotion(void *, void *);

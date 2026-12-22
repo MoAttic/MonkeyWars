@@ -263,16 +263,16 @@ int DamageAI_GetActivationSound(void *owner) {
 }
 
 int DamageAI_GetActivationMode(void *actor) {
-    return ((Hold54E0 *)(((Obj5324 *)actor)->holder))->r.activationMode;
+    return ((Hold54E0 *)(((LevelActor *)actor)->definition))->r.activationMode;
 #line 258
 }
 
-void DamageAI_ActivateActor(Obj5324 *actor, s32 *activationContext) {
+void DamageAI_ActivateActor(LevelActor *actor, s32 *activationContext) {
     s32 mode;
     Rec5324 *rec;
     Shared_World *pFlag;
 
-    rec = &((Hold54E0 *)(actor->holder))->r;
+    rec = &((Hold54E0 *)(actor->definition))->r;
 #line 266
     pFlag = &g_world;
     Rumble_SetActorStateBit(pFlag, actor, 1);
@@ -287,10 +287,12 @@ void DamageAI_ActivateActor(Obj5324 *actor, s32 *activationContext) {
     mode = pFlag->mode;
     if (mode == 4) {
         if (rec->soundIdWord.whole != -1) {
-            G_SoundAt(rec->soundIdWord.half.id, actor->pos.v, -1);
+            G_SoundAt(rec->soundIdWord.half.id, actor->position0, -1);
         }
         if (rec->spawnEffectKind != -1) {
-            Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, actor->pos.t, 0);
+            Triple effectPosition;
+            __builtin_memcpy(&effectPosition, &actor->position0, sizeof effectPosition);
+            Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, effectPosition, 0);
         }
         Barrel_SpawnFlaggedEffects(actor, activationContext, 4, rec->primaryEffectMask, rec->secondaryEffectMask);
         /* Fx_RecycleOwnerParticles unlinks the walker by the object's 32-bit identity;

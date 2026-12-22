@@ -45,22 +45,8 @@ struct PieceGroup {
     s32 count;
     Piece pieces[1];
 };
-struct SceneTriggerQueueOwner {
-    char pad0[0x6C];
-    void *modelBankData;
-#line 48
-    char pad70[0xC];
-    void *frameResourceData;
-#line 50
-    char pad80[0x1158];
-    void *active;
-#line 52
-    char pad11DC[0x10];
-    void *spare;
-#line 54
-};
 /** Release every active entry of owner and move it onto the spare list. */
-void Scene_DispatchAndRecycleQueuedTriggers(SceneTriggerQueueOwner *owner);
+void Scene_DispatchAndRecycleQueuedTriggers(struct Shared_World *scene);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

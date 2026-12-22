@@ -192,7 +192,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
             result = Portal_GetGraphPoint(scanbase, node->key);
             if ((navigation_point_flags(result) & 1) &&
                 navigation_point_object_id(result) == type &&
-                ((Dest *)((SharedPlayer *)(node->object))->actor.behavior)->state == 0) {
+                ((LevelActor *)(node->object))->behavior.state == 0) {
 #line 188
                 Nav_AddGoalNode(scanbase, node->key);
                 count += 1;

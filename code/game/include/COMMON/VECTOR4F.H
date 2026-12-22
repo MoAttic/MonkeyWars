@@ -177,7 +177,7 @@ struct SharedPlayer {
     CItemMenu toggleMenu;
     s32 selection;
     s32 choice;
-    u8 hudMoverTail[4];
+    void *rumbleEffect; /* the rumble effect of the player, cleared when the weapon changes */
     s32 locked;
     s32 frozen;
     void *firstHandle;
@@ -230,6 +230,7 @@ struct SharedPlayer {
     void *held;
     void *parent;
     s32 messageIndex;
+    s32 extraUses; /* extra uses spent by the owner of a special effect */
     u8 effectPayload[100];
     s32 computerControlled;
     void *aiController;

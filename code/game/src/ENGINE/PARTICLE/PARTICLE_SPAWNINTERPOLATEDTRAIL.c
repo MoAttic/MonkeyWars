@@ -272,7 +272,7 @@ void Particle_InsertEntryGroup(EffectSystem *effectSystem, Shared_Particle *part
 loop:
         if (((uintptr_t)(((Shared_Particle *)current)->desc))!= key) {
 #line 248
-            current = ((void *)(((Shared_Particle *)current)->drawNext));
+            current = ((void *)(((Shared_Particle *)current)->groupNext));
 #line 249
             if (current != 0) {
                 goto loop;
@@ -632,7 +632,7 @@ void Particle_FindNearestForeignEffectDistance(EffectSystem *effectSystem, Level
                     *distanceOut = distanceSquared;
                 }
             }
-            node = ((void *)(((Shared_Particle *)node)->drawNext));
+            node = ((void *)(((Shared_Particle *)node)->groupNext));
 #line 596
         } while (node != 0);
     }

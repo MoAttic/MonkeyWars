@@ -51,7 +51,6 @@ static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon 
     return 1;
 }
 
-extern void *g_collisionCurrentActor;
 
 s32 CCollision_TestSegmentDisk(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly, CVector3 *point, f32 radius, s32 keep) {
     if (CCollision_IntersectFrontPlaneFraction(poly, &ray->start, &ray->end, &poly->t) == 0) {

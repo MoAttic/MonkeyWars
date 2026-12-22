@@ -202,7 +202,8 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
     s8 index;
     s32 one;
 
-    ((ActorLightingBlockView *)actor)->blocks[g_lightingBufferIndex] = *lighting;
+    _Static_assert(sizeof(Block24) == sizeof(Shared_ParticleLighting), "lighting block size");
+    __builtin_memcpy(&((LevelActor *)actor)->lighting[g_lightingBufferIndex], lighting, sizeof(Block24));
     index = ((struct LevelActor *)(actor))->team;
     if (index != -1) {
         ((struct LevelActor *)(actor))->behavior.handle = 1 << index;

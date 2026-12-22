@@ -217,20 +217,20 @@ void Control_DeactivateActorSnapshot(void) {
 
 void Control_RestoreActorSnapshot(void) {
     s32 i;
-    SnapshotActorView *actor;
+    SharedPlayer *actor;
     Snapshot *snapshot;
     CPlayerPool *list;
 
     list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
     for (i = 0; i < list->count; i++, list = &g_gameSession.menu[0]) {
-        actor = &((struct SnapshotActorView *)(list->m_Players))[i];
+        actor = &((SharedPlayer *)(list->m_Players))[i];
 #line 227
-        actor->block = snapshot->blocks[i];
+        __builtin_memcpy(&actor->slot, &snapshot->blocks[i], sizeof(Block70));
         if (snapshot->mode == 1) {
-            actor->position = snapshot->positions[i];
-            actor->yaw = snapshot->values[i];
-            actor->id = Scene_GetModelSectionTwoRecord(&g_world, snapshot->handles[i]);
+            actor->actor.position0 = *(CVector3 *)&snapshot->positions[i];
+            actor->actor.yaw = snapshot->values[i];
+            actor->actor.model = Scene_GetModelSectionTwoRecord(&g_world, snapshot->handles[i]);
         }
     }
 }
@@ -249,19 +249,19 @@ void Control_TickSnapshotCountdown(void) {
 
 void Control_SaveActorSnapshot(void) {
     s32 i;
-    SnapshotActorView *actor;
+    SharedPlayer *actor;
     Snapshot *snapshot;
     CPlayerPool *list;
 
     list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
     for (i = 0; i < list->count; i++) {
-        actor = &((struct SnapshotActorView *)(list->m_Players))[i];
+        actor = &((SharedPlayer *)(list->m_Players))[i];
 #line 258
-        snapshot->blocks[i] = actor->block;
-        snapshot->positions[i] = actor->position;
-        snapshot->values[i] = actor->yaw;
-        snapshot->handles[i] = Scene_GetModelSectionTwoIndex(&g_world, actor->id);
+        __builtin_memcpy(&snapshot->blocks[i], &actor->slot, sizeof(Block70));
+        snapshot->positions[i] = *(Triple *)&actor->actor.position0;
+        snapshot->values[i] = actor->actor.yaw;
+        snapshot->handles[i] = Scene_GetModelSectionTwoIndex(&g_world, actor->actor.model);
         list = &g_gameSession.menu[0];
     }
 }

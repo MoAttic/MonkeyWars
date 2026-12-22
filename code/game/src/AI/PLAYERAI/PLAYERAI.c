@@ -824,9 +824,9 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->locked = 0;
     player->frozen = 0;
     player->viewPitch = 0;
-    player->slot70C = 0;
-    player->slot710 = 0;
-    player->slot714 = 0;
+    player->state70C = 0;
+    player->state710 = 0;
+    player->state714 = 0;
     player->pitch = 0;
     player->kickPitch = 0;
     player->strideRoll = 0;
@@ -843,7 +843,6 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->movementRate = default_value;
     player->movementPosition = player->actor.position0;
     player->previousTargetPosition = player->actor.position0;
-    player->slotTime = 0;
     player->movementTimeScale = 0;
     if (((uintptr_t)(player->actor.definition))!= 0) {
 #line 797

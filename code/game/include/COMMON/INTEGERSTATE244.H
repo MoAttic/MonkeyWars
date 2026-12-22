@@ -122,7 +122,7 @@ extern void Player_EmptyHandlerAfterResetObjectVelocity_de(void);
 extern void Playerai_NoopRoundEndWaitFirst_de(void);
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateLeapMotion(s32 player, s32 body);
+extern void Player_UpdateLeapMotion(void *player, void *body);
 
 extern void Player_UpdateRunEndPlayer(void *);
 extern void Playerai_TryStartPlayerSequence(struct SharedPlayer *a, void *b, int c);

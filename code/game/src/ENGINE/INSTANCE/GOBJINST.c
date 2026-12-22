@@ -13,7 +13,7 @@
 #include "COMMON/PROBE.H"
 #include "renderer/r_lights.h"
 #include "renderer/r_interp.h"
-extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
+extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
 #line 12
 /* Draws an object's cast shadow: objects without shadow flag 0x10000000 get the blob shadow of
  * GameObject_DrawBlobShadow; otherwise, once per frame the shadow model from Map_ReserveEntries is built for an object above
@@ -54,7 +54,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
     R_LightsAddCaster(((struct LevelActor *)(obj))->position0.x,
                            ((struct LevelActor *)(obj))->position0.y + ((struct LevelActor *)(obj))->eyeHeight * 0.5f,
                            ((struct LevelActor *)(obj))->position0.z,
-                           InstHdr_GetActorShadowRadius((Actor_u1 *)(obj)));
+                           InstHdr_GetActorShadowRadius((LevelActor *)(obj)));
     if (((struct LevelActor *)(obj))->flags & 0x10000000) {
         if (((uintptr_t)(((struct LevelActor *)(obj))->shadow))== 0) {
 #line 49
@@ -124,7 +124,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 float InstHdr_GetShadowGroundHeight(void *object, s32 mode);
-f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
+f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
 s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
 void ScaleMatrixLocal(void *matrix, f32 sx, f32 sy, f32 sz);
 
@@ -148,7 +148,7 @@ void GameObject_DrawBlobShadow(struct LevelActor *actor, CVector3 *offset, s32 r
     if (packed != 0) {
         groundHeight = InstHdr_GetShadowGroundHeight(actor, 0);
         height = (actor->position0.y + actor->eyeHeight) - groundHeight;
-        radius = InstHdr_GetActorShadowRadius((Actor_u1 *)actor);
+        radius = InstHdr_GetActorShadowRadius((LevelActor *)actor);
         shrink = height * 0.1f;
         limitedRadius = radius - shrink;
         if (!(limitedRadius <= radius)) {

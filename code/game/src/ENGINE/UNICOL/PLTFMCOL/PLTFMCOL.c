@@ -153,7 +153,7 @@ extern void Plane_BuildBoxFace0(void *, RayCornerBounds *);
 extern s32 CCollision_TestSegmentDisk(void *, void *, void *, f32, s32);
 extern s32 CCollision_TestSegmentPolygon(void *, void *, s32);
 extern s32 CCollision_TestRayCylinder(void *, void *, f32, f32, f32, s32, void *, s32);
-void CPlatformCollision_PushActorFromBox(ActorMotion *actor, PlatformCollisionEntryOwner *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
+void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
     CollisionResult collision;
     CVector3 next;
     f32 hit_y;
@@ -226,7 +226,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, PlatformCollisionEn
     }
 }
 
-void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollisionEntryOwner *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
+void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
     CollisionResult collision;
     CVector3 next;
     f32 hit_y;
@@ -240,7 +240,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollis
     void *owner_data;
 
     owner_data = &((LevelActor *)owner)->position0;
-    entry = &(((ActorDefinitionHeader *)(owner->entries)))->flags;
+    entry = &(((ActorDefinitionHeader *)(owner->definition)))->flags;
 #line 240
     height = ((CollisionShapeDefinition *)entry)->radius + Gobjinst_GetActorRadius(input);
     if (actor->velocity.y > 0.0f) {
@@ -299,14 +299,14 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollis
     }
 }
 
-void CPlatformCollision_TraceShape(ActorMotion *actor, PlatformCollisionEntryOwner *owner) {
+void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
     PlatformCollisionQuery query;
     RayCornerBounds bounds;
     CollisionKindValueRecord *entry;
 
     __builtin_memset(&query, 0, sizeof(query));
 
-    entry = &(((RayEntryBlock *)(owner->entries)))->entry;
+    entry = &(((RayEntryBlock *)(owner->definition)))->entry;
 #line 302
     if ((actor->motionSettings != &g_supportingPlatformCollisionQuery) && ((((Shape *)(actor->motionSettings)))->enabled != 0)) {
         f32 value;
@@ -326,7 +326,7 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, PlatformCollisionEntryOwn
         case 1:
             word = &query.word0;
             owner_data = &((LevelActor *)owner)->position0;
-            value = (((RayEntryBlock *)(owner->entries)))->entry.value + actor->radius;
+            value = (((RayEntryBlock *)(owner->definition)))->entry.value + actor->radius;
 #line 319
             if ((actor->velocity.x != *(f32 *)&query.word4) ||
                 (actor->velocity.z != *(f32 *)&query.word4)) {
@@ -390,13 +390,13 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, SourceBarrelUpdat
     CVector3 riderPosition;
     SurfaceHit query;
     RayCornerBounds bounds;
-    PlatformCollisionEntryOwner *owner;
+    LevelActor *owner;
     CollisionKindRecord *entry;
 
     __builtin_memset(&query, 0, sizeof(query));
 
-    owner = ((PlatformCollisionEntryOwner *)(actor->actor));
-    entry = (CollisionKindRecord *)(&(((ActorDefinitionHeader *)(owner->entries)))->flags);
+    owner = ((LevelActor *)(actor->actor));
+    entry = (CollisionKindRecord *)(&(((ActorDefinitionHeader *)(owner->definition)))->flags);
     if (actor->motionSettings->dwFlags & 0x40000) {
         _Static_assert(sizeof(riderPosition) == sizeof(input->position), "a rider position carries the bits of a vector");
         __builtin_memcpy(&riderPosition, &input->position, sizeof(riderPosition));

@@ -142,7 +142,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     emitter = Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &pos));
     request.position = pos;
     at = request.position;
-    request.owner = ((struct BarrelAnchorActorView *)actor)->room;
+    request.owner = ((LevelActor *)actor)->model;
     if (emitter != 0) {
         at = *emitter;
     }
@@ -170,11 +170,11 @@ void Insthdr_ResetInstanceRenderIndices(signed char *prop) {
 
 s32 Insthdr_GetSharedModelFlag20(void *actorStorage)
 {
-    struct EffectOwnerObject *object = actorStorage;
+    LevelActor *object = actorStorage;
     struct Model *model;
     s32 kind;
 
-    model = ((struct Model *)(object->owner));
+    model = ((struct Model *)(object->definition));
 #line 173
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -185,11 +185,11 @@ s32 Insthdr_GetSharedModelFlag20(void *actorStorage)
 
 s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
 {
-    struct EffectOwnerObject *object = actorStorage;
+    LevelActor *object = actorStorage;
     struct Model *model;
     s32 kind;
 
-    model = ((struct Model *)(object->owner));
+    model = ((struct Model *)(object->definition));
 #line 187
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -203,8 +203,8 @@ s32 Insthdr_GetSharedModelFlag40(void *actorStorage)
 }
 
 int Insthdr_GetModelPropertyFlag1(void *other) {
-    Actor_u1 *actor = other;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = other;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 201
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -218,8 +218,8 @@ int Insthdr_GetModelPropertyFlag1(void *other) {
 }
 
 int Insthdr_GetModelPropertyFlag2(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 215
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -234,11 +234,11 @@ int Insthdr_GetModelPropertyFlag2(void *actorStorage) {
 
 s32 Insthdr_GetSharedModelFlag80(void *actorStorage)
 {
-    struct EffectOwnerObject *object = actorStorage;
+    LevelActor *object = actorStorage;
     struct Model *model;
     s32 kind;
 
-    model = ((struct Model *)(object->owner));
+    model = ((struct Model *)(object->definition));
 #line 233
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -253,11 +253,11 @@ s32 Insthdr_GetSharedModelFlag80(void *actorStorage)
 
 s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
 {
-    struct EffectOwnerObject *object = actorStorage;
+    LevelActor *object = actorStorage;
     struct Model *model;
     s32 kind;
 
-    model = ((struct Model *)(object->owner));
+    model = ((struct Model *)(object->definition));
 #line 251
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -267,8 +267,8 @@ s32 Insthdr_GetSharedModelFlag100(void *actorStorage)
 }
 
 int Insthdr_GetModelPropertyFlag200(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 261
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -283,11 +283,11 @@ int Insthdr_GetModelPropertyFlag200(void *actorStorage) {
 
 s32 Insthdr_HasActorTerritory(void *actorStorage)
 {
-    struct EffectOwnerObject *object = actorStorage;
+    LevelActor *object = actorStorage;
     struct Model *model;
     s32 kind;
 
-    model = ((struct Model *)(object->owner));
+    model = ((struct Model *)(object->definition));
 #line 279
     kind = model->kind;
     if ((kind == 1) || (kind == 4)) {
@@ -314,8 +314,8 @@ s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
 }
 
 int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 305
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -367,8 +367,8 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
 }
 
 int Insthdr_GetModelCollisionFlag8(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 355
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -399,10 +399,10 @@ s32 Insthdr_IsInactiveOrCollisionOption800(LevelActor *actor) {
 
 s32 Insthdr_GetModelCollisionFlag1000(void *actorStorage)
 {
-    Actor_u1 *actor = actorStorage;
+    LevelActor *actor = actorStorage;
   unsigned int defaultResult;
   Resource_u1 *actorDefinition;
-  actorDefinition = ((Resource_u1 *)(actor->resource));
+  actorDefinition = ((Resource_u1 *)(actor->definition));
 #line 387
   defaultResult = 0;
   if ((actorDefinition->kind) != 1)
@@ -436,8 +436,8 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
 }
 
 int Insthdr_GetModelCollisionFlag20(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 420
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -452,10 +452,10 @@ int Insthdr_GetModelCollisionFlag20(void *actorStorage) {
 
 s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
 {
-    Actor_u1 *actor = actorStorage;
+    LevelActor *actor = actorStorage;
   Resource_u1 *actorDefinition;
   int typeOne;
-  actorDefinition = ((Resource_u1 *)(actor->resource));
+  actorDefinition = ((Resource_u1 *)(actor->definition));
 #line 437
   typeOne = 1;
   if ((actorDefinition->kind) != typeOne)
@@ -470,8 +470,8 @@ s32 Insthdr_GetModelCollisionFlag200(void *actorStorage)
 }
 
 int Insthdr_GetModelCollisionFlag400(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 451
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
@@ -486,11 +486,11 @@ int Insthdr_GetModelCollisionFlag400(void *actorStorage) {
 
 s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
 {
-    Actor_u1 *actor = actorStorage;
+    LevelActor *actor = actorStorage;
   Resource_u1 *modelDefinition;
   int propertyByteOffset;
   Resource_u1 *actorDefinition;
-  actorDefinition = ((Resource_u1 *)(actor->resource));
+  actorDefinition = ((Resource_u1 *)(actor->definition));
 #line 469
   modelDefinition = actorDefinition;
   if ((modelDefinition->kind) != 1)
@@ -502,8 +502,8 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
 }
 
 int Insthdr_GetModelCollisionFlag4000(void *actorStorage) {
-    Actor_u1 *actor = actorStorage;
-    Resource_u1 *resource = ((Resource_u1 *)(actor->resource));
+    LevelActor *actor = actorStorage;
+    Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
 #line 488
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {

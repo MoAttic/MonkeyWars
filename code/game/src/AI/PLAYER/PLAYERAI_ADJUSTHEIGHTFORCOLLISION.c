@@ -244,7 +244,7 @@ void Playerai_UpdateWeaponEffectBlend(SharedPlayer *player) {
 
 void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     PlayerRangedPitchLimits *range;
-    PlayerRangedPitchStateView *actor;
+    SharedPlayer *actor;
     s32 value;
     f32 amount;
 
@@ -263,10 +263,10 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
 
     object = ((LevelActor *)(event->actor));
 #line 261
-    actor = ((PlayerRangedPitchStateView *)(object->behavior.animation));
+    actor = ((SharedPlayer *)(object->behavior.animation));
 #line 262
-    amount = -actor->rangedPitch;
-    if (actor->action == 15) {
+    amount = -actor->pitch;
+    if (actor->actionState == 15) {
         amount += g_playerStateFifteenPitchOffset;
     }
     PitchMatrix(matrix, amount / (f32)range->pitchDivisor);

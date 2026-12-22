@@ -3031,6 +3031,36 @@ struct EffectActorModel {
     s32 scaleModeFlag;
 };
 struct EffectActorModel;
+/* The actor record a ribbon or linked effect follows: its packed matrices open the record at 0x60. */
+struct EffectActor {
+    u8 type;
+    char pad1[7];
+    CVector3 pos;
+    char pad14[0x48];
+    u32 flags;
+    union {
+        PackedMatrixWords matrices[2];
+        struct {
+            char pad[0x54];
+            void *matrixArray;
+            char padB8[0x18];
+            void *owner;
+        } link;
+    } u60;
+    char padE0[0x20];
+    u32 actorFlags;
+    char pad104[0x14];
+    void *model;
+    char pad11C[0x38];
+    f32 offsetBase;
+    f32 offsetScale;
+    char pad15C[0x18];
+    CVector3 followDirection;
+    char pad180[0x50];
+    s8 effectMode;
+    char pad1D1[7];
+    s32 player;
+};
 struct CROMParticleColor_t;
 struct CROMParticleColor_t {
     u8 m_WhiteColor[3];
@@ -3198,6 +3228,10 @@ struct TrackOpacityKey {
     f32 time;
 };
 struct SceneLoadResourcesView;
+struct LinkParticleApplyDirectionalAcceleration {
+    char pad[48];
+    void *params;
+};
 struct ParamsParticleApplyDirectionalAcceleration;
 struct ParamsParticleApplyDirectionalAcceleration {
     char pad[16];

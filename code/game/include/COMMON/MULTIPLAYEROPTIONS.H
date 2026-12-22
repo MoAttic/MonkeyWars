@@ -512,10 +512,11 @@ extern float g_playerFlyFallAcceleration;
 extern const f32 g_playerAimSpringAcceleration;
 extern const f32 g_playerAimSpringDamping;
 
+typedef struct DraftAimPlayer { char pad0[0x248]; CVector3 specialAim; } DraftAimPlayer;
 typedef struct DraftAimWeapon { char pad0[0x1C]; f32 angle; } DraftAimWeapon;
 typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlobals;
 #line 715
-extern f32 Playerai_GetObjectOwnerHeight(void *);
+extern f32 Playerai_GetObjectOwnerHeight(struct SharedPlayer *);
 
 typedef struct ThrowDefinition { s32 kind; } ThrowDefinition;
 typedef struct ThrowState { u32 flags; s32 active; char pad08[0x2C]; s8 kind, timer; } ThrowState;

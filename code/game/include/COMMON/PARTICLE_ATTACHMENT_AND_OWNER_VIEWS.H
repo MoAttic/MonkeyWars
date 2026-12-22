@@ -65,6 +65,11 @@ typedef struct ParticleObjectLinkView ParticleObjectLinkView;
 struct ParamsParticleInitializeAttachmentsAndSound;
 typedef struct ParamsParticleInitializeAttachmentsAndSound ParamsParticleInitializeAttachmentsAndSound;
 
+struct TrailNode;
+struct TrailNode {
+    char pad0[0x38];
+    void *state;
+};
 struct TrailState;
 struct TrailState {
     char pad0[0xC];

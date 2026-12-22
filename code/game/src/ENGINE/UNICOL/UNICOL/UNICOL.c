@@ -41,7 +41,6 @@ void * Scene_ResolveFloorPolygon(void *, CVector3 *);
 s32 CCollision_IntegrateGravityAndDrag(ActorMotion *motion);
 s32 CCollision_ApplyMotionResponse(ActorMotion *motion);
 
-extern void *g_collisionCurrentActor;
 
 
 extern s32 g_collisionNoDetachSettingsSecond;

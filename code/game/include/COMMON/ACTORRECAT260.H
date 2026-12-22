@@ -7,7 +7,25 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 
+/* The widget block a menu screen owns: one flag word per widget group. It is a menu record, not a player. */
+struct ControllerPakMenuActorView;
+typedef struct ControllerPakMenuActorView ControllerPakMenuActorView;
 
+struct ControllerPakMenuActorView;
+struct ControllerPakMenuActorView {
+    char pad[0x58];
+    int flags58;
+    char pad5c[0xC4];
+    int flags120;
+    char pad124[0x9C];
+    int flags1c0;
+    char pad1c4[0x4C];
+    int flags210;
+    char pad214[0x24];
+    int flags238;
+    char pad23c[0x24];
+    int flags260;
+};
 
 struct ControllerPakMenuContext;
 struct ControllerPakMenuContext {

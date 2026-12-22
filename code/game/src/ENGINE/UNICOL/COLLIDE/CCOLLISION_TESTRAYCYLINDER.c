@@ -43,7 +43,6 @@ static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
     return 1;
 }
 
-extern void *g_collisionCurrentActor;
 
 s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f32 top, f32 bottom, s32 clip, Polygon *poly, s32 keep) {
     CVector3 delta;
@@ -105,7 +104,7 @@ static inline void *ContactActorModel(const ActorMotion *contact) {
 }
 
 void CCollision_StoreContactResult(ActorMotion *contactInput) {
-    CCollisionResults *results = g_collisionCurrentActor;
+    CCollisionResults *results = (CCollisionResults *)g_collisionCurrentActor;
     {
         s32 type = contactInput->collisionState;
         s32 sw_type_value = type - 1;

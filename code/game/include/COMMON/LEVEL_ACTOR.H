@@ -44,7 +44,7 @@ struct Dest {
     void *animation;
     s32 animationCount[3];
     void *lockOn;
-    u32 previousModel;
+    void *previousModel;
     f32 height8C;
     f32 height90;
     struct RouteCursorState routeCursor;
@@ -130,6 +130,7 @@ struct LevelActor {
     struct Anim currentTrack;
     struct Anim previousTrack;
     f32 blendTime;
+    s16 flaggedHitCount; /* breakable actors: hits counted while the flagged hit rule applies */
     u8 state138;
     u8 state139;
     u8 shadowAlpha;

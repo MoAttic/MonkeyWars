@@ -98,7 +98,7 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     return 0;
 }
 
-f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
+f32 Gobjinst_GetActorHeight(LevelActor *actor) {
     Resource_u1 *resource;
 
     if (((LevelActor *)actor)->kind == 1 && ((LevelActor *)actor)->behavior.health <= 0) {
@@ -142,7 +142,7 @@ f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
 }
 
 /* 8024D018_2.CPP */
-f32 Gobjinst_GetActorRadius(Actor_u1 *actor)
+f32 Gobjinst_GetActorRadius(LevelActor *actor)
 {
     Resource_u1 *resource;
     f32 a;

@@ -125,7 +125,7 @@ static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, SharedPla
     SharedPlayer *actor = (SharedPlayer *)player;
     barrel->m_DisplaySlot = -1;
     barrel->m_Time = 0.0f;
-    TeamSelect_InitWeaponChoices(barrel, 1, (TeamWeaponPlayer *)player);
+    TeamSelect_InitWeaponChoices(barrel, 1, (SharedPlayer *)player);
     barrel->m_Mode = 1;
     if (barrel->m_Selected < 0 && (unsigned)current < WEAPON_TYPES) {
         const int currentSlot = actor->slots[current].category;

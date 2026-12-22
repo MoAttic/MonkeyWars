@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/SELF.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/NAV/ROAM.H"
 
 /* Runs a computer player's think step: when it has reached its goal node or the goal at 0x22C is past
@@ -47,8 +48,8 @@ void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
     s32 held;
     s32 state;
 
-    if (((NavigationBrainView *)(actor))->node == ((NavigationBrainView *)(actor))->goal
-        || !(((NavigationBrainView *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
+    if (((AiController *)(actor))->current == ((AiController *)(actor))->goal
+        || !(((AiController *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
         void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
 #line 52
         if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
@@ -59,42 +60,42 @@ void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
             s32 tries = 0;
             s32 candidate;
             if (global_count >= 2) {
-                candidate = ((NavigationBrainView *)(actor))->goal;
+                candidate = ((AiController *)(actor))->goal;
 loop:
                 if (tries < 10) {
                     candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                     if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                        candidate = ((NavigationBrainView *)(actor))->goal;
+                        candidate = ((AiController *)(actor))->goal;
                     }
                     tries++;
-                    if (candidate != ((NavigationBrainView *)(actor))->goal) {
+                    if (candidate != ((AiController *)(actor))->goal) {
                         goto store_both;
                     }
                     goto loop;
                 } else {
-                    ((NavigationBrainView *)(actor))->goal = candidate;
+                    ((AiController *)(actor))->goal = candidate;
                     goto store_c;
                 }
             } else {
                 candidate = 1;
             }
 store_both:
-            ((NavigationBrainView *)(actor))->goal = candidate;
+            ((AiController *)(actor))->goal = candidate;
 store_c:
-            ((NavigationBrainView *)(actor))->nextNode = candidate;
+            ((AiController *)(actor))->mode = candidate;
         }
     }
-    if (--((NavigationBrainView *)(actor))->jumpTimer == 0) {
+    if (--((AiController *)(actor))->jumpTimer == 0) {
         player = ((void *)(*(void **)actor));
         state = ((SharedPlayer *)(player))->actionState != 15;
-        busy = ((NavigationBrainView *)(actor))->busy != 0;
+        busy = ((AiController *)(actor))->linkTraversalPhase != 0;
         held = (((SharedPlayer *)(player))->actor.motionState & 0x3000) != 0;
         if (state && !held && !busy) {
             ((SharedPlayer *)(player))->actionFlags |= 0x10;
         }
     }
-    if (((NavigationBrainView *)(actor))->jumpTimer < 0) {
-        ((NavigationBrainView *)(actor))->jumpTimer = (Graphu64_NextRandom() % 7 + 3) * 15;
+    if (((AiController *)(actor))->jumpTimer < 0) {
+        ((AiController *)(actor))->jumpTimer = (Graphu64_NextRandom() % 7 + 3) * 15;
     }
     Nav_RunBehaviorHandler(actor);
     Nav_SteerAlongRoute(actor);
@@ -124,7 +125,7 @@ void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
     void *actor = ((SharedPlayer *)actorStorage)->aiController;
 #line 124
 
-    ((NavigationBrainView *)(actor))->state = 0;
+    ((AiController *)(actor))->handlerIndex = 0;
     {
         void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
 #line 128
@@ -136,33 +137,33 @@ void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
             s32 tries = 0;
             s32 candidate;
             if (global_count >= 2) {
-                candidate = ((NavigationBrainView *)(actor))->goal;
+                candidate = ((AiController *)(actor))->goal;
 loop:
                 if (tries < 10) {
                     candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
                     if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                        candidate = ((NavigationBrainView *)(actor))->goal;
+                        candidate = ((AiController *)(actor))->goal;
                     }
                     tries++;
-                    if (candidate != ((NavigationBrainView *)(actor))->goal) {
+                    if (candidate != ((AiController *)(actor))->goal) {
                         goto store_both;
                     }
                     goto loop;
                 } else {
-                    ((NavigationBrainView *)(actor))->goal = candidate;
+                    ((AiController *)(actor))->goal = candidate;
                     goto store_c;
                 }
             } else {
                 candidate = 1;
             }
 store_both:
-            ((NavigationBrainView *)(actor))->goal = candidate;
+            ((AiController *)(actor))->goal = candidate;
 store_c:
-            ((NavigationBrainView *)(actor))->nextNode = candidate;
+            ((AiController *)(actor))->mode = candidate;
         }
     }
     Scaled_ResetBehaviorState(actor);
-    ((NavigationBrainView *)(actor))->jumpTimer = -1;
+    ((AiController *)(actor))->jumpTimer = -1;
 }
 
 
@@ -178,29 +179,29 @@ void Nav_ChooseNewRoamingGoal(void *controller)
     s32 tries = 0;
     s32 candidate;
     if (g_navigationGraph.m_nNavNodes >= 2) {
-        candidate = ((NavigationBrainView *)(controller))->goal;
+        candidate = ((AiController *)(controller))->goal;
 loop:
         if (tries < 10) {
             candidate = Graphu64_NextRandom() % g_navigationGraph.m_nNavNodes;
             if (navigation_point_flags((NavigationPoint *)(Portal_GetGraphPoint(table, candidate))) & 0x400) {
-                candidate = ((NavigationBrainView *)(controller))->goal;
+                candidate = ((AiController *)(controller))->goal;
             }
             tries++;
-            if (candidate != ((NavigationBrainView *)(controller))->goal) {
+            if (candidate != ((AiController *)(controller))->goal) {
                 goto store_both;
             }
             goto loop;
         } else {
-            ((NavigationBrainView *)(controller))->goal = candidate;
+            ((AiController *)(controller))->goal = candidate;
             goto store_c;
         }
     } else {
         candidate = 1;
     }
 store_both:
-    ((NavigationBrainView *)(controller))->goal = candidate;
+    ((AiController *)(controller))->goal = candidate;
 store_c:
-    ((NavigationBrainView *)(controller))->nextNode = candidate;
+    ((AiController *)(controller))->mode = candidate;
 }
 
 #if defined(VERSION_US)

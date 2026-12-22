@@ -130,12 +130,12 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, s32 unused
     targetInfo->m_XZDistFrom = sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
 }
 
-extern s32 Gobjinst_ProbeActorMovement(Actor_u1 *, CVector3, char **);
+extern s32 Gobjinst_ProbeActorMovement(LevelActor *, CVector3, char **);
 
 /* Aim toward a point; when obstructed, try progressively wider left/right
  * directions and choose the first clear probe. */
-extern f32 Gobjinst_GetActorRadius(Actor_u1 *);
-static inline f32 Weapons_ProbeHeading(Actor_u1 *actor, CVector3 point) {
+extern f32 Gobjinst_GetActorRadius(LevelActor *);
+static inline f32 Weapons_ProbeHeading(LevelActor *actor, CVector3 point) {
     f32 dx;
     f32 dz;
     f32 dist;
@@ -144,8 +144,8 @@ static inline f32 Weapons_ProbeHeading(Actor_u1 *actor, CVector3 point) {
     f32 dot;
     f32 angle;
 
-    dx = point.x - actor->position.x;
-    dz = point.z - actor->position.z;
+    dx = point.x - actor->position0.x;
+    dz = point.z - actor->position0.z;
     dist = sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
@@ -162,7 +162,7 @@ static inline f32 Weapons_ProbeHeading(Actor_u1 *actor, CVector3 point) {
     }
     return angle;
 }
-f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 distance) {
+f32 Barrel_FindClearAimAngle(LevelActor *actor, CVector3 point, void *target, f32 distance) {
     CVector3 probe;
     char *hit;
     f32 heading = Weapons_ProbeHeading(actor, point);
@@ -172,7 +172,7 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
         if (target != 0 && ((s32)(g_currentActorInstance.actor)) == ((s32)(target))) return heading;
         parity = (((u32)(actor)) % 744U) & 1;
 #line 162
-        probe.y = actor->position.y;
+        probe.y = actor->position0.y;
         for (step = 1; step < 6; step++) {
             offset = (f32)step * (RW_PI_F6 / 6.0f);
             for (side = 0; side < 2; side++) {
@@ -185,9 +185,9 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
                     bias = (-RW_PI_F6 / 12.0f);
                 }
                 cosine = sinf(actor->yaw + 3.1415927f + angle);
-                probe.x = actor->position.x + cosine * (distance * Gobjinst_GetActorRadius(actor));
+                probe.x = actor->position0.x + cosine * (distance * Gobjinst_GetActorRadius(actor));
                 sine = cosf(actor->yaw + 3.1415927f + angle);
-                probe.z = actor->position.z + sine * (distance * Gobjinst_GetActorRadius(actor));
+                probe.z = actor->position0.z + sine * (distance * Gobjinst_GetActorRadius(actor));
                 if (!Gobjinst_ProbeActorMovement(actor, probe, 0)) {
                     angle += bias;
                     Graphu64_WrapPeriodicValue(&angle);

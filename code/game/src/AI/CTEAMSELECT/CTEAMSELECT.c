@@ -207,7 +207,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     s32 held;
     s32 slot;
     s32 category;
-    Entry34 *entry;
+    CBarrelWeapon *entry;
     s16 weapon;
     s16 alternate;
 
@@ -246,9 +246,9 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         return;
     }
     if (slot != category) {
-        entry = (Entry34 *)&((Block24 *)menu)[slot];
-        weapon = entry->weapon;
-        if (entry->owned == 0) {
+        entry = &((CBarrel *)menu)->m_WeaponList[slot];
+        weapon = entry->m_Weapon;
+        if (entry->m_bEnabled == 0) {
             G_SoundFlat(3405);
             return;
         }
@@ -267,7 +267,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         if (!(((SharedPlayer *)player)->actor.motionState & 0x1000)) {
             alternate = ((WeaponInfo *)(((void *)(g_weaponInfoByType[weapon]))))->alternate;
             if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
-                entry->weapon = alternate;
+                entry->m_Weapon = alternate;
             }
         }
     }

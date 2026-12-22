@@ -192,12 +192,13 @@ static void page_result(void)
 }
 
 /**
- * Builds the empty slot notice page.
+ * Builds the no players page: the notice over a stack of Create Player and Import Player.
  */
-static void page_absent(void)
+static void page_noplayers(void)
 {
-    add_label("pak.message");
-    add_button(PAK_ID_BACK, "pak.back", false);
+    add_label("pak.noplayers");
+    add_button(PAK_ID_CREATE, "pak.create", false);
+    add_button(PAK_ID_IMPORT, "pak.import", false);
 }
 
 /**
@@ -235,8 +236,8 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     case PAK_PAGE_RESULT:
         page_result();
         break;
-    case PAK_PAGE_ABSENT:
-        page_absent();
+    case PAK_PAGE_NOPLAYERS:
+        page_noplayers();
         break;
     default:
         return nullptr;
@@ -271,6 +272,9 @@ static const char *fixed_text(const char *key)
         {"pak.dex.save", "SAVE CARD TO FILE"},
         {"pak.dex.load", "LOAD CARD FROM FILE"},
         {"pak.ok", "OK"},
+        {"pak.noplayers", "NO PLAYERS DETECTED"},
+        {"pak.create", "CREATE PLAYER"},
+        {"pak.import", "IMPORT PLAYER"},
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; ++i)
         if (strcmp(key, table[i].key) == 0)

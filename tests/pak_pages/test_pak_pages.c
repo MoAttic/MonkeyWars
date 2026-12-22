@@ -255,9 +255,9 @@ static void clicks_walk_the_pages(void)
     Pak_Begin();
     TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
     PakState *state = Pak_State();
-    TEST_CHECK(click(PAK_ID_SLOT + 2) == MOTECH_OK && state->page == PAK_PAGE_ABSENT);
+    TEST_CHECK(click(PAK_ID_SLOT + 2) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_NOTICE) == PAK_OWNER_DIALOG);
-    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
+    TEST_CHECK(Pak_Back() == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_NOTICE) != PAK_OWNER_DIALOG);
     TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_PROFILES && state->profile_ok);
     TEST_CHECK(!strcmp(state->profile_names[0], "ALPHA") && state->free_pages == IN_CPAK_PAGES - IN_CPAK_FIRST_DATA_PAGE - 8);
@@ -289,6 +289,99 @@ static void clicks_walk_the_pages(void)
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, nullptr) == MOTECH_ERR_INVALID);
 }
 
+static const char *picked_file;
+
+/**
+ * The file picker seam of the tests: stands in for the native dialog and the live load of the picked file.
+ * @param slot Zero based slot.
+ * @param label Receives the picked file name.
+ * @param label_cap Capacity of label.
+ * @return MOTECH_OK for a load or a cancel, MOTECH_ERR_FORMAT for a file that is not a Controller Pak.
+ */
+static int fake_picker(int slot, char *label, size_t label_cap)
+{
+    if (!picked_file)
+        return MOTECH_OK;
+    set_card(slot, picked_file);
+    if (IN_PakReload(slot) != MOTECH_OK) {
+        set_card(slot, "");
+        (void)IN_PakReload(slot);
+        return MOTECH_ERR_FORMAT;
+    }
+    snprintf(label, label_cap, "%s", picked_file);
+    return MOTECH_OK;
+}
+
+/**
+ * Empties the seat of a slot, as it is before an import.
+ * @param slot Zero based slot.
+ */
+static void seat_empty(int slot)
+{
+    set_card(slot, "");
+    TEST_CHECK(IN_PakReload(slot) == MOTECH_ERR_NOT_FOUND);
+}
+
+/**
+ * Import Player on a seat with no players: a cancel, a pak with players, an unrecognized file and an empty pak.
+ */
+static void import_player_outcomes(void)
+{
+    static uint8_t blank[IN_CPAK_BYTES];
+    static const uint8_t junk[100] = {1, 2, 3};
+    char text[96];
+    put_file("found.mpk", card, sizeof card);
+    put_file("junk.mpk", junk, sizeof junk);
+    IN_CpakFormat(blank);
+    put_file("empty.mpk", blank, sizeof blank);
+    seat_empty(3);
+    Pak_ImportSet(fake_picker);
+    Pak_Begin();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    PakState *state = Pak_State();
+
+    /* The seat shows No Players Detected over a stack of Create Player and Import Player, with no pak file name. */
+    TEST_CHECK(click(PAK_ID_SLOT + 3) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.noplayers"), "NO PLAYERS DETECTED"));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.create"), "CREATE PLAYER"));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.import"), "IMPORT PLAYER"));
+
+    /* A cancelled picker leaves the page as it was. */
+    picked_file = nullptr;
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS && !IN_PakPresent(3));
+
+    /* A file that is not a Controller Pak says ERROR UNRECOGNIZED and the seat stays empty. */
+    picked_file = "junk.mpk";
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_RESULT);
+    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    TEST_CHECK(!strcmp(text, "ERROR UNRECOGNIZED") && !IN_PakPresent(3));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
+
+    /* A valid pak with zero players says NO PLAYERS FOUND. */
+    picked_file = "empty.mpk";
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_RESULT && IN_PakPresent(3));
+    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    TEST_CHECK(!strcmp(text, "NO PLAYERS FOUND") && state->players == 0);
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
+
+    /* Create Player on that valid pak writes a player note and lists the profiles. */
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_PROFILES && state->profile_ok);
+    TEST_CHECK(state->players_note >= 0 && state->players == 0);
+    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_OK && state->page == PAK_PAGE_NAME);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
+
+    /* A pak with players lists them straight away. */
+    seat_empty(3);
+    TEST_CHECK(click(PAK_ID_SLOT + 3) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
+    picked_file = "found.mpk";
+    TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+    TEST_CHECK(state->slot == 3 && state->players == 2 && !strcmp(state->profile_names[0], "ALPHA") &&
+               !strcmp(state->profile_names[1], "BETA"));
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_NOTICE) != PAK_OWNER_DIALOG);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && click(PAK_ID_BACK) == MOTECH_OK && state->finished);
+    Pak_ImportSet(nullptr);
+}
+
 /**
  * Runs the pak tests in order.
  * @return Zero when every check held.
@@ -306,6 +399,7 @@ int main(void)
     Pak_Begin();
     TEST_CHECK(every_page_builds() == PAK_PAGE_COUNT);
     clicks_walk_the_pages();
+    import_player_outcomes();
     IN_Shutdown();
     InTest_Destroy();
     printf("controller pak pages passed\n");

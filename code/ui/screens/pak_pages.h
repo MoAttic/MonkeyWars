@@ -3,13 +3,14 @@
  * @module The Controller Pak pages: nine UI_Scene trees for screens 19 and 29 over the card store of the Input plugin.
  *
  * Screen 19 holds the slot list, the profile list, the name entry and the note list. Screen 29 is the dialog layer over
- * it: the note menu, the erase confirmation, the DexDrive page, the result notice and the empty slot notice. The model
+ * it: the note menu, the erase confirmation, the DexDrive page, the result notice and the no players page. The model
  * under the pages reads and writes the card only through IN_PakRead and IN_PakWrite.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "input/in_cpak.h"
@@ -33,7 +34,7 @@ typedef enum PakPage {
     PAK_PAGE_ERASE,       /* screen 29: the erase confirmation */
     PAK_PAGE_DEXDRIVE,    /* screen 29: save the card to its file or load it back from the file */
     PAK_PAGE_RESULT,      /* screen 29: the outcome of the last action */
-    PAK_PAGE_ABSENT,      /* screen 29: the slot has no card */
+    PAK_PAGE_NOPLAYERS,   /* screen 29: no players detected, with Create Player and Import Player */
     PAK_PAGE_COUNT
 } PakPage;
 
@@ -66,7 +67,9 @@ enum {
     PAK_ID_NO = 82,
     PAK_ID_DEX_SAVE = 90,
     PAK_ID_DEX_LOAD = 91,
-    PAK_ID_OK = 92
+    PAK_ID_OK = 92,
+    PAK_ID_CREATE = 93,
+    PAK_ID_IMPORT = 94
 };
 
 /** One note of the card. */
@@ -91,6 +94,7 @@ typedef struct PakState {
     PakNote notes[PAK_NOTES];
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
     bool profile_ok;
+    int players;
     int players_note;
     char name[PAK_NAME_BYTES];
     int cursor;
@@ -98,6 +102,21 @@ typedef struct PakState {
     char message[96];
     bool finished;
 } PakState;
+
+/**
+ * The import seam: opens the file picker for one slot, loads the picked Controller Pak into it live and says how it went.
+ * @param slot Zero based slot.
+ * @param label Receives the name of the imported file, left empty when the picker was cancelled.
+ * @param label_cap Capacity of label.
+ * @return MOTECH_OK for a load or a cancel, a negative status for a file that is not a Controller Pak.
+ */
+typedef int (*PakImportFn)(int slot, char *label, size_t label_cap);
+
+/**
+ * Sets the import seam. The pages stop the process when Import Player is used before this ran.
+ * @param import The seam.
+ */
+void Pak_ImportSet(PakImportFn import);
 
 /**
  * Reads a whole card through IN_PakRead.

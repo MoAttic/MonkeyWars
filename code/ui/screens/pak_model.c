@@ -4,6 +4,7 @@
  * and IN_PakWrite.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "input/in_pak.h"
@@ -28,6 +29,16 @@ static const char name_letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 static const char note_punctuation[] = "!\"#`*+,-./:=?@";
 
 static PakState state;
+static PakImportFn import_fn;
+
+/**
+ * Sets the import seam.
+ * @param import The seam.
+ */
+void Pak_ImportSet(PakImportFn import)
+{
+    import_fn = import;
+}
 
 /**
  * Reads a big endian halfword.
@@ -358,11 +369,14 @@ int Pak_Load(int slot)
         return status;
     memset(state.profile_names, 0, sizeof state.profile_names);
     state.profile_ok = false;
+    state.players = 0;
     state.players_note = Pak_PlayersFind(state.notes);
     if (state.players_note >= 0 && Pak_PlayersRead(image, state.players_note, packet) == MOTECH_OK) {
         state.profile_ok = true;
         for (int i = 0; i < PAK_PROFILES; ++i)
             state.profile_ok = Pak_NameText(packet + (size_t)i * PROFILE_BYTES, state.profile_names[i]) && state.profile_ok;
+        for (int i = 0; state.profile_ok && i < PAK_PROFILES; ++i)
+            state.players += state.profile_names[i][0] != 0;
     }
     return MOTECH_OK;
 }
@@ -481,6 +495,100 @@ static int dex_load(void)
 }
 
 /**
+ * Writes a fresh player note with four empty profiles on the card of the slot.
+ * @return MOTECH_OK, or the error that made the result page say so.
+ */
+static int player_create(void)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    static const uint8_t title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES] = {0};
+    PakNote notes[PAK_NOTES];
+    unsigned pages[PAK_PLAYER_NOTE_PAGES];
+    int free_note = -1;
+    unsigned found = 0;
+    if (!state.present) {
+        result(PAK_PAGE_NOPLAYERS, "NO CONTROLLER PAK IN THIS SLOT");
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    if (state.players_note >= 0 && state.profile_ok)
+        return MOTECH_OK; /* the player note is sound and holds no names: the profile list is the place to name one */
+    int status = Pak_CardRead(state.slot, image);
+    if (status >= 0 && state.players_note >= 0)
+        status = Pak_NoteErase(image, state.players_note);
+    if (status >= 0)
+        status = Pak_NotesScan(image, notes, nullptr);
+    for (int n = 0; status >= 0 && n < PAK_NOTES && free_note < 0; ++n)
+        if (!notes[n].used)
+            free_note = n;
+    for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; status >= 0 && page < IN_CPAK_PAGES && found < PAK_PLAYER_NOTE_PAGES; ++page)
+        if (be16(image + INDEX_TABLE + page * 2u) == IN_CPAK_INDEX_FREE)
+            pages[found++] = page;
+    if (status < 0 || free_note < 0 || found < PAK_PLAYER_NOTE_PAGES) {
+        result(PAK_PAGE_NOPLAYERS, status < 0 ? "THE CONTROLLER PAK COULD NOT BE READ" : "THE CARD HAS NO ROOM FOR A PLAYER");
+        return status < 0 ? status : MOTECH_ERR_IO;
+    }
+    for (unsigned i = 0; i < PAK_PLAYER_NOTE_PAGES; ++i) {
+        uint8_t *entry = image + INDEX_TABLE + pages[i] * 2u;
+        const unsigned next = i + 1 < PAK_PLAYER_NOTE_PAGES ? pages[i + 1] : IN_CPAK_INDEX_END;
+        entry[0] = (uint8_t)(next >> 8);
+        entry[1] = (uint8_t)next;
+    }
+    uint8_t *record = image + NOTE_TABLE + (size_t)free_note * IN_CPAK_NOTE_BYTES;
+    memset(record, 0, IN_CPAK_NOTE_BYTES);
+    memcpy(record, "NRWE", 4);
+    record[NOTE_COMPANY] = 0x35;
+    record[NOTE_COMPANY + 1] = 0x31;
+    record[NOTE_FIRST_PAGE] = (uint8_t)(pages[0] >> 8);
+    record[NOTE_FIRST_PAGE + 1] = (uint8_t)pages[0];
+    memcpy(record + NOTE_NAME, title, sizeof title);
+    status = Pak_PlayersWrite(image, free_note, packet);
+    if (status >= 0) {
+        IN_CpakIndexSeal(image);
+        status = Pak_CardWrite(state.slot, image);
+    }
+    if (status >= 0)
+        status = Pak_Load(state.slot);
+    if (status < 0) {
+        result(PAK_PAGE_NOPLAYERS, "THE PLAYER COULD NOT BE CREATED");
+        return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Opens the picker through the import seam and loads the picked Controller Pak into the slot.
+ * @param next Receives the page to show.
+ * @return MOTECH_OK for every outcome the pages show: players found, a cancel, an unrecognized file or no players.
+ */
+static int pak_import(PakPage *next)
+{
+    char label[PAK_NAME_BYTES * 4] = "";
+    if (!import_fn) {
+        fprintf(stderr, "pak page: Import Player used before the import seam was set\n");
+        abort();
+    }
+    const int slot = state.slot;
+    int status = import_fn(slot, label, sizeof label);
+    if (status >= 0 && label[0] == 0) {
+        *next = PAK_PAGE_NOPLAYERS; /* the picker was cancelled */
+        return MOTECH_OK;
+    }
+    if (status >= 0)
+        status = Pak_Load(slot);
+    if (status < 0) {
+        result(PAK_PAGE_NOPLAYERS, "ERROR UNRECOGNIZED");
+        *next = PAK_PAGE_RESULT;
+    } else if (state.players == 0) {
+        result(PAK_PAGE_NOPLAYERS, "NO PLAYERS FOUND");
+        *next = PAK_PAGE_RESULT;
+    } else {
+        *next = PAK_PAGE_PROFILES;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Takes one action of a page and moves to the next page.
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.
@@ -494,14 +602,13 @@ int Pak_Act(int id, int delta)
     if (id >= PAK_ID_SLOT && id < PAK_ID_SLOT + PAK_SLOTS) {
         status = Pak_Load(id - PAK_ID_SLOT);
         if (status == MOTECH_ERR_NOT_FOUND) {
-            result(PAK_PAGE_SLOTS, "NO CONTROLLER PAK IN THIS SLOT");
-            next = PAK_PAGE_ABSENT;
+            next = PAK_PAGE_NOPLAYERS;
             status = MOTECH_OK;
         } else if (status < 0) {
             result(PAK_PAGE_SLOTS, "THE CONTROLLER PAK COULD NOT BE READ");
             next = PAK_PAGE_RESULT;
         } else {
-            next = PAK_PAGE_PROFILES;
+            next = state.players == 0 ? PAK_PAGE_NOPLAYERS : PAK_PAGE_PROFILES;
         }
     } else if (id >= PAK_ID_PROFILE && id < PAK_ID_PROFILE + PAK_PROFILES) {
         state.profile = id - PAK_ID_PROFILE;
@@ -565,6 +672,13 @@ int Pak_Act(int id, int delta)
             break;
         case PAK_ID_OK:
             next = state.return_page;
+            break;
+        case PAK_ID_CREATE:
+            status = player_create();
+            next = status < 0 ? PAK_PAGE_RESULT : PAK_PAGE_PROFILES;
+            break;
+        case PAK_ID_IMPORT:
+            status = pak_import(&next);
             break;
         default:
             return MOTECH_ERR_NOT_FOUND;
@@ -638,8 +752,9 @@ int Pak_Back(void)
         return show(PAK_PAGE_NOTE);
     case PAK_PAGE_DEXDRIVE:
         return show(PAK_PAGE_PROFILES);
+    case PAK_PAGE_NOPLAYERS:
+        return show(PAK_PAGE_SLOTS);
     case PAK_PAGE_RESULT:
-    case PAK_PAGE_ABSENT:
         return show(state.return_page);
     default:
         return MOTECH_ERR_INVALID;

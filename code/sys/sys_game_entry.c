@@ -67,6 +67,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pak_pages.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -1147,9 +1148,19 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     char cvar_name[16];
     if (Com_PakCvarName(slot, cvar_name, sizeof cvar_name) != COM_SEAT_OK)
         return MOTECH_ERR_INVALID;
-    (void)motech_cvar_set(motech_engine_cvars(engine), cvar_name, saved);
+    MoTechCvarRegistry *vars = motech_engine_cvars(engine);
+    const MoTechCvar *held = motech_cvar_find(vars, cvar_name);
+    char before[INST_PATH] = "";
+    if (held && held->string)
+        snprintf(before, sizeof before, "%s", held->string);
+    (void)motech_cvar_set(vars, cvar_name, saved);
+    int rc = IN_PakReload(slot);
+    if (rc != MOTECH_OK) { /* a file the plugin cannot read as a card leaves the seat on the card it had */
+        (void)motech_cvar_set(vars, cvar_name, before);
+        (void)IN_PakReload(slot);
+        return MOTECH_ERR_FORMAT;
+    }
     (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
-    const int rc = IN_PakReload(slot);
     if (rc == MOTECH_OK && out_label && label_cap)
         snprintf(out_label, label_cap, "%s", path_leaf(saved));
     return rc;
@@ -1347,6 +1358,7 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
+    Pak_ImportSet(Sys_PickAndLoadControllerPak);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;
 }

@@ -9,8 +9,8 @@
 f32 Graphu64_ApproachValue(f32, f32, f32);
 
 void Playerai_UpdateReactionReserve(void *player) {
-    if ((((struct PlayerTintBlendStateView *) ((s8 *) player))->health) != 0) {
-        (((struct PlayerTintBlendStateView *) ((s8 *) player))->reactionReserve) = Graphu64_ApproachValue((((struct PlayerTintBlendStateView *) ((s8 *) player))->reactionReserve), g_playerReactionReserveTarget, g_playerReactionReserveApproachRate);
+    if ((((struct SharedPlayer *) ((s8 *) player))->health) != 0) {
+        (((struct SharedPlayer *) ((s8 *) player))->reserve) = Graphu64_ApproachValue((((struct SharedPlayer *) ((s8 *) player))->reserve), g_playerReactionReserveTarget, g_playerReactionReserveApproachRate);
     }
 }
 
@@ -18,7 +18,7 @@ void Playerai_UpdateReactionReserve(void *player) {
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 extern void Barrel_FillDamagePacket(Shared_ReactionInteraction *, void *, s32, f32, s32, void *);
 
-void Playerai_AddReactionReserve(Shared_ReactionPlayer *actor, f32 amount, void *source) {
+void Playerai_AddReactionReserve(SharedPlayer *actor, f32 amount, void *source) {
     Shared_ReactionInteraction packet;
     f32 value;
     f32 limited;
@@ -30,6 +30,6 @@ void Playerai_AddReactionReserve(Shared_ReactionPlayer *actor, f32 amount, void 
     actor->reserve = limited;
     if (gReactionReserveMaximum <= limited) {
         Barrel_FillDamagePacket(&packet, source, 0x40000, 25.599998f, 128, 0);
-        Playerai_ApplyDamagePacket((Shared_ReactionActor *)actor, &actor->damageState, &packet);
+        Playerai_ApplyDamagePacket((LevelActor *)actor, &actor->actor.behavior.flags, &packet);
     }
 }

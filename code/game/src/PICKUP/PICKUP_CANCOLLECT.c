@@ -10,8 +10,8 @@
 
 /* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity_PickupCancollect, a g_pickupHealthDefinitions item when Player_GetMaxHealth_Player exceeds the actor's count at 0x5E4, any g_pickupAmmoDefinitions item, and a g_pickupSpecialDefinitions item unless it is item 0xBD6. */
 extern s32 InstHdr_GetActorType(void *prop);
-extern s32 Player_GetAmmoCapacity(ActorPickupCanCollect *actor, int index);
-extern s32 Player_GetMaxHealth(ActorPickupCanCollect *actor);
+extern s32 Player_GetAmmoCapacity(SharedPlayer *actor, int index);
+extern s32 Player_GetMaxHealth(SharedPlayer *actor);
 static inline PowerupIdEntry *find_entry(char *table, s32 count, s32 size, s32 id) {
     PowerupIdEntry *entry;
     s32 i;
@@ -23,7 +23,7 @@ static inline PowerupIdEntry *find_entry(char *table, s32 count, s32 size, s32 i
     return 0;
 }
 extern void *Pickup_FindBonusEntry(s32 bonusId);
-s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
+s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     PowerupIdEntry *powerup;
     PowerupIdEntry *weapon;
     PowerupIdEntry *item;
@@ -34,14 +34,14 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
     s32 noState3;
     s32 noState7;
     s32 i;
-    ActorPickupCanCollect *player;
+    SharedPlayer *player;
     id = InstHdr_GetActorType(((void *)(prop)));
     if (((actor)->type == 1 && ((actor)->flags & 0x300000) != 0)) {
         player = actor;
-        if (player->count == 0) {
+        if (player->health == 0) {
             return 0;
         }
-        if (g_gameSettings.counters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->model))->fragTagEnabled != 0) {
+        if (g_gameSettings.counters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled != 0) {
 #line 42
             return 1;
         }
@@ -49,7 +49,7 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
         if (powerup != 0) {
             noState3 = 1;
             noState7 = 1;
-            if (player->team == g_playerSpecialModelIds[0] || player->team == g_playerSpecialModelIds[1]) {
+            if (player->actor.type == g_playerSpecialModelIds[0] || player->actor.type == g_playerSpecialModelIds[1]) {
                 return 1;
             }
             if (player->slots[powerup->index].pad1 != -1) {
@@ -70,14 +70,14 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
         weapon = find_entry((char *)&g_pickupWeaponDefinitions, 5, 20, id);
         if (weapon != 0) {
             level = Player_GetAmmoCapacity(player, weapon->index);
-            if (player->team == g_playerSpecialModelIds[0] || player->team == g_playerSpecialModelIds[1]) {
+            if (player->actor.type == g_playerSpecialModelIds[0] || player->actor.type == g_playerSpecialModelIds[1]) {
                 return 1;
             }
-            return player->levels[weapon->index] < level;
+            return player->ammo[weapon->index] < level;
         }
         item = find_entry((char *)&g_pickupHealthDefinitions, 7, 24, id);
         if (item != 0) {
-            return player->count < Player_GetMaxHealth(player);
+            return player->health < Player_GetMaxHealth(player);
         }
         bonus = Pickup_FindBonusEntry(id);
         if (bonus != 0) {
@@ -85,7 +85,7 @@ s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor) {
         }
         special = find_entry((char *)&g_pickupSpecialDefinitions, 2, 16, id);
         if (special != 0) {
-            if ((player->team == g_playerSpecialModelIds[0] || player->team == g_playerSpecialModelIds[1]) && special->id != 3030) {
+            if ((player->actor.type == g_playerSpecialModelIds[0] || player->actor.type == g_playerSpecialModelIds[1]) && special->id != 3030) {
                 return 1;
             }
             return special->id != 3030;

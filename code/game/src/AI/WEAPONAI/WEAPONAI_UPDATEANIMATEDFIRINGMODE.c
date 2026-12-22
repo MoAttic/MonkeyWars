@@ -78,11 +78,11 @@ static inline s32 released(void *actor, Player *player) {
 void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     Player *player;
     CVector3 *position;
-    PlayerCameraTargetView *target;
+    GameplayCamera *target;
 
     player = ((Player *)(actor->behavior.animation));
 #line 78
-    target = ((PlayerCameraTargetView *)(player->camera));
+    target = ((GameplayCamera *)(player->camera));
 #line 79
     if (target != 0) {
         position = &target->position;
@@ -102,10 +102,10 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
         if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode.classMode)) {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1019);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1229);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1229);
 #line 99
         }
     }

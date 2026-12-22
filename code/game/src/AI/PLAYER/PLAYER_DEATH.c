@@ -152,7 +152,7 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     if (((struct SharedPlayer *)player)->actionState == 39) {
         Player_SetPlayerState(player, attacker, 2);
     }
-    ((struct Shared_ActorView *)player)->reservedWord1218 = 0;
+    ((SharedPlayer *)player)->impactTwistPending = 0;
     Link_DispatchActorLinks(attacker, 1, attacker);
     Player_ReleaseObjectHandles(player);
     Playerai_ResetDamageTimers(((s32)(player)));

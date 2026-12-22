@@ -1164,8 +1164,6 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
 #line 1084
     world = &g_world;
     if (reset) {
-        ((Shared_ActorView *)player)->reservedWord864 = 0;
-        ((Shared_ActorView *)player)->reservedWord868 = 0;
     }
     if (g_frontendScreenStatus.settings.local) {
         count = Scene_FindPlacedObjectsByKey(world, -1, model, points, 32);

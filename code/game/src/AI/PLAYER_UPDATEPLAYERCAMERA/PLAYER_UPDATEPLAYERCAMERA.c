@@ -252,7 +252,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             if (((SharedPlayer *)player)->hudMovers[9].handle != score) {
                 OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[9].active, &g_hudScoreMoverScript);
                 ((SharedPlayer *)player)->hudMovers[9].handle = score;
-                ((Shared_ActorView *)player)->reservedWord11CC = 0;
+                ((SharedPlayer *)player)->scoreFrame = 0;
             }
             if (((SharedPlayer *)player)->hudMovers[9].state == 0) {
                 ((SharedPlayer *)player)->hudMovers[9].state = 1;
@@ -286,41 +286,41 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                     } else {
                         OnScreen_DrawSpriteResource(506, 0, x + scaleX * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((SharedPlayer *)player)->hudMovers[9].pad34))));
                     }
-                    ((Shared_ActorView *)player)->reservedWord1338 = 0;
-                    ((Shared_ActorView *)player)->reservedWord1334 = 0;
+                    ((SharedPlayer *)player)->killHistoryIndex = 0;
+                    ((SharedPlayer *)player)->killHistoryTail = 0;
                     for (i = 0; i < 8; i++) {
-                        ((((SharedPlayer *)player)->splitsA[i]) = (void *)(0));
+                        ((((SharedPlayer *)player)->killHistory[i]) = (void *)(0));
 #line 312
-                        ((SharedPlayer *)player)->splitsB[i] = 0xFF;
+                        ((SharedPlayer *)player)->killHistoryTimers[i] = 0xFF;
                     }
                 } else {
-                    if (++((Shared_ActorView *)player)->reservedWord11CC >= frames * 4) {
-                        ((Shared_ActorView *)player)->reservedWord11CC = 0;
+                    if (++((SharedPlayer *)player)->scoreFrame >= frames * 4) {
+                        ((SharedPlayer *)player)->scoreFrame = 0;
                         ((SharedPlayer *)player)->hudMovers[9].state = 1;
-                        ((Shared_ActorView *)player)->reservedWord1338 = 0;
-                        ((Shared_ActorView *)player)->reservedWord1334 = 0;
+                        ((SharedPlayer *)player)->killHistoryIndex = 0;
+                        ((SharedPlayer *)player)->killHistoryTail = 0;
                         for (i = 0; i < 8; i++) {
-                            ((((SharedPlayer *)player)->splitsA[i]) = (void *)(0));
+                            ((((SharedPlayer *)player)->killHistory[i]) = (void *)(0));
 #line 322
-                            ((SharedPlayer *)player)->splitsB[i] = 0xFF;
+                            ((SharedPlayer *)player)->killHistoryTimers[i] = 0xFF;
                         }
                     }
                     if (hudRules()->enabled != 0) {
                         OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((SharedPlayer *)player)->hudMovers[9].pad34))));
                     }
                     if (hudRules()->teams != 0) {
-                        OnScreen_DrawSpriteResource(516, ((Shared_ActorView *)player)->reservedWord11CC % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
+                        OnScreen_DrawSpriteResource(516, ((SharedPlayer *)player)->scoreFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
                                       scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((SharedPlayer *)player)->hudMovers[9].pad34))));
                     } else {
-                        OnScreen_DrawSpriteResource(506, ((Shared_ActorView *)player)->reservedWord11CC % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
+                        OnScreen_DrawSpriteResource(506, ((SharedPlayer *)player)->scoreFrame % frames, x + scaleX * 8.0f, y + scaleY * 16.0f,
                                       scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)((*(f32 *)((SharedPlayer *)player)->hudMovers[9].pad34))));
                     }
                     OnScreen_SetupTextRendering();
                     OnScreen_SetTextScale(1.0f, 1.0f);
                     if (g_gameSettings.counters.enabled == 0) {
                         /* Names scroll right to left, each fading out from 0xFF in steps of 6. */
-                        for (i = ((Shared_ActorView *)player)->reservedWord1338; i >= ((Shared_ActorView *)player)->reservedWord1334; i--) {
-                            if (((void *)(((SharedPlayer *)player)->splitsA[i]))!= NULL) {
+                        for (i = ((SharedPlayer *)player)->killHistoryIndex; i >= ((SharedPlayer *)player)->killHistoryTail; i--) {
+                            if (((void *)(((SharedPlayer *)player)->killHistory[i]))!= NULL) {
 #line 341
                                 if (g_frontendCurrentVideoModeIndex == 0 && g_playerWeaponClassMode.classMode == 1) {
                                     nameZoom = 0.75f;
@@ -330,7 +330,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                     indent = 0;
                                 }
                                 scaleX *= nameZoom;
-                                snprintf(text, sizeof text, s_hudPlayerNameFormat, ((struct Shared_HudOwner *)(((SharedPlayer *)(((SharedPlayer *)player)->splitsA[i]))->record))->name);
+                                snprintf(text, sizeof text, s_hudPlayerNameFormat, ((struct Shared_HudOwner *)(((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))->record))->name);
                                 Player_CollapseKillSpaces(text);
 #line 350
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
@@ -339,25 +339,25 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                 w = Menu_MeasureLine(text, textScale, textScale);
                                 ((SharedPlayer *)player)->nameWidths[i] = w;
                                 width = w;
-                                for (j = ((Shared_ActorView *)player)->reservedWord1338; i < j; j--) {
+                                for (j = ((SharedPlayer *)player)->killHistoryIndex; i < j; j--) {
                                     width += ((SharedPlayer *)player)->nameWidths[j] + 8;
                                 }
                                 left = (x - 12.0f) + indent;
                                 top = y + 4.0f;
                                 Onscrn_DrawTextF(text, left - width + 2, (top + 2) + scaleY * 16.0f,
-                                              ((SharedPlayer *)player)->splitsB[i], 0, 0, scaleX * 0.5f, scaleY);
-                                if (((Shared_HudPlayer *)(((SharedPlayer *)player)->splitsA[i]))== player) {
+                                              ((SharedPlayer *)player)->killHistoryTimers[i], 0, 0, scaleX * 0.5f, scaleY);
+                                if (((Shared_HudPlayer *)(((SharedPlayer *)player)->killHistory[i]))== player) {
 #line 364
                                     OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
                                 } else {
                                     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
                                 }
-                                Onscrn_DrawTextF(text, left - width, top + scaleY * 16.0f, ((SharedPlayer *)player)->splitsB[i], 0, 0,
+                                Onscrn_DrawTextF(text, left - width, top + scaleY * 16.0f, ((SharedPlayer *)player)->killHistoryTimers[i], 0, 0,
                                               scaleX * 0.5f, scaleY);
-                                ((SharedPlayer *)player)->splitsB[i] -= 6;
-                                if (((SharedPlayer *)player)->splitsB[i] < 0) {
-                                    ((SharedPlayer *)player)->splitsB[i] = 0;
-                                    ((Shared_ActorView *)player)->reservedWord1334 = (((Shared_ActorView *)player)->reservedWord1334 + 1) % 8;
+                                ((SharedPlayer *)player)->killHistoryTimers[i] -= 6;
+                                if (((SharedPlayer *)player)->killHistoryTimers[i] < 0) {
+                                    ((SharedPlayer *)player)->killHistoryTimers[i] = 0;
+                                    ((SharedPlayer *)player)->killHistoryTail = (((SharedPlayer *)player)->killHistoryTail + 1) % 8;
                                 }
                                 scaleX /= nameZoom;
                                 scaleY /= nameZoom;
@@ -1350,12 +1350,12 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     ((GameplayCamera *)((SharedPlayer *)player)->view)->monochrome = ((SharedPlayer *)player)->score;
 #line 1341
-    ((GameplayCamera *)((SharedPlayer *)player)->view)->reservedHalf = ((SharedPlayer *)player)->pendingBonus;
+    ((GameplayCamera *)((SharedPlayer *)player)->view)->reservedHalf = ((SharedPlayer *)player)->forceMarkerCounter;
 #line 1342
   }
-  if (((SharedPlayer *)player)->pendingBonus != 0)
+  if (((SharedPlayer *)player)->forceMarkerCounter != 0)
   {
-    count = ((SharedPlayer *)player)->pendingBonus;
+    count = ((SharedPlayer *)player)->forceMarkerCounter;
     drain = (count * 2) / 3;
     if (drain < 5)
     {
@@ -1363,11 +1363,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     if (count < drain)
     {
-      ((SharedPlayer *)player)->pendingBonus = 0;
+      ((SharedPlayer *)player)->forceMarkerCounter = 0;
     }
     else
     {
-      ((SharedPlayer *)player)->pendingBonus = count - drain;
+      ((SharedPlayer *)player)->forceMarkerCounter = count - drain;
     }
   }
   TeamSelect_UpdateDraftPanel(((SharedPlayer *)player)->weaponWheel, player, 0);

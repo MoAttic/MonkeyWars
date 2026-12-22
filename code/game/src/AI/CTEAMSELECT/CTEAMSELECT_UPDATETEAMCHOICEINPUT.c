@@ -6,7 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
 s32 Cteamselect_TryConfirmTeamChoice(void *menu, void *player) {
-    if (((((struct ControllerButtonFlagsView *) (((s8 *)(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->controller))))->buttons) & 0x8000) && ((((struct Record *) (((s8 *)(((struct TeamMenuPlayerLinksView *) ((s8 *) player))->options))))->team) != 0xFF)) {
+    if (((((struct ControllerButtonFlagsView *) (((s8 *)(((struct SharedPlayer *) ((s8 *) player))->controller))))->buttons) & 0x8000) && ((((struct Record *) (((s8 *)(((struct SharedPlayer *) ((s8 *) player))->record))))->team) != 0xFF)) {
 #line 10
         (((struct Object6C *) ((s8 *) menu))->value) = -1;
         return 1;
@@ -21,12 +21,12 @@ void Cteamselect_UpdateTeamChoiceInput(char *menu, void *player) {
     s32 result;
     s32 value;
     char *entry;
-    flags = (((struct ControllerButtonFlagsView *)(((TeamWeaponRuntimePlayerView *) player)->controller)))->buttons & 0x8000;
+    flags = (((struct ControllerButtonFlagsView *)(((SharedPlayer *) player)->controller)))->buttons & 0x8000;
 #line 24
     state = *(s32 *)menu;
     if ((state == 0) || (state == 3)) {
         if ((g_gameSettings.counters.teams != 0) &&
-            ((((struct Record *)(((TeamWeaponRuntimePlayerView *) player)->options)))->team == 0xFF)) {
+            ((((struct Record *)(((SharedPlayer *) player)->record)))->team == 0xFF)) {
 #line 28
             Cteamselect_InitTeamChoices((void *)menu);
             *(s32 *)menu = 1;
@@ -34,9 +34,9 @@ void Cteamselect_UpdateTeamChoiceInput(char *menu, void *player) {
             return;
         }
     }
-    ((TeamWeaponRuntimePlayerView *)(player))->shieldDuration = g_teamWheelPlayerShieldDuration;
-    ((TeamWeaponRuntimePlayerView *)(player))->locked = 1;
-    ((TeamWeaponRuntimePlayerView *)(player))->lockState = 1;
+    ((SharedPlayer *)(player))->shield = g_teamWheelPlayerShieldDuration;
+    ((SharedPlayer *)(player))->locked = 1;
+    ((SharedPlayer *)(player))->frozen = 1;
     result = Cteamselect_GetFourWayStickSlot(player);
     if (result != ((TeamMenuSelectionPairView *)(menu))->hover) {
         if (result != -1) {
@@ -50,7 +50,7 @@ void Cteamselect_UpdateTeamChoiceInput(char *menu, void *player) {
                 if (result != ((TeamMenuSelectionPairView *)(menu))->cursor) {
                     ((TeamMenuSelectionPairView *)(menu))->cursor = result;
                 }
-                (((struct Record *)(((TeamWeaponRuntimePlayerView *) player)->options)))->team = value;
+                (((struct Record *)(((SharedPlayer *) player)->record)))->team = value;
 #line 51
             } else {
                 return;

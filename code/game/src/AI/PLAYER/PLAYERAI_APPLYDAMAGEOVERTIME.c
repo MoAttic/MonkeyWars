@@ -48,7 +48,7 @@ int Playerai_HasActiveView(void *object) {
     GameplayCamera *nested = ((GameplayCamera *)(object_record->owner));
 #line 48
     if (nested != 0) {
-        return nested->sceneEffects.entries != 0;
+        return nested->disabled != 0;
     }
     return 0;
 }

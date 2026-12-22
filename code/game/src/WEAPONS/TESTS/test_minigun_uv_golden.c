@@ -1,5 +1,5 @@
 /**
- * @module Golden test of the Minigun viewmodel texture mapping (card 7HYcCX4Na-qv).
+ * @module Golden test of the Minigun viewmodel texture mapping.
  *
  * The skew on the barrel housing came from vertices that lost their per vertex texture coordinate override, so two
  * triangles that share a seam vertex read one coordinate where the cartridge gave each its own. The imported model

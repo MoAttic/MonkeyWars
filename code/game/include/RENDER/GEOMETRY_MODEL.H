@@ -58,6 +58,14 @@ MoTechVfs *Geometry_ModelsVfs(void);
 void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index);
 
 /**
+ * Resolves a cartridge object directory key through the world's indexed directory and registers the model key.
+ * Stops the game when the object directory key is not present in the indexed directory.
+ * @param key Cartridge source key the cache requests the model by.
+ * @param resource_key Object directory key returned by Scene_GetIndexedModelResource.
+ */
+void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key);
+
+/**
  * Loads the model of a registered key through Pack_ModelLoad as one Sys_Jobs job and waits for it. Stops the game
  * when the key was never registered or the pack has no such model.
  * @param key Cartridge source key.
@@ -93,6 +101,25 @@ uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part);
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw);
+
+/**
+ * Stores a copy of the cartridge section 5 hit-box table for a loaded model key.
+ * @param key Cartridge source key of the model.
+ * @param data Pointer to the raw section 5 bytes.
+ * @param bytes Size of the section 5 bytes.
+ */
+void Geometry_ModelHitboxesSet(uint32_t key, const void *data, uint32_t bytes);
+
+/**
+ * Returns the stored section 5 hit-box table of a loaded model key, or null when the model had none.
+ * @param key Cartridge source key of a loaded model.
+ * @return Pointer to the stored section 5 table, or null.
+ */
+void *Geometry_ModelHitboxes(uint32_t key);
+
+void Geometry_ModelAttachmentsSet(uint32_t key, const void *data, uint32_t bytes);
+
+void *Geometry_ModelAttachments(uint32_t key);
 
 /**
  * Reads the key out of the model block of a cache resource.

@@ -5,51 +5,19 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
+#include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 
 /* 802609CC.CPP */
 /* Quantizes a float into a range's bit width and writes the value into the packed bit words at an address. */
 
-inline static void write_bits(u32 value, u32 bitAddress, u32 bitWidth)
+inline static void write_bits(u32 value, uintptr_t bitAddress, u32 bitWidth)
 {
-  u32 wordAddress;
-  s32 bitOffset;
-  s32 highWordShift;
-  u32 fieldMask;
-  u32 maskedValue;
-  u32 bitShift;
-  u32 highWordValue;
-  u32 lowWordValue;
-  u32 lowWordMask;
-  PackedBitWords *words;
-  fieldMask = (1 << bitWidth) - 1;
-  lowWordMask = fieldMask;
-  bitOffset = bitAddress & 0x1F;
-  bitShift = bitOffset;
-  maskedValue = value & fieldMask;
-  if (bitOffset == 0)
-  {
-    lowWordValue = maskedValue;
-    fieldMask = 0;
-    highWordValue = 0;
-  }
-  else
-  {
-    lowWordMask = fieldMask << bitShift;
-    highWordShift = 32 - bitShift;
-    fieldMask >>= highWordShift;
-    lowWordValue = maskedValue << bitShift;
-    highWordValue = maskedValue >> highWordShift;
-  }
-  wordAddress = (bitAddress & 0xF0000000) | (((u32) (bitAddress & 0x0FFFFFE0)) >> 3);
-  words = ((PackedBitWords *)(wordAddress));
-#line 45
-  words->low = (words->low & (~lowWordMask)) | lowWordValue;
-  words->high = (words->high & (~fieldMask)) | highWordValue;
+  Polytrak2_WriteBitsAtAddress(bitAddress, bitWidth, value);
 }
 
 /* Decodes element elementIndex of a packed bit-field float array into a float scaled into its range. Adapted from Polytrak2_ReadQuantizedFloatAtAddress, inlined as a helper (with the width held in a local) called with a base plus width-times-index bit address and the record's range. */
 
-static inline f32 decode(s32 bitAddress, Polytrak2QuantizationRange range) {
+static inline f32 decode(uintptr_t bitAddress, Polytrak2QuantizationRange range) {
     s32 shift;
     u32 *word;
     u32 value;
@@ -59,10 +27,8 @@ static inline f32 decode(s32 bitAddress, Polytrak2QuantizationRange range) {
     u32 width;
 
     width = range.value;
-    word = ((u32 *)(((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3))));
-#line 63
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (s32)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -84,7 +50,7 @@ static inline f32 decode(s32 bitAddress, Polytrak2QuantizationRange range) {
     return result;
 }
 
-f32 Polytrak2_ReadQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationRange range) {
+f32 Polytrak2_ReadQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range) {
     s32 shift;
     u32 *word;
     u32 value;
@@ -92,10 +58,8 @@ f32 Polytrak2_ReadQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationR
     f64 converted;
     f32 result;
 
-    word = ((u32 *)(((bitAddress & 0xF0000000) |
-                    ((u32) (bitAddress & 0x0FFFFFE0) >> 3))));
-#line 95
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (s32)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -117,7 +81,7 @@ f32 Polytrak2_ReadQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationR
     return result;
 }
 
-void Polytrak2_WriteQuantizedFloatAtAddress(s32 bitAddress, Polytrak2QuantizationRange range, f32 sourceValue)
+void Polytrak2_WriteQuantizedFloatAtAddress(uintptr_t bitAddress, Polytrak2QuantizationRange range, f32 sourceValue)
 {
   f32 unscaledValue;
   f32 roundedScaledValue;
@@ -149,9 +113,9 @@ void Polytrak2_WriteQuantizedFloatAtAddress(s32 bitAddress, Polytrak2Quantizatio
   write_bits(quantizedValue, bitAddress, range.value);
 }
 
-f32 Polytrak2_ReadQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRange range) {
-    u32 bitAddress;
-    u32 *streamPtr;
+f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range) {
+    uintptr_t bitAddress;
+    uintptr_t *streamPtr;
     s32 shift;
     u32 *word;
     u32 value;
@@ -165,10 +129,8 @@ f32 Polytrak2_ReadQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRan
     bitAddress = *streamPtr;
     local.range = range;
     width = local.range.value;
-    word = ((u32 *)(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3))));
-#line 167
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (s32)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -192,7 +154,7 @@ f32 Polytrak2_ReadQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRan
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeQuantizedArray(void *decodeArray, int baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeQuantizedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;
@@ -200,11 +162,11 @@ void Polytrak2_InitializeQuantizedArray(void *decodeArray, int baseBitAddress, P
 }
 
 f32 Polytrak2_GetQuantizedArrayElement(DecodeArray *packedArray, s32 elementIndex) {
-    return decode(packedArray->base + (packedArray->range.value * elementIndex), packedArray->range);
+    return decode(packedArray->base + ((uintptr_t)packedArray->range.value * (uintptr_t)elementIndex), packedArray->range);
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeUnsignedArray(void *decodeArray, int baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeUnsignedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;
@@ -212,19 +174,17 @@ void Polytrak2_InitializeUnsignedArray(void *decodeArray, int baseBitAddress, Po
 }
 
 int Polytrak2_GetUnsignedArrayElement(BitFieldSource *packedArray, int elementIndex) {
-    int bitAddress;
+    uintptr_t bitAddress;
     int shift;
-    int *word;
+    u32 *word;
     unsigned int value;
     unsigned int next;
     unsigned int width;
 
     width = packedArray->width;
-    bitAddress = packedArray->base + (width * elementIndex);
-    word = ((int *)(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
-#line 222
-    shift = bitAddress & 0x1F;
+    bitAddress = packedArray->base + ((uintptr_t)width * (uintptr_t)elementIndex);
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (int)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -233,13 +193,13 @@ int Polytrak2_GetUnsignedArrayElement(BitFieldSource *packedArray, int elementIn
         value |= next;
     }
     if (width < 32U) {
-        value &= (1 << width) - 1;
+        value &= (1U << width) - 1U;
     }
-    return value;
+    return (int)value;
 }
 
 /** Initialize a packed array and its decoding range. */
-void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, int baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
+void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange valueRange, int elementCount) {
     DecodeArray *array = decodeArray;
     array->base = baseBitAddress;
     array->range = valueRange;
@@ -247,19 +207,17 @@ void Polytrak2_InitializeHighBitsSetArray(void *decodeArray, int baseBitAddress,
 }
 
 int Polytrak2_GetPackedHighBitsSetElement(BitFieldSource *packedArray, int elementIndex) {
-    int bitAddress;
+    uintptr_t bitAddress;
     int shift;
-    int *word;
+    u32 *word;
     unsigned int value;
     unsigned int next;
     unsigned int width;
 
     width = packedArray->width;
-    bitAddress = packedArray->base + (width * elementIndex);
-    word = ((int *)(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
-#line 256
-    shift = bitAddress & 0x1F;
+    bitAddress = packedArray->base + ((uintptr_t)width * (uintptr_t)elementIndex);
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (int)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -268,9 +226,9 @@ int Polytrak2_GetPackedHighBitsSetElement(BitFieldSource *packedArray, int eleme
         value |= next;
     }
     if (width < 32U) {
-        value &= (1 << width) - 1;
+        value &= (1U << width) - 1U;
     }
-    return value | (-1 << width);
+    return (int)(value | (~0U << width));
 }
 
 /** Store a scalar word plus a three-word record by value. */

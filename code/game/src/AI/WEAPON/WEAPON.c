@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/WORLD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -46,7 +47,7 @@ extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 /* 80231F5C_5.CPP */
-void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect) {
+void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, void *unused1, s32 effect) {
     AiTarget *target = aiTarget;
     Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(target->player)), effect);
 #line 48
@@ -137,7 +138,7 @@ s32 Weapon_CheckProfileFirePermission(SharedPlayer *pThis) {
         G_SoundFlat(3405);
         if (pThis->view != 0) {
             s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], pThis);
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, pThis->view,
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, pThis->view,
 
 #if defined(VERSION_EU_X)
                             ((char *)(g_weaponLockedNoticeTextEuX[settings->language])),
@@ -485,7 +486,7 @@ void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
     float v = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed * g_weaponSideYawSpeedScale;
 #line 458
 
-    if (use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
+    if (use_hd_weapon_models(g_gameSession.players->active.count)) {
         if (event->side == 2) {
             YawMatrixLocal(obj, -v);
         }
@@ -523,7 +524,7 @@ void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest 
     cueOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 494
     fireState->cueTimer = 0;
-    if (use_hd_actor_weapon_models(cueOwner->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
+    if (use_hd_actor_weapon_models(cueOwner->computerControlled != 0, g_gameSession.players->active.count)) {
         Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1017);
 #line 498
     } else {
@@ -551,7 +552,7 @@ void Weapon_ApplySideDependentYaw(void *object, Event *event) {
 
     speed = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed;
 #line 520
-    mode = g_playerWeaponClassMode.classMode;
+    mode = g_gameSession.players->active.count;
     if (use_hd_weapon_models(mode)) {
         switch (event->side) {
         case 1:
@@ -589,7 +590,7 @@ void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState
         Player_SetPlayerState(player, player, 2);
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
-        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actor)->behavior.animation)), 1019);
 #line 560
         } else {
@@ -675,7 +676,7 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     }
 
     if (Player_HasAmmoForMode(actor, ((SharedPlayer *)(actor))->selectedWeapon) == 0) {
-        if (Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, actor) == 0) {
+        if (Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, actor) == 0) {
             ((SharedPlayer *)(actor))->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
         }
     } else if (Weaponai_TryRequestFiringState(weaponActor, attack) == 0 &&
@@ -762,10 +763,9 @@ void Weapon_ApproachSpinPhaseAndRelease(void *actor, struct Dest *fireState) {
 }
 
 void Weapon_TranslateEventSixByPitch(void *matrix, void *eventStorage) {
-    ActorEffectEventView *event = eventStorage;
-    if (event->eventIndex == 6) {
+    Shared_PoseContext *event = eventStorage;
+    if (event->index == 6) {
         LevelActor *actor = ((LevelActor *)(event->actor));
-#line 717
         TranslateMatrixLocal(matrix, 0.0f, actor->behavior.pitch, 0.0f);
     }
 }

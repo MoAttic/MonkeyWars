@@ -20,10 +20,9 @@ void Playerai_PostMessageHistoryEntry(void *player, u8 *message, f32 size) {
     }
     snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
              sizeof ((SharedPlayer *)player)->messageHistory[0], "%s", (const char *)message);
-    messageCameraAddress = ((s32)((uintptr_t)(((SharedPlayer *)player)->view)));
-#line 23
-    if (messageCameraAddress != 0) {
-        Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, ((void *)(messageCameraAddress)),
+    void *messageCamera = ((SharedPlayer *)player)->view;
+    if (messageCamera != 0) {
+        Gsky_PostScaledScreenMessage(g_gameSession.players, messageCamera,
                       ((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
                       size);
     }

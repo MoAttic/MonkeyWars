@@ -50,7 +50,7 @@ static inline s32 can_fire(char *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 52
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 53
                           g_ammoCostFirstMessageDuration);
         }
@@ -84,7 +84,7 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
             G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 78
-                Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
+                Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 79
                               Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_ammoCostSecondMessageDuration);
             }

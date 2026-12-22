@@ -7,10 +7,12 @@
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "MENU/MENU_BUILD_STATE.H"
 
 u32 Defs_GetMemorySize(void);
 int IsModeThirteen(void);
-u8 *Menu_GetDynamicItemText(TextBoundsText *);
+u8 *Menu_GetDynamicItemText(MenuBuildEntry *);
 f32 Menu_MeasureLine(u8 *, f32, f32);
 void *Menu_GetListContext(s8 *);
 extern f32 g_menuTextScreenHeightScale;
@@ -21,7 +23,7 @@ extern f32 g_menuTextScreenWidthScale;
 extern f32 g_menuTextAlternateScreenHeightScale;
 extern TextBoundsFont g_menuFontStyles[];
 
-static __inline__ TextBoundsFont *textBoundsFont(TextBoundsText *text) {
+static __inline__ TextBoundsFont *textBoundsFont(MenuBuildEntry *text) {
     s32 style = 0;
     switch ((u32)text->flags & 0x3FE0) {
     case 32: style = 0; break;
@@ -41,40 +43,37 @@ static __inline__ TextBoundsFont *textBoundsFont(TextBoundsText *text) {
 
 /* Measures a text item into its metrics: size by kind (glyph run, image, three-part composite, box), then the scaled screen
  * rectangle from the item position (284 x 222 virtual screen). */
-void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
-    TextBoundsText part;
+void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
+    MenuBuildEntry part;
     CItemInfo first, second, third;
-    TextBoundsData *data;
+    GameplayCamera *data;
     TextBoundsFont *font;
     TextBoundsRecord23 *box;
     u8 *string;
     s32 count, width;
     f32 size, w, boxW, boxH, sx, sy, x, y;
 
-    data = Menu_GetListContext(((s8 *)(((struct TextBoundsDescriptor *)(text->descriptor))->listContextKey)));
-#line 55
+    data = (GameplayCamera *)Menu_GetListContext((s8 *)(((MenuBuildState *)(text->menu))->owner));
     metrics->m_ScaleY = g_menuTextDefaultScale;
     metrics->m_ScaleX = g_menuTextDefaultScale;
-    switch (text->mode) {
+    switch (text->type) {
     case 0:
     case 5:
         font = textBoundsFont(text);
         if (font->kind == 0) {
             size = font->width;
-            if (text->mode == 5) {
+            if (text->type == 5) {
                 string = Menu_GetDynamicItemText(text);
             } else {
-                string = ((u8 *)(((void **)(text->text))[MENU_LANGUAGE]));
-#line 67
+                string = ((u8 *)(((void **)(uintptr_t)(text->resource))[MENU_LANGUAGE]));
             }
             w = Menu_MeasureLine(string, size, size);
         } else {
             count = 0;
-            if (text->mode == 5) {
+            if (text->type == 5) {
                 string = Menu_GetDynamicItemText(text);
             } else {
-                string = ((u8 *)(((void **)(text->text))[MENU_LANGUAGE]));
-#line 75
+                string = ((u8 *)(((void **)(uintptr_t)(text->resource))[MENU_LANGUAGE]));
             }
             while (string != 0 && *string != 0 && *string != '\n') {
                 string++;
@@ -99,16 +98,15 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
         break;
     case 1:
         if ((IsModeThirteen() != 0 && (text->flags & 0x40000000)) ||
-            (g_frontendScreenStatus.settings.local != 0 && text->flags < 0 && Defs_GetMemorySize() == 0x400000)) {
+            (g_gameSettings.local != 0 && (s32)text->flags < 0 && Defs_GetMemorySize() == 0x400000)) {
             metrics->width = 284;
             metrics->height = 222;
         } else {
-            OnScreen_GetImageDimensions(((s32)((uintptr_t)(text->text))), 0, &metrics->width, &metrics->height);
-#line 104
+            OnScreen_GetImageDimensions((s32)text->resource, 0, &metrics->width, &metrics->height);
         }
         if ((text->flags & 0x10000000) && (boxW = metrics->width) != 0.0f && (boxH = metrics->height) != 0.0f) {
-            sx = data->width / boxW;
-            sy = data->height / boxH;
+            sx = data->viewWidth / boxW;
+            sy = data->viewHeight / boxH;
         } else {
             sx = g_hudReferenceViewportWidth * g_menuTextScreenWidthScale;
             sy = g_hudReferenceViewportHeight * g_menuTextAlternateScreenHeightScale;
@@ -119,19 +117,17 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
     case 2:
         first = *metrics;
         part = *text;
-        part.mode = 0;
+        part.type = 0;
         Menu_MeasureMenuText(&part, &first);
         second = *metrics;
         part = *text;
-        part.mode = 1;
-        ((part.text) = (void *)(0));
-#line 124
+        part.type = 1;
+        part.resource = 0;
         Menu_MeasureMenuText(&part, &second);
         third = *metrics;
         part = *text;
-        part.mode = 1;
-        ((part.text) = (void *)(0));
-#line 129
+        part.type = 1;
+        part.resource = 0;
         Menu_MeasureMenuText(&part, &third);
         width = second.width + third.width;
         if (width < first.width) {
@@ -141,10 +137,9 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
         metrics->height = first.height + second.height + (third.height - second.height) / 2;
         break;
     case 3:
-        box = ((TextBoundsRecord23 *)(text->text));
-#line 139
-        metrics->width = box->width * data->width / g_hudReferenceViewportWidth;
-        metrics->height = box->height * data->height / g_hudReferenceViewportHeight;
+        box = (TextBoundsRecord23 *)(uintptr_t)(text->resource);
+        metrics->width = box->width * data->viewWidth / g_hudReferenceViewportWidth;
+        metrics->height = box->height * data->viewHeight / g_hudReferenceViewportHeight;
         break;
     default:
         metrics->width = 1;

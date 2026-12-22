@@ -41,7 +41,7 @@ extern void GameObject_DrawBlobShadow(void *actor, CVector3 *offset, s32 raised)
 
 
 
-extern void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused);
+extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
 
 /** Report whether the nested pointer's word at 0x564 is nonzero. */
 int Playerai_HasActiveView(void *object) {
@@ -112,11 +112,11 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
 
     if (((SharedPlayer *)actor)->computerControlled != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
-            modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode.classMode) ? 0 : 23;
+            modelOffset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
             goto after;
         }
     }
-    modelOffset = use_hd_weapon_models(g_playerWeaponClassMode.classMode) ? 0 : 23;
+    modelOffset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
 after:
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((SharedPlayer *)actor)->weapon,
         ((WeaponInfo *)((void *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon])))->model + modelOffset,
@@ -176,7 +176,7 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
             Playerai_NoopDamageSourceCallback_de(player, source);
         }
         if (flag_10000) {
-            Playerai_ApplyPeriodicHazardDamage(((s32)(player)), ((s32)(source)));
+            Playerai_ApplyPeriodicHazardDamage(player, source);
 #line 165
         }
     }

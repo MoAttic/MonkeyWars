@@ -124,7 +124,7 @@ void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void
     if (matrix == NULL)
         return;
     const uint32_t key = Geometry_ModelBlockKey(*resource);
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .owner = (uint64_t)(uintptr_t)matrix};
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .owner = 0};
     Geometry_LookCurrent(&draw, prim, env);
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(key, &draw, sweep, filter, context);

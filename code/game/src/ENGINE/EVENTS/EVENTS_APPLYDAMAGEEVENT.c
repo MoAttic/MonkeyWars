@@ -11,6 +11,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/MODEL_TREE_REGION_OPERATIONS.H"
 #include "TYPES.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -168,7 +169,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
         effectPosition = position;
         effectPosition.y += k_damageEffectHeightOffset;
         zero.x = 0.0f; zero.y = 0.0f; zero.z = 0.0f;
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem,
+        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool,
                          target, target,
                          0, 0, 233, zero, rotation, effectPosition, 0, -1,
                          effectKind == 5 ? 3 : 1);
@@ -575,39 +576,41 @@ f32 Events_GetActorSizeScale(u8 *other) {
 _Static_assert(sizeof(Clip) <= sizeof(ContactEffectStyle), "Events_PlayClipEvent payload fits in the handler payload");
 void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEventKind, CVector3 soundPosition,
                    ContactEffectStyle clipParamsBits) {
-    ClipEventTargetView *targetActor = targetActorArg;
     Clip clipParams;
     __builtin_memcpy(&clipParams, &clipParamsBits, sizeof clipParams);
-    s32 *global = &g_gameSession.clockPaused;
-    s32 selected;
+    intptr_t selected;
     f32 scale;
+    (void)unusedSource;
+    (void)unusedEventKind;
 
     scale = k_clipEventDefaultScale;
     selected = -1;
-    if (global[0] != 0) {
+    if (g_gameSession.clockPaused != 0) {
         return;
     }
 
-    if (targetActor != 0) {
-        switch (targetActor->type) {
-        case 1:
-            if (*((s32 *)(targetActor->kind)) == targetActor->type) {
-#line 577
-                if (global[-371] & 0x40) {
+    if (targetActorArg != 0) {
+        const u8 kind = *(const u8 *)targetActorArg;
+        switch (kind) {
+        case 1: {
+            LevelActor *actor = targetActorArg;
+            if (actor->definition != 0 && *((s32 *)(actor->definition)) == 1) {
+                if (g_gameSettings.flags & 0x40) {
                     scale = k_clipEventFlagFortyScale;
-                } else if (global[-371] & 0x20) {
+                } else if (g_gameSettings.flags & 0x20) {
                     scale = k_clipEventFlagTwentyScale;
                 }
             }
-            selected = ((s32)(targetActor));
-#line 584
+            selected = (intptr_t)actor;
             break;
-        case 0:
-            selected = targetActor->value;
+        }
+        case 0: {
+            Shared_Particle *particle = targetActorArg;
+            selected = (intptr_t)particle->ownerId;
             break;
+        }
         case 2:
-            selected = ((s32)(targetActor));
-#line 590
+            selected = (intptr_t)targetActorArg;
             break;
         }
     }

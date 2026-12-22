@@ -61,23 +61,20 @@ void Player_SetFragTagItemFlag(struct MenuPromptKindView *record) {
     }
 }
 
-void Player_ConfigurePlayerMenuFlags(PlayerMenuFlagContext *object) {
- if(((uintptr_t)(object->parent))) ((SharedPlayer *)(object->parent))->roundResetWordA=1;
-#line 53
- ((ControllerPakMenuActorView *)(object->actor))->flags1c0 |= 0x01800000;
-#line 54
- ((ControllerPakMenuActorView *)(object->actor))->flags1c0 &= 0xFEFFFFFF;
-#line 55
- ((ControllerPakMenuActorView *)(object->actor))->flags58 |= 0x01800000;
-#line 56
- ((ControllerPakMenuActorView *)(object->actor))->flags210 &= 0xFE7FFFFF;
-#line 57
- ((ControllerPakMenuActorView *)(object->actor))->flags238 &= 0xFE7FFFFF;
-#line 58
- ((ControllerPakMenuActorView *)(object->actor))->flags260 &= 0xFE7FFFFF;
-#line 59
- if(g_gameSettings.counters.m_bFragTagOn) {((ControllerPakMenuActorView *)(object->actor))->flags120 |= 0x01000000; return;}
-#line 60
- ((ControllerPakMenuActorView *)(object->actor))->flags120 &= 0xFEFFFFFF;
-#line 61
+void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu) {
+    MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
+    if (menu->value1C != 0) {
+        ((SharedPlayer *)(uintptr_t)menu->value1C)->roundResetWordA = 1;
+    }
+    entries[11].flags |= 0x01800000;
+    entries[11].flags &= 0xFEFFFFFF;
+    entries[2].flags |= 0x01800000;
+    entries[13].flags &= 0xFE7FFFFF;
+    entries[14].flags &= 0xFE7FFFFF;
+    entries[15].flags &= 0xFE7FFFFF;
+    if (g_gameSettings.counters.m_bFragTagOn) {
+        entries[7].flags |= 0x01000000;
+        return;
+    }
+    entries[7].flags &= 0xFEFFFFFF;
 }

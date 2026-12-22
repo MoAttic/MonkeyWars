@@ -23,22 +23,19 @@
 
 
 
-static inline void remove_item(struct ListPakClearMenuItemList *list, struct MenuResourceItemView *item) {
+static inline void remove_item(MessageList *list, MenuBuildState *item) {
     struct MenuItemInputStateView *state;
+    MenuBuildDefinition *def = (MenuBuildDefinition *)item->definition;
 
-    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))!= 0) {
-#line 31
-        ((void (*)(void *, void *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))(item, list);
-#line 32
+    if (def != NULL && def->callback1 != NULL) {
+        ((void (*)(MenuBuildState *, MessageList *))(def->callback1))(item, list);
     }
-    state = ((struct MenuItemInputStateView *)(item->state));
-#line 34
+    state = (struct MenuItemInputStateView *)(item->input);
     state->a = 0;
     state->b = 0;
     state->c = 0;
-    List_RemoveIntrusive(list, item);
-    Cache_ReleaseResource(0, ((void *)(item->resource)));
-#line 39
+    List_RemoveIntrusive(&list->list, item);
+    Cache_ReleaseResource(0, item->allocation);
 }
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -49,7 +46,7 @@ static inline void remove_item(struct ListPakClearMenuItemList *list, struct Men
 
 
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-extern void * Menu_GetDynamicItemText(struct MenuItemTargetView *);
+extern void * Menu_GetDynamicItemText(void *);
 #else
 #endif
 
@@ -68,73 +65,54 @@ void *Menu_GetListContext(s8 *member) {
     return member - ((ptrdiff_t)offsetof(GameplayCamera, messageList));
 }
 
-void Menu_ClearMenuItemList(struct ListPakClearMenuItemList *list) {
-    struct MenuResourceItemView *item;
+void Menu_ClearMenuItemList(MessageList *list) {
+    MenuBuildState *item;
 
 loop:
-    item = ((struct MenuResourceItemView *)(list->head));
-#line 79
+    item = (MenuBuildState *)(list->list.head);
     if (item != 0) {
         remove_item(list, item);
         goto loop;
     }
 }
 
-void Menu_MeasureMenuItemText(struct MenuItemTargetView *object, f32 scale) {
+void Menu_MeasureMenuItemText(MenuBuildEntry *object, f32 scale) {
     void *target;
 
-    if (object->kind == 5) {
+    if (object->type == 5) {
         target = Menu_GetDynamicItemText(object);
     } else {
-
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        target = object->target[g_languageIndex];
+        target = ((void **)(uintptr_t)(object->resource))[g_languageIndex];
 #else
-        target = ((void *)(*((void **)(object->target))));
-#line 102
+        target = *((void **)(uintptr_t)(object->resource));
 #endif
     }
     Menu_MeasureLine(target, scale, scale);
 }
 
-/* Clears the two words at offsets 0x1C8 and 0x1CC of an object; Menu_StartMenuPulse_MenuDrawanimatedmenusprite, which follows it,
-   tests the word at 0x1CC. */
-
-
-void Menu_StopMenuPulse(struct Object1C8 *object) {
-    object->second = 0;
-    object->first = 0;
+void Menu_StopMenuPulse(MenuBuildState *object) {
+    object->pulseStep = 0;
+    object->pulseCounter = 0;
 }
 
-/* Starts a one-shot state: when the word at offset 0x1CC is clear it sets it and clears the word
-   at 0x1C8; Menu_StopMenuPulse_MenuDrawanimatedmenusprite clears both. */
-
-
-void Menu_StartMenuPulse(struct Object1C8 *object) {
-    if (object->second == 0) {
-        object->second = 1;
-        object->first = 0;
+void Menu_StartMenuPulse(MenuBuildState *object) {
+    if (object->pulseStep == 0) {
+        object->pulseStep = 1;
+        object->pulseCounter = 0;
     }
 }
 
-/* Advances the counter at offset 0x1C8 of an object by the step at 0x1CC and clears both once
-   the counter reaches 0x30. */
-
-
-void Menu_StepSpriteFrame(struct Object1C8 *object) {
-    object->first += object->second;
-    if (object->first >= 48) {
-        object->first = 0;
-        object->second = 0;
+void Menu_StepSpriteFrame(MenuBuildState *object) {
+    object->pulseCounter += object->pulseStep;
+    if (object->pulseCounter >= 48) {
+        object->pulseCounter = 0;
+        object->pulseStep = 0;
     }
 }
 
-/* Folds the counter at offset 0x1C8 of an object into a triangle wave: values below 0x18 are
-   returned as they are and the rest as 0x2F less the value. */
-
-
-s32 Menu_GetMirroredMenuFrame(struct MenuItemCountView *object) {
-    s32 count = object->count;
+s32 Menu_GetMirroredMenuFrame(MenuBuildState *object) {
+    s32 count = object->pulseCounter;
 
     if (count < 24) {
         return count;
@@ -166,23 +144,21 @@ void Menu_EnableMenuItemExtra(s16 *record, struct MenuItemVisibilityFlagView *ob
 
 
 
-void Menu_InitMenuItemFromDescriptor(CMenuItem *w, WidgetDescriptor *d, char **arena, int id, int arg) {
+void Menu_InitMenuItemFromDescriptor(MenuBuildEntry *w, MenuBuildItem *d, char **arena, int id, void *arg) {
  int size; char *extra;
- w->id=id; w->type=d->type; w->flags=d->flags|0x1800000;
- w->x=d->x; w->y=d->y; w->r=d->r; w->g=d->g; w->b=d->b; w->a=d->a;
- w->value=d->value; ((w->desc) = (d)); w->index=-1; w->m_pMenu=arg;
-#line 208
+ w->index=id; w->type=d->type; w->flags=d->flags|0x1800000;
+ w->x=d->x; w->y=d->y; w->red=d->red; w->green=d->green; w->blue=d->blue; w->alpha=d->alpha;
+ w->resource=d->resource; w->definition=d; w->selection=-1; w->menu=arg;
  size=0; if(d->type==3) size=1152;
  if(size) {
- ((w->extra) = (*arena));
-#line 211
+ w->extra=*arena;
  extra=*arena; if(d->type==3) ((struct MenuItemVisibilityFlagView *)(extra))->flag=1;
  { int step=0; if(d->type==3) step=1152;
  *arena+=step; }
  }
 }
 
-void *Menu_GetWidgetStyle(MenuItemFlagsView *widget) {
+void *Menu_GetWidgetStyle(MenuBuildEntry *widget) {
  s32 index=0;
  switch(widget->flags & 0x3fe0) {
  case 32: break;

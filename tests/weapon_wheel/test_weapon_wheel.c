@@ -70,9 +70,9 @@ WeaponWheelInput IN_TakeWeaponInput(int port) {
 }
 
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) {
-    Shared_ActorView *actor = (Shared_ActorView *)player;
+    SharedPlayer *actor = (SharedPlayer *)player;
     if (weapon < 0 || weapon >= 22) return 0;
-    return weapon == 0 || actor->actions[weapon].kind != 0;
+    return weapon == 0 || actor->slots[weapon].kind != 0;
 }
 s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) { (void)actor; (void)weaponId; return 50; }
 s32 Weaponai_NextAvailableWeapon(void *player) { (void)player; return 0; }
@@ -95,7 +95,7 @@ void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32
 f32 Math_Cosf(f32 x) { return cosf(x); }
 
 static CBarrel *barrel_of(void) {
-    return (CBarrel *)(void *)((Shared_ActorView *)&arena.player)->strokes.records;
+    return &arena.player.weaponWheel;
 }
 
 static void setup_player(unsigned serial) {
@@ -107,27 +107,26 @@ static void setup_player(unsigned serial) {
         arena.weaponInfo[i].alternate = -1;
         g_weaponInfoByType[i] = &arena.weaponInfo[i];
     }
-    Player *p = (Player *)&arena.player;
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
-    p->profile = &arena.profile;
-    p->weaponAnimation = &g_controllerProfiles[0];
+    SharedPlayer *actor = &arena.player;
+    actor->record = &arena.profile;
+    actor->controller = &g_controllerProfiles[0];
     arena.input.controller = &g_controllerProfiles[0];
     arena.profile.controlMode = 2;
     actor->health = 100 << 8;
     for (i = 0; i < 22; ++i) {
-        actor->actions[i].kind = 0;
-        actor->actions[i].category = -1;
+        actor->slots[i].kind = 0;
+        actor->slots[i].category = -1;
     }
     /* Slot 0 (12 o'clock): weapon 0 (Warhammer)
        Slot 2 (3 o'clock):  weapon 3 (Shotgun)
        Slot 4 (6 o'clock):  weapon 5 (Plasma)
        Slot 6 (9 o'clock):  weapon 7 (Crossbow) */
-    actor->actions[0].kind = 1; actor->actions[0].category = 0;
-    actor->actions[3].kind = 1; actor->actions[3].category = 2;
-    actor->actions[5].kind = 1; actor->actions[5].category = 4;
-    actor->actions[7].kind = 1; actor->actions[7].category = 6;
-    actor->selectedAction = 0;
-    actor->nextWeapon = 0;
+    actor->slots[0].kind = 1; actor->slots[0].category = 0;
+    actor->slots[3].kind = 1; actor->slots[3].category = 2;
+    actor->slots[5].kind = 1; actor->slots[5].category = 4;
+    actor->slots[7].kind = 1; actor->slots[7].category = 6;
+    actor->selectedWeapon = 0;
+    actor->requestedWeapon = 0;
     TeamSelect_ResetWeaponWheel(barrel_of());
     fake_weapon_input = (WeaponWheelInput){.serial = serial, .active = 1};
     fake_modern_input = (IN_ModernInput){.has_sample = 1};
@@ -141,16 +140,15 @@ static void step_frame(void) {
 
 static void test_tab_hold_mouse_select_and_release(void) {
     setup_player(1);
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
-    Player *p = (Player *)&arena.player;
+    SharedPlayer *actor = &arena.player;
     CBarrel *barrel = barrel_of();
 
     /* Hold Tab: opens native CBarrel immediately without locking player movement. */
     fake_weapon_input.held = 1;
     fake_weapon_input.pressed = 1;
     step_frame();
-    assert(ContPad_NativeWeaponWheelHeld(p) == 1);
-    assert(p->locked == 0);
+    assert(ContPad_NativeWeaponWheelHeld(actor) == 1);
+    assert(actor->locked == 0);
     assert(barrel->m_Mode == 1);
     assert(barrel->m_Selected == 0);
     assert(barrel->m_WeaponList[0].m_Weapon == 0);
@@ -176,13 +174,13 @@ static void test_tab_hold_mouse_select_and_release(void) {
     fake_weapon_input.mouse_y = 0.0f;
     step_frame();
     assert(barrel->m_Selected == 2);
-    assert(actor->nextWeapon == 0); /* Not equipped until release. */
+    assert(actor->requestedWeapon == 0); /* Not equipped until release. */
 
     /* Release Tab: equips weapon 3 and transitions native barrel to closing (m_Mode == 3). */
     fake_weapon_input.held = 0;
     step_frame();
-    assert(ContPad_NativeWeaponWheelHeld(p) == 0);
-    assert(actor->nextWeapon == 3);
+    assert(ContPad_NativeWeaponWheelHeld(actor) == 0);
+    assert(actor->requestedWeapon == 3);
     assert(barrel->m_Mode == 3);
 
     /* Fade out finishes back to closed (m_Mode == 0). */
@@ -194,7 +192,7 @@ static void test_tab_hold_mouse_select_and_release(void) {
 
 static void test_stick_highlight_and_cancel(void) {
     setup_player(2);
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    SharedPlayer *actor = &arena.player;
     CBarrel *barrel = barrel_of();
 
     /* Hold wheel button + right stick down (6 o'clock -> slot 4, weapon 5). */
@@ -209,11 +207,11 @@ static void test_stick_highlight_and_cancel(void) {
     fake_weapon_input.held = 0;
     fake_weapon_input.stick_y = 0.0f;
     step_frame();
-    assert(actor->nextWeapon == 5);
+    assert(actor->requestedWeapon == 5);
 
     /* Right stick takes over cleanly even after prior mouse drift during the same hold,
      * returning the stick to center retains the highlighted sector, and releasing commits it. */
-    actor->selectedAction = 5;
+    actor->selectedWeapon = 5;
     fake_weapon_input.held = 1;
     fake_weapon_input.pressed = 1;
     fake_weapon_input.mouse_x = 40.0f; /* mouse points 3 o'clock -> slot 2 (weapon 3) */
@@ -238,22 +236,22 @@ static void test_stick_highlight_and_cancel(void) {
     /* Release L2: commits weapon 7. */
     fake_weapon_input.held = 0;
     step_frame();
-    assert(actor->nextWeapon == 7);
+    assert(actor->requestedWeapon == 7);
 
     /* Holding L2 without moving stick and releasing keeps current weapon unchanged. */
-    actor->selectedAction = 7;
-    actor->nextWeapon = 7;
+    actor->selectedWeapon = 7;
+    actor->requestedWeapon = 7;
     fake_weapon_input.held = 1;
     fake_weapon_input.pressed = 1;
     step_frame();
     assert(barrel->m_Selected == 6);
     fake_weapon_input.held = 0;
     step_frame();
-    assert(actor->nextWeapon == 7);
+    assert(actor->requestedWeapon == 7);
 
     /* Now reopen, highlight right (3 o'clock -> slot 2, weapon 3), and cancel with Escape. */
-    actor->selectedAction = 5;
-    actor->nextWeapon = 5;
+    actor->selectedWeapon = 5;
+    actor->requestedWeapon = 5;
     fake_weapon_input.held = 1;
     fake_weapon_input.pressed = 1;
     fake_weapon_input.stick_x = 1.0f;
@@ -263,71 +261,71 @@ static void test_stick_highlight_and_cancel(void) {
     fake_weapon_input.held = 0;
     fake_weapon_input.cancel = 1;
     step_frame();
-    assert(actor->nextWeapon == 5); /* Unchanged on cancel. */
+    assert(actor->requestedWeapon == 5); /* Unchanged on cancel. */
     assert(barrel->m_Mode == 3);
 }
 
 static void test_dpad_left_right_cycle_weapons(void) {
     setup_player(3);
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    SharedPlayer *actor = &arena.player;
 
     /* Dpad Right (0x0100 = NEXT_WEAPON) cycles up: 0 -> 3 -> 5 -> 7 -> 0. */
     g_controllerProfiles[0].pressedButtons = 0x0100;
     g_controllerProfiles[0].buttons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 3);
+    assert(actor->requestedWeapon == 3);
     assert((arena.input.pressedButtons & 0x0300) == 0);
-    actor->selectedAction = 3;
+    actor->selectedWeapon = 3;
 
     g_controllerProfiles[0].pressedButtons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 5);
-    actor->selectedAction = 5;
+    assert(actor->requestedWeapon == 5);
+    actor->selectedWeapon = 5;
 
     /* Dpad Left (0x0200 = PREVIOUS_WEAPON) cycles down: 5 -> 3 -> 0 -> 7. */
     g_controllerProfiles[0].pressedButtons = 0x0200;
     g_controllerProfiles[0].buttons = 0x0200;
     step_frame();
-    assert(actor->nextWeapon == 3);
+    assert(actor->requestedWeapon == 3);
     assert((arena.input.pressedButtons & 0x0300) == 0);
-    actor->selectedAction = 3;
+    actor->selectedWeapon = 3;
 
     g_controllerProfiles[0].pressedButtons = 0x0200;
     step_frame();
-    assert(actor->nextWeapon == 0);
-    actor->selectedAction = 0;
+    assert(actor->requestedWeapon == 0);
+    actor->selectedWeapon = 0;
 
     g_controllerProfiles[0].pressedButtons = 0x0200;
     step_frame();
-    assert(actor->nextWeapon == 7);
+    assert(actor->requestedWeapon == 7);
 }
 
-/* selectedAction only moves when the weapon state machine reaches its idle switch, so while a switch
-   is pending (or blocked) every tap anchored on selectedAction recomputed the same target and cycling never advanced
-   until the wheel set an absolute target. Taps must walk on from the pending nextWeapon. */
+/* selectedWeapon only moves when the weapon state machine reaches its idle switch, so while a switch
+   is pending (or blocked) every tap anchored on selectedWeapon recomputed the same target and cycling never advanced
+   until the wheel set an absolute target. Taps must walk on from the pending requestedWeapon. */
 static void test_cycle_walks_from_pending_switch(void) {
     setup_player(4);
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    SharedPlayer *actor = &arena.player;
 
-    /* selectedAction stays 0 throughout: the switch never lands. */
+    /* selectedWeapon stays 0 throughout: the switch never lands. */
     g_controllerProfiles[0].pressedButtons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 3);
+    assert(actor->requestedWeapon == 3);
     g_controllerProfiles[0].pressedButtons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 5);
+    assert(actor->requestedWeapon == 5);
     g_controllerProfiles[0].pressedButtons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 7);
+    assert(actor->requestedWeapon == 7);
     g_controllerProfiles[0].pressedButtons = 0x0200;
     step_frame();
-    assert(actor->nextWeapon == 5);
+    assert(actor->requestedWeapon == 5);
 
     /* A pending weapon that left the inventory falls back to the equipped weapon. */
-    actor->nextWeapon = 9;
+    actor->requestedWeapon = 9;
     g_controllerProfiles[0].pressedButtons = 0x0100;
     step_frame();
-    assert(actor->nextWeapon == 3);
+    assert(actor->requestedWeapon == 3);
 }
 
 static void open_wheel(void) {
@@ -383,14 +381,14 @@ static void test_stick_dead_zone(void) {
 /* A number key picks the nth carried weapon at once, and a key past the carried count does nothing. */
 static void test_number_key_direct_pick(void) {
     setup_player(8);
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    SharedPlayer *actor = &arena.player;
     fake_weapon_input.direct = 3;
     step_frame();
-    assert(actor->nextWeapon == 5);
+    assert(actor->requestedWeapon == 5);
     fake_weapon_input.direct = 9;
     step_frame();
-    assert(actor->nextWeapon == 5);
-    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 0);
+    assert(actor->requestedWeapon == 5);
+    assert(ContPad_NativeWeaponWheelHeld(&arena.player) == 0);
     _Static_assert(WEAPON_NUMBER_KEYS == 10 && WEAPON_TYPES == 22 && WEAPON_PORTS == 4, "weapon wheel sizes");
 }
 
@@ -399,33 +397,32 @@ static void test_hold_before_gesture_is_blocked(void) {
     setup_player(9);
     fake_weapon_input.held = 1;
     step_frame();
-    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 0);
+    assert(ContPad_NativeWeaponWheelHeld(&arena.player) == 0);
     assert(barrel_of()->m_Mode == 0);
     fake_weapon_input.held = 0;
     step_frame();
     open_wheel();
-    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 1);
+    assert(ContPad_NativeWeaponWheelHeld(&arena.player) == 1);
 }
 
 /* The wheel closes without equipping when input goes inactive, the player is locked or the player is dead. */
 static void test_wheel_closes_when_play_stops(void) {
-    Player *p = (Player *)&arena.player;
-    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    SharedPlayer *actor = &arena.player;
     int reason;
     for (reason = 0; reason < 3; ++reason) {
         setup_player(10 + reason);
         open_wheel();
-        assert(ContPad_NativeWeaponWheelHeld(p) == 1);
+        assert(ContPad_NativeWeaponWheelHeld(actor) == 1);
         fake_weapon_input.mouse_x = 40.0f;
         step_frame();
         assert(barrel_of()->m_Selected == 2);
         if (reason == 0) fake_weapon_input.active = 0;
-        if (reason == 1) p->locked = 1;
+        if (reason == 1) actor->locked = 1;
         if (reason == 2) actor->health = 0;
         step_frame();
-        assert(ContPad_NativeWeaponWheelHeld(p) == 0);
+        assert(ContPad_NativeWeaponWheelHeld(actor) == 0);
         assert(barrel_of()->m_Mode == 3);
-        assert(actor->nextWeapon == 0);
+        assert(actor->requestedWeapon == 0);
     }
 }
 

@@ -190,8 +190,7 @@ void *Portal_GetStridedTableEntry(CNavData *,s32);
 extern NavigationSearchNode *Portal_FindSearchNode(void *, s32);
 s32 Portal_FindLinkIndex(CNavData *,s32,s32);
 s32 Scaled_AdvanceNodeQueue(AiController *);
-typedef struct GroundObject { char pad[0x18]; void *resource; } GroundObject;
-GroundObject *InstHdr_GetEnabledItemValue(SharedPlayer *);
+extern void *InstHdr_GetEnabledItemValue(SharedPlayer *);
 extern f32 g_jumpLinkStartDistance;
 extern f32 g_jumpLinkNegativeAimTolerance;
 extern f32 g_jumpLinkPositiveAimTolerance;
@@ -211,7 +210,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
     NavigationPoint *entry;
     NavigationPortal *portal;
     NavigationSearchNode *node;
-    GroundObject *ground;
+    LevelActor *ground;
     CVector3 *pos;
     f32 distance;
     f32 offset;
@@ -333,7 +332,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
 #line 324
                             if (ground != 0) {
-                                riding = ((ActorMotionResource *)(ground->resource))->kind == 2;
+                                riding = ((ActorMotionResource *)(ground->definition))->kind == 2;
                             }
                             Graphu64_SubtractVectors(&delta, pos, &((struct NavigationPlatform *)(Portal_FindSearchNode(graph, controller->current)->platform))->pos);
 #line 328
@@ -351,7 +350,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
 #line 339
                             if (ground != 0) {
-                                riding = ((ActorMotionResource *)(ground->resource))->kind == 2;
+                                riding = ((ActorMotionResource *)(ground->definition))->kind == 2;
                             }
                             if (riding == 0) {
                                 controller->linkTraversalPhase = 0;

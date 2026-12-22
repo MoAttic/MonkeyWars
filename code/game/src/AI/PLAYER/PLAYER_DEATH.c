@@ -51,7 +51,7 @@ void Control_SetProfileMode(void *, s32);
 void Link_DispatchActorLinks(void *, s32, void *);
 void Link_DispatchObjectLinks(void *, s32, void *);
 s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, s32, s32, CVector3, CQuatern, CVector3, CVector3 *, s32, s32); /* extern */
-void Particle_ReleaseOwnerListTwoEffects(void *, s32);
+void Particle_ReleaseOwnerListTwoEffects(void *, void *);
 s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 void Scene_SetLevelRecordStateBit(void *, void *, s32);
 void *SpawnModelEffect(void *, s32 *, s32, CVector3, CVector3, s32, f32); /* extern */
@@ -155,10 +155,10 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     ((SharedPlayer *)player)->impactTwistPending = 0;
     Link_DispatchActorLinks(attacker, 1, attacker);
     Player_ReleaseObjectHandles(player);
-    Playerai_ResetDamageTimers(((s32)(player)));
+    Playerai_ResetDamageTimers(player);
     ((struct SharedPlayer *)player)->jumpCooldown = 0;
     ((struct SharedPlayer *)player)->zoom = 0;
-    Particle_ReleaseOwnerListTwoEffects(&g_actorParticleEffectSystem, ((s32)(player)));
+    Particle_ReleaseOwnerListTwoEffects(&g_world.batchSlotPool, player);
 #line 163
     flow = &g_gameSettings.counters;
     if ((flow->enabled != 0)
@@ -212,7 +212,7 @@ block_13:
         }
     } else {
 block_17:
-        if (g_frontendScreenStatus.settings.local != 0) {
+        if (g_gameSettings.local != 0) {
             if ((((struct SharedPlayer *)player)->ammo[0] > 0) || (((struct SharedPlayer *)player)->ammo[1] > 0) || (((struct SharedPlayer *)player)->ammo[2] > 0)) {
                 ammoPickupMode = ((struct SharedPlayer *)player)->playerIndex;
                 hasAmmoDrop = 0;
@@ -342,7 +342,7 @@ case 7:
                     spawnVector.x = 0;
                     spawnVector.y = 0.0f;
                     spawnVector.z = 0;
-                    spawnedAmmoPickup = SpawnModelEffect(&g_modelEffectPool, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
+                    spawnedAmmoPickup = SpawnModelEffect(&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
                     if (spawnedAmmoPickup != 0) {
                         spawnPosition.y += g_playerDeathHeightOffsets.spawn;
                         ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = ((void *)spawnedAmmoPickup));
@@ -364,7 +364,7 @@ case 7:
                     resetMessageActor = ((void *)(g_transientPlayerList));
 #line 355
                     if (resetMessageActor != 0) {
-                        messageContext = (s32 *)&g_frontendScreenStatus;
+                        messageContext = (s32 *)g_gameSession.players;
                         localization = &g_gameSettings;
                         do {
                             resetMessageTarget = ((void *)(((struct SharedPlayer *)resetMessageActor)->view));
@@ -385,7 +385,7 @@ case 7:
             childActor = ((void *)(g_transientPlayerList));
 #line 371
             if (childActor != 0) {
-                messageContext = (s32 *)&g_frontendScreenStatus;
+                messageContext = (s32 *)g_gameSession.players;
                 localization = &g_gameSettings;
                 do {
                     if ((childActor != player) && (((struct SharedPlayer *)(((struct SharedPlayer *)childActor)->parent))== player)) {
@@ -453,7 +453,7 @@ case 7:
             if (Gobjinst_GetModelRenderMode(player) == 5) {
                 deathEffectFlags = 3;
             }
-            Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, player, player, 0, deathEffectFrame, 100, motionVector, motionOutput, spawnVector, 0, -1, deathEffectFlags);
+            Particle_SpawnEffectGroup(&g_world.batchSlotPool, player, player, 0, deathEffectFrame, 100, motionVector, motionOutput, spawnVector, 0, -1, deathEffectFlags);
         }
         if (state != -1) {
             Player_SetPlayerState(player, attacker, state);
@@ -644,11 +644,11 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         delay = 30;
         if (((SharedPlayer *)player)->view != 0) {
 #line 626
-            if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_frontendScreenStatus.settings.local == 0) {
+            if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_gameSettings.local == 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((u8 **)&g_playerHealthDropMessage)[g_frontendScreenStatus.settings.language]);
+                Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 **)&g_playerHealthDropMessage)[g_gameSettings.language]);
 #else
-                Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((u8 *)(g_playerHealthDropMessage)));
+                Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 *)(g_playerHealthDropMessage)));
 #line 631
 #endif
             }
@@ -689,7 +689,7 @@ extern int Graphu64_NextRandom(void);
 
 extern s32 Playerai_IsRoundEndState(void *actorObject);
 extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource);
-extern void Playerai_StartDamageTimer(void *obj, f32 target, f32 rate, int kind,
+extern void Playerai_StartDamageTimer(void *obj, f32 target, f32 rate, void *source,
                           s32 tag);
 extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
 extern void Player_StartSourceEffect(void *actor, void *effectSource);
@@ -742,7 +742,7 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
         return;
     case 1074:
     case 1251:
-        Playerai_StartDamageTimer(actor, 80.0f, 2.0f, ((uintptr_t)(event->owner)), 1);
+        Playerai_StartDamageTimer(actor, 80.0f, 2.0f, event->owner, 1);
 #line 716
         return;
     case 1032:

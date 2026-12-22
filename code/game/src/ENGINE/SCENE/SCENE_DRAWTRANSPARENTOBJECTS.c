@@ -56,7 +56,7 @@ void Scene_UpdateAndDrawWorld(void *world) {
         Scene_UpdateActorVisibility(state);
         Scene_RequestVisibleGridSections(state);
         Scene_CollectVisibleEffects(state);
-        if ((state->frozen == 0) && (g_frontendScreenStatus.status[7] == 0)) {
+        if ((state->frozen == 0) && (g_gameSession.clockPaused == 0)) {
             Fx_UpdateEffectLists(manager);
             Scene_UpdateActorsAndRoundState(state);
             UpdateEffectPool(&state->system11778);
@@ -69,7 +69,7 @@ void Scene_UpdateAndDrawWorld(void *world) {
         Playerai_StopInactivePlayerSounds((void *)g_gameSession.menu);
     }
     Camera_DrawActiveViews(g_gameSession.players, state);
-    if ((state->frozen == 0) && (g_frontendScreenStatus.status[7] == 0)) {
+    if ((state->frozen == 0) && (g_gameSession.clockPaused == 0)) {
         Scene_UpdateStaticEventInstances(state);
     }
     Scene_UnlockActiveSectionResources(state);
@@ -128,7 +128,7 @@ first_pass_done:
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
         G_MusicPlay(MUSIC_TRACK_MENU);
         {
-        s32 sw_mode_value = ((GlobalMode *)(void *)g_gameSession.menu)->mode;
+        s32 sw_mode_value = g_gameSettings.controllerMode;
         if ((unsigned int)sw_mode_value > 4) {
             goto sw_mode_default;
         }

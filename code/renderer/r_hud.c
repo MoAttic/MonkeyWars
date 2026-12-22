@@ -131,6 +131,13 @@ static void retired_free(void) {
 }
 
 /**
+ * Releases retired HUD segments from the previous frame. Called once per frame from R_FrameBegin and on shutdown.
+ */
+void R_HudFrameBegin(void) {
+    retired_free();
+}
+
+/**
  * Finds or adds the draw state of a quad kind.
  * @param segment Segment collecting quads.
  * @param blend R_BlendMode of the quad.
@@ -320,7 +327,7 @@ static int segment_flush(void) {
 
 /**
  * Opens an in-match 2D HUD pass for one player viewport.
- * @param player Zero-based player index. Player 0 starts a frame and frees the arrays of the last one.
+ * @param player Zero-based player index.
  * @param view Target viewport in window pixels.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_CONTRACT when a pass is already open or MOTECH_ERR_NOMEM.
  */
@@ -330,8 +337,6 @@ int R_HudBegin(int player, const R_Viewport *view) {
     if (player < 0 || !view || !isfinite(view->x) || !isfinite(view->y) || !(view->width > 0.0f) ||
         !(view->height > 0.0f) || !isfinite(view->width) || !isfinite(view->height))
         return fail(MOTECH_ERR_INVALID, "the HUD viewport is missing or empty");
-    if (player == 0)
-        retired_free();
     const int status = segment_start();
     if (status != MOTECH_OK)
         return status;

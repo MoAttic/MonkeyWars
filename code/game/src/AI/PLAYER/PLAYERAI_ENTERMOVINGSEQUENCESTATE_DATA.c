@@ -74,7 +74,7 @@ extern f32 g_playerRideInitialSpeedHalf;
 extern f32 g_playerRideBumpThreshold;
 extern Triple g_playerRideBaseOffset;
 extern f32 g_playerRideWaveFrequency,g_playerRideWaveInputOffset,g_playerRideWaveInputScale,g_playerRideWaveOutputOffset,g_playerRideWaveOutputScale,g_playerRideYawScale,g_playerRideSteeringScale,g_playerRideDefaultLift,g_playerRideSpeedDamping,g_playerRideReverseShakeScale,g_playerRideForwardShakeScale,g_playerRideShakeMaximum,g_playerRideShakeDuration,g_playerRideReverseLiftThreshold,g_playerRideForwardLiftThreshold,g_playerRideRaisedLift;
-void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawView *body) {
+void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     Matrix rotation;
     struct Mount *mount;
     CVector3 *offset;
@@ -124,7 +124,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawVi
         if(forward<0.0f)force=-forward*g_playerRideReverseShakeScale;
         else force=forward*g_playerRideForwardShakeScale;
         if(g_playerRideShakeMaximum<force)force=g_playerRideShakeMaximum;
-        if(((uintptr_t)(player->view)))Gsky_StartScaledShake(((char *)(player->view)),0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position);
+        if(((uintptr_t)(player->view)))Gsky_StartScaledShake(((char *)(player->view)),0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position0);
 #line 125
     }
     if(0.0f<player->movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0]);

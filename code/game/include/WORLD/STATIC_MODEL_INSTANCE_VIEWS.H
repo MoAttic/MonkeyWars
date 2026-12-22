@@ -18,27 +18,31 @@ struct ModelEffectSpawnState {
 struct StaticObject {
     u8 state;
     s8 model;
-    char pad2;
+    s8 pad2;
     s8 material;
     u16 id;
-    char pad6[2];
     CVector3 position;
     void *room;
-#line 42
     void *type;
-#line 43
-    char pad1C[0x34];
+    CVector3 velocity;
+    CVector3 motionAngles;
+    void *attached;
+    s32 motionState;
+    s32 motionIndex;
+    f32 floorHeight;
+    CVector3 floorDirection;
     s32 animationKey;
     s32 animation;
     s32 resource;
     s32 resourceSize;
     void *renderResource;
-#line 49
     char pad64[4];
     char matrices[4][0x40];
-    char pad168[0xC];
+    s32 collisionState;
+    f32 collisionScale;
+    s32 collisionFlags;
     f32 angle;
-    char pad178[4];
+    s32 angleState;
     char effect[24];
     f32 scale;
     f32 height;
@@ -48,8 +52,7 @@ struct StaticObject {
     f32 frameDelta;
     char lights[24];
     s32 scene;
-    void * cached;
-#line 64
+    void *cached;
 };
 
 struct ActorSimpleInstanceSpawnModelEffect {

@@ -169,11 +169,11 @@ extern void Player_RefreshActivePlayerSceneState(CPlayerPool *pool);
 extern void Pools_InitGroupPools(struct ScreenMessageOwner *group);
 extern void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool);
 struct EntryBlock;
-struct SlotPool;
+struct EffectSystem;
 struct RibbonWorld;
 extern char g_actorParticleScene;
 extern void Batch_InitEntryBatch(struct EntryBlock *batch, s32 *entries, s32 count);
-extern void Batch_InitSlotPool(struct SlotPool *pool, s32 owner);
+extern void Batch_InitSlotPool(struct EffectSystem *pool, void *resource);
 extern void Scene_LoadSceneLight(Shared_World *scene);
 extern void Scene_FreeSceneResources(Shared_World *sceneToFree);
 extern void Scene_UpdatePendingObjects(Shared_World *pendingWorld);
@@ -333,7 +333,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     g_gameLoopFrameCount = 0;
     Cache_SetResourceActivityState(8);
     Scene_ClearSceneObjectCounts(table);
-    Batch_InitSlotPool(&world->batchSlotPool, *((s32 *)((world->slotPoolDefinition))));
+    Batch_InitSlotPool(&world->batchSlotPool, *(void **)(world->slotPoolDefinition));
 #line 315
     initializationIndex = 0;
     Effect_InitEffectPool(&world->system11778);
@@ -467,7 +467,7 @@ scene_size_4b0:
 scene_size_320:
     count = 800;
 scene_size_done:
-    if (g_frontendScreenStatus.settings.local != 0) {
+    if (g_gameSettings.local != 0) {
         count += 512;
     }
     Cache_DrainAndCompactResources(0);

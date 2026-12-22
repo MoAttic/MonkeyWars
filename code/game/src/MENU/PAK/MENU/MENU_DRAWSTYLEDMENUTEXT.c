@@ -7,6 +7,7 @@
 #include "COMMON/MENU_UI_PROVIDERS.H"
 #include "TYPES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "MENU/MENU_BUILD_STATE.H"
 
 /* Chooses a text style, updates its colours and scale, then draws the text. */
 /* The values Menu_DrawStyledMenuText loads by address:
@@ -24,7 +25,7 @@ u32 Defs_GetMemorySize(void);
 
 int IsModeThirteen(void);
 
-void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 relative);
+void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative);
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #endif
@@ -44,7 +45,7 @@ void OnScreen_SetupFillMode(void);
 
 /* unable to generate initializer: unknown type */
 
-void Menu_DrawStyledMenuText(MenuTextOwnerView *option, StyledMenuTextEntryView *entry, s32 unusedDirection, StyledMenuTextPanel *menu, void *text, s32 forceTileMode) {
+void Menu_DrawStyledMenuText(MenuBuildEntry *option, StyledMenuTextEntryView *entry, void *unusedDirection, MenuBuildState *menu, void *text, s32 forceTileMode) {
     f32 colorScale;
     s32 scaledRed;
     s32 scaledGreen;
@@ -62,10 +63,11 @@ void Menu_DrawStyledMenuText(MenuTextOwnerView *option, StyledMenuTextEntryView 
     u8 shadowOffset;
     CMenuFontInfo *fontInfo;
 
+    (void)unusedDirection;
     shadowOffset = 1;
     if ((IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
-        if (g_frontendScreenStatus.settings.local != 0) {
-            if (option->flags < 0) {
+        if (g_gameSettings.local != 0) {
+            if ((s32)option->flags < 0) {
                 if (Defs_GetMemorySize() == 0x400000) {
                     goto block_5;
                 }
@@ -79,8 +81,8 @@ block_5:
         if (menu->shadowClearRequest != 0) {
             menu->shadowEnabled = 0;
         }
-        Menu_DrawMenuPanel(menu, (TextBoundsText *)option, 1);
-        Menu_DrawMenuPanel(menu, (TextBoundsText *)option, 0);
+        Menu_DrawMenuPanel(menu, option, 1);
+        Menu_DrawMenuPanel(menu, option, 0);
         shadowOffset = 0;
     }
     if (menu->shadowEnabled == 0) {
@@ -129,7 +131,7 @@ block_5:
         }
         g_multiplayerItemRenderState = renderMode;
     }
-    if (entry->index == menu->selectedIndex) {
+    if (entry->index == menu->selected) {
         colorScale = 1.25f;
     } else if (!(option->flags & 0x01000000)) {
         colorScale = 0.25f;
@@ -165,10 +167,10 @@ block_5:
     if (shadowOffset != 0) {
         shadowOffset = fontInfo->shadowOffset;
     }
-    Onscrn_DrawText(text, entry->x, entry->y, (s32) (menu->alpha * (menu->fade * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
+    Onscrn_DrawText(text, entry->x, entry->y, (s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
 }
 
-void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, MenuOptionFade *fadeState) {
+void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void *dir, MenuBuildState *fadeState) {
     s32 boxAlpha;
     f32 right;
     f32 bottom;
@@ -176,8 +178,9 @@ void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, 
     f32 height;
     s32 *active;
 
-    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_frontendScreenStatus.settings.local != 0) && (option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
-        fadeState->highlighted = 1;
+    (void)dir;
+    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_gameSettings.local != 0) && ((s32)option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
+        fadeState->shadowClearRequest = 1;
         if (g_multiplayerItemRenderState != 3) {
             g_multiplayerItemRenderState = 3;
         }
@@ -188,11 +191,11 @@ void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, 
         right = (f32)box->left;
         right += width;
         bottom += height;
-        active = &g_frontendScreenStatus.status[7];
+        active = &g_gameSession.clockPaused;
         if (*active != 0) {
-            if (g_frontendScreenStatus.settings.local == 0) {
+            if (g_gameSettings.local == 0) {
                 boxAlpha = 128;
-            } else if (option->flags < 0) {
+            } else if ((s32)option->flags < 0) {
                 boxAlpha = 0xFF;
             } else {
                 boxAlpha = 192;
@@ -206,5 +209,5 @@ void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, 
     if (g_multiplayerItemRenderState != 3) {
         g_multiplayerItemRenderState = 3;
     }
-    OnScreen_DrawSpriteResource(option->resource, 0, (s16)box->left, (s16)box->top, box->scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->fade * (fadeState->alpha * g_menuSpriteAlphaScale)))));
+    OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->top, box->scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
 }

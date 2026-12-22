@@ -28,6 +28,8 @@
 #include "OVLGAME/NOTE_RELEASERENDERBUFFERS.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
+#include "COMMON/PAKQUEUESTATE.H"
+#include "FRONTEND/SCREEN.H"
 #include "motech/status.h"
 
 #include "COMMON/DISPLAY.H"
@@ -94,11 +96,11 @@ static double s_clockOrigin;
  * Sets up the frame ring: the three frames, their surfaces and the session counters.
  * @param state Render state of the session.
  */
-void InitFrameRing(RenderState *state) {
+void InitFrameRing(GameSession *state) {
     u32 i, count, previous, next;
     CGameStatus *counters;
     Frame *view;
-    state->handle = -1;
+    state->previousMode = -1;
     BeginSessionFadeIn(state);
     ((g_displayListCursor) = (0));
     {
@@ -117,12 +119,11 @@ void InitFrameRing(RenderState *state) {
     count = g_renderFrameBufferCount;
     state->transitionBlocked = 0;
     state->enabled = 1;
-    state->reservedTransitionState = 0;
     state->clockPaused = 0;
     counters = &g_gameSettings.counters;
     counters->first = 0;
     counters->m_bCreditsSeenOnce = 0;
-    view = state->ring.views;
+    view = state->ring.frames;
     if (count) do {
         previous = count - 1;
         previous = (i + previous) % count;
@@ -130,14 +131,14 @@ void InitFrameRing(RenderState *state) {
         next = (i + next) % count;
         view->colorImage = ((void *)(g_colorImageBuffers[i]));
 
-        view->previous = &state->ring.views[previous];
-        view->next = &state->ring.views[next];
+        view->previous = &state->ring.frames[previous];
+        view->next = &state->ring.frames[next];
         ClearFrameDirection(view++);
         ++i;
         count = g_renderFrameBufferCount;
 
     } while (i < count);
-    AdvanceDisplayFrame(&state->ring.display);
+    AdvanceDisplayFrame(&state->ring);
 }
 
 /**
@@ -186,7 +187,7 @@ void Game_Boot(GameSession *session) {
     g_previousFrameRetraceCount = 0;
     g_secondPreviousFrameRetraceCount = 0;
     g_thirdPreviousFrameRetraceCount = 0;
-    InitFrameRing((RenderState *)session);
+    InitFrameRing(session);
     for (i = 0; i < g_renderFrameBufferCount; i++) {
         memset(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
     }
@@ -220,6 +221,10 @@ void Game_Boot(GameSession *session) {
  * @param retraces Video retraces the frame lasts, at least 1.
  */
 void Game_Tick(GameSession *session, uint32_t retraces) {
+    for (uint32_t r = 0; r < retraces; ++r) {
+        Control_PollControllerPaks();
+        Frontend_UpdateScreenMode();
+    }
     UpdateGameMode(session);
     g_thirdPreviousFrameRetraceCount = g_secondPreviousFrameRetraceCount;
     g_secondPreviousFrameRetraceCount = g_previousFrameRetraceCount;

@@ -322,7 +322,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         for (i = ((SharedPlayer *)player)->killHistoryIndex; i >= ((SharedPlayer *)player)->killHistoryTail; i--) {
                             if (((void *)(((SharedPlayer *)player)->killHistory[i]))!= NULL) {
 #line 341
-                                if (g_frontendCurrentVideoModeIndex == 0 && g_playerWeaponClassMode.classMode == 1) {
+                                if (g_frontendCurrentVideoModeIndex == 0 && g_gameSession.players->active.count == 1) {
                                     nameZoom = 0.75f;
                                     indent = 15;
                                 } else {
@@ -546,7 +546,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
             OnScreen_DrawSpriteResource(522, level, x + scaleX * 10.0f, y - scaleY * 140.0f, scaleX, scaleY, 1, 0xffffffffu); HUD_ANCHOR_END();
         }
         if (((SharedPlayer *)player)->selectedWeapon == 12 && ((LevelActor *)player)->type != g_fragTagModelId) {
-            ammo = 3 - Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, player);
+            ammo = 3 - Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player);
             if (((SharedPlayer *)player)->ammo[2] < ammo) {
                 ammo = ((SharedPlayer *)player)->ammo[2];
             }
@@ -616,7 +616,7 @@ void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body) {
     }
     Playerai_UpdateAimAndLockMarker(player);
 }
-/* Regenerates a player's health at 0x5E4 toward the cap from Player_GetMaxHealth_Player: under flag 4 at 0x122C it adds g_frameElapsedTime times gFastRegen's rate and mirrors the result to 0x174 and 0x45C, otherwise, while the flag byte at g_frontendScreenStatus.settings.local is set, the speed at 0x18's 0x24 meets g_movementHealthRegenerationSpeedThreshold's threshold, the health is nonzero and the word 0x60F past that flag byte does not hold it back, it adds the speed scaled by g_movementHealthRegenerationSpeedScale, g_frameElapsedTime and g_movementHealthRegenerationTuning's rate. */
+/* Regenerates a player's health at 0x5E4 toward the cap from Player_GetMaxHealth_Player: under flag 4 at 0x122C it adds g_frameElapsedTime times gFastRegen's rate and mirrors the result to 0x174 and 0x45C, otherwise, while the flag byte at g_gameSettings.local is set, the speed at 0x18's 0x24 meets g_movementHealthRegenerationSpeedThreshold's threshold, the health is nonzero and the word 0x60F past that flag byte does not hold it back, it adds the speed scaled by g_movementHealthRegenerationSpeedScale, g_frameElapsedTime and g_movementHealthRegenerationTuning's rate. */
 extern s32 Player_GetMaxHealth(SharedPlayer *p);
 void Player_UpdateHealthRegeneration(SharedPlayer *p) {
     f32 f0;
@@ -637,11 +637,11 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
     }
     f20 = ((struct Body *)(p->actor.definition))->speed;
 #line 645
-    if (g_frontendScreenStatus.settings.local == 0) return;
+    if (g_gameSettings.local == 0) return;
     if (f20 < g_movementHealthRegenerationSpeedThreshold) return;
     cur = p->health;
     if (cur == 0.0f) return;
-    if (((struct Ctrl *)(p->record))->flag != 0 && g_frontendScreenStatus.modes.tag != 0) return;
+    if (((struct Ctrl *)(p->record))->flag != 0 && g_gameSettings.counters.m_bFragTagOn != 0) return;
 #line 650
     f20 = cur + (s32)(f20 * g_movementHealthRegenerationSpeedScale) * (g_frameElapsedTime * g_movementHealthRegenerationTuning.first);
     p->health = RW_MIN_LT(f20, Player_GetMaxHealth(p));
@@ -815,7 +815,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     enable = (game - 1)->flags == 0;
   }
-  if (g_frontendScreenStatus.settings.local == 0)
+  if (g_gameSettings.local == 0)
   {
     if ((!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x800))
     {
@@ -828,7 +828,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         player->toggleState = 1;
       }
     }
-    if ((((g_frontendScreenStatus.settings.local == 0) && (!((((SharedPlayer *)player)->weaponWheel.m_QuickSelect != 0) && (((SharedPlayer *)player)->weaponWheel.m_Mode != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
+    if ((((g_gameSettings.local == 0) && (!((((SharedPlayer *)player)->weaponWheel.m_QuickSelect != 0) && (((SharedPlayer *)player)->weaponWheel.m_Mode != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
     {
       slotInfo = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->requestedWeapon]));
       next770 = slotInfo->next;
@@ -894,7 +894,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     model = ((struct Shared_Model *)(actor->actor.model));
 #line 902
     Player_UpdateMovementSpeedFactor(player, actor, ((void *)(InstHdr_FindActorModelEntry(actor))));
-    if (g_frontendScreenStatus.settings.local == 0)
+    if (g_gameSettings.local == 0)
     {
       pos = &player->actor.position0;
       if (((model != 0) && (pos != 0)) && (model->flags & 0x40))
@@ -1265,7 +1265,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   if (human)
   {
     sound = 102;
-    if (g_frontendScreenStatus.settings.local != 0)
+    if (g_gameSettings.local != 0)
     {
       if ((g_gameSettings.counters.m_bFragTagOn != 0) && (((struct Shared_Profile *)(((SharedPlayer *)player)->record))->remote != 0))
 #line 1268
@@ -1412,11 +1412,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 1398
   if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
   {
-    offset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode.classMode) ? 0 : 23;
+    offset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
   }
   else
   {
-    offset = use_hd_weapon_models(g_playerWeaponClassMode.classMode) ? 0 : 23;
+    offset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
   }
   {
     SharedPlayer *view = (SharedPlayer *)player;
@@ -2072,7 +2072,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
 
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
-void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, PlayerBodyPositionYawView *body, SharedMovement *movementProfile) {
+void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, SharedMovement *movementProfile) {
     CVector3 motion;
     f32 forwardSpeed;
     f32 updatedForwardSpeed;
@@ -2183,7 +2183,7 @@ block_42:
             Graphu64_AddVec3(movementOutput, movementOutput, &motion);
             if (boostApplied != 0) {
                 ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);
-                G_SoundAt(movementProfile->boostSoundId, body->position, -1);
+                G_SoundAt(movementProfile->boostSoundId, body->position0, -1);
             }
         }
     }
@@ -2193,9 +2193,9 @@ block_42:
 /* Updates flying-player thrust and impulses, transforms movement into world space and applies descent and roll. */
 
 
-extern CQuatern Gobjinst_BuildActorAimQuaternion(PlayerBodyMotionView *);
+extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *);
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_EaseValueToward(f32 *,f32,f32);
-void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, PlayerBodyMotionView *body, SharedMovement *movementProfile) {
+void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, SharedMovement *movementProfile) {
     CVector3 v18,v28,v38,v48,v58;
     MatrixF rotationMatrix;
     CQuatern bodyRotation;
@@ -2273,13 +2273,13 @@ block_31:
     }
     if ((boostReady != 0) && (player->actionFlags & 0x10)) {
         boostApplied = 1;
-        body->verticalSpeed = (f32) (body->verticalSpeed + movementProfile->boostDecayOrLiftImpulse);
+        body->position1.y = (f32) (body->position1.y + movementProfile->boostDecayOrLiftImpulse);
     }
     if (((SharedPlayer *)player)->inputFlags & 0x10) {
-        verticalSpeed = body->verticalSpeed;
+        verticalSpeed = body->position1.y;
         upwardSpeedLimit = movementProfile->boostSpeedOrLiftLimit;
         if (verticalSpeed < upwardSpeedLimit) {
-            body->verticalSpeed = Graphu64_IntegrateBoundedValue(verticalSpeed, movementProfile->strafeDecayOrLiftAcceleration, upwardSpeedLimit);
+            body->position1.y = Graphu64_IntegrateBoundedValue(verticalSpeed, movementProfile->strafeDecayOrLiftAcceleration, upwardSpeedLimit);
         }
     }
     v18.x = 0.0f;
@@ -2295,15 +2295,14 @@ block_31:
     ((SharedPlayer *)player)->movementPosition.x = (f32) (((SharedPlayer *)player)->movementPosition.x + ((v38.x + v48.x) * ((SharedPlayer *)player)->movementTimeScale));
     ((SharedPlayer *)player)->movementPosition.y = (f32) (((SharedPlayer *)player)->movementPosition.y + ((v38.y + v48.y) * ((SharedPlayer *)player)->movementTimeScale));
     player->movementPosition.z = (f32) (player->movementPosition.z + ((v38.z + v48.z) * ((SharedPlayer *)player)->movementTimeScale));
-    if (body->verticalSpeed < 0.0f) {
+    if (body->position1.y < 0.0f) {
         Graphu64_AddVec3(&v58, &v38, &v48);
-        body->verticalSpeed = (f32) (body->verticalSpeed - (((RibbonClockNode *)(((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].flags))->time * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((SharedPlayer *)player)->movementTimeScale));
-#line 2232
+        body->position1.y = (f32) (body->position1.y - (((RibbonClockNode *)(((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].flags))->time * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((SharedPlayer *)player)->movementTimeScale));
     }
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, ((((SharedPlayer *)player)->sideSpeed * 1.8f) + (player->stick * 16.0f)) * 0.01745329424738884f, 0.04f);
     if (boostApplied != 0) {
         ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);
-        G_SoundAt(movementProfile->boostSoundId, body->position, -1);
+        G_SoundAt(movementProfile->boostSoundId, body->position0, -1);
     }
 }
 
@@ -2315,7 +2314,7 @@ block_31:
    weapon height at 0x740 (from the model's height at 0xF4 or a default) and its side and forward
    offsets at 0x73C and 0x744 along the camera's heading. */
 
-void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, ActorYawView *camera) {
+void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, LevelActor *camera) {
     f32 step;
     f32 phase;
     f32 height;

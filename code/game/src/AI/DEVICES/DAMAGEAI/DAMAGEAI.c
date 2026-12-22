@@ -240,14 +240,12 @@ void DamageAI_RequestCurrentActorState(LevelActor *actor, void *requestContext) 
     }
 }
 
-void DamageAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-    void *obj = ((void *)(callbackOwner->hook));
-#line 239
+void DamageAI_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+    StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        FuncPtr fn = ((FuncPtr)(((Shared_CallbackHook *)(obj))->callback));
-#line 241
+        FuncPtr fn = ((FuncPtr)(obj->update));
         if (fn != 0) {
-            ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);
+            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
         }
     }
 }

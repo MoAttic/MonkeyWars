@@ -45,21 +45,3 @@ struct SpecialPickupLinkedPlayerOptions {
     char pad0[0x92];
     u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
 };
-
-/* g_gamePlayerAndMenuState is the game root: the player records, the list of active players, then the match globals
-   g_frontendScreenStatus at +0x44, whose modes block g_matchRoundCounters (+0x185C) the pickup commands write. */
-typedef struct Shared_FullPlayerMenuGlobals Shared_FullPlayerMenuGlobals;
-struct Shared_FullPlayerMenuGlobals {
-    struct SharedPlayer * entries; /* +0x0: player records, native pointer */
-    s32 count; /* +0x4 */
-    u8 pad8[0x14];
-    struct SharedPlayer * players; /* +0x1C: active players, native pointer */
-    u8 pad20[0x24];
-    union {
-        MenuMatchGlobals match; /* +0x44: g_frontendScreenStatus */
-        struct {
-            u8 pad0[0x1818];
-            SpecialPickupMatchModeView modes; /* +0x185C: g_matchRoundCounters */
-        } view;
-    } game;
-};

@@ -58,7 +58,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 extern s32 g_teamScores[];
 
 s32 Playerai_SelectCharacterSound(SharedPlayer *, s32);
-void Playerai_ResetDamageTimers(s32);
+void Playerai_ResetDamageTimers(void *);
 extern void *g_fragTagObjectiveActor;
 
 extern void Geometry_SetPrimitiveAlphaOverride(s32 enabled, s32 alpha);

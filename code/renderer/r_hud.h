@@ -30,6 +30,11 @@ typedef struct R_Quad {
 } R_Quad;
 
 /**
+ * Releases retired HUD segments from the previous frame. Called once per frame from R_FrameBegin and on shutdown.
+ */
+void R_HudFrameBegin(void);
+
+/**
  * Opens an in-match 2D HUD pass for one player viewport.
  * @param player Zero-based player index.
  * @param view Target viewport in window pixels.

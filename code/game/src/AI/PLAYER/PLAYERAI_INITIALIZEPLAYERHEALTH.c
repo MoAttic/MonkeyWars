@@ -54,7 +54,7 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player) {
         alpha = Graphu64_RandomFloat(7.5f);
         level = (u32) alpha;
         Gsky_StartFade(view, 0xFF, 0xFF, 0, 0, (u8) level, 3, 7);
-        Gsky_StartEmitter(&g_frontendScreenStatus, 0.0f, 204.79999f, 0.0f, 512.0f, 0, view->position);
+        Gsky_StartEmitter((char *)g_gameSession.players, 0.0f, 204.79999f, 0.0f, 512.0f, 0, view->position);
     }
     player->actor.behavior.cueTimer -= g_frameElapsedTime;
     if (player->actor.behavior.cueTimer <= 0.0f || player->health == 0) {

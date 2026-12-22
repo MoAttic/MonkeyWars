@@ -17,14 +17,14 @@ extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amp
 void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
     Vec4s v;
     __builtin_memcpy(&v, &vBits, sizeof v);
-    Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 1, t);
+    Gsky_StartEmitter(g_gameSession.players, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 1, t);
 }
 
 _Static_assert(sizeof(Vec4s) == sizeof(ContactEffectStyle), "Events_StartDisabledCameraEmitter payload has the size of the handler payload");
 void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
     Vec4s v;
     __builtin_memcpy(&v, &vBits, sizeof v);
-    Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 0, t);
+    Gsky_StartEmitter(g_gameSession.players, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 0, t);
 }
 
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
@@ -43,18 +43,16 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
 #line 29
         if (parent != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-            Camera_PostScreenMessage(&g_frontendScreenStatus, parent, g_gameplayEventMessageTable[params.active].sound[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(g_gameSession.players, parent, g_gameplayEventMessageTable[params.active].sound[g_gameSettings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, parent, ((u8 *)(gameplaySoundValue(params.active))));
-#line 34
+            Camera_PostScreenMessage(g_gameSession.players, parent, ((u8 *)(gameplaySoundValue(params.active))));
 #endif
         }
     } else {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        Camera_PostScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, g_gameplayEventMessageTable[params.active].sound[g_frontendScreenStatus.settings.language]);
+        Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, g_gameplayEventMessageTable[params.active].sound[g_gameSettings.language]);
 #else
-        Camera_PostScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, ((u8 *)(gameplaySoundValue(params.active))));
-#line 41
+        Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(gameplaySoundValue(params.active))));
 #endif
     }
     if (gameplaySoundHook(params.active) != 0) {

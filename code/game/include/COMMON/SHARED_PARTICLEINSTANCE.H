@@ -8,34 +8,28 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-struct ActorParticleMarkCrowdedActor;
-typedef struct ActorParticleMarkCrowdedActor ActorParticleMarkCrowdedActor;
 
 struct Shared_ParticleInstance;
 struct Shared_ParticleInstance {
+    u8 kind;
+    s8 team;
+    s8 modelVariant;
+    s8 renderPass;
     u16 type;
     CVector3 pos;
-    s32 region;
+    void *region;
+    void *definition;
     CVector3 velocity;
+    CVector3 motionAngles;
+    void *attached;
     s32 instanceFlags;
+    s32 motionIndex;
+    f32 floorHeight;
+    CVector3 floorDirection;
 };
 
 
-struct ActorParticleDispatchOwnerContactLinks;
-typedef struct ActorParticleDispatchOwnerContactLinks ActorParticleDispatchOwnerContactLinks;
-
-struct ActorParticleDispatchOwnerContactLinks;
 struct MemoryUsageStats;
-struct ActorParticleDispatchOwnerContactLinks {
-    char pad0[4];
-    u16 type;
-    char pad6[0x12];
-    void *descriptor;
-#line 37
-    char pad1C[0x110];
-    void *owner;
-#line 39
-};
 
 
 
@@ -54,9 +48,6 @@ struct ParticleKindIdEntry {
 
 struct Shared_ParticleInstance;
 typedef struct Shared_ParticleInstance Shared_ParticleInstance;
-
-struct Shared_ParticleOwner;
-typedef struct Shared_ParticleOwner Shared_ParticleOwner;
 
 struct ParticleKindIdEntry;
 typedef struct ParticleKindIdEntry ParticleKindIdEntry;
@@ -108,15 +99,6 @@ typedef struct Shared_Particle Shared_Particle;
 
 
 
-struct Shared_ParticleOwner;
-struct Shared_ParticleOwner {
-    u8 kind;
-    f32 orient[16]; /* 0x74: the owner's orientation (CGameObjectInstance_t m_mfOrient) */
-    s32 flags; /* 0x100: 0x300000 = a player */
-    void *player;
-#line 151
-};
-
 struct Shared_ParticleColors;
 struct Shared_ParticleColors {
     char pad0[0x6];
@@ -134,7 +116,6 @@ struct Shared_ParticleFade {
     s8 modeSelector;
 };
 struct Shared_ParticleColors;
-struct Shared_ParticleDesc;
 struct Shared_ParticleFade;
 /* The descriptor's sine wobble (CROMParticleSineWave_t): random X/Y amplitude, frequency and phase pairs, then the
  * frames the wobble fades in over. */
@@ -158,26 +139,11 @@ struct Shared_ParticleEvents {
     u16 effects[14];
     u16 sounds[14];
 };
-struct Shared_ParticleDesc {
-    s32 flags;
-    s8 playback; /* 0x08: CROMParticleEffect_t m_Playback */
-    s8 wallBehavior; /* 0x0A: m_WallBehavior; the floor and ceiling alignments clamp to their surface when set */
-    s16 playerContactRadius;
-    s32 renderModel;
-    void *events;
-#line 205
-    void *scaling;
-#line 207
-    void *sineWave;
-#line 209
-    void *colors;
-#line 211
-    void *fade;
-#line 212
-};
+extern void *GetPackSection(void *table, s32 index);
+static inline void *Effect_PackRef(void *resource, u32 ref) {
+    return (resource != 0 && ref != 0) ? (char *)GetPackSection(resource, 0) + ref : 0;
+}
 struct Shared_Particle;
-struct Shared_ParticleDesc;
-struct Shared_ParticleOwner;
 struct Shared_Particle {
     Shared_ParticleInstance inst;
     CVector3 attachmentPosition;
@@ -193,10 +159,10 @@ struct Shared_Particle {
     void *source; /* the particle or actor the effect was spawned from */
     void *owner;
 #line 229
-    s32 ownerId;
+    s32 *ownerId;
     void *target;
 #line 231
-    s32 handle;
+    void *handle;
     f32 time;
     f32 frame;
     f32 lifetime;
@@ -244,6 +210,7 @@ struct Shared_Particle {
     void *next; /* next particle in that list */
     void *drawLast; /* previous particle in the draw list */
     void *groupNext; /* next particle in the draw list */
+    void *sound; /* attached looping sound handle */
 };
 /* Shared_Particle flags (CParticle_t m_dwFlags). */
 #define PARTICLE_FLAG_RIDING 0x10000 /* follows a skeleton node of its target */
@@ -288,50 +255,11 @@ typedef struct ParticleKindEntrySets ParticleKindEntrySets;
 
 
 
-struct ActorParticleMarkCrowdedActor;
-struct ActorParticleMarkCrowdedActor {
-    char pad0[4];
-    u16 type;
-    char pad6[2];
-    CVector3 position;
-    char pad14[0x118];
-    void *owner;
-#line 328
-    char pad130[0x1C];
-    s16 crowded;
-};
-
-
 typedef struct SteeringSound {u32 header[2];s32 handle,id;} SteeringSound;
-typedef struct SteeringTarget {u8 pad0[0x248];CVector3 position;} SteeringTarget;
 typedef struct SteeringSettings {u8 pad0[0x10];u16 acceleration,speed;} SteeringSettings;
-typedef struct SteeringDescriptor { u8 pad0[0x30]; void *motion; } SteeringDescriptor;
-#line 337
-typedef struct SteeringParticle { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x34]; u32 flags; u8 pad60[0xB8]; void *descriptor; u8 pad11C[0x18]; void *target; u8 pad138[8]; f32 time; u8 pad144[0x30]; CVector3 direction; u8 pad180[0x5C]; void *sound; } SteeringParticle;
-#line 338
-
 typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;
-typedef struct { char pad[48]; void *params; } AccelSteeringLink;
-#line 343
-typedef struct { char pad[8]; AccelSteeringVec point; } AccelSteeringTarget;
-typedef struct {
-    char pad0[8];
-    AccelSteeringVec position;
-    char pad14[8];
-    AccelSteeringVec velocity;
-    char gap[0x118 - 40];
-    void *link;
-#line 351
-    char gap2[0x134 - 0x11c];
-    void *target;
-#line 353
-    char gap3[0x140 - 0x138];
-    f32 distance;
-    char gap4[0x174 - 0x144];
-    AccelSteeringVec direction;
-} AccelSteeringObj;
-void Particle_SteerToward(AccelSteeringObj *, AccelSteeringVec *);
+void Particle_SteerToward(Shared_Particle *, CVector3 *);
 #if defined(__has_include)
 #endif
 #endif

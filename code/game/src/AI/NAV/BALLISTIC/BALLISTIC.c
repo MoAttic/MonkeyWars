@@ -14,6 +14,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "MATH/DOUBLEBITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
 
 
 
@@ -60,7 +61,7 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
     s32 fallbackQuadrant;
     BallisticResourceKeys *resourceKeys;
     u32 resourceKey;
-    BallisticParamsHolder *parameterRecord;
+    EffectEntry *parameterRecord;
     BallisticParams *speedParameters;
     BallisticParams *gravityParameters;
 
@@ -176,7 +177,7 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
             {
 block_43:
                 if (actor->trajectoryInitialized < 21) {
-                    ballisticResource = ((s32 *)(g_ballisticParameterResource));
+                    ballisticResource = (s32 *)(g_world.batchSlotPool.resource);
                     resourceKeys = (void *)GetPackSection(ballisticResource, 1);
                     keyCount = resourceKeys->count;
                     if (Defs_FindSortedGroupRange(resourceKeys->keys, keyCount, resourceKey, &first, &last) == 0) {
@@ -190,10 +191,9 @@ block_43:
                         parameterRecord = records->records;
                         parameterRecord += first;
                     }
-                    speedParameters = ((BallisticParams *)(parameterRecord->parameters));
-#line 189
+                    speedParameters = ((BallisticParams *)(Effect_PackRef(ballisticResource, parameterRecord->physicsRef)));
                     scale = Rumble_SamplePackedFloatRange((speedParameters->speedHi << 16) | speedParameters->speedLo);
-                    gravityParameters = ((BallisticParams *)(parameterRecord->parameters));
+                    gravityParameters = ((BallisticParams *)(Effect_PackRef(ballisticResource, parameterRecord->physicsRef)));
 #line 191
                     lateral = Rumble_SamplePackedFloatRange((gravityParameters->gravityHi << 16) | gravityParameters->gravityLo);
                     activeInstance = ((LevelActor *)actor->player);

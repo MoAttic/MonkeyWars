@@ -14,11 +14,6 @@
 extern float g_actorBlendedViewEffectTuning[2];
 
 
-struct ActorModelLoadState;
-typedef struct ActorModelLoadState ActorModelLoadState;
-
-
-
 extern float g_actorPartsViewEffectTuning[2];
 
 
@@ -45,17 +40,6 @@ struct Box70 {
 };
 
 
-
-struct ActorModelLoadState;
-struct ActorModelLoadState {
-    char pad[0x14];
-    void *modelHeader;
-#line 89
-    char pad18[0x5C - 0x18];
-    f32 rotation[4]; /* 0x5C */
-    char pad6C[0x100 - 0x6C];
-    u32 flags;
-};
 
 struct Lookup;
 struct Lookup {
@@ -183,46 +167,6 @@ extern void Graphu64_TransformBoundingBox(f32 m[4][4], ModelBoundingBox *box, Mo
 extern void Gobjinst_AdvanceActorRootMotion(void *);
 extern void Scene_UpdateMovementTriggers(struct Shared_World *, struct LevelActor *, CVector3 *, CVector3 *);
 extern u8 s_actorModelAllocationTag[];
-typedef struct Actor36 {
-    u8 pad0[8];
-    CVector3 position;
-    u8 pad14[4];
-    void *kind;
-#line 271
-    u8 pad1C[0x34];
-    f32 scaleX;
-    u8 pad54[4];
-    f32 scaleZ;
-    u8 pad5C[0x10];
-    f32 heading;
-    u8 pad70[4];
-    f32 matrix[4][4];
-    u8 padB4[0x10];
-    s32 size;
-    s32 animationKey;
-    u8 padCC[4];
-    s32 alignment;
-    u8 padD4[0x10];
-    u16 ownerId;
-    s8 animationCount;
-    u8 padE7;
-    ModelBoundingBox box;
-    u32 flags;
-    struct Anim currentTrack;
-    struct Anim previousTrack;
-    s16 blendFrames;
-    u8 pad12E[2];
-    f32 blend;
-    f32 blendTime;
-    u8 blendStart;
-    u8 blendEnd;
-    u8 pad13A[0x36];
-    u8 state[84];
-    CVector3 displacement;
-    u8 pad1D0[0xBC];
-    void *update;
-#line 303
-} Actor36;
 
 
 /* Options passed with an actor render submission. */

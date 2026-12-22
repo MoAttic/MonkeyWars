@@ -26,7 +26,7 @@ extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Gastate_ResetAnimationReference(void *);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
-extern void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor);
+extern void Gobjinst_UpdateActorGroundRotation(LevelActor *actor);
 
 void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBank, s32 extra) {
     s32 *animationMetadata;
@@ -157,42 +157,38 @@ extern void Link_DispatchObjectLinks(void *objectId, s32 triggerFlags, void *act
 
 extern void Link_DispatchActorLinks(void *actor, s32 triggerFlags, void *eventContext);
 
-void Gobjinst_UpdateActorRootDisplacement(Actor36 *actor) {
+void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
     CVector3 before, after;
     u32 flags, mode;
     void **resource;
     void *box;
-    flags = actor->flags;
+    flags = (u32)actor->flags;
     if (!(flags & 0x40000)) return;
     if (g_world.mode == 4 && !(flags & 0x2000)) return;
     mode = flags & 0x300000;
-    before = actor->position;
+    before = actor->position0;
     Gobjinst_AdvanceActorRootMotion(actor);
-    after = actor->position;
-    actor->position = before;
-    if (mode == 0 && *((s32 *)(actor->kind)) != 0) {
-#line 133
+    after = actor->position0;
+    actor->position0 = before;
+    if (mode == 0 && *((s32 *)(actor->definition)) != 0) {
         Graphu64_SubtractVectors(&after, &after, &before);
-        Graphu64_AddVec3(&after, &after, &actor->displacement);
+        Graphu64_AddVec3(&after, &after, &actor->behavior.previousPosition);
         Gobjinst_MoveActorWithContactCallback((void *)actor, &after);
-        if (*((s32 *)(actor->kind)) == 1) {
-#line 137
-            Scene_UpdateMovementTriggers(&g_world, actor, &before, &actor->position);
+        if (*((s32 *)(actor->definition)) == 1) {
+            Scene_UpdateMovementTriggers(&g_world, actor, &before, &actor->position0);
         }
     }
-    Gobjinst_UpdateActorGroundRotation((void *)actor);
-    resource = Cache_RequestResource(0, actor->size, actor->size, actor->alignment, 0, 0, 0, s_actorModelAllocationTag, 1);
+    Gobjinst_UpdateActorGroundRotation(actor);
+    resource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 0, 0, 0, s_actorModelAllocationTag, 1);
     if (resource != 0) {
         box = GetPackSection(((void *)(*(void **)resource)), 0);
-#line 144
-        ((void (*)(void *, void *))(actor->update))(actor, actor->state);
-#line 145
-        Graphu64_TransformBoundingBox(actor->matrix, box, &actor->box);
+        ((void (*)(void *, void *))(actor->behavior.callback11C))(actor, &actor->behavior.flags);
+        Graphu64_TransformBoundingBox((f32 (*)[4])actor->transform, box, (ModelBoundingBox *)&actor->bounds);
         Cache_UnlockResource(0, (void *)resource);
     }
 }
 
-void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor) {
+void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
     CQuatern vec;
     f32 rotationBlend;
     f32 rotationBlendRate;
@@ -204,14 +200,13 @@ void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor) {
     void *rotationDestination;
     actorFlags = actor->flags;
     flags = actorFlags & 0x300000;
-    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->modelHeader))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((PackedMaterialHalfwordView *)(actor->modelHeader))->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
-#line 163
+    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->model))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((PackedMaterialHalfwordView *)(actor->model))->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
         if (resetRotationFlag != 0) {
             vec.x = vec.y = vec.z = 0.0f;
             vec.w = g_actorGroundRotationUnitW;
         }
         if (flags) {
-            if ((!(actor->flags & 0x1000) && (rotationDestination = actor->rotation, (rotationState != 0))) || (rotationDestination = actor->rotation, (resetRotationFlag != 0))) {
+            if ((!(actor->flags & 0x1000) && (rotationDestination = &actor->rotation, (rotationState != 0))) || (rotationDestination = &actor->rotation, (resetRotationFlag != 0))) {
                 Graphu64_ApproachQuaternion(rotationDestination, &vec);
             }
         } else {
@@ -221,7 +216,7 @@ void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor) {
                 rotationBlend = g_frameElapsedTime; rotationBlendRate = g_actorGroundRotationBlendRates[1];
             }
             rotationBlend = rotationBlend * rotationBlendRate;
-            rotation = actor->rotation;
+            rotation = &actor->rotation;
             if (rotationBlend > g_actorRotationBlendAndResourceTuning[0]) {
                 rotationBlend = g_actorRotationBlendAndResourceTuning[0];
             }

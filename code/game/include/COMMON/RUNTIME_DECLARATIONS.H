@@ -223,7 +223,7 @@ extern s32 g_playerSettingsSecondaryListLabels[];
 
 extern char g_menuOptionBit5EnabledText[];
 
-extern void MovingAI_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
+extern void MovingAI_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
 
 extern SessionInitializeHandler g_sessionInitializeHandlers[];
 
@@ -564,7 +564,6 @@ extern FieldRow g_playModeEventIds[];
 
 extern char g_pakOperationOneStateOneLabel[];
 
-extern char g_dynamicLightPool;
 
 extern FieldRow g_profileResetEventActorKinds[];
 
@@ -852,7 +851,7 @@ extern f32 g_weaponChargeEntryCueAndRate[2];
 
 extern u32 g_sourceGreenMask;
 
-extern void Action_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
+extern void Action_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
 
 extern s16 DEBUG_LINK_DATA_REGISTER;
 
@@ -864,7 +863,7 @@ extern char g_ownerModeOneText[];
 
 extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
 
-extern void SpawnAI_InvokeActiveActorCallback(void *actor, struct ActorLinkCallbackEvent *callbackRecord);
+extern void SpawnAI_InvokeActiveActorCallback(void *actor, struct Dest *callbackRecord);
 
 extern s32 g_pakDefaultPreviewNameText;
 
@@ -922,7 +921,6 @@ extern f32 g_weaponActionFiveFeedbackConstants[];
 
 extern const f64 g_audioFrexpLowerLimit;
 
-extern char g_modelEffectPool;
 
 extern int g_profileRank13LocalizedTitles[];
 
@@ -1139,7 +1137,7 @@ extern FieldRow g_settingsColumnEventKinds[];
 
 extern s32 g_pakRecheckRequested;
 
-extern void DamageAI_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
+extern void DamageAI_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
 
 extern char g_nearestPlacedObjectResult;
 
@@ -1238,7 +1236,6 @@ extern f32 g_frameHeapLowAllocationStatLowerLimit[2];
 
 extern WidgetEventHandler g_overlaySlotEventHandlersUs;
 
-extern void *g_effectPoolFreeHead;
 
 extern char g_gameOptionOneFOneText;
 
@@ -1270,7 +1267,6 @@ extern s32 g_gameSessionMode;
 
 extern char g_SelectPromptTextGroupThreeCase5Text[];
 
-extern void *g_effectPoolActiveHead;
 
 extern char g_uiFormattedMessage[];
 
@@ -1456,7 +1452,7 @@ extern u32 g_destinationGreenMask;
 
 extern float g_trackSmoothInterpolationConstants[2];
 
-extern s32 g_playerTrackFiftyRequest;
+extern void *g_playerTrackFiftyRequest;
 
 extern OSTask g_signalProcessorTaskCopy;
 
@@ -1672,7 +1668,6 @@ extern char *g_matchResult5005TextEuX[];
 
 extern char g_menuOptionBit14DisabledText[];
 
-extern char g_sceneEffectPool;
 
 extern u32 g_pagerFirstSlotAge;
 
@@ -1754,7 +1749,6 @@ extern void Device_BuildPlayerMatrix(void *object, void *state);
 
 extern char g_pakAlternateOperationDescriptionLabel[];
 
-extern void *g_effectPoolActiveTail;
 
 extern f32 g_hudSpriteVerticalOffsets[];
 
@@ -2048,7 +2042,7 @@ extern void *g_matchResult5002UnplayedTextEu[];
 
 extern const float g_reverbModulationCenter;
 
-extern int g_cachedCeilingCrossProductNode;
+extern void *g_cachedCeilingCrossProductNode;
 
 extern char g_SelectPromptTextGroupFourCase9Text[];
 
@@ -3113,27 +3107,34 @@ struct EffectEntry {
     s16 textureId;
     s8 ribbonId;
     s8 lightId;
-    s8 alphaMode;
+    s8 alphaMode; /* 0x08: CROMParticleEffect_t m_Playback */
     u8 instanceBehavior;
-    u8 wallBehavior;
+    u8 wallBehavior; /* 0x0A: m_WallBehavior */
     u8 groundBehavior;
     s16 sound;
-    char padE[4];
+    s16 steeringAngleLimit; /* 0x0E */
+    s16 playerContactRadius; /* 0x10 */
     u8 playerMask;
     char pad13;
-    s32 rangeModeFlag;
-    u32 impactRef;
-    u32 offsetRef;
-    u32 rotationRef;
-    u32 scaleRef;
-    u32 directionRef;
-    u32 sineWaveRef;
-    u32 physicsRef;
-    u32 colorRef;
-    u32 generalRef;
+    s32 rangeModeFlag; /* 0x14: resolved model resource key */
+    u32 impactRef;     /* 0x18: section 0 offset to impact events */
+    u32 offsetRef;     /* 0x1C */
+    u32 rotationRef;   /* 0x20 */
+    u32 scaleRef;      /* 0x24: section 0 offset to scaling/shadow */
+    u32 directionRef;  /* 0x28 */
+    u32 sineWaveRef;   /* 0x2C: section 0 offset to sine wave */
+    u32 physicsRef;    /* 0x30: section 0 offset to motion/ballistic params */
+    u32 colorRef;      /* 0x34: section 0 offset to color table */
+    u32 generalRef;    /* 0x38: section 0 offset to general/fade params */
 };
 _Static_assert(sizeof(EffectEntry) == 60, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, steeringAngleLimit) == 0x0E, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, playerContactRadius) == 0x10, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, playerMask) == 0x12, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, rangeModeFlag) == 0x14, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, impactRef) == 0x18, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, physicsRef) == 0x30, "pack particle effect record");
+_Static_assert(offsetof(EffectEntry, generalRef) == 0x38, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, rangeModeFlag) == 0x14, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, impactRef) == 0x18, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, generalRef) == 0x38, "pack particle effect record");
@@ -3149,15 +3150,6 @@ _Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 struct EffectEntry;
 struct EffectSystem;
-struct EffectSystem {
-    Shared_Particle effects[128];
-    IntrusiveList free;
-    IntrusiveList groups;
-    IntrusiveList lists[3];
-    s32 resource;
-    void *last;
-#line 3875
-};
 struct Ent;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers {
@@ -3832,8 +3824,6 @@ struct Scores;
 typedef struct Scores Scores;
 struct Shared_ParticleColors;
 typedef struct Shared_ParticleColors Shared_ParticleColors;
-struct Shared_ParticleDesc;
-typedef struct Shared_ParticleDesc Shared_ParticleDesc;
 struct Shared_ParticleFade;
 typedef struct Shared_ParticleFade Shared_ParticleFade;
 struct SourceWeaponApplyScaledSideYaw;

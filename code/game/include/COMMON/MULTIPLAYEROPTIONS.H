@@ -10,53 +10,10 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 struct SharedPlayer;
 
-struct PlayerBodyMotionView;
-struct PlayerBodyMotionView {
-    char pad0[0x8];
-    CVector3 position;
-    char pad14[0xc];
-    f32 verticalSpeed;
-    char pad24[0x14];
-    s32 inputFlags;
-};
-
 extern float g_movementHealthRegenerationSpeedScale;
 
 
-struct BodyPlayerUpdateStandingState;
-struct BodyPlayerUpdateStandingState {
-    char pad0[8];
-    s32 x;
-    s32 y;
-    s32 z;
-    char pad14[0x18 - 0x14];
-    void *surface;
-#line 32
-    char pad1C[0x20 - 0x1C];
-    s32 stroke;
-    char pad24[0x38 - 0x24];
-    s32 flags;
-    char pad3C[0x6C - 0x3C];
-    f32 heading;
-};
 
-
-struct BodyPlayerUpdateWadingState;
-struct BodyPlayerUpdateWadingState {
-    char pad0[8];
-    s32 x;
-    s32 y;
-    s32 z;
-    char pad14[0x18 - 0x14];
-    void *surface;
-#line 66
-    char pad1C[0x20 - 0x1C];
-    s32 stroke;
-    char pad24[0x38 - 0x24];
-    s32 flags;
-};
-
-struct BodyPlayerUpdateWadingState;
 struct Character;
 struct Controller;
 struct Controls;
@@ -100,12 +57,7 @@ struct StateInfo;
 struct TeamInfo;
 /* This transition uses the canonical player record; its original fields have identical offsets. */
 
-struct PlayerRespawnBodyView;
-struct PlayerRespawnBodyView {
-    char pad0[0x1C];
-    s32 motion[3];
-};
-struct PlayerRespawnBodyView;
+
 struct Character;
 struct Controller;
 struct Controls;
@@ -154,19 +106,7 @@ struct StateInfo;
 struct TeamInfo;
 /* Movement and transition share the canonical player record. */
 
-struct BodyPlayerUpdateFloatingState;
-struct BodyPlayerUpdateFloatingState {
-    char pad0[8];
-    s32 x;
-    s32 y;
-    s32 z;
-    char pad14[0x20 - 0x14];
-    s32 stroke;
-    char pad24[0x38 - 0x24];
-    s32 flags;
-};
 
-struct BodyPlayerUpdateFloatingState;
 struct Character;
 struct Controller;
 struct Controls;
@@ -230,29 +170,10 @@ struct MovementDescriptor {
 };
 
 
-struct BodyWeaponsUpdatePlayerCamera;
-struct BodyWeaponsUpdatePlayerCamera {
-    char pad0[8];
-    f32 x;
-    f32 y;
-    f32 z;
-    s32 room;
-    char pad18[0x5C - 0x18];
-    Shared_Quad rotation;
-    f32 heading;
-};
-
-struct PlayerRespawnBodyView;
-typedef struct PlayerRespawnBodyView PlayerRespawnBodyView;
-
-
 struct SharedMovement;
 typedef struct SharedMovement SharedMovement;
 
 extern float g_playerFlyYawInputScale[2];
-
-struct PlayerFlyBodyView;
-typedef struct PlayerFlyBodyView PlayerFlyBodyView;
 
 
 struct Tuning;
@@ -348,7 +269,6 @@ struct Shared_HudOwner;
 extern float g_playerFlyPitchInputScale[2];
 
 
-struct BodyPlayerUpdateStandingState;
 struct Character;
 struct Controller;
 struct Controls;
@@ -372,9 +292,6 @@ struct TeamInfo;
 extern float g_playerFlyRiseAcceleration;
 
 
-struct BodyWeaponsUpdatePlayerCamera;
-typedef struct BodyWeaponsUpdatePlayerCamera BodyWeaponsUpdatePlayerCamera;
-
 struct SharedMovement;
 struct SharedMovement {
     f32 acceleration;
@@ -392,9 +309,6 @@ struct SharedMovement {
 extern float g_playerDebugThrowDistance;
 
 extern float g_hudPlayerMarkerHorizontalOffsets[];
-
-struct BodyPlayerUpdateFloatingState;
-typedef struct BodyPlayerUpdateFloatingState BodyPlayerUpdateFloatingState;
 
 struct Body;
 struct Character;
@@ -463,18 +377,6 @@ struct TargetLockTargetView {
 
 extern float g_playerFlyStrafeAcceleration;
 
-struct PlayerFlyBodyView;
-struct PlayerFlyBodyView {
-    char pad0[8];
-    char position;
-    char pad9[0x14 - 9];
-    s32 model;
-    char pad18[0x20 - 0x18];
-    f32 verticalSpeed;
-    char pad24[0x6C - 0x24];
-    f32 yaw;
-};
-
 extern float g_playerFlyForwardSpeedScale;
 
 struct PlayerViewSavedBytes;
@@ -485,15 +387,6 @@ struct SharedPlayer;
 
 
 
-
-struct PlayerBodyMotionView;
-typedef struct PlayerBodyMotionView PlayerBodyMotionView;
-
-struct BodyPlayerUpdateStandingState;
-typedef struct BodyPlayerUpdateStandingState BodyPlayerUpdateStandingState;
-
-struct BodyPlayerUpdateWadingState;
-typedef struct BodyPlayerUpdateWadingState BodyPlayerUpdateWadingState;
 
 struct ModelBlend;
 struct Object;

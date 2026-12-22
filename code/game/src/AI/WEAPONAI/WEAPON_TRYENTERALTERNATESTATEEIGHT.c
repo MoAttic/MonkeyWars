@@ -51,11 +51,11 @@ static inline s32 can_fire(char *player) {
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 51
 #if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #else
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)((g_weaponLockedNoticeText))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)((g_weaponLockedNoticeText))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 57
 #endif
                           g_alternateStateEightMessageDuration);

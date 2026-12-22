@@ -96,7 +96,6 @@ s32 g_actorBehaviorDispatchModes[40] = {
     0, 8, 0, 8, 0, 8, 0, 8,
 };
 
-void *g_ballisticParameterResource;
 float g_aiAttackRangeBaseScale = 0.00999999978f;
 float g_aiAttackRangeEasyScale = 0.899999976f;
 float g_aiAttackRangeHardScale = 1.10000002f;

@@ -19,6 +19,6 @@ extern s32 Particle_IsKind8Or13Or18(Shared_Particle *effect);
 extern void Particle_UpdateForcesAndMotion(Shared_Particle *effect);
 extern void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle);
 extern s32 Particle_HasClearMotionPath(ActorInstanceHeader *, ParticleTrailEmitterView *);
-extern void Particle_MarkNearbyObjects(s32 unused, ObjParticleMarkNearbyObjects *center, ObjParticleMarkNearbyObjects * *objects, s32 count);
-extern void Particle_UpdateNearbyObjectFlags(int context, ObjParticleMarkNearbyObjects * *objects, int count);
+extern void Particle_MarkNearbyObjects(s32 unused, Shared_Particle *center, Shared_Particle **objects, s32 count);
+extern void Particle_UpdateNearbyObjectFlags(int context, Shared_Particle **objects, int count);
 #endif

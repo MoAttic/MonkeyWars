@@ -385,7 +385,7 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
     if (entry == particle && state->value > 0.0f) {
         Graphu64_ConvertMatrixToFloat(local, ((void *)(sourceMatrix)));
         scale = g_attachedTransformDefaultScale;
-        if (((struct Shared_ParticleDesc *)(entry->desc))->renderModel != 0) {
+        if (((EffectEntry *)(entry->desc))->rangeModeFlag != 0) {
 #line 379
             scale = g_attachedTransformModelScale;
         }

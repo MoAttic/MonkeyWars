@@ -18,6 +18,7 @@
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
@@ -324,11 +325,15 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     s32 i;
     PoseMatrix *cur;
     s32 flags;
-    u32 mtx_pin = 0;
+    uint32_t modelKey;
 
     world = 0;
-    ((ctx.parts) = (GetPackSection(modelPack, 5)));
-#line 296
+    modelKey = Geometry_ModelBlockKey(modelPack);
+    ctx.parts = Geometry_ModelHitboxes(modelKey);
+    if (ctx.parts == NULL) {
+        actor->animationMatrices = 0;
+        return 0;
+    }
     count = ((Shared_PosePartTable *)(ctx.parts))->count;
 #line 297
     if (count < 0 || count > 128) {
@@ -360,9 +365,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             ((ctx.actor) = (actor));
 #line 318
             ctx.handle = actor->animationMatrices;
-            mtx_pin = ((uintptr_t)(&mtx[1]));
-            ((ctx.mtx) = (void *)(mtx_pin));
-#line 320
+            ctx.mtx = &mtx[1];
             ctx.model = model;
             ((ctx.modelPack) = (modelPack));
 #line 322
@@ -451,7 +454,6 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             mtx[0][3][3] = 65536.0f;
             out = ((void *)(uintptr_t)(actor->animationMatrices));
             if (!out) {
-                ((void)(mtx_pin));
                 Cache_UnlockResource(0, mem);
                 actor->animationMatrices = 0;
                 return 0;
@@ -613,13 +615,13 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                 s32 bit = 1 << actor->team;
 
                 if (actor->behavior.handle & bit) {
-                    Shared_PosePartTable *table = GetPackSection(modelPack, 3);
-                    s32 n = table->count;
+                    Shared_PosePartTable *table = Geometry_ModelAttachments(modelKey);
+                    s32 n = table != NULL ? table->count : 0;
 
                     if (n != 0) {
                         u8 *data = table->data;
 
-                        Ghot_DispatchAttachmentEffects(data, n, &mtx[1], actor, GetPackSection(modelPack, 5));
+                        Ghot_DispatchAttachmentEffects(data, n, &mtx[1], actor, ctx.parts);
                     }
                 }
             }
@@ -635,7 +637,6 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             }
             ret = 1;
             actor->flags |= 0x200;
-            ((void)(mtx_pin));
         }
         Cache_UnlockResource(0, mem);
     }
@@ -688,13 +689,13 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     visible = 1;
     if (!(object->flags & 0x200000)) {
         second_needed = visible = 0;
-        if (((SceneModelRef *)(object->model)) == 0 || (camera->floorSurface & ((SceneModelRef *)(object->model))->viewMask)) {
+        if (object->model == NULL || (camera->floorSurface & ((Node75 *)(object->model))->mask)) {
             if (camera->clipBounds[1].x > object->bounds.min.x && camera->clipBounds[0].x < object->bounds.max.x &&
                 camera->clipBounds[1].z > object->bounds.min.z && camera->clipBounds[0].z < object->bounds.max.z &&
                 camera->clipBounds[1].y > object->bounds.min.y && camera->clipBounds[0].y < object->bounds.max.y &&
                 Visdata_TestBoxAgainstFrustum((char *)&((GameplayCamera *)camera)->clipPlanes, &object->bounds) != 0) {
                 visible = 1;
-                if (((SceneModelRef *)(object->model)) != 0) {
+                if (object->model != NULL) {
                     goto sync;
                 }
             }

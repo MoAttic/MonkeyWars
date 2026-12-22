@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -76,7 +77,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1]) *
                        -0.00090497744f;
-            Gdynlight_AccumulateLightDirections(&g_dynamicLightPool, ((SharedPlayer *)(obj))->actor.position0, &dir, &strength);
+            Gdynlight_AccumulateLightDirections(&g_world.resources.dynamicLightPool, ((SharedPlayer *)(obj))->actor.position0, &dir, &strength);
             if (strength < -1.0f) {
                 strength = -1.0f;
             }

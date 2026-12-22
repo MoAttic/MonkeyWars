@@ -21,8 +21,8 @@ MatchState *Match_StateGet(void) {
 
 static const MwuiNode multiplayer_rows[] = {
     {.kind = MWUI_LABEL, .text_key = "match.multiplayer.title"},
-    {.kind = MWUI_BUTTON, .id = MATCH_ROW_VERSUS, .text_key = "match.multiplayer.versus"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_QUICKMATCH, .text_key = "match.multiplayer.quickmatch"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_VERSUS, .text_key = "match.multiplayer.versus"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
 };
 static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(multiplayer_rows)};
@@ -70,7 +70,7 @@ static const MwuiNode options_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(options_
  */
 static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
     (void)state;
-    *focus_id = MATCH_ROW_VERSUS;
+    *focus_id = MATCH_ROW_QUICKMATCH;
     return &multiplayer_root;
 }
 
@@ -134,8 +134,8 @@ typedef struct MatchWord {
 static const MatchWord match_words[] = {
     {"match.back", "Back"},
     {"match.confirm", "Confirm"},
-    {"match.multiplayer.title", "Multiplayer"},
-    {"match.multiplayer.versus", "Versus"},
+    {"match.multiplayer.title", "Arcade Mode"},
+    {"match.multiplayer.versus", "Create Match"},
     {"match.multiplayer.quickmatch", "Quickmatch"},
     {"match.players.title", "Players"},
     {"match.players.row", "Players"},

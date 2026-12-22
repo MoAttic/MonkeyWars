@@ -97,7 +97,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
     CVector3 direction;
     f32 viewTransform[4][4];
     LevelActor *target;
-    Shared_ParticleOwner *owner;
+    LevelActor *owner;
     f32 *transform;
     PackedMatrixWords *drawMatrices;
 
@@ -134,20 +134,16 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
         particle->inst.region = 0;
     }
     if (particle->flags & 0x400000) {
-        owner = ((Shared_ParticleOwner *)(particle->owner));
-#line 133
+        owner = ((LevelActor *)(particle->owner));
         if (owner->flags & 0x300000) {
-            if (((uintptr_t)(((struct SharedPlayer *)(owner->player))->view))!= 0) {
-#line 135
-                transform = ((struct GameplayCamera *)(((struct SharedPlayer *)(owner->player))->view))->viewOrient;
-#line 136
+            if (((uintptr_t)(((struct SharedPlayer *)(owner->behavior.animation))->view)) != 0) {
+                transform = ((struct GameplayCamera *)(((struct SharedPlayer *)(owner->behavior.animation))->view))->viewOrient;
             } else {
-                Player_BuildPlayerViewTransform(((SharedPlayer *)(owner->player)), viewTransform);
-#line 138
+                Player_BuildPlayerViewTransform(((SharedPlayer *)(owner->behavior.animation)), viewTransform);
                 transform = viewTransform[0];
             }
         } else {
-            transform = owner->orient;
+            transform = owner->transform;
         }
         Graphu64_TransformPoint(transform, &particle->attachmentPosition, &position);
         particle->inst.pos = position;
@@ -220,7 +216,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     CVector3 side;
     CVector3 travel;
     CVector3 offset;
-    struct Shared_ParticleDesc *desc;
+    EffectEntry *desc;
     f32 *parent;
     f32 *final;
     f32 scale;
@@ -241,7 +237,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     s32 model;
     u16 type;
 
-    desc = ((struct Shared_ParticleDesc *)(particle->desc));
+    desc = ((EffectEntry *)(particle->desc));
 #line 236
     if (camera != 0) {
         scale = particleFovScale(particle, depth, fovY);
@@ -260,7 +256,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     if (!(particle->flags & (PARTICLE_FLAG_RIDING | PARTICLE_FLAG_STUCK))) {
         frame = particle->time;
         if (frame > 0.0f) {
-            fadeInFrames = ((struct Shared_ParticleSineWave *)(desc->sineWave))->fadeInFrames;
+            fadeInFrames = ((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->sineWaveRef)))->fadeInFrames;
 #line 254
             wobbleFade = 1.0f;
             if (fadeInFrames != 0) {
@@ -289,7 +285,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
             }
         }
     }
-    if (((struct Shared_ParticleDesc *)(particle->desc))->renderModel != 0) {
+    if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
 #line 282
         if (particle->space == PARTICLE_ALIGN_WORLD) {
             /* A free model points its Z axis along the direction it was attached with (else its travel), its X axis
@@ -330,7 +326,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         /* A sprite rolls by rot.z and slides by -rot.x, -rot.y in its own plane (the ROM reads the model again here,
          * though only sprites get this far). */
         BuildRollMatrix(local, particle->rot.z);
-        model = ((struct Shared_ParticleDesc *)(particle->desc))->renderModel;
+        model = ((EffectEntry *)(particle->desc))->rangeModeFlag;
 #line 322
         tiltX = 0.0f;
         if (model == 0) {
@@ -388,10 +384,10 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         break;
     }
     Graphu64_LimitVectorLength(&position.x, PARTICLE_MAX_DISTANCE);
-    if ((desc->flags & PARTICLE_EFFECT_OPACITY_SIZE) && (desc->playback == 1)) {
+    if ((desc->flags & PARTICLE_EFFECT_OPACITY_SIZE) && (desc->alphaMode == 1)) {
         scale = scale * ((f32)particle->opacity / 255.0f);
     }
-    if (((struct Shared_ParticleDesc *)(particle->desc))->renderModel != 0) {
+    if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
 #line 382
         type = particle->inst.type;
         unit = scale * particle->size.z * PARTICLE_MODEL_SCALE;

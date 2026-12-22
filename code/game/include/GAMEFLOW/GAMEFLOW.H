@@ -13,5 +13,5 @@ extern void UpdateEffectPool(EffectSlotPool *world);
 extern void InitializeEffectSlot(struct EffectSlot *effectSlot);
 extern void UpdateEffectMotionAndBounds(SceneEffect *effect);
 extern void DrawVisibleEffects(char *effectPool, char *view);
-extern void *AllocateActorFromPool(ActorPoolFreeListView *);
+extern void *AllocateActorFromPool(EffectSlotPool *);
 #endif

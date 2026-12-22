@@ -1,10 +1,14 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/BOX_CONTACT.H"
+#include "COMMON/WORLD.H"
 #include "include_asm.h"
 #include "RENDER/RANGENODE.H"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/EFFECT_SPAWN_VIEWS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -39,7 +43,7 @@ extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32)
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
     EffectSpawnSourceView * source = sourceArg;
-    Shared_ParticleOwner * host = hostArg;
+    LevelActor * host = hostArg;
     Extra spawnParams;
     __builtin_memcpy(&spawnParams, &spawnParamsBits, sizeof spawnParams);
     Spawn spawn;
@@ -75,7 +79,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         velocity.y = 0;
         velocity.z = 0;
     }
-    storage = Animpool_SpawnAnimationObject(&g_sceneEffectPool, spawn.kind, source->id, spawn.position, 0.0f, velocity, scale, 0);
+    storage = Animpool_SpawnAnimationObject(&g_world.effectPool[0], spawn.kind, source->id, spawn.position, 0.0f, velocity, scale, 0);
     effect = storage;
     if (effect == 0) {
         return;
@@ -87,8 +91,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         effect->offset.z = g_collisionCurrentActor->normal.z;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {
         if (host->kind == 1 && (host->flags & 0x300000)) {
-            partner = ((SharedPlayer *)(host->player));
-#line 83
+            partner = ((SharedPlayer *)(host->behavior.animation));
             if (partner != 0) {
                 partner->attachedEffect = effect;
 #line 85
@@ -114,45 +117,40 @@ void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unuse
     scale.x = effectParams.scale;
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
-    (void)((uintptr_t)(SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f)));
+    (void)((uintptr_t)(SpawnModelEffect(&g_world.system11778, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f)));
 #line 104
 }
 
 typedef struct SoundDefinition { s32 kind; } SoundDefinition;
-typedef struct SoundActor {
-    char pad0[0x18];
-    void *definition;
-} SoundActor;
-typedef struct SoundSource {
-    u8 kind;
-    char pad1[0xCF];
-    s32 owner;
-} SoundSource;
 extern f32 k_positionedSoundDefaultGain;
 extern f32 k_positionedSoundAlternateGain;
 extern s32 InstHdr_GetActorMotionIndex(void *);
 
-void Events_PlayTeamEffect(SoundActor *actor, SoundSource *source, s32 unused,
+void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
                      CVector3 position, EventCounterParameters params) {
     f32 gain = k_positionedSoundDefaultGain;
-    s32 owner = -1;
+    intptr_t owner = -1;
     u8 kind;
-    if (g_frontendScreenStatus.status[7] == 0 && InstHdr_GetActorMotionIndex(actor) == params.team) {
-        kind = source->kind;
+    (void)unused;
+    if (g_gameSession.clockPaused == 0 && actorArg != 0 && sourceArg != 0 &&
+        InstHdr_GetActorMotionIndex(actorArg) == params.team) {
+        kind = *(const u8 *)sourceArg;
         switch (kind) {
         case 0:
-            owner = source->owner;
+            owner = (intptr_t)((Shared_Particle *)sourceArg)->ownerId;
             break;
-        case 1:
-            if (((SoundDefinition *)(actor->definition))->kind == kind) {
-                if (g_frontendScreenStatus.settings.flags & 0x40) {
+        case 1: {
+            LevelActor *actor = actorArg;
+            if (actor->definition != 0 && ((SoundDefinition *)(actor->definition))->kind == 1) {
+                if (g_gameSettings.flags & 0x40) {
                     gain = k_positionedSoundAlternateGain;
                 }
-                if (g_frontendScreenStatus.settings.flags & 0x20) {
+                if (g_gameSettings.flags & 0x20) {
                     gain = k_nearbyPlayerBlastConstants[0];
                 }
             }
             break;
+        }
         }
         G_SoundAtGain(params.value, position, owner, gain);
     }

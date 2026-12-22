@@ -128,29 +128,12 @@ extern float k_turretStateTimeout;
 
 extern f32 g_turretAimSine;
 
-struct TurretAimOwnerView;
-struct TurretAimOwnerView {
-    char pad0[0x18];
-    void *definition;
-#line 137
-    char pad18[0x6C - 0x18 - sizeof(void *)];
-#line 138
-    f32 heading; /* 0x6C */
-    char pad70[0x20C - 0x70];
-    f32 targetHeading; /* 0x20C */
-    char pad210[0x294 - 0x210];
-    f32 pitch;
-};
-
 extern float k_turretTurnAngleScale;
 
 struct Segment;
 typedef struct Segment Segment;
 
 struct TurretSetupState;
-
-struct TurretAimOwnerView;
-typedef struct TurretAimOwnerView TurretAimOwnerView;
 
 struct Rider;
 typedef struct Rider Rider;

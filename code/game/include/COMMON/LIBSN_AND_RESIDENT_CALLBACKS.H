@@ -9,12 +9,12 @@ struct Dest;
 struct CDamageInfo_t;
 struct LevelActor;
 struct TurretRiderTargetView;
-struct ActorEffectEventView;
+struct Shared_PoseContext;
 
-extern void Turret_Advance(char *actor, struct Obj *state);
+extern void Turret_Advance(char *actor, struct Dest *state);
 extern void Turret_DecreaseHealth(void *actor, struct Dest *state, struct CDamageInfo_t *damage);
 extern void Turret_CalcOrientMtx(struct LevelActor *owner, struct TurretRiderTargetView *rider);
-extern void Turret_SpecialEffects(void *actor, struct ActorEffectEventView *event);
+extern void Turret_SpecialEffects(void *actor, struct Shared_PoseContext *event);
 
 extern void PitchMatrix(void *matrixStorage, f32 pitchAngle);
 #endif

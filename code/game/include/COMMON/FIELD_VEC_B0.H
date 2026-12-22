@@ -23,22 +23,6 @@ extern float k_barrelPrimarySoundRandomMaximum;
 
 
 
-struct SourceBarrelUpdateActorController;
-struct SourceBarrelUpdateActorController {
-    char pad0[8];
-    Triple position;
-    char pad14[4];
-    void *kind;
-#line 32
-    char pad1c[0x50];
-    f32 height;
-    char pad70[0x90];
-    s32 flags;
-    char pad104[0x98];
-    s32 active;
-};
-
-
 struct s_CTargetInfo;
 struct s_CTargetInfo {
     s32 kind;
@@ -91,19 +75,10 @@ extern float g_barrelClearAimClearance;
 
 
 
-struct DestBarrelUpdateActorController;
-typedef struct DestBarrelUpdateActorController DestBarrelUpdateActorController;
-
-
-
-
 struct BarrelWordPair;
 struct BarrelWordPair {
     int words[2];
 };
-
-struct SourceBarrelUpdateActorController;
-typedef struct SourceBarrelUpdateActorController SourceBarrelUpdateActorController;
 
 
 
@@ -200,28 +175,6 @@ struct Tracker {
 
 
 
-
-
-
-
-
-struct DestBarrelUpdateActorController;
-struct DestBarrelUpdateActorController {
-    char pad0[0x40];
-    f32 value;
-    char pad44[4];
-    Triple old_position;
-    Triple position;
-    f32 height;
-    char pad64[0x69];
-    u8 timer;
-    char padce[0x2E];
-    void *aux;
-#line 237
-    char pad100[8];
-    void *callback;
-#line 239
-};
 
 
 

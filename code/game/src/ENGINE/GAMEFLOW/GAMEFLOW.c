@@ -4,6 +4,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/RESULTS.H"
 #include "TYPES.H"
@@ -199,7 +200,16 @@ void RecycleEffectNode(void *, void *);
 
 extern s32 g_screenImageResourcesEnabled[];
 
-void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVector3 rotation, CVector3 position, s32 effectOwner, f32 initialLifetime)
+_Static_assert(offsetof(struct EffectSlot, position) == offsetof(LevelActor, position0), "EffectSlot.position matches LevelActor");
+_Static_assert(offsetof(struct EffectSlot, definition) == offsetof(LevelActor, definition), "EffectSlot.definition matches LevelActor");
+_Static_assert(offsetof(struct EffectSlot, rotation) == offsetof(LevelActor, position1), "EffectSlot.rotation matches LevelActor");
+_Static_assert(offsetof(struct EffectSlot, motionState) == offsetof(LevelActor, motionState), "EffectSlot.motionState matches LevelActor");
+_Static_assert(offsetof(struct EffectSlot, flags) == offsetof(struct StaticObject, flags), "EffectSlot.flags matches StaticObject");
+_Static_assert(offsetof(struct EffectSlot, lights) == offsetof(struct StaticObject, lights), "EffectSlot.lights matches StaticObject");
+_Static_assert(offsetof(struct EffectSlot, cached) == offsetof(struct StaticObject, cached), "EffectSlot.cached matches StaticObject");
+_Static_assert(offsetof(struct EffectSlot, next) == offsetof(SceneEffect, next), "EffectSlot.next matches SceneEffect");
+
+void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVector3 rotation, CVector3 position, intptr_t effectOwner, f32 initialLifetime)
 {
   CVector3 center;
   s32 type;
@@ -282,7 +292,7 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   ((SceneEffect *)(effectActor))->animation = -1;
   ((SceneEffect *)(effectActor))->frame = 0;
   ((SceneEffect *)(effectActor))->frameState = 0;
-  ((SceneEffect *)(effectActor))->owner = effectOwner;
+  ((SceneEffect *)(effectActor))->owner = (void *)effectOwner;
   ((SceneEffect *)(effectActor))->boundsState = 0;
   ((SceneEffect *)(effectActor))->flags = 0x1A;
   ((SceneEffect *)(effectActor))->maxZ = (f32) (far_z + 81.92f);
@@ -435,38 +445,30 @@ extern void Simple_DrawCachedModel(void *obj);
 extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 
 /** Unlink an active node and return it to the global free list. */
-void RecycleGlobalEffectNode(EffectPoolNode *node) {
-    EffectPoolNode *oldHead;
+void RecycleGlobalEffectNode(SceneEffect *node) {
+    SceneEffect *oldHead;
 
-    if (node->flags & 1) {
-        node->flags &= ~1;
-        if (((uintptr_t)(node->reference_count))!= 0) {
-#line 372
-            (*((int *)(node->reference_count)))--;
-#line 373
+    if (node->state & 1) {
+        node->state &= ~1;
+        if (node->counter != NULL) {
+            (*((s32 *)(node->counter)))--;
         }
-        if (((uintptr_t)(node->previous))!= 0) {
-#line 375
-            ((EffectPoolNode *)(node->previous))->next = node->next;
-#line 376
+        if (node->prev != NULL) {
+            ((SceneEffect *)(node->prev))->next = node->next;
         }
-        if (((uintptr_t)(node->next))!= 0) {
-#line 378
-            ((EffectPoolNode *)(node->next))->previous = node->previous;
-#line 379
+        if (node->next != NULL) {
+            ((SceneEffect *)(node->next))->prev = node->prev;
         }
-        if (((EffectPoolNode *)(g_effectPoolActiveHead)) == node) {
-            ((g_effectPoolActiveHead) = (((EffectPoolNode *)(node->next))));
-#line 382
+        if (((SceneEffect *)(g_world.system11778.head)) == node) {
+            g_world.system11778.head = node->next;
         }
-        if (((EffectPoolNode *)(g_effectPoolActiveTail)) == node) {
-            ((g_effectPoolActiveTail) = (((EffectPoolNode *)(node->previous))));
-#line 385
+        if (((SceneEffect *)(g_world.system11778.tail)) == node) {
+            g_world.system11778.tail = node->prev;
         }
-        oldHead = ((EffectPoolNode *)(g_effectPoolFreeHead));
-        ((node->previous) = (void *)(0));
-        ((node->next) = (oldHead));
-        ((g_effectPoolFreeHead) = (node));
+        oldHead = ((SceneEffect *)(g_world.system11778.free));
+        node->prev = NULL;
+        node->next = oldHead;
+        g_world.system11778.free = node;
     }
 }
 
@@ -510,79 +512,63 @@ void DrawVisibleEffects(char *effectPool, char *view) {
     Geometry_FlushModelBatch();
 }
 
-void CollectVisibleEffectNodes(VisibleEffectPoolView *effectPool, Results *results) {
+void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) {
     s32 count;
     s32 limit;
-    NodeGameFlowCollectVisibleEffectNodes *node;
+    SceneEffect *node;
 
-    node = ((NodeGameFlowCollectVisibleEffectNodes *)(effectPool->head));
-#line 438
-    if (node != 0) {
+    node = (SceneEffect *)(effectPool->head);
+    if (node != NULL) {
         limit = 512;
         do {
             Simpinst_ClearCachedResource(node);
-            /* +0x19C is StaticObject's u16 flags. The cartridge loads the word at 0x19C and tests 0x30000 == 0x20000,
-             * which is bits 0-1 of that u16 (the word's high half). */
             if (((node->flags & 3) == 2) &&
                 (InstHdr_CanActorReceiveInteraction(node) != 0) &&
                 !(node->flags & 0x100) &&
-                (g_cameraVolumeBounds.max.x > node->x0) &&
-                (g_cameraVolumeBounds.min.x < node->y0) &&
-                (g_cameraVolumeBounds.max.z > node->x2) &&
-                (g_cameraVolumeBounds.min.z < node->y2) &&
-                (g_cameraVolumeBounds.max.y > node->x1) &&
-                (g_cameraVolumeBounds.min.y < node->y1)) {
-                count = results->count;
+                (g_cameraVolumeBounds.max.x > node->minX) &&
+                (g_cameraVolumeBounds.min.x < node->maxX) &&
+                (g_cameraVolumeBounds.max.z > node->minZ) &&
+                (g_cameraVolumeBounds.min.z < node->maxZ) &&
+                (g_cameraVolumeBounds.max.y > node->minY) &&
+                (g_cameraVolumeBounds.min.y < node->maxY)) {
+                count = world->interactiveCount;
                 if (count != limit) {
-                    ((results->nodes[count]) = (node));
-#line 457
-                    results->count = count + 1;
+                    world->interactive[count] = node;
+                    world->interactiveCount = count + 1;
                 }
             }
-            node = ((NodeGameFlowCollectVisibleEffectNodes *)(node->next));
-#line 461
-        } while (node != 0);
+            node = (SceneEffect *)(node->next);
+        } while (node != NULL);
     }
 }
 
-void *AllocateActorFromPool(ActorPoolFreeListView *container)
+void *AllocateActorFromPool(EffectSlotPool *container)
 {
-  void *actor;
-  void *node;
-  struct EffectPoolNode *next;
-  if (((uintptr_t)((container->freeHead)))== 0)
-#line 471
+  SceneEffect *actor;
+  SceneEffect *node;
+  SceneEffect *next;
+  if (container->free == NULL)
   {
-    RecycleEffectNode(container, ((void *)(container->activeTail)));
-#line 473
+    RecycleEffectNode(container, container->tail);
   }
-  node = ((void *)(container->freeHead));
-#line 475
-  next = ((struct EffectPoolNode *)(container->next));
-#line 476
-  container->freeHead = ((VisibleEffectNodeLinks *)(node))->next;
-  if (next != 0)
+  node = (SceneEffect *)(container->free);
+  next = (SceneEffect *)(container->head);
+  container->free = node->next;
+  if (next != NULL)
   {
-    ((next->previous) = (node));
-#line 480
+    next->prev = node;
   }
-  actor = ((void *)(container->next));
-#line 482
-  ((((VisibleEffectNodeLinks *)(node))->previous) = (void *)(0));
-#line 483
-  ((((VisibleEffectNodeLinks *)(node))->next) = (actor));
-#line 484
-  ((container->next) = (node));
-#line 485
-  if (((uintptr_t)((container->activeTail)))== 0)
-#line 486
+  actor = (SceneEffect *)(container->head);
+  node->prev = NULL;
+  node->next = actor;
+  container->head = node;
+  if (container->tail == NULL)
   {
-    ((container->activeTail) = (node));
-#line 488
+    container->tail = node;
   }
-  ((VisibleEffectNodeLinks *)(node))->flags |= 1;
+  node->state |= 1;
   GameObject_ResetActorMotion(node);
-  ((VisibleEffectNodeLinks *)(node))->clearedWord = 0;
+  node->lifetime = 0;
   return node;
 }
 

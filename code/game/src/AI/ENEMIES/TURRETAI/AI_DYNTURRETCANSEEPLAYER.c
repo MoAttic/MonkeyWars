@@ -90,27 +90,21 @@ void Turret_MoveTargetIntoTurretSpace(void *unused, struct RotationObject *objec
     Graphu64_AddVec3(point, point, pivot);
 }
 
-void Turret_SpecialEffects(void *actor, ActorEffectEventView *event) {
-    TurretAimOwnerView *eventOwner;
+void Turret_SpecialEffects(void *actor, Shared_PoseContext *event) {
+    LevelActor *eventOwner;
     CTurretIntelligence *turretInfo;
-    TurretAimOwnerView *headingOwner;
-
     struct NavigationTrack *track;
 
-    eventOwner = ((TurretAimOwnerView *)(event->actor));
-#line 102
-    track = ((void *)(eventOwner->definition));
-#line 103
+    eventOwner = (LevelActor *)(event->actor);
+    track = (struct NavigationTrack *)(eventOwner->definition);
     turretInfo = &track->segment;
-    if (event->eventIndex == turretInfo->m_GunNode) {
-        PitchMatrix(actor, eventOwner->pitch);
+    if (event->index == turretInfo->m_GunNode) {
+        PitchMatrix(actor, eventOwner->behavior.pitch);
     }
-    if (event->eventIndex == turretInfo->m_RotNode) {
-        headingOwner = ((TurretAimOwnerView *)(event->actor));
-#line 109
+    if (event->index == turretInfo->m_RotNode) {
         RollMatrix(actor,
-                      headingOwner->targetHeading -
-                          headingOwner->heading);
+                   eventOwner->behavior.height9C -
+                       eventOwner->yaw);
     }
 }
 

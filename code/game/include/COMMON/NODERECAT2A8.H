@@ -70,7 +70,6 @@ struct PakCancelActionView {
 };
 
 
-extern int g_frontendStartupState;
 
 struct Shared_PakMenu;
 

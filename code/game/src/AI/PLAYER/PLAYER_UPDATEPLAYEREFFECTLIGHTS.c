@@ -1,5 +1,6 @@
 #include "PORT/MENU_SEAM.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/WORLD.H"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -66,7 +67,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
 
     icon = player->target;
     show = 1;
-    if (icon == 730 && g_frontendScreenStatus.settings.local != 0) {
+    if (icon == 730 && g_gameSettings.local != 0) {
         show = g_playerAimHudEnabled;
     }
     if (icon != -1) {
@@ -99,7 +100,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
 
     icon = player->carried;
     show = 1;
-    if (icon == 730 && g_frontendScreenStatus.settings.local != 0) {
+    if (icon == 730 && g_gameSettings.local != 0) {
         show = g_playerAimHudEnabled;
     }
     if (icon != -1) {
@@ -200,7 +201,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         player->powerupCountdown = 0.0f;
     } else if (((uintptr_t)(player->effectLights[2]))!= 0) {
 #line 186
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[2]))))));
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[2]))))));
 #line 187
         ((player->effectLights[2]) = (void *)(0));
 #line 188
@@ -209,7 +210,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         light = ((struct PlayerEffectLight *)(player->effectLights[0]));
 #line 191
         if (light == 0) {
-            light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
+            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
         }
         if (light != 0) {
             ((player->effectLights[0]) = ((struct RangeNode *)light));
@@ -219,7 +220,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         light = ((struct PlayerEffectLight *)(player->effectLights[1]));
 #line 199
         if (light == 0) {
-            light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, g_playerSecondaryLightPattern);
+            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, g_playerSecondaryLightPattern);
         }
         if (light != 0) {
             ((player->effectLights[1]) = ((struct RangeNode *)light));
@@ -249,14 +250,14 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
     } else {
         if (((uintptr_t)(player->effectLights[0]))!= 0) {
 #line 224
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[0]))))));
+            Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[0]))))));
 #line 225
             ((player->effectLights[0]) = (void *)(0));
 #line 226
         }
         if (((uintptr_t)(player->effectLights[1]))!= 0) {
 #line 228
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[1]))))));
+            Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[1]))))));
 #line 229
             ((player->effectLights[1]) = (void *)(0));
 #line 230
@@ -266,7 +267,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         light = ((struct PlayerEffectLight *)(player->effectLights[2]));
 #line 234
         if (light == 0) {
-            light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
+            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
         }
         if (light != 0) {
             ((player->effectLights[2]) = ((struct RangeNode *)light));

@@ -111,7 +111,7 @@ s32 Particle_HasKindTwoEntry(ParticleKindListView *obj) {
 
 
 
-extern void Playerai_StartDamageTimer(void *, f32, f32, int, s32);
+extern void Playerai_StartDamageTimer(void *, f32, f32, void *, s32);
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 #line 109
 
@@ -143,7 +143,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     s32 contactEffectId;
     s32 model;
     s32 contactSoundId;
-    struct Shared_ParticleDesc *particleDescription;
+    EffectEntry *particleDescription;
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
@@ -152,7 +152,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         G_SoundAt(3290, ((SharedPlayer *)player)->actor.position0, -1);
 #line 145
         Playerai_StartDamageTimer(player, 30.0f, 3.0f,
-                     ((uintptr_t)(((Shared_Particle *)particle)->owner)), 0);
+                     ((Shared_Particle *)particle)->owner, 0);
 #line 147
         CScene_StartEventClips(&g_world,
                       &(((ControllerProfile *)(((SharedPlayer *)player)->controller)))->effectPool,
@@ -162,7 +162,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         ((SharedPlayer *)player)->glowDuration = g_particleOwnerImpactDuration[1];
     }
 
-    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
+    particleDescription = ((EffectEntry *)(((Shared_Particle *)particle)->desc));
 #line 154
     if (Particle_HasSurfaceFlag(particle) != 0) {
         contactEventIndex = 12;
@@ -170,14 +170,14 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         contactEventIndex = 10;
     }
     eventHalfwordOffset = contactEventIndex * 2;
-    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
+    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, particleDescription->impactRef)));
 #line 161
     eventHalfwordAddress = (char *)events + eventHalfwordOffset;
     model = events->particles[contactEventIndex];
     contactEffectId = events->effects[contactEventIndex];
     eventParameterAddress = (char *)events + (contactEventIndex * 8);
     pair = events->parameters[contactEventIndex];
-    contactSoundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[contactEventIndex];
+    contactSoundId = events->sounds[contactEventIndex];
 #line 167
     if (contactEffectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, contactEffectId, -1,
@@ -189,7 +189,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     if (contactSoundId != 0xFFFF) {
         G_SoundAt((s16)contactSoundId, ((Shared_Particle *)particle)->inst.pos, -1);
     }
-    Particle_Release(&g_actorParticleEffectSystem, particle);
+    Particle_Release(&g_world.batchSlotPool, particle);
     Particle_StopSound(particle);
 }
 
@@ -201,7 +201,7 @@ void Particle_EncodeRenderLayer(void *actor, s32 *renderFlags) {
     s32 result;
 
     result = 0;
-    if ((((struct Shared_ParticleDesc *)(((Shared_Particle *)actor)->desc))->flags) & 0x02000000) {
+    if ((((EffectEntry *)(((Shared_Particle *)actor)->desc))->flags) & 0x02000000) {
 #line 190
         if (((Shared_Particle *)actor)->flags & 2) {
             result = 2;

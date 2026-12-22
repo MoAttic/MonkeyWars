@@ -41,7 +41,7 @@ s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, MultiChannelItemEffect *ammoBun
 #line 38
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus,
+            Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(player->view)),
 #line 42
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -80,11 +80,11 @@ void Pickup_ShowFeedback(void *recipientActor, void *resource, s32 sound, s32 ca
 #line 82
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus,
+            Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(((SharedPlayer *)recipientActor)->view)),
 #line 86
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_frontendScreenStatus.settings.language]);
+                          ((void **)resource)[g_gameSettings.language]);
 #else
                           ((void *)(*(void **)resource)));
 #endif

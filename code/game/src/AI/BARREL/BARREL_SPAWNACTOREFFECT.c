@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/FIELD_VEC_B0.H"
@@ -63,7 +64,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
         break;
     }
 
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (LevelActor *)actor, (LevelActor *)actor, 0, eventValue, kind,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor, 0, eventValue, kind,
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
     if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {
@@ -88,41 +89,35 @@ void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 r
 
 /* 80213ED4_8.CPP */
 extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
-extern void Actor_ApplySupportingPlatformMotion(SourceBarrelUpdateActorController *, DestBarrelUpdateActorController *);
-extern void Actor_UpdateActorStateAnimation(SourceBarrelUpdateActorController *, DestBarrelUpdateActorController *);
+extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *);
+extern void Actor_UpdateActorStateAnimation(LevelActor *, Dest *);
 
-void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBarrelUpdateActorController *dst) {
-    if ((((uintptr_t)(dst->aux))!= 0) && (((CompactOptionsPageView *)(dst->aux))->flagWord == -1)) {
-#line 93
+void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
+    if ((dst->sound != 0) && (((CompactOptionsPageView *)(dst->sound))->flagWord == -1)) {
         Barrel_StopActorLoopingSound(src, dst);
     }
-    if (dst->timer != 0) {
-        dst->timer--;
+    if (dst->pending != 0) {
+        dst->pending--;
         g_frameElapsedTime = 0.0f;
         return;
     }
-    if ((src->active != 0) && (((uintptr_t)(src->kind))!= 0)) {
-#line 101
-        if (*((s32 *)(src->kind)) == 2) {
-#line 102
-            dst->old_position = src->position;
-            dst->height = src->height;
+    if ((src->behavior.health != 0) && (src->definition != 0)) {
+        if (*((s32 *)(src->definition)) == 2) {
+            dst->initialPosition = src->position0;
+            dst->initialHeight = src->yaw;
         }
-        dst->position = src->position;
-        dst->value += g_frameElapsedTime;
+        dst->previousPosition = src->position0;
+        dst->stateTimer += g_frameElapsedTime;
         if (src->flags & 0x10000) {
             Actor_ApplySupportingPlatformMotion(src, dst);
         }
-        if (((uintptr_t)(dst->callback))!= 0) {
-#line 111
-            ((void (*)(SourceBarrelUpdateActorController *, struct DestBarrelUpdateActorController *))(dst->callback))(src, dst);
-#line 112
+        if (dst->enter != 0) {
+            ((void (*)(LevelActor *, Dest *))(dst->enter))(src, dst);
         }
         Actor_UpdateActorStateAnimation(src, dst);
-        if (*((s32 *)(src->kind)) != 2) {
-#line 115
-            dst->old_position = src->position;
-            dst->height = src->height;
+        if (*((s32 *)(src->definition)) != 2) {
+            dst->initialPosition = src->position0;
+            dst->initialHeight = src->yaw;
         }
     }
 }

@@ -18,6 +18,7 @@ extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/TEXTURE_REQUEST.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -201,7 +202,11 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
         if (!(big <= size)) {
             size = big;
         }
-        table = GetPackSection(((void *)(*(void **)resource)), 5);
+        table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*(void **)resource));
+        if (table == 0) {
+            Cache_UnlockResource(0, resource);
+            return;
+        }
 #line 181
         count = table->count;
         for (i = 0; i < count; i++) {

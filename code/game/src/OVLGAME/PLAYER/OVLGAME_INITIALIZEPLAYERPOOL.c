@@ -134,12 +134,11 @@ initialize_object:
 #line 131
             ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
             ((SharedPlayer *)(object))->controlKind = 0;
-            if (((SharedPlayer *)(object))->computerControlled != 0) {
-                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, g_botControllerProfile);
+            if (((SharedPlayer *)(object))->computerControlled != 0 || i >= 4) {
+                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
                 ((SharedPlayer *)(object))->playerIndex = ((CPlayerOptions *)(entry))->controller;
             } else {
-                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, g_controllerProfiles + attribute_offset);
-#line 138
+                ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[i]);
                 ((SharedPlayer *)(object))->playerIndex = i;
             }
             owner = ((void *)(((SharedPlayer *)(object))->aiController));
@@ -193,12 +192,11 @@ initialize_object:
         roster_index = ((CPlayerOptions *)(entry))->controller;
         ((SharedPlayer *)(object))->computerControlled = ((CPlayerOptions *)(entry))->isBot;
         ((SharedPlayer *)(object))->controlKind = 0;
-        if (((SharedPlayer *)(object))->computerControlled != 0) {
-            ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, g_botControllerProfile);
+        if (((SharedPlayer *)(object))->computerControlled != 0 || roster_index < 0 || roster_index >= 4) {
+            ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_botControllerProfile);
             ((SharedPlayer *)(object))->playerIndex = ((CPlayerOptions *)(entry))->controller;
         } else {
             ContPad_InitControllerInput(((SharedPlayer *)object)->tuning, &g_controllerProfiles[roster_index]);
-#line 194
             ((SharedPlayer *)(object))->playerIndex = roster_index;
         }
         owner = ((void *)(((SharedPlayer *)(object))->aiController));
@@ -305,12 +303,11 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
     computer = record->computer;
     ((SharedPlayer *)player)->controlKind = 0;
     ((SharedPlayer *)player)->computerControlled = computer;
-    if (computer != 0) {
-        ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, g_botControllerProfile);
+    if (computer != 0 || slot < 0 || slot >= 4) {
+        ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_botControllerProfile);
         ((SharedPlayer *)player)->playerIndex = record->slot;
     } else {
         ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_controllerProfiles[slot]);
-#line 298
         ((SharedPlayer *)player)->playerIndex = slot;
     }
     ((((SharedPlayer *)player)->record) = ((void *)record));

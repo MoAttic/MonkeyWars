@@ -127,10 +127,8 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
         Gobjinst_TransformVectorByActorAim(&forward, player, unit);
         origin = player->actor.position0;
         origin.y += Playerai_GetObjectOwnerHeight(player);
-        enable = &g_frontendScreenStatus.settings.local;
-        if (*enable) {
-            other = ((SharedPlayer *)(((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head));
-#line 128
+        if (g_gameSettings.local) {
+            other = (SharedPlayer *)g_transientPlayerList;
             if (other) {
                 firstSpecial = 18;
                 scale = g_playerAimPrimaryTurnScale;

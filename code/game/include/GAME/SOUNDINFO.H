@@ -17,8 +17,12 @@ struct PackedCurveSegment {
     s32 valueBitWidth;
     f32 baseValue;
     f32 valueRange;
-    u32 bitStreamAddress;
-    u8 pad10[0x24 - 0x10];
+    uintptr_t bitStreamAddress;
+    f32 constantCoefficient;
+    f32 linearCoefficient;
+    f32 quadraticCoefficient;
+    f32 cubicCoefficient;
+    u32 segmentSampleCount;
     s32 segmentStartSample;
     s32 segmentIndex;
     s32 segmentCount;
@@ -28,7 +32,7 @@ struct ScalarSampleDecodeState {
     f32 base;
     f32 range;
     s32 unused;
-    u32 stream;
+    uintptr_t stream;
     s32 first_bits;
     s32 second_bits;
 };
@@ -43,7 +47,7 @@ struct Curve {
     s32 valueBitWidth;
     f32 baseValue;
     f32 valueRange;
-    s32 bitStreamAddress;
+    uintptr_t bitStreamAddress;
     f32 constantCoefficient;
     f32 linearCoefficient;
     f32 quadraticCoefficient;
@@ -51,6 +55,7 @@ struct Curve {
     u32 segmentSampleCount;
     s32 segmentStartSample;
     s32 segmentIndex;
+    s32 segmentCount;
 };
 typedef struct AnimTrack {
     /* 0x00 */ char pad0[0x18];

@@ -20,10 +20,6 @@ struct ParticleAttractionPositionView {
 typedef struct BallisticParams BallisticParams;
 struct BallisticParams { u16 gravityHi; u16 gravityLo; u16 speedHi; u16 speedLo; char pad8[8]; u16 motionSpeedHi; u16 speedLimitHi; };
 
-typedef struct BallisticParamsHolder BallisticParamsHolder;
-struct BallisticParamsHolder { u32 flags; char pad4[0xA]; s16 steeringAngleLimit; char pad10[0x20]; void *parameters; char pad34[8]; };
-#line 32
-
 /* Phase-1 candidate; target/descriptor layouts and helper ABI remain unresolved. */
 typedef struct ParticleAttractionPositionView ParticleAttractionTargetView;
 extern f32 g_particleNeighborScale;

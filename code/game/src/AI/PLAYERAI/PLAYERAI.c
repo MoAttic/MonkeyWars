@@ -193,10 +193,10 @@ void Playerai_DrawAnimatedSprite(Shared_Effect *object, void *camera) {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern void *g_tagKillerMessage[], *g_tagVictimMessage[], *g_captureFlagKillerMessage[], *g_captureFlagKillerFollowupMessage[];
-static inline char *reactionText(void *text, MenuSettings *settings) { return ((char *)(((void **)text)[settings->language])); }
+static inline char *reactionText(void *text, Shared_Game *settings) { return ((char *)(((void **)text)[settings->language])); }
 #else
 extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage, *g_captureFlagKillerFollowupMessage;
-static inline char *reactionText(void *text, MenuSettings *settings) { return ((char *)(*(void **)text)); }
+static inline char *reactionText(void *text, Shared_Game *settings) { (void)settings; return ((char *)(*(void **)text)); }
 #endif
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
@@ -214,42 +214,29 @@ static inline char *killMessage(SharedPlayer *player) {
 }
 
 void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInteraction *unused) {
-    MenuSettings *settings = &g_frontendScreenStatus.settings;
-    MatchModes *modes;
+    Shared_Game *settings = &g_gameSettings;
     if (!settings->local) return;
     if (a!=b) {
         if (!((Shared_ReactionStatistics *)(a->record))->isHuman) return;
-#line 219
-        modes = &g_frontendScreenStatus.modes;
-        if (modes->tag) {
+        if (g_gameSettings.counters.m_bFragTagOn) {
             Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
-#line 223
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
-#line 224
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
-#line 227
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
-#line 228
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
         } else {
-            if (!modes->captureFlag) return;
+            if (!g_gameSettings.counters.m_bCTFOn) return;
             Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_captureFlagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
-#line 232
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
-#line 233
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             CopyString(killMessage(a), reactionText(&g_captureFlagKillerFollowupMessage, settings));
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
-#line 236
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
-#line 239
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
-#line 240
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
             nextMessage(&b->messageNext);
             CopyString(killMessage(b), reactionText(&g_captureFlagVictimFollowupMessage, settings));
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
-#line 243
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
         }
     }
     nextMessage(&b->messageNext);
@@ -266,7 +253,7 @@ void Playerai_CreditDamageSource(void *, void *);
 s32 Player_GetPlayerIndex(void *, void *);
 s32 Player_GetMaxHealth(void *);
 int Playerai_IsPlayerInactive(void *);
-void Particle_ReleaseOwnerListOneEffects(void *, s32);
+void Particle_ReleaseOwnerListOneEffects(void *, void *);
 
 
 void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
@@ -688,8 +675,8 @@ block_134:
                                 }
                             }
 reaction_statistics_done:
-                            Particle_RetireOwnedActors(&g_actorParticleEffectSystem, damagedPlayer);
-                            Particle_ReleaseOwnerListOneEffects(&g_actorParticleEffectSystem, ((s32)(damagedPlayer)));
+                            Particle_RetireOwnedActors(&g_world.batchSlotPool, damagedPlayer);
+                            Particle_ReleaseOwnerListOneEffects(&g_world.batchSlotPool, damagedPlayer);
 #line 649
                         }
                     }
@@ -737,7 +724,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
         if (temporaryFlag) player->fxFlags &= ~0x8000;
         if ((u32)(player->slot - 17) < 2) return;
     if (player->slot == 15) return;
-    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
 #line 691
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
@@ -747,10 +734,10 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
     if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
         goto weapon;
     } else {
-        if (g_frontendScreenStatus.settings.local) {
-            if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
+        if (g_gameSettings.local) {
+            if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
 #line 701
-            if (g_frontendScreenStatus.settings.local && (player->roundResetWordB || player->actor.type == g_playerDeathEffectModelIds[0]) &&
+            if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerDeathEffectModelIds[0]) &&
                 player->health == 0) return;
         }
         if (player->fxFlags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
@@ -772,7 +759,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
     }
     if ((u32)(player->slot - 17) < 2) return;
     if (player->slot == 15) return;
-    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
 #line 720
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
@@ -801,12 +788,11 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     f32 default_value;
     f32 tail_value;
     s32 type;
-    if (player->computerControlled != 0) {
+    if (player->computerControlled != 0 || player->playerIndex < 0 || player->playerIndex >= 4) {
         attributes = g_botControllerProfile;
     } else {
         s32 index = player->playerIndex;
-        attributes = g_controllerProfiles + index * sizeof(ControllerProfile);
-#line 758
+        attributes = &g_controllerProfiles[index];
     }
     ContPad_InitControllerInput(state, attributes);
 #line 760
@@ -932,7 +918,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     if (mode) {
         WeaponInfo *table = ((void *)(g_weaponInfoByType[aimPlayer->selectedWeapon]));
         void **gentries;
-        if (use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_playerWeaponClassMode.classMode)) gentries=&table->weaponClass;
+        if (use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_gameSession.players->active.count)) gentries=&table->weaponClass;
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #line 882
@@ -1001,7 +987,7 @@ spawn:
     extra = 0;
     if (aimPlayer->icons == 2) extra = ((void *)(aimPlayer->controllerOwner));
 #line 946
-    Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, aimPlayer, aimPlayer, 0, ((s32)(extra)), effect, position, aim,
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, aimPlayer, aimPlayer, 0, ((s32)(extra)), effect, position, aim,
 #line 947
                      direction, &aimPlayer->aimPoint, -1, (aimPlayer->actor.motionState&0x1000)?5:1);
     if (effect == 1044 || effect == 1069) {
@@ -1157,7 +1143,7 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
     world = &g_world;
     if (reset) {
     }
-    if (g_frontendScreenStatus.settings.local) {
+    if (g_gameSettings.local) {
         count = Scene_FindPlacedObjectsByKey(world, -1, model, points, 32);
         best = -1;
         bestDistance = 0.0f;

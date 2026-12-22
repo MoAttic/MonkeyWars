@@ -135,14 +135,6 @@ typedef struct MessageBuffer {
     s32 count;
 } MessageBuffer;
 
-/* On-screen message recycling and distribution share these list owners. */
-typedef struct CameraPoolEntry {
-    void *prev, *next;
-    s32 a, b, c;
-    f32 value;
-    IntrusiveList lists[3];
-} CameraPoolEntry;
-
 struct ScreenMessageOwner {
     void **allocation;
     GameplayCamera *actors;
@@ -152,7 +144,7 @@ struct ScreenMessageOwner {
     GameplayCamera rendering;
     MessageBuffer storage;
     IntrusiveList activeMessages;
-    CameraPoolEntry entries[8];
+    CShake entries[8];
     IntrusiveList entryList, spareList;
     s32 state, reservedWord;
 };

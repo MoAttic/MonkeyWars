@@ -132,7 +132,7 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
         ((prop->segment) = (void *)(0));
 #line 131
     } else {
-        ((prop->segment) = (segments + record->segment * 32));
+        ((prop->segment) = (segments + (uintptr_t)record->segment * sizeof(Node75)));
 #line 133
     }
     prop->key = advancePropKey() << 10;

@@ -384,7 +384,7 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
 /* 80241940_3.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
-void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, SourceBarrelUpdateActorController *input) {
+void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, LevelActor *input) {
     CVector3 saved_previous;
     CVector3 saved_position;
     CVector3 riderPosition;
@@ -398,8 +398,7 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, SourceBarrelUpdat
     owner = ((LevelActor *)(actor->actor));
     entry = (CollisionKindRecord *)(&(((ActorDefinitionHeader *)(owner->definition)))->flags);
     if (actor->motionSettings->dwFlags & 0x40000) {
-        _Static_assert(sizeof(riderPosition) == sizeof(input->position), "a rider position carries the bits of a vector");
-        __builtin_memcpy(&riderPosition, &input->position, sizeof(riderPosition));
+        riderPosition = input->position0;
         saved_previous = actor->start;
         saved_position = actor->end;
         actor->start = riderPosition;

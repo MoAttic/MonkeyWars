@@ -35,7 +35,7 @@ struct Dest {
     s8 requestedState;
     u32 old_entry_flags;
     u32 entry_flags;
-    s32 stateTimer;
+    f32 stateTimer;
     f32 motionThreshold;
     CVector3 initialPosition;
     CVector3 previousPosition;

@@ -10,6 +10,9 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "RENDER/EFFECT_SPAWN_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -97,41 +100,44 @@ void Events_IgnoreEvent(int unusedSource, int unusedTarget, int unusedKind, int 
 _Static_assert(sizeof(EventCounterParameters) == sizeof(ContactEffectStyle), "Events_PlayTeamClip payload has the size of the handler payload");
 void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedEventKind, CVector3 soundPosition,
                    ContactEffectStyle clipParamsBits) {
-    EventMaskActorView *sourceActor = sourceActorArg;
-    EventMaskActorView *targetActor = targetActorArg;
     EventCounterParameters clipParams;
     __builtin_memcpy(&clipParams, &clipParamsBits, sizeof clipParams);
-    s32 *global = &g_gameSession.clockPaused;
-    s32 selected;
+    intptr_t selected;
     f32 scale;
+    (void)unusedEventKind;
 
     scale = k_eventEmitterAndClipScaleConstants[1];
     selected = -1;
-    if (global[0] != 0) {
+    if (g_gameSession.clockPaused != 0 || targetActorArg == 0) {
         return;
     }
 
-    switch (targetActor->type) {
-    case 0:
-        if (((struct Kind *)(sourceActor->kind))->team != clipParams.team) {
-#line 98
-            return;
+    switch (*(const u8 *)targetActorArg) {
+    case 0: {
+        Shared_Particle *particle = targetActorArg;
+        if (sourceActorArg != 0 && *(const u8 *)sourceActorArg == 1) {
+            LevelActor *src = sourceActorArg;
+            if (src->definition == 0 || ((struct Kind *)(src->definition))->team != clipParams.team) {
+                return;
+            }
         }
-        selected = targetActor->value;
+        selected = (intptr_t)particle->ownerId;
         break;
-    case 1:
-        if (((struct Kind *)(targetActor->kind))->value == targetActor->type) {
-#line 104
-            if (global[-371] & 0x40) {
+    }
+    case 1: {
+        LevelActor *actor = targetActorArg;
+        if (actor->definition != 0 && ((struct Kind *)(actor->definition))->value == 1) {
+            if (g_gameSettings.flags & 0x40) {
                 scale = k_teamClipFlagFortyScale;
-            } else if (global[-371] & 0x20) {
+            } else if (g_gameSettings.flags & 0x20) {
                 scale = k_teamClipFlagTwentyScale;
             }
         }
-        if ((targetActor->mask & (1 << clipParams.team)) == 0) {
+        if (((u32)actor->behavior.handle & (1u << clipParams.team)) == 0) {
             return;
         }
         break;
+    }
     }
 
     G_SoundAtGain(clipParams.value, soundPosition, selected, scale);

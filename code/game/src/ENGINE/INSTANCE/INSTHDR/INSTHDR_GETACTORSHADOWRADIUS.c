@@ -221,11 +221,10 @@ float InstHdr_GetShadowGroundHeight(LevelActor *object, s32 mode) {
     return ((LevelActor *)object)->floorHeight;
 }
 
-void *InstHdr_GetEnabledItemValue(struct InstanceItemValueView *item) {
-    if (item->kind == 1 && ((uintptr_t)(item->value))!= 0 && (item->flags & 3) != 0) {
-#line 244
-        return ((void *)(item->value));
-#line 245
+void *InstHdr_GetEnabledItemValue(void *actorStorage) {
+    LevelActor *actor = (LevelActor *)actorStorage;
+    if (actor->kind == 1 && actor->attached != NULL && (actor->motionState & 3) != 0) {
+        return actor->attached;
     }
     return 0;
 }
@@ -278,13 +277,13 @@ void *InstHdr_FindActorModelEntry(void *actorStorage) {
     return model ? (void *)Scene_GetModelRecordByIndexPointer(&g_world, model) : 0;
 }
 
-f32 InstHdr_GetModelRecordValue20(struct ActorSurfaceKeyView *object) {
+f32 InstHdr_GetModelRecordValue20(void *actorStorage) {
+    LevelActor *actor = (LevelActor *)actorStorage;
+    Node75 *key = (Node75 *)(actor->model);
     const struct PlayerMovementScalarView *entry;
 
-    if (((uintptr_t)(object->key))!= 0 && (((struct StateFlags *)(object->key))->flags & 1)) {
-#line 306
-        entry = (const struct PlayerMovementScalarView *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->key)));
-#line 307
+    if (key != NULL && (key->flags & 1)) {
+        entry = (const struct PlayerMovementScalarView *)Scene_GetModelRecordByIndexPointer(&g_world, (const u16 *)key);
         if (entry != 0) {
             return entry->scalar;
         }
@@ -424,12 +423,11 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (!(((LevelActor *)actor)->flags & 0x2000)) {
         return 0;
     }
-    actor = ((void *)(((Dest *)((SharedPlayer *)actor)->actor.behavior.flags)->entry));
-#line 438
+    actor = ((LevelActor *)actor)->behavior.entry;
     if (actor == 0) {
         goto ret1;
     }
-    if (((ActorMotionHooks *)actor)->flags & 0x10000) {
+    if (((StateEntry *)actor)->flags & 0x10000) {
         return 0;
     }
 ret1:

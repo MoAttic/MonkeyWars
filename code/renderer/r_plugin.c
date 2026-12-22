@@ -12,6 +12,7 @@
 
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
+#include "renderer/r_hud.h"
 #include "renderer/r_model.h"
 #include "renderer/r_smp.h"
 #include "sys/sys_engine.h"
@@ -151,6 +152,7 @@ int R_PluginBind(const R_HostSys *sys, bool smp) {
  */
 void R_PluginShutdown(void) {
     drop_recording();
+    R_HudFrameBegin();
     free(frame.draws);
     free(frame.passes);
     R_BuildRelease(&frame.build);
@@ -345,6 +347,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
         return fail(MOTECH_ERR_CONTRACT, "the platform render target does not have the requested size");
     drop_recording();
     R_ModelFrameBegin();
+    R_HudFrameBegin();
     frame.width = width;
     frame.height = height;
     frame.clear = (MoTechColor){0, 0, 0, 0};

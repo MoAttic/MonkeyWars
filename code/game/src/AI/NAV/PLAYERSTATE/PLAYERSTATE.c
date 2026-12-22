@@ -10,6 +10,7 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 s32 Scaled_SetBehaviourState(void *, s32);
 s32 Scaled_MatchesBehaviorStateFilter(void *);
 s32 Scaled_IsBehaviorStateEight(void *);
@@ -20,7 +21,6 @@ short Playerai_GetWeaponClassId(void *, int);
 short Playerai_GetWeaponAmmo(void *, int);
 s32 Player_GetMaxHealth(void *);
 s32 Player_GetAmmoCapacity(void *, s32);
-extern CGameStatus g_matchRoundCounters;
 
 /* Choose the next AI state from game objectives, supplies and the current target. */
 s32 Nav_SelectPlayerState(AiController *controller) {

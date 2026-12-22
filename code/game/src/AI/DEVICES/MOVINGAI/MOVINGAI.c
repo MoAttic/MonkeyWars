@@ -178,7 +178,7 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
             return;
         }
     }
-    node = SpawnModelEffect(&g_modelEffectPool, &owner->actionTimer, kind,
+    node = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, kind,
                          actor->position1, params.v, params.w, 0.0f);
     if (node != 0) {
         node->state = 0;
@@ -189,7 +189,7 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
 
 void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Triple spawnPosition, Triple spawnColor,
                    s32 spawnOwner, s32 spawnId, s32 spawnCount) {
-    if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, spawnId, 0, spawnCount,
+    if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], spawnId, 0, spawnCount,
                       spawnOwner, spawnPosition,
                       actor->yaw,
                       actor->position1, spawnColor,
@@ -202,7 +202,7 @@ void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple e
                    s32 unused5, s32 effectKind) {
     s32 result;
 
-    result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (LevelActor *)actor, (LevelActor *)actor,
+    result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor,
                            (s32 *)&spawnState->actionTimer, 0, effectKind,
                            ((LevelActor *)actor)->position1,
                            ((LevelActor *)actor)->rotation,
@@ -271,14 +271,12 @@ void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
     }
 }
 
-void MovingAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-    Shared_CallbackHook *obj = ((Shared_CallbackHook *)(callbackOwner->hook));
-#line 260
+void MovingAI_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+    StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->callback));
-#line 262
+        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->update));
         if (fn != 0) {
-            ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);
+            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
         }
     }
 }

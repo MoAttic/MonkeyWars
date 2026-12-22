@@ -26,6 +26,15 @@ struct CompactOptionsPageView {
     s32 flagWord;
 };
 
+typedef struct PlayerDamageTimer {
+    f32 m_DamagePerFrame;
+    f32 m_FramesRemaining;
+    void *m_pDamageSource;
+    f32 m_TotalDamage;
+    f32 m_DamageIssued;
+    s32 m_bIsInflator;
+} PlayerDamageTimer;
+
 struct Hook;
 struct Hook {
     char pad[8];
@@ -234,6 +243,7 @@ struct SharedPlayer {
     u8 effectPayload[100];
     s32 computerControlled;
     void *aiController;
+    PlayerDamageTimer damageTimers[5];
     CVector3 aimPoint;
     CVector3 aim;
     CVector3 aimNormal;
@@ -329,15 +339,6 @@ struct EffectSpawnModeView;
 struct SliderStepRecord;
 typedef struct SliderStepRecord SliderStepRecord;
 
-struct ActorEffectEventView;
-struct ActorEffectEventView {
-    char pad0[0x4];
-    s32 eventIndex;
-    char pad4[0x8 - 0x4 - sizeof(s32)];
-    void *actor;
-#line 1709
-};
-
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU_X)
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) ((eu_x_table)[language])
@@ -347,9 +348,6 @@ struct ActorEffectEventView {
 #else
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
 #endif
-
-struct ActorEffectEventView;
-typedef struct ActorEffectEventView ActorEffectEventView;
 
 struct SliderTransitionView;
 struct SliderTransitionView {

@@ -256,46 +256,10 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
 
 #include "MENU/OBJECT1C8.H"
 #include "MENU/MENU_BOX.H"
+#include "MENU/MENU_BUILD_STATE.H"
 extern void *Menu_GetListContext(s8 *member);
-extern void Menu_StopMenuPulse(struct Object1C8 *object);
-extern void Menu_StartMenuPulse(struct Object1C8 *object);
-typedef struct MenuBuildState MenuBuildState;
-typedef struct MenuBuildEntry MenuBuildEntry;
-#include "MENU/BUILD/NATIVE.H"
-/* A live menu entry built from one item (0x28 bytes); `extra` points at its private block. */
-struct MenuBuildEntry {
-    s32 index;
-    s16 type;
-    u16 reserved06;
-    u32 flags;
-    s16 x, y;
-    u8 red, green, blue, alpha;
-    intptr_t resource;
-    void *definition;
-    s32 selection;
-    void *extra;
-    void *menu;
-};
-/* The menu block: this header, then `count` entries, then the private blocks of the entries that
-   need one. */
-struct MenuBuildState {
-    s16 x, y, kind;
-    u16 reserved06;
-    void *allocation;
-    void *entries;
-    s32 count;
-    void *definition;
-    s32 value18;
-    intptr_t value1C;
-    void *input;
-    intptr_t value24;
-    u16 state, ownerSlot;
-    s32 value2C, value30, value34, value38, value3C;
-    void *context;
-    void *owner;
-    Vtx_t vertices[2][8];
-    u8 reserved148[0x90];
-};
+extern void Menu_StopMenuPulse(MenuBuildState *object);
+extern void Menu_StartMenuPulse(MenuBuildState *object);
 /* Private block size of an item: type 3 items own 0x480 bytes (inline copy of Menu_GetMenuItemExtraSize). */
 static inline s32 menuItemExtraSize(MenuBuildItem *definition) {
     s32 size = 0;
@@ -328,13 +292,13 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
    the private blocks packed after the entry array, stores the arguments, resets the eight highlight
    vertices of both banks from the default corner table, clears the input words, runs the definition's setup
    callback and then the setup callback of every entry whose item asks for one (flag 0x4000000). */
-void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, s32 value18, intptr_t value1C, PakMenuInputStateView *input, intptr_t value24, MessageList *owner) {
+void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, intptr_t value18, intptr_t value1C, PakMenuInputStateView *input, intptr_t value24, MessageList *owner) {
     u8 *extra;
     MenuBuildEntry *entry;
     s32 i, bank;
-    menu->x = definition->x;
-    menu->y = definition->y;
-    menu->kind = definition->kind;
+    menu->selected = definition->x;
+    menu->x = definition->y;
+    menu->y = definition->kind;
     ((menu->allocation) = (allocation));
     ((menu->entries) = ((MenuBuildEntry *)(menu + 1)));
     menu->count = definition->count;
@@ -353,11 +317,11 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     menu->value24 = value24;
     menu->state = 0;
     menu->ownerSlot = owner->rotation;
-    menu->value2C = 0;
-    menu->value30 = 0;
-    menu->value34 = 0;
-    menu->value38 = 1;
-    menu->value3C = 0;
+    menu->fade = 0.0f;
+    menu->openA = 0.0f;
+    menu->openB = 0.0f;
+    menu->shadowEnabled = 1;
+    menu->shadowClearRequest = 0;
     ((menu->context) = (Menu_GetListContext((s8 *)owner)));
     ((menu->owner) = (owner));
     for (bank = 0; bank < 2; bank++) {
@@ -376,8 +340,8 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     input->buttons = 0;
     input->pressedButtons = 0;
     input->history1 = 0;
-    Menu_StopMenuPulse((struct Object1C8 *)menu);
-    Menu_StartMenuPulse((struct Object1C8 *)menu);
+    Menu_StopMenuPulse(menu);
+    Menu_StartMenuPulse(menu);
     if (((void (*)(MenuBuildState *, MessageList *))(definition->initialize)) != 0) ((void (*)(MenuBuildState *, MessageList *))(definition->initialize))(menu, owner);
     i = menu->count;
     entry = ((MenuBuildEntry *)(menu->entries));

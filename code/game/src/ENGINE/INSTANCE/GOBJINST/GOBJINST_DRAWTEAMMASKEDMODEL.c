@@ -1,9 +1,11 @@
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
@@ -26,7 +28,7 @@ static inline void spawn(LevelActor *actor) {
 
     position = actor->position0;
     position.y += Gobjinst_GetActorHeight(actor) * g_actorModelViewEffectHeightScale;
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
@@ -42,36 +44,15 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
     if (params->drawShadow != 0) {
         GameObject_DrawActorShadow(actor, unusedShadowContext, params);
     }
-    if (params->drawModel == 0) {
+    if (params->drawModel == 0 || params->value == 0) {
         return;
     }
-    resource = Cache_RequestPairedResource(0, actor->flags2E4 | g_litGeometryResourceKeyFlags, ((void *)(params->value)), 0, 0,
-#line 50
-                             actor, &GameObject_BuildLitActorResource, &s_actorLitModelResourceTag, 1);
-    if (resource == 0) {
-        return;
-    }
-    Cache_MarkResourceInUse(0, resource);
-#line 55
-    header = ((s32 *)(*(void **)resource));
-#line 56
-    if (header[0] == 1) {
-        char *object = (char *)header + header[1];
-
-        Link_AnimateVertexColors(object, (char *)header + header[2]);
-        data = object;
-    } else {
-        data = (char *)(header + 2);
-    }
-    Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, data, actor->renderPass);
-#line 65
-    if (Geometry_GetViewEffect() != 0) {
-        node = GetPackSection(((void *)(*((void **)(params->value)))), 2);
-#line 67
-        if ((*node != 0) &&
-            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
+    Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, 0, actor->renderPass);
+    if (Geometry_GetViewEffect() != 0 && *((void **)(params->value)) != 0) {
+        const uint32_t key = Geometry_ModelBlockKey(*((void **)(params->value)));
+        if (Geometry_ModelPartCount(key) > 0 && (Geometry_ModelPartFlags(key, 0) & 0x8000u)) {
             spawn(actor);
-            effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_actorModelViewEffectScale;
                 effect->radius = Gobjinst_GetActorRadius(actor) * scale;
@@ -79,5 +60,4 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
             }
         }
     }
-    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
 }

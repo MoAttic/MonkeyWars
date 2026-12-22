@@ -1,5 +1,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/MODEL_RENDER.H"
@@ -37,9 +38,9 @@ static inline void Gobjinst_SpawnViewEffectForModel(FadedActorRenderView *actor,
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_actorModelViewEffectConstants[1];
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                           actor->position1, actor->rotation, position, 0, -1, 0);
-            effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_actorPartsViewEffectTuning[0];
                 effect->radius = Gobjinst_GetActorRadius(actor) * scale;
@@ -54,7 +55,7 @@ static inline void spawn(LevelActor *actor) {
 
     position = actor->position0;
     position.y += Gobjinst_GetActorHeight(actor) * g_actorPartsViewEffectTuning[1];
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
@@ -93,7 +94,7 @@ void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, SharedPlayer *pla
             if ((*node != 0) &&
                 (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
                 spawn(actor);
-                effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+                effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
                 if (effect != 0) {
                     scale = g_actorBlendedViewEffectTuning[0];
                     effect->radius = Gobjinst_GetActorRadius(actor) * scale;
@@ -117,7 +118,7 @@ static inline void spawn_blend_effect(TintedPlayerRenderActor *actor) {
 
     position = actor->position0;
     position.y += Gobjinst_GetActorHeight(actor) * g_actorBlendedViewEffectTuning[1];
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
@@ -138,7 +139,7 @@ void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 
             if ((*node != 0) &&
                 (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
                 spawn_blend_effect(actor);
-                effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+                effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
                 if (effect != 0) {
                     scale = g_actorBlendedViewEffectScale;
                     effect->radius = Gobjinst_GetActorRadius(actor) * scale;

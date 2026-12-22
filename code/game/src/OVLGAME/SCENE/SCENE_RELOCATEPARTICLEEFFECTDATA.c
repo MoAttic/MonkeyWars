@@ -68,7 +68,6 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
     void *obj;
     PieceGroup *group;
     Piece *piece;
-    s32 base;
     s32 count;
     s32 i;
 
@@ -77,27 +76,12 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
         group = GetPackSection(obj, 2);
         count = group->count;
         piece = group->pieces;
-        i = 0;
-        base = ((s32)(GetPackSection(obj, i)));
-#line 76
-        if (count > 0) {
-            do {
-                if (piece[i].tag == -1) {
-                    piece[i].tag = 0;
-                } else {
-                    piece[i].tag = Scene_GetIndexedModelResource(((void *)(world)), piece[i].tag);
-                }
-                piece[i].relocatedOffset18 = base + piece[i].relocatedOffset18;
-                piece[i].relocatedOffset1C = base + piece[i].relocatedOffset1C;
-                piece[i].relocatedOffset20 = base + piece[i].relocatedOffset20;
-                piece[i].relocatedOffset24 = base + piece[i].relocatedOffset24;
-                piece[i].relocatedOffset28 = base + piece[i].relocatedOffset28;
-                piece[i].relocatedOffset2C = base + piece[i].relocatedOffset2C;
-                piece[i].relocatedOffset30 = base + piece[i].relocatedOffset30;
-                piece[i].relocatedOffset34 = base + piece[i].relocatedOffset34;
-                piece[i].relocatedOffset38 = base + piece[i].relocatedOffset38;
-                i++;
-            } while (i < count);
+        for (i = 0; i < count; i++) {
+            if (piece[i].tag == -1) {
+                piece[i].tag = 0;
+            } else {
+                piece[i].tag = Scene_GetIndexedModelResource(((void *)(world)), piece[i].tag);
+            }
         }
     }
 }

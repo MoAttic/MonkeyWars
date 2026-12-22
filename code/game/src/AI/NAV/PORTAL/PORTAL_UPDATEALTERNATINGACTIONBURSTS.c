@@ -1,5 +1,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -33,7 +34,7 @@ extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *, CVector3);
 extern s32 Particle_CountOwnerListOneEffects(char *, void *);
 
 struct EffectSystem;
-extern void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, s32 ownerId, CVector3 *averagePositionOut);
+extern void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *ownerId, CVector3 *averagePositionOut);
 
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 
@@ -210,7 +211,7 @@ void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, Coun
         return;
     }
     if (controller->phaseCountdown == 0) {
-        count = Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, ((void *)(*(void **)controller)));
+        count = Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, ((void *)(*(void **)controller)));
         if (count == 3) {
             controller->waitTimer = count;
         }
@@ -229,7 +230,7 @@ void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, Coun
     controller->waitTimer -= 1;
     target = ((char *)((((struct ActionTargetPlayerView *)(controller->targetView)))->player));
 #line 223
-    Particle_AverageOwnerEffectPositions(&g_actorParticleEffectSystem, ((s32)(((void *)(*(void **)controller)))), &pos);
+    Particle_AverageOwnerEffectPositions(&g_world.batchSlotPool, *(void **)controller, &pos);
 #line 224
     range = g_alternatingActionTargetRange;
     pos.y = ((SharedPlayer *)target)->actor.position0.y;
@@ -258,7 +259,7 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
     if (timer == 0) {
         f32 value;
 
-        Particle_FindNearestForeignEffectDistance(&g_actorParticleEffectSystem, ((struct LevelActor *)(controller->player)), &value);
+        Particle_FindNearestForeignEffectDistance(&g_world.batchSlotPool, ((struct LevelActor *)(controller->player)), &value);
 #line 252
         if (value < g_meterActionEffectDistanceLimit) {
             f32 k = g_meterActionChanceBase;

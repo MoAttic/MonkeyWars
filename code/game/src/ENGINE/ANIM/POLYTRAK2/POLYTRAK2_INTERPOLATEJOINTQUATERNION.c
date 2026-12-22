@@ -107,32 +107,30 @@ f32 Polytrak2_ScaleToRange(f32 value, f32 lower, f32 upper) {
     return value * (upper - lower) + lower;
 }
 
-s32 Polytrak2_ByteAddressToBitAddress(s32 byteAddress) {
-    return (byteAddress & 0xF0000000) | ((byteAddress & 0x0FFFFFFF) * 8);
+uintptr_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress) {
+    return ((uintptr_t)byteAddress) << 3;
 }
 
-/** Preserve the top nibble and shift the lower 28 bits right by three. */
-unsigned int Polytrak2_BitAddressToByteAddress(unsigned int value) {
-    return (value & 0xF0000000) | ((value & 0x0FFFFFFF) >> 3);
+/** Convert a packed 64 bit address back to its byte pointer. */
+void *Polytrak2_BitAddressToByteAddress(uintptr_t value) {
+    return (void *)(value >> 3);
 }
 
-/** Repack the low address bits while retaining the high nibble. */
-unsigned int Polytrak2_BitAddressToWordAddress(unsigned int bitAddress) {
-    return (bitAddress & 0xF0000000) | ((bitAddress & 0x0FFFFFE0) >> 3);
+/** Convert a packed 64 bit address back to its 32 bit aligned word pointer. */
+void *Polytrak2_BitAddressToWordAddress(uintptr_t bitAddress) {
+    return (void *)((bitAddress & ~(uintptr_t)31) >> 3);
 }
 
 /* Reads a width-bit field starting at a packed bit address, returning it right-aligned. Adapted from Polytrak2_GetUnsignedArrayElement, with the bit address and width passed directly instead of computed from a base/width record. */
 
-int Polytrak2_ReadBitsAtAddress(int bitAddress, unsigned int width) {
+int Polytrak2_ReadBitsAtAddress(uintptr_t bitAddress, unsigned int width) {
     int shift;
-    int *word;
+    u32 *word;
     unsigned int value;
     unsigned int next;
 
-    word = ((int *)(((bitAddress & 0xF0000000) |
-                    ((unsigned int) (bitAddress & 0x0FFFFFE0) >> 3))));
-#line 100
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (int)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -141,13 +139,13 @@ int Polytrak2_ReadBitsAtAddress(int bitAddress, unsigned int width) {
         value |= next;
     }
     if (width < 32U) {
-        value &= (1 << width) - 1;
+        value &= (1U << width) - 1U;
     }
-    return value;
+    return (int)value;
 }
 
-void Polytrak2_WriteBitsAtAddress(u32 bitAddress, u32 bitCount, u32 fieldValue) {
-    u32 wordAddress;
+void Polytrak2_WriteBitsAtAddress(uintptr_t bitAddress, u32 bitCount, u32 fieldValue) {
+    u32 *word;
     s32 bitOffset;
     s32 remainingWordBits;
     u32 overflowMask;
@@ -157,10 +155,10 @@ void Polytrak2_WriteBitsAtAddress(u32 bitAddress, u32 bitCount, u32 fieldValue) 
     u32 firstWordValue;
     u32 firstWordMask;
 
-    overflowMask = (1 << bitCount) - 1;
+    overflowMask = (bitCount < 32U) ? ((1U << bitCount) - 1U) : 0xFFFFFFFFU;
     firstWordMask = overflowMask;
-    bitOffset = bitAddress & 0x1F;
-    writeShift = bitOffset;
+    bitOffset = (s32)(bitAddress & 0x1F);
+    writeShift = (u32)bitOffset;
     maskedValue = fieldValue & overflowMask;
     if (bitOffset == 0) {
         firstWordValue = maskedValue;
@@ -168,29 +166,28 @@ void Polytrak2_WriteBitsAtAddress(u32 bitAddress, u32 bitCount, u32 fieldValue) 
         overflowValue = 0;
     } else {
         firstWordMask = overflowMask << writeShift;
-        remainingWordBits = 32 - writeShift;
+        remainingWordBits = 32 - bitOffset;
         overflowMask >>= remainingWordBits;
         firstWordValue = maskedValue << writeShift;
         overflowValue = maskedValue >> remainingWordBits;
     }
-    wordAddress = (bitAddress & 0xF0000000) | ((u32)(bitAddress & 0x0FFFFFE0) >> 3);
-    *((s32 *)(wordAddress)) = (*((s32 *)(wordAddress)) & ~firstWordMask) | firstWordValue;
-    (((struct ResourceKeyView *)(wordAddress)))->key = ((((struct ResourceKeyView *)(wordAddress)))->key & ~overflowMask) | overflowValue;
-#line 144
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    word[0] = (word[0] & ~firstWordMask) | firstWordValue;
+    if (overflowMask != 0) {
+        word[1] = (word[1] & ~overflowMask) | overflowValue;
+    }
 }
 
-u32 Polytrak2_ReadBitsAndAdvance(u32 *stream, u32 width) {
-    u32 bitAddress;
+u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *stream, u32 width) {
+    uintptr_t bitAddress;
     u32 shift;
     u32 *word;
     u32 value;
     u32 next;
 
     bitAddress = *stream;
-    word = ((u32 *)(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3))));
-#line 156
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (u32)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -199,45 +196,14 @@ u32 Polytrak2_ReadBitsAndAdvance(u32 *stream, u32 width) {
         value |= next;
     }
     if (width < 32U) {
-        value &= (1 << width) - 1;
+        value &= (1U << width) - 1U;
     }
     *stream = bitAddress + width;
     return value;
 }
 
-void Polytrak2_WriteBitsAndAdvance(u32 *bitCursor, u32 bitCount, u32 fieldValue) {
-    u32 wordAddress;
-    s32 bitOffset;
-    s32 remainingWordBits;
-    u32 overflowMask;
-    u32 maskedValue;
-    u32 writeShift;
-    u32 overflowValue;
-    u32 firstWordValue;
-    u32 firstWordMask;
-    u32 value;
-
-    value = *bitCursor;
-    overflowMask = (1 << bitCount) - 1;
-    firstWordMask = overflowMask;
-    bitOffset = value & 0x1F;
-    writeShift = bitOffset;
-    maskedValue = fieldValue & overflowMask;
-    if (bitOffset == 0) {
-        firstWordValue = maskedValue;
-        overflowMask = 0;
-        overflowValue = 0;
-    } else {
-        firstWordMask = overflowMask << writeShift;
-        remainingWordBits = 32 - writeShift;
-        overflowMask >>= remainingWordBits;
-        firstWordValue = maskedValue << writeShift;
-        overflowValue = maskedValue >> remainingWordBits;
-    }
-    wordAddress = (value & 0xF0000000) | ((u32)(value & 0x0FFFFFE0) >> 3);
-    *((s32 *)(wordAddress)) = (*((s32 *)(wordAddress)) & ~firstWordMask) | firstWordValue;
-    (((struct ResourceKeyView *)(wordAddress)))->key = ((((struct ResourceKeyView *)(wordAddress)))->key & ~overflowMask) | overflowValue;
-#line 203
+void Polytrak2_WriteBitsAndAdvance(uintptr_t *bitCursor, u32 bitCount, u32 fieldValue) {
+    Polytrak2_WriteBitsAtAddress(*bitCursor, bitCount, fieldValue);
     *bitCursor += bitCount;
 }
 

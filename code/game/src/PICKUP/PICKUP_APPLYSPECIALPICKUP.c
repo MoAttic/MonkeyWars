@@ -125,15 +125,11 @@ typedef CGameStatus ObjRecV12;
 typedef SpecialPickupPlayerOptions ObjRecV13;
 typedef SharedPlayer ObjRecV3;
 
-typedef Shared_FullPlayerMenuGlobals FullPlayerMenuGlobals;
-
-/* PAL builds declare the match globals inside the game root, so their message context and language
-   come from g_gamePlayerAndMenuState; the other builds post through g_frontendScreenStatus with the one language. */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#define PICKUP_CONTEXT (&g_frontendScreenStatus)
-#define PICKUP_TEXT(table) ((table)[PICKUP_CONTEXT->settings.language])
+#define PICKUP_CONTEXT (g_gameSession.players)
+#define PICKUP_TEXT(table) ((table)[g_gameSettings.language])
 #else
-#define PICKUP_CONTEXT (&g_frontendScreenStatus)
+#define PICKUP_CONTEXT (g_gameSession.players)
 #define PICKUP_TEXT(table) ((u8 *)((table)[0]))
 #endif
 /* Special pickup handler; pickupRow is the pickup row (text per language, id, sound, event). The id selects the effect:
@@ -242,26 +238,18 @@ case_BD6:
 case_BD7:
             {
                 ObjRecV12 *listMenuData = &g_gameSettings.counters;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                MenuSettings *settings;
-                MenuMatchGlobals *game;
-#endif
                 listMenuData->m_CTFMode = 0;
                 listMenuData->m_CTFPlayerWithFlag = 1;
                 ((struct SpecialPickupPlayerOptions *)(recipientActor->record))->carryingFlag = 1U;
                 linkedPlayer = ((SharedPlayer *)(g_gameSession.menu[0].m_ActiveList.head));
                 handled = 1;
                 if (linkedPlayer != 0) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                    game = PICKUP_CONTEXT;
-                    settings = &game->settings;
-#endif
                     do {
                     if ((const void *)linkedPlayer != (const void *)recipientActor) {
                         messageCamera = ((void *)(linkedPlayer->view));
                         if (messageCamera != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                            Camera_PostScreenMessage(game, messageCamera, ((u8 *)(g_pickupFlagCarriedText[settings->language])));
+                            Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera, ((u8 *)(g_pickupFlagCarriedText[g_gameSettings.language])));
 #else
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera, PICKUP_TEXT(g_pickupFlagCarriedText));
 #endif
@@ -513,7 +501,7 @@ command_done:
         if (((void *)(recipientActor->view)) != 0) {
             Gsky_StartFade(((void *)(recipientActor->view)), 128, 50, 50, 75, 0, 0, 2);
             if (feedbackText != 0) {
-                Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(recipientActor->view)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
+                Camera_PostScreenMessage(g_gameSession.players, ((void *)(recipientActor->view)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
             }
         }
         if (soundId != 0) {
@@ -555,7 +543,7 @@ static inline void announcePowerup(SharedPlayer *player, PowerupEntry *entry)
 #line 644
         Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
 #line 645
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(text[MENU_LANGUAGE])));
+        if (text) Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(text[MENU_LANGUAGE])));
 #line 646
     }
     if (sound) G_SoundAt(sound, player->actor.position0, -1);
@@ -570,7 +558,7 @@ s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
     s32 key3Free = 1, key7Free = 1, i;
     s32 skipAmmo = 0;
     if (player->slots[entry->slot].category != -1 &&
-        (!((AiProfile *)(player->record))->bonus || !g_frontendScreenStatus.modes.tag || player->actor.type == g_playerSpecialModelIds[0] ||
+        (!((AiProfile *)(player->record))->bonus || !g_gameSettings.counters.m_bFragTagOn || player->actor.type == g_playerSpecialModelIds[0] ||
 #line 660
          player->actor.type == g_playerSpecialModelIds[1])) {
         announcePowerup(player, entry);
@@ -581,7 +569,7 @@ s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
         }
         player->slots[entry->slot].kind = 1;
         if (key3Free || key7Free) {
-            if (!((AiProfile *)(player->record))->bonus || !g_frontendScreenStatus.modes.tag) {
+            if (!((AiProfile *)(player->record))->bonus || !g_gameSettings.counters.m_bFragTagOn) {
 #line 670
                 player->pendingWeapon = key3Free ? 3 : 7;
                 player->slots[entry->slot].category = key3Free ? 3 : 7;
@@ -626,7 +614,7 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(SharedPlayer *player, PowerupEntry *pick
     event = pickup->event;
     if (((SharedPlayer *)player)->view != 0) {
         Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
+        if (text) Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
     if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);
@@ -665,7 +653,7 @@ s32 Pickup_ApplyEuropeanPowerup(SharedPlayer *player, PowerupEntry *pickup, Leve
     event = pickup->event;
     if (((SharedPlayer *)player)->view != 0) {
         Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
+        if (text) Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
     if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);

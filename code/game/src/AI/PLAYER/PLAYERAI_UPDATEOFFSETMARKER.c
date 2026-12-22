@@ -1,5 +1,6 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -53,7 +54,7 @@ void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, s32 kind, f
 
     marker = ((Marker *)(*(void **)slot));
     if (marker == 0) {
-        marker = Gdynlight_AllocateLightNode(&g_dynamicLightPool, ((void *)(kind)));
+        marker = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, ((void *)(kind)));
 #line 57
         if (marker == 0) {
             return;
@@ -77,7 +78,7 @@ void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot) {
 
     lightHandle = *markerSlot;
     if (lightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(lightHandle)));
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(lightHandle)));
 #line 80
         *markerSlot = 0;
     }

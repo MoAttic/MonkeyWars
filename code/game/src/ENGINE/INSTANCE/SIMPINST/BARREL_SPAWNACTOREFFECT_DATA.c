@@ -62,10 +62,8 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
             }
         }
 
-        if (((uintptr_t)(((StaticObject *)(o))->room))!= 0) {
-#line 64
-            ((StaticObject *)(o))->scene = (((MenuRules *)((((StaticObject *)(o))->room))))->locked;
-#line 65
+        if (((StaticObject *)(o))->room != NULL) {
+            ((StaticObject *)(o))->scene = ((Node75 *)(((StaticObject *)(o))->room))->mask;
         } else {
             ((StaticObject *)(o))->scene = g_defaultCameraSurfaceType;
         }
@@ -155,8 +153,8 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
 #line 149
                                                     modelVariant % *(s32 *)modelIndexResource,
                                                     &((Access_s32_5C *)(staticObject))->field);
-                Geometry_ModelKeyRegister((uint32_t)((StaticObject *)(staticObject))->resource,
-                                          (uint32_t)((Access_s32_50 *)(staticObject))->field);
+                Geometry_ModelKeyRegisterIndexedResource((uint32_t)((StaticObject *)(staticObject))->resource,
+                                          ((Access_s32_50 *)(staticObject))->field);
                 ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 153

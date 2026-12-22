@@ -16,6 +16,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 
@@ -104,12 +105,6 @@ typedef struct CollisionResult {
     CVector3 normal;
     s32 kind;
 } CollisionResult;
-/* The render class of the frame: class mode 1 takes the high detail weapon, particle and shadow paths, and the
-   alternate view draws the HUD with its own perspective. */
-typedef struct RenderClassMode {
-    s32 classMode;
-    s32 alternateViewEnabled;
-} RenderClassMode;
 /* The special actors a level load records: the platform actors, the four primary actors with the primary model
    actor, and the secondary model actor. */
 typedef struct SceneSpecialActors {
@@ -128,7 +123,6 @@ struct SharedPlayer;
    retypes one. */
 extern s32 g_activeActorKind;
 extern s32 g_activeLinkSequenceId;
-extern struct EffectSystem g_actorParticleEffectSystem;
 extern const char g_animationText[10];
 extern unsigned int g_arenaCompatibilityTable[192];
 extern void *g_artsendSelectedTextureResource;
@@ -159,11 +153,9 @@ extern unsigned short g_emacText[14];
 #else
 extern unsigned int g_emacText[7];
 #endif
-extern struct GameplayCamera g_fallbackScreenMessageEmitter;
 extern float g_frameElapsedTime;
 extern CharacterRosterRow g_frontendKeyEntries[17];
 extern const char g_gameObjectAnimIndexText[18];
-extern void *g_gameplayCameraList;
 extern Shared_Game g_gameSettings;
 extern const char g_graphicsetIndex[17];
 extern const char g_graphicsetType[16];
@@ -174,7 +166,7 @@ extern EquipEntry g_loadoutWeaponItems[8];
 extern const char g_loadSavePersistentData[26];
 extern struct Profile g_localPlayerProfiles[4];
 extern void *g_matchOptionsCursorLabelThird;
-extern struct CGameStatus_t g_matchRoundCounters;
+#define g_matchRoundCounters (g_gameSettings.counters)
 extern unsigned char g_materialIntensityMaskTexture[256];
 extern f32 g_menuModelFillColor[5];
 extern s32 g_menuOptionAvailabilityFlags;
@@ -199,7 +191,6 @@ extern int g_playerDeathEffectModelIds[2];
 extern unsigned char g_playerPartnerNameFallback[150];
 extern struct ActionState g_playerSpecialAnimationTable[];
 extern const float g_playerSwimConstants[34];
-extern RenderClassMode g_playerWeaponClassMode;
 extern struct CCollisionInfo2_t g_portalAlternateCollisionQuery;
 extern struct CCollisionInfo2_t g_portalDefaultCollisionQuery;
 extern struct CCollisionInfo2_t g_portalModeCollisionQuery;
@@ -218,7 +209,7 @@ extern const char g_statObjectIndexText[];
 extern struct CCollisionInfo2_t g_supportingPlatformCollisionQuery;
 extern const char g_textureSetsIndex[19];
 extern struct MeshMaterial g_tintedModelSharedMaterial;
-extern struct SharedPlayer *g_transientPlayerList;
+#define g_transientPlayerList (g_gameSession.menu[0].m_ActiveList.head)
 extern struct FontStyle g_tutorialStatusBars;
 extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];
 extern const char g_warpDests[11];

@@ -130,7 +130,7 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
         }
         break;
     case 11:
-        if (Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, player) >= 3) return 0;
+        if (Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player) >= 3) return 0;
         break;
     case 0:
         if (weaponSlot->flag144 == 0) return 0;

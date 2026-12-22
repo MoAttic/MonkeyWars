@@ -114,8 +114,15 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         const TextStep step = glyphStep(text, language);
         unsigned code = step.index == 255 ? ' ' : *text;
         R_FontGlyph known;
-        if (code != ' ' && !R_FontLookup(language, code, &known))
+        if (code == ' ') {
+            if (!R_FontLookup(language, '0', &known)) {
+                const TextStep digit = glyphStep((const u8 *)"0", language);
+                if (digit.index != 255)
+                    Text_RememberGlyph(font, digit.index, language, '0');
+            }
+        } else if (!R_FontLookup(language, code, &known)) {
             Text_RememberGlyph(font, step.index, language, (int)code);
+        }
         if (length + 3 > sizeof line)
             G_Fatal("a line of game text is longer than %zu bytes", sizeof line - 3);
         if (code < 0x80) {

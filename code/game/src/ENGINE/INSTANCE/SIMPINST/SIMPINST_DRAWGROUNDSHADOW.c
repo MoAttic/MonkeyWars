@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -72,18 +73,16 @@ void Simpinst_SpawnModelEffect(ActorSimpleInstanceSpawnModelEffect *actor, void 
     f32 scale;
     s32 *node;
 
-    if (Geometry_GetViewEffect() != 0) {
+    if (Geometry_GetViewEffect() != 0 && resource != 0 && *resource != 0) {
+        const uint32_t key = Geometry_ModelBlockKey(*resource);
         rotation.x = rotation.y = rotation.z = 0.0f;
         rotation.w = g_simpleObjectViewEffectRotationAndHeight[0];
-        node = GetPackSection(((void *)(*(void **)resource)), 2);
-#line 79
-        if ((*node != 0) &&
-            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
+        if (Geometry_ModelPartCount(key) > 0 && (Geometry_ModelPartFlags(key, 0) & 0x8000u)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_simpleObjectViewEffectRotationAndHeight[1];
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                           actor->position1, rotation, position, 0, -1, 0);
-            effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_simpleObjectViewEffectScale;
                 effect->radius = Gobjinst_GetActorRadius(actor) * scale;
@@ -141,7 +140,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
 #line 139
                                                     index % *(s32 *)variantDirectory,
                                                     &staticObject->resourceSize);
-                Geometry_ModelKeyRegister((uint32_t)staticObject->resource, (uint32_t)staticObject->animationKey);
+                Geometry_ModelKeyRegisterIndexedResource((uint32_t)staticObject->resource, staticObject->animationKey);
                 staticObject->animation = index;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 143

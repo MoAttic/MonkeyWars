@@ -16,6 +16,7 @@ void Cache_UnlockResource(void *, void *);
 void **Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 int GetDirectoryEntry(int *, int, int);
 s32 LocatePackSection(void *, s32, s32, s32 *);
+extern s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceKey);
 
 /** One queued model draw: the model key, its placement and its lights. */
 typedef struct QueuedDraw {
@@ -62,12 +63,19 @@ void Geometry_DrawMaterialGroups(void) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights,
-                                 .owner = (uint64_t)(uintptr_t)q->matrix};
+                                 .owner = 0};
             Geometry_LookCurrent(&draw, 0, 0);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
     }
     s_queue_count = 0;
+}
+
+void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key) {
+    const s32 objectIndex = Scene_FindIndexedModelObject(&g_world, resource_key);
+    if (objectIndex < 0)
+        G_Fatal("Geometry_ModelKeyRegisterIndexedResource: resource key %d has no world object index", resource_key);
+    Geometry_ModelKeyRegister(key, (uint32_t)objectIndex);
 }
 
 /**
@@ -94,7 +102,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     modelVariantCount = *modelVariantTable;
     modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, textures % modelVariantCount, &modelResourceSize);
     Cache_UnlockResource(0, modelIndexResource);
-    Geometry_ModelKeyRegister((uint32_t)modelResourceKey, (uint32_t)modelIndex);
+    Geometry_ModelKeyRegisterIndexedResource((uint32_t)modelResourceKey, modelIndex);
     resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights);
@@ -110,7 +118,7 @@ void Geometry_DrawResourceModel(s32 alpha, void **resource, void *matrix,
     static const uint8_t black[4] = {0, 0, 0, 255};
     uint8_t prim[4];
     const uint32_t key = Geometry_ModelBlockKey(*resource);
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .owner = (uint64_t)(uintptr_t)matrix};
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .owner = 0};
     Cache_MarkResourceInUse(0, resource);
     for (int i = 0; i < 4; ++i)
         prim[i] = black[i];

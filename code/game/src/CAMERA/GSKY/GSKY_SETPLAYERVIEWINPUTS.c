@@ -61,8 +61,7 @@ void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 le
     if (object != 0 && Cinema_IsSequenceInWindow() == 0) {
         value = ((y + w) - Region_GetPolygonHeight(((void *)(object)), x, z)) * k_cameraInputSurfaceDistanceScale;
         if (value < k_cameraInputSurfaceUpperDistance && k_cameraInputSurfaceLowerDistance < value) {
-            camera->floorSurface = (((MenuRules *)((object))))->locked;
-#line 62
+            camera->floorSurface = ((Node75 *)object)->mask;
         }
     }
     if (Cinema_IsSequenceInWindow() != 0) {

@@ -105,54 +105,46 @@ void Playerai_UpdateDamageTimers(void *actor) {
     f32 remainingFrames;
     f32 frameDamage;
     f32 zero;
-    s32 damageEffectOffset;
     s32 i;
     void *damageSource;
-    void *damageEffect;
+    PlayerDamageTimer *damageEffect;
 
     zero = 0.0f;
     damageUnitScale = g_playerDamageTimerConstants[1];
-    i = 0;
-    damageEffectOffset = 4680;
-    do {
-        damageEffect = (char *)actor + damageEffectOffset;
-        remainingFrames = ((CPlayerDamageOverTime *)(damageEffect))->m_FramesRemaining;
+    for (i = 0; i < 5; i++) {
+        damageEffect = &((SharedPlayer *)actor)->damageTimers[i];
+        remainingFrames = damageEffect->m_FramesRemaining;
         if (remainingFrames > zero) {
             damageProgressValue = g_frameElapsedTime;
-            frameDamage = *(f32 *)damageEffect * damageProgressValue;
+            frameDamage = damageEffect->m_DamagePerFrame * damageProgressValue;
             damageProgressValue = remainingFrames - damageProgressValue;
             frameDamage *= damageUnitScale;
-            ((CPlayerDamageOverTime *)(damageEffect))->m_FramesRemaining = damageProgressValue;
-            damageProgressValue = ((CPlayerDamageOverTime *)(damageEffect))->m_DamageIssued + (f32)(s32)frameDamage;
-            ((CPlayerDamageOverTime *)(damageEffect))->m_DamageIssued = damageProgressValue;
-            if (((CPlayerDamageOverTime *)(damageEffect))->m_FramesRemaining <= zero) {
-                scaledTotalDamage = ((CPlayerDamageOverTime *)(damageEffect))->m_TotalDamage * damageUnitScale;
+            damageEffect->m_FramesRemaining = damageProgressValue;
+            damageProgressValue = damageEffect->m_DamageIssued + (f32)(s32)frameDamage;
+            damageEffect->m_DamageIssued = damageProgressValue;
+            if (damageEffect->m_FramesRemaining <= zero) {
+                scaledTotalDamage = damageEffect->m_TotalDamage * damageUnitScale;
                 if (damageProgressValue < scaledTotalDamage) {
                     frameDamage += scaledTotalDamage - damageProgressValue;
                 }
             }
-            damageSource = ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource));
-#line 137
+            damageSource = damageEffect->m_pDamageSource;
             if (damageSource != 0 && *(u8 *)damageSource == 1 &&
                 (((SharedPlayer *)(damageSource))->actor.flags & 0x300000) &&
                 (((SharedPlayer *)(damageSource))->fxFlags & 0x200)) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
-            if (((CPlayerDamageOverTime *)(damageEffect))->m_bIsInflator != 0) {
-                Playerai_AddReactionReserve(actor, 0.0933333337f, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)));
-#line 144
+            if (damageEffect->m_bIsInflator != 0) {
+                Playerai_AddReactionReserve(actor, 0.0933333337f, damageEffect->m_pDamageSource);
                 if ((f32)((SharedPlayer *)(actor))->health <= frameDamage) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;
                 }
             }
-            Barrel_FillDamagePacket((void *)&damage, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)),
-#line 149
+            Barrel_FillDamagePacket((void *)&damage, damageEffect->m_pDamageSource,
                           (s32)frameDamage, 25.599998f, 0x100080, 0);
             Playerai_ApplyDamagePacket(actor, &((SharedPlayer *)(actor))->actor.behavior, (void *)&damage);
         }
-        i++;
-        damageEffectOffset += 24;
-    } while (i < 5);
+    }
 }
 
 /* Transfers a randomly selected inventory quantity into an empty recipient slot. */

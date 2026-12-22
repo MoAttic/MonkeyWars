@@ -102,7 +102,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
-        if (use_hd_actor_weapon_models(player->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(player->computerControlled != 0, g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {
@@ -199,7 +199,7 @@ static inline s32 can_fire(SharedPlayer *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->view))!= 0) {
 #line 189
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 190
                           1.0f);
         }
@@ -232,7 +232,7 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
                 G_SoundFlat(3405);
                 if (((uintptr_t)(player->view))!= 0) {
 #line 219
-                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_frontendScreenStatus.settings.language))),
+                    Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
 #line 220
                                   Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }

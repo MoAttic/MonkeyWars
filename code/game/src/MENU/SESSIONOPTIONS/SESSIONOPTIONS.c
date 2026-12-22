@@ -8,16 +8,15 @@
 
 /* 8043D54C_2.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US)
-s32 Menu_ForwardRulesLock(void *unusedContext, MenuRules *menuRules) {
-    Player_PlacePlayerForRound(menuRules->locked);
+s32 Menu_ForwardRulesLock(void *unusedContext, MenuBuildState *menu) {
+    Player_PlacePlayerForRound((SharedPlayer *)(uintptr_t)menu->value1C);
     return 1;
 }
 #endif
 
 #if defined(VERSION_DE) || defined(VERSION_US_REV1)
-s32 Menu_ForwardRulesLock(void *unused, MenuRules *rules) {
-    Player_PlacePlayerForRound(((SharedPlayer *)(rules->locked)));
-#line 19
+s32 Menu_ForwardRulesLock(void *unused, MenuBuildState *menu) {
+    Player_PlacePlayerForRound((SharedPlayer *)(uintptr_t)menu->value1C);
     return 1;
 }
 #endif
@@ -30,12 +29,11 @@ s32 Menu_ForwardRulesLock(void *unused, MenuRules *rules) {
 #include "COMMON/GAME_SESSION.H"
 extern void Match_ResetMatchControllerState(void *);
 
-s32 Menu_HandleSessionOptionPage(void *unused, struct Holder *holder) {
+s32 Menu_HandleSessionOptionPage(void *unused, MenuBuildState *menu) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-        ((SharedPlayer *)(holder->owner))->controlKind = 0;
-#line 36
+        ((SharedPlayer *)(uintptr_t)menu->value1C)->controlKind = 0;
     }
     return 1;
 }

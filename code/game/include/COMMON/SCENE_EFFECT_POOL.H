@@ -3,10 +3,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 
 struct SkyLayerRuntimeView {
-    char gap0[4];
+    void *prev;
     void *next;
-#line 77
-    char gap8[4];
     void *descriptor;
 #line 79
     u16 mask;

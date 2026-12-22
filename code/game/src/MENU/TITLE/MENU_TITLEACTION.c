@@ -132,14 +132,14 @@ static int title_menu(const MwuiAction *action) {
     }
     switch (action->id) {
     case TITLE_ID_MAIN_TRIALS:
-        return title_go(TITLE_OWNER_MAIN, PAGE_TRIALS);
+        return UI_ScreenOpen(PAGE_TRIALS);
     case TITLE_ID_MAIN_ARCADE:
-        return title_go(TITLE_OWNER_MAIN, PAGE_MULTIPLAYER);
+        return UI_ScreenOpen(PAGE_MULTIPLAYER);
     case TITLE_ID_MAIN_STATS:
         Frontend_EnsureStatsProfile();
-        return title_go(TITLE_OWNER_MAIN, PAGE_PLAYER_STATS);
+        return UI_ScreenOpen(PAGE_PLAYER_STATS);
     case TITLE_ID_MAIN_OPTIONS:
-        return title_go(TITLE_OWNER_MAIN, PAGE_OPTIONS);
+        return UI_ScreenOpen(PAGE_OPTIONS);
     case TITLE_ID_MAIN_QUIT:
         return title_sweep(TITLE_EXIT_QUIT);
     default:

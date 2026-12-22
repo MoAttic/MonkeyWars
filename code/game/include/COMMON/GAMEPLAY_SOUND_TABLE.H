@@ -14,7 +14,7 @@ extern GameplaySoundEntry g_gameplaySoundTable[];
 extern f32 k_gameplaySoundWeight_de, k_triggerSoundWeight_de;
 #endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-#define gameplaySoundValue(index) (((s32 *)(g_gameplayEventMessageTable[index].sound))[g_frontendScreenStatus.settings.language])
+#define gameplaySoundValue(index) (((s32 *)(g_gameplayEventMessageTable[index].sound))[g_gameSettings.language])
 #else
 #define gameplaySoundValue(index) (*((s32 *)(g_gameplaySoundTable[index].sound)))
 #endif

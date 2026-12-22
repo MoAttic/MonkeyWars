@@ -45,9 +45,8 @@ typedef struct CShake_t CShake;
 
 struct CShake_t;
 struct CShake_t {
-    s32 m_pLast;
+    void *m_pLast;
     void *next;
-#line 51
     CVector3 m_vPos;
     f32 m_Radius;
     AxisWave x;

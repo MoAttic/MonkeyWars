@@ -163,8 +163,6 @@ typedef struct ActorMotionResource {
     u8 pad4[0x10];
     ActorMotionDefinition motion; /* 0x14 */
 } ActorMotionResource;
-typedef struct ActorMotionHooks { void *reserved[2]; void *onStep; u8 padC[0x10]; s32 flags; } ActorMotionHooks;
-#line 166
 #if defined(__has_include)
 #endif
 #endif

@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
 #include "COMMON/INTEGERSTATE1250.H"
@@ -17,7 +18,7 @@
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 
 
-extern void Particle_ReleaseOwnerEmitters(void *world, s32 owner);
+extern void Particle_ReleaseOwnerEmitters(void *world, void *owner);
 
 void Player_SetPlayerResetPosition(void *actorObject, CVector3 *newResetPosition)
 {
@@ -82,7 +83,7 @@ int Playerai_IsAlternateFireHeld(struct SharedPlayer *object) {
 }
 
 void Player_ReleasePlayerParticleEmitters(s32 actor) {
-    Particle_ReleaseOwnerEmitters(&g_actorParticleEffectSystem, actor);
+    Particle_ReleaseOwnerEmitters(&g_world.batchSlotPool, actor);
 }
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
@@ -134,7 +135,7 @@ void Playerai_ToggleForceMarker(SharedPlayer *player, s32 attract) {
             if (attract != 0) text = ((u8 *)(g_forceMarkerAttractText));
             else text = ((u8 *)(g_forceMarkerRepulseText));
         }
-        Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, text);
+        Camera_PostScreenMessage((void *)g_gameSession.players, screen, text);
     }
 }
 #endif

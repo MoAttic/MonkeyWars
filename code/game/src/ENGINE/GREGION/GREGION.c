@@ -293,6 +293,8 @@ void Region_ScaleWordsToFloats(void *wordStorage) {
    and for each of three channels resolves a 16-byte-scaled offset against base and a 32-byte-scaled
    offset against extra, leaving the latter null when it is 0xFFFF. */
 
+_Static_assert(sizeof(Node75) == sizeof(CGameRegion), "Node75 and CGameRegion share terrain record stride");
+
 void Region_DecodePackedRegion(CGameRegion *dst, Packed *src, char *base, int unused, char *extra) {
     int i;
 
@@ -426,7 +428,7 @@ CVector3 *Region_GetCachedCeilingNormal(CVector3 *out, Node75 *node) {
         g_cachedCeilingCrossProduct.x = 0;
         g_cachedCeilingCrossProduct.z = 0;
         g_cachedCeilingCrossProduct.y = g_regionCeilingDefaultUp;
-    } else if (((int)(node)) != g_cachedCeilingCrossProductNode) {
+    } else if ((void *)node != g_cachedCeilingCrossProductNode) {
 #line 413
         p = ((CollisionBuildVertex *)(node->cur));
 #line 414
@@ -461,7 +463,7 @@ CVector3 *Region_GetCachedCeilingNormal(CVector3 *out, Node75 *node) {
         Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
     }
     *out = g_cachedCeilingCrossProduct;
-    g_cachedCeilingCrossProductNode = ((int)(node));
+    g_cachedCeilingCrossProductNode = node;
 #line 435
     return out;
 }

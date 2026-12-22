@@ -37,11 +37,7 @@ void Scene_CopySimpleModelHeader(void *level, void *buffer, s32 name) {
                 Geometry_ModelKeyRegister((uint32_t)shapeKey, (uint32_t)index);
                 shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &Geometry_ExpandModelWithSentinel, g_constructMapSimpleModel, 1);
                 if (shape != 0) {
-                    first = GetPackSection(((void *)(*(void **)shape)), 2);
-#line 38
-                    first = GetPackSection(first, 0);
-                    source = GetPackSection(first, 0);
-                    *(Blk28 *)buffer = *(Blk28 *)source;
+                    *(Blk28 *)buffer = (Blk28){0};
                     Cache_ReleaseResource(0, shape);
                 }
                 Cache_ReleaseResource(0, resource);

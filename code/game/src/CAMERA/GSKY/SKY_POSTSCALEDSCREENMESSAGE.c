@@ -114,23 +114,21 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
 
 void Gsky_StartEmitter(char *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
-    RaceViewportState *state = (void *)obj;
-    CShake *node = ((CShake *)(state->freeEffects.head));
-#line 116
+    struct ScreenMessageOwner *state = (void *)obj;
+    CShake *node = ((CShake *)(state->entryList.head));
     f32 k;
 
     if (node != 0) {
-        List_RemoveIntrusive(&state->freeEffects, node);
-        List_PrependIntrusive(&state->activeEffects, node);
+        List_RemoveIntrusive(&state->entryList, node);
+        List_PrependIntrusive(&state->spareList, node);
     } else {
-        node = ((CShake *)(state->activeEffects.tail));
-#line 123
+        node = ((CShake *)(state->spareList.tail));
     }
     k = k_cameraFadeResetValue[1];
     set_emitter(node, a * k, b * k, c * k, scale, value, pos);
 }
 
-void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero) {
+void *Gsky_FindNearestCamera(struct ScreenMessageOwner *owner, CVector3 *zero) {
     CVector3 position;
     GameplayCamera *node;
     void *bestNode;
@@ -138,11 +136,10 @@ void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero)
     f32 distSq;
 
     Graphu64_LimitVectorLength(&zero->x, 20000.0f);
-    if (menuMatchGlobals->useFallbackCamera != 0) {
-        return &menuMatchGlobals->fallbackCamera;
+    if (owner->state != 0) {
+        return &owner->rendering;
     }
-    node = ((GameplayCamera *)(menuMatchGlobals->cameras));
-#line 140
+    node = ((GameplayCamera *)(owner->active.head));
     bestDist = k_screenMessageInitialNearestDistance;
     bestNode = 0;
     if (node != 0) {
@@ -156,27 +153,25 @@ void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero)
                 bestDist = distSq;
             }
             node = ((GameplayCamera *)(node->next));
-#line 153
         } while (node != 0);
     }
     if (bestNode == 0) {
-        return &menuMatchGlobals->fallbackCamera;
+        return &owner->rendering;
     }
     return bestNode;
 }
 
-f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
+f32 Gsky_GetMeanViewDistance(struct ScreenMessageOwner *viewOwner, void *targetPosition) {
     CVector3 position;
     f32 sum;
     GameplayCamera *node;
     f64 divisor;
     s32 count;
 
-    if (viewOwner->header.views.count == 0) {
+    if (viewOwner->active.count == 0) {
         return 0.0f;
     }
-    node = ((GameplayCamera *)(viewOwner->header.views.head));
-#line 172
+    node = ((GameplayCamera *)(viewOwner->active.head));
     sum = 0.0f;
     if (node != 0) {
         do {
@@ -186,10 +181,9 @@ f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
                 (position.y * position.y) +
                 (position.z * position.z));
             node = ((GameplayCamera *)(node->next));
-#line 181
         } while (node != 0);
     }
-    count = viewOwner->header.views.count;
+    count = viewOwner->active.count;
     divisor = (f64)count;
     if (count < 0) {
         divisor += k_screenMessageScaleDivisorStep;

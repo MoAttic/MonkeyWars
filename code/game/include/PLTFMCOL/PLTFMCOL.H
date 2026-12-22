@@ -7,6 +7,6 @@ extern void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, ch
 extern void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input);
 extern void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input);
 extern void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner);
-extern void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, SourceBarrelUpdateActorController *input);
+extern void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, LevelActor *input);
 extern void CPlatformCollision_LiftActorToSurface(ActorMotion *actor, void *owner, InputCPlatformCollisionLiftActorToSurface *input, SurfaceHit *query);
 #endif

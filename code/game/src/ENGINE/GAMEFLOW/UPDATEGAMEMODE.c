@@ -133,18 +133,18 @@ void UpdateGameMode(void *session) {
     g_sessionUpdateCount += 1;
 }
 
-s32 CheckTimedSessionTransition(TimedSessionTransitionView *session, f32 duration, s32 eight, s32 inputTargetMode) {
+s32 CheckTimedSessionTransition(GameSession *session, f32 duration, s32 eight, s32 inputTargetMode) {
     s32 *flag = (s32 *)&g_combinedControllerProfile.pressedButtons;
 
     if ((*flag != 0) && (inputTargetMode != -1)) {
-        session->transitionPhase = 2;
-        session->transitionTarget = inputTargetMode;
+        session->phase = 2;
+        session->target = inputTargetMode;
         *flag = 0;
         return 1;
     }
-    if ((duration * g_timedTransitionDurationScale) < session->transitionTimer) {
-        session->transitionPhase = 2;
-        session->transitionTarget = eight;
+    if ((duration * g_timedTransitionDurationScale) < session->transitionTime) {
+        session->phase = 2;
+        session->target = eight;
         return 1;
     }
     return 0;

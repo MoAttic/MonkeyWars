@@ -252,6 +252,9 @@ static int apply_modern_actions(SharedPlayer *player, ControllerInput *input, in
     const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->toggleMenu;
     const int itemMenuActive = (input->buttons & ITEM_MENU_BUTTON) != 0 || itemMenuState != 0;
     const WeaponWheelInput weaponInput = IN_TakeWeaponInput(port);
+    if (Cinema_IsSequenceActive() != 0 && weaponInput.pressed) {
+        input->pressedButtons |= 0x8000;
+    }
     const int cycle = itemMenuActive ? 0 : (input->pressedButtons & PREVIOUS_WEAPON ? -1 : (input->pressedButtons & NEXT_WEAPON ? 1 : 0));
     const int selecting = update_weapon_gesture(player, port, weaponInput, cycle);
     if (!itemMenuActive && !weaponInput.active && !player->locked && weapons->health > 0 &&

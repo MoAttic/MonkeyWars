@@ -28,7 +28,7 @@ extern void YawMatrixLocal(void *, f32);
 extern void SwapMatrixUpForward(void *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
-void Session_SetupLoadingBackdropRev1(TimedSessionTransitionView *state) {
+void Session_SetupLoadingBackdropRev1(GameSession *state) {
     s32 handle, h2;
     u8 matrix[64];
 
@@ -40,9 +40,9 @@ void Session_SetupLoadingBackdropRev1(TimedSessionTransitionView *state) {
     g_menuModelFillColor[2] = g_backdropModelFillValue;
     g_menuModelFillColor[3] = g_backdropModelFillValue;
     if (handle != -1) {
-        Camera_SetupViewportAndFog(&g_fallbackScreenMessageEmitter);
+        Camera_SetupViewportAndFog(&g_gameSession.players->rendering);
         Graphu64_BuildTranslationMatrix(matrix, 0.0f, -100.0f, -500.0f);
-        YawMatrixLocal(matrix, state->transitionTimer * g_backdropYawRate);
+        YawMatrixLocal(matrix, state->transitionTime * g_backdropYawRate);
         SwapMatrixUpForward(matrix);
         Graphu64_ConvertMatrixToFixed(matrix, VIEW_MATRICES + g_lightingBufferIndex * 64);
         h2 = Scene_GetIndexedModelResource(&g_world, handle);

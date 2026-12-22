@@ -254,7 +254,7 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
                 node->time > zero) {
                 Graphu64_ConvertMatrixToFloat(local, packedMatrixWords);
                 scale = g_particleRibbonActorScale;
-                if (((struct Shared_ParticleDesc *)(particle->desc))->renderModel != 0) {
+                if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
 #line 295
                     scale = g_particleRibbonSpecialActorScale;
                 }

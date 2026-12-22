@@ -383,6 +383,9 @@ int Sys_FrameRun(MoTechEngine *engine) {
     while (!Sys_FrameQuitRequested()) {
         if (hooks.interval)
             hooks.interval();
+        Sys_Input polled;
+        if (Sys_PollInput(&polled) && polled.quit)
+            Sys_FrameRequestQuit();
         (void)motech_engine_pump_input(engine);
         Sys_DisplayInfo info;
         if (Sys_GetDisplayInfo(&info) && info.paused) {

@@ -78,7 +78,7 @@ void Simple_InitSimpleInstance(SimpleInstanceOut *inst, CROMSimpleInstance *rec,
     if (rec->region == 0xFFFF) {
         ((inst->region) = (0));
     } else {
-        ((inst->region) = (segments + (rec->region << 5)));
+        ((inst->region) = (segments + (uintptr_t)rec->region * sizeof(Node75)));
     }
     inst->flags = rec->flags | 2;
     inst->f1A0 = 0;

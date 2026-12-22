@@ -55,6 +55,8 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     orientationValues->floatAt4 = zero;
     camera->orientation.x = zero;
     camera->orientation.w = unitValue;
+    camera->billboardQuaternion = (CQuatern){zero, zero, zero, unitValue};
+    camera->cached = (CVector3){zero, zero, zero};
     Graphu64_IdentityMatrix(((GameplayCamera *)camera)->inverseViewOrient);
     camera->viewWidth = (f32) g_hudReferenceViewportWidth;
     camera->viewHeight = (f32) g_hudReferenceViewportHeight;
@@ -77,21 +79,7 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     Gsky_ResetFadeState(camera);
     camera->shakeHorizontal = zero;
     camera->shakeVertical = zero;
-    firstEffectDefaults = ((void *)&((GameplayCamera *)camera)->shakeAxisX);
-    firstEffectDefaults->floatAt4 = zero;
-    firstEffectDefaults->floatAt8 = zero;
-    firstEffectDefaults->floatAtC = zero;
-    firstEffectDefaults->floatAt10 = zero;
-    secondEffectDefaults = ((void *)&((GameplayCamera *)camera)->shakeAxisY);
-    secondEffectDefaults->floatAt4 = zero;
-    secondEffectDefaults->floatAt8 = zero;
-    secondEffectDefaults->floatAtC = zero;
-    secondEffectDefaults->floatAt10 = zero;
-    thirdEffectDefaults = ((void *)&((GameplayCamera *)camera)->shakeAxisZ);
-    thirdEffectDefaults->floatAt4 = zero;
-    thirdEffectDefaults->floatAt8 = zero;
-    thirdEffectDefaults->floatAtC = zero;
-    thirdEffectDefaults->floatAt10 = zero;
+    memset(&camera->shake, 0, sizeof(camera->shake));
     Gsky_SetGameplayMode(camera, 0);
     viewportExtent = g_hudReferenceViewportWidth * 2;
     for (viewportIndex = 0; viewportIndex < 2; viewportIndex++) {
@@ -146,8 +134,8 @@ void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
     List_InitializeIntrusive(&owner->entryList, 0, sizeof(void *));
     List_InitializeIntrusive(&owner->spareList, 0, sizeof(void *));
     for (i = 0; i < 8; i++) {
-        CameraPoolEntry *entry = &owner->entries[i];
-        *entry = (CameraPoolEntry){.value = k_menuInitialCounterValue};
+        CShake *entry = &owner->entries[i];
+        *entry = (CShake){.m_Radius = k_menuInitialCounterValue};
         List_AppendIntrusive(&owner->entryList, entry);
     }
     List_InitializeIntrusive(&owner->active, 0, sizeof(void *));
@@ -181,6 +169,7 @@ void Pools_InitGroupPools(struct ScreenMessageOwner *group) {
     for (int i = 0; i < group->count; i++)
         Pool_InitEntryPool((void *)&group->actors[i].sceneEffects);
     Pool_InitEntryPool((void *)&group->rendering.sceneEffects);
+    group->rendering.floorPoly = NULL;
 }
 
 /* Detaches the object at offset 0xC of an owner: when there is one, finalises it through

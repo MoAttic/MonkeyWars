@@ -6,6 +6,7 @@ extern void Scene_SetSelection(void *, int, int);
 #include "TYPES.H"
 #include "COMMON/GLOBALS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Tears down the match display: calls Cinema_ReleaseSequenceContext_FrontendHandletaboptionsshortcut, stops the objects at g_frontendScreenStatus and 0x48 bytes
    before it through Pools_ResetActorPools and Player_InitializePlayerPool, releases resource 0x24 of g_world_AchieveUpdateresultsscreen through
@@ -13,12 +14,9 @@ extern void Scene_SetSelection(void *, int, int);
    Cinema_ClearResponse_Optionscene, Cinema_SetLoopMode with zero and Cinema_ResetViewport. */
 
 void Menu_ReleaseOptionsScene(void) {
-    char *object;
-
     Cinema_ReleaseSequenceContext();
-    object = &g_frontendScreenStatus;
-    Pools_ResetActorPools(object, 0);
-    Player_InitializePlayerPool(object - ((ptrdiff_t)offsetof(Shared_MenuData, object)), 0, 0);
+    Pools_ResetActorPools(g_gameSession.players, 0);
+    Player_InitializePlayerPool(g_gameSession.menu, 0, 0);
     Scene_LoadLevelResources(&g_world, 36, 0);
     if (Cache_GetResourceActivityState() == 0) {
         Cache_SetResourceActivityState(1);
@@ -29,7 +27,7 @@ void Menu_ReleaseOptionsScene(void) {
 }
 
 void Menu_SetOptionsSceneSelection(int key) {
- GameplayCamera *o = ((GameplayCamera *)(g_gameplayCameraList));
+ GameplayCamera *o = g_gameSession.players->active.head;
 #line 31
  float width = 45.0f;
  float height = g_cameraAspectRatios[1];

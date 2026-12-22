@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/VECTOR4F.H"
@@ -51,13 +52,10 @@ extern void TeamSelect_EmptyWeaponWheelHook(void);
 extern void Playerai_InitializePlayerHealth(void *player);
 
 void Playerai_ToggleActionFlagMode(SharedPlayer *player) {
-    u8 *ptr;
-
-    ptr = &g_frontendScreenStatus.settings.local;
-    if (*ptr != 0) {
+    if (g_gameSettings.local != 0) {
         return;
     }
-    if (((MenuMatchGlobals *)(ptr - ((ptrdiff_t)offsetof(MenuMatchGlobals, settings.local))))->unk1208 != 0) {
+    if (g_gameSession.settings.lockFlag != 0) {
         if (player->inputFlags & 0x20) {
             return;
         }
@@ -73,13 +71,11 @@ void Playerai_ToggleActionFlagMode(SharedPlayer *player) {
 }
 
 void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
-    u8 *ptr;
     WeaponInfo *weaponDefinition;
     s16 alternate;
     u16 alternateWeaponBits;
 
-    ptr = &g_frontendScreenStatus.settings.local;
-    if (*ptr != 0) {
+    if (g_gameSettings.local != 0) {
         return;
     }
     if (player->weaponLocked != 0) {
@@ -87,7 +83,7 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
             return;
         }
     }
-    if (((MenuMatchGlobals *)(ptr - ((ptrdiff_t)offsetof(MenuMatchGlobals, settings.local))))->unk1208 != 0) {
+    if (g_gameSession.settings.lockFlag != 0) {
         if (player->inputFlags & 0x20) {
             return;
         }
@@ -203,7 +199,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     sw_arg1_21:
         return 1;
     check_external:
-        return Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, player);
+        return Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player);
     sw_arg1_default:
         return 0;
 
@@ -272,8 +268,7 @@ void Playerai_AdvanceCurrentRunEndState(void) {
 }
 
 void Playerai_UpdateStoredRunEndPlayer(void) {
-    Player_UpdateRunEndPlayer(((void *)(g_playerTrackFiftyRequest)));
-#line 271
+    Player_UpdateRunEndPlayer(g_playerTrackFiftyRequest);
 }
 
 void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player)

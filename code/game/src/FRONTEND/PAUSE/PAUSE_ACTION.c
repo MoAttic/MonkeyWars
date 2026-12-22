@@ -48,7 +48,7 @@ enum { PAUSE_MATCH_TORN_DOWN = 8 };
  */
 static void pause_music_gain(float gain) {
     const int status = S_MusicFade(gain, 0u);
-    if (status != MOTECH_OK) {
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
         G_Fatal("pause: S_MusicFade to %.2f failed with status %d", (double)gain, status);
     }
 }
@@ -82,20 +82,16 @@ void Frontend_OpenGameplayFrontend(void) {
  * cache when it sits idle.
  */
 void G_PauseReleaseMatch(void) {
-    s32 *pause = &g_frontendScreenStatus.status[7];
-    const ptrdiff_t pause_at = (ptrdiff_t)offsetof(Shared_MenuData, pause);
-    const ptrdiff_t object_at = (ptrdiff_t)offsetof(Shared_MenuData, object);
-
     Frontend_RequestScreenMode(0);
-    *pause = 0;
-    Pools_ResetActorPools((char *)pause - (pause_at - object_at), 0);
-    Player_InitializePlayerPool((char *)pause - pause_at, 0, 0);
+    g_gameSession.clockPaused = 0;
+    Pools_ResetActorPools(g_gameSession.players, 0);
+    Player_InitializePlayerPool(g_gameSession.menu, 0, 0);
     Scene_LoadLevelResources(&g_world, PAUSE_MATCH_LEVEL_RESOURCE, 0);
     const s32 cache_idle = Cache_GetResourceActivityState() == 0;
     if (cache_idle) {
         Cache_SetResourceActivityState(1);
     }
-    pause[-7] = PAUSE_MATCH_TORN_DOWN;
+    g_gameSession.mode = PAUSE_MATCH_TORN_DOWN;
     pause_music_gain(1.0f);
 }
 

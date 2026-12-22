@@ -23,20 +23,12 @@
 
 
 
-extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateFloatingState *, char *);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
 
-extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, BodyPlayerUpdateFloatingState *, Tuning *);
+extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, LevelActor *, Tuning *);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-/* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
-static CVector3 soundPositionFromWords(const s32 *words) {
-    CVector3 position;
-    __builtin_memcpy(&position, words, sizeof(position));
-    return position;
-}
-#line 29
 
-
-void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingState *body) {
+void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body) {
     s32 idle;
 
     if (player->verticalSpeed == 0.0f) {
@@ -49,13 +41,12 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
     player->sway[1] = 2.0f * sinf(player->stateTime * 0.08726647496f) * 0.017453294f;
     player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
-    if (!(body->flags & 0x1000) && 2.0f < player->stateTime) {
+    if (!(body->motionState & 0x1000) && 2.0f < player->stateTime) {
         TeamSelect_EmptyWeaponWheelHook();
-        body->stroke = 0;
-        G_SoundAt(734, soundPositionFromWords(&body->x), -1);
-#line 48
+        body->position1.y = 0.0f;
+        G_SoundAt(734, body->position0, -1);
         player->surfaced = 0;
-        if (body->flags & 3) {
+        if (body->motionState & 3) {
             Player_SetPlayerState(player, body, 2);
         } else {
             Player_SetPlayerState(player, body, 10);
@@ -79,8 +70,7 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
     player->soundTime += g_frameElapsedTime;
     if (5.12f < player->verticalSpeed && 45.0f < player->soundTime) {
         player->soundTime = Graphu64_RandomFloat(15.0f);
-        G_SoundAt(g_playerSwimMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
-        G_SoundAt(736, soundPositionFromWords(&body->x), -1);
-#line 75
+        G_SoundAt(g_playerSwimMovementParameters.strokeSound, body->position0, -1);
+        G_SoundAt(736, body->position0, -1);
     }
 }

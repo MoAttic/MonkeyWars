@@ -154,14 +154,12 @@ void Action_ToggleActorState(void *actor, void *requestContext) {
     }
 }
 
-void Action_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *callbackOwner) {
-    Shared_CallbackHook *obj = ((Shared_CallbackHook *)(callbackOwner->hook));
-#line 155
+void Action_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+    StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->callback));
-#line 157
+        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->update));
         if (fn != 0) {
-            ((void (*)(void *, Shared_CallbackOwner *))fn)(callbackContext, callbackOwner);
+            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
         }
     }
 }

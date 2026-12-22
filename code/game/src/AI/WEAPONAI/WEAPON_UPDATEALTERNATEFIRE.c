@@ -77,7 +77,7 @@ static inline s32 can_fire(char *player) {
     if (ammo == 0) {
         G_SoundFlat(3405);
         if (((void *)(((SharedPlayer *)(player))->view)) != 0) {
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
                           Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_alternateFireMessageDuration);
         }
     }
@@ -131,7 +131,7 @@ static inline s32 can_toggle_mode(SharedPlayer *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->view))) {
 #line 153
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
 #line 154
                                              Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
         }
@@ -161,7 +161,7 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
                 G_SoundFlat(3405);
                 if (((uintptr_t)(player->view))) {
 #line 181
-                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)),
+                    Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)),
 #line 182
                                                      ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
                                                      Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);

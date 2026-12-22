@@ -151,7 +151,8 @@ struct PlayerWorldActorTables {
 };
 
 
-extern void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawView *body);
+struct LevelActor;
+extern void Playerai_UpdateMountedMovement(SharedPlayer *player,struct LevelActor *body);
 
 struct ViewState;
 struct ViewState {

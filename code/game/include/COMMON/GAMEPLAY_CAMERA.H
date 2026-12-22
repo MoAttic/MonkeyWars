@@ -7,6 +7,7 @@
 #include "COMMON/SCENE_EFFECT_POOL.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
+#include "COMMON/SESSION_STATE.H"
 /* Complete camera records and callback ABI from origin/legacy Camera_UpdateViewProjectionAndEffects_GameplayCamera.c. */
 typedef struct CameraRuntimeMode CameraRuntimeMode;
 struct CameraRuntimeMode {
@@ -47,6 +48,7 @@ struct Lights {
 
 typedef struct GameplayCamera GameplayCamera;
 struct GameplayCamera {
+    void *prev;
     void *next;
 #line 60
     s32 index; /* 0x08: which of the split-screen views this is (CCamera_t m_Index) */
@@ -85,9 +87,7 @@ struct GameplayCamera {
     f32 bobPhaseY; /* +0x94: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 bobRateX; /* +0x98: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 bobRateY; /* +0x9C: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char shakeAxisX[20]; /* +0xB8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char shakeAxisY[20]; /* +0xCC: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char shakeAxisZ[20]; /* 0xE0: third CShakeAxis */
+    CShake shake;
     f32 shakeHorizontal; /* 0xF4 */
     f32 shakeVertical; /* 0xF8 */
     s32 fadeParameterMode;
@@ -102,9 +102,9 @@ struct GameplayCamera {
     u16 kickStep; /* +0x124: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     u16 effectArg;
     CVector3 position; /* +0x128: camera position */
-    f32 roll; /* +0x138: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
+    CVector3 cached; /* +0x134: cached pitch, yaw, roll */
     CQuatern orientation;
-    f32 billboardQuaternion; /* +0x150: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
+    CQuatern billboardQuaternion; /* +0x150: combined quaternion */
     f32 viewOrient[16]; /* 0x160: view-to-world rotation (CCamera_t m_mfViewOrient) */
     f32 inverseViewOrient[16]; /* 0x1A0: world-to-view rotation (m_mfInverseViewOrient) */
     f32 viewProjection[16]; /* 0x1E0: float projection the fixed one at 0x380 is packed from (m_mfProjection) */
@@ -167,14 +167,6 @@ struct Shared_CameraModeCallback {
 };
 
 
-/* The list header and complete primary camera, followed by the effect pools. */
-typedef struct RaceViewportState {
-    RaceHeader header;
-    GameplayCamera self;
-    char padAfterCamera[0x11D8 - sizeof(RaceHeader) - sizeof(GameplayCamera)];
-    IntrusiveList freeEffects;
-    IntrusiveList activeEffects;
-} RaceViewportState;
 #if defined(__has_include)
 #endif
 #endif

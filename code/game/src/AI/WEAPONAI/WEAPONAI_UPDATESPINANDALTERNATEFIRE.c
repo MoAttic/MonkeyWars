@@ -70,7 +70,7 @@ static inline s32 can_fire(char *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 71
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 72
                           1.0f);
         }
@@ -137,7 +137,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
             G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 134
-                Gsky_PostTargetedScreenMessage((&g_frontendScreenStatus), ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
+                Gsky_PostTargetedScreenMessage((g_gameSession.players), ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 135
                               Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
             }
@@ -236,7 +236,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
-        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1017);
 #line 230
         } else {

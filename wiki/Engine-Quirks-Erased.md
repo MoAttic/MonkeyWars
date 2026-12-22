@@ -18,6 +18,7 @@ Status `open` means the symbol is still in the source as shipped.
 | fixed `COM_COMMANDS` limit | open | `code/qcommon/com_public.h` |
 | 4 bit `LoadTile` crop and pitch | erased | the retired port layer |
 | upfront soundbank decode stall | erased | the retired port layer |
+| 32 bit pad offset overlay views on runtime owners | erased | `code/game/include/COMMON/`, `code/game/src/` |
 
 ## Fast3D 4:3 bezel and cover
 
@@ -120,3 +121,14 @@ Status `open` means the symbol is still in the source as shipped.
 - A bank used to decode every wave at load. the retired port layer now
   decodes a wave the first time it plays through `MixerLazy.ready`.
 - Test: `code/audio/tests/test_mixer_adpcm.c`. Commit `9bb4b7d`.
+
+## 32 bit pad offset overlay views on runtime owners
+
+- Cartridge code overlaid hand written 32 bit pad structs onto live runtime
+  owners (`Shared_World`, `SharedPlayer`, `GameplayCamera`, `EffectSystem`,
+  and `ControllerProfile`), assuming 4 byte pointers and fixed byte strides.
+- Native 64 bit owner cutover replaced those overlays with typed owner fields,
+  fixed 64 bit pointer truncation in pool and cinema handles, and guarded
+  `g_controllerProfiles` indexing against byte stride overruns.
+- Verified by unit tests and real ROM runner scenarios across menus, pause,
+  attract demos, and 1P to 4P split screen combat.

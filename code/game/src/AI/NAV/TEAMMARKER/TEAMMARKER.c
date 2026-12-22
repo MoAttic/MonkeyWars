@@ -12,26 +12,25 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "AI/NAV/NAV_EVALUATECAPTUREFLAGMARKERSEARCH.H"
 #include "include_asm.h"
 
 extern f32 Scaled_GetScaledAggression(void *controller);
 
-extern CGameStatus g_matchRoundCounters; /* the session clock and round counters (RENDERCOUNTERS.H) */
-
 s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
-    char *base;
+    CGameStatus *counters;
     f32 seekThreshold;
 
-    base = (char *)&g_matchRoundCounters;
-    if (((Shared_MatchRules *)base)->squads == 0) {
+    counters = &g_gameSettings.counters;
+    if (counters->m_bCTFOn == 0) {
         return 0;
     }
     if (((struct Shared_ControlView *)(((SharedPlayer *)(*(void **)controller))->record))->transientFlag != 0) {
-#line 30
         return 0;
     }
-    if (Playerai_FindPlayerWithMarker(base - ((ptrdiff_t)offsetof(Shared_MenuData, game.counters))) != 0) {
+    if (Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]) != 0) {
         return 0;
     }
     seekThreshold = Scaled_GetScaledAggression(controller) * g_teamMarkerAggressionScale + g_teamMarkerSeekBaseThreshold;

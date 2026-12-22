@@ -16,6 +16,7 @@
 #include "COMMON/LEGACY_COLLISION_ACTOR.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
 
 /* GOBJINST_12.CPP */
@@ -204,8 +205,10 @@ s32 Gobjinst_GetModelRenderMode(void *typedActor) {
     result = -1;
     modelResource = Gobjinst_RequestAnimatedModelVariant(typedActor, ((LevelActor *)typedActor)->team);
     if (modelResource != 0) {
-        modelMetadata = GetPackSection(((int *)(*(void **)modelResource)), 5);
-        result = ((struct ActorFrameMetadata *)modelMetadata)->renderMode;
+        modelMetadata = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*(void **)modelResource));
+        if (modelMetadata != 0) {
+            result = ((struct ActorFrameMetadata *)modelMetadata)->renderMode;
+        }
         Cache_UnlockResource(0, modelResource);
     }
     return result;

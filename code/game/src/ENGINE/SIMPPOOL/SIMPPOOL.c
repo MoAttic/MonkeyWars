@@ -20,13 +20,13 @@ s32 Menu_CountLiveNodes(void *);
 
 
 
-s32 Simppool_CheckSequencePromptRequest(SequencePromptRequestView *request) {
+s32 Simppool_CheckSequencePromptRequest(GameSession *request) {
     s32 unusedInteger1;
 
     if ((Menu_CountLiveNodes(&g_gameSession.match.messages) == 0) && (Cinema_IsSequenceInWindow() != 0)) {
         if (Cinema_GetSequenceRequest() == 120) {
             if (g_gameSettings.counters.first == 0) {
-                if (request->suppressPrompt == 0) {
+                if (request->clockPaused == 0) {
                     g_gameSettings.counters.first = 1;
                     Track_RequestCameraRefresh();
                 }

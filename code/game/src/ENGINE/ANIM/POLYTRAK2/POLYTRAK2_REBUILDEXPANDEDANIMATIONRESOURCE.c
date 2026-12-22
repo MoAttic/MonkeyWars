@@ -36,7 +36,7 @@ extern void *Cache_AllocResourceBlock(s32, void *, s32);
 
 extern void Cache_ReplaceResourceBlock(s32, void **, void *);
 
-extern s32 Polytrak2_ExpandAnimationTracks(int, void *, s32, s32, s32, s32);
+extern s32 Polytrak2_ExpandAnimationTracks(const void *, void *, s32, s32, s32, s32);
 
 extern const f32 g_expandedAnimationInitialFrameStep, g_expandedTranslationRangeStart, g_expandedTranslationRangeEnd;
 
@@ -168,7 +168,7 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
             g_motionTrackDecodeRangeStart = g_expandedTranslationRangeStart;
             g_motionTrackDecodeRangeEnd = g_expandedTranslationRangeEnd;
             g_motionTrackFrameScale = newHeader->duration;
-            if (Polytrak2_ExpandAnimationTracks(((int)(rotations)), newRotations, newHeader->translations, 3, newHeader->channels, newHeader->flags) == 0) {
+            if (Polytrak2_ExpandAnimationTracks(rotations, newRotations, newHeader->translations, 3, newHeader->channels, newHeader->flags) == 0) {
                 success = 0;
             } else {
                 g_motionTrackDecodeTranslation = 0;
@@ -176,7 +176,7 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
                 g_motionTrackDecodeRangeStart = g_expandedRotationRangeStart;
                 g_motionTrackDecodeRangeEnd = g_expandedRotationRangeEnd;
                 g_motionTrackFrameScale = newHeader->duration;
-                success = Polytrak2_ExpandAnimationTracks(((int)(translations)), newTranslations, newHeader->rotations, 4, newHeader->channels, newHeader->flags) != 0;
+                success = Polytrak2_ExpandAnimationTracks(translations, newTranslations, newHeader->rotations, 4, newHeader->channels, newHeader->flags) != 0;
             }
             if (success == 0) {
                 Cache_ReleaseResource(0, output);
@@ -193,7 +193,7 @@ replace_output:
 
 void Polytrak2_DecodeCubicSegment(Curve *compressedCurve)
 {
-  s32 bitCursor;
+  uintptr_t bitCursor;
   int weightedFirstSample;
   f32 halfRange;
   f32 coefficientScale;

@@ -9,7 +9,7 @@ typedef struct ScalarSampleOutput ScalarSampleOutput;
 
 struct ScalarSampleOutput;
 
-extern void Polytrak2_DecodeScalarSamples(u32 *stream, ScalarSampleOutput *out, s32 count);
+extern void Polytrak2_DecodeScalarSamples(uintptr_t *stream, ScalarSampleOutput *out, s32 count);
 
 
 
@@ -33,12 +33,14 @@ struct PackedCurveSegment;
 struct Stream;
 struct Stream {
     s32 coefficientBitWidth;
-    char pad4[8];
-    s32 segmentBitAddress;
+    f32 baseValue;
+    f32 valueRange;
+    uintptr_t segmentBitAddress;
     float coeff[4];
     u32 segmentSampleCount;
     u32 segmentStartSample;
     s32 segmentIndex;
+    s32 segmentCount;
 };
 
 struct ScalarSampleDecodeState;

@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/VALUE_BITS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -18,6 +19,7 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* Spawns the effects that template block 2 of the system lists for a kind: for each template in the kind's range it filters by player mask, existing owner effects, anchor distance, mode, team flags and a percent chance, builds a spawn matrix (source matrix, mirror, translation or rotation), then for a random count allocates effects, fills their timing, spread, colour, render and direction fields from the template's packed floats, links them into their group, aims shots at the held target for kinds 0x2D and 0x4F, and plays their sound. Returns the number spawned. */
 
@@ -187,7 +189,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
     s32 spread;
     u32 *bits;
     u8 mask;
-    s32 resource;
+    void *resource;
     EffectBlock *block;
     s32 numEntries;
     EffectEntry *entries;
@@ -210,10 +212,10 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
     g_collisionCurrentActor = &target;
     ((sys->last) = (void *)(0));
 #line 193
-    block = GetPackSection(((void *)(resource)), 1);
+    block = GetPackSection(resource, 1);
     numEntries = block->count;
     if (Defs_FindSortedGroupRange(block->entries, numEntries, kind, &first, &last) != 0) {
-        entries = ((EffectBlock *)GetPackSection(((void *)(resource)), 2))->entries;
+        entries = ((EffectBlock *)GetPackSection(resource, 2))->entries;
 #line 197
         anchor = 0;
         if (((uintptr_t)(g_transientPlayerList))!= 0) {
@@ -237,7 +239,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
             }
         }
         mask = 1;
-        if (g_frontendScreenStatus.settings.local != 0) {
+        if (g_gameSettings.local != 0) {
             mask = 2;
         }
         for (i = first; i <= last; i++) {
@@ -331,8 +333,8 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 switch (((LevelActor *)(source))->kind) {
                     case 2:
                         if (!(particleSource->flags & PARTICLE_FLAG_MATRIX_BUILT)) {
-                            if (g_playerWeaponClassMode.classMode == 1) {
-                                camera = ((GameplayCamera *)(g_gameplayCameraList));
+                            if (g_gameSession.players->active.count == 1) {
+                                camera = g_gameSession.players->active.head;
 #line 307
                                 Graphu64_TransformPoint(camera->worldToView, &particleSource->inst.pos, &aimDelta);
                                 depth = aimDelta.z;
@@ -631,9 +633,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #endif
                 if (effect->mode1 == 8 || effect->mode2 == 8 || effect->mode0 == 8) {
                     if (((uintptr_t)(effect->owner))!= 0 && ((LevelActor *)(effect->owner))->kind == 1 && (((LevelActor *)(effect->owner))->flags & 0x300000)) {
-#line 536
-                        Playerai_StartTransitionState(((void *)((s32)((uintptr_t)(((struct Shared_ParticleOwner *)(effect->owner))->player)))), ((int)(effect)));
-#line 537
+                        Playerai_StartTransitionState(((LevelActor *)(effect->owner))->behavior.animation, 0);
                     }
                 }
                 if (kind == 257 || kind == 296) {
@@ -688,7 +688,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                     Fx_AttachActorRibbon(&g_actorParticleScene, effect, entry->ribbonId);
                 }
                 if (entry->lightId != -1) {
-                    effect->handle = ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, entry->lightId)));
+                    effect->handle = Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, entry->lightId);
                 } else {
                     effect->handle = 0;
                 }

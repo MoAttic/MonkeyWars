@@ -606,10 +606,8 @@ static inline void Weapons_CountRelease(s16 *counter) {
 static inline s32 Weapons_CountPlayersIn(Round *round) {
     SharedPlayer *node;
     s32 count = 0;
-    for (node = ((SharedPlayer *)(round->players)); node != 0; node = ((SharedPlayer *)(node->next))) {
-#line 535
+    for (node = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); node != 0; node = ((SharedPlayer *)(node->next))) {
         if (((struct SubActor *)(node->record))->waitState == 0) {
-#line 536
             count += 1;
         }
     }
@@ -617,10 +615,8 @@ static inline s32 Weapons_CountPlayersIn(Round *round) {
 }
 static inline SharedPlayer *Weapons_FindWaitingPlayer(Round *round) {
     SharedPlayer *node;
-    for (node = ((SharedPlayer *)(round->players)); node != 0; node = ((SharedPlayer *)(node->next))) {
-#line 544
+    for (node = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); node != 0; node = ((SharedPlayer *)(node->next))) {
         if ((((struct SubActor *)(node->record))->waitingRequest == 1) || (((struct SubActor *)(node->record))->waitState == 1)) {
-#line 545
             break;
         }
     }
@@ -729,7 +725,7 @@ s32 Player_CheckScoreLimit(Round *round) {
             }
         }
     } else {
-        for (player = ((SharedPlayer *)(round->players)); player != 0; player = ((SharedPlayer *)(player->next))) {
+        for (player = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 654
             if (gameStatus()->mode <= ((struct SubActor *)(player->record))->score) {
 #line 655
@@ -780,7 +776,7 @@ static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) 
     player = 0;
     count = 0;
     if (index < 8U) {
-        player = ((SharedPlayer *)(world->players));
+        player = (SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head);
 #line 703
         if (player != 0) {
             do {
@@ -827,65 +823,62 @@ extern s32 g_gameLoopFrameCount;
 
 
 s32 Player_CheckTotalScoreWin(Root *root) {
-    GameRules *initial=g_gameSession.match.rules; GameRules *state;
- SharedPlayer *node; int i,sum,skip; unsigned char *settings;
- if(initial->totalScoreTarget==0) return 0;
- node=((SharedPlayer *)(root->players)); state=initial;
-#line 755
- if(node) { settings=(unsigned char *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); }
- for(;node;node=((SharedPlayer *)(node->next))) {
-#line 757
-  skip=Player_GetPlayerIndex(root,node);
-  sum=0;
-  for(i=0;i<8;i++) {
-   if(i!=skip) {
-    sum+=((struct Scores *)(node->record))->score[i];
-#line 762
-    if(sum>=state->totalScoreTarget) {
-     { unsigned char trialKind=settings[13]; if(trialKind) {
-      if(node->playerIndex<4) {state->humanWon=1;return 1;}
-      state->humanWon=0;
-      if(trialKind==1) continue;
-     }
-     } return 1;
+    CGameStatus *state = gameStatus();
+    SharedPlayer *node;
+    int i, sum, skip;
+    if (state->m_FragTagLimit == 0) return 0;
+    node = (SharedPlayer *)(((CPlayerPool *)root)->m_ActiveList.head);
+    for (; node; node = ((SharedPlayer *)(node->next))) {
+        skip = Player_GetPlayerIndex(root, node);
+        sum = 0;
+        for (i = 0; i < 8; i++) {
+            if (i != skip) {
+                sum += ((struct Scores *)(node->record))->score[i];
+                if (sum >= state->m_FragTagLimit) {
+                    unsigned char trialKind = currentGame()->controllerMode;
+                    if (trialKind) {
+                        if (node->playerIndex < 4) {
+                            state->humanWon = 1;
+                            return 1;
+                        }
+                        state->humanWon = 0;
+                        if (trialKind == 1) continue;
+                    }
+                    return 1;
+                }
+            }
+        }
     }
-   }
-  }
- }
- return 0;
+    return 0;
 }
 
 s32 Player_CheckTeamPointWin(CPlayerPool *world) {
-    GameRules *target;
-    GameRules *rules;
-    Settings580 *settings;
-    Settings580 *trial;
+    CGameStatus *rules;
+    Shared_Game *settings;
     s32 humanTeam;
     s32 i;
     s32 team;
     s32 kind;
 
-    target = g_gameSession.match.rules;
-    if (target->pointTarget == 0) {
+    rules = gameStatus();
+    if (rules->otherLimit == 0) {
         return 0;
     }
     i = 0;
-    settings = &g_gameSession.match.settings;
+    settings = currentGame();
     humanTeam = 0xFF;
-    if (settings->trialKind != 0) {
-        for (; settings->roster[i].active == 0; i++) {
+    if (settings->controllerMode != 0) {
+        for (; settings->slots[i].enabled == 0; i++) {
         }
-        humanTeam = g_gameSession.match.settings.roster[i].team;
+        humanTeam = settings->slots[i].team;
     }
     for (team = 0; team < 5; team++) {
-        rules = g_gameSession.match.rules;
-        if (rules->teamPoints[team] >= rules->pointTarget) {
+        if (rules->scores[team] >= rules->otherLimit) {
             if (team == humanTeam) {
                 rules->humanWon = 1;
                 return 1;
             }
-            trial = &g_gameSession.match.settings;
-            kind = trial->trialKind;
+            kind = settings->controllerMode;
             rules->humanWon = 0;
             if (kind == 0) {
                 return 1;
@@ -897,26 +890,25 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
 
 void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
     SharedPlayer *player;
-    GameRules *rules;
+    CGameStatus *rules;
     GameSessionState *game;
-    GameRules *limits;
     s32 i;
     s32 active;
     s32 out;
     s32 special;
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
-        rules = g_gameSession.match.rules; RUNNER_ROUND_CLOCK(rules->timeLimit);
-        if (rules->locked != 0 || g_gameSettings.local == 0) {
+        rules = gameStatus(); RUNNER_ROUND_CLOCK(rules->timeLimit);
+        if (rules->elapsed != 0 || g_gameSettings.local == 0) {
             return;
         }
-        if (Menu_CountLiveNodes(&g_gameSession.match.messages.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.clockPaused == 0) {
+        if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.clockPaused == 0) {
             if (Playerai_CountActivePlayers(world) != 0) {
                 rules->timeLimit -= g_frameElapsedTime;
             }
-            if (rules->timeLimit <= 0.0f && rules->locked == 0) {
+            if (rules->timeLimit <= 0.0f && rules->elapsed == 0) {
                 rules->timeLimit = 0.0f;
-                if (g_gameSession.match.settings.trialKind == 3) {
+                if (g_gameSettings.controllerMode == 3) {
                     rules->humanWon = 0;
                 }
                 Playerai_EndRound(world);
@@ -924,15 +916,14 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
         }
         game = &g_gameSession.match;
         /* Boss trials have no score limit. Their win is an elimination. */
-        if (rules->scoreLimit == 0 && rules->locked == 0 && g_gameSession.clockPaused == 0 &&
-            Menu_CountLiveNodes(&game->messages.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
+        if (rules->mode == 0 && rules->elapsed == 0 && g_gameSession.clockPaused == 0 &&
+            Menu_CountLiveNodes(&game->messages.list.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
             rules->humanWon = 1;
             Playerai_EndRound(world);
             return;
         }
-        if (Menu_CountLiveNodes(&game->messages.head) == 0 && Player_CheckScoreLimit(world) != 0) {
-            limits = game->rules;
-            if (limits->locked == 0 && g_gameSession.clockPaused == 0 && limits->scoreLimit > 0 && limits->sudden == 0) {
+        if (Menu_CountLiveNodes(&game->messages.list.head) == 0 && Player_CheckScoreLimit(world) != 0) {
+            if (rules->elapsed == 0 && g_gameSession.clockPaused == 0 && rules->mode > 0 && rules->m_bFragTagOn == 0) {
                 Playerai_EndRound(world);
             }
         }
@@ -943,22 +934,19 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
             for (i = 0; i < 8; i++) {
                 player = player_at(world, i);
                 if (player != 0 && ((struct Record *)(player->record))->display != 0) {
-#line 857
                     active++;
                     if (player->health == 0) {
                         out++;
                     }
                     if (((struct Record *)(player->record))->characterId == 14) {
-#line 862
                         special = 1;
                     }
                 }
             }
             if (out == active) {
                 if (special) {
-                    limits = g_gameSession.match.rules;
-                    if (limits->rounds >= 3) {
-                        limits->humanWon = 1;
+                    if (rules->m_nTalsetLives >= 3) {
+                        rules->humanWon = 1;
                         Playerai_EndRound(world);
                     }
                 } else {
@@ -986,7 +974,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
             G_SoundStop((uint32_t)(uintptr_t)(actor->startupSoundNode));
 #line 898
             actor->startupSoundNode = 0;
-        } else if (g_frontendScreenStatus.status[7] == 0) {
+        } else if (g_gameSession.clockPaused == 0) {
             void *owner = ((void *)(actor->view));
 #line 901
             s32 blocked;
@@ -1032,7 +1020,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 void Playerai_UpdateViewModelBounds(void *game, void *view) {
     void *node;
 
-    node = ((void *)(((WorldPlayerHeadView *)(game))->players));
+    node = ((CPlayerPool *)game)->m_ActiveList.head;
 #line 944
     if (node != 0) {
         do {
@@ -1108,20 +1096,18 @@ generic:
 
 void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
     SharedPlayer *player;
-    GameRules *match;
+    CGameStatus *match;
     s32 team;
     s32 zoomed;
     s32 model;
 
-    match = g_gameSession.match.rules;
+    match = gameStatus();
     team = -1;
-    if (match->teams != 0 || match->teamRule != 0) {
+    if (match->teams != 0 || match->m_bCTFOn != 0) {
         team = (((struct Record *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->team;
-#line 1019
     }
     Geometry_BeginModelBatch();
-    for (player = ((SharedPlayer *)(game->players)); player != 0; player = ((SharedPlayer *)(player->next))) {
-#line 1022
+    for (player = (SharedPlayer *)(((CPlayerPool *)game)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
         zoomed = 0;
         if (player->zoom > 0.0f) {
             zoomed = 1;
@@ -1139,16 +1125,13 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
         if (player->view != 0 && player->marker != 0 && player->view == view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
-        if ((g_gameSession.match.rules->teams != 0 || g_gameSession.match.rules->teamRule != 0)
+        if ((match->teams != 0 || match->m_bCTFOn != 0)
             && (((struct Record *)(player->record)))->team == team && Gsky_FindScreenMessage(view) != player) {
-#line 1041
             Playerai_DrawAimMarker(player);
         }
     }
     Geometry_FlushModelBatch();
 }
-
-extern CGameStatus g_matchRoundCounters; /* the session clock and round counters (RENDERCOUNTERS.H) */
 
 void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
     f32 x;
@@ -1181,7 +1164,7 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
         return;
     }
 
-    if (g_playerWeaponClassMode.classMode == 1) {
+    if (g_gameSession.players->active.count == 1) {
         if (g_frontendCurrentVideoModeIndex == 0) {
             center_x = (f32)g_hudReferenceViewportWidth * g_playerMatchCountdownCenterXScale;
             scale_x *= g_playerMatchCountdownSpriteScale;
@@ -1232,7 +1215,7 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
             G_SoundFlat(1400);
             screen = player->view;
             if (screen == 0) return;
-            Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerRemovedTextEuropean[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage((void *)g_gameSession.players, screen, (u8 *)g_forceMarkerRemovedTextEuropean[g_gameSettings.language]);
         } else {
             player->aimPosition = player->aimPoint;
             player->zoomMode = attract;
@@ -1241,8 +1224,8 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
             G_SoundFlat(1400);
             screen = player->view;
             if (screen == 0) return;
-            if (attract != 0) Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerAttractTextEuropean[g_frontendScreenStatus.settings.language]);
-            else Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerRepulseTextEuropean[g_frontendScreenStatus.settings.language]);
+            if (attract != 0) Camera_PostScreenMessage((void *)g_gameSession.players, screen, (u8 *)g_forceMarkerAttractTextEuropean[g_gameSettings.language]);
+            else Camera_PostScreenMessage((void *)g_gameSession.players, screen, (u8 *)g_forceMarkerRepulseTextEuropean[g_gameSettings.language]);
         }
     }
 }
@@ -1251,14 +1234,13 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
 /* 80225D10_6.CPP */
 static inline s32 playerHasForce(SharedPlayer *player, f32 zero) { s32 value = 0; if (zero < player->zoom) value = 1; return value; }
 void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
-    ForcePlayerList *list = listObject;
     ForceBody *body = bodyObject;
     SharedPlayer *player;
     s32 changed;
     CVector3 delta, direction;
     f32 distance, force, dot;
     f32 one, zero;
-    player = ((SharedPlayer *)(list->head));
+    player = (SharedPlayer *)(((CPlayerPool *)listObject)->m_ActiveList.head);
 #line 1160
     changed = 0;
     if (player != 0) {

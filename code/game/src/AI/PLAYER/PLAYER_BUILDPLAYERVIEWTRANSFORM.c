@@ -84,9 +84,9 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
         frameTime = g_frameElapsedTime;
-        world->spin += 5;
-        if (world->spin >= 360) {
-            world->spin = 0;
+        ((CPlayerPool *)world)->m_TriangleSpin += 5;
+        if (((CPlayerPool *)world)->m_TriangleSpin >= 360) {
+            ((CPlayerPool *)world)->m_TriangleSpin = 0;
         }
         rules = &g_gameSettings.counters;
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
@@ -110,8 +110,7 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
                 } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
-                           && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->sceneEffects.entries == 0
-#line 104
+                           && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     g_gameSettings.gameplayMenuOpen = 1;
                     TeamSelect_EmptyWeaponWheelHook();

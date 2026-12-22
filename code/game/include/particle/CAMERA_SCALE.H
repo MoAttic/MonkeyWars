@@ -2,6 +2,8 @@
 #define PARTICLE_CAMERA_SCALE_H
 #include "TYPES.H"
 #include "COMMON/ASSERT.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -31,20 +33,20 @@
  * the distance instead (where the entry assert would cover it) makes gcc copy the argument where Particle_BuildMatrix
  * inlines this function, which the ROM does not do. */
 static inline f32 particleCameraScale(Shared_Particle *particle, f32 distFromCamera, GameplayCamera *camera) {
-    struct Shared_ParticleDesc *desc;
+    EffectEntry *desc;
+    struct Shared_ParticleScaling *scaling;
     f32 scale;
     f32 farness;
     f32 fov;
     ASSERT(distFromCamera >= 0.0f);
-    desc = ((struct Shared_ParticleDesc *)(particle->desc));
-#line 40
+    desc = ((EffectEntry *)(particle->desc));
     ASSERT(desc);
     ASSERT(camera);
     if (desc->flags & 4) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
-        scale *= ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale + (((struct Shared_ParticleScaling *)(desc->scaling))->farScale - ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale) * farness;
-#line 46
+        scaling = ((struct Shared_ParticleScaling *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->scaleRef)));
+        scale *= scaling->nearScale + (scaling->farScale - scaling->nearScale) * farness;
         farness = RW_MAX_GT(0.0f, (distFromCamera - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
         scale *= 0.001f;
     } else {
@@ -57,18 +59,18 @@ static inline f32 particleCameraScale(Shared_Particle *particle, f32 distFromCam
  * is drawn through a narrower lens than the world, and its effects are sized for it. The text of particleCameraScale
  * above is pinned to the original's debug bytes, so this is its formula written once more, with the lens a value. */
 static inline f32 particleFovScale(Shared_Particle *particle, f32 distFromCamera, f32 fov) {
-    struct Shared_ParticleDesc *desc;
+    EffectEntry *desc;
+    struct Shared_ParticleScaling *scaling;
     f32 scale;
     f32 farness;
     ASSERT(distFromCamera >= 0.0f);
-    desc = ((struct Shared_ParticleDesc *)(particle->desc));
+    desc = ((EffectEntry *)(particle->desc));
     ASSERT(desc);
     if (desc->flags & 4) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
-        scale *= ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale +
-                 (((struct Shared_ParticleScaling *)(desc->scaling))->farScale -
-                  ((struct Shared_ParticleScaling *)(desc->scaling))->nearScale) * farness;
+        scaling = ((struct Shared_ParticleScaling *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->scaleRef)));
+        scale *= scaling->nearScale + (scaling->farScale - scaling->nearScale) * farness;
         scale *= 0.001f;
     } else {
         scale = 1.0f;

@@ -195,7 +195,7 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
 #line 191
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus,
+            Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 195
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -253,7 +253,7 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
 #line 245
                           128, 50, 50, 75, 0, 0, 2);
             if (resource != 0) {
-                Camera_PostScreenMessage(&g_frontendScreenStatus,
+                Camera_PostScreenMessage(g_gameSession.players,
                               ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 249
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -308,7 +308,7 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
 #line 296
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus,
+            Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 300
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -389,7 +389,7 @@ s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowe
         Gsky_StartFade(((void *)(player->view)),
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
-            Camera_PostScreenMessage(&g_frontendScreenStatus,
+            Camera_PostScreenMessage(g_gameSession.players,
                           ((void *)(player->view)),
                           ((void *)(*(void **)resource)));
         }

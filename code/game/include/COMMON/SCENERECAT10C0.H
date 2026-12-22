@@ -111,13 +111,6 @@ typedef struct DraftStreamEntry {
     s16 x, z;
 #line 141
 } DraftStreamEntry;
-typedef struct DraftStreamViewer {
-    s32 pad0;
-    void *next;
-#line 144
-    char pad8[0x120]; CVector3 position;
-    char pad134[0x234]; CVector3 minimum, maximum;
-} DraftStreamViewer;
 typedef struct DraftStreamPair { f32 first, second; } DraftStreamPair;
 struct ResourceBitGrid;
 extern void Visdata_DecodeRegionGrid(struct ResourceBitGrid *, s32, s32, DraftStreamData *, CVector3 *);

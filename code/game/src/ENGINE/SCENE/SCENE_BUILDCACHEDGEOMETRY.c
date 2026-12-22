@@ -21,6 +21,7 @@
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 #include "stddef.h"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 /* SCENE_3.CPP */
@@ -38,7 +39,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
 {
     s32 xCount, firstX, count;
     DraftStreamCell *cells;
-    DraftStreamViewer *viewers, *viewer;
+    GameplayCamera *viewers, *viewer;
     DraftStreamTable *table;
     f32 *xLow, *xHigh, *zLow, *zHigh;
     DraftStreamCell *cell;
@@ -46,7 +47,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     WorldSector *entry;
     s32 zCount, lastX, firstZ, lastZ;
     s32 x, z, row, loaded, size, visible, slot;
-    viewers = ((void *)(g_gameplayCameraList));
+    viewers = g_gameSession.players->active.head;
     if (viewers) {
         firstX = count = 0;
         table = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);
@@ -91,9 +92,9 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
                         cell = &cells[slot];
                 if (cell->occupied) continue;
                 visible = 0;
-                for (viewer = viewers; viewer; viewer = ((DraftStreamViewer *)(viewer->next))) {
-                    if (viewer->minimum.x < cell->maxX && cell->minX < viewer->maximum.x &&
-                        cell->maxZ > viewer->minimum.z && cell->minZ < viewer->maximum.z) {
+                for (viewer = viewers; viewer; viewer = ((GameplayCamera *)(viewer->next))) {
+                    if (viewer->volumeBounds[0].x < cell->maxX && cell->minX < viewer->volumeBounds[1].x &&
+                        cell->maxZ > viewer->volumeBounds[0].z && cell->minZ < viewer->volumeBounds[1].z) {
                         visible = 1;
                         break;
                     }
@@ -216,23 +217,8 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                                     if (nextProp - props >= (ptrdiff_t)(sizeof props / sizeof props[0]) - 1) {
                                         G_Fatal("cached geometry holds more than %d props", (int)(sizeof props / sizeof props[0]) - 1);
                                     }
-                                    geometry = Statinst_AcquireGeometry(prop, Statinst_GetPropGeometryIndex(prop));
-                                    if (geometry != 0) {
-                                        points = GetPackSection(((void *)(geometry->data)), 0);
-                                        count = points->count;
-                                        Graphu64_ConvertMatrixToFloat(matrix, &prop->transform);
-                                        for (i = 0; i < count; i++) {
-                                            point = (ScenePoint *)(points->data.bytes + i * points->stride);
-                                            position.x = (f32)point->x;
-                                            position.y = (f32)point->y;
-                                            position.z = (f32)point->z;
-                                            Graphu64_TransformPoint(matrix, &position, &transformed);
-                                            height = transformed.y;
-                                            maximum = world->maximumHeight;
-                                            if (!(height <= maximum)) height = maximum;
-                                            world->maximumHeight = height;
-                                        }
-                                        Cache_UnlockResource(0, (CacheResourceNode *)geometry);
+                                    if (prop->min.y < world->maximumHeight) {
+                                        world->maximumHeight = prop->min.y;
                                     }
                                 }
                             }

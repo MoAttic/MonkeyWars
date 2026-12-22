@@ -18,6 +18,7 @@
 #include "ENGINE/INSTANCE/GASTATE_ADVANCEROOTMOTION_DATA.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -49,7 +50,7 @@ extern char g_actorRotationBlendAndResourceTuning;
 
 extern void *Gastate_GetAnimationEventEntries(void *);
 
-extern s32 *Gobjinst_RequestAnimatedModelVariant(char *, int);
+extern void **Gobjinst_RequestAnimatedModelVariant(char *, int);
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *, char *);
 
@@ -209,7 +210,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
     s32 i;
     s32 checkMask;
     s32 fire;
-    s32 *resource;
+    void **resource;
     struct ActorAnimationEventTable *table;
 
     if (!(((LevelActor *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->currentTrack.time) {
@@ -244,7 +245,10 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                         if (resource == 0) {
                             goto masked;
                         }
-                        table = GetPackSection(((void *)(*resource)), 5);
+                        table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
+                        if (table == 0) {
+                            goto masked;
+                        }
 #line 241
                     }
                     fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) obj)->behavior.handle;
@@ -427,7 +431,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
     CVector3 twistAxis;
     CVector3 boneOrigin;
     CVector3 perpendicularDirection;
-    s32 *modelResource;
+    void **modelResource;
     s32 *boneTable;
     s32 ancestorBoneIndex;
     s32 chainSlot;
@@ -437,7 +441,11 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
       if (twistState[18] < 23) {
        modelResource = Gobjinst_RequestAnimatedModelVariant(actor, actor[1]);
        if (modelResource != 0) {
-        boneTable = GetPackSection(((void *)(*modelResource)), 5);
+        boneTable = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*modelResource));
+        if (boneTable == 0) {
+            Cache_UnlockResource(0, modelResource);
+            return;
+        }
 #line 423
         boneEntry = (char *)boneTable + ((hitBoneIndex * *boneTable) + 8);
         ancestorBoneIndex = hitBoneIndex;

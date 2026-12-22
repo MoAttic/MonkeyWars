@@ -1,5 +1,7 @@
 #ifndef MENU_PAK_MENU_INITIALIZEMENU_H
 #define MENU_PAK_MENU_INITIALIZEMENU_H
-#include "MENU/OBJECT1C8.H"
-extern void Menu_InitializeMenu(void *, void **, struct Dialog *, s32, intptr_t, void *, intptr_t, struct MenuCreationOwnerView *);
+#include "MENU/MENU_BUILD_STATE.H"
+#include "COMMON/SESSION_STATE.H"
+#include "COMMON/TEXTLAYERMETRICS.H"
+extern void Menu_InitializeMenu(MenuBuildState *, void **, MenuBuildDefinition *, intptr_t, intptr_t, PakMenuInputStateView *, intptr_t, MessageList *);
 #endif

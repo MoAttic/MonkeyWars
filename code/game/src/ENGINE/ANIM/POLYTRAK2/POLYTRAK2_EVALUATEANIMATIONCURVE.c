@@ -19,18 +19,12 @@ extern f32 g_motionTrackDecodeRangeEnd;
 
 extern void Polytrak2_DecodeCubicSegment(Curve *compressedCurve);
 
-extern int Polytrak2_ReadBitsAtAddress(s32, unsigned int);
-
 static inline void seek(Stream *compressedCurve, u32 sampleIndex) {
     u32 segmentSampleCounts[64];
-    s32 segmentSampleCount;
-    s32 segmentBitOffset;
-    s32 firstSegmentBitAddress;
+    uintptr_t firstSegmentBitAddress;
     s32 segmentBitStride;
-    s32 segmentBitCursor;
+    uintptr_t segmentBitCursor;
     s32 segmentIndex;
-    u32 *sampleCountCursor;
-    u32 sampleCount;
     u32 activeSegmentStart;
     u32 segmentEndSample;
     u32 segmentStartSample;
@@ -66,8 +60,8 @@ static inline void seek(Stream *compressedCurve, u32 sampleIndex) {
 
 static inline float evaluate(Poly p,float t) { return p.a + p.b*t + p.c*t*t + p.d*t*t*t; }
 
-void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, u32 *stream) {
-    u32 bits;
+void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uintptr_t *stream) {
+    uintptr_t bits;
     u32 first;
     u32 second;
     f32 lo;
@@ -108,43 +102,11 @@ float Polytrak2_EvaluateAnimationCurve(Stream *stream, float time) {
 
 #include "SYSTEM/PACKED_BIT_WORDS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-inline static void write_bits(u32 value, u32 bitAddress, u32 width)
+inline static void write_bits(u32 value, uintptr_t bitAddress, u32 width)
 {
-  u32 address;
-  s32 shift;
-  s32 remaining;
-  u32 highMask;
-  u32 offset;
-  u32 high;
-  u32 low;
-  u32 lowMask;
-  PackedBitWords *words;
-  highMask = (1 << width) - 1;
-  lowMask = highMask;
-  shift = bitAddress & 0x1F;
-  offset = shift;
-  value &= highMask;
-  if (shift == 0)
-  {
-    low = value;
-    highMask = 0;
-    high = 0;
-  }
-  else
-  {
-    lowMask = highMask << offset;
-    remaining = 32 - offset;
-    highMask >>= remaining;
-    low = value << offset;
-    high = value >> remaining;
-  }
-  address = (bitAddress & 0xF0000000) | (((u32) (bitAddress & 0x0FFFFFE0)) >> 3);
-  words = ((PackedBitWords *)(address));
-#line 140
-  words->low = (words->low & (~lowMask)) | low;
-  words->high = (words->high & (~highMask)) | high;
+  Polytrak2_WriteBitsAtAddress(bitAddress, width, value);
 }
-static inline void writeQuantized(u32 bitAddress, Polytrak2QuantizationRange range, f32 value) {
+static inline void writeQuantized(uintptr_t bitAddress, Polytrak2QuantizationRange range, f32 value) {
     f32 scaled;
     s32 integral;
     s32 quantized;
@@ -163,7 +125,7 @@ static inline void writeQuantized(u32 bitAddress, Polytrak2QuantizationRange ran
     write_bits(quantized, bitAddress, range.value);
 }
 
-void Polytrak2_WriteQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRange range, f32 value) {
+void Polytrak2_WriteQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range, f32 value) {
     writeQuantized(*stream, range, value);
     *stream += range.value;
 }

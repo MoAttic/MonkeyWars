@@ -189,7 +189,6 @@ typedef struct DraftWeaponAB97C { u8 pad[0x14]; u32 flags; } DraftWeaponAB97C;
 typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
 extern void *g_weaponInfoByType[];
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-extern void *Camera_PostScreenMessage(void *, void *, u8 *);
 extern s32 Player_AddAmmo(void *, s32, s32);
 
 s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
@@ -206,20 +205,20 @@ s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
             if (!(game->local && ((DraftConfigAB97C *)(player->record))->mode && game->fragTagEnabled)) return 0;
         }
     }
-    if (g_frontendScreenStatus.settings.local) { if (!(((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8)) return 0; }
+    if (g_gameSettings.local) { if (!(((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8)) return 0; }
     else if (((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8) return 0;
     owned = player->slots[pickup->index].kind;
     player->slots[pickup->index].kind = 1;
     weapon = ((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]));
     if (player->selectedWeapon < pickup->index) {
         if (player->actor.motionState & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
-            if (!g_frontendScreenStatus.settings.local && !owned) player->requestedWeapon = pickup->index;
+            if (!g_gameSettings.local && !owned) player->requestedWeapon = pickup->index;
         }
     }
     label = ((u8 **)(pickup->label)); sound = pickup->sound; event = pickup->event;
     if (((void *)(player->view))) {
         Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
-        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
+        if (label != 0) Camera_PostScreenMessage(g_gameSession.players, ((void *)(player->view)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
     }
     if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);

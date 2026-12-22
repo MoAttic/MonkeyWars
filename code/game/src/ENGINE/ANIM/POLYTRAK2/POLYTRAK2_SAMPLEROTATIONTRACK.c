@@ -100,7 +100,7 @@ extern void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 t, CQuatern *fr
 
 
 /* The definition takes the range as one 12 byte struct. Passed as three scalars on x86_64 the callee finds start 0 and delta equal to the base, so every quantized sample decodes wrong. */
-extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(u32 *stream, Polytrak2QuantizationRange range);
+extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2QuantizationRange range);
 
 /* Fills a four-float keyframe sample for an animation track: either the stored constant pose or an
  * interpolation between the two keys around the time. */
@@ -172,7 +172,7 @@ void Polytrak2_SampleRotationTrack(AnimRef *anim, s32 index, f32 time, CQuatern 
     }
 }
 
-void Polytrak2_DecodeScalarSamples(u32 *stream, ScalarSampleOutput *out, s32 count) {
+void Polytrak2_DecodeScalarSamples(uintptr_t *stream, ScalarSampleOutput *out, s32 count) {
     ScalarSampleDecodeState decode;
     f32 first;
     f32 second;
@@ -602,16 +602,16 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
-extern void Bitarray_ExpandCurveSamples(char **stream, f32 *out, s32 frames);
+extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames);
 typedef struct {
     s32 count;
     s32 offsets[1];
 } AnimationSampleTable;
 
-s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius, s32 encoding) {
+s32 Polytrak2_ExpandAnimationTracks(const void *source, AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius, s32 encoding) {
     void (*decode)(void *, void *, s32) = 0;
-    s32 stream[2];
-    s32 *cursor;
+    uintptr_t stream;
+    uintptr_t *cursor;
     s32 i, index, j, offset, frames;
     f32 *out;
     f32 total, weight;
@@ -637,19 +637,17 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
         index--;
         buffer->offsets[index + 1] = buffer->offsets[index] + g_motionTrackRotationFrameCount * 16;
     }
-    stream[0] = Polytrak2_ByteAddressToBitAddress(source);
-    /* Bitarray_ExpandCurveSamples reads the cursor as a char * of eight bytes, so the second word is part of it. */
-    stream[1] = 0;
+    stream = Polytrak2_ByteAddressToBitAddress(source);
     i = 0;
     if (tracks > 0) {
-        cursor = stream;
+        cursor = &stream;
         do {
             f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
                 do {
-                    Polytrak2_ReadBitsAndAdvance((u32 *)cursor, 31);
+                    Polytrak2_ReadBitsAndAdvance(cursor, 31);
                     decode(cursor, out, g_motionTrackSourceFrameCount);
                     out += 1;
                     j++;

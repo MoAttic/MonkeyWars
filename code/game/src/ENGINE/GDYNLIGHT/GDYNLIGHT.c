@@ -94,16 +94,14 @@ void Gdynlight_ReleaseLight(IntrusiveList *a, RangeNode *b) {
     List_PrependIntrusive(&a[1], b);
 }
 
-int Gdynlight_GetFirstLight(void *intrusiveList) {
+void *Gdynlight_GetFirstLight(void *intrusiveList) {
     IntrusiveList *list = intrusiveList;
-    return ((int)((uintptr_t)(list->head)));
-#line 98
+    return list->head;
 }
 
-int Gdynlight_GetNextLight(void *unused0, void *rangeNode) {
+void *Gdynlight_GetNextLight(void *unused0, void *rangeNode) {
     RangeNode *node = rangeNode;
-    return ((int)((uintptr_t)(node->next)));
-#line 103
+    return node->next;
 }
 
 /* ROM-grounded data: src/g_dynamicLightDirectionConstants.c */

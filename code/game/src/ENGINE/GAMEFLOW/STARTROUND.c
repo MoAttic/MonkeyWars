@@ -54,8 +54,7 @@ void Session_DrawMode10Session(void *session) { DrawSessionWithAttractTimeout(se
 
 void Session_ResetMode12Items(void *sessionAddress) {
     Scene_ResetTransitionViewport();
-    ResetPlayerItems(sessionAddress, (((RoundSessionItemStateView *)(sessionAddress)))->selectionKeyBase + 601);
-#line 55
+    ResetPlayerItems(sessionAddress, ((GameSession *)sessionAddress)->selector + 601);
 }
 
 void Session_HandleMode12Input(void *session) {

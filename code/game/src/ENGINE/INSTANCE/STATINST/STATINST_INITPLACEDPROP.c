@@ -86,7 +86,7 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
         ((prop->segment) = (void *)(0));
 #line 84
     } else {
-        ((prop->segment) = (segments + record->segment * 32));
+        ((prop->segment) = (segments + (uintptr_t)record->segment * sizeof(Node75)));
 #line 86
     }
     prop->key = advancePropKey() << 10;

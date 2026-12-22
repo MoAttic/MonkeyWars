@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/PROBE.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/VECTOR4F.H"
@@ -157,7 +158,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     if (sound != 3031) {
         Graphu64_ScaleVector(&velocity, &dir, 409.59998f);
     }
-    SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
+    SpawnModelEffect(&g_world.system11778, 0, sound, velocity, at, request.owner, volume);
 #line 157
 }
 

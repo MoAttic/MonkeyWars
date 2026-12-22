@@ -99,8 +99,8 @@ void Playerai_NoopRoundEndWaitFirst_de(void) {
 void Playerai_NoopRoundEndWaitSecond_de(void) {
 }
 
-void Playerai_UpdateRoundEndViewAngles(s32 player, s32 body) {
-    Player_UpdateViewAngles(((void *)(player)), ((void *)(body)), &g_playerAirViewAngleParameters);
+void Playerai_UpdateRoundEndViewAngles(void *player, void *body) {
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
 }
 
 /** Perform no operation. */
@@ -153,7 +153,7 @@ void Playerai_UpdateRunEndTransition(void *runEndPlayer)
 #line 149
 }
 
-void Playerai_RequestTrackFifty(s32 requestValue) {
+void Playerai_RequestTrackFifty(void *requestValue) {
     g_playerTrackFiftyRequest = requestValue;
     CCinema_RequestTrackWithCallbacks(80, 0, &Playerai_UpdateStoredRunEndPlayer);
 }

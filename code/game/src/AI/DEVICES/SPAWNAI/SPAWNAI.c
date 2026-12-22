@@ -44,7 +44,7 @@ extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, 
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
-extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, s32 effectOwner, f32 initialLifetime);
+extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, intptr_t effectOwner, f32 initialLifetime);
 
 
 static __inline__ SpawnChoice *spawnTable0(void) {
@@ -145,8 +145,8 @@ static __inline__ void spawn(SpawnDispatchObject *object, s32 id,
             return;
         }
     }
-    actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
-        object->rotation, position, ((s32)(world)), 0);
+    actor = SpawnModelEffect(&g_world.system11778, &owner->spawn, id,
+        object->rotation, position, (intptr_t)world, 0);
 #line 142
     if (actor) {
         actor->state = 0;
@@ -167,8 +167,8 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
             return;
         }
     }
-    actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
-        object->rotation, position, ((s32)(world)), 0);
+    actor = SpawnModelEffect(&g_world.system11778, &owner->spawn, id,
+        object->rotation, position, (intptr_t)world, 0);
 #line 163
     if (actor) {
         actor->state = 0;
@@ -179,7 +179,7 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
 
 static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
         CVector3 position, CVector3 velocity, s32 type, s32 *entry, void *world) {
-    if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, type, 0, ((s32)(entry)), ((s32)(world)), position,
+    if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], type, 0, ((s32)(entry)), ((s32)(world)), position,
 #line 173
             object->scale, object->rotation, velocity, &owner->spawn)) {
         owner->remaining--;
@@ -188,7 +188,7 @@ static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatch
 
 static __inline__ void spawnGroup(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
         CVector3 position, s32 count) {
-    owner->remaining -= Particle_SpawnEffectGroup((EffectSystem *)&g_actorParticleEffectSystem, (LevelActor *)object, (LevelActor *)object, &owner->spawn,
+    owner->remaining -= Particle_SpawnEffectGroup((EffectSystem *)&g_world.batchSlotPool, (LevelActor *)object, (LevelActor *)object, &owner->spawn,
             0, count, object->rotation, object->motion, position, 0, -1, 0);
 }
 
@@ -362,18 +362,15 @@ void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
     actor->flags &= ~0x100;
 }
 
-void SpawnAI_InvokeActiveActorCallback(void *actor, ActorLinkCallbackEvent *callbackRecord) {
-    CallbackHolder *holder;
+void SpawnAI_InvokeActiveActorCallback(void *actor, Dest *callbackRecord) {
+    StateEntry *holder;
     s32 different;
 
     different = Rumble_TestActorStateBit(&g_world, actor) != 1;
     if (different == 0) {
-        holder = ((CallbackHolder *)(callbackRecord->holder));
-#line 353
-        if ((holder != 0) && (((uintptr_t)(holder->callback))!= 0)) {
-#line 354
-            ((void (*)(void *actor, ActorLinkCallbackEvent *linkEvent))(holder->callback))(actor, callbackRecord);
-#line 355
+        holder = ((StateEntry *)(callbackRecord->entry));
+        if ((holder != 0) && (holder->update != 0)) {
+            ((void (*)(void *actor, Dest *linkEvent))(holder->update))(actor, callbackRecord);
         }
     }
 }

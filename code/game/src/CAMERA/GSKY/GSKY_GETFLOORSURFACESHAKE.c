@@ -68,7 +68,7 @@ void Gsky_DrawViewportEffectNoOp(void) {
 }
 
 void Gsky_UpdateFloorSurface(void *gameplayCamera) {
-    s32 object;
+    Node75 *object;
     GameplayCamera *camera = gameplayCamera;
     f32 value;
     f32 x;
@@ -77,21 +77,18 @@ void Gsky_UpdateFloorSurface(void *gameplayCamera) {
     f32 w;
 
     if (Cinema_IsSequenceInWindow() != 0) {
-        ((camera->floorPoly) = (((CameraFloorSurfaceView *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
+        camera->floorPoly = Scene_FindFloorPolygon(&g_world, &camera->floorSampleX);
     }
-    object = ((s32)((uintptr_t)(camera->floorPoly)));
-#line 83
+    object = (Node75 *)(camera->floorPoly);
     x = camera->floorSampleX;
     y = camera->floorSampleY;
     z = camera->floorSampleZ;
     w = camera->floorHeightOffset;
     camera->floorSurface = g_defaultCameraSurfaceType;
     if (object != 0 && Cinema_IsSequenceInWindow() == 0) {
-        value = ((y + w) - Region_GetPolygonHeight(((void *)(object)), x, z)) * k_floorSurfaceDistanceScale;
+        value = ((y + w) - Region_GetPolygonHeight(object, x, z)) * k_floorSurfaceDistanceScale;
         if (value < k_floorSurfaceUpperDistance && k_floorSurfaceLowerDistance < value) {
-            CameraFloorSurfaceView *surface = ((CameraFloorSurfaceView *)(object));
-#line 92
-            camera->floorSurface = surface->surfaceType;
+            camera->floorSurface = object->mask;
         }
     }
     if (Cinema_IsSequenceInWindow() != 0) {

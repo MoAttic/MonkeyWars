@@ -6,7 +6,8 @@
 #include "RENDER/SEQUENCE_PROMPT_STATE_VIEWS.H"
 #include "COMMON/RESIDENTSTATE.H"
 
-extern s32 Simppool_CheckSequencePromptRequest(SequencePromptRequestView *request);
+struct GameSession;
+extern s32 Simppool_CheckSequencePromptRequest(struct GameSession *request);
 
 struct ResidentSlot {
     s32 overridesDisabled;

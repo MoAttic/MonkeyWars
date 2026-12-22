@@ -134,7 +134,7 @@ typedef struct Target Target;
 
 
 
-extern void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect);
+extern void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, void *unused1, s32 effect);
 #if defined(__has_include)
 #endif
 #endif

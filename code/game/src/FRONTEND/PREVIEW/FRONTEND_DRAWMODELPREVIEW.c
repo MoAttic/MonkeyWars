@@ -2,6 +2,7 @@
 #include <stddef.h>
 extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -123,7 +124,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     GameplayCamera *view;
     LevelActor *draw;
     s32 saved;
-    view = &g_fallbackScreenMessageEmitter;
+    view = &g_gameSession.players->rendering;
     draw = &self->sub190;
     if (self->modelLoaded != 0) {
         saved = g_geometryFogEffectEnabled;
@@ -186,7 +187,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     f32 ratio;
     PreviewActorDefinition *source;
     memset(&local60, 0, sizeof(local60));
-    view = &g_fallbackScreenMessageEmitter;
+    view = &g_gameSession.players->rendering;
     Preview_SetView(&view->projection[g_lightingBufferIndex]);
     self->updatePose = 1;
     self->pitchDegrees = pitchDegrees;

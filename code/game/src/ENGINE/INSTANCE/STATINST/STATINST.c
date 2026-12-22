@@ -170,30 +170,10 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     }
     instance = Statinst_AcquireGeometry(owner, key);
     if (instance != 0) {
-        resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
-#line 168
-                                 s_staticLitGeometryResourceTag, 0);
-        if (resource != 0) {
-            Cache_MarkResourceInUse(0, resource);
-            header = ((s32 *)(resource->data));
-#line 172
-            if (header[0] == 1) {
-                char *object = (char *)header + header[1];
-                char *colors = (char *)header + header[2];
-
-                if (owner->colorFrame != (u8)g_gameFrameCounter) {
-                    Link_AnimateVertexColors(object, colors);
-                }
-                data = object;
-            } else {
-                data = (char *)(header + 2);
-            }
-            if (g_menuModelFillEnabled != 0) {
-                Geometry_DrawModelResource(instance, owner->transform, 0, 0, data, remaining);
-            } else {
-                Geometry_QueueModelInstance(instance, owner->transform, 0, 0, data, remaining);
-            }
-            Cache_UnlockResource(0, resource);
+        if (g_menuModelFillEnabled != 0) {
+            Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+        } else {
+            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -215,34 +195,13 @@ void Statinst_DrawModel(PlacedProp *owner) {
     remaining = ((struct StaticModelAnimationDescriptor *)(owner->model))->argument;
 #line 208
     instance = Statinst_AcquireGeometry(owner, ((struct StaticModelAnimationDescriptor *)(owner->model))->key);
-#line 209
     if (instance == 0) {
         return;
     }
-    resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
-#line 213
-                             s_staticLitGeometryResourceTag, 0);
-    if (resource != 0) {
-        Cache_MarkResourceInUse(0, resource);
-        header = ((s32 *)(resource->data));
-#line 217
-        if (header[0] == 1) {
-            char *object = (char *)header + header[1];
-            char *colors = (char *)header + header[2];
-
-            if (owner->colorFrame != (u8)g_gameFrameCounter) {
-                Link_AnimateVertexColors(object, colors);
-            }
-            data = object;
-        } else {
-            data = (char *)&header[2];
-        }
-        if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawModelResource(instance, owner->transform, 0, 0, data, remaining);
-        } else {
-            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, data, remaining);
-        }
-        Cache_UnlockResource(0, resource);
+    if (g_menuModelFillEnabled != 0) {
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+    } else {
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

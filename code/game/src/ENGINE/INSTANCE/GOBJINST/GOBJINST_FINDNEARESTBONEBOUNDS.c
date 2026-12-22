@@ -13,6 +13,7 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "COMMON/GAME_SESSION.H"
 
 /* Finds the hit box of an object nearest a point: with the object's bone matrices (0xB4, else 0xB8) and its
@@ -28,7 +29,7 @@
 
 
 
-extern s32 *Gobjinst_RequestAnimatedModelVariant(char *, int);
+extern void **Gobjinst_RequestAnimatedModelVariant(char *, int);
 
 
 
@@ -56,7 +57,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     CVector3 center;
     CVector3 diff;
     f32 matrix[16];
-    s32 *resource;
+    void **resource;
     s32 count;
     struct ActorAnimationEventTable *table;
     Box70 *box;
@@ -80,7 +81,11 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     if (resource == 0) {
         return 0;
     }
-    table = GetPackSection(((void *)(*resource)), 5);
+    table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
+    if (table == 0) {
+        Cache_UnlockResource(0, resource);
+        return 0;
+    }
 #line 82
     count = table->entryCount;
     bestDist = 3.4028235e38f;
@@ -192,10 +197,8 @@ void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *
 }
 
 void Gobjinst_UpdateModelBounds(void *actorStorage, void *model) {
-    Actor36 *actor = actorStorage;
-    ActorBoneBoundsCallback fn = ((ActorBoneBoundsCallback)(actor->update));
-#line 207
-    fn(actorStorage, actor->state);
-    Graphu64_TransformBoundingBox(actor->matrix, ((ModelBoundingBox *)(model)), &actor->box);
-#line 209
+    LevelActor *actor = actorStorage;
+    ActorBoneBoundsCallback fn = ((ActorBoneBoundsCallback)(actor->behavior.callback11C));
+    fn(actorStorage, &actor->behavior.flags);
+    Graphu64_TransformBoundingBox((f32 (*)[4])actor->transform, ((ModelBoundingBox *)(model)), (ModelBoundingBox *)&actor->bounds);
 }

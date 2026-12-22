@@ -248,12 +248,11 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     s32 value;
     f32 amount;
 
-    PlayerRangedPitchEventView *event = poseEvent;
+    Shared_PoseContext *event = poseEvent;
     LevelActor *object;
 
-    range = ((PlayerRangedPitchLimits *)(event->pitchLimits));
-#line 252
-    value = event->eventIndex;
+    range = ((PlayerRangedPitchLimits *)(event->model));
+    value = event->index;
     if (value < range->firstEventIndex) {
         return;
     }
@@ -262,9 +261,7 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     }
 
     object = ((LevelActor *)(event->actor));
-#line 261
     actor = ((SharedPlayer *)(object->behavior.animation));
-#line 262
     amount = -actor->pitch;
     if (actor->actionState == 15) {
         amount += g_playerStateFifteenPitchOffset;

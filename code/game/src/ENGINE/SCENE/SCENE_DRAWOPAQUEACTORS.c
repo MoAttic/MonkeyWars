@@ -146,8 +146,8 @@ u32 Scene_GetModelSectionTwoIndex(Shared_World *world, void *record) {
     if (!world->modelSections || !record) return (u32)-1;
     StridedTable *table = GetPackSection(world->modelSections, 2);
     uintptr_t offset = (uintptr_t)record - (uintptr_t)table - 8;
-    if (offset % 32 || offset / 32 >= table->count) return (u32)-1;
-    return offset / 32;
+    if (offset % sizeof(Node75) || offset / sizeof(Node75) >= (uintptr_t)table->count) return (u32)-1;
+    return (u32)(offset / sizeof(Node75));
 }
 
 void *Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
@@ -155,7 +155,7 @@ void *Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
     if (!sections || modelId < 0) return 0;
     StridedTable *table = GetPackSection(sections, 2);
     if (modelId >= table->count) return 0;
-    return &table->data[(uintptr_t)modelId * 32];
+    return &table->data[(uintptr_t)modelId * sizeof(Node75)];
 }
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);

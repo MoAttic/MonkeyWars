@@ -40,7 +40,6 @@ float g_cameraViewportBottomInset = 6.0f;
 float g_cameraViewportLeftInset = 4.0f;
 float g_cameraViewportRightInset = 4.0f;
 Shared_Game g_gameSettings;
-MenuMatchGlobals g_frontendScreenStatus;
 int g_cameraShakeEffectList;
 Box g_cameraClipBounds;
 Box g_cameraVolumeBounds;

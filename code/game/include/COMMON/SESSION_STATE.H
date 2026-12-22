@@ -5,8 +5,7 @@
 
 struct CMenu_t;
 typedef struct MessageList {
-    void *head;
-    s32 flag;
+    IntrusiveList list;
     s16 rotation;
 } MessageList;
 

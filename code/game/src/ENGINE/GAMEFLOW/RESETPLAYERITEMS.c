@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "RENDER/SESSION_HANDLER_AND_RENDER_STATE.H"
 #include "TYPES.H"
@@ -15,10 +16,9 @@ extern void Scene_LoadPreviewBufferB(void *state);
 
 
 void ResetPlayerItems(void *sessionAddress, s32 selectionKey) {
-    SessionPlayerItemResetView *object = ((void *)(sessionAddress));
-#line 19
-    Pools_ResetActorPools(&object->actorPools, 1);
-    Player_InitializePlayerPool(&object->playerPool, 1, 0);
+    GameSession *object = (GameSession *)sessionAddress;
+    Pools_ResetActorPools(&object->players[0], 1);
+    Player_InitializePlayerPool(&object->menu[0], 1, 0);
     Scene_SetSelection(&g_world, ~Track_RequestTrackByKey(selectionKey), 0);
     Scene_LoadPreviewBufferA(&g_world);
     Scene_LoadPreviewBufferB(&g_world);

@@ -39,17 +39,16 @@ void Link_DispatchTrigger(Trigger *trigger) {
     s32 callback;
     table = ((NavCallbackPair *)(g_actorTriggerDispatchTables[trigger->table]));
     if (table != 0) {
-        if (g_frontendScreenStatus.settings.local == 0) {
-            fallback = ((void *)(g_frontendScreenStatus.cameras));
-#line 45
-            if (fallback == 0) fallback = &g_frontendScreenStatus.fallbackCamera;
+        if (g_gameSettings.local == 0) {
+            fallback = ((void *)(g_gameSession.players->active.head));
+            if (fallback == 0) fallback = &g_gameSession.players->rendering;
         } else {
-            fallback = &g_frontendScreenStatus.fallbackCamera;
+            fallback = &g_gameSession.players->rendering;
         }
         if (g_world.mode == 4) {
             index = trigger->sound;
             if (index != 0) {
-                Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, fallback,
+                Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback,
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                                              g_gameplayEventMessageTable[trigger->sound].sound[g_languageIndex],
 #else

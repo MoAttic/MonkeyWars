@@ -34,7 +34,7 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
             if (allocation != 0) {
                 entries = table;
                 owner->selected = LocatePackSection(table,key,index % *entries,&owner->size);
-                Geometry_ModelKeyRegister((uint32_t)owner->selected,(uint32_t)owner->owner);
+                Geometry_ModelKeyRegisterIndexedResource((uint32_t)owner->selected, owner->owner);
                 owner->index = index;
                 Cache_ReleaseResource(0,allocation);
             }

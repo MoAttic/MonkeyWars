@@ -53,18 +53,11 @@ i=0; if(count>0) {offset=i; do {if(entries+offset!=wanted) {i++;offset+=232;} el
 void Statinst_RegisterGeometryResources(void *owner) {
     PlacedProp *o = (PlacedProp *) owner;
     void *geometryResource;
-    CachedResource *ret2;
 
     if (!(o->flags & 0x40)) {
         geometryResource = Statinst_AcquireGeometry(owner, o->variant);
         if (geometryResource != 0) {
-            ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, owner, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 0);
-#line 64
-            if (ret2 != 0) {
-                Cache_UnlockResource(0, ret2);
-            }
             Cache_UnlockResource(0, geometryResource);
-#line 68
         }
     }
 }
@@ -94,33 +87,21 @@ void Statinst_DrawForGameMode(void *owner) {
 }
 
 void Statinst_RefreshResourceUsage(void *resourceBinding) {
-    PlacedProp *binding = resourceBinding;
-    if (!(binding->flags & 0x40) && (binding->colorFrame != (u8)g_gameFrameCounter)) {
-        Cache_TouchResourceByKey(0, binding->key | g_litGeometryResourceKeyFlags);
-    }
+    (void)resourceBinding;
 }
 
 void **Statinst_CollectPropResources(void *prop, s32 model, s32 geometryVariant, void **nextResource) {
     PlacedProp *o = (PlacedProp *) prop;
     void *geometryResource;
     void **resourceCursor;
-    CachedResource *ret2;
+    (void)model;
 
     resourceCursor = nextResource;
     geometryResource = Statinst_AcquireGeometry(prop, geometryVariant);
     if (geometryResource != 0) {
         ((o->loadedResource) = (geometryResource));
-#line 111
         *resourceCursor = geometryResource;
-#line 112
         resourceCursor += 1;
-        ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, prop, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 1);
-#line 114
-        if (ret2 != 0) {
-            *resourceCursor = ret2;
-#line 116
-            resourceCursor += 1;
-        }
     }
     return resourceCursor;
 }
@@ -148,41 +129,18 @@ void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair)
 
 void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, s32 key) {
     void *instance;
-    CachedResource *resource;
-    s32 *header;
-    char *data;
+    (void)unused;
 
     instance = Statinst_AcquireGeometry(owner, key);
     if (instance == 0) {
         return;
     }
-    resource = Cache_RequestPairedResource(0, owner->key | g_litGeometryResourceKeyFlags, instance, ((CachedResource *)(owner->resource)), 8, owner, &Statinst_BuildLitGeometryResource,
-                             s_staticLitGeometryResourceTag, 0);
-    if (resource != 0) {
-        Cache_MarkResourceInUse(0, resource);
-#line 156
-        header = ((s32 *)(resource->data));
-#line 157
-        if (header[0] == 1) {
-            char *object = (char *)header + header[1];
-            char *colors = (char *)header + header[2];
-
-            if (owner->colorFrame != (u8)g_gameFrameCounter) {
-                Link_AnimateVertexColors(object, colors);
-            }
-            data = object;
-        } else {
-            data = (char *)&header[2];
-        }
-        if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawModelResource(instance, owner->transform, 0, 0, data, remaining);
-        } else {
-            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, data, remaining);
-        }
-        Cache_UnlockResource(0, resource);
+    if (g_menuModelFillEnabled != 0) {
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+    } else {
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
     }
     Cache_UnlockResource(0, instance);
-#line 176
     owner->colorFrame = (u8)g_gameFrameCounter;
 }
 

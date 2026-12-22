@@ -205,6 +205,8 @@ s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
 }
 
 void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController) {
+    LevelActor *weapon = actorStorage;
+    Dest *fireState = stateController;
     void *actor;
     s16 index;
     s32 value;
@@ -212,11 +214,10 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
     f32 scaled_delta;
     f32 zero;
     f32 timer;
-    void *callback_owner;
+    StateEntry *callback_owner;
     void (*callback)(void *, void *);
 
-    actor = ((void *)(((WeaponMarkerActorContext *)(actorStorage))->owner));
-#line 210
+    actor = weapon->behavior.animation;
     index = ((SharedPlayer *)(actor))->actionState;
     value = g_weaponActionRecords[index].action;
 
@@ -232,17 +233,17 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         g_frameElapsedTime = old_delta;
     }
 
-    timer = ((WeaponMarkerControllerView *)(stateController))->timeRemainingA;
+    timer = fireState->chargeLevel;
     zero = 0.0f;
     if (zero < timer) {
-        ((WeaponMarkerControllerView *)(stateController))->timeRemainingA = timer - g_frameElapsedTime;
-        ((WeaponMarkerActorContext *)(actorStorage))->stateFlag = 0;
+        fireState->chargeLevel = timer - g_frameElapsedTime;
+        weapon->team = 0;
     } else {
-        ((WeaponMarkerActorContext *)(actorStorage))->stateFlag = 0;
+        weapon->team = 0;
     }
 
-    if (zero < ((WeaponMarkerControllerView *)(stateController))->timeRemainingB) {
-        ((WeaponMarkerControllerView *)(stateController))->timeRemainingB -= g_frameElapsedTime;
+    if (zero < fireState->chargeReserve) {
+        fireState->chargeReserve -= g_frameElapsedTime;
     }
 
     if (value == 1) {
@@ -253,18 +254,15 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         Actor_RequestActorState(actorStorage, stateController, 1);
     }
 
-    callback_owner = ((void *)(((WeaponMarkerControllerView *)(stateController))->callback_owner));
-#line 247
+    callback_owner = ((StateEntry *)(fireState->entry));
     if (callback_owner != 0) {
-        callback = ((void (*)(void *, void *))(((struct Hook *) ((char *) callback_owner))->fn));
-#line 249
+        callback = ((void (*)(void *, void *))(callback_owner->update));
         if (callback != 0) {
             callback(actorStorage, stateController);
         }
     }
 
     callback = ((void (*)(void *, void *))(((WeaponInfo *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]))->callback));
-#line 255
     if (callback != 0) {
         callback(actorStorage, stateController);
     }
@@ -325,7 +323,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
                 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))[g_frontendScreenStatus.settings.language])));
+                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))[g_gameSettings.language])));
 #else
                 ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon])))))));
 #endif

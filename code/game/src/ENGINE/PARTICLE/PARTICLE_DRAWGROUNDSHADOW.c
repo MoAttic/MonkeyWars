@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "ENGINE/GRAPHU64_MATH.H"
@@ -11,6 +12,7 @@
 #include "ENGINE/PARTICLE.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
@@ -109,15 +111,15 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     height = actor->inst.pos.y - floor;
     alpha = ((RW_MIN(200.0f - height * 0.30517578f, 255.0f)) < (0.0f) ? (0.0f) : (RW_MIN(200.0f - height * 0.30517578f, 255.0f)));
     size = actor->size.z * 7.68f;
-    if (((struct Shared_ParticleDesc *)(actor->desc))->renderModel != 0) {
+    if (((EffectEntry *)(actor->desc))->rangeModeFlag != 0) {
 #line 118
         size *= 8.0f;
     }
-    size *= ((struct Shared_ParticleScaling *)(((struct Shared_ParticleDesc *)(actor->desc))->scaling))->shadowScale;
+    size *= ((struct Shared_ParticleScaling *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)(actor->desc))->scaleRef)))->shadowScale;
 #line 121
     shrink = height * 0.1f;
     size = ((({ f32 _m = (size - shrink); if (!(_m <= (size))) _m = (size); _m; })) < (0.0f) ? (0.0f) : (({ f32 _m = (size - shrink); if (!(_m <= (size))) _m = (size); _m; })));
-    if (((struct Shared_ParticleDesc *)(actor->desc))->flags & 1) {
+    if (((EffectEntry *)(actor->desc))->flags & 1) {
 #line 124
         health = actor->life;
         if (0.0f < health) {
@@ -141,12 +143,12 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
     PackedMatrixWords *matrix;
     void **resource;
     s32 key;
-    s32 found;
+    void *found;
     s32 index;
     f32 amount;
 
     index = 0;
-    if (g_playerWeaponClassMode.classMode == 1) {
+    if (g_gameSession.players->active.count == 1) {
         matrix = &particle->mtx[g_lightingBufferIndex];
     } else {
         matrix = ((void *)(Map_ReserveEntries(1)));
@@ -162,24 +164,24 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
     }
 
     if (particle->resource == 0) {
-        resource = Cache_RequestResource(0, ((struct Shared_ParticleDesc *)(particle->desc))->renderModel,
+        resource = Cache_RequestResource(0, ((EffectEntry *)(particle->desc))->rangeModeFlag,
 #line 180
-                                ((struct Shared_ParticleDesc *)(particle->desc))->renderModel, 24,
+                                ((EffectEntry *)(particle->desc))->rangeModeFlag, 24,
 #line 181
                                 0, 0, 0, &s_particleModelResourceTag, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)),
-                                ((struct Shared_ParticleDesc *)(particle->desc))->renderModel, 1);
+                                ((EffectEntry *)(particle->desc))->rangeModeFlag, 1);
             Cache_ReleaseResource(0, resource);
-            found = ((s32)(Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1)));
+            found = Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1);
 #line 187
             if (found != 0) {
                 particle->resource = LocatePackSection(
                     modelTable, key, index % *(s32 *)modelTable,
                     &particle->resourceSize);
-                Geometry_ModelKeyRegister((uint32_t)particle->resource,
-                                          (uint32_t)((struct Shared_ParticleDesc *)(particle->desc))->renderModel);
-                Cache_ReleaseResource(0, ((void *)(found)));
+                Geometry_ModelKeyRegisterIndexedResource((uint32_t)particle->resource,
+                                          ((EffectEntry *)(particle->desc))->rangeModeFlag);
+                Cache_ReleaseResource(0, found);
 #line 192
             }
         }

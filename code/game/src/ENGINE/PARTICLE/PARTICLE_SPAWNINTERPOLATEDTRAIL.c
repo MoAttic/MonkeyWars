@@ -1,5 +1,6 @@
 #include "GAMEFLOW/GAMEFLOW.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/WORLD.H"
 /* A pack reference of an effect record is a byte offset into section 0 of the pack: resolve it, zero stays zero. */
 static inline void *effect_ref(void *resource, u32 ref) {
     return ref != 0 ? (char *)GetPackSection(resource, 0) + ref : 0;
@@ -39,7 +40,7 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
     f32 amount;
     s32 *state;
 
-    state = g_playerWeaponClassMode.classMode;
+    state = g_gameSession.players->active.count;
     if (state[0] == 1) {
         camera = ((GameplayCamera *)(state[-4]));
 #line 37
@@ -75,7 +76,7 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
                 position = actor->inst.velocity;
                 rotation = Graphu64_BuildDirectionQuaternion((f32 *)&position);
                 Graphu64_SubtractVectors(&delta, &actor->inst.pos, &actor->prevPos);
-                system = &g_actorParticleEffectSystem;
+                system = &g_world.batchSlotPool;
                 i = 1;
                 hasTrailSegments = i <= count;
                 if (hasTrailSegments) {
@@ -90,27 +91,24 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
 
 
 void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
+    Shared_Particle *p = soundParticle;
     void *node;
 
-    node = ((void *)(((SoundParticle *)soundParticle)->sound));
-#line 87
+    node = p->sound;
     if (node != 0) {
         if (((CacheResourceNode *)node)->flags == soundId && ((CacheResourceNode *)node)->references != -1) {
             return;
         }
         Particle_StopSound(soundParticle);
     }
-    ((((SoundParticle *)soundParticle)->sound) = ((void *)(uintptr_t)G_SoundAt(soundId, *(&((SoundParticle *)soundParticle)->particle.inst.pos), -1)));
-#line 95
+    p->sound = (void *)(uintptr_t)G_SoundAt(soundId, p->inst.pos, -1);
 }
 
 void Particle_StopSound(void *a) {
-    if (((uintptr_t)(((SoundParticle *)a)->sound))!= 0) {
-#line 99
-        G_SoundStop((uint32_t)(uintptr_t)(((void *)(((SoundParticle *)a)->sound))));
-#line 100
-        ((((SoundParticle *)a)->sound) = (void *)(0));
-#line 101
+    Shared_Particle *p = a;
+    if (((uintptr_t)(p->sound)) != 0) {
+        G_SoundStop((uint32_t)(uintptr_t)(p->sound));
+        p->sound = NULL;
     }
 }
 
@@ -171,7 +169,7 @@ extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
 
 void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
     s32 *releaseReferenceCount;
-    s32 releasedLight;
+    void *releasedLight;
     s32 flags;
 
     flags = releasedEffect->flags;
@@ -184,11 +182,10 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
             }
             releasedLight = releasedEffect->handle;
             if (releasedLight != 0) {
-                Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(releasedLight)));
-#line 175
-                releasedEffect->handle = 0;
+                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)releasedLight);
+                releasedEffect->handle = NULL;
             }
-            releaseReferenceCount = ((s32 *)(uintptr_t)(releasedEffect->ownerId));
+            releaseReferenceCount = releasedEffect->ownerId;
 #line 178
             if (releaseReferenceCount != 0) {
                 *releaseReferenceCount -= 1;
@@ -438,7 +435,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
     CVector3 *velocity;
 
     Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect);
-    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
+    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
 #line 410
     if (acceleration != 0.0f) {
         direction = effect->direction;
@@ -449,7 +446,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
         y = effect->inst.velocity.y;
         z = effect->inst.velocity.z;
         speed = sqrtf(x * x + y * y + z * z);
-        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->speedLimit);
+        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->speedLimit);
 #line 420
         if (acceleration > 0.0f) {
             if (!(limit < speed)) goto finished;
@@ -481,7 +478,7 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
     f32 radius_sq;
     f32 height_scale;
 
-    amount = ((struct Shared_ParticleDesc *)(particle->desc))->playerContactRadius;
+    amount = ((EffectEntry *)(particle->desc))->playerContactRadius;
 #line 451
     radius_sq = (f32)amount;
     if (radius_sq <= 0.0f) {
@@ -544,35 +541,37 @@ s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, ParticleTrailEmit
 
 /* Marks nearby objects other than type 87 as active. */
 
-void Particle_MarkNearbyObjects(s32 unused, ObjParticleMarkNearbyObjects *center, ObjParticleMarkNearbyObjects **objects, s32 count) {
- f32 d[3]; s32 i; ObjParticleMarkNearbyObjects *o;
+void Particle_MarkNearbyObjects(s32 unused, Shared_Particle *center, Shared_Particle **objects, s32 count) {
+ CVector3 d; s32 i; Shared_Particle *o;
+ (void)unused;
  for(i=0;i<count;i++) {
   o=objects[i];
-  if(o->flags != 0x57) {
-   Graphu64_SubtractVectors(d,o->pos,center->pos);
-   if(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]<=65536.0f) o->nearbyEffectFlags=1;
+  if(o->inst.type != 0x57) {
+   Graphu64_SubtractVectors(&d,&o->inst.pos,&center->inst.pos);
+   if(d.x*d.x+d.y*d.y+d.z*d.z<=65536.0f) o->life=1;
   }
  }
 }
 
 /* Checks object proximity through type-specific handlers and marks nearby objects active. */
 
-static inline void nearby(s32 unused, ObjParticleMarkNearbyObjects *center, ObjParticleMarkNearbyObjects **objects, s32 count) {
- f32 d[3]; s32 i; ObjParticleMarkNearbyObjects *o;
+static inline void nearby(s32 unused, Shared_Particle *center, Shared_Particle **objects, s32 count) {
+ CVector3 d; s32 i; Shared_Particle *o;
+ (void)unused;
  for(i=0;i<count;i++) {
   o=objects[i];
-  if(o->flags != 0x57) {
-   Graphu64_SubtractVectors(d,o->pos,center->pos);
-   if(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]<=65536.0f) o->nearbyEffectFlags=1;
+  if(o->inst.type != 0x57) {
+   Graphu64_SubtractVectors(&d,&o->inst.pos,&center->inst.pos);
+   if(d.x*d.x+d.y*d.y+d.z*d.z<=65536.0f) o->life=1;
   }
  }
 }
-extern void Particle_MarkCrowdedActor(int,ObjParticleMarkNearbyObjects *,ObjParticleMarkNearbyObjects **,int);
-void Particle_UpdateNearbyObjectFlags(int context,ObjParticleMarkNearbyObjects **objects,int count) {
- int i; ObjParticleMarkNearbyObjects *obj;
+extern void Particle_MarkCrowdedActor(s32, Shared_Particle *, Shared_Particle **, s32);
+void Particle_UpdateNearbyObjectFlags(int context, Shared_Particle **objects, int count) {
+ int i; Shared_Particle *obj;
  for(i=0;i<count;i++) {
   obj=objects[i];
-  switch(obj->flags) {
+  switch(obj->inst.type) {
    case 12: break;
    case 34: Particle_MarkCrowdedActor(context,obj,objects,count); break;
    case 87: nearby(context,obj,objects,count); break;
@@ -580,7 +579,7 @@ void Particle_UpdateNearbyObjectFlags(int context,ObjParticleMarkNearbyObjects *
  }
 }
 
-void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, s32 ownerId, CVector3 *averagePositionOut) {
+void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *ownerId, CVector3 *averagePositionOut) {
     f32 effectCountFloat;
     s32 count;
     u16 v;
@@ -596,7 +595,7 @@ void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, s32 ownerI
         do {
             v = ((Shared_Particle *)record)->inst.type;
             if (((v == 1054) || (v == 1007)) &&
-                (((uintptr_t)(((Shared_Particle *)record)->owner))== ownerId) &&
+                (((Shared_Particle *)record)->owner == ownerId) &&
 #line 564
                 (((Shared_Particle *)record)->flags & 0x100)) {
                 averagePositionOut->x += ((Shared_Particle *)record)->inst.pos.x;

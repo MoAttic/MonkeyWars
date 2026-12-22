@@ -13,6 +13,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/REC.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/LISTHEADER.H"
@@ -135,7 +136,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
 #else
             for (node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0; node = (SharedPlayer *)node->next) {
                 if (node->view != 0) {
-                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, node->view, ((void *)(g_breakableNotificationText)));
+                    Camera_PostScreenMessage((u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
                 }
             }
 #line 129
@@ -179,9 +180,9 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, Sh
     parent = ((SoundParent *)(((SharedPlayer *)player)->actor.behavior.animation));
     if (index != 0) {
         emitter = ((void *)(parent->emitter));
-        fallback = &g_fallbackScreenMessageEmitter;
+        fallback = &g_gameSession.players->rendering;
         if (emitter != 0) fallback = emitter;
-        Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, fallback, ((void *)(gameplaySoundValue(index))), ((int)(object)), gameplaySoundWeight());
+        Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback, ((void *)(gameplaySoundValue(index))), ((int)(object)), gameplaySoundWeight());
         index = record->soundIndex;
         callback = gameplaySoundHook(index);
         if (callback != 0) G_SoundFlat(callback);
@@ -215,18 +216,14 @@ extern void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *, void 
 
 void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
     LevelActor *owner = (void *)ownerRecord;
-    ActionTrackCallbackRecord *event = (void *)eventRecord;
+    Dest *event = (void *)eventRecord;
     char *base = &(((struct NavigationTrack *)(owner->definition)))->segment;
-#line 213
-    Hook *hook = ((Hook *)(event->callbackHook));
-#line 214
+    StateEntry *hook = ((StateEntry *)(event->entry));
 
-    if (hook != 0 && ((uintptr_t)(hook->fn))!= 0) {
-#line 216
-        ((void (*)(void *, void *))(hook->fn))(ownerRecord, eventRecord);
-#line 217
+    if (hook != 0 && hook->update != 0) {
+        ((void (*)(void *, void *))(hook->update))(ownerRecord, eventRecord);
     }
-    if (eventRecord[52] == 0) {
+    if (event->state == 0) {
         ownerRecord[1] = base[14];
         ownerRecord[3] = base[15];
     } else {

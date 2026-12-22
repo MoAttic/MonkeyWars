@@ -11,7 +11,18 @@ extern void BuildPitchMatrix(void *matrix, f32 angle);
 extern s32 g_particleActorDefinition;
 
 #include <stddef.h>
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
+
+_Static_assert(offsetof(Shared_Particle, inst.kind) == offsetof(LevelActor, kind), "particle inst.kind matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.type) == offsetof(LevelActor, modelIndex), "particle inst.type matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.pos) == offsetof(LevelActor, position0), "particle inst.pos matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.region) == offsetof(LevelActor, model), "particle inst.region matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.definition) == offsetof(LevelActor, definition), "particle inst.definition matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.velocity) == offsetof(LevelActor, position1), "particle inst.velocity matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.instanceFlags) == offsetof(LevelActor, motionState), "particle inst.instanceFlags matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.floorHeight) == offsetof(LevelActor, floorHeight), "particle inst.floorHeight matches LevelActor");
+_Static_assert(offsetof(Shared_Particle, inst.floorDirection) == offsetof(LevelActor, floorDirection), "particle inst.floorDirection matches LevelActor");
 
 typedef struct PoolVertex {
     s16 x;
@@ -43,24 +54,24 @@ void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
  * cleared words; the free list takes all slots, then the live list and the three group lists are emptied. Sets
  * the unit quad g_particleSpriteVertices (corner signs and texture corners per vertex, white), builds the matrix g_particlePitchMatrixScratch
  * for a quarter turn and records the owner word. */
-void Batch_InitSlotPool(SlotPool *pool, s32 owner) {
+void Batch_InitSlotPool(SlotPool *pool, void *resource) {
     s32 i;
     s32 corner;
 
     for (i = 0; i < 128; i++) {
-        ((pool->slots[i].definition) = (&g_particleActorDefinition));
-        pool->slots[i].kind = 2;
-        pool->slots[i].word5C = 0;
-        pool->slots[i].word1DC = 0;
-        pool->slots[i].word1E4 = 0;
+        pool->effects[i].inst.definition = &g_particleActorDefinition;
+        pool->effects[i].inst.kind = 2;
+        pool->effects[i].flags = 0;
+        pool->effects[i].initialMotion = 0.0f;
+        pool->effects[i].list = NULL;
     }
-    List_InitializeIntrusive(&pool->freeList, offsetof(PoolSlot, prev), offsetof(PoolSlot, next));
+    List_InitializeIntrusive(&pool->free, offsetof(Shared_Particle, last), offsetof(Shared_Particle, next));
     for (i = 0; i < 128; i++) {
-        List_AppendIntrusive(&pool->freeList, &pool->slots[i]);
+        List_AppendIntrusive(&pool->free, &pool->effects[i]);
     }
-    List_InitializeIntrusive(&pool->liveList, offsetof(PoolSlot, livePrev), offsetof(PoolSlot, liveNext));
+    List_InitializeIntrusive(&pool->groups, offsetof(Shared_Particle, drawLast), offsetof(Shared_Particle, groupNext));
     for (i = 0; i < 3; i++) {
-        List_InitializeIntrusive(&pool->groups[i], offsetof(PoolSlot, prev), offsetof(PoolSlot, next));
+        List_InitializeIntrusive(&pool->lists[i], offsetof(Shared_Particle, last), offsetof(Shared_Particle, next));
     }
     Playerai_InitializeCompactAnimationState(&g_particleActorDefinition);
     for (corner = 0; corner < 4; corner++) {
@@ -99,8 +110,8 @@ void Batch_InitSlotPool(SlotPool *pool, s32 owner) {
         v->color[3] = 0xFF;
     }
     BuildPitchMatrix(g_particlePitchMatrixScratch, 1.5707964f);
-    pool->owner = owner;
-    pool->count = 0;
+    pool->resource = resource;
+    pool->last = NULL;
 }
 
 #if defined(VERSION_DE)

@@ -37,6 +37,8 @@ static struct {
     /* game thread */
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
+    const char *console_queue[16];
+    int console_head, console_tail, console_open;
     RunnerMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
@@ -366,17 +368,41 @@ static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
     event.key.key = key;
     event.key.down = true;
     if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue a console key: %s\n", SDL_GetError());
+    event.type = SDL_EVENT_KEY_UP;
+    event.key.down = false;
+    if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue a console key release: %s\n", SDL_GetError());
 }
-static void push_console_line(const char *line)
+static void enqueue_console_line(const char *line)
 {
-    push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+    const int next = (run.console_tail + 1) & 15;
+    if (next == run.console_head) {
+        fprintf(stderr, "runner: console line queue full, dropping %s\n", line);
+        return;
+    }
+    run.console_queue[run.console_tail] = line;
+    run.console_tail = next;
+}
+static void step_console_queue(void)
+{
+    if (run.console_head == run.console_tail) return;
+    if (!run.console_open) {
+        /* Open the console first so the next frame's Sys_PollInput -> motech_engine_pump_input opens it before text arrives. */
+        push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+        run.console_open = 1;
+        return;
+    }
+    const char *line = run.console_queue[run.console_head];
+    run.console_head = (run.console_head + 1) & 15;
     SDL_Event event;
     memset(&event, 0, sizeof event);
     event.type = SDL_EVENT_TEXT_INPUT;
     event.text.text = line; /* static scenario text: it outlives the queue */
     if (!SDL_PushEvent(&event)) fprintf(stderr, "runner: cannot queue console text: %s\n", SDL_GetError());
     push_console_key(SDL_SCANCODE_RETURN, SDLK_RETURN);
-    push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+    if (run.console_head == run.console_tail) {
+        push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+        run.console_open = 0;
+    }
     fprintf(stderr, "runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
@@ -388,9 +414,10 @@ void RageRunner_Poll(void)
     if (!run.scenario) return;
     {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        /* The menu layer's top screen is the owner. The game says whether a match is in play, and the seated level is its
-         * arena. The HUD layer holds the title backdrop between matches, so it cannot say. */
-        view.owner = UI_ScreenTop(UI_LAYER_MENU);
+        /* The highest open notice or menu screen is the owner. The game says whether a match is in play, and the seated
+         * level is its arena. The HUD layer holds the title backdrop between matches, so it cannot say. */
+        const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
+        view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
         atomic_store(&run.owner, view.owner);
         view.match = Runner_MatchInPlay() != 0;
         view.level = view.match && run.seated_known ? run.seated.level : -1;
@@ -419,8 +446,9 @@ void RageRunner_Poll(void)
             runner_script_poll(&run.script, &view, run.pads);
             if (run.script.console_requested) {
                 run.script.console_requested = 0;
-                if (run.script.console_text) push_console_line(run.script.console_text);
+                if (run.script.console_text) enqueue_console_line(run.script.console_text);
             }
+            step_console_queue();
             /* The game frames and the process CPU time at both ends of the measured window. */
             if (run.script.measuring && !run.window_began) {
                 run.frames_begin = __atomic_load_n(&run.game_frames, __ATOMIC_RELAXED);

@@ -17,6 +17,10 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
+extern void *g_regionCachedEdgePolygon;
+extern void *g_regionCachedNormalPolygon;
+extern void *g_cachedCeilingCrossProductNode;
+extern void *g_spawnReferenceFloorPolygon;
 
 /* Loads a scene's light into the global light g_playerModelLighting: copies the ambient and directional colours from the scene's light settings (bytes 0xD and 0xA) into both colour copies and the direction bytes from 0x11, then scales the direction to g_lightDirectionLength_SceneUnpackvisibilitygeometry in length through Gu_Sqrtf_TurretMove and Graphu64_ScaleVector and stores it as shorts at 0x1B2B4 of the scene. */
 extern u8 g_playerModelLighting[];
@@ -83,6 +87,18 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
         *handles[i] = NULL;
     }
     Scene_ReleaseCachedGeometry(sceneToFree);
+    /* Clear cached polygon pointers before freeing level collision geometry. */
+    g_regionCachedEdgePolygon = NULL;
+    g_regionCachedNormalPolygon = NULL;
+    g_cachedCeilingCrossProductNode = NULL;
+    g_spawnReferenceFloorPolygon = NULL;
+    if (g_gameSession.players != NULL) {
+        s32 cam;
+        g_gameSession.players->rendering.floorPoly = NULL;
+        for (cam = 0; cam < g_gameSession.players->count; cam++) {
+            g_gameSession.players->actors[cam].floorPoly = NULL;
+        }
+    }
     /* The level section mapping goes once every node that reads it is released. */
     Cache_LevelClose((CacheSectionSet *)sceneToFree->sceneResources);
     sceneToFree->sceneResources = NULL;

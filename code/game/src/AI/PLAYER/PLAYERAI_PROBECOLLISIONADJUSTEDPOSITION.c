@@ -1,8 +1,10 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -40,12 +42,11 @@ void Playerai_ResetControllerMotion(void *player) {
     void *state = object->tuning;
     f32 zero;
 
-    if (object->computerControlled != 0) {
+    if (object->computerControlled != 0 || object->playerIndex < 0 || object->playerIndex >= 4) {
         attributes = g_botControllerProfile;
     } else {
         s32 index = object->playerIndex;
-        attributes = g_controllerProfiles + index * 548;
-#line 52
+        attributes = &g_controllerProfiles[index];
     }
     ContPad_InitControllerInput(state, attributes);
 #line 54
@@ -97,9 +98,9 @@ s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classTyp
         void **gentry;
         void **gscan;
         if (player->computerControlled != 0) {
-            if (use_hd_actor_weapon_models(player->computerControlled, g_playerWeaponClassMode.classMode)) gentry = &resource->weaponClass;
+            if (use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count)) gentry = &resource->weaponClass;
             else gentry = resource->computerClasses;
-        } else if (g_playerWeaponClassMode.classMode != 1) {
+        } else if (g_gameSession.players->active.count != 1) {
             gentry = resource->computerClasses;
         } else {
             gentry = &resource->weaponClass;
@@ -138,10 +139,9 @@ s32 Playerai_ProbeCollisionAdjustedPosition(LevelActor *actor, CVector3 *positio
 
 f32 Playerai_SumActivePlayerDistances(void *roundContext, f32 *position) {
     f32 result;
-    Round *round = roundContext;
     SharedPlayer *actorView;
 
-    actorView = ((SharedPlayer *)(round->players));
+    actorView = (SharedPlayer *)(((CPlayerPool *)roundContext)->m_ActiveList.head);
 #line 155
     result = 0.0f;
     if (actorView != 0) {

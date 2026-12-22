@@ -685,12 +685,10 @@ struct Node75 {
     u16 reservedHalf;
     u16 flags; /* +0x02: Scene_FindFloorPolygon, mask0x40 */
     void *prev;
-#line 740
     void *cur;
-#line 741
     void *next;
-#line 742
-    u8 reserved10[0x10]; /* ROM advances terrain records by0x20 */
+    void *adj[3];
+    s32 mask;
 };
 
 struct Field_s32_2E0;
@@ -964,8 +962,6 @@ struct ChoiceMenuState {
 };
 
 
-struct PlayerBodyPositionYawView;
-typedef struct PlayerBodyPositionYawView PlayerBodyPositionYawView;
 
 struct Access_s32_5C;
 struct Access_s32_5C {
@@ -1468,18 +1464,6 @@ struct Field {
     signed int value;
 };
 
-struct PlayerBodyPositionYawView;
-struct PlayerBodyPositionYawView {
-    char pad0[0x8];
-    CVector3 position;
-    char pad14[4];
-    void *model;
-#line 1633
-    char pad1C[0x1C];
-    u32 flags; /* +0x38 */
-    char pad3C[0x30];
-    f32 yaw;
-};
 
 
 
@@ -2015,8 +1999,6 @@ typedef struct BreakableDamageScaleView BreakableDamageScaleView;
 
 extern int g_geometryTranslucentRenderMode;
 
-struct ActorYawView;
-typedef struct ActorYawView ActorYawView;
 
 struct Link;
 typedef struct Link Link;
@@ -2144,11 +2126,6 @@ extern int g_resourceSlotProtected[];
 struct EffectColorContribution;
 
 
-struct ActorYawView;
-struct ActorYawView {
-    char pad0[0x6C];
-    f32 yaw;
-};
 
 
 struct SoundSlotHandleView;

@@ -1,5 +1,7 @@
 #include <math.h>
 #include "COMMON/TRIPLE.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 
@@ -27,7 +29,7 @@ void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale) {
     f32 motionAmplitude;
     s8 fadeInFrames;
 
-    fadeInFrames = ((struct Shared_ParticleSineWave *)(((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc))->sineWave))->fadeInFrames;
+    fadeInFrames = ((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, ((EffectEntry *)(((Shared_Particle *)particle)->desc))->sineWaveRef)))->fadeInFrames;
 #line 30
     motionAmplitude = g_particleSineMotionAmplitude;
     if (fadeInFrames != 0) {

@@ -19,13 +19,10 @@ unsigned char *SettingsStorage(void)
 {
     return (unsigned char *)&g_gameSettings;
 }
-MenuMatchGlobals g_frontendScreenStatus;
 static struct Shared_MenuContext cinema;
 void *g_cinemaSequenceState = &cinema;
 ScreenManager *g_screenManager;
-void *g_gameplayCameraList;
 s32 g_selectedLevelId;
-int g_frontendStartupState;
 u8 g_frontendSavedVideoModeIndex;
 int g_primaryRandomSeed;
 u32 g_secondaryRandomSeed;

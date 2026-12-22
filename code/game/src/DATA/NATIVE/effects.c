@@ -32,7 +32,7 @@ void *g_fragTagObjectiveActor;
 s32 g_ctfWaitingPlayerFlag;
 void *g_playerSequenceActor;
 UnitVtx g_playerAimMarkerVertices[5];
-s32 g_playerTrackFiftyRequest;
+void *g_playerTrackFiftyRequest;
 UnitVtx g_playerDeathEffectVertices[8];
 u8 g_playerSequenceSavedViewBytes[4];
 
@@ -86,13 +86,7 @@ s32 g_creditsCurrentLine;
 
 IntrusiveList g_lensFlareSources;
 void *g_particleLinkedAttachmentEffect;
-u64 g_modelEffectPool[1920];
-void *g_effectPoolFreeHead;
-void *g_effectPoolActiveHead;
-void *g_effectPoolActiveTail;
-u64 g_sceneEffectPool[3040];
 float g_sceneMinimumActorHeight;
-u64 g_dynamicLightPool[29];
 int g_persistedOptionUnlockFlags;
 #include "COMMON/OBJRECAT18V6.H"
 struct RibbonWorld g_actorParticleScene;

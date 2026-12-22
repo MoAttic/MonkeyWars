@@ -23,7 +23,7 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 
 /* 80213ED4_19.CPP */
-void Barrel_AddActorYaw(ActorYawView *actor, f32 yawDelta) {
+void Barrel_AddActorYaw(LevelActor *actor, f32 yawDelta) {
     actor->yaw = (f32) (actor->yaw + yawDelta);
     ((s32 (*)(void *))Graphu64_WrapPeriodicValue)(&actor->yaw);
 }

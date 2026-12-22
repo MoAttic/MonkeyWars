@@ -12,10 +12,10 @@
 #include "COMMON/DISPLAY.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RENDERCOUNTERS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 extern int Graphu64_NextRandom(void);
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
-extern CGameStatus g_matchRoundCounters;
 extern const f32 g_geometryOpaqueTintAlpha;
 
 /** Draws every part of a model resource in the colours of the shared tint material. */

@@ -486,7 +486,7 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
 {
     ColorEntry *entry = &((ColorEntry *)&g_emacText)[scene->selectionState];
     s32 id;
-    MenuSettings *settings;
+    Shared_Game *settings;
     switch (scene->frozen) {
     case 0:
         break;
@@ -500,14 +500,14 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             scene->selectionValues[0] = scene->selectionValues[1];
             id = transitionId(scene);
             Scene_LoadLevelResources(scene, id, scene->selectionFlags);
-            settings = &g_frontendScreenStatus.settings;
-            if (scene->previewStart != settings->optionFlags && IsModeThirteen()) {
+            settings = &g_gameSettings;
+            if (scene->previewStart != (s32)settings->flags && IsModeThirteen()) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, ((u8 *)(g_optionFlagsChangedMessageText[settings->language])), 4.0f);
+                Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText[settings->language])), 4.0f);
 #else
-                Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
+                Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
 #endif
-                scene->previewStart = settings->optionFlags;
+                scene->previewStart = (s32)settings->flags;
             }
         } else {
             scene->selectionTimer += g_frameElapsedTime;

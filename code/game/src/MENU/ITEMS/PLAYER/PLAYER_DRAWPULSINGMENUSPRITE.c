@@ -54,6 +54,7 @@ extern void Player_PlacePlayerForRound(void *player);
 
 
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 
 extern void Match_ResetMatchControllerState(char *);
 
@@ -78,26 +79,25 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 
-s32 Player_SetNestedItemFlag(void *unused, struct NestedPlayerMenuFlagContext *root) {
-    ((struct Leaf *)(((SharedPlayer *)(root->middle))->record))->flag = 1;
-#line 62
+s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
+    ((struct Leaf *)(((SharedPlayer *)(uintptr_t)(menu->value1C))->record))->flag = 1;
     return 1;
 }
 
-s32 Player_RespawnItemPlayer(void *unused0, PlayerRespawnMenuContext *menuState) {
-    Player_PlacePlayerForRound(((void *)(menuState->actor)));
-#line 67
+s32 Player_RespawnItemPlayer(void *unused0, MenuBuildState *menu) {
+    Player_PlacePlayerForRound((void *)(uintptr_t)menu->value1C);
     return 1;
 }
 
-void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo *caption, s32 unusedEventKind, MenuStyle *menuStyle) {
+void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *caption, void *unusedEventKind, MenuBuildState *menuStyle) {
     s32 phase;
     s32 amount;
-    phase = spriteState->pulsePhase = (spriteState->pulsePhase + 20) % 512;
+    (void)unusedEventKind;
+    phase = spriteState->selection = (spriteState->selection + 20) % 512;
     if (phase >= 256) {
-        amount = (s32) ((f32) (512 - phase) * menuStyle->alpha * menuStyle->fade);
+        amount = (s32) ((f32) (512 - phase) * menuStyle->openA * menuStyle->openB);
     } else {
-        amount = (s32) ((f32) phase * menuStyle->alpha * menuStyle->fade);
+        amount = (s32) ((f32) phase * menuStyle->openA * menuStyle->openB);
     }
     {
         /* Every pulsing menu sprite is the killed by screen's respawn prompt (the respawn entries of the object data
@@ -117,7 +117,7 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
 #endif
         fontInfo = &g_menuFontStyles[styleIndex];
         if (g_screenImageResourcesEnabled != 0) {
-            void *resourceHandle = Scene_StartWorldEffect(&g_world, spriteState->spriteResource, 0, 1);
+            void *resourceHandle = Scene_StartWorldEffect(&g_world, (s32)spriteState->resource, 0, 1);
             if (resourceHandle != 0) {
                 void *resource = ((void *)(resourceHandle));
                 Cache_MarkResourceInUse(0, resource);
@@ -126,13 +126,12 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
         }
         {
             /* The viewport of the player this menu belongs to: the camera behind the list context of the entry. */
-            TextBoundsText *entry = (TextBoundsText *)spriteState;
-            TextBoundsData *view = (TextBoundsData *)Menu_GetListContext(
-                ((s8 *)(((struct TextBoundsDescriptor *)(entry->descriptor))->listContextKey)));
+            GameplayCamera *view = (GameplayCamera *)Menu_GetListContext(
+                (s8 *)(((MenuBuildState *)(spriteState->menu))->owner));
             f32 textHeight = Player_MeasureRespawnPromptHeight(fontInfo->kind, ((TextBoundsFont *)fontInfo)->height,
                                                                g_menuTextFontHeightPadding, g_menuTextFontHeightScale,
                                                                g_hudReferenceViewportHeight);
-            Player_GetRespawnPromptAnchor(caption, view->y, view->height, (f32)menuStyle->y, textHeight, &centerX,
+            Player_GetRespawnPromptAnchor(caption, view->viewTop, view->viewHeight, (f32)menuStyle->y, textHeight, &centerX,
                                           &textTop);
         }
         red = (s32)((f32)fontInfo->color0 * colorScale);
@@ -165,13 +164,13 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
     }
 }
 
-int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
+int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     CGameStatus *sync = &g_gameSettings.counters;
+    SharedPlayer *player = (SharedPlayer *)(uintptr_t)menu->value1C;
     int team;
 
     if (sync->m_bFragTagOn != 0) {
-        team = ((FragTagProfileFlagView *)(((SharedPlayer *)(player->actor))->record))->fragTagEnabled;
-#line 100
+        team = ((FragTagProfileFlagView *)(player->record))->fragTagEnabled;
         if (team == 1) {
             sync->m_FragTagMode = team;
         }
@@ -179,41 +178,29 @@ int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-        ((SharedPlayer *)(player->actor))->controlKind = 0;
-#line 108
+        player->controlKind = 0;
     }
     return 1;
 }
 
-s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
+s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu) {
     CGameStatus *state;
     s32 respawnFrames;
     s32 roundFinished;
-    SharedPlayer *player;
-    player = ((SharedPlayer *)(menuState->actor));
-#line 118
+    SharedPlayer *player = (SharedPlayer *)(uintptr_t)menu->value1C;
     if ((player->computerControlled == 0) && (Playerai_IsPlayerInactive(player) != 0)) {
         respawnFrames = player->lapTimer + 1;
         player->lapTimer = respawnFrames;
         if (respawnFrames >= 76) {
-            Player_PlacePlayerForRound(((void *)(menuState->actor)));
-#line 123
+            Player_PlacePlayerForRound(player);
             return 1;
         }
     }
     {
-        /* The callback gets the PakMenu: input at 0x20 is the owning player's controller profile, state at 0x28 is 2
-           once the panel is open. Any pad button, not only A, respawns that player. */
-        struct RespawnMenuInputView {
-            char pad0[0x20];
-            void *input;
-            char pad24[4];
-            s16 state;
-        } *view = (struct RespawnMenuInputView *)menuState;
-        struct ControllerProfile *profile = ((struct ControllerProfile *)(view->input));
-        if (view->state == 2 && profile != 0 && player->computerControlled == 0 &&
+        struct ControllerProfile *profile = (struct ControllerProfile *)(menu->input);
+        if (menu->state == 2 && profile != 0 && player->computerControlled == 0 &&
             Player_IsAnyButtonPressed(profile->pressedButtons)) {
-            Player_PlacePlayerForRound(((void *)(menuState->actor)));
+            Player_PlacePlayerForRound(player);
             return 1;
         }
     }

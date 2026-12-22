@@ -28,7 +28,7 @@ static inline s32 gameplayTransitionEnabled(u8 flag) { return flag; }
 extern void *g_gameplayResetMessage, *g_pickupEffectClearedText;
 static inline u8 *gameplayResetMessage(u8 language) { return ((u8 *)(g_gameplayResetMessage)); }
 static inline u8 *gameplayReleaseMessage(u8 language) { return ((u8 *)(g_pickupEffectClearedText)); }
-static inline void *gameplayMessageContext(s32 *context) { return &g_frontendScreenStatus; }
+static inline void *gameplayMessageContext(s32 *context) { (void)context; return g_gameSession.players; }
 #elif defined(VERSION_EU)
 static inline s32 gameplayTransitionEnabled(u8 flag) { return 1; }
 extern void *g_gameplayResetMessagesEu[], *g_pickupEffectClearedText[];
@@ -46,6 +46,6 @@ static inline s32 gameplayTransitionEnabled(u8 flag) { return 1; }
 extern void *g_gameplayResetMessage, *g_pickupEffectClearedText;
 static inline u8 *gameplayResetMessage(u8 language) { return ((u8 *)(g_gameplayResetMessage)); }
 static inline u8 *gameplayReleaseMessage(u8 language) { return ((u8 *)(g_pickupEffectClearedText)); }
-static inline void *gameplayMessageContext(s32 *context) { return &g_frontendScreenStatus; }
+static inline void *gameplayMessageContext(s32 *context) { (void)context; return g_gameSession.players; }
 #endif
 #endif

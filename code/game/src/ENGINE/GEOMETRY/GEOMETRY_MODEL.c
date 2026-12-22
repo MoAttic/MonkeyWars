@@ -28,6 +28,10 @@ typedef struct GeometryEntry {
     bool loaded;
     Pack_Model pack;
     R_ModelHandle handle;
+    void *hitboxes;
+    uint32_t hitbox_bytes;
+    void *attachments;
+    uint32_t attachment_bytes;
 } GeometryEntry;
 
 /** One load job: the object to read and where the result goes. */
@@ -171,6 +175,8 @@ void Geometry_ModelsRelease(void) {
             R_ModelRelease(entry->handle);
         if (entry->loaded)
             Pack_ModelFree(&entry->pack);
+        free(entry->hitboxes);
+        free(entry->attachments);
         free(entry);
     }
     free(s_entries);
@@ -215,6 +221,44 @@ uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part) {
     if (part >= entry->pack.part_count)
         G_Fatal("Geometry: model key %u has no part %u", key, part);
     return entry->pack.parts[part].flags;
+}
+
+void Geometry_ModelHitboxesSet(uint32_t key, const void *data, uint32_t bytes) {
+    if (data == NULL || bytes == 0)
+        return;
+    GeometryEntry *entry = loaded_entry(key);
+    void *copy = malloc(bytes);
+    if (copy == NULL)
+        G_Fatal("Geometry_ModelHitboxesSet: out of memory for %u bytes", bytes);
+    memcpy(copy, data, bytes);
+    pthread_mutex_lock(&s_lock);
+    free(entry->hitboxes);
+    entry->hitboxes = copy;
+    entry->hitbox_bytes = bytes;
+    pthread_mutex_unlock(&s_lock);
+}
+
+void *Geometry_ModelHitboxes(uint32_t key) {
+    return loaded_entry(key)->hitboxes;
+}
+
+void Geometry_ModelAttachmentsSet(uint32_t key, const void *data, uint32_t bytes) {
+    if (data == NULL || bytes == 0)
+        return;
+    GeometryEntry *entry = loaded_entry(key);
+    void *copy = malloc(bytes);
+    if (copy == NULL)
+        G_Fatal("Geometry_ModelAttachmentsSet: out of memory for %u bytes", bytes);
+    memcpy(copy, data, bytes);
+    pthread_mutex_lock(&s_lock);
+    free(entry->attachments);
+    entry->attachments = copy;
+    entry->attachment_bytes = bytes;
+    pthread_mutex_unlock(&s_lock);
+}
+
+void *Geometry_ModelAttachments(uint32_t key) {
+    return loaded_entry(key)->attachments;
 }
 
 /**

@@ -24,16 +24,14 @@
 
 void Cinema_EndSequence(void) {
     if (Cinema_IsSequenceActive() != 0) {
-        s32 owner;
+        void *owner;
         Shared_MenuContext *record;
 
         Cinema_InitializeSequenceOnce(1);
         Cinema_CloseSequenceOnce();
-        owner = ((s32)((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
-#line 32
-        if (owner != 0) {
-            Cache_ReleaseResource(0, ((void *)(owner)));
-#line 34
+        owner = ((Shared_MenuContext *)(g_cinemaSequenceState))->owner;
+        if (owner != NULL) {
+            Cache_ReleaseResource(0, owner);
         }
         record = ((Shared_MenuContext *)(g_cinemaSequenceState));
         ((record->owner) = (void *)(0));
@@ -245,7 +243,7 @@ void Cinema_ResetViewport(void) {
 }
 
 #include "COMMON/GAMEPLAY_CAMERA.H"
-#include "COMMON/GLOBALS.H" /* g_gameplayCameraList, whose first field is the camera */
+#include "COMMON/GAME_SESSION.H"
 /* The viewport a full screen page hides: how many pages hold it hidden, and the viewport the record asked for while
    it was hidden (Cinema_SetViewport order: width, height, left, top). */
 static int s_viewportHolds;
@@ -260,7 +258,7 @@ static void Cinema_ApplyViewport(int width, int height, int left, int top) {
     record->loopBounds[1] = width;
     record->loopBounds[3] = left;
     record->loopBounds[4] = top;
-    camera = ((GameplayCamera *)(*(void **)(void *)&g_gameplayCameraList));
+    camera = g_gameSession.players->active.head;
     if (camera != 0 && record->sequenceStarted != 0) {
         camera->viewWidth = (f32)width;
         camera->viewHeight = (f32)height;
@@ -347,12 +345,10 @@ static void Cinema_NoOperation(void) {
 }
 
 void Cinema_ReleaseSequenceContext(void) {
-    int owner = ((s32)((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
-#line 286
+    void *owner = ((Shared_MenuContext *)(g_cinemaSequenceState))->owner;
     Shared_MenuContext *record;
-    if (owner != 0) {
-        Cache_ReleaseResource(0, ((void *)(owner)));
-#line 289
+    if (owner != NULL) {
+        Cache_ReleaseResource(0, owner);
     }
     record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     ((record->owner) = (void *)(0));

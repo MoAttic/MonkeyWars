@@ -408,7 +408,7 @@ int g_geometryPreviousCombineMode = -1;
 s32 g_geometryFogEffectEnabled = 1;
 int g_geometryOpaqueRenderMode = -1006632960;
 int g_geometryTranslucentRenderMode = -939524096;
-int g_cachedCeilingCrossProductNode = 0;
+void *g_cachedCeilingCrossProductNode = 0;
 void *g_regionCachedEdgePolygon;
 void *g_regionCachedNormalPolygon;
 s32 g_sessionUpdateResetFlag = 1;

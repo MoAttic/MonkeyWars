@@ -175,6 +175,19 @@ static void pass_checks(void) {
                    "the last pass is the fill after the clear");
     }
     R_FramePacketFree(&packet);
+
+    const R_Viewport repeat_view = {0.0f, 0.0f, 640.0f, 360.0f, 0.0f, 1.0f, true};
+    const uint8_t repeat_rgba[4] = {10, 20, 30, 255};
+    Test_Check(R_FrameBegin(640, 360) == MOTECH_OK, "the repeat player 0 frame opens");
+    Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
+                   R_HudFill(0.0f, 0.0f, 10.0f, 10.0f, repeat_rgba) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
+               "first player 0 HUD segment closes");
+    Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
+                   R_HudFill(20.0f, 20.0f, 30.0f, 30.0f, repeat_rgba) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
+               "second player 0 HUD segment in the same frame keeps the first alive");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2,
+               "both player 0 HUD segments survive to frame end");
+    R_FramePacketFree(&packet);
 }
 
 /**

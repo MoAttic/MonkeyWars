@@ -4,6 +4,7 @@
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -13,48 +14,46 @@
 #include "SYSTEM/LIST.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
-extern char g_actorParticleScene, g_dynamicLightPool;
+#include "COMMON/WORLD.H"
+extern char g_actorParticleScene;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
 
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
-void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor, ActorParticleMarkCrowdedActor **others, s32 count) {
+void Particle_MarkCrowdedActor(s32 unused, Shared_Particle *actor, Shared_Particle **others, s32 count) {
     CVector3 delta;
     Shared_World *world;
     SharedPlayer *player;
     s32 i;
     s32 objectCount;
+    (void)unused;
 
     world = &g_world;
     objectCount = world->kind1Count;
     for (i = 0; i < objectCount; i++) {
         if (((struct LevelActor *)(world->kind1[i]))->behavior.health > 0) {
-#line 38
-            Graphu64_SubtractVectors(&delta, &((struct LevelActor *)(world->kind1[i]))->position0, &actor->position);
-#line 39
+            Graphu64_SubtractVectors(&delta, &((struct LevelActor *)(world->kind1[i]))->position0, &actor->inst.pos);
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 65536.0f) {
-                actor->crowded = 1;
+                actor->life = 1;
                 return;
             }
         }
     }
     for (player = ((SharedPlayer *)(g_transientPlayerList)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
-#line 46
         if (((SharedPlayer *)(actor->owner))!= player && player->health > 0) {
-#line 47
-            Graphu64_SubtractVectors(&delta, &player->actor.position0, &actor->position);
+            Graphu64_SubtractVectors(&delta, &player->actor.position0, &actor->inst.pos);
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 65536.0f) {
-                actor->crowded = 1;
+                actor->life = 1;
                 return;
             }
         }
     }
     for (i = 0; i < count; i++) {
-        if (others[i] != actor && (others[i]->type == 12 || others[i]->type == 34)) {
-            Graphu64_SubtractVectors(&delta, &others[i]->position, &actor->position);
+        if (others[i] != actor && (others[i]->inst.type == 12 || others[i]->inst.type == 34)) {
+            Graphu64_SubtractVectors(&delta, &others[i]->inst.pos, &actor->inst.pos);
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 262144.0f) {
-                actor->crowded = 1;
+                actor->life = 1;
                 return;
             }
         }
@@ -65,17 +64,7 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
-/* Views of the SN debug records this pass reads, with their original member names: CParticleSystem_t (0xFC70)
- * and CDLight_t (0x18). */
 typedef struct CDLight_t CDLight_t;
-typedef struct CParticleSystem_t {
-    Shared_Particle m_ParticleVars[128];
-    IntrusiveList m_FreeList;
-    IntrusiveList m_DrawList;
-    IntrusiveList m_ActiveList[3];
-    void *m_pParticleData;
-    void *m_pLastCreatedParticle;
-} CParticleSystem_t;
 extern const f32 g_particleLightColorFadeScale,g_particleLightMovementDistanceSquared;
 extern void Particle_Update(void *),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *,void *);
@@ -84,32 +73,31 @@ extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
 /* Frees a particle: runs its end hook (and its swoosh teardown when it has swooshes), hands its dynamic light back to
  * g_dynamicLightPool, drops one owner count, unlinks it from its active list onto the free list and, when flagged, from the
  * draw list. */
-static __inline__ void Particle_Free(CParticleSystem_t *world, Shared_Particle *p) {
+static __inline__ void Particle_Free(EffectSystem *world, Shared_Particle *p) {
     Particle_FinishActorEffects(p);
     if (p->activeSwooshes) {
         Particle_UpdateMatrix(p);
         Fx_DetachParticleSwooshes(&g_actorParticleScene, p);
     }
-    if (((CDLight_t *)(uintptr_t)(p->handle))) {
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)(((CDLight_t *)(uintptr_t)(p->handle)))))));
-#line 139
-        p->handle = 0;
+    if (p->handle != NULL) {
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(p->handle));
+        p->handle = NULL;
     }
-    if (((s32 *)(uintptr_t)(p->ownerId))) {
-        --*((s32 *)(uintptr_t)(p->ownerId));
+    if (p->ownerId != NULL) {
+        --*(p->ownerId);
     }
     p->flags &= 0xFDFFFEFF;
     List_RemoveIntrusive(((IntrusiveList *)(p->list)), p);
     p->list = NULL;
-    List_PrependIntrusive(&world->m_FreeList, p);
+    List_PrependIntrusive(&world->free, p);
     if (p->flags & 0x01000000) {
-        List_RemoveIntrusive(&world->m_DrawList, p);
+        List_RemoveIntrusive(&world->groups, p);
     }
 }
 /* Steps the particle system once: marks every particle on the three active lists, then (outside a pause) advances the
  * ones in the play box (or of type 0x41E), fires the impact events of the expired ones and frees them, and lets each
  * collected type 34 particle react to the others and each type 87 particle expire the non-87 ones within range. */
-void Particle_UpdateSystem(CParticleSystem_t *world) {
+void Particle_UpdateSystem(EffectSystem *world) {
     Shared_Particle *colliders[128];
     Shared_Particle *stepped[128];
     struct IntPair value;
@@ -118,7 +106,8 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
     Shared_Particle *node;
     Shared_Particle *focus;
     Shared_Particle **begin;
-    struct Shared_ParticleDesc *effect;
+    EffectEntry *effect;
+    struct Shared_ParticleEvents *events;
     CDLight_t *light;
     s32 count;
     s32 idx;
@@ -133,13 +122,13 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
     count = 0;
     savedStep = g_frameElapsedTime;
     for (idx = 0; idx < 3; idx++) {
-        for (node = ((Shared_Particle *)((world->m_ActiveList + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
+        for (node = ((Shared_Particle *)((world->lists + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
 #line 180
             node->flags = (node->flags & 0xFFEFFFFF) | 0x02000000;
             stepped[count++] = node;
         }
     }
-    if (g_frontendScreenStatus.status[7] != 0 || g_world.frozen != 0) {
+    if (g_gameSession.clockPaused != 0 || g_world.frozen != 0) {
         return;
     }
     g_frameElapsedTime = savedStep;
@@ -177,12 +166,13 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
                 }
             }
         } else {
-            effect = ((struct Shared_ParticleDesc *)(p->desc));
+            effect = ((EffectEntry *)(p->desc));
             event = Particle_HasSurfaceFlag(p) ? 12 : 10;
-            particleType = ((struct Shared_ParticleEvents *)(effect->events))->particles[event];
-            eventType = ((struct Shared_ParticleEvents *)(effect->events))->effects[event];
-            value = ((struct Shared_ParticleEvents *)(effect->events))->parameters[event];
-            soundType = ((struct Shared_ParticleEvents *)(effect->events))->sounds[event];
+            events = ((struct Shared_ParticleEvents *)(Effect_PackRef(world->resource, effect->impactRef)));
+            particleType = events->particles[event];
+            eventType = events->effects[event];
+            value = events->parameters[event];
+            soundType = events->sounds[event];
             if (eventType != 0xFFFF) {
                 Events_DeliverContactEffect(p, p, eventType, -1, p->inst.pos, VALUE_BITS(ContactEffectStyle, value));
             }
@@ -215,8 +205,7 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
             focus = begin[i];
             switch (focus->inst.type) {
             case 34:
-                Particle_MarkCrowdedActor(((s32)(world)), focus, begin, pairCount);
-#line 261
+                Particle_MarkCrowdedActor(0, focus, begin, pairCount);
                 break;
             case 87:
                 for (j = 0; j < pairCount; j++) {
@@ -242,18 +231,6 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
-/* A particle on the world's render list; the list links through next. */
-typedef struct DrawParticle {
-    Shared_Particle particle;
-    char reserved1DC[0x18];
-    void *next;
-} DrawParticle;
-/* The particle world as the draw pass sees it: the free list, then the render list. */
-typedef struct ParticleDrawWorld {
-    char reserved[0xFC00];
-    IntrusiveList free;
-    IntrusiveList render;
-} ParticleDrawWorld;
 extern s32 g_lightingBufferIndex;
 extern float g_particleRibbonHeightScale;
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
@@ -268,75 +245,72 @@ extern void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *effectWorld, 
     Particle_BuildMatrixFov((particle), (out), (camera), (depth), ParticlePass_FovY(pass, (camera)->fovY))
 
 static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const GameplayCamera *view) {
-    const Shared_ParticleOwner *owner;
+    const LevelActor *owner;
     if (!(particle->flags & 0x400000) || view == 0 || view->mode != 0) {
         return 0;
     }
-    owner = ((const Shared_ParticleOwner *)(particle->owner));
-    if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
+    owner = ((const LevelActor *)(particle->owner));
+    if (owner == 0 || !(owner->flags & 0x300000) || owner->behavior.animation == 0) {
         return 0;
     }
-    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->player))->view)) == view;
+    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->behavior.animation))->view)) == view;
 }
 /* A shot of the player whose first person camera is drawing: its flash belongs on that player's own viewmodel. */
 static s32 particle_is_shot_by_view(const Shared_Particle *particle, const GameplayCamera *view) {
-    const Shared_ParticleOwner *owner;
+    const LevelActor *owner;
     if (view == 0 || view->mode != 0) {
         return 0;
     }
-    owner = ((const Shared_ParticleOwner *)(particle->owner));
-    if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
+    owner = ((const LevelActor *)(particle->owner));
+    if (owner == 0 || !(owner->flags & 0x300000) || owner->behavior.animation == 0) {
         return 0;
     }
-    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->player))->view)) == view;
+    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->behavior.animation))->view)) == view;
 }
-void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view, ParticlePass pass) {
+void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, ParticlePass pass) {
     Box box;
     CVector3 transformed;
-    DrawParticle *node;
+    Shared_Particle *node;
     s32 visible, built;
     f32 zScale, xyScale, xScale, maximum, height, radius;
     f32 minX, maxX, minY, maxY, minZ, maxZ;
     f32 depth;
     GameplayCamera *camera;
     u32 skipAttached;
-    if (((uintptr_t)(world->render.head))!= 0) {
-#line 318
-        for (node = ((DrawParticle *)(world->render.head)); node != 0; node = ((DrawParticle *)(node->next))) {
-#line 324
+    if (world->groups.head != NULL) {
+        for (node = (Shared_Particle *)(world->groups.head); node != NULL; node = (Shared_Particle *)(node->groupNext)) {
             /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
              * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
-            if (node->particle.handle != 0 && R_ParticleLightDark((unsigned)node->particle.inst.type)) {
-                R_LightsDropSource((unsigned)node->particle.handle);
+            if (node->handle != NULL && R_ParticleLightDark((unsigned)node->inst.type)) {
+                R_LightsDropSource((unsigned)(uintptr_t)node->handle);
             }
             if (!ParticlePass_Draws(pass, ParticlePass_Splits(pass) &&
-                                              particle_is_view_weapon_effect(&node->particle, view))) {
+                                              particle_is_view_weapon_effect(node, view))) {
                 continue;
             }
             visible = 0;
-            built = node->particle.flags & 0x100000;
-            if (node->particle.inst.region == 0) {
-                if (!(node->particle.flags & 0x400000) && ((struct Shared_ParticleDesc *)(node->particle.desc))->renderModel == 0) {
-#line 328
-                    zScale = node->particle.size.z;
-                    xyScale = node->particle.size.y * zScale;
-                    xScale = node->particle.size.x * zScale;
+            built = node->flags & 0x100000;
+            if (node->inst.region == NULL) {
+                if (!(node->flags & 0x400000) && ((EffectEntry *)(node->desc))->rangeModeFlag == 0) {
+                    zScale = node->size.z;
+                    xyScale = node->size.y * zScale;
+                    xScale = node->size.x * zScale;
                     if (!(xScale <= xyScale)) xyScale = xScale;
                     maximum = zScale;
                     if (!(xyScale <= maximum)) maximum = xyScale;
                     height = maximum * g_particleRibbonHeightScale;
                     radius = height * g_particleOwnerImpactRadiusAndStrength[0];
-                    minX = node->particle.inst.pos.x - radius;
+                    minX = node->inst.pos.x - radius;
                     box.min.x = minX;
-                    maxX = node->particle.inst.pos.x + radius;
+                    maxX = node->inst.pos.x + radius;
                     box.max.x = maxX;
-                    minY = node->particle.inst.pos.y - radius;
+                    minY = node->inst.pos.y - radius;
                     box.min.y = minY;
-                    maxY = node->particle.inst.pos.y + height;
+                    maxY = node->inst.pos.y + height;
                     box.max.y = maxY;
-                    minZ = node->particle.inst.pos.z - radius;
+                    minZ = node->inst.pos.z - radius;
                     box.min.z = minZ;
-                    maxZ = node->particle.inst.pos.z + radius;
+                    maxZ = node->inst.pos.z + radius;
                     box.max.z = maxZ;
                     if (minX < view->clipBounds[1].x && view->clipBounds[0].x < maxX &&
                         minZ < view->clipBounds[1].z && view->clipBounds[0].z < maxZ &&
@@ -349,33 +323,25 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
             do {
                 if (visible) {
                     if (!built) {
-                        if (g_playerWeaponClassMode.classMode == 1) {
-                            camera = ((GameplayCamera *)(g_gameplayCameraList));
-#line 361
-                            Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
+                        if (g_gameSession.players->active.count == 1) {
+                            camera = g_gameSession.players->active.head;
+                            Graphu64_TransformPoint(camera->worldToView, &node->inst.pos, &transformed);
                             depth = transformed.z;
                             if (depth < 0.0f) depth = -depth;
-                            PARTICLE_BUILD_FOR_PASS(&node->particle, &node->particle.mtx[g_lightingBufferIndex], camera, depth);
+                            PARTICLE_BUILD_FOR_PASS(node, &node->mtx[g_lightingBufferIndex], camera, depth);
                         } else {
-                            Particle_BuildMatrix(&node->particle, &node->particle.mtx[g_lightingBufferIndex], 0, 0.0f);
+                            Particle_BuildMatrix(node, &node->mtx[g_lightingBufferIndex], 0, 0.0f);
                         }
-                        node->particle.flags |= 0x100000;
+                        node->flags |= 0x100000;
                     }
-                    if (((struct Shared_ParticleDesc *)(node->particle.desc))->renderModel != 0) Particle_DrawModel(&node->particle, view);
-#line 371
-                    else Particle_DrawSprite(&node->particle, view);
+                    if (((EffectEntry *)(node->desc))->rangeModeFlag != 0) Particle_DrawModel(node, view);
+                    else Particle_DrawSprite(node, view);
                     {
-                        /* Art-directed per-use-case particle lighting: blend particle RGB with each effect's
-                         * artistic color temperature, falloff curve, wall-wrap diffuse, and shadow flag.
-                         * A light the table marks FLARE decays its intensity and radius over the particle's life.
-                         * A particle that holds a pool light handle and whose profile upgrades its own light
-                         * replaces the light Defs_SetupPointLights added for that handle. A particle with no
-                         * profile leaves its pool light as the game shines it. */
-                        const Shared_Particle *sp = &node->particle;
+                        const Shared_Particle *sp = node;
                         const R_ParticleLight *light = R_ParticleLightFor((unsigned)sp->inst.type);
                         f32 lifeIntScale = 1.0f;
                         f32 lifeRadScale = 1.0f;
-                        if (light != 0 && (sp->handle == 0 || light->upgrades_own != 0)) {
+                        if (light != 0 && (sp->handle == NULL || light->upgrades_own != 0)) {
                             const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
                             const f32 pr = (f32)(sp->prim[0] > sp->env[0] ? sp->prim[0] : sp->env[0]) * (1.0f / 255.0f);
                             const f32 pg = (f32)(sp->prim[1] > sp->env[1] ? sp->prim[1] : sp->env[1]) * (1.0f / 255.0f);
@@ -388,8 +354,8 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                             if ((light->flags & R_LIGHT_FLARE) != 0) {
                                 R_FlareLifetimeDecay(sp->time, (f32)sp->life, &lifeIntScale, &lifeRadScale);
                             }
-                            if (sp->handle != 0) {
-                                R_LightsUpgradeSource((unsigned)sp->handle,
+                            if (sp->handle != NULL) {
+                                R_LightsUpgradeSource((unsigned)(uintptr_t)sp->handle,
                                                            sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
                                                            light->radius * lifeRadScale, cr, cg, cb,
                                                            light->intensity * alphaNorm * lifeIntScale,
@@ -402,8 +368,6 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                             }
                         }
                         {
-                            /* A sidearm flash the weapon pass would soften to nothing also lights the shooter's own
-                             * first person gun (R_LIGHT_VIEWMODEL), never the room or another player's view. */
                             const R_ParticleLight *flash = R_ViewmodelFlashLight((unsigned)sp->inst.type);
                             if (flash != 0 && particle_is_shot_by_view(sp, view)) {
                                 const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
@@ -419,37 +383,33 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                             }
                         }
                     }
-                    if (((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x100000) {
-#line 373
-                        Particle_DrawGroundShadow(&node->particle, view);
+                    if (((EffectEntry *)(node->desc))->flags & 0x100000) {
+                        Particle_DrawGroundShadow(node, view);
                     }
-                    if (!node->particle.drawWhenHidden || built) break;
-                    skipAttached = ((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x10000;
-#line 377
+                    if (!node->drawWhenHidden || built) break;
+                    skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 } else {
-                    if (!node->particle.drawWhenHidden || built) break;
-                    if (g_playerWeaponClassMode.classMode == 1) {
-                        camera = ((GameplayCamera *)(g_gameplayCameraList));
-#line 381
-                        Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
+                    if (!node->drawWhenHidden || built) break;
+                    if (g_gameSession.players->active.count == 1) {
+                        camera = g_gameSession.players->active.head;
+                        Graphu64_TransformPoint(camera->worldToView, &node->inst.pos, &transformed);
                         depth = transformed.z;
                         if (depth < 0.0f) depth = -depth;
-                        PARTICLE_BUILD_FOR_PASS(&node->particle, &node->particle.mtx[g_lightingBufferIndex], camera, depth);
+                        PARTICLE_BUILD_FOR_PASS(node, &node->mtx[g_lightingBufferIndex], camera, depth);
                     } else {
-                        Particle_BuildMatrix(&node->particle, &node->particle.mtx[g_lightingBufferIndex], 0, 0.0f);
+                        Particle_BuildMatrix(node, &node->mtx[g_lightingBufferIndex], 0, 0.0f);
                     }
-                    node->particle.flags |= 0x100000;
-                    skipAttached = ((struct Shared_ParticleDesc *)(node->particle.desc))->flags & 0x10000;
-#line 390
+                    node->flags |= 0x100000;
+                    skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 }
                 if (!skipAttached) {
-                    Fx_AddParticleRibbonSamples(&g_actorParticleScene, &node->particle, &node->particle.mtx[g_lightingBufferIndex]);
+                    Fx_AddParticleRibbonSamples(&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
                 }
             } while (0);
         }
     }
 }
-void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
+void Particle_DrawRenderList(EffectSystem *world, GameplayCamera *view) {
     Particle_DrawRenderListPass(world, view, ParticlePass_All());
 }
 
@@ -458,54 +418,45 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
 typedef struct DraftActions827C8 {
     struct IntPair params[14]; u16 animation[14], effect[14], sound[14];
 } DraftActions827C8;
-typedef struct DraftModel827C8 { u8 pad[0x18]; void *actions; } DraftModel827C8;
-typedef struct DraftActor827C8 {
-    u8 pad[4]; u16 type; u8 pad6[2]; CVector3 position;
-    u8 pad14[0x48]; u32 flags; u8 pad60[0xB8]; void *model;
-    u8 pad11C[0x10]; s32 owner; void *refs; u8 pad134[4]; s32 effect;
-    u8 pad13C[0x94]; s8 animation; u8 pad1D1[8]; u8 linked;
-    u8 pad1DA[0xA]; void *list; u8 pad1E8[4]; void *next;
-} DraftActor827C8;
-typedef struct DraftWorld827C8 { u8 pad[0xFC00]; u8 freeList[20], activeList[20], padFC28[0x14]; void *actors; } DraftWorld827C8;
 extern void Particle_SpawnChildEffect(void *, s32, s32, s32), Particle_FinishActorEffects(void *), Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *, void *);
-void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
+void Particle_ReleaseOwnerEmitters(EffectSystem *world, void *owner)
 {
-  DraftActor827C8 *actor;
-  DraftActor827C8 *next;
+  Shared_Particle *actor;
+  Shared_Particle *next;
   DraftActions827C8 *actions;
-  DraftModel827C8 *model;
+  EffectEntry *model;
   struct IntPair params;
   s32 animation;
   s32 effect;
   s32 sound;
   s32 count = 0;
   s32 index;
-  actor = ((DraftActor827C8 *)(world->actors));
+  actor = (Shared_Particle *)(world->lists[1].head);
   while (actor)
   {
-    next = ((DraftActor827C8 *)(actor->next));
-    if (((actor->type == 1054) && (actor->flags & 0x100)) && (actor->owner == owner))
+    next = (Shared_Particle *)(actor->next);
+    if (((actor->inst.type == 1054) && (actor->flags & 0x100)) && (actor->owner == owner))
     {
-      model = ((DraftModel827C8 *)(actor->model));
+      model = (EffectEntry *)(actor->desc);
       actor->flags &= ~0x100;
       index = (Particle_HasSurfaceFlag(actor)) ? (12) : (10);
-      actions = ((DraftActions827C8 *)(model->actions));
+      actions = (DraftActions827C8 *)(Effect_PackRef(world->resource, model->impactRef));
       animation = actions->animation[index];
       effect = actions->effect[index];
       params = actions->params[index];
-      sound = ((DraftActions827C8 *)(model->actions))->sound[index];
+      sound = actions->sound[index];
       if (effect != 0xFFFF)
       {
-        Events_DeliverContactEffect(actor, actor, effect, -1, actor->position, VALUE_BITS(ContactEffectStyle, params));
+        Events_DeliverContactEffect(actor, actor, effect, -1, actor->inst.pos, VALUE_BITS(ContactEffectStyle, params));
       }
       if (animation != 0xFFFF)
       {
-        Particle_SpawnChildEffect(actor, animation, actor->animation, 1);
+        Particle_SpawnChildEffect(actor, animation, actor->space, 1);
       }
       if (sound != 0xFFFF)
       {
-        G_SoundAt((s16) sound, actor->position, -1);
+        G_SoundAt((s16) sound, actor->inst.pos, -1);
       }
       actor->flags |= 0x100;
       if (actor->flags & 0x100)
@@ -513,28 +464,27 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
       if (!(actor->flags & 0x800))
       {
         Particle_FinishActorEffects(actor);
-        if (actor->linked)
+        if (actor->activeSwooshes)
         {
           Particle_UpdateMatrix(actor);
           Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
         }
-        if (actor->effect)
+        if (actor->handle != NULL)
         {
-          Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(actor->effect)));
-#line 471
-          actor->effect = 0;
+          Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(actor->handle));
+          actor->handle = NULL;
         }
-        if (((s32 *)(actor->refs)))
+        if (actor->ownerId != NULL)
         {
-          --(*((s32 *)(actor->refs)));
+          --*(actor->ownerId);
         }
         actor->flags &= 0xFDFFFEFF;
-        List_RemoveIntrusive(((void *)(actor->list)), actor);
-        ((actor->list) = (0));
-        List_PrependIntrusive(world->freeList, actor);
+        List_RemoveIntrusive(actor->list, actor);
+        actor->list = NULL;
+        List_PrependIntrusive(&world->free, actor);
         if (actor->flags & 0x1000000)
         {
-          List_RemoveIntrusive(world->activeList, actor);
+          List_RemoveIntrusive(&world->groups, actor);
         }
       }
       }
@@ -550,77 +500,49 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
   }
 }
 
-#include "TYPES.H"
-
-typedef struct EffectTable {
-    struct IntPair pairs[14];
-    u16 animations[14], effects[14], sounds[14];
-} EffectTable;
-typedef struct ActorDefinition {
-    u32 flags;
-    char pad04[0x14];
-    void *effects;
-} ActorDefinition;
-typedef struct ParticleOwnedActor {
-    char pad00[4]; u16 kind; char pad06[2];
-    CVector3 position;
-    char pad14[0x48]; u32 flags;
-    char pad60[0xB8]; void *definition;
-    char pad11C[0x14]; void *counter; void *owner; s32 handle;
-    char pad13C[0x94]; s8 channel; char pad1D1[8]; u8 linked;
-    char pad1DA[0xA]; void *list;
-    char pad1E8[4]; void *next;
-} ParticleOwnedActor;
-typedef struct ParticleOwnedActorWorld {
-    char pad00[0xFC00]; IntrusiveList active, secondary;
-    char padFC28[0x14]; void *head;
-} ParticleOwnedActorWorld;
-extern void Particle_SpawnChildEffect(void *, s32, s32, s32);
-extern void Particle_FinishActorEffects(void *);
-extern void Particle_UpdateMatrix(void *);
-
-void Particle_RetireOwnedActors(ParticleOwnedActorWorld *world, void *owner) {
-    ParticleOwnedActor *actor, *next;
-    ActorDefinition *definition;
+void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
+    Shared_Particle *actor, *next;
+    EffectEntry *definition;
+    DraftActions827C8 *effects;
     s32 index;
     s32 animation, effect, sound;
     struct IntPair pair;
-    actor = ((ParticleOwnedActor *)(world->head));
-    while (actor != 0) {
-        next = ((struct ParticleOwnedActor *)(actor->next));
-        if ((actor->kind == 1054 || actor->kind == 1007) &&
-            (actor->flags & 0x100) && ((void *)(actor->owner)) == owner) {
-            definition = ((ActorDefinition *)(actor->definition));
+    actor = (Shared_Particle *)(world->lists[1].head);
+    while (actor != NULL) {
+        next = (Shared_Particle *)(actor->next);
+        if ((actor->inst.type == 1054 || actor->inst.type == 1007) &&
+            (actor->flags & 0x100) && (actor->owner == owner)) {
+            definition = (EffectEntry *)(actor->desc);
             index = Particle_HasSurfaceFlag(actor) ? 12 : 10;
-            animation = ((EffectTable *)(definition->effects))->animations[index];
-            effect = ((EffectTable *)(definition->effects))->effects[index];
-            pair = ((EffectTable *)(definition->effects))->pairs[index];
-            sound = ((EffectTable *)(definition->effects))->sounds[index];
+            effects = (DraftActions827C8 *)(Effect_PackRef(world->resource, definition->impactRef));
+            animation = effects->animation[index];
+            effect = effects->effect[index];
+            pair = effects->params[index];
+            sound = effects->sound[index];
             if (effect != 0xFFFF)
-                Events_DeliverContactEffect(actor, actor, effect, -1, actor->position, VALUE_BITS(ContactEffectStyle, pair));
+                Events_DeliverContactEffect(actor, actor, effect, -1, actor->inst.pos, VALUE_BITS(ContactEffectStyle, pair));
             if (animation != 0xFFFF)
-                Particle_SpawnChildEffect(actor, animation, actor->channel, 1);
+                Particle_SpawnChildEffect(actor, animation, actor->space, 1);
             if (sound != 0xFFFF)
-                G_SoundAt((s16)sound, actor->position, -1);
+                G_SoundAt((s16)sound, actor->inst.pos, -1);
             if (actor->flags & 0x100) {
                 if (!(actor->flags & 0x800)) {
                     Particle_FinishActorEffects(actor);
-                    if (actor->linked) {
+                    if (actor->activeSwooshes) {
                         Particle_UpdateMatrix(actor);
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                     }
-                    if (actor->handle) {
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(actor->handle)));
-#line 560
-                        actor->handle = 0;
+                    if (actor->handle != NULL) {
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(actor->handle));
+                        actor->handle = NULL;
                     }
-                    if (((s32 *)(actor->counter))) --*((s32 *)(actor->counter));
+                    if (actor->ownerId != NULL) --*(actor->ownerId);
                     actor->flags &= 0xFDFFFEFF;
-                    List_RemoveIntrusive(((void *)(actor->list)), actor);
-                    ((actor->list) = (0));
-                    List_PrependIntrusive(&world->active, actor);
+                    List_RemoveIntrusive(actor->list, actor);
+                    actor->list = NULL;
+                    List_PrependIntrusive(&world->free, actor);
                     if (actor->flags & 0x1000000)
-                        List_RemoveIntrusive(&world->secondary, actor);
+                        List_RemoveIntrusive(&world->groups, actor);
                 }
             }
         }

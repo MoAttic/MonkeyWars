@@ -170,7 +170,7 @@ static void test_main_rows(void) {
         reset_world();
         const MwuiAction action = press(rows[i].id);
         assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
-        assert(closed_count == 1 && closed[0] == TITLE_OWNER_MAIN);
+        assert(closed_count == 0);
         assert(opened_count == 1 && opened[0] == rows[i].page);
         total_stats_profiles += stats_profiles;
     }

@@ -63,11 +63,8 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
     void *result;
     f32 dx, dy, dz, distSq;
 
-    WorldPlayerHeadView *object;
-
     nearestDistanceSquared = g_playerDamageTimerDurationScale;
-    object = world;
-    candidatePlayer = ((SharedPlayer *)(object->players));
+    candidatePlayer = (SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head);
     result = 0;
     if (candidatePlayer != 0) {
         do {
@@ -95,7 +92,7 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
     f32 dx, dy, dz, distSq;
 
     nearestDistanceSquared = g_playerNearestLiveDistanceLimit;
-    actor = ((void *)(context->head));
+    actor = (SharedPlayer *)(((CPlayerPool *)context)->m_ActiveList.head);
 #line 98
     nearestPlayer = 0;
     if (actor != 0) {
@@ -127,8 +124,7 @@ s32 Player_GetPlayerIndex(void *world, void *playerAddress)
 }
 
 void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
-    Round *round = (Round *)object;
-    SharedPlayer *record = ((SharedPlayer *)(round->players));
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
 #line 129
     if (record != 0) {
         do {
@@ -160,13 +156,13 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
     result = 0;
     currentViewIndex = 0;
     if (viewPlayerIndex < 8U) {
-        result = ((void *)(context->head));
+        result = ((CPlayerPool *)context)->m_ActiveList.head;
 #line 170
         if (result != 0) {
             do {
                 playerView = ((void *)(((SharedPlayer *)result)->view));
 #line 173
-                if (playerView != 0 && ((GameplayCamera *)playerView)->messageList.flag == 0) {
+                if (playerView != 0 && ((GameplayCamera *)playerView)->messageList.list.count == 0) {
                     if (currentViewIndex == (s32) viewPlayerIndex) {
                         return result;
                     }
@@ -194,7 +190,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
         return 0;
     }
     count = 0;
-    for (p = ((SharedPlayer *)(((ForcePlayerList *)forcePlayerList)->head)); p != 0; p = ((SharedPlayer *)(p->next))) {
+    for (p = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head); p != 0; p = ((SharedPlayer *)(p->next))) {
 #line 201
         if (((struct Shared_ControlView *)(p->record))->roundEnded == 1) {
 #line 202
@@ -212,7 +208,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
 
 void Playerai_EndRound(void *roundContext) {
     CGameStatus *state;
-    Round *round = roundContext;
+    CPlayerPool *pool = (CPlayerPool *)roundContext;
     SharedPlayer *node;
 
     state = &g_gameSettings.counters;
@@ -224,34 +220,27 @@ void Playerai_EndRound(void *roundContext) {
     if (state->teams != 0) {
         if (state->round == 0) {
             state->round = 1;
-            node = ((SharedPlayer *)(round->players));
-#line 229
+            node = (SharedPlayer *)(pool->m_ActiveList.head);
             while (node != 0) {
                 Player_SetPlayerState(node, node, 21);
                 node = ((SharedPlayer *)(node->next));
-#line 232
             }
         }
     } else {
         state->elapsed = 1;
-        node = ((SharedPlayer *)(round->players));
-#line 237
+        node = (SharedPlayer *)(pool->m_ActiveList.head);
         while (node != 0) {
             Player_SetPlayerState(node, node, 21);
             node = ((SharedPlayer *)(node->next));
-#line 240
         }
     }
 
     g_playerRoundEndSignal.value = 1;
-    node = ((SharedPlayer *)(round->players));
-#line 245
+    node = (SharedPlayer *)(pool->m_ActiveList.head);
     while (node != 0) {
         node->roundResetWordA = 0;
         ((u8 *)(node->record))[142] = 1;
-#line 248
         node = ((SharedPlayer *)(node->next));
-#line 249
     }
 }
 
@@ -273,35 +262,28 @@ void *Playerai_FindPlayerWithMarker(char *object) {
 }
 
 void Playerai_ResetPlayerControllers(struct Context *object) {
-    SharedPlayer *record = ((void *)(object->head));
-#line 268
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
     if (record != 0) {
         do {
             Rumble_FreeAllPoolNodes(&(((ControllerProfile *)(record->controller)))->effectPool);
-#line 271
             (((ControllerProfile *)(record->controller)))->pakAmount = 0.0f;
-#line 272
             record = ((SharedPlayer *)(record->next));
-#line 273
         } while (record != 0);
     }
 }
 
 void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
-    GamePlayerListView *object_record = (void *)object;
-    SharedPlayer *record = ((SharedPlayer *)(object_record->players));
-#line 280
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
     if (record != 0) {
         do {
             record->shield = timeScale;
             record = ((SharedPlayer *)(record->next));
-#line 284
         } while (record != 0);
     }
 }
 
 s32 Playerai_CountLocalActivePlayers(struct Context *context) {
-    SharedPlayer *record = ((void *)(context->head));
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)context)->m_ActiveList.head);
 #line 290
     s32 count = 0;
     if (record != 0) {

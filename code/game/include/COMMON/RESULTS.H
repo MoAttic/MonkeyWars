@@ -64,20 +64,27 @@ struct SceneEffect;
 struct ActorDefinitionHeader;
 struct SceneEffect {
     s8 active;
-    char pad1[3];
+    s8 modelVariant;
+    s8 pad2;
+    s8 material;
     s16 model;
-    char pad6[2];
     CVector3 position;
-    s32 owner;
+    void *owner;
     void *definition;
-#line 69
     CVector3 rotation;
-    char pad28[0x28];
+    CVector3 motionAngles;
+    void *attached;
+    s32 motionState;
+    s32 motionIndex;
+    f32 floorHeight;
+    CVector3 floorDirection;
     s32 resource;
     s32 animation;
     s32 frame;
     s32 frameState;
-    char pad60[0x108];
+    void *renderResource;
+    char pad64[4];
+    char matrices[4][0x40];
     s32 collisionState;
     f32 collisionScale;
     s32 collisionFlags;
@@ -90,22 +97,23 @@ struct SceneEffect {
     f32 maxY;
     f32 maxZ;
     s32 boundsState;
-    char pad198[4];
+    f32 height;
     u16 flags;
-    char pad19E[0x26];
+    char pad19E[2];
+    f32 scaleTime;
+    f32 frameDelta;
+    char lights[24];
+    s32 scene;
+    void *cached;
     s32 effectState;
     f32 lifetime;
     f32 lifetimeState;
     s32 state;
     void *counter;
-#line 96
     void *prev;
-#line 97
     void *next;
-#line 98
     char pad1E0[0x110];
     void *ref;
-#line 100
     unsigned char padding2F4[4];
 };
 
@@ -116,26 +124,31 @@ struct CAnimPool {
     IntrusiveList UsedList; /* 0x5F14 */
 };
 struct EffectSlotPool;
-/* The world record opens with a pool of 32 effect slots of 0x1E0 bytes each (Effect_InitEffectPool). */
 #define EFFECT_SLOTS 32
 #define EFFECT_STRIDE 0x1E0
-/* One 0x1E0-byte slot of that pool: the leading fields of SceneEffect, with the free/live list links. */
 struct EffectSlot {
     s8 active;
-    char pad1[3];
+    s8 modelVariant;
+    s8 pad2;
+    s8 material;
     s16 model;
-    char pad6[2];
     CVector3 position;
-    s32 owner;
+    void *owner;
     void *definition;
-#line 117
     CVector3 rotation;
-    char pad28[0x28];
+    CVector3 motionAngles;
+    void *attached;
+    s32 motionState;
+    s32 motionIndex;
+    f32 floorHeight;
+    CVector3 floorDirection;
     s32 resource;
     s32 animation;
     s32 frame;
     s32 frameState;
-    char pad60[0x108];
+    void *renderResource;
+    char pad64[4];
+    char matrices[4][0x40];
     s32 collisionState;
     f32 collisionScale;
     s32 collisionFlags;
@@ -148,19 +161,21 @@ struct EffectSlot {
     f32 maxY;
     f32 maxZ;
     s32 boundsState;
-    char pad198[4];
+    f32 height;
     u16 flags;
-    char pad19E[0x26];
+    char pad19E[2];
+    f32 scaleTime;
+    f32 frameDelta;
+    char lights[24];
+    s32 scene;
+    void *cached;
     s32 effectState;
     f32 lifetime;
     f32 lifetimeState;
     s32 state;
     void *counter;
-#line 144
     void *prev;
-#line 145
     void *next;
-#line 146
 };
 struct EffectSlotPool {
     struct EffectSlot slots[EFFECT_SLOTS];

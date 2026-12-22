@@ -2,6 +2,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "TYPES.H"
@@ -52,7 +53,7 @@ static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayC
 static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
     s32 mode = 0;
 
-    if (((struct Shared_ParticleDesc *)(particle->desc))->flags & 0x2000000) {
+    if (((EffectEntry *)(particle->desc))->flags & 0x2000000) {
 #line 73
         if (particle->flags & 2) {
             mode = 2;
@@ -76,7 +77,9 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     u8 prim[3];
     CVector3 viewPos;
     void *model;
-    struct Shared_ParticleDesc *desc;
+    EffectEntry *desc;
+    struct Shared_ParticleColors *colors;
+    struct Shared_ParticleFade *fadeInfo;
     void *mtx;
     f32 fade;
     f32 ratio;
@@ -104,9 +107,9 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (model == 0) {
         return;
     }
-    desc = ((struct Shared_ParticleDesc *)(particle->desc));
+    desc = ((EffectEntry *)(particle->desc));
 #line 127
-    if ((desc->flags & 0x80000) && desc->playback == 1) {
+    if ((desc->flags & 0x80000) && desc->alphaMode == 1) {
         if (particle->inst.type != 96) {
             particle->time = 0.0f;
         }
@@ -130,9 +133,9 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     ratio = particle->time / particle->life > 1.0f ? 1.0f : particle->time / particle->life;
     primFrom = particle->prim;
     envFrom = particle->env;
-    primTo = ((struct Shared_ParticleColors *)(desc->colors))->prim;
-#line 152
-    envTo = ((struct Shared_ParticleColors *)(desc->colors))->env;
+    colors = ((struct Shared_ParticleColors *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->colorRef)));
+    primTo = colors->prim;
+    envTo = colors->env;
 #line 153
     env[0] = (u32)((((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])) < 0.0f ? 0.0f : (((envTo[0] - envFrom[0]) * ratio + envFrom[0]) > 255.0f ? 255.0f : ((envTo[0] - envFrom[0]) * ratio + envFrom[0])));
     env[1] = (u32)((((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])) < 0.0f ? 0.0f : (((envTo[1] - envFrom[1]) * ratio + envFrom[1]) > 255.0f ? 255.0f : ((envTo[1] - envFrom[1]) * ratio + envFrom[1])));
@@ -158,7 +161,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     Textload_ReadTextureAnimationInfo(model, &info);
     frame = particle->frame;
     time = particle->time;
-    switch (desc->playback) {
+    switch (desc->alphaMode) {
         case 0:
             if (frame >= info.count - 1) {
                 time = particle->life;
@@ -196,8 +199,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     }
 
     if (!(particle->flags & 0x100000)) {
-        if (g_playerWeaponClassMode.classMode == 1) {
-            GameplayCamera *camera = ((GameplayCamera *)(g_gameplayCameraList));
+        if (g_gameSession.players->active.count == 1) {
+            GameplayCamera *camera = g_gameSession.players->active.head;
 #line 217
             CVector3 local;
             f32 depth;
@@ -220,7 +223,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     }
     Effect_Begin();
     Effect_SetOwner((uint64_t)(uintptr_t)particle);
-    if (g_playerWeaponClassMode.classMode == 1) {
+    if (g_gameSession.players->active.count == 1) {
         Effect_SetModelview(&particle->mtx[g_lightingBufferIndex]);
     } else {
         mtx = ((void *)(Map_ReserveEntries(1)));
@@ -248,7 +251,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         default:
             abort();
     }
-    if (textured || ((desc->flags & 0x400) && ((struct Shared_ParticleFade *)(desc->fade))->modeSelector != 4)) {
+    fadeInfo = ((struct Shared_ParticleFade *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef)));
+    if (textured || ((desc->flags & 0x400) && fadeInfo->modeSelector != 4)) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else if (desc->flags & 0x4000) {
@@ -263,12 +267,12 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if ((desc->flags & 1) && particle->life > 0) {
         alpha = (particle->life - time) * 255.0f / particle->life;
     }
-    duration = ((struct Shared_ParticleFade *)(desc->fade))->fadeIn;
+    duration = fadeInfo->fadeIn;
 #line 283
     if (duration != -1 && time < duration) {
         alpha = alpha * (time + 1.0f) / (duration + 1.0f);
     }
-    duration = ((struct Shared_ParticleFade *)(desc->fade))->fadeOut;
+    duration = fadeInfo->fadeOut;
 #line 287
     if (duration != -1) {
         f32 left = particle->life - time;
@@ -280,7 +284,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         f32 range = view->farPlane;
         f32 half;
         f32 delta;
-        switch (((struct Shared_ParticleFade *)(desc->fade))->rangeMode) {
+        switch (fadeInfo->rangeMode) {
 #line 298
             case 2:
                 alpha = alpha * (((range - dist) * 10.0f / range) > 1.0f ? 1.0f : ((range - dist) * 10.0f / range));

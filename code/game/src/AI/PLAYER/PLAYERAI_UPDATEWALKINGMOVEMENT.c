@@ -5,13 +5,13 @@
 #include "COMMON/VECTOR4F.H"
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateViewAngles(SharedPlayer *,PlayerBodyPositionYawView *,char *);
+extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *);
 extern float g_frameElapsedTime;
 extern f32 g_playerWalkingCrouchThreshold,g_playerWalkingCrouchReleaseThreshold,g_playerWalkingJumpDelayLimit,g_playerWalkingStepSpeedThreshold,g_playerWalkingStepInterval,g_playerWalkAnimationSwapTime,g_playerWalkFireFA0Duration,g_playerWalkFire1004Duration,g_playerWalkFire5E5BDuration,g_playerWalkFire5E56Duration,g_playerWalkFire5E5CDuration,g_playerWalkFire5E57Duration,g_playerWalkFire5E59Duration,g_playerWalkFire5E54Duration,g_playerWalkFire5E5ADuration,g_playerWalkFire5E55Duration;
 /* State callbacks receive an opaque actor context. */
 void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
     SharedPlayer *player = playerContext;
-    PlayerBodyPositionYawView *body = bodyContext;
+    LevelActor *body = bodyContext;
     f32 strafeSpeed;
     f32 elapsedStepTime;
     f32 forwardSpeedMagnitude;
@@ -49,13 +49,12 @@ void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
     } else {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
     }
-    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->flags & 0xC0000) && (((struct Model *)(body->model))->flags & 2) && (player->actionFlags & 0x10) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
-#line 53
+    if ((player->zoomed == 0) && !(player->jumpDelay > g_playerWalkingJumpDelayLimit) && !(body->motionState & 0xC0000) && (((struct Model *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && (player->jumpCooldown <= 0.0f)) { Player_SetPlayerState(player, body, 5); jumpStarted = 1; } else jumpStarted = 0;
     if (jumpStarted == 0) {
         if ((player->movementSpeed == 0.0f) && (player->sideSpeed == 0.0f)) {
             Player_SetPlayerState(player, body, 2);
         }
-        if (((body->flags & 0x5000) == 0x4000) && (player->onGround != 0)) {
+        if (((body->motionState & 0x5000) == 0x4000) && (player->onGround != 0)) {
             elapsedStepTime = player->soundTime + g_frameElapsedTime;
             player->soundTime = elapsedStepTime;
             if ((player->verticalSpeed > g_playerWalkingStepSpeedThreshold) && (g_playerWalkingStepInterval <= elapsedStepTime)) {
@@ -72,7 +71,7 @@ void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
             if (currentFireAnimation == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration) return;
             if (currentFireAnimation == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration) return;
         }
-        if (body->flags & 0xC0000) {
+        if (body->motionState & 0xC0000) {
             if (player->movementSpeed >= 0.0f) player->animationId = 2610;
             else player->animationId = 2615;
             return;

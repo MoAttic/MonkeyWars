@@ -18,9 +18,9 @@
 
 
 
-static inline f32 decode(u32 *stream, Polytrak2QuantizationRange range) {
-    u32 bitAddress;
-    u32 *streamPtr;
+static inline f32 decode(uintptr_t *stream, Polytrak2QuantizationRange range) {
+    uintptr_t bitAddress;
+    uintptr_t *streamPtr;
     s32 shift;
     u32 *word;
     u32 value;
@@ -34,10 +34,8 @@ static inline f32 decode(u32 *stream, Polytrak2QuantizationRange range) {
     bitAddress = *streamPtr;
     local.range = range;
     width = local.range.value;
-    word = ((u32 *)(((bitAddress & 0xF0000000) |
-                    ((bitAddress & 0x0FFFFFE0) >> 3))));
-#line 38
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (s32)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -73,22 +71,20 @@ f32 Polytrak2_ReadQuantizedStreamValue(LocalDecodeRange *valueStream) {
 }
 
 /** Advance a record pointer by an indexed number of strides. */
-void Polytrak2_SeekArrayElement(unsigned int *record, int index) {
-    record[0] += index * record[1];
+void Polytrak2_SeekArrayElement(BitFieldSource *record, int index) {
+    record->base += (uintptr_t)((s64)index * (s64)record->width);
 }
 
-unsigned int Polytrak2_ReadCursorBits(unsigned int *bitCursor, unsigned int bitCount) {
-    unsigned int bitAddress;
+unsigned int Polytrak2_ReadCursorBits(uintptr_t *bitCursor, unsigned int bitCount) {
+    uintptr_t bitAddress;
     unsigned int shift;
-    unsigned int *word;
+    u32 *word;
     unsigned int value;
     unsigned int next;
 
     bitAddress = *bitCursor;
-    word = ((unsigned int *)(((bitAddress & 0xF0000000) |
-                             ((bitAddress & 0x0FFFFFE0) >> 3))));
-#line 88
-    shift = bitAddress & 0x1F;
+    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    shift = (unsigned int)(bitAddress & 0x1F);
     value = word[0];
     next = word[1];
     if (shift != 0) {
@@ -97,13 +93,13 @@ unsigned int Polytrak2_ReadCursorBits(unsigned int *bitCursor, unsigned int bitC
         value |= next;
     }
     if (bitCount < 32U) {
-        value &= (1 << bitCount) - 1;
+        value &= (1U << bitCount) - 1U;
     }
     *bitCursor = bitAddress + bitCount;
     return value;
 }
 
-void Polytrak2_SkipCursorBits(int *bitCursor, int bitCount) {
+void Polytrak2_SkipCursorBits(uintptr_t *bitCursor, int bitCount) {
     *bitCursor = *bitCursor + bitCount;
 }
 

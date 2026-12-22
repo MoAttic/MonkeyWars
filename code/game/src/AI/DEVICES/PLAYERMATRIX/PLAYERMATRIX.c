@@ -64,10 +64,8 @@ void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider) {
         return;
     }
     mover->actor.flags |= 0x10000;
-    if (((uintptr_t)(rider->entry))!= 0 && ((uintptr_t)(((ActorMotionHooks *)(rider->entry))->onStep))!= 0) {
-#line 67
-        ((void (*)(void *, void *))(((ActorMotionHooks *)(rider->entry))->onStep))(mover, rider);
-#line 68
+    if (rider->entry != 0 && ((StateEntry *)(rider->entry))->update != 0) {
+        ((void (*)(void *, void *))(((StateEntry *)(rider->entry))->update))(mover, rider);
     }
     rider->fireMode += body->progressScale * g_frameElapsedTime;
     Triggered_UpdateTriggeredMotion(mover, rider);

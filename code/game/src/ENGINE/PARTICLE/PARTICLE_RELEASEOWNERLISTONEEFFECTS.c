@@ -11,6 +11,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
 #include "stddef.h"
 #include "TYPES.H"
 #include "particle/PARTICLE_RELEASEOWNERLISTONEEFFECTS.H"
@@ -81,9 +82,9 @@ void *Particle_GetLastSpawnedEffect(struct EffectSystem *effectSystem) {
 #line 82
 }
 
-void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 ownerAddress) {
+void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, void *ownerAddress) {
     s32 *referenceCount;
-    s32 light;
+    void *light;
     s32 flags;
     u16 kind;
     Shared_Particle *next;
@@ -98,7 +99,7 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
 #line 97
             if ((kind == 1054) || (kind == 1007)) {
                 flags = effect->flags;
-                if ((flags & 0x100) && (((void *)(effect->owner))== ((void *)(ownerAddress))) && !(flags & 0x800)) {
+                if ((flags & 0x100) && (effect->owner == ownerAddress) && !(flags & 0x800)) {
 #line 100
                     Particle_FinishActorEffects(effect);
                     if (effect->activeSwooshes != 0) {
@@ -107,20 +108,16 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
                     }
                     light = effect->handle;
                     if (light != 0) {
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
-#line 108
-                        effect->handle = 0;
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)light);
+                        effect->handle = NULL;
                     }
-                    referenceCount = ((s32 *)(uintptr_t)(effect->ownerId));
-#line 111
+                    referenceCount = effect->ownerId;
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
                     }
                     effect->flags = effect->flags & 0xFDFFFEFF;
                     List_RemoveIntrusive(((void *)(effect->list)), effect);
-#line 116
-                    ((effect->list) = (void *)(0));
-#line 117
+                    effect->list = NULL;
                     List_PrependIntrusive(&effectSystem->free, effect);
                     if (effect->flags & 0x01000000) {
                         List_RemoveIntrusive(&effectSystem->groups, effect);
@@ -154,9 +151,9 @@ s32 Particle_CountOwnerListOneEffects(struct EffectSystem *effectSystem, void *o
     return count;
 }
 
-void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 ownerAddress) {
+void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, void *ownerAddress) {
     s32 *referenceCount;
-    s32 light;
+    void *light;
     s32 flags;
     u16 kind;
     Shared_Particle *next;
@@ -170,8 +167,7 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
             next = ((Shared_Particle *)(effect->next));
 #line 160
             if (((kind == 1044) || (kind == 1069)) &&
-                (((void *)(effect->owner))== ((void *)(ownerAddress)))) {
-#line 162
+                (effect->owner == ownerAddress)) {
                 flags = effect->flags;
                 if (flags & 0x100) {
                   if (!(flags & 0x800)) {
@@ -182,21 +178,17 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
                     }
                     light = effect->handle;
                     if (light != 0) {
-                        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
-#line 173
-                        effect->handle = 0;
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)light);
+                        effect->handle = NULL;
                     }
-                    referenceCount = ((s32 *)(uintptr_t)(effect->ownerId));
-#line 176
+                    referenceCount = effect->ownerId;
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
                     }
                     effect->flags =
                         effect->flags & 0xFDFFFEFF;
                     List_RemoveIntrusive(((void *)(effect->list)), effect);
-#line 182
-                    ((effect->list) = (void *)(0));
-#line 183
+                    effect->list = NULL;
                     List_PrependIntrusive(&effectSystem->free, effect);
                     if (effect->flags & 0x01000000) {
                         List_RemoveIntrusive(&effectSystem->groups, effect);
@@ -232,16 +224,16 @@ s32 Particle_GetRenderLayer(void *particle) {
 }
 
 void Particle_InitializeObjectLinks(void *particle) {
-    (((((struct ParticleObjectLinkView *) ((s8 *) particle))->actorDefinition)) = (&g_particleActorDefinition));
-#line 217
-    (((struct ParticleObjectLinkView *) ((s8 *) particle))->kind) = 2;
-    (((struct ParticleObjectLinkView *) ((s8 *) particle))->flags) = 0;
-    (((struct ParticleObjectLinkView *) ((s8 *) particle))->reservedWord1DC) = 0;
-    (((struct ParticleObjectLinkView *) ((s8 *) particle))->reservedWord1E4) = 0;
+    Shared_Particle *p = (Shared_Particle *)particle;
+    p->inst.definition = &g_particleActorDefinition;
+    p->inst.kind = 2;
+    p->flags = 0;
+    p->initialMotion = 0.0f;
+    p->list = NULL;
 }
 
 void Particle_ReleaseObjectAndSound(void *object) {
-    Particle_Release(&g_actorParticleEffectSystem, object);
+    Particle_Release(&g_world.batchSlotPool, object);
     Particle_StopSound(object);
 }
 
@@ -252,17 +244,14 @@ void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
     CVector3 pos;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-#line 237
         pos = g_particleZeroVector;
     } else {
         pos = source->inst.velocity;
     }
     q = Graphu64_BuildDirectionQuaternion(&pos);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
-                  ((source->owner)),
-#line 244
-                  ((s32 *)(uintptr_t)(source->ownerId)),
-#line 245
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
+                  source->owner,
+                  source->ownerId,
                   ((s32)((uintptr_t)(source->target))), kind,
                   pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
                   (source->flags & 0x200006) | 1);
@@ -273,17 +262,14 @@ void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-#line 255
         position = g_particleZeroVector;
     } else {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
-                  ((source->owner)),
-#line 262
-                  ((s32 *)(uintptr_t)(source->ownerId)),
-#line 263
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
+                  source->owner,
+                  source->ownerId,
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -3,
                   (source->flags & 0x200006) | 1);
@@ -294,17 +280,14 @@ void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-#line 273
         position = g_particleZeroVector;
     } else {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
-                  ((source->owner)),
-#line 280
-                  ((s32 *)(uintptr_t)(source->ownerId)),
-#line 281
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
+                  source->owner,
+                  source->ownerId,
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -2,
                   (source->flags & 0x200006) | 1);
@@ -315,17 +298,14 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if (*((s32 *)(source->desc)) & 0x10) {
-#line 291
         position = g_particleZeroVector;
     } else {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
-                  ((source->owner)),
-#line 298
-                  ((s32 *)(uintptr_t)(source->ownerId)),
-#line 299
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
+                  source->owner,
+                  source->ownerId,
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
                   (source->flags & 0x200006) | 1);
@@ -342,7 +322,7 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, ParamsPartic
         Fx_AttachActorRibbon(&g_actorParticleScene, actor, resourceId);
     }
     lightType = parameters->attachmentIndex;
-    actor->handle = lightType == -1 ? 0 : ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, lightType)));
+    actor->handle = lightType == -1 ? NULL : Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, lightType);
     if (!(actor->flags & 0x200000) && (soundId = parameters->soundId, (soundId != 0))) {
         switch(actor->inst.type) {
         case 34: case 95: case 96:
@@ -354,7 +334,7 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, ParamsPartic
 }
 
 void Particle_ReleaseAttachments(void *particle) {
-    s32 attachmentLightHandle;
+    void *attachmentLightHandle;
 
     if (((Shared_Particle *)particle)->activeSwooshes != 0) {
         Particle_UpdateMatrix(particle);
@@ -362,9 +342,8 @@ void Particle_ReleaseAttachments(void *particle) {
     }
     attachmentLightHandle = ((Shared_Particle *)particle)->handle;
     if (attachmentLightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(attachmentLightHandle)));
-#line 336
-        ((Shared_Particle *)particle)->handle = 0;
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)attachmentLightHandle);
+        ((Shared_Particle *)particle)->handle = NULL;
     }
 }
 
@@ -453,11 +432,11 @@ void Particle_DispatchActorContactEvents(void *actor) {
     s32 effectId;
     s32 model;
     s32 soundId;
-    struct Shared_ParticleDesc *particleDescription;
+    EffectEntry *particleDescription;
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)actor)->desc));
+    particleDescription = ((EffectEntry *)(((Shared_Particle *)actor)->desc));
 #line 427
     if (Particle_HasSurfaceFlag(actor) != 0) {
         surfaceEventIndex = 12;
@@ -465,14 +444,14 @@ void Particle_DispatchActorContactEvents(void *actor) {
         surfaceEventIndex = 10;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
+    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, particleDescription->impactRef)));
 #line 434
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     model = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
+    soundId = events->sounds[surfaceEventIndex];
 #line 440
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(actor, actor, effectId, -1,
@@ -494,11 +473,11 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
     s32 effectId;
     s32 childParticleType;
     s32 soundId;
-    struct Shared_ParticleDesc *particleDescription;
+    EffectEntry *particleDescription;
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
+    particleDescription = ((EffectEntry *)(((Shared_Particle *)particle)->desc));
 #line 466
     if (Particle_HasSurfaceFlag(particle) != 0) {
         surfaceEventIndex = 13;
@@ -506,14 +485,14 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
         surfaceEventIndex = 11;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
+    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, particleDescription->impactRef)));
 #line 473
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     childParticleType = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
+    soundId = events->sounds[surfaceEventIndex];
 #line 479
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, effectId, -1,
@@ -536,11 +515,11 @@ void Particle_DispatchParticleContactEvents(void *particle) {
     s32 effectId;
     s32 childParticleType;
     s32 soundId;
-    struct Shared_ParticleDesc *particleDescription;
+    EffectEntry *particleDescription;
     void *eventParameterAddress;
     void *eventHalfwordAddress;
 
-    particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));
+    particleDescription = ((EffectEntry *)(((Shared_Particle *)particle)->desc));
 #line 506
     if (Particle_HasSurfaceFlag(particle) != 0) {
         surfaceEventIndex = 12;
@@ -548,14 +527,14 @@ void Particle_DispatchParticleContactEvents(void *particle) {
         surfaceEventIndex = 10;
     }
     surfaceIndexBytes = surfaceEventIndex * 2;
-    events = ((struct Shared_ParticleEvents *)(particleDescription->events));
+    events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, particleDescription->impactRef)));
 #line 513
     eventHalfwordAddress = (char *)events + surfaceIndexBytes;
     childParticleType = events->particles[surfaceEventIndex];
     effectId = events->effects[surfaceEventIndex];
     eventParameterAddress = (char *)events + (surfaceEventIndex * 8);
     pair = events->parameters[surfaceEventIndex];
-    soundId = ((struct Shared_ParticleEvents *)(particleDescription->events))->sounds[surfaceEventIndex];
+    soundId = events->sounds[surfaceEventIndex];
 #line 519
     if (effectId != 0xFFFF) {
         Events_DeliverContactEffect(particle, particle, effectId, -1,

@@ -83,7 +83,7 @@ void UpdateFrameTiming(GameSession *world) {
         if (IsModeThirteen() == 0) {
             world->clockPaused = 0;
         } else {
-            world->clockPaused = Menu_CountLiveNodes(&world->players->rendering.messageList.head);
+            world->clockPaused = Menu_CountLiveNodes(&world->players->rendering.messageList.list.head);
         }
     }
     if (g_initialMatchStartPending != 0) {

@@ -99,6 +99,22 @@ s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
     return 0;
 }
 
+s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceKey) {
+    s32 *directory = ((s32 *)(world->indexedDirectory));
+    s32 count;
+    s32 i;
+    if (!directory) {
+        return -1;
+    }
+    count = *directory;
+    for (i = 0; i < count; ++i) {
+        if (GetDirectoryEntry(directory, world->indexedBank, i) == resourceKey) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr_t *firstIndex, s32 *lastIndex) {
     s32 groupFirst;
     s32 groupLast;

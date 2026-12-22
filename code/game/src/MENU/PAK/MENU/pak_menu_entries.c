@@ -5,6 +5,7 @@ extern void Menu_StepSpriteFrame(void *);
 #include <math.h>
 #include "include_asm.h"
 #include "MENU/PAK/pak_menu_entries.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "MENU/pak_menu_entries.H"
 #include "TYPES.H"
@@ -21,101 +22,63 @@ extern void Menu_StepSpriteFrame(void *);
 
 
 
-void Menu_MoveMenuCursor(struct MenuCursorNavigationView *menu, u8 dir) {
-    struct PakMenuChoiceEntry *entry;
+void Menu_MoveMenuCursor(MenuBuildState *menu, u8 dir) {
+    MenuBuildEntry *entry;
     s32 old;
+    s8 *nav;
 
-    entry = &((struct TextBoundsText *)(menu->entries))[menu->cursor];
-#line 24
+    entry = &((MenuBuildEntry *)(menu->entries))[menu->selected];
     do {
-        old = menu->cursor;
-        menu->cursor += ((s8 *)entry)[dir];
-        if (menu->cursor < 0) {
-            menu->cursor = menu->count - 1;
-        } else if (menu->cursor >= menu->count) {
-            menu->cursor = 0;
+        old = menu->selected;
+        nav = (s8 *)&entry->red;
+        menu->selected += nav[dir - 16];
+        if (menu->selected < 0) {
+            menu->selected = menu->count - 1;
+        } else if (menu->selected >= menu->count) {
+            menu->selected = 0;
         }
-        entry = &((struct TextBoundsText *)(menu->entries))[menu->cursor];
-#line 33
-        old -= menu->cursor;
+        entry = &((MenuBuildEntry *)(menu->entries))[menu->selected];
+        nav = (s8 *)&entry->red;
+        old -= menu->selected;
         switch (dir) {
         case 16:
             if (entry->flags & 0x80000) {
-                entry->back[1] = old;
+                nav[1] = (s8)old;
             }
             break;
         case 17:
             if (entry->flags & 0x40000) {
-                entry->back[0] = old;
+                nav[0] = (s8)old;
             }
             break;
         case 18:
             if (entry->flags & 0x200000) {
-                entry->back[3] = old;
+                nav[3] = (s8)old;
             }
             break;
         case 19:
             if (entry->flags & 0x100000) {
-                entry->back[2] = old;
+                nav[2] = (s8)old;
             }
             break;
         }
-    } while ((entry->flags & 0x1800000) != 0x1800000 || ((struct MenuRules *)(entry->target))->locked == 0);
-#line 57
+    } while ((entry->flags & 0x1800000) != 0x1800000 || ((MenuBuildItem *)(entry->definition))->initialize == NULL);
 }
 
 /* Update entry callbacks, animate opening/closing, and handle the selected entry. */
 extern f32 literals_Scene_GetPlatformRoutePoint;
 extern const f32 g_pakMenuAnimationLimits[4];
 extern f32 g_menuPanelOpenRate, g_menuPanelOpenLimit, g_menuPanelCloseRate;
-typedef struct PakMenu PakMenu;
-typedef struct PakEntry PakEntry;
-typedef s32 (*PakMenuHold)(PakMenu *menu, void *context);
-typedef void (*PakEntryUpdate)(PakEntry *entry, PakMenu *menu, void *context);
-typedef s32 (*PakEntryConfirm)(PakEntry *entry, PakMenu *menu, void *context);
-/* The class tables are guest data. Their callback words are 4 bytes wide and hold callback tokens, so a 64 bit host reads them
- * as words and resolves each one. Read as host pointers they were 8 bytes wide: update took the update word and the confirm
- * word together, and a call through the junk ended the game (pc 0x2). */
-typedef struct PakEntryClass {
-    u8 pad0[0x18];
-    void *update; /* 0x18 */
-    void *confirm; /* 0x1C */
-} PakEntryClass;
-struct PakEntry {
-    u8 pad0[4];
-    s16 type; /* 4 */
-    u8 pad6[2];
-    s32 flags; /* 8 */
-    u8 padC[0xC];
-    void *cls; /* 0x18 */
-    s32 value; /* 0x1C */
-    u8 pad20[8];
-};
-typedef struct PakMenuClass {
-    u8 pad0[0x14];
-    void *hold; /* 0x14 */
-} PakMenuClass;
+typedef s32 (*PakMenuHold)(MenuBuildState *menu, void *context);
+typedef void (*PakEntryUpdate)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
+typedef s32 (*PakEntryConfirm)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
 typedef struct PakInput {
     u8 pad0[0xB0];
     s32 buttons; /* 0xB0 */
 } PakInput;
-struct PakMenu {
-    s16 selected; /* 0 */
-    u8 pad2[10];
-    void *entries; /* 0xC */
-    s32 count; void *cls; /* 0x14 */
-    u8 pad18[8];
-    void *input; /* 0x20 */
-    u8 pad24[4];
-    s16 state; /* 0x28 */
-    u8 pad2A[2];
-    f32 fade; /* 0x2C */
-    f32 openA; /* 0x30 */
-    f32 openB; /* 0x34 */
-};
-s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
+s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
     s32 closeRequested = 0;
-    PakEntry *entry;
+    MenuBuildEntry *entry;
     s32 i;
     s32 selectionFlags;
     s32 allowRepeat;
@@ -124,20 +87,20 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     PakMenuHold hold;
     PakEntryUpdate update;
     PakEntryConfirm confirm;
-    hold = ((PakMenuHold)(((PakMenuClass *)(menu->cls))->hold));
+    hold = ((PakMenuHold)(((MenuBuildDefinition *)(menu->definition))->callback3));
     if (hold != 0) {
         closeRequested = hold(menu, context);
     }
     i = menu->count;
-    entry = ((PakEntry *)(menu->entries));
+    entry = ((MenuBuildEntry *)(menu->entries));
     while (--i != -1) {
-        update = ((PakEntryUpdate)(((PakEntryClass *)(entry->cls))->update));
+        update = ((PakEntryUpdate)(((MenuBuildItem *)(entry->definition))->update));
         if (update != 0) {
             update(entry, menu, context);
         }
         entry++;
     }
-    entry = ((PakEntry *)(menu->entries)) + menu->selected;
+    entry = ((MenuBuildEntry *)(menu->entries)) + menu->selected;
     menu->fade += literals_Scene_GetPlatformRoutePoint;
     selectionFlags = entry->flags & 0x400000;
     Menu_StepSpriteFrame(menu);
@@ -189,15 +152,15 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
         buttons = ((PakInput *)(menu->input))->buttons;
         if (buttons & 0x20202) {
             allowRepeat = 0;
-            entry->value -= 2;
-            if (entry->value < 0) {
-                entry->value = 0;
+            entry->selection -= 2;
+            if (entry->selection < 0) {
+                entry->selection = 0;
             }
         } else if (buttons & 0x40101) {
-            entry->value += 2;
+            entry->selection += 2;
             allowRepeat = 0;
-            if (entry->value >= 256) {
-                entry->value = 0xFF;
+            if (entry->selection >= 256) {
+                entry->selection = 0xFF;
             }
         }
     }
@@ -225,7 +188,7 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     if (Control_IsAButtonPressed(((PakInput *)(menu->input))) != 0 ||
         (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0) ||
         (Control_IsRightPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0)) {
-        confirm = ((PakEntryConfirm)(((PakEntryClass *)(entry->cls))->confirm));
+        confirm = ((PakEntryConfirm)(((MenuBuildItem *)(entry->definition))->initialize));
         if (confirm != 0 && confirm(entry, menu, context) == 0) {
             return 0;
         }
@@ -236,19 +199,19 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
 
 
 extern void *Menu_GetListContext(s8 *);
-extern void Menu_MeasureMenuText(TextBoundsText *, CItemInfo *);
+extern void Menu_MeasureMenuText(MenuBuildEntry *, CItemInfo *);
 extern u32 g_gameLoopFrameCount;
 extern const f32 g_menuCenterFraction;
 
 /* Lay out visible menu entries and draw their callbacks with a pulsing selection highlight. */
-void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
+void Menu_DrawMenuEntries(MenuBuildState *menu, s8 *member) {
     CItemInfo bounds, metrics, placed;
-    TextBoundsData *data;
-    TextBoundsText *entry;
+    GameplayCamera *data;
+    MenuBuildEntry *entry;
     s32 i;
     f32 centerX, centerY, top, bottom, alpha;
 
-    data = Menu_GetListContext(member);
+    data = (GameplayCamera *)Menu_GetListContext(member);
     bounds.left = 1024;
     bounds.right = -1024;
     bounds.m_Top = 1024;
@@ -260,8 +223,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
     metrics.m_Top = 0;
     metrics.m_Bottom = 0;
     for (i = 0; i < menu->count; i++) {
-        entry = &((struct TextBoundsText *)(menu->entries))[i];
-#line 250
+        entry = &((MenuBuildEntry *)(menu->entries))[i];
         if (entry->flags & 0x800000) {
             if (entry->flags & 0x20000000) {
                 metrics.left = 1024;
@@ -284,11 +246,8 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
     if (bounds.width < 0 || bounds.height < 0) {
         return;
     }
-    /* fakematch: 0.5f is the first entry of this function's literal pool, in the ROM at 4 mod 8 right after the
-       Menu_UpdateMenuEntries pool; written inline the per-function pool block is linked 8-aligned and the double
-       loses its pad word. Needs the link script to pad a pool block that starts off 8 (unbake); kept a symbol until then. */
-    centerX = data->x + data->width * g_menuCenterFraction + menu->x;
-    centerY = data->y + data->height * g_menuCenterFraction + menu->y;
+    centerX = data->viewLeft + data->viewWidth * g_menuCenterFraction + menu->x;
+    centerY = data->viewTop + data->viewHeight * g_menuCenterFraction + menu->y;
     bounds.left = centerX - bounds.width / 2;
     bounds.right = centerX + bounds.width / 2;
     bounds.m_Top = centerY - bounds.height / 2;
@@ -301,17 +260,16 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
     metrics.m_Bottom = 0;
     g_multiplayerItemRenderState = -1;
     for (i = 0; i < menu->count; i++) {
-        entry = &((struct TextBoundsText *)(menu->entries))[i];
-#line 290
+        entry = &((MenuBuildEntry *)(menu->entries))[i];
         if (entry->flags & 0x800000) {
             metrics.entryIndex = i;
             if (entry->flags & 0x20000000) {
                 Menu_MeasureMenuText(entry, &metrics);
                 metrics.width = 0;
                 metrics.height = 0;
-                metrics.left = data->x;
+                metrics.left = data->viewLeft;
                 metrics.right = 0;
-                metrics.m_Top = data->y;
+                metrics.m_Top = data->viewTop;
                 metrics.m_Bottom = 0;
             } else {
                 Menu_MeasureMenuText(entry, &metrics);
@@ -336,13 +294,12 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
                 placed.left = placed.right - metrics.width;
             }
             if (entry->flags & 0x800000) {
-                if (menu->state == i && entry->mode != 3 && !(entry->flags & 8)) {
+                if (menu->selected == i && entry->type != 3 && !(entry->flags & 8)) {
                     top = placed.m_Top;
                     bottom = placed.m_Bottom;
-                    /* Preserve the highlight extent calculation and its float rounding. */
                     bottom = top + (bottom - top);
                     OnScreen_SetupFillMode();
-                    alpha = menu->alpha * menu->fade *
+                    alpha = menu->openA * menu->openB *
                         ((sinf((f32)(g_gameLoopFrameCount * 10) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
                     if (entry->flags & 0x10) {
                         OnScreen_DrawBevelBox(placed.left - 4, top, placed.right + 4, bottom, 0, 0, 255, 0, 10, (u8)alpha);
@@ -351,8 +308,9 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
                     }
                     g_multiplayerItemRenderState = -1;
                 }
-                ((void (*)(TextBoundsText *, CItemInfo *, CItemInfo *, void *))(((struct TextBoundsHandlers *)(entry->handlers))->draw))(entry, &placed, &bounds, menu);
-#line 339
+                if (((MenuBuildItem *)(entry->definition))->draw != NULL) {
+                    ((void (*)(MenuBuildEntry *, CItemInfo *, CItemInfo *, MenuBuildState *))(((MenuBuildItem *)(entry->definition))->draw))(entry, &placed, &bounds, menu);
+                }
             }
         }
     }
@@ -364,7 +322,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
 extern s32 g_hudReferenceViewportWidth;
 extern TextBoundsFont g_menuFontStyles[];
 /* The font a text entry's style bits select (the switch of Menu_DrawStyledMenuText). */
-static __inline__ TextBoundsFont *textBoundsFont(TextBoundsText *text) {
+static __inline__ TextBoundsFont *textBoundsFont(MenuBuildEntry *text) {
     s32 style = 0;
     switch ((u32)text->flags & 0x3FE0) {
     case 32: style = 0; break;
@@ -383,9 +341,8 @@ static __inline__ TextBoundsFont *textBoundsFont(TextBoundsText *text) {
 /* Draws the dark backing panel behind a menu: as wide as the screen, centred on the menu's anchor, and as
  * tall as a fraction of the screen height less a margin. The relative pass places it above the anchor, the
  * other below. Measures every entry first and draws nothing when the menu has no extent. */
-void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 relative) {
-    TextBoundsData *data = ((TextBoundsData *)(menu->data));
-#line 371
+void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative) {
+    GameplayCamera *data = (GameplayCamera *)(menu->context);
     TextBoundsFont *font = textBoundsFont(text);
     CItemInfo panel;
     CItemInfo bounds;
@@ -393,6 +350,7 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
     f32 centerX;
     f32 height;
     s32 top;
+    (void)font;
     panel.left = 1024;
     panel.right = -1024;
     panel.m_Top = 1024;
@@ -404,8 +362,7 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
     bounds.m_Top = 0;
     bounds.m_Bottom = 0;
     for (i = 0; i < menu->count; i++) {
-        Menu_MeasureMenuText(&((struct TextBoundsText *)(menu->entries))[i], &bounds);
-#line 390
+        Menu_MeasureMenuText(&((MenuBuildEntry *)(menu->entries))[i], &bounds);
         panel.left = panel.left < bounds.left ? panel.left : bounds.left;
         panel.right = panel.right > bounds.right ? panel.right : bounds.right;
         panel.m_Top = panel.m_Top < bounds.m_Top ? panel.m_Top : bounds.m_Top;
@@ -416,7 +373,7 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
     if (panel.width < 0 || panel.height < 0) {
         return;
     }
-    centerX = data->x + data->width * 0.5f + menu->x;
+    centerX = data->viewLeft + data->viewWidth * 0.5f + menu->x;
     panel.width = SCREEN_WD;
     panel.left = centerX - panel.width / 2;
     panel.right = centerX + panel.width / 2;
@@ -427,15 +384,15 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
         height -= 9.0f;
     }
     if (relative != 0) {
-        top = data->y + (f32)SCREEN_HT + menu->y - height;
+        top = data->viewTop + (f32)SCREEN_HT + menu->y - height;
     } else {
-        top = data->y + menu->y;
+        top = data->viewTop + menu->y;
     }
     panel.m_Top = top;
     panel.m_Bottom = top + height;
     panel.height = panel.m_Bottom - panel.m_Top;
     OnScreen_SetupFillMode();
-    OnScreen_DrawBevelBox(panel.left, panel.m_Top, panel.right, panel.m_Bottom, 1, 0, 0, 0, 0, (u8)(u32)(menu->alpha * 192.0f));
+    OnScreen_DrawBevelBox(panel.left, panel.m_Top, panel.right, panel.m_Bottom, 1, 0, 0, 0, 0, (u8)(u32)(menu->openA * 192.0f));
 }
 #if defined(__has_include)
 #endif

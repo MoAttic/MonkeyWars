@@ -1,5 +1,6 @@
 #include "COMMON/BRAIN.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "include_asm.h"
@@ -90,7 +91,7 @@ void Nav_SetPickupGoalWeights(void *arg) {
     u8 *node;
     u8 *link;
     s32 i;
-    u8 *tbl = (u8 *)&g_actorParticleEffectSystem;
+    u8 *tbl = (u8 *)&g_world.batchSlotPool;
     if (ctrl == 0) {
         return;
     }

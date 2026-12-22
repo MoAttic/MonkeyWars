@@ -58,7 +58,7 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
                                                 actor->animationKey,
                                                 variantIndex % *(s32 *)((void *)(*(void **)resource)),
                                                 &actor->resourceWindow);
-            Geometry_ModelKeyRegister((uint32_t)actor->resourceState, (uint32_t)actor->animationKey);
+            Geometry_ModelKeyRegister((uint32_t)actor->resourceState, (uint32_t)(u16)actor->modelIndex);
 #line 58
             actor->resourceHandle = variantIndex;
             Cache_UnlockResource(0, resource);

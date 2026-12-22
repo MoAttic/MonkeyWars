@@ -34,11 +34,10 @@ extern s32 g_pointLightBufferOffset;
 
 extern UnitLight g_pointLightBuffer[];
 
-extern char g_dynamicLightPool;
+#include "COMMON/WORLD.H"
+extern void *Gdynlight_GetFirstLight(void *intrusiveList);
 
-extern int Gdynlight_GetFirstLight(void *intrusiveList);
-
-extern int Gdynlight_GetNextLight(void *unused0, void *rangeNode);
+extern void *Gdynlight_GetNextLight(void *unused0, void *rangeNode);
 
 /** Total memory the game sees, the expanded size every native run has. */
 enum { DEFS_MEMORY_BYTES = 0x800000 };
@@ -375,7 +374,7 @@ void Defs_SetupPointLights(char *view) {
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
-    node = ((LightNode *)(Gdynlight_GetFirstLight(&g_dynamicLightPool)));
+    node = ((LightNode *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
 #line 400
     if (node == 0) {
         g_pointLightBufferOffset += 8;
@@ -416,7 +415,7 @@ void Defs_SetupPointLights(char *view) {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;
         }
         if (node != 0) {
-            node = ((LightNode *)(Gdynlight_GetNextLight(&g_dynamicLightPool, node)));
+            node = ((LightNode *)(Gdynlight_GetNextLight(&g_world.resources.dynamicLightPool, node)));
 #line 430
         }
     }

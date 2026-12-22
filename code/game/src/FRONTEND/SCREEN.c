@@ -12,6 +12,7 @@
 #include "TYPES.H"
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/GAME_SESSION.H"
 
 /* 8040B45C_21.CPP */
 /* Selects the video mode and applies framebuffer and display configuration; the mode-to-word-array cast preserves configuration-store and mode-load scheduling. */
@@ -43,7 +44,7 @@ void Frontend_ApplyVideoMode(void) {
     s32 unusedValue1;
     struct FrontendVideoModeParameters *videoMode;
     videoMode = NULL;
-    g_frontendStartupState = 2;
+    g_gameSession.players->word38 = 2;
     if (g_frontendCurrentVideoModeIndex == -1) {
         if (Defs_GetMemorySize() != 0x400000) {
             g_frontendCurrentVideoModeIndex = 1;
@@ -174,7 +175,7 @@ extern unsigned int VideoModeIds[3][8];
 void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int offsetX, int offsetY, int borderX, int borderY) {
     int flags = 0;
     int region = 0;
-    FrontendScreenViewport *node;
+    GameplayCamera *node;
 
     switch (CONSOLE_TV_TYPE) {
     case 0: region = 1; break;
@@ -188,14 +189,13 @@ void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int o
     if (wide) flags |= 1;
     g_frontendVideoModeId = VideoModeIds[region][flags];
     Frontend_SetVideoViewport(width, viewportHeight, offsetX, offsetY, borderX, borderY);
-    node = ((FrontendScreenViewport *)(g_gameplayCameraList));
+    node = g_gameSession.players->active.head;
     while (node) {
-        node->x = 0;
-        node->y = 0;
-        node->width = g_hudReferenceViewportWidth;
-        node->height = g_hudReferenceViewportHeight;
-        node = ((FrontendScreenViewport *)(node->next));
-#line 292
+        node->viewLeft = 0.0f;
+        node->viewTop = 0.0f;
+        node->viewWidth = (f32)g_hudReferenceViewportWidth;
+        node->viewHeight = (f32)g_hudReferenceViewportHeight;
+        node = (GameplayCamera *)node->next;
     }
 }
 #if defined(__has_include)

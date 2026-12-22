@@ -175,43 +175,36 @@ s32 Turret_BuildPlaneRot(s32 out, s32 actor, struct RotationObject *rotation) {
     *((CQuatern *)(out)) = CVector3_GetDirectionRotation2(&angles);
     return out;
 }
-void Turret_Construct(LevelActor *owner, struct TurretSetupState *record)
+void Turret_Construct(LevelActor *owner, Dest *record)
 {
     ((record->table) = (g_turretDispatchTable));
-#line 182
-    ((record->first) = (Turret_Advance));
-#line 183
-    ((record->second) = (Turret_DecreaseHealth));
-#line 184
-    ((record->third) = (Turret_CalcOrientMtx));
-#line 185
-    ((record->fourth) = (Turret_SpecialEffects));
-#line 186
+    ((record->enter) = (Turret_Advance));
+    ((record->hit) = (Turret_DecreaseHealth));
+    ((record->callback11C) = (Turret_CalcOrientMtx));
+    ((record->updateAngle) = (Turret_SpecialEffects));
     if (owner->type == 1036) {
-        record->a = 0;
-        record->b = 0;
-        ((record->fourth) = (Turret_SpecialEffects));
-#line 190
-        record->rate = 200;
-        record->c = 0;
-        record->range = k_turretInitialRange;
-        record->speed = k_turretInitialSpeeds[0];
+        record->charge = 0;
+        record->chargeReserve = 0;
+        ((record->updateAngle) = (Turret_SpecialEffects));
+        record->actionDuration = 200;
+        record->restPitch = 0;
+        record->initialCharge = k_turretInitialRange;
+        record->pitch = k_turretInitialSpeeds[0];
     }
 }
 
-void Turret_Setup(LevelActor *actor, struct TurretSetupState *turret) {
+void Turret_Setup(LevelActor *actor, Dest *turret) {
     s32 flags;
     ActorMotionDefinition *record;
 
     record = &(((ActorMotionResource *)(actor->definition)))->motion;
-#line 202
     if (actor->type == 1036) {
-        turret->speed = k_turretInitialSpeeds[1];
+        turret->pitch = k_turretInitialSpeeds[1];
     } else {
-        turret->speed = 0.0f;
+        turret->pitch = 0.0f;
     }
-    turret->pad128 = 0;
-    turret->threshold = record->eventThreshold;
+    turret->actionTimer = 0;
+    turret->motionThreshold = record->eventThreshold;
 
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
         if (record->flags & 0x1000) {
@@ -229,18 +222,16 @@ void Turret_Setup(LevelActor *actor, struct TurretSetupState *turret) {
     } else {
         Actor_RequestActorState(actor, turret, 64);
     }
-    turret->state = 0;
+    turret->requestedState = 0;
 }
 
-void Turret_Advance(char *actor, Obj *state) {
-    if (((uintptr_t)(state->hook))!= 0 && ((uintptr_t)(((struct Hook *)(state->hook))->fn))!= 0) {
-#line 231
-        ((void (*)(void *, void *))(((struct Hook *)(state->hook))->fn))(actor, state);
-#line 232
+void Turret_Advance(char *actor, Dest *state) {
+    if (state->entry != 0 && ((StateEntry *)(state->entry))->update != 0) {
+        ((void (*)(void *, void *))(((StateEntry *)(state->entry))->update))(actor, state);
     }
     if (((LevelActor *)(actor))->type == 1036) {
-        state->timer += g_frameElapsedTime;
-        if (k_turretStateTimeout < state->timer || state->count <= 0) {
+        state->restPitch += g_frameElapsedTime;
+        if (k_turretStateTimeout < state->restPitch || state->actionDuration <= 0) {
             Actor_RequestActorState(actor, state, 64);
         }
     }

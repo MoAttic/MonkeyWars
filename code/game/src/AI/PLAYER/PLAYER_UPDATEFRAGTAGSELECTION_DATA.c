@@ -5,6 +5,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "GFX/PLAYER_UPDATEFRAGTAGSELECTION_DATA.H"
@@ -75,9 +76,8 @@ static inline float getYaw(void) {
 
 extern void Playerai_InitializePlayerHealth(void *player);
 
-void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused) {
-    Playerai_ApplyPeriodicDamage(((void *)(player)), unused, 5, 27);
-#line 79
+void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused) {
+    Playerai_ApplyPeriodicDamage(player, (s32)(uintptr_t)unused, 5, 27);
 }
 
 void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {
@@ -240,26 +240,23 @@ void Playerai_BuildEyeMarkerTransform(SharedPlayer *player) {
 }
 
 void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerIndex) {
-    struct PlayerWorldActorTables *world = playerWorld;
+    CPlayerPool *world = playerWorld;
     SharedPlayer *actor;
     s32 eligibleOrdinal;
 
     actor = 0;
     eligibleOrdinal = 0;
     if (eligiblePlayerIndex < 8U) {
-        actor = ((void *)(world->players));
-#line 249
+        actor = (SharedPlayer *)(world->m_ActiveList.head);
         if (actor != 0) {
             do {
                 if ((u8)((struct Shared_ControlView *)(actor->record))->resetFlag == 0) {
-#line 252
                     if (eligibleOrdinal == (s32) eligiblePlayerIndex) {
                         return actor;
                     }
                     eligibleOrdinal += 1;
                 }
                 actor = ((SharedPlayer *)(actor->next));
-#line 258
             } while (actor != 0);
         }
     }
@@ -267,63 +264,52 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
 }
 
 void Playerai_ClearPlayerResetFlags(char *object) {
-    struct PlayerWorldActorTables *world = (void *)object;
-    SharedPlayer *record = ((void *)(world->players));
-#line 267
+    CPlayerPool *world = (CPlayerPool *)object;
+    SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     while (record != 0) {
         Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
-#line 269
         if ((u8)nested->resetFlag == 1) {
             nested->resetFlag = 0;
         }
         record = ((SharedPlayer *)(record->next));
-#line 273
     }
 }
 
 void Playerai_ResetAllPlayerHealth(void *object) {
-    struct PlayerWorldActorTables *world = (void *)object;
-    SharedPlayer *record = ((void *)(world->players));
-#line 279
+    CPlayerPool *world = (CPlayerPool *)object;
+    SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     if (record != 0) {
         do {
             ((struct Shared_ControlView *)(record->record))->transientFlag = 0;
-#line 282
             Playerai_InitializePlayerHealth(record);
             record = ((SharedPlayer *)(record->next));
-#line 284
         } while (record != 0);
     }
 }
 
 s32 Playerai_CountEligiblePlayers(char *object) {
-    struct PlayerWorldActorTables *world = (void *)object;
-    SharedPlayer *record = ((void *)(world->players));
-#line 291
+    CPlayerPool *world = (CPlayerPool *)object;
+    SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     s32 count = 0;
     while (record != 0) {
         Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
-#line 294
         if ((u8)nested->resetFlag == 0) {
             count += 1;
         }
         record = ((SharedPlayer *)(record->next));
-#line 298
     }
     return count;
 }
 
 s32 Playerai_CountActivePlayers(char *object) {
-    struct PlayerWorldActorTables *world = (void *)object;
-    SharedPlayer *record = ((void *)(world->players));
-#line 305
+    CPlayerPool *world = (CPlayerPool *)object;
+    SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     s32 count = 0;
     while (record != 0) {
         if (record->controlKind != 0) {
             count += 1;
         }
         record = ((SharedPlayer *)(record->next));
-#line 311
     }
     return count;
 }

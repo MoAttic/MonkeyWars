@@ -22,7 +22,7 @@ extern void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request);
 
 enum {
     CACHE_LOAD_JOBS = 528,
-    CACHE_COMPLETION_SLOTS = 256,
+    CACHE_COMPLETION_SLOTS = 1024,
     CACHE_REQUEST_FLAG_READING = 2,
     CACHE_REQUEST_FLAG_FINALIZE = 4,
     CACHE_REQUEST_FLAG_DECODE = 8,

@@ -1,6 +1,7 @@
 #ifndef COMMON_SCENE_RESOURCE_STATE_H
 #define COMMON_SCENE_RESOURCE_STATE_H
 #include "TYPES.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 
 struct CActiveLink {
     void *prev;
@@ -33,27 +34,16 @@ typedef struct EntryBlock {
     s32 half, remaining;
     u8 *next;
 } EntryBlock;
-typedef struct PoolSlot {
-    u8 kind;
-    char pad1[0x17];
-    void *definition;
-    char pad1C[0x5C - 0x1C];
-    s32 word5C;
-    char pad60[0x1DC - 0x60];
-    s32 word1DC;
-    char pad1E0[4];
-    s32 word1E4;
-    void *prev, *next, *livePrev, *liveNext;
-} PoolSlot;
-
-typedef struct SlotPool {
-    PoolSlot slots[128];
-    IntrusiveList freeList;
-    IntrusiveList liveList;
-    IntrusiveList groups[3];
-    s32 owner;
-    s32 count;
-} SlotPool;
+struct EffectSystem {
+    Shared_Particle effects[128];
+    IntrusiveList free;
+    IntrusiveList groups;
+    IntrusiveList lists[3];
+    void *resource;
+    void *last;
+};
+typedef struct EffectSystem EffectSystem;
+typedef struct EffectSystem SlotPool;
 
 typedef struct SceneLevelResources {
     void *levelIndexResourceHandle, *collisionResourceHandle, *gridBoundsResourceHandle;

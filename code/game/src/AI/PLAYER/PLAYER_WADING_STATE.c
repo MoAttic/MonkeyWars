@@ -28,28 +28,20 @@
 
 extern s32 g_globalGameplayFlags[];
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
-extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateWadingState *, char *);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-/* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
-static CVector3 soundPositionFromWords(const s32 *words) {
-    CVector3 position;
-    __builtin_memcpy(&position, words, sizeof(position));
-    return position;
-}
-#line 33
 
-static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateWadingState *body) {
-    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->flags & 0xC0000)
-        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
-#line 37
+static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
+    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->motionState & 0xC0000)
+        && (((LinkedWorldFlagsView *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }
     return 0;
 }
 
-void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState *body) {
+void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body) {
     s32 idle;
 
     if (player->verticalSpeed == 0.0f) {
@@ -60,7 +52,7 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
     Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters);
-    if (!(body->flags & 0x2000)) {
+    if (!(body->motionState & 0x2000)) {
         TeamSelect_EmptyWeaponWheelHook();
         Player_SetPlayerState(player, body, 3);
         return;
@@ -93,8 +85,7 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
         player->soundTime += g_frameElapsedTime;
         if (5.12f < player->verticalSpeed && 11.25f < player->soundTime) {
             player->soundTime = 0.0f;
-            G_SoundAt(g_playerClimbMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
-#line 88
+            G_SoundAt(g_playerClimbMovementParameters.strokeSound, body->position0, -1);
         }
     }
 }

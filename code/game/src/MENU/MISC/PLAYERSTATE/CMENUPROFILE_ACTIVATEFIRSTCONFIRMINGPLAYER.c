@@ -11,6 +11,7 @@
 #include "stddef.h"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/GAME_SESSION.H"
 #include "MENU/MISC/CMENUPROFILE_ACTIVATEFIRSTCONFIRMINGPLAYER.H"
 
 /* Clears eight player active flags, then marks the first settings slot whose controller profile is active. */
@@ -115,7 +116,7 @@ s32 CMenuProfile_CountReadyConnectedPlayers(void) {
     rosterRecord = (char *)&g_gameSettings;
     controllerOffset = 0;
 loop_1:
-    if (*(s32 *) ((char *) g_controllerProfiles + controllerOffset) != 0) {
+    if (g_controllerProfiles[controllerIndex].connected != 0) {
         connectedCount += 1;
         if (((FlaggedRosterView *)rosterRecord)->flag == 0) {
             return 0;
@@ -123,7 +124,6 @@ loop_1:
     }
     rosterRecord += sizeof(Shared_PlayerSettingsRecord);
     controllerIndex += 1;
-    controllerOffset += 548;
     if (controllerIndex >= 4) {
         return connectedCount;
     }
@@ -144,7 +144,7 @@ s32 CMenuProfile_UpdateRoundEndDelay(void) {
     if ((120.0f) <= time) {
         base = &g_gameSettings.counters;
         base->teams = 0;
-        Playerai_EndRound((void *) ((char *) base - ((ptrdiff_t)offsetof(Shared_MenuData, game.counters))));
+        Playerai_EndRound(&g_gameSession.menu[0]);
         return 1;
     }
     return 0;

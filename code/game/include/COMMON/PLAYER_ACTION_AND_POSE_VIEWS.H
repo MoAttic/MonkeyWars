@@ -85,19 +85,6 @@ struct PlayerRangedPitchLimits {
     s8 pitchDivisor;
 };
 
-struct PlayerRangedPitchEventView;
-struct PlayerRangedPitchEventView {
-    char pad0[0x4];
-    s32 eventIndex;
-    char pad4[0x8 - 0x4 - sizeof(s32)];
-    void *actor;
-#line 105
-    char pad8[0x1C - 0x8 - sizeof(void *)];
-#line 106
-    void *pitchLimits;
-#line 107
-};
-
 extern float g_playerForceMarkerTilt;
 
 
@@ -169,9 +156,6 @@ extern void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot);
 
 
 extern s32 Playerai_IsStateThreeUpperAnimationGroup(struct SharedPlayer *player);
-
-struct PlayerRangedPitchEventView;
-typedef struct PlayerRangedPitchEventView PlayerRangedPitchEventView;
 
 extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor);
 

@@ -47,7 +47,7 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
         g_cachedCeilingCrossProduct.x = 0;
         g_cachedCeilingCrossProduct.z = 0;
         g_cachedCeilingCrossProduct.y = g_defaultCeilingNormalY;
-    } else if (((int)(node)) != g_cachedCeilingCrossProductNode) {
+    } else if ((void *)node != g_cachedCeilingCrossProductNode) {
 #line 51
         p = ((char *)(node->cur));
 #line 52
@@ -81,7 +81,7 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
         b.z = ((CollisionBuildVertex *)p)->z - ((CollisionBuildVertex *)q)->z;
         Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
     }
-    g_cachedCeilingCrossProductNode = ((int)(node));
+    g_cachedCeilingCrossProductNode = node;
 #line 72
     *out = g_cachedCeilingCrossProduct;
     return out;
@@ -558,7 +558,7 @@ f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z) {
     if (node == 0) {
         return 0.0f;
     }
-    if (((int)(node)) != g_cachedCeilingCrossProductNode) {
+    if ((void *)node != g_cachedCeilingCrossProductNode) {
 #line 542
         p = ((char *)(node->cur));
 #line 543
@@ -593,7 +593,7 @@ f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z) {
         Graphu64_CrossVectors(&g_cachedCeilingCrossProduct, &b, &a);
     }
     normal = g_cachedCeilingCrossProduct;
-    g_cachedCeilingCrossProductNode = ((int)(node));
+    g_cachedCeilingCrossProductNode = node;
 #line 564
     if (normal.y == 0.0f) {
         return ((((CollisionBuildVertex *)(node->prev)))->ceiling +

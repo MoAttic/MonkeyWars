@@ -93,6 +93,7 @@ typedef struct WeightSource WeightSource;
 
 /* Resource sections returned by GetPackSection, selectors 1 and 2. */
 #include "COMMON/BALLISTICPARAMS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 typedef struct BallisticResourceKeys {
     s32 tag;
@@ -102,10 +103,9 @@ typedef struct BallisticResourceKeys {
 typedef struct BallisticResourceRecords {
     s32 tag;
     s32 count;
-    BallisticParamsHolder records[1];
+    EffectEntry records[1];
 } BallisticResourceRecords;
 
-extern void *g_ballisticParameterResource;
 #if defined(__has_include)
 #endif
 #endif

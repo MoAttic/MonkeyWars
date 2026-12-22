@@ -1,5 +1,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/WORLD.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/LONE/ACTOR_DEFINITION_TABLE.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -11,6 +12,7 @@
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "particle/GOBJINST_PACKAFFINEMATRIXWORDS.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 
 
 extern f32 Gobjinst_GetActorHeight(FadedActorRenderView *actor);
@@ -67,9 +69,9 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, Resource
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_maskedModelViewEffectTuning[0];
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 148,
+            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
                           actor->position1, actor->rotation, position, 0, -1, 0);
-            effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
+            effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_maskedModelViewEffectTuning[1];
                 effect->radius = Gobjinst_GetActorRadius(actor) * scale;
@@ -79,7 +81,7 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, Resource
     }
 }
 
-void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attachmentMaskIndex, s32 boneMatrices)
+void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attachmentMaskIndex, void *boneMatrices)
 {
     ActorMatrixPackFlagsView *object = actor;
   AttachmentEventTableView *attachmentTable;
@@ -88,12 +90,13 @@ void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attach
   char *attachmentEntries;
   if ((object->matrixPackFlags) & mask)
   {
-    attachmentTable = GetPackSection(modelPack, 3);
-    attachmentCount = attachmentTable->entryCount;
+    const uint32_t modelKey = Geometry_ModelBlockKey(modelPack);
+    attachmentTable = Geometry_ModelAttachments(modelKey);
+    attachmentCount = attachmentTable != NULL ? attachmentTable->entryCount : 0;
     if (attachmentCount != 0)
     {
       attachmentEntries = &attachmentTable->entries;
-      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, ((void *)(boneMatrices)), actor, GetPackSection(modelPack, 5));
+      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, boneMatrices, actor, Geometry_ModelHitboxes(modelKey));
     }
   }
 }

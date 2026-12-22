@@ -37,7 +37,7 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
             if (found != 0) {
                 table = header;
                 obj->resourceName = LocatePackSection(table, key, index % table[0], &obj->resourceSize);
-                Geometry_ModelKeyRegister((uint32_t)obj->resourceName, (uint32_t)obj->model);
+                Geometry_ModelKeyRegisterIndexedResource((uint32_t)obj->resourceName, obj->model);
                 obj->loadedType = index;
                 Cache_ReleaseResource(0, found);
             }
@@ -49,11 +49,6 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
         resource = 0;
     }
     if (resource != 0) {
-        block = Cache_RequestPairedResource(0, g_litGeometryResourceKeyFlags, (void *)resource, ((CachedResource *)(obj->blockNode)), 8, obj, &Simpinst_BuildLitGeometryResource, &s_litVerticesText, 0);
-#line 52
-        if (block != 0) {
-            Cache_UnlockResource(0, (void *)block);
-        }
         Cache_UnlockResource(0, (void *)resource);
     }
 }

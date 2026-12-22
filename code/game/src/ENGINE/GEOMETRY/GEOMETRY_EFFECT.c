@@ -252,7 +252,11 @@ static void strip_triangle(R_Vertex *strip, size_t *length, const R_Vertex *a, c
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int submit(size_t length) {
-    return R_RibbonDraw(s_strip, (uint32_t)length, s_effect.material, &s_effect.model);
+    /* Vertices are already transformed into world space by convert(), so pass owner = 0 to R_RibbonDraw
+       rather than asking R_RibbonDraw to look up and reapply an R_INTERP_RIBBON pose. */
+    R_ModelState state = s_effect.model;
+    state.owner = 0;
+    return R_RibbonDraw(s_strip, (uint32_t)length, s_effect.material, &state);
 }
 
 /**

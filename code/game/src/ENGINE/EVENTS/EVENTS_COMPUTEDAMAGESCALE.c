@@ -1,6 +1,7 @@
 #include "COMMON/BOX_CONTACT.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/TARGET.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "SYSTEM/EVENT_DAMAGE_AND_IMPACT_VIEWS.H"
@@ -87,7 +88,6 @@ extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 extern void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableNodeFlag);
 #line 85
 
-extern void *g_gameplayCameraList;
 
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
 
@@ -192,7 +192,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     zero.x = 0;
     zero.y = 0;
     zero.z = 0;
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, actor, 0, 0, 233, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&point, 0, -1, kind == 5 ? 3 : 1);
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 233, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&point, 0, -1, kind == 5 ? 3 : 1);
     point.x = 0;
     point.y = 0;
     point.z = 0;
@@ -245,7 +245,7 @@ void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CV
     __builtin_memcpy(&fadeParams, &fadeParamsBits, sizeof fadeParams);
     NodeEventsStartCameraFadeAtPoint *node;
 
-    node = ((void *)(g_gameplayCameraList));
+    node = g_gameSession.players->active.head;
     while (node != 0) {
         if (Gsky_ContainsVisiblePoint(node, testPoint) != 0) {
             Gsky_StartFade(node, fadeParams.a, fadeParams.b, fadeParams.c, fadeParams.m_u8_Value4,
@@ -270,6 +270,6 @@ void Events_RequestActorPosition(void *source, void *target, s32 kind, CVector3 
     LevelActor *actor = (LevelActor *)target;
     (((SharedPlayer *)(actor->behavior.animation)))->requestedPosition = position;
 #line 251
-    Weapon_SpawnTargetPlayerFireEffect(actor, ((s32)(&actor->behavior.flags)), mode);
+    Weapon_SpawnTargetPlayerFireEffect(actor, &actor->behavior.flags, mode);
 #line 252
 }

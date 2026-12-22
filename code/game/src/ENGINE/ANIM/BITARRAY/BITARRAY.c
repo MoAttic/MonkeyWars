@@ -29,7 +29,7 @@ extern s32 Polytrak2_DecodeTrackSectionsEuX(void *, void *, s32, s32, s32, s32);
 #elif defined(VERSION_US)
 extern s32 Polytrak2_DecodeAndSmoothSampleTracks(void *, void *, s32, s32, s32, s32);
 #elif defined(VERSION_US_REV1)
-extern s32 Polytrak2_ExpandAnimationTracks(int, void *, s32, s32, s32, s32);
+extern s32 Polytrak2_ExpandAnimationTracks(const void *, void *, s32, s32, s32, s32);
 #else
 extern s32 Polytrak2_DecodeTrackSections(void *, void *, s32, s32, s32, s32);
 #endif
@@ -42,14 +42,12 @@ extern s32 g_motionTrackDecodeRotation;
 
 extern void Polytrak2_DecodeCubicSegment(Curve *compressedCurve);
 
-extern int Polytrak2_ReadBitsAtAddress(s32, unsigned int);
-
 extern f32 g_motionQuantizationRangeAndUnit[2];
 
-void Bitarray_ExpandCurveSamples(char **stream, f32 *out, s32 frames)
+void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
 {
     TrackBitarrayExpandCurveSamples track;
-    char *cursor;
+    uintptr_t cursor;
     s32 i;
 
     cursor = *stream;
@@ -58,11 +56,11 @@ void Bitarray_ExpandCurveSamples(char **stream, f32 *out, s32 frames)
         *out = Polytrak2_SampleAnimationCurve(&track, i, 0, 0);
         out += 4;
     }
-    cursor += track.stride * (track.keys * 4 + 6);
+    cursor += (uintptr_t)track.stride * (uintptr_t)(track.keys * 4 + 6);
     *stream = cursor;
 }
 
-void Bitarray_ReadStridedFloatSamples(s32 bitCursor, void *sampleRecords, s32 sampleCount)
+void Bitarray_ReadStridedFloatSamples(uintptr_t *bitCursor, void *sampleRecords, s32 sampleCount)
 {
   int firstSampleIndex;
   s32 rawSampleBits;
@@ -76,8 +74,7 @@ void Bitarray_ReadStridedFloatSamples(s32 bitCursor, void *sampleRecords, s32 sa
     do
     {
       sampleIndex += 1;
-      rawSampleBits = Polytrak2_ReadBitsAndAdvance(((u32 *)(bitCursor)), 32);
-#line 80
+      rawSampleBits = (s32)Polytrak2_ReadBitsAndAdvance(bitCursor, 32);
       *((f32 *) sampleOutput) = *((f32 *) (&rawSampleBits));
       sampleOutput += sizeof(CQuatern);
     }
@@ -117,7 +114,7 @@ Polytrak2_ExpandAnimationTracks
 #else
 Polytrak2_DecodeTrackSections
 #endif
-(((int)(a)), c, first->n14, 3, first->x, first->z) == 0) {
+(a, c, first->n14, 3, first->x, first->z) == 0) {
         return 0;
     }
     g_motionTrackDecodeTranslation = 0;
@@ -137,25 +134,21 @@ Polytrak2_ExpandAnimationTracks
 #else
 Polytrak2_DecodeTrackSections
 #endif
-(((int)(b)), d, first->n10, 4, first->x, first->z) != 0;
+(b, d, first->n10, 4, first->x, first->z) != 0;
 }
 
-/** Return the word at offset twelve. */
-int Bitarray_GetCurveBitAddress(char *object) {
+/** Return the segment bit address of a curve stream. */
+uintptr_t Bitarray_GetCurveBitAddress(char *object) {
     Stream *stream = (void *)object;
     return stream->segmentBitAddress;
 }
 
 void Bitarray_SeekCurveSegment(Stream *compressedCurve, u32 sampleIndex) {
     u32 segmentSampleCounts[64];
-    s32 segmentSampleCount;
-    s32 segmentBitOffset;
-    s32 firstSegmentBitAddress;
+    uintptr_t firstSegmentBitAddress;
     s32 segmentBitStride;
-    s32 segmentBitCursor;
+    uintptr_t segmentBitCursor;
     s32 segmentIndex;
-    u32 *sampleCountCursor;
-    u32 sampleCount;
     u32 activeSegmentStart;
     u32 segmentEndSample;
     u32 segmentStartSample;

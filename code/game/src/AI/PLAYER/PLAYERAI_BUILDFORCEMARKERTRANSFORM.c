@@ -1,6 +1,7 @@
 #include "COMMON/INTEGERSTATE1250.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
@@ -35,7 +36,7 @@ void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *po
     f32 bestDist;
     f32 distSq;
 
-    node = ((SharedPlayer *)(forcePlayerList->head));
+    node = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head);
 #line 39
     bestDist = 0.0f;
     bestNode = 0;
@@ -93,53 +94,31 @@ void Playerai_DrawForceMarker(char *player) {
 }
 
 void Playerai_ClearDamageTimers(void *player) {
-    s32 effectIndex;
-    char *effectBase;
-    effectIndex = 4;
-    effectBase = (char *)&((SharedPlayer *)player)->actor.rotation.y;
-    do {
-        (((struct PlayerForceMarkerStateView *) ((s8 *) effectBase))->remainingTime) = 0;
-        effectIndex -= 1;
-        effectBase -= sizeof(Timer);
-    } while (effectIndex >= 0);
+    SharedPlayer *owner = (SharedPlayer *)player;
+    for (s32 i = 0; i < 5; i++) {
+        owner->damageTimers[i].m_FramesRemaining = 0.0f;
+    }
 }
 
-void Playerai_ResetDamageTimers(s32 playerAddress) {
-    s32 effectIndex;
-    void *effectBase;
-    effectIndex = 4;
-    effectBase = ((void *)(playerAddress + 4 * sizeof(Timer)));
-#line 109
-    do {
-        (((struct PlayerForceMarkerStateView *) ((s8 *) effectBase))->remainingTime) = 0;
-        effectIndex -= 1;
-        effectBase -= sizeof(Timer);
-    } while (effectIndex >= 0);
+void Playerai_ResetDamageTimers(void *player) {
+    Playerai_ClearDamageTimers(player);
 }
 
-/* Starts a timer in the first of the object's five 24-byte slots at 0x1248 whose remaining time is not
-   positive: records the kind, target, a zero elapsed value and the tag, sets the duration to rate
+/* Starts a timer in the first of the player's five damage-over-time slots whose remaining time is not
+   positive: records the source, target, a zero elapsed value and the tag, sets the duration to rate
    times g_playerDamageTimerDurationScale and the step to target over duration. */
-
-
-
-
-
-void Playerai_StartDamageTimer(PlayerEffectTimerSet *obj, float target, float rate, int kind, int tag) {
-    int i;
-
-    for (i = 0; i < 5; i++) {
-        Timer *t = &obj->timers[i];
+void Playerai_StartDamageTimer(void *obj, float target, float rate, void *source, int tag) {
+    SharedPlayer *player = (SharedPlayer *)obj;
+    for (int i = 0; i < 5; i++) {
+        PlayerDamageTimer *t = &player->damageTimers[i];
         if (t->m_FramesRemaining <= 0.0f) {
-            t->kind = kind;
+            t->m_pDamageSource = source;
             t->m_TotalDamage = target;
             t->m_DamageIssued = 0.0f;
             t->m_bIsInflator = tag;
             t->m_FramesRemaining = rate * g_playerDamageTimerDurationScale;
-            do {
-                t->m_DamagePerFrame = target / t->m_FramesRemaining;
-                return;
-            } while (0);
+            t->m_DamagePerFrame = target / t->m_FramesRemaining;
+            return;
         }
     }
 }

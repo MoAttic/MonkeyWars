@@ -309,7 +309,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     s8 controlMode;
     struct ControllerProfile *controller;
 
-    profile = ((Shared_ActorView *)player)->controls;
+    profile = (AiProfile *)player->profile;
 #line 51
     sensitivity = 1.0f - (player->state7EC * 0.99f);
     controller = ((struct ControllerProfile *)(input->controller));

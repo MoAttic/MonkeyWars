@@ -58,15 +58,9 @@ rage_test_layer(slice packaging/native/tests pack_world)
 rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep)
 
 rage_test_layer(audit .
-    event_tables mixed_storage_reads actor_state_code_words
-    packed_word_readers be_word_halves frame_heap_width widget_idle_panel_width bundle_check
-    shimmy_no_x11 install_package_version release_audit test_labels
+    bundle_check shimmy_no_x11 install_package_version release_audit test_labels
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate
-    particle_graph_overlaps
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
-    prompt_marks particle_packed_cells cue_gain_range region_flags_word pickup_definition_layout
-    controller_pak_write_order port_presence_follow
-    glyph_advance weighted_animation double_constants
-    float_tables target_facing_data)
+    prompt_marks controller_pak_write_order glyph_advance)

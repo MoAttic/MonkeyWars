@@ -274,6 +274,11 @@ static void test_register_and_views(void) {
     R_ModelRelease(model);
     R_ModelRelease(model);
     R_ModelRelease(R_MODEL_INVALID);
+    /* Flush the retired model slot so the next test begins with a clean table. */
+    R_FramePacket flush = {0};
+    frame_open();
+    frame_close(&flush);
+    R_FramePacketFree(&flush);
 
     float projection[16], modelview[16], back_p[16], back_m[16];
     R_MatrixIdentity(projection);

@@ -370,7 +370,7 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(!inst_level_write_all("export_work", world, size, count_write, &levels) && levels == 37, "37 levels export");
     Test_Check(!inst_level_write_roots("export_work", world, size, count_write), "24 root groups export");
     size_t whoosh = 0;
-    Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 13, "13 whoosh frames export");
+    Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
     Test_Check(!inst_model_count(world, size, &objects) && objects == 347, "347 objects");
     for (size_t i = 0; i < objects; ++i) {
         uint8_t *glb;

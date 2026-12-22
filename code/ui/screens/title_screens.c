@@ -151,7 +151,6 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
         {.kind = MWUI_IMAGE, .text_key = "whoosh_09", .weight = 1.0f},
         {.kind = MWUI_IMAGE, .text_key = "whoosh_10", .weight = 1.0f},
         {.kind = MWUI_IMAGE, .text_key = "whoosh_11", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_12", .weight = 1.0f},
     };
     static MwuiNode cover;
     static const MwuiNode rows[] = {

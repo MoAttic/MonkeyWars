@@ -14,14 +14,18 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
+#include "COMMON/CHANNEL.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "CINEMA/CINEMA.H"
 #include "CAMERA/CAMERA.H"
+#include "motech/engine.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 
-extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state);
+extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
 
 static struct {
-    RaceViewportState state;
+    struct ScreenMessageOwner state;
     GameplayCamera cams[4];
 } arena;
 
@@ -50,11 +54,17 @@ void List_PrependIntrusive(void *list, void *node) { (void)list; (void)node; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 s32 Cinema_GetPlaybackPauseState(void) { return 0; }
-/* The committed 3 PLAYER LAYOUT (ui/ui_menu.h): the test sets it before each layout. */
-static int three_player_centred = 1;
-int mwui_three_player_centred(void) { return three_player_centred; }
-
 static int failures;
+
+/* The real engine and cvar table: g_threePlayerLayout is 0 for QUARTERS (the cartridge layout) and 1 for THIRDS (the
+ * third view centred). The test sets the cvar before each layout. */
+static MoTechEngine *engine;
+static void set_three_player_layout(int thirds) {
+    if (motech_cvar_set(motech_engine_cvars(engine), "g_threePlayerLayout", thirds ? "1" : "0") != MOTECH_OK) {
+        printf("FAIL: g_threePlayerLayout refused\n");
+        failures++;
+    }
+}
 #define EXPECT(cond, ...) do { if (!(cond)) { failures++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 typedef struct Rect { float left, top, width, height; } Rect;
@@ -67,8 +77,8 @@ static void layout(int count, const int *enabled, int transition, int twoPlayerP
     for (i = 0; i < 4; i++) g_gameSettings.slots[i].enabled = enabled ? (u8)enabled[i] : 0;
     g_gameSettings.counters.transitionActive = transition;
     g_gameSettings.twoPlayerScreenPreference = (u8)twoPlayerPref;
-    arena.state.header.views.count = count;
-    SET_LINK(arena.state.header.views.head, &arena.cams[0]);
+    arena.state.active.count = count;
+    SET_LINK(arena.state.active.head, &arena.cams[0]);
     for (i = 0; i + 1 < count; i++) SET_LINK(arena.cams[i].next, &arena.cams[i + 1]);
     Camera_UpdateViewportLayoutAndBounds(&arena.state);
     for (i = 0; i < count; i++) {
@@ -101,7 +111,7 @@ static const char *const k_combo_names[4] = { "slots 0 1 2", "slots 0 1 3", "slo
 
 static void test_three_players_for_every_slot_combination(void) {
     int i;
-    three_player_centred = 1;
+    set_three_player_layout(1);
     for (i = 0; i < 4; i++) three_players(k_combos[i], 0, k_combo_names[i]);
     three_players(k_combos[0], 1, "framing transition");
 }
@@ -113,7 +123,7 @@ static void test_three_players_classic(void) {
     Rect r[3];
     char label[80];
     int i, slot, view;
-    three_player_centred = 0;
+    set_three_player_layout(0);
     for (i = 0; i < 4; i++) {
         layout(3, k_combos[i], 0, 0, r);
         for (slot = 0, view = 0; slot < 4; slot++) {
@@ -131,7 +141,7 @@ static void test_three_players_classic(void) {
     expect_rect("classic transition view 1", r[0], 4, 6, 156, 114);
     expect_rect("classic transition view 2", r[1], 160, 6, 156, 114);
     expect_rect("classic transition view 3", r[2], 4, 120, 156, 114);
-    three_player_centred = 1;
+    set_three_player_layout(1);
 }
 
 /* The option changes only the three player layout. */
@@ -140,15 +150,15 @@ static void test_other_counts_ignore_the_option(void) {
     int count, i;
     for (count = 1; count <= 4; count++) {
         if (count == 3) continue;
-        three_player_centred = 1;
+        set_three_player_layout(1);
         layout(count, 0, 0, 0, centre);
-        three_player_centred = 0;
+        set_three_player_layout(0);
         layout(count, 0, 0, 0, classic);
         for (i = 0; i < count; i++)
             EXPECT(memcmp(&centre[i], &classic[i], sizeof centre[i]) == 0,
                    "%d players: view %d moved with the 3 PLAYER LAYOUT option", count, i + 1);
     }
-    three_player_centred = 1;
+    set_three_player_layout(1);
 }
 
 static void test_one_player(void) {
@@ -177,12 +187,18 @@ static void test_four_players(void) {
 }
 
 int main(void) {
+    engine = motech_engine_create(nullptr);
+    assert(engine != nullptr);
+    assert(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK);
+    Sys_EngineBind(engine);
     test_three_players_for_every_slot_combination();
     test_three_players_classic();
     test_other_counts_ignore_the_option();
     test_one_player();
     test_two_players();
     test_four_players();
+    Sys_EngineBind(nullptr);
+    motech_engine_destroy(engine);
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     printf("camera split: ok\n");
     return 0;

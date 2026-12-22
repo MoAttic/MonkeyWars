@@ -10,10 +10,11 @@ function(rage_engine_test name source)
     rw_warnings(${name})
     if(NOT test_NO_TEST)
         add_test(NAME ${name} COMMAND ${name} ${test_ARGS})
-        if(NOT test_LABELS)
-            set(test_LABELS unit)
+        if(test_LABELS)
+            set_tests_properties(${name} PROPERTIES LABELS "${test_LABELS}")
+        else()
+            set_tests_properties(${name} PROPERTIES LABELS unit)
         endif()
-        set_tests_properties(${name} PROPERTIES LABELS "${test_LABELS}")
         if(test_TIMEOUT)
             set_tests_properties(${name} PROPERTIES TIMEOUT ${test_TIMEOUT})
         endif()
@@ -23,8 +24,7 @@ function(rage_engine_test name source)
     endif()
 endfunction()
 
-set(dummy_env "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
-rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c ENVIRONMENT "${dummy_env}")
+rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c ENVIRONMENT SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy)
 rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST)
 add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames)
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE
@@ -35,8 +35,8 @@ endforeach()
 
 # Native draws through the GPU backend, read back from the frame. It needs a Vulkan device, so it
 # carries the image label and not the unit one. SDL's offscreen video driver gives it a window without a display.
-set(gpu_env "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
-rage_engine_test(r_test_draw_gpu code/renderer/tests/test_draw_gpu.c LABELS image ENVIRONMENT "${gpu_env}"
+rage_engine_test(r_test_draw_gpu code/renderer/tests/test_draw_gpu.c LABELS image
+    ENVIRONMENT SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
     ARGS "${CMAKE_CURRENT_BINARY_DIR}/native-gpu")
 # Frame time of the backend for one to four players. A measurement tool, not a test.
 rage_engine_test(bench_draw_frames code/renderer/tests/bench_draw_frames.c NO_TEST)

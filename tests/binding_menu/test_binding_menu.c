@@ -55,6 +55,8 @@ static void key_capture_binds_and_saves(void)
  */
 static void escape_cancels(void)
 {
+    const char *keys[8];
+    const size_t before = UI_BindingKeys(1, IN_ACT_B, keys, 8);
     TEST_CHECK(UI_BindingCapture(1, IN_ACT_B));
     InTest_Key(SDL_SCANCODE_ESCAPE, true);
     (void)InTest_Frame();
@@ -62,8 +64,7 @@ static void escape_cancels(void)
     TEST_CHECK(UI_BindingPoll() == -1);
     InTest_Key(SDL_SCANCODE_ESCAPE, false);
     (void)InTest_Frame();
-    const char *keys[8];
-    TEST_CHECK(UI_BindingKeys(1, IN_ACT_B, keys, 8) == 0);
+    TEST_CHECK(UI_BindingKeys(1, IN_ACT_B, keys, 8) == before);
 }
 
 /**

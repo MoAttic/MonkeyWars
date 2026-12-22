@@ -872,6 +872,26 @@ int Sys_Main(int argc, char **argv) {
 #if !defined(__ANDROID__)
     install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless(options.no_dialog, options.offscreen, false));
 #endif
+    if (options.item_count > 0 && !options.extract_only && !options.verify_assets) {
+        const MoTechEngineConfig check_cfg = {.fixed_hz = 60.0, .fs = motech_fs_posix()};
+        MoTechEngine *check_engine = motech_engine_create(&check_cfg);
+        if (!check_engine) {
+            Sys_CrashUninstall();
+            return EXIT_RUNTIME;
+        }
+        engine = check_engine;
+        motech_console_set_reader(motech_engine_console(check_engine), script_read, user_dir);
+        const bool ok = Sys_CvarsRegister(motech_engine_cvars(check_engine)) == MOTECH_OK &&
+                        Sys_OptionsApply(check_engine, &options, error, sizeof error);
+        Sys_OptionsRelease(motech_engine_cvars(check_engine));
+        engine = nullptr;
+        motech_engine_destroy(check_engine);
+        if (!ok) {
+            fprintf(stderr, "%s\n", error);
+            Sys_CrashUninstall();
+            return EXIT_USAGE;
+        }
+    }
     if (!prepare_assets(&options, user_dir, base, &code)) {
         Sys_CrashUninstall();
         return code;

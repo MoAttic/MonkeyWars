@@ -54,6 +54,10 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     float w, h;
     if (!mwui_measure(scene->root, scene->theme, scale, &w, &h))
         return -1;
+    if (scene->root->kind != MWUI_PANEL) {
+        w = target_w;
+        h = target_h;
+    }
     *words_up = true;
     if (scene->animated && !at_full_size) {
         if (!(scene->open_x > 0.0f) || !(scene->open_y > 0.0f))

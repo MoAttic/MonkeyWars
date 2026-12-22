@@ -57,7 +57,7 @@ typedef enum TitleWhooshPhase {
 } TitleWhooshPhase;
 
 /** Frames of the sweep: frame 0 to TITLE_WHOOSH_LAST_FRAME, the last one solid. */
-enum { TITLE_WHOOSH_LAST_FRAME = 12 };
+enum { TITLE_WHOOSH_LAST_FRAME = 11 };
 
 /** The cue the sweep sounds. */
 enum { TITLE_WHOOSH_CUE = 3715 };

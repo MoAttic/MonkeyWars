@@ -250,7 +250,7 @@ int main(int argc, char **argv) {
     const InstRom *us = &rom[1], *de = &rom[4];
     InstLayoutResult result;
     char listing[512];
-    static char before[262144], after[262144];
+    static char before[1048576], after[1048576];
 
     /* us */
     install(&dump[1], 1, us, 1, &result);

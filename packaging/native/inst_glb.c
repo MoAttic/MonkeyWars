@@ -249,19 +249,23 @@ static int describe(const InstGlbModel *m, size_t views[8][2], size_t total, Tex
     bad = bad || put(t, "]");
     if (textures) {
         bad = bad || put(t, ",\"textures\":[");
-        for (uint32_t i = 0; !bad && i < textures; ++i) bad = put(t, "%s{\"sampler\":%u,\"source\":%u}", i ? "," : "", i, i);
+        for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
+            if (m->materials[i].image[0]) {
+                bad = put(t, "%s{\"sampler\":%u,\"source\":%u}", k ? "," : "", i, k);
+                ++k;
+            }
         bad = bad || put(t, "],\"images\":[");
         for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
             if (m->materials[i].image[0]) bad = put(t, "%s{\"uri\":\"%s\"}", k++ ? "," : "", m->materials[i].image);
-        bad = bad || put(t, "],\"samplers\":[");
-        for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i) {
-            const InstGlbMaterial *a = &m->materials[i];
-            if (a->image[0])
-                bad = put(t, "%s{\"wrapS\":%u,\"wrapT\":%u,\"magFilter\":%u,\"minFilter\":%u}", k++ ? "," : "", a->wrap_s,
-                          a->wrap_t, a->filter, a->filter);
-        }
         bad = bad || put(t, "]");
     }
+    bad = bad || put(t, ",\"samplers\":[");
+    for (uint32_t i = 0; !bad && i < m->material_count; ++i) {
+        const InstGlbMaterial *a = &m->materials[i];
+        bad = put(t, "%s{\"wrapS\":%u,\"wrapT\":%u,\"magFilter\":%u,\"minFilter\":%u}", i ? "," : "", a->wrap_s,
+                  a->wrap_t, a->filter, a->filter);
+    }
+    bad = bad || put(t, "]");
     static const char *const kind[4] = {"VEC3", "VEC3", "VEC2", "VEC4"};
     static const unsigned component[6] = {5126, 5126, 5126, 5121, 5123, 5126};
     static const char *const joint_kind[2] = {"VEC4", "VEC4"};

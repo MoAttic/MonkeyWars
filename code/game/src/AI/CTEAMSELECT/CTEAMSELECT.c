@@ -163,7 +163,7 @@ s32 TeamSelect_GetEightWayStickSlot(TeamMenuPlayerControllerView *player) {
     ControllerAxesView *controller;
     s8 x;
     s8 y;
-    controller = ((ControllerAxesView *)((Shared_ActorView *)player)->controller);
+    controller = ((ControllerAxesView *)((Player *)player)->weaponAnimation);
 #line 161
     x = controller->x;
     y = controller->y;
@@ -211,12 +211,12 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     s16 alternate;
     char *ammo;
 
-    held = (((struct ControllerButtonFlagsView *)(((Shared_ActorView *)player)->controller)))->buttons & 0x8000;
+    held = (((struct ControllerButtonFlagsView *)(((Player *)player)->weaponAnimation)))->buttons & 0x8000;
 #line 208
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((Shared_ActorView *)player)->controls)))->fragTagEnabled == 1) {
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((Player *)player)->profile)))->fragTagEnabled == 1) {
 #line 212
         held = 0;
         menu[0] = 3;
@@ -297,15 +297,15 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, DraftPlayer17F4C *player, s32 u
     if (player->blocked) return;
     if (((Shared_ActorView *)player)->stun > 0.0f) return;
     if (Cinema_IsSequenceActive()) return;
-    state->m_QuickSelect = ((DraftConfig17F4C *)(((Shared_ActorView *)player)->controls))->mode == 1;
+    state->m_QuickSelect = ((DraftConfig17F4C *)(((Player *)player)->profile))->mode == 1;
     const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
     if (!nativeHeld) {
     if (((Player *)player)->state == 14) {
         if (!player->enabled) return;
-        if (((DraftInput17F4C *)(((Shared_ActorView *)player)->controller))->pressed & 0x8000) ((Shared_ActorView *)player)->nextWeapon = Weapon_PickRandomArmedWeapon(player);
-    } else if ((((DraftInput17F4C *)(((Shared_ActorView *)player)->controller))->held & 0x8000) && ((DraftConfig17F4C *)(((Shared_ActorView *)player)->controls))->mode) {
+        if (((DraftInput17F4C *)(((Player *)player)->weaponAnimation))->pressed & 0x8000) ((Shared_ActorView *)player)->nextWeapon = Weapon_PickRandomArmedWeapon(player);
+    } else if ((((DraftInput17F4C *)(((Player *)player)->weaponAnimation))->held & 0x8000) && ((DraftConfig17F4C *)(((Player *)player)->profile))->mode) {
         ((Shared_ActorView *)player)->nextWeapon = Weaponai_NextAvailableWeapon(player);
-    } else if (((DraftConfig17F4C *)(((Shared_ActorView *)player)->controls))->mode != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
+    } else if (((DraftConfig17F4C *)(((Player *)player)->profile))->mode != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
         TeamSelect_UpdateWeaponWheelInput(&state->m_Mode, player, unused2);
     }
     }

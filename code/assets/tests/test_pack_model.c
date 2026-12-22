@@ -11,7 +11,7 @@ static void test_load(void)
 {
     char root[64];
     fx_tree(root, sizeof root);
-    uint8_t file[1024];
+    uint8_t file[2048];
     fx_write(root, "base", "models/0007.glb", file, fx_model(file, 2));
     MoTechVfs *vfs = fx_mount(root, nullptr);
     Pack_Model model;
@@ -45,7 +45,7 @@ static void test_refusals(void)
 {
     char root[64];
     fx_tree(root, sizeof root);
-    uint8_t file[1024];
+    uint8_t file[2048];
     size_t size = fx_model(file, 7);
     fx_write(root, "base", "models/0001.glb", file, size);
     size = fx_model(file, 2);

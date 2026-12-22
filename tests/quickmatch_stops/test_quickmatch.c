@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Quickmatch's range checks stop with a name instead of clamping, and the weapon id range is named once. */
+#define _POSIX_C_SOURCE 200809L
 #include "PORT/QUICKMATCH.H"
 #include "client/cl_quick_match.h"
 #include <assert.h>
+#include <signal.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 /** Gives every match type three arenas. */
 static int three_arenas(int kind)
@@ -48,33 +52,40 @@ static void check_roll(void)
     assert(!QuickMatch_Roll(&random, &choices, no_arenas, &setup));
 }
 
-static int stops;
-static const char *last_stop;
-
-long long dbg_boot_missing(const char *symbol)
+static void expect_abort(void (*fn)(void))
 {
-    ++stops;
-    last_stop = symbol;
-    return 0;
+    const pid_t pid = fork();
+    assert(pid >= 0);
+    if (pid == 0) {
+        fn();
+        _exit(0);
+    }
+    int status = 0;
+    assert(waitpid(pid, &status, 0) == pid);
+    assert(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
 }
+
+static void stop_humans_zero(void) { (void)Quickmatch_HumansOrStop(0); }
+static void stop_humans_seven(void) { (void)Quickmatch_HumansOrStop(7); }
+static void stop_bots_four(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_PLAYERS); }
+static void stop_tier_high(void) { (void)Quickmatch_TierOrStop(3); }
+static void stop_tier_neg(void) { (void)Quickmatch_TierOrStop(-1); }
 
 int main(void)
 {
     /* Human counts 1 to 4 pass, anything else is a named stop and no match. */
     for (int humans = 1; humans <= QUICKMATCH_PLAYERS; ++humans) assert(Quickmatch_HumansOrStop(humans) == humans);
-    assert(stops == 0);
-    assert(Quickmatch_HumansOrStop(0) == 0 && stops == 1 && strstr(last_stop, "human count") != NULL);
-    assert(Quickmatch_HumansOrStop(7) == 0 && stops == 2);
+    expect_abort(stop_humans_zero);
+    expect_abort(stop_humans_seven);
 
     /* Bot counts 0 to 3 pass. */
     for (int bots = 0; bots < QUICKMATCH_PLAYERS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);
-    assert(stops == 2);
-    assert(Quickmatch_BotsOrStop(QUICKMATCH_PLAYERS) == -1 && stops == 3);
+    expect_abort(stop_bots_four);
 
     /* Tiers 0 to 2 pass, a tier outside is a named stop and not tier 0. */
     for (int tier = 0; tier < QUICKMATCH_DIFFICULTY_TIERS; ++tier) assert(Quickmatch_TierOrStop(tier) == tier);
-    assert(stops == 3);
-    assert(Quickmatch_TierOrStop(3) == -1 && Quickmatch_TierOrStop(-1) == -1 && stops == 5);
+    expect_abort(stop_tier_high);
+    expect_abort(stop_tier_neg);
 
     /* A model slot id names a weapon flag only inside the weapon id range. */
     assert(Weapon_IndexOfModelId(WEAPON_MODEL_ID_BASE - 1) == -1);

@@ -123,6 +123,7 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
         s.w = theme->spacing.slider_w * scale;
         s.h = theme->spacing.row_h * scale;
     } else if (n->kind != MWUI_SPACER && n->kind != MWUI_VIEWPORT) {
+        s.w = theme->spacing.slider_w * scale;
         s.h = theme->spacing.row_h * scale;
     }
     if (n->min_w * scale > s.w)

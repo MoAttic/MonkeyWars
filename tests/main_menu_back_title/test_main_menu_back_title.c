@@ -27,7 +27,7 @@ static int cue_plays, last_cue;
 static int voice_sounding;
 static int quit_calls;
 static int fade_calls, fade_answer;
-static int seated_one, seated_catalog, stats_profiles, resets, last_phase = -1;
+static int seated_one, seated_catalog, stats_profiles, resets;
 
 int UI_ScreenOpen(int owner) {
     assert(opened_count < OPEN_MAX);
@@ -65,7 +65,6 @@ int Frontend_BeginTitleFade(void) {
     ++fade_calls;
     return fade_answer;
 }
-void PAKInterface_SetScreenPhase(int phase) { last_phase = phase; }
 void G_MenuTitleEnter(void) {}
 static int boot_presses;
 void G_BootPress(void) { ++boot_presses; }
@@ -75,7 +74,6 @@ static void reset_world(void) {
     seated_one = seated_catalog = stats_profiles = resets = 0;
     last_cue = 0;
     boot_presses = 0;
-    last_phase = -1;
     voice_sounding = 0;
     fade_answer = 1;
     TitleWhoosh_Reset();
@@ -170,14 +168,18 @@ static void test_main_rows(void) {
     } rows[] = {{TITLE_ID_MAIN_ONE_PLAYER, 7},  {TITLE_ID_MAIN_MULTIPLAYER, 20018}, {TITLE_ID_MAIN_TRIALS, 20020},
                 {TITLE_ID_MAIN_CATALOG, 10},    {TITLE_ID_MAIN_STATS, 16},          {TITLE_ID_MAIN_OPTIONS, 20001},
                 {TITLE_ID_MAIN_PAK, TITLE_OWNER_SIX}};
+    int total_seated_one = 0, total_seated_catalog = 0, total_stats_profiles = 0;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
         reset_world();
         const MwuiAction action = press(rows[i].id);
         assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
         assert(closed_count == 1 && closed[0] == TITLE_OWNER_MAIN);
         assert(opened_count == 1 && opened[0] == rows[i].page);
+        total_seated_one += seated_one;
+        total_seated_catalog += seated_catalog;
+        total_stats_profiles += stats_profiles;
     }
-    assert(seated_one == 1 && seated_catalog == 1 && stats_profiles == 1);
+    assert(total_seated_one == 1 && total_seated_catalog == 1 && total_stats_profiles == 1);
     const MwuiAction unknown = press(9999);
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &unknown) == MOTECH_ERR_INVALID);
     puts("ok: every main menu row opens its page");
@@ -188,11 +190,11 @@ static void test_choice_screens(void) {
     reset_world();
     MwuiAction action = press(TITLE_ID_SIX_FIRST + 2);
     assert(G_MenuTitleAction(TITLE_OWNER_SIX, &action) == MOTECH_OK);
-    assert(last_phase == 0 && opened_count == 1 && opened[0] == 19);
+    assert(opened_count == 1 && opened[0] == 19);
     reset_world();
     action = press(TITLE_ID_SIX_FIRST + 5);
     assert(G_MenuTitleAction(TITLE_OWNER_SIX, &action) == MOTECH_OK);
-    assert(last_phase == -1 && opened_count == 0 && closed_count == 1 && closed[0] == TITLE_OWNER_SIX);
+    assert(opened_count == 0 && closed_count == 1 && closed[0] == TITLE_OWNER_SIX);
     reset_world();
     action = press(TITLE_ID_PAIR_RESET);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);

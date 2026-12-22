@@ -196,8 +196,15 @@ int steel_cap_for_key_name(const char *name, SteelCap *out) {
     memset(out, 0, sizeof *out);
     if (!name || !*name)
         return -1;
-    if (!strncmp(name, "mouse", 5) && name[5] >= '1' && name[5] <= '9' && !name[6])
-        return steel_cap_for_mouse_button(name[5] - '0', out);
+    if (!strncmp(name, "mouse", 5) && name[5] >= '1' && name[5] <= '9' && !name[6]) {
+        int button = name[5] - '0';
+        /* Quake key names map mouse2 to right (SDL button 3) and mouse3 to middle (SDL button 2). */
+        if (button == 2)
+            button = 3;
+        else if (button == 3)
+            button = 2;
+        return steel_cap_for_mouse_button(button, out);
+    }
     snprintf(icon, sizeof icon, "kb_%s", name);
     return icon_or_blank(out, icon, name);
 }

@@ -15,7 +15,7 @@
 #include "skin_pixels.h"
 
 /* The sprite of group 16 that is the menu whoosh sweep, and the frames it holds. */
-enum { WHOOSH_SPRITE_ID = 103, WHOOSH_FRAMES = 13 };
+enum { WHOOSH_SPRITE_ID = 103, WHOOSH_FRAMES = 12 };
 
 /* The menu resource archive at the start of the graphics slice: word 0 is the texture table, word 1 its end, word 16 the
  * image block. A record is 28 bytes: bits per pixel at 8, width at 10, height at 12, colours at 14, image at 20, palette
@@ -142,7 +142,15 @@ static int write_image(const char *dir, const uint8_t *copy, size_t size, size_t
                    .stride = 4 * (size_t)image.width, .rows = image.rgba};
     uint8_t *bytes = nullptr;
     size_t bytes_size = 0;
-    const int bad = inst_png_write(&png, &bytes, &bytes_size) || write(path, bytes, bytes_size);
+    int bad = inst_png_write(&png, &bytes, &bytes_size);
+    if (!bad && write(path, bytes, bytes_size)) {
+        if (errno == EEXIST) {
+            free(bytes);
+            free(image.rgba);
+            return 0;
+        }
+        bad = -1;
+    }
     free(bytes);
     free(image.rgba);
     if (bad) return -1;

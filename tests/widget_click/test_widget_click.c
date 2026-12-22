@@ -8,7 +8,10 @@
 #include <string.h>
 
 #include "../../code/game/include/PORT/MENU_SEAM.H"
+#include "../../code/sys/sys_cvars.h"
+#include "../../code/sys/sys_engine.h"
 #include "../../code/ui/ui_screen.h"
+#include "motech/engine.h"
 #include "test_check.h"
 
 /* The owners ROUTER.c routes, in its order. */
@@ -93,6 +96,11 @@ static int layer_of(int owner)
  */
 int main(void)
 {
+    const MoTechEngineConfig cfg = {.fixed_hz = 60.0, .fs = motech_fs_posix()};
+    MoTechEngine *engine = motech_engine_create(&cfg);
+    Test_Check(engine != nullptr, "engine created");
+    Sys_EngineBind(engine);
+    Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     UI_ScreensRegisterAll();
     int clicks = 0;
     for (size_t s = 0; s < sizeof k_owners / sizeof k_owners[0]; ++s) {
@@ -133,5 +141,7 @@ int main(void)
         Test_Check(UI_ScreenClose(owner) == MOTECH_OK, what);
     }
     (void)printf("widget_click: %zu screens, %d clicks\n", sizeof k_owners / sizeof k_owners[0], clicks);
+    Sys_EngineBind(nullptr);
+    motech_engine_destroy(engine);
     return 0;
 }

@@ -300,7 +300,7 @@ int main(void)
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &kinds_scene), "a scene of the five new kinds sets");
     UI_SceneRow all[16];
     const int all_count = UI_SceneRows(UI_LAYER_MENU, all, 16);
-    Test_Check(all_count == 11, "the panel, image, grid, four cells, entry, viewport and bar are all solved");
+    Test_Check(all_count == 10, "the panel, image, grid, four cells, entry, viewport and bar are all solved");
     const UI_SceneRow *view = nullptr, *cell31 = nullptr, *cell34 = nullptr;
     for (int i = 0; i < all_count; ++i) {
         view = all[i].id == 43 ? &all[i] : view;

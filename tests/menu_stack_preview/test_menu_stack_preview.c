@@ -89,7 +89,18 @@ static void test_trees(void) {
             MwuiBox boxes[BOX_MAX];
             const int count = solve(root, windows[w][0], windows[w][1], boxes);
             assert(count > 0);
-            assert(mwui_focus_first(boxes, count) == (focus == TITLE_ID_NONE ? 0 : focus));
+            if (focus == TITLE_ID_NONE) {
+                assert(mwui_focus_first(boxes, count) == 0);
+            } else {
+                int found = 0;
+                for (int b = 0; b < count; ++b) {
+                    if (boxes[b].focusable && boxes[b].node->id == focus) {
+                        found = 1;
+                        break;
+                    }
+                }
+                assert(found);
+            }
             for (int b = 0; b < count; ++b) {
                 assert(boxes[b].rect.x0 >= 0.0f && boxes[b].rect.x1 <= windows[w][0]);
                 assert(boxes[b].rect.y0 >= 0.0f && boxes[b].rect.y1 <= windows[w][1]);

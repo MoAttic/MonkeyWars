@@ -19,7 +19,7 @@ make_repo() {
     for rel in \
         port.json code/sys/keep code/qcommon/keep code/sys/keep \
         code/renderer/keep code/client/keep code/ui/keep code/game/g_public.h \
-        packaging/keep tests/iface/keep tests/install/keep \
+        packaging/keep tests/install/keep \
         cmake/game.cmake tools/ci/check.sh; do
         mkdir -p "$dir/$(dirname "$rel")"
         if [ "$rel" = "port.json" ]; then

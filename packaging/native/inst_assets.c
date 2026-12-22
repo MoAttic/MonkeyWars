@@ -50,7 +50,7 @@ static const char *const RETAINED_TOPS[] = {"audio", "images", "data", "models",
 
 /* The pack folders a retained pack keeps, as pack relative paths: the sounds, the songs, their data, the cue table, the
  * world data, the menu and world images, the models and the levels. */
-static const char *const RETAINED_FOLDERS[] = {"audio/sfx", "audio/music", "data/music", "data/audio", "data/world",
+static const char *const RETAINED_FOLDERS[] = {"audio", "textures", "world", "data/audio", "data/world",
                                                "images/ui", "images/world", "models", "levels"};
 /* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
@@ -471,10 +471,7 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
                                  &mid_size) &&
                 !inst_song_json_write(song, &json, &json_size) &&
                 !payload_path_as(meta, sizeof meta, folder, list[i].kind, ordinal, "json")) {
-                char rel[96];
-                snprintf(rel, sizeof rel, "audio/sequence/%04zu.mid", ordinal);
-                bad = write_product(path, mid, mid_size) || write_product(meta, (const uint8_t *)json, json_size) ||
-                      inst_cue_add(&track_list, (uint32_t)ordinal, rel, 1.0f, true);
+                bad = write_product(path, mid, mid_size) || write_product(meta, (const uint8_t *)json, json_size);
             } else
                 bad = payload_path_as(path, sizeof path, folder, list[i].kind, ordinal, "bin") ||
                       write_product(path, song, list[i].size);
@@ -494,15 +491,13 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             free(wav);
             if (bad)
                 goto done;
-            char rel[96];
-            snprintf(rel, sizeof rel, "audio/adpcm/%04zu.wav", ordinal);
-            if (inst_cue_add(&cue_list, (uint32_t)ordinal, rel, 1.0f, false))
-                goto done;
         } else if (write_product(path, src + next, list[i].size)) {
             goto done;
         }
     }
-    if (!strcmp(slice->name, "audio") && inst_cues_write(dir, &cue_list, &track_list, write_product))
+    if (!strcmp(slice->name, "audio") &&
+        (inst_cues_decode(slice, src, list, count, &cue_list, &track_list) ||
+         inst_cues_write(dir, &cue_list, &track_list, write_product)))
         goto done;
     result = write_product(index_path, index, used) ? -1 : sync_dir(folder);
 done:

@@ -195,7 +195,7 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
 static bool set_for_run(MoTechCvarRegistry *cvars, const char *name, const char *value, char *error, size_t capacity) {
     const MoTechCvar *cvar = motech_cvar_find(cvars, name);
     if (!cvar) {
-        snprintf(error, capacity, "unknown variable %s", name);
+        snprintf(error, capacity, "runline: unknown cvar: %s", name);
         return false;
     }
     SysOverride *slot = nullptr;

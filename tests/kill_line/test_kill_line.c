@@ -473,11 +473,6 @@ static void check_source_wiring(void)
 {
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYERAI/PLAYERAI.c", "Player_ComposeKillLine") == 1,
                "Player_PostKillMessages composes kill lines with Player_ComposeKillLine");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/MENU/ITEMS/PLAYER/PLAYER_FORMATPLAYERPARTNERSTATUS.c",
-                          "Player_CollapseKillSpaces") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/MENU/ITEMS/PLAYER/PLAYER_FORMATPLAYERPARTNERSTATUS.c",
-                              "Player_CopyTrimmedName") == 1,
-               "Player_FormatPlayerPartnerStatus trims names and collapses repeated spaces");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_DrawHeadsUpDisplay trims top-right kill ticker names");

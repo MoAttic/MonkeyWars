@@ -267,6 +267,7 @@ static void run_unit_permutations(const char *work)
         if (mask == (1u << EDITION_COUNT) - 1u) {
             char dir[INST_PATH];
             snprintf(dir, sizeof dir, "%s/unit-i18n", work);
+            Test_Check(motech_fs_mkdirs(motech_fs_posix(), work) == MOTECH_OK, "create unit work dir");
             Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, dir) == MOTECH_OK, "clean unit i18n");
             Test_Check(inst_i18n_set_write(set, dir) == 0, "write combined 5-edition i18n");
             InstI18nSet *reloaded = inst_i18n_set_new();

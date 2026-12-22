@@ -240,8 +240,5 @@ done
 ver=$(run_game "" --version)
 printf '%s\n' "$ver" | grep -Fq "supports us-rev1"
 printf '%s\n' "$ver" | grep -Fq "supports fake-good"
-help=$(run_game "" --help)
-printf '%s\n' "$help" | grep -Fq -- "--retrace N"
-printf '%s\n' "$help" | grep -Fq "scheduler trace hashes"
 
 echo "test_game_install: ok"

@@ -1,5 +1,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include <stddef.h>
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include <stdio.h>
 #include <stdlib.h>
@@ -1665,14 +1666,14 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
             }
             break;
         case 3:
-            /* The 3 player layout is always centred: the first two views keep the top left
+            /* The g_threePlayerLayout option picks THIRDS (1): the first two views keep the top left
              * and top right panels and the third view is centred horizontally on the bottom half, whichever slots
-             * are enabled. CLASSIC: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
+             * are enabled. QUARTERS (0), the classic layout: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
              * 1 top right, 2 bottom left, 3 bottom right), or the views in order during a framing transition. */
             layout = &g_gameSettings.counters;
             settings = &g_gameSettings;
             {
-                const s32 centred = 1;
+                const s32 centred = G_OptionInt("g_threePlayerLayout");
                 s32 rank = 0;
                 s32 slot;
                 for (slot = 0; (slot < 4) && (view != 0); slot++) {

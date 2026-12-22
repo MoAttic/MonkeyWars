@@ -124,9 +124,16 @@ static PakSlot *slot_of(int player)
     if (player < 0 || player >= IN_PLAYERS || !fs)
         return nullptr;
     PakSlot *slot = &slots[player];
-    if (!slot->loaded) {
+    const char *path = slot->cvar ? slot->cvar->string : "";
+    if (!slot->loaded || strcmp(slot->path, path) != 0) {
+        if (slot->ok && slot->dirty)
+            (void)save_slot(slot);
         slot->loaded = true;
-        const char *path = slot->cvar ? slot->cvar->string : "";
+        slot->ok = false;
+        slot->dex = false;
+        slot->dirty = false;
+        slot->quiet = 0;
+        slot->path[0] = '\0';
         if (path[0] && strlen(path) < sizeof slot->path) {
             snprintf(slot->path, sizeof slot->path, "%s", path);
             load_slot(slot);

@@ -13,7 +13,9 @@
 #include "motech/engine.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "qcommon/com_threads.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_engine.h"
 
 /**
  * Prints one conformance line to standard output.
@@ -86,6 +88,7 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return 1;
     }
+    Sys_EngineBind(engine);
     MoTechPluginInfo pack = Pack_Plugin(vfs);
     MoTechPluginInfo renderer = R_Plugin();
     MoTechPluginInfo input = IN_Plugin();
@@ -105,6 +108,8 @@ int main(int argc, char **argv)
         status = register_plugin(engine, &game, "GameMod");
     }
     if (status == MOTECH_OK) {
+        const Com_ThreadingSettings threading = {.worker_threads = 2, .smp = false};
+        (void)Com_ThreadsStart(&threading);
         status = motech_engine_boot(engine);
         if (status != MOTECH_OK) {
             const char *why = motech_engine_contract_error(engine);
@@ -125,6 +130,8 @@ int main(int argc, char **argv)
         }
         motech_engine_shutdown(engine);
     }
+    Com_ThreadsShutdown();
+    Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     motech_vfs_destroy(vfs);
     return result;

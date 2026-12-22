@@ -16,6 +16,7 @@
 #include "in_pad.h"
 #include "in_pak.h"
 #include "in_rig.h"
+#include "in_script.h"
 #include "in_sdl.h"
 #include "in_tune.h"
 #include "motech/engine.h"
@@ -145,13 +146,21 @@ static void feed(const MoTechInputEvent *event)
     if (IN_CaptureFeed(event))
         return;
     if (!motech_console_is_open(console)) {
+        static const int scripted_menu_act[IN_MENU_COUNT] = {
+            IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B,
+        };
+        const bool scripted = IN_ScriptPresent(0);
         bool was_down[IN_MENU_COUNT];
         for (int m = 0; m < IN_MENU_COUNT; ++m)
-            was_down[m] = motech_input_action_down(map, ids.menu[m]);
+            was_down[m] = motech_input_action_down(map, ids.menu[m]) ||
+                          (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
         motech_input_handle_event(map, event);
-        for (int m = 0; m < IN_MENU_COUNT; ++m)
-            if (!was_down[m] && motech_input_action_down(map, ids.menu[m]))
+        for (int m = 0; m < IN_MENU_COUNT; ++m) {
+            const bool now_down = motech_input_action_down(map, ids.menu[m]) ||
+                                  (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
+            if (!was_down[m] && now_down)
                 menu_edges_pending |= (1u << (unsigned)m);
+        }
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
             any_button_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))

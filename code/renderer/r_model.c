@@ -29,6 +29,7 @@ typedef struct ModelPart {
     R_Vertex *vertices;
     float (*normals)[3];
     uint32_t *indices;
+    uint16_t *bones; /* per-vertex bone index when a part spans multiple bones, else nullptr */
     uint32_t vertex_count;
     uint32_t index_count;
     uint32_t material;
@@ -179,6 +180,7 @@ static void model_free(Model *model) {
         free(model->parts[i].vertices);
         free(model->parts[i].normals);
         free(model->parts[i].indices);
+        free(model->parts[i].bones);
     }
     free(model->parts);
     free(model->materials);
@@ -285,6 +287,13 @@ static bool pack_model_ok(const Pack_Model *model) {
         if (!all_finite(v->position, 3) || !all_finite(v->color, 4) || !all_finite(v->uv, 2))
             return false;
     }
+    if (model->vertex_bones) {
+        if (model->bone_count == 0)
+            return false;
+        for (uint32_t i = 0; i < model->vertex_count; ++i)
+            if (model->vertex_bones[i] >= model->bone_count)
+                return false;
+    }
     for (uint32_t i = 0; i < model->part_count; ++i) {
         const Pack_ModelPart *part = &model->parts[i];
         if (part->index_count == 0 || part->index_count % 3 != 0 || part->first_index > model->index_count ||
@@ -329,8 +338,30 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
             vertices[remap[v]] = model->vertices[v];
     for (uint32_t i = 0; i < source->index_count; ++i)
         indices[i] = remap[model->indices[source->first_index + i]];
+    uint16_t *bones = nullptr;
+    if (model->vertex_bones) {
+        bool multi_bone = false;
+        for (uint32_t v = 0; v < model->vertex_count; ++v) {
+            if (remap[v] != UINT32_MAX && model->vertex_bones[v] != source->bone) {
+                multi_bone = true;
+                break;
+            }
+        }
+        if (multi_bone) {
+            bones = malloc((size_t)used * sizeof *bones);
+            if (!bones) {
+                free(vertices);
+                free(normals);
+                free(indices);
+                return false;
+            }
+            for (uint32_t v = 0; v < model->vertex_count; ++v)
+                if (remap[v] != UINT32_MAX)
+                    bones[remap[v]] = model->vertex_bones[v];
+        }
+    }
     derive_normals(vertices, used, indices, source->index_count, normals);
-    *out = (ModelPart){vertices, normals, indices, used, source->index_count, source->material, source->bone};
+    *out = (ModelPart){vertices, normals, indices, bones, used, source->index_count, source->material, source->bone};
     return true;
 }
 
@@ -814,6 +845,69 @@ static int draw_part(const Model *model, uint32_t part, const float world[16], c
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument or a refused pass, MOTECH_ERR_NOT_FOUND for an unknown model,
  *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
  */
+static int draw_part_skinned(const Model *model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
+                             const R_ModelState *state) {
+    const ModelPart *p = &model->parts[part];
+    float (*world_bones)[16] = arena_alloc((size_t)bone_count * sizeof *world_bones);
+    uint8_t *ready = arena_alloc((size_t)bone_count);
+    R_Vertex *tx = arena_alloc((size_t)p->vertex_count * sizeof *tx);
+    float (*tn)[3] = p->normals ? arena_alloc((size_t)p->vertex_count * sizeof *tn) : nullptr;
+    if (!world_bones || !ready || !tx || (p->normals && !tn))
+        return fail(MOTECH_ERR_NOMEM, "no memory for skinned vertices");
+    memset(ready, 0, (size_t)bone_count);
+    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        const uint32_t b = p->bones[v];
+        if (b >= bone_count)
+            return fail(MOTECH_ERR_INVALID, "the bones do not cover a vertex bone of the part");
+        if (!ready[b]) {
+            if (!all_finite(bones[b], 16))
+                return fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
+            const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], world_bones[b]);
+            if (status != MOTECH_OK)
+                return status;
+            ready[b] = 1;
+        }
+        const float *m = world_bones[b];
+        const R_Vertex *src = &p->vertices[v];
+        R_Vertex *dst = &tx[v];
+        const float x = src->position[0], y = src->position[1], z = src->position[2];
+        dst->position[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        dst->position[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        dst->position[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        memcpy(dst->color, src->color, sizeof dst->color);
+        memcpy(dst->uv, src->uv, sizeof dst->uv);
+        if (tn) {
+            const float nx = p->normals[v][0], ny = p->normals[v][1], nz = p->normals[v][2];
+            const float rx = m[0] * nx + m[4] * ny + m[8] * nz;
+            const float ry = m[1] * nx + m[5] * ny + m[9] * nz;
+            const float rz = m[2] * nx + m[6] * ny + m[10] * nz;
+            const float len = sqrtf(rx * rx + ry * ry + rz * rz);
+            if (len > 1e-12f) {
+                tn[v][0] = rx / len;
+                tn[v][1] = ry / len;
+                tn[v][2] = rz / len;
+            } else {
+                tn[v][0] = 0.0f;
+                tn[v][1] = 0.0f;
+                tn[v][2] = 1.0f;
+            }
+        }
+    }
+    float identity[16];
+    R_MatrixIdentity(identity);
+    const DrawArgs args = {.vertices = tx,
+                           .normals = (const float(*)[3])tn,
+                           .indices = p->indices,
+                           .vertex_count = p->vertex_count,
+                           .index_count = p->index_count,
+                           .material = &model->materials[p->material],
+                           .base = &model->states[p->material],
+                           .world = identity,
+                           .sky = false,
+                           .state = state};
+    return submit(&args);
+}
+
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
     if (!state_ok(state) || !bones)
@@ -825,6 +919,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     } else if (part >= m->part_count) {
         status = fail(MOTECH_ERR_INVALID, "the part index is outside the model");
+    } else if (m->parts[part].bones != nullptr) {
+        status = draw_part_skinned(m, part, bones, bone_count, state);
     } else if (m->parts[part].bone >= bone_count) {
         status = fail(MOTECH_ERR_INVALID, "the bones do not cover the bone of the part");
     } else if (!all_finite(bones[m->parts[part].bone], 16)) {

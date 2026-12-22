@@ -23,6 +23,7 @@ static void test_load(void)
     CHECK(model.parts[0].first_index == 0 && model.parts[0].index_count == 3 && model.parts[0].bone == 0);
     CHECK(model.parts[0].flags == 0x4100);
     CHECK(model.bone_count == 1 && model.bind[0][0] == 1.0f && model.bind[0][5] == 1.0f && model.bind[0][1] == 0.0f);
+    CHECK(model.vertex_bones == nullptr);
     CHECK(model.material_count == 1);
     CHECK(strcmp(model.materials[0].image_path, "images/ui/skin.png") == 0);
     CHECK(model.materials[0].wrap_u == PACK_WRAP_CLAMP && model.materials[0].wrap_v == PACK_WRAP_REPEAT);
@@ -32,8 +33,59 @@ static void test_load(void)
     CHECK(model.event_count == 1 && model.events[0].clip == 1 && model.events[0].frame == 4 &&
           model.events[0].cue == 9 && model.events[0].gain == 0.5f);
     Pack_ModelFree(&model);
-    CHECK(model.vertices == nullptr && model.part_count == 0);
+    CHECK(model.vertices == nullptr && model.vertex_bones == nullptr && model.part_count == 0);
     Pack_ModelFree(&model);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
+/**
+ * Loads a two-bone primitive carrying JOINTS_0 and checks per-vertex bone indices and out-of-range refusal.
+ */
+static void test_joints(void)
+{
+    static const char *const json =
+        "{\"asset\":{\"version\":\"2.0\"},"
+        "\"buffers\":[{\"byteLength\":184}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12},"
+        "{\"buffer\":0,\"byteOffset\":48,\"byteLength\":6},"
+        "{\"buffer\":0,\"byteOffset\":56,\"byteLength\":128}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        "{\"bufferView\":1,\"componentType\":5121,\"count\":3,\"type\":\"VEC4\"},"
+        "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
+        "{\"bufferView\":3,\"componentType\":5126,\"count\":2,\"type\":\"MAT4\"}],"
+        "\"skins\":[{\"joints\":[0,1],\"inverseBindMatrices\":3}],"
+        "\"materials\":[{}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,"
+        "\"material\":0,\"extras\":{\"bone\":0}}]}]}";
+    uint8_t bin[184] = {0};
+    const float vertices[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const uint8_t joints[12] = {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};
+    const uint16_t indices[3] = {0, 1, 2};
+    float bind[2][16] = {0};
+    for (int b = 0; b < 2; ++b)
+        for (int i = 0; i < 4; ++i) bind[b][i * 5] = 1.0f;
+    memcpy(bin, vertices, sizeof vertices);
+    memcpy(bin + 36, joints, sizeof joints);
+    memcpy(bin + 48, indices, sizeof indices);
+    memcpy(bin + 56, bind, sizeof bind);
+
+    char root[64];
+    fx_tree(root, sizeof root);
+    uint8_t file[2048];
+    fx_write(root, "base", "models/0010.glb", file, fx_glb(file, json, bin, sizeof bin));
+    bin[36 + 4] = 2; /* out-of-range bone index */
+    fx_write(root, "base", "models/0011.glb", file, fx_glb(file, json, bin, sizeof bin));
+
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    Pack_Model model;
+    CHECK(Pack_ModelLoad(vfs, 10, &model) == MOTECH_OK);
+    CHECK(model.vertex_bones != nullptr && model.vertex_bones[0] == 0 && model.vertex_bones[1] == 1 &&
+          model.vertex_bones[2] == 0);
+    Pack_ModelFree(&model);
+    CHECK(model.vertex_bones == nullptr);
+    CHECK(Pack_ModelLoad(vfs, 11, &model) == MOTECH_ERR_FORMAT);
     motech_vfs_destroy(vfs);
     fx_drop(root);
 }
@@ -74,6 +126,7 @@ static void test_refusals(void)
 int main(void)
 {
     test_load();
+    test_joints();
     test_refusals();
     return failures ? 1 : 0;
 }

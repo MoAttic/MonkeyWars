@@ -580,6 +580,46 @@ static void test_sky_and_ribbon(void) {
 }
 
 /**
+ * Verifies per-vertex skinning on a part spanning multiple bones.
+ */
+static void test_multibone_part(void) {
+    Fixture f;
+    fixture_init(&f);
+    uint16_t vbones[4] = {0, 1, 0, 1};
+    f.model.vertex_bones = vbones;
+    f.parts[0].bone = 0;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "multi-bone model registers");
+
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 10.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 20.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 1, &s) == MOTECH_ERR_INVALID, "multi-bone draw refuses missing bone");
+    float bad[2][16];
+    memcpy(bad, bones, sizeof bad);
+    bad[1][12] = NAN;
+    Test_Check(R_ModelDraw(model, 0, bad, 2, &s) == MOTECH_ERR_INVALID, "multi-bone draw refuses non-finite bone");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "multi-bone part draws");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1, "multi-bone part is one pass");
+    const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    Test_Check(mesh->vertex_count == 3, "multi-bone part keeps three vertices");
+    Test_Check(near(mesh->vertices[0].position[0], 10.0f) && near(mesh->vertices[0].position[1], 0.0f),
+               "vertex 0 follows bone 0");
+    Test_Check(near(mesh->vertices[1].position[0], 1.0f) && near(mesh->vertices[1].position[1], 20.0f),
+               "vertex 1 follows bone 1");
+    Test_Check(near(mesh->vertices[2].position[0], 10.0f) && near(mesh->vertices[2].position[1], 1.0f),
+               "vertex 2 follows bone 0");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -596,6 +636,7 @@ static void run(bool smp) {
     R_ModelShutdown();
     test_register_and_views();
     test_draw_and_refusals();
+    test_multibone_part();
     test_lights();
     test_owner_interpolation();
     test_sky_and_ribbon();

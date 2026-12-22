@@ -90,6 +90,7 @@ typedef struct Pack_AnimEvent {
  */
 typedef struct Pack_Model {
     R_Vertex *vertices;
+    uint16_t *vertex_bones; /* per-vertex bone index from JOINTS_0 component 0, or nullptr when unskinned */
     uint32_t vertex_count;
     uint16_t *indices;
     uint32_t index_count;

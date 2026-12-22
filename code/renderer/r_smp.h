@@ -22,6 +22,10 @@ extern "C" {
  * thread cannot start is sys itself too. One host at a time: the wrapper's shutdown stops its thread. */
 const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp);
 
+/* Waits until the render thread drew every published packet, so a caller that changes the device or the thread layout
+ * finds no GPU work in flight. A no-op without a render thread. */
+void R_SmpDrain(void);
+
 typedef struct {
     uint64_t drawn;  /* packets the render thread drew */
     uint64_t drains; /* platform calls that waited for the render thread */

@@ -20,12 +20,18 @@ typedef struct CachedSound {
     MoTechPcm pcm;
 } CachedSound;
 
+/* The sounds are heap entries so a voice that borrows one keeps a stable address while the cache is flushed. */
 typedef struct AudioState {
     const MoTechHost *host;
     S_Mixer *mixer;
     S_OutSdl *device;
+    char device_name[CACHE_PATH]; /* the playback device in force, auto for the default */
+    int channels;                 /* the speaker layout in force, 0 for the device's own */
+    int spatial;                  /* the spatial mode in force */
     size_t cached;
-    CachedSound cache[CACHE_MAX];
+    CachedSound *cache[CACHE_MAX];
+    size_t retired_count; /* flushed sounds that voices may still play, freed once no voice plays */
+    CachedSound *retired[CACHE_MAX];
 } AudioState;
 
 static AudioState state;
@@ -143,8 +149,8 @@ const MoTechAudioApi *S_AudioApi(void)
 static int cache_wav(const char *path, const MoTechPcm **out)
 {
     for (size_t i = 0; i < state.cached; i++) {
-        if (strcmp(state.cache[i].path, path) == 0) {
-            *out = &state.cache[i].pcm;
+        if (strcmp(state.cache[i]->path, path) == 0) {
+            *out = &state.cache[i]->pcm;
             return MOTECH_OK;
         }
     }
@@ -157,13 +163,19 @@ static int cache_wav(const char *path, const MoTechPcm **out)
     const int rc = state.host->pack_read(state.host, path, &data, &size);
     if (rc != MOTECH_OK)
         return rc;
-    CachedSound *slot = &state.cache[state.cached];
+    CachedSound *slot = calloc(1, sizeof *slot);
+    if (!slot) {
+        state.host->pack_free(state.host, data);
+        return MOTECH_ERR_NOMEM;
+    }
     const int decoded = motech_audio_wav_load(data, size, &slot->pcm);
     state.host->pack_free(state.host, data);
-    if (decoded != MOTECH_OK)
+    if (decoded != MOTECH_OK) {
+        free(slot);
         return decoded;
+    }
     (void)snprintf(slot->path, sizeof slot->path, "%s", path);
-    state.cached++;
+    state.cache[state.cached++] = slot;
     *out = &slot->pcm;
     return MOTECH_OK;
 }
@@ -425,7 +437,13 @@ int S_Open(const MoTechHost *host)
         state.host = nullptr;
         return MOTECH_ERR_NOMEM;
     }
-    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, api_mix_frames, &state);
+    /* The first open takes the default device and layout. The live apply seam reconfigures it to s_device, s_channels and
+     * s_spatial on the first frame when they differ, and a refusal there reverts the cvars. */
+    const S_OutSdlConfig first = {.device = "auto", .channels = 0, .spatial = S_OUT_SPATIAL_OFF};
+    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, &first, api_mix_frames, &state);
+    (void)snprintf(state.device_name, sizeof state.device_name, "auto");
+    state.channels = 0;
+    state.spatial = S_OUT_SPATIAL_OFF;
     if (rc != MOTECH_OK) {
         char line[320];
         (void)snprintf(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError());
@@ -447,6 +465,100 @@ int S_Open(const MoTechHost *host)
 }
 
 /**
+ * Reconfigures the SDL3 stream: the playback device, the speaker layout and the spatial mode. The old stream closes and
+ * the new one opens on the same mixer, so the music position, the playing voices and the volume cvars are untouched. A
+ * refused open opens the previous stream again and reports the exact cause.
+ *
+ * @param config The device, layout and spatial mode wanted.
+ * @param error Receives the exact refusal.
+ * @param capacity Size of the error buffer.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or the status of the refused open. When even the
+ * previous stream did not open again, the error says so and the plugin has no device.
+ */
+int S_OutputReconfigure(const S_OutSdlConfig *config, char *error, size_t capacity)
+{
+    if (!state.mixer || !state.device) {
+        (void)snprintf(error, capacity, "the audio plugin is not open");
+        return MOTECH_ERR_CONTRACT;
+    }
+    if (!config || !config->device || strlen(config->device) >= sizeof state.device_name) {
+        (void)snprintf(error, capacity, "the audio output request is not valid");
+        return MOTECH_ERR_INVALID;
+    }
+    if (!strcmp(config->device, state.device_name) && config->channels == state.channels &&
+        config->spatial == state.spatial)
+        return MOTECH_OK;
+    S_OutSdlClose(state.device);
+    state.device = nullptr;
+    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, config, api_mix_frames, &state);
+    if (rc == MOTECH_OK) {
+        (void)snprintf(state.device_name, sizeof state.device_name, "%s", config->device);
+        state.channels = config->channels;
+        state.spatial = config->spatial;
+        return MOTECH_OK;
+    }
+    (void)snprintf(error, capacity, "%s", S_OutSdlError()[0] ? S_OutSdlError() : "the device did not open");
+    const S_OutSdlConfig previous = {.device = state.device_name, .channels = state.channels, .spatial = state.spatial};
+    const int again = S_OutSdlOpen(&state.device, OUTPUT_RATE, &previous, api_mix_frames, &state);
+    if (again != MOTECH_OK) {
+        char met[256];
+        (void)snprintf(met, sizeof met, "%s", error);
+        (void)snprintf(error, capacity, "%s, and the previous output did not open again: %s", met, S_OutSdlError());
+        state.device = nullptr;
+    }
+    return rc;
+}
+
+/**
+ * Tells the playback device in force.
+ *
+ * @param config Receives the device name, layout and spatial mode. The name points into the plugin.
+ * @return True when the plugin has a device.
+ */
+bool S_OutputGet(S_OutSdlConfig *config)
+{
+    if (!state.device)
+        return false;
+    *config = (S_OutSdlConfig){.device = state.device_name, .channels = state.channels, .spatial = state.spatial};
+    return true;
+}
+
+/**
+ * Frees the retired sounds when no voice plays, since a voice borrows its sound.
+ */
+static void release_retired(void)
+{
+    if (!state.retired_count || (state.mixer && S_MixerActiveVoices(state.mixer) > 0))
+        return;
+    for (size_t i = 0; i < state.retired_count; i++) {
+        motech_pcm_release(&state.retired[i]->pcm);
+        free(state.retired[i]);
+    }
+    state.retired_count = 0;
+}
+
+/**
+ * Flushes the decoded sound cache so the next play reads the sound from the mounted packs again. A voice that is playing
+ * keeps its old sound until it ends: the sound is retired and freed once no voice plays.
+ *
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or MOTECH_ERR_FULL when voices still borrow so many
+ * retired sounds that the retired list cannot take more.
+ */
+int S_CacheFlush(void)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    release_retired();
+    if (state.retired_count + state.cached > CACHE_MAX)
+        return MOTECH_ERR_FULL;
+    for (size_t i = 0; i < state.cached; i++)
+        state.retired[state.retired_count++] = state.cache[i];
+    state.cached = 0;
+    release_retired();
+    return MOTECH_OK;
+}
+
+/**
  * Closes the plugin.
  */
 void S_Close(void)
@@ -456,8 +568,15 @@ void S_Close(void)
     state.device = nullptr;
     S_MixerDestroy(state.mixer);
     state.mixer = nullptr;
-    for (size_t i = 0; i < state.cached; i++)
-        motech_pcm_release(&state.cache[i].pcm);
+    for (size_t i = 0; i < state.cached; i++) {
+        motech_pcm_release(&state.cache[i]->pcm);
+        free(state.cache[i]);
+    }
     state.cached = 0;
+    for (size_t i = 0; i < state.retired_count; i++) {
+        motech_pcm_release(&state.retired[i]->pcm);
+        free(state.retired[i]);
+    }
+    state.retired_count = 0;
     state.host = nullptr;
 }

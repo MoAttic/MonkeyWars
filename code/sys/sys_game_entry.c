@@ -29,7 +29,9 @@
 #include "game/g_public.h"
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/ONSCRN/HUD_DRAW.H"
+#include "game/include/CAMERA/CAMERA_LENS.H"
 #include "game/include/PORT/CHEATS.H"
+#include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
@@ -47,14 +49,18 @@
 #include "packaging/native/inst_shimmy.h"
 #include "qcommon/com_threads.h"
 #include "qcommon/pack_mods.h"
+#include "renderer/r_lights.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_smp.h"
 #include "sys_commands.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
 #include "sys_engine.h"
 #include "sys_first_run.h"
 #include "sys_frame.h"
+#include "sys_gpu.h"
+#include "sys_live_apply.h"
 #include "sys_options.h"
 #include "sys_process.h"
 #include "sys_public.h"
@@ -78,6 +84,8 @@ static char user_dir[INST_PATH];
 static char config_dir[INST_PATH];
 static char active_fs_game[65];
 static char expansion_notice[128];
+static SysLive live;
+static SysLivePlatform live_platform;
 
 /**
  * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table and the
@@ -778,11 +786,237 @@ static int hot_reload_vfs(const char *fs_game) {
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
     S_EventsReload();
+    if (audio_open) {
+        status = S_CacheFlush();
+        if (status != MOTECH_OK) {
+            fprintf(stderr, "vfs: the audio cache did not flush: %s\n", motech_status_name(status));
+            return status;
+        }
+    }
     Geometry_ModelsRelease();
     Geometry_ModelsBind(vfs);
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
+}
+
+/**
+ * Switches the render thread and the worker pool. In flight resource loads finish first and the render thread drains, so
+ * nothing runs on a layout that is going away. A refused pool puts the render thread back.
+ */
+static bool live_threading(void *user, int workers, bool smp, char *error, size_t capacity) {
+    (void)user;
+    const Com_ThreadingSettings previous = Com_ThreadsSettings();
+    Cache_WaitForResourceLoads();
+    if (R_PluginSetSmp(smp, error, capacity) != MOTECH_OK)
+        return false;
+    const Com_ThreadingSettings next = {.worker_threads = workers, .smp = smp};
+    if (!Com_ThreadsReconfigure(&next)) {
+        char ignored[128];
+        (void)R_PluginSetSmp(previous.smp, ignored, sizeof ignored);
+        snprintf(error, capacity, "the worker pool of %d threads did not start", workers);
+        return false;
+    }
+    if (Cache_LoadStart() != MOTECH_OK) {
+        snprintf(error, capacity, "the resource load queue did not take the new worker pool");
+        return false;
+    }
+    return true;
+}
+
+/** Drains the GPU and swaps the backend on the existing window. */
+static bool live_backend(void *user, const char *renderer, const char *adapter, char *error, size_t capacity) {
+    (void)user;
+    R_SmpDrain();
+    const bool swapped = Sys_VideoSwapBackend(renderer, adapter, error, capacity);
+    if (R_PluginSmp())
+        Sys_VideoUnbindThread(); /* the render thread takes the new device for each draw */
+    return swapped;
+}
+
+/** Moves the window to a monitor. */
+static bool live_monitor(void *user, unsigned monitor, char *error, size_t capacity) {
+    (void)user;
+    R_SmpDrain();
+    Sys_DisplayInfo info;
+    if (!Sys_GetDisplayInfo(&info)) {
+        if (monitor == 0)
+            return true;
+        snprintf(error, capacity, "the window has no display to move to monitor %u", monitor);
+        return false;
+    }
+    if (info.monitor == monitor)
+        return true;
+    if (monitor >= info.monitor_count) {
+        snprintf(error, capacity, "monitor %u does not exist, %u present", monitor, info.monitor_count);
+        return false;
+    }
+    if (!Sys_SetMonitor(monitor)) {
+        snprintf(error, capacity, "the window did not move to monitor %u", monitor);
+        return false;
+    }
+    return true;
+}
+
+static bool live_display(void *user, const SysDisplay *want, SysDisplay *got, char *error, size_t capacity) {
+    (void)user;
+    R_SmpDrain();
+    return Sys_FrameDisplayApply(want, got, error, capacity);
+}
+
+static void live_scale_smooth(void *user, bool smooth) {
+    (void)user;
+    Sys_SetWorldSmooth(smooth);
+}
+
+static bool live_presentation(void *user, const SysPresentation *want, SysPresentation *got, char *error,
+                              size_t capacity) {
+    (void)user;
+    R_SmpDrain();
+    return Sys_FramePresentationApply(want, got, error, capacity);
+}
+
+static bool live_brightness(void *user, int percent, char *error, size_t capacity) {
+    (void)user;
+    if (percent < 0 || percent > 100 || !Sys_SetBrightness((float)percent / 50.0f)) {
+        snprintf(error, capacity, "brightness %d is outside 0 to 100", percent);
+        return false;
+    }
+    return true;
+}
+
+static bool live_texture_filter(void *user, int mode, char *error, size_t capacity) {
+    (void)user;
+    if (mode < SYS_TEXTURE_FILTER_HARDWARE || mode > SYS_TEXTURE_FILTER_POINT ||
+        !Sys_SetTextureFilter((Sys_TextureFilter)mode)) {
+        snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        return false;
+    }
+    return true;
+}
+
+/** Makes the render targets with the new sample count now, and puts the old count back when the device refuses. */
+static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity) {
+    (void)user;
+    R_SmpDrain();
+    const unsigned previous = Sys_GetMsaa();
+    if (!Sys_MsaaSupported(samples)) {
+        snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
+        return false;
+    }
+    if (!Sys_SetMsaa(samples)) {
+        snprintf(error, capacity, "the device refused MSAA %ux", samples);
+        return false;
+    }
+    if (!Sys_VideoTargetNow(error, capacity)) {
+        char ignored[128];
+        (void)Sys_SetMsaa(previous);
+        (void)Sys_VideoTargetNow(ignored, sizeof ignored);
+        return false;
+    }
+    return true;
+}
+
+static void live_lighting(void *user, bool enabled, int mode, int shadow) {
+    (void)user;
+    R_LightsSetEnabled(enabled ? 1 : 0);
+    R_LightsSetMode(mode);
+    R_LightsSetShadowQuality(shadow);
+}
+
+static void live_fov(void *user, int player, int degrees) {
+    (void)user;
+    if (player < 0)
+        Camera_SetFov(degrees);
+    else
+        Camera_SetPlayerFov(player, degrees);
+}
+
+/** Reconfigures the SDL3 stream and keeps the mixer, the music and the volumes. */
+static bool live_audio(void *user, const SysLiveAudio *want, char *error, size_t capacity) {
+    (void)user;
+    if (!audio_open) {
+        if (!strcmp(want->device, "auto") && want->channels == SYS_LIVE_CHANNELS_AUTO &&
+            want->spatial == SYS_LIVE_SPATIAL_OFF)
+            return true;
+        snprintf(error, capacity, "the audio output is not open in this run");
+        return false;
+    }
+    const S_OutSdlConfig config = {.device = want->device, .channels = want->channels, .spatial = want->spatial};
+    return S_OutputReconfigure(&config, error, capacity) == MOTECH_OK;
+}
+
+/** Remounts the packs, overrides and the mod, and flushes the UI, audio and model caches. */
+static bool live_mods(void *user, const char *fs_game, char *error, size_t capacity) {
+    (void)user;
+    const int status = hot_reload_vfs(fs_game);
+    if (status != MOTECH_OK) {
+        snprintf(error, capacity, "the packs did not remount: %s", motech_status_name(status));
+        return false;
+    }
+    return true;
+}
+
+static void live_textures_dirty(void *user) {
+    (void)user;
+    R_PluginTexturesDirty();
+}
+
+/**
+ * The reconcile call of the top of the frame. A refusal is shown on the expansions screen as well as on stderr.
+ *
+ * @return MOTECH_OK, or MOTECH_ERR_UNSUPPORTED when a rollback was refused too and the live state is unknown.
+ */
+static int live_reconcile(void *user) {
+    (void)user;
+    const int refused = SysLive_Reconcile(&live);
+    if (refused < 0)
+        return MOTECH_ERR_UNSUPPORTED;
+    if (refused > 0)
+        snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s", SysLive_DomainName(live.refusals[0].domain),
+                 live.refusals[0].error);
+    return MOTECH_OK;
+}
+
+/**
+ * Starts the live seam on the engine cvars. The settings that were never applied to the live state, the graphics
+ * uniforms, a chosen backend and a chosen audio output, start dirty so the first frame applies them.
+ *
+ * @return True when the seam started.
+ */
+static bool live_start(void) {
+    live_platform = (SysLivePlatform){.threading = live_threading,
+                                      .backend = live_backend,
+                                      .monitor = live_monitor,
+                                      .display = live_display,
+                                      .scale_smooth = live_scale_smooth,
+                                      .presentation = live_presentation,
+                                      .brightness = live_brightness,
+                                      .texture_filter = live_texture_filter,
+                                      .msaa = live_msaa,
+                                      .lighting = live_lighting,
+                                      .fov = live_fov,
+                                      .audio = live_audio,
+                                      .mods = live_mods,
+                                      .textures_dirty = live_textures_dirty};
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    if (!SysLive_Init(&live, cvars, SysLive_Apply, &live_platform))
+        return false;
+    SysLive_MarkDirty(&live, SYS_LIVE_GRAPHICS);
+    const char *renderer = Sys_CvarText(cvars, SYS_CVAR_RENDERER);
+    const char *adapter = Sys_CvarText(cvars, SYS_CVAR_ADAPTER);
+    if (!renderer || !adapter)
+        return false;
+    if (strcmp(renderer, "auto") || strcmp(adapter, "auto"))
+        SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
+    SysLiveAudio audio;
+    if (!SysLive_ReadAudio(cvars, &audio))
+        return false;
+    if (audio_open && (strcmp(audio.device, "auto") || audio.channels != SYS_LIVE_CHANNELS_AUTO ||
+                       audio.spatial != SYS_LIVE_SPATIAL_OFF))
+        SysLive_MarkDirty(&live, SYS_LIVE_AUDIO);
+    Sys_FrameReconcileSet(live_reconcile, nullptr);
+    return true;
 }
 
 static const char *path_leaf(const char *path) {
@@ -868,10 +1102,9 @@ static int expansions_add_rom(void *ctx) {
         snprintf(expansion_notice, sizeof expansion_notice, "ROM EXTRACTION FAILED");
         return MOTECH_ERR_IO;
     }
-    const int reload_rc = hot_reload_vfs(active_fs_game);
-    if (reload_rc == MOTECH_OK)
-        snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
-    return reload_rc;
+    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
+    snprintf(expansion_notice, sizeof expansion_notice, "ADDED %s LIVE", label);
+    return MOTECH_OK;
 }
 
 int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
@@ -911,32 +1144,23 @@ static int expansions_cycle_mod(void *ctx, int delta) {
     const char *id = Mods_Id(next);
     if (!id)
         id = "";
-    (void)motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
-    (void)motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
-    const int rc = hot_reload_vfs(id);
-    if (rc == MOTECH_OK)
+    const int rc = motech_cvar_set(motech_engine_cvars(engine), SYS_CVAR_FS_GAME, id);
+    if (rc == MOTECH_OK) /* the write marks the VfsMods domain, the next frame remounts or rolls the cvar back */
         snprintf(expansion_notice, sizeof expansion_notice, "ACTIVE MOD: %s", id[0] ? id : "VANILLA");
     return rc;
 }
 
 static int expansions_refresh(void *ctx) {
     (void)ctx;
-    const int rc = hot_reload_vfs(active_fs_game);
-    if (rc == MOTECH_OK)
-        snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
-    return rc;
+    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
+    snprintf(expansion_notice, sizeof expansion_notice, "MODS AND PACKS REFRESHED LIVE");
+    return MOTECH_OK;
 }
 
 static void menu_poll_inputs(void);
 
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
-    /* Live zero-restart sync when fs_game changes from console or runline. */
-    if (engine && vfs) {
-        const char *wanted = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
-        if (wanted && strcmp(wanted, active_fs_game) != 0)
-            (void)hot_reload_vfs(wanted);
-    }
     menu_poll_inputs();
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
@@ -1248,6 +1472,10 @@ static int run_engine(const SysOptions *options, const char *base) {
         else
             fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
     }
+    if (!live_start()) {
+        fprintf(stderr, "live: the live apply seam did not start\n");
+        goto done;
+    }
     /* The scenario runner rig. Each call does nothing when no scenario runs. */
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,
@@ -1259,6 +1487,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);
 done:
+    Sys_FrameReconcileSet(nullptr, nullptr);
     if (audio_open) {
         S_Close();
         audio_open = false;

@@ -77,6 +77,14 @@ typedef struct Sys_GpuDevice {
     bool (*capture_pending)(void);
     /** Reads the armed capture when the device finished it, never waiting. */
     bool (*read_armed)(unsigned char **rgb, uint32_t *width, uint32_t *height);
+    /** Waits until the GPU finished every submitted frame. A closed device has nothing to wait for. */
+    void (*wait_idle)(void);
+    /**
+     * Chooses the API the next open makes: renderer is auto, opengl, vulkan or software and adapter is auto or a name to
+     * find in the adapter the device reports. A choice this device cannot make is refused with the exact cause and the
+     * choice stays as it was. The choice takes effect at the next open.
+     */
+    bool (*select)(const char *renderer, const char *adapter, char *error, size_t size);
 } Sys_GpuDevice;
 
 /**

@@ -47,6 +47,37 @@ bool Com_ThreadsStart(const Com_ThreadingSettings *settings) {
 }
 
 /**
+ * Switches the shared worker pool to new settings. The new pool starts first, so a refused start leaves the old pool and
+ * its settings in force. The old pool then finishes every job it holds and joins its workers. The caller drains its own
+ * in flight work first and takes the new pool from Com_ThreadsJobs afterwards.
+ *
+ * @param settings The settings to apply.
+ * @return False when the pool was never started, when settings is nullptr, or when the OS gave no thread.
+ */
+bool Com_ThreadsReconfigure(const Com_ThreadingSettings *settings) {
+    if (!threads.started || !settings)
+        return false;
+    if (settings->worker_threads == threads.settings.worker_threads && threads.jobs) {
+        threads.settings = *settings; /* the same pool size: only the render thread setting moved */
+        return true;
+    }
+    const unsigned cpus = Sys_CpuCount();
+    const unsigned workers = Sys_JobsResolveWorkers(settings->worker_threads, cpus);
+    Sys_Jobs *next = Sys_JobsCreate(workers, SYS_JOBS_DEFAULT_CAPACITY);
+    if (!next) {
+        fprintf(stderr, "threads: the %u worker pool was refused, the old pool stays\n", workers);
+        return false;
+    }
+    Sys_Jobs *old = threads.jobs;
+    threads.jobs = next;
+    threads.settings = *settings;
+    Sys_JobsDestroy(old);
+    fprintf(stderr, "threads: %u workers on %u processors, r_smp %d, switched live\n", workers, cpus,
+            settings->smp ? 1 : 0);
+    return true;
+}
+
+/**
  * Stops the shared worker pool and forgets the settings.
  */
 void Com_ThreadsShutdown(void) {

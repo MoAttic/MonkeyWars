@@ -3,6 +3,7 @@
  * @module Unit test of the renderer plugin on a fake platform, run with r_smp 0 and again with r_smp 1.
  */
 #include "renderer/r_plugin.h"
+#include "renderer/r_smp.h"
 #include "test_check.h"
 
 #include <stdatomic.h>
@@ -12,6 +13,7 @@
 enum { TARGET = 16 };
 
 static _Atomic uint32_t rendered, presented, uploads;
+static _Atomic size_t last_keep;
 static uint32_t size_w, size_h;
 
 /**
@@ -49,7 +51,7 @@ static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
  */
 static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
     (void)resources;
-    (void)keep;
+    atomic_store(&last_keep, keep);
     atomic_fetch_add(&uploads, 1);
     return true;
 }
@@ -194,8 +196,81 @@ static void run(bool smp) {
                "the platform drew, presented and uploaded");
 }
 
+/**
+ * Draws and presents one frame with a textured quad.
+ *
+ * @param api The renderer table.
+ */
+static void textured_frame(const MoTechRendererApi *api) {
+    static const uint8_t texels[2 * 2 * 4] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    static const MoTechImage image = {2, 2, texels};
+    const MoTechQuad quad = {{2, 2, 4, 4}, {0, 0, 0, 0}, &image, {255, 255, 255, 255}};
+    Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK, "a live frame begins");
+    Test_Check(api->draw_quad(api->self, &quad) == MOTECH_OK, "a live textured quad");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK, "a live frame ends");
+}
+
+/**
+ * Switches the render thread on and off on a bound plugin, then marks the texture table dirty and checks that the next
+ * frame uploads every texture again from the first.
+ *
+ * @param start_smp The setting the plugin binds with.
+ */
+static void live_switch(bool start_smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    char error[128] = "";
+    Test_Check(R_PluginBind(&sys, start_smp) == MOTECH_OK, "the live platform binds");
+    Test_Check(R_PluginSmp() == start_smp, "the plugin reports the binding it started with");
+    const MoTechRendererApi *api = R_RendererApi();
+    textured_frame(api);
+
+    uint32_t drawn = atomic_load(&rendered);
+    Test_Check(R_PluginSetSmp(!start_smp, error, sizeof error) == MOTECH_OK, "the render thread switches live");
+    Test_Check(R_PluginSmp() == !start_smp, "the plugin follows the switch");
+    textured_frame(api);
+    textured_frame(api);
+    R_SmpDrain();
+    Test_Check(atomic_load(&rendered) == drawn + 2, "both frames after the switch were drawn");
+
+    drawn = atomic_load(&rendered);
+    Test_Check(R_PluginSetSmp(start_smp, error, sizeof error) == MOTECH_OK && R_PluginSmp() == start_smp,
+               "the render thread switches back");
+    textured_frame(api);
+    R_SmpDrain();
+    Test_Check(atomic_load(&rendered) == drawn + 1, "the frame after switching back was drawn");
+    Test_Check(R_PluginSetSmp(start_smp, error, sizeof error) == MOTECH_OK, "the same setting is a no-op");
+
+    /* A frame in flight refuses the switch. */
+    Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK, "a frame is open");
+    Test_Check(R_PluginSetSmp(!start_smp, error, sizeof error) == MOTECH_ERR_INVALID && R_PluginSmp() == start_smp,
+               "a switch inside a frame is refused and changes nothing");
+    Test_Check(error[0] != '\0', "the refusal says why");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame ends");
+
+    /* A new device or a remount marks the table dirty: the next frame uploads from the first texture. */
+    const uint32_t uploaded = atomic_load(&uploads);
+    textured_frame(api);
+    Test_Check(atomic_load(&uploads) == uploaded, "a clean table uploads nothing");
+    R_PluginTexturesDirty();
+    textured_frame(api);
+    R_SmpDrain();
+    Test_Check(atomic_load(&uploads) == uploaded + 1 && atomic_load(&last_keep) == 0,
+               "the dirty table uploads every texture again on the next frame");
+    textured_frame(api);
+    Test_Check(atomic_load(&uploads) == uploaded + 1, "the table is clean again after the upload");
+    R_PluginShutdown();
+}
+
 int main(void) {
     run(false);
     run(true);
+    live_switch(false);
+    live_switch(true);
     return 0;
 }

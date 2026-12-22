@@ -22,15 +22,39 @@ typedef int (*S_OutPullFn)(void *self, int16_t *out, size_t frames);
  */
 typedef struct S_OutSdl S_OutSdl;
 
+/** The spatial modes of s_spatial. */
+enum {
+    S_OUT_SPATIAL_OFF = 0,      /* the mixer's stereo as it is */
+    S_OUT_SPATIAL_HRTF = 1,     /* a crossfeed of the far ear for headphones, needs a stereo device */
+    S_OUT_SPATIAL_SURROUND = 2  /* stereo spread over the speakers of a 5.1 or 7.1 device */
+};
+
+/** What an open asks of the device. */
+typedef struct S_OutSdlConfig {
+    const char *device; /* a playback device name, or auto for the default device */
+    int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must open with */
+    int spatial;        /* S_OUT_SPATIAL_* */
+} S_OutSdlConfig;
+
 /**
- * Opens the default playback device in 16 bit stereo at the given rate and starts it.
+ * Opens a playback device in 16 bit at the given rate and starts it. The device must open with the layout asked for and
+ * must suit the spatial mode, or the open is refused: nothing is swapped for another layout.
  * @param out Receives the device, null on failure.
  * @param sample_rate The stream rate in Hz.
+ * @param config The device, layout and spatial mode.
  * @param pull The pull function.
  * @param context The pull context.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_IO. S_OutSdlError then names the SDL cause.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_IO. S_OutSdlError then names the cause.
  */
-[[nodiscard]] int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, S_OutPullFn pull, void *context);
+[[nodiscard]] int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *config, S_OutPullFn pull,
+                               void *context);
+
+/**
+ * Reports the channels the device opened with.
+ * @param device The device.
+ * @return The channel count, 0 for no device.
+ */
+int S_OutSdlChannels(const S_OutSdl *device);
 
 /**
  * Closes the device and waits for the callback to end.

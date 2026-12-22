@@ -6,7 +6,9 @@
 #define S_PLUGIN_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
+#include "audio/s_out_sdl.h"
 #include "motech/audio.h"
 #include "motech/engine.h"
 #include "motech/plugin.h"
@@ -37,6 +39,30 @@ const MoTechAudioApi *S_AudioApi(void);
  * incomplete host, or MOTECH_ERR_IO when the playback device cannot start.
  */
 [[nodiscard]] int S_Open(const MoTechHost *host);
+
+/**
+ * Reconfigures the SDL3 playback stream live: the device, the speaker layout and the spatial mode. The mixer stays, so the
+ * music, the voices and the volumes are intact. A refused open opens the previous stream again.
+ * @param config The device name or auto, the layout (0, 1, 2, 6 or 8 channels) and the spatial mode.
+ * @param error Receives the exact refusal.
+ * @param capacity Size of the error buffer.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, MOTECH_ERR_INVALID or the status of the refused open.
+ */
+[[nodiscard]] int S_OutputReconfigure(const S_OutSdlConfig *config, char *error, size_t capacity);
+
+/**
+ * Reads the playback stream settings in force.
+ * @param config Receives the device name, layout and spatial mode. The name points into the plugin.
+ * @return True when the plugin has a device.
+ */
+bool S_OutputGet(S_OutSdlConfig *config);
+
+/**
+ * Flushes the decoded sound cache so the next play reads from the mounted packs again. Voices that play keep their old
+ * sound until they end.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while closed, or MOTECH_ERR_FULL when too many sounds still wait to retire.
+ */
+[[nodiscard]] int S_CacheFlush(void);
 
 /**
  * Closes the audio plugin: stops the device, then frees the mixer and every cached sound.

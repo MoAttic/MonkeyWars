@@ -83,6 +83,8 @@ static uint32_t target_width;
 static uint32_t target_height;
 static SDL_Window *window;
 static bool claimed;
+/* The SDL_GPU driver the next open asks for, empty for the first one SDL finds. */
+static char selected_driver[16];
 static Sys_PresentMode applied_mode = SYS_PRESENT_VSYNC;
 /* The frames in flight of an offscreen target, which has no swapchain to pace the loop (sys_frame_ring.h). */
 static SysFrameRing offscreen_ring;
@@ -760,7 +762,12 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     if (headless)
         return true; /* Input and audio need a window, but the dummy driver has no GPU surface. */
     const char *driver = SDL_GetCurrentVideoDriver();
-    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+    SDL_PropertiesID properties = SDL_CreateProperties();
+    (void)SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    if (selected_driver[0])
+        (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
+    device = SDL_CreateGPUDeviceWithProperties(properties);
+    SDL_DestroyProperties(properties);
     if (!device)
         return Sys_VideoFail("create GPU device");
     /* An offscreen window has no presentation surface. Render and read back the same targets without asking the Vulkan
@@ -1506,6 +1513,37 @@ static bool gpu_info(Sys_GpuInfo *out) {
 }
 
 /**
+ * Waits until the GPU finished every submitted frame.
+ */
+static void gpu_wait_idle(void) {
+    if (device)
+        (void)SDL_WaitForGPUIdle(device);
+}
+
+/**
+ * Chooses the driver the next open asks for. SDL_GPU has no OpenGL driver and no software switch: software asks for the
+ * Vulkan driver and the caller checks that the device says it is software.
+ *
+ * @param renderer auto, opengl, vulkan or software.
+ * @param adapter auto or a name the caller matches against the adapter the open device reports.
+ * @param error Receives the refusal.
+ * @param size Size of the error buffer.
+ * @return True when the choice can be made.
+ */
+static bool gpu_select(const char *renderer, const char *adapter, char *error, size_t size) {
+    (void)adapter; /* SDL_GPU 3.2 takes no adapter, so the caller checks the opened device against it. */
+    if (!strcmp(renderer, "auto")) {
+        selected_driver[0] = '\0';
+    } else if (!strcmp(renderer, "vulkan") || !strcmp(renderer, "software")) {
+        (void)snprintf(selected_driver, sizeof selected_driver, "vulkan");
+    } else {
+        (void)snprintf(error, size, "the %s renderer does not exist in the SDL_GPU backend of this build", renderer);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Asks the next drawn frame to be copied for a later non waiting read.
  *
  * @return True when asked.
@@ -1729,7 +1767,9 @@ static const Sys_GpuDevice sdl_device = {.open = gpu_open,
                                          .info = gpu_info,
                                          .arm_capture = gpu_arm_capture,
                                          .capture_pending = gpu_capture_pending,
-                                         .read_armed = gpu_read_armed};
+                                         .read_armed = gpu_read_armed,
+                                         .wait_idle = gpu_wait_idle,
+                                         .select = gpu_select};
 
 /**
  * Returns the desktop SDL_GPU device.

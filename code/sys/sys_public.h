@@ -126,6 +126,15 @@ bool Sys_SetRenderSize(uint32_t width, uint32_t height);
 bool Sys_MsaaSupported(uint32_t samples);
 bool Sys_SetMsaa(uint32_t samples);
 uint32_t Sys_GetMsaa(void);
+/* Makes the render target now with the current window size, render scale and sample count. A target the device refuses
+ * fails here with the exact cause in error, instead of in the next frame. True with no GPU to make one on. */
+bool Sys_VideoTargetNow(char *error, size_t size);
+/* Swaps the GPU backend on the existing window: the GPU drains, the device closes and a device for renderer (auto, opengl,
+ * vulkan or software) and adapter (auto or a name the device reports) opens on the same window. A refusal puts the old
+ * device back and fills error with the exact cause. The new device holds no targets and no textures: the caller uploads
+ * the textures again and applies the display, swap mode, sample count and filter again. */
+#define SYS_BACKEND_NAME 128
+bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error, size_t size);
 /* How many frames the GPU may hold in flight, 1 to 3. More hides a slow frame and costs latency. The default is 2. */
 bool Sys_SetFramesInFlight(uint32_t frames);
 /* Builds the pipelines the common draw states need now, so no frame stops to compile one during play. Call it after

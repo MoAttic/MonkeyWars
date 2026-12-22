@@ -12,6 +12,7 @@
 #include "motech/status.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
+#include "sys_live_apply.h"
 #include "sys_process.h"
 #include "sys_public.h"
 
@@ -23,6 +24,8 @@ static bool window_offscreen;
 static SysPresentation present_now;
 static int aspect_now;
 static SysFrameHooks hooks;
+static SysFrameReconcileFn reconcile_fn;
+static void *reconcile_user;
 
 /**
  * Sets the rig calls of the frame loop.
@@ -219,46 +222,14 @@ bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentatio
 }
 
 /**
- * Reads the presentation cvars into a presentation.
+ * Sets the call the top of the frame loop makes to reconcile the settings.
  *
- * @param cvars Registry that holds them.
- * @param out Receives the presentation.
- * @return True when every cvar is registered and holds a valid value.
+ * @param fn The call, nullptr removes it.
+ * @param user Context passed to the call.
  */
-static bool read_presentation(const MoTechCvarRegistry *cvars, SysPresentation *out) {
-    int unlock, vsync, vrr;
-    const char *cap = Sys_CvarText(cvars, SYS_CVAR_FPS_CAP);
-    unsigned hz;
-    if (!cap || Sys_CvarInt(cvars, SYS_CVAR_FPS_UNLOCK, &unlock) || Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &vsync) ||
-        Sys_CvarInt(cvars, SYS_CVAR_VRR, &vrr) || !Sys_FpsCapParse(cap, &hz))
-        return false;
-    *out = (SysPresentation){.unlock = unlock != 0,
-                             .vsync = vsync != 0,
-                             .vrr = vrr != 0,
-                             .cap_policy = !strcmp(cap, "auto") ? SYS_CAP_AUTO : !strcmp(cap, "max") ? SYS_CAP_MAX : SYS_CAP_FIXED,
-                             .cap_hz = hz};
-    return true;
-}
-
-/**
- * Reads the display cvars into a display.
- *
- * @param cvars Registry that holds them.
- * @param out Receives the display.
- * @return True when every cvar is registered.
- */
-static bool read_display(const MoTechCvarRegistry *cvars, SysDisplay *out) {
-    int width, height, mode, scale, aspect;
-    if (Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) ||
-        Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) || Sys_CvarInt(cvars, SYS_CVAR_RENDER_SCALE, &scale) ||
-        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect))
-        return false;
-    *out = (SysDisplay){.width = (unsigned)width,
-                        .height = (unsigned)height,
-                        .mode = mode,
-                        .render_scale = scale,
-                        .aspect_ratio = aspect};
-    return true;
+void Sys_FrameReconcileSet(SysFrameReconcileFn fn, void *user) {
+    reconcile_fn = fn;
+    reconcile_user = user;
 }
 
 /**
@@ -272,7 +243,7 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     SysDisplay display;
     SysPresentation presentation;
-    if (!read_display(cvars, &display) || !read_presentation(cvars, &presentation))
+    if (!SysLive_ReadDisplay(cvars, &display) || !SysLive_ReadPresentation(cvars, &presentation))
         return MOTECH_ERR_NOT_FOUND;
     const Sys_Config config = {.application_id = "monkeywars",
                                .window_title = "MonkeyWars",
@@ -381,6 +352,15 @@ int Sys_FrameRun(MoTechEngine *engine) {
     if (hooks.live_open)
         hooks.live_open();
     while (!Sys_FrameQuitRequested()) {
+        /* The one seam: every setting written since the last frame is applied before any input, simulation or draw. */
+        if (reconcile_fn) {
+            const int reconciled = reconcile_fn(reconcile_user);
+            if (reconciled < 0) {
+                fprintf(stderr, "frame: the live settings are in an unknown state: %s\n", motech_status_name(reconciled));
+                result = reconciled;
+                break;
+            }
+        }
         if (hooks.interval)
             hooks.interval();
         Sys_Input polled;

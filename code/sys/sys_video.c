@@ -23,6 +23,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 SDL_Window *sys_window;
 /* What the video path is inside right now, for the hang report: a frame that never completes names its stage. */
@@ -493,6 +494,149 @@ bool Sys_SetMsaa(uint32_t samples) {
     return true;
 }
 uint32_t Sys_GetMsaa(void) { return msaa_samples; }
+
+/**
+ * Makes the render target now with the current scale and sample count, so a target the device refuses fails here and
+ * not in the next frame.
+ *
+ * @param error Receives the refusal.
+ * @param size Size of the error buffer.
+ * @return True when the device holds the target, or has no GPU to make one on.
+ */
+bool Sys_VideoTargetNow(char *error, size_t size) {
+    if (sys_headless || !gpu_ready)
+        return true;
+    uint32_t width = 0, height = 0;
+    if (!Sys_RenderTargetSize(&width, &height)) {
+        (void)snprintf(error, size, "the window has no size to make a render target for");
+        return false;
+    }
+    if (ensure_target(width, height))
+        return true;
+    (void)snprintf(error, size, "the device cannot make a %ux%u render target with %u samples", width, height,
+                   msaa_samples);
+    return false;
+}
+
+/* The API choice the device was made with, which r_renderer and r_adapter ask for. */
+static char backend_renderer[16] = "auto";
+static char backend_adapter[SYS_BACKEND_NAME] = "auto";
+
+/**
+ * Tests whether text holds a word, ignoring case.
+ *
+ * @param text The text to search.
+ * @param word The word.
+ * @return True when the word is in the text.
+ */
+static bool text_has(const char *text, const char *word) {
+    const size_t length = strlen(word);
+    for (; *text; ++text)
+        if (!strncasecmp(text, word, length))
+            return true;
+    return false;
+}
+
+/**
+ * Forgets what the old device held, since the new one starts empty: its targets, texture set, swap mode and frame.
+ */
+static void device_state_reset(void) {
+    target_valid = false;
+    target_width = target_height = 0;
+    target_msaa = 1;
+    failed_width = 0;
+    has_frame = false;
+    resources_ready = false;
+    resources_count = 0;
+    present_mode = SYS_PRESENT_VSYNC;
+}
+
+/**
+ * Opens the device with the choice made and checks the choice against what opened.
+ *
+ * @param renderer The renderer choice.
+ * @param adapter The adapter choice.
+ * @param error Receives the refusal.
+ * @param size Size of the error buffer.
+ * @return True when the device opened and is what was asked for.
+ */
+static bool backend_open(const char *renderer, const char *adapter, char *error, size_t size) {
+    char cause[256] = "";
+    if (!gpu->open(sys_window, false, cause, sizeof cause)) {
+        if (!cause[0])
+            Sys_GetLastError(cause, sizeof cause);
+        (void)snprintf(error, size, "the %s device did not open: %s", renderer, cause[0] ? cause : "no reason given");
+        return false;
+    }
+    Sys_GpuInfo info = {0};
+    (void)gpu->info(&info);
+    if (!strcmp(renderer, "software") && !info.software) {
+        (void)snprintf(error, size, "the opened %s device does not report a software rasterizer",
+                       info.renderer[0] ? info.renderer : "GPU");
+        return false;
+    }
+    if (strcmp(adapter, "auto") && !text_has(info.adapter, adapter)) {
+        if (info.adapter[0])
+            (void)snprintf(error, size, "the opened device is %s, not %s", info.adapter, adapter);
+        else
+            (void)snprintf(error, size, "the opened device names no adapter, so %s cannot be matched", adapter);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Swaps the GPU backend on the existing window. The GPU drains, the old device closes, the new one opens on the same
+ * window. A refusal closes what opened, opens the old device again and says why. The new device starts without targets
+ * or textures, so the caller marks the texture table dirty and applies the display, presentation and graphics again.
+ *
+ * @param renderer auto, opengl, vulkan or software.
+ * @param adapter auto or a name the opened device reports.
+ * @param error Receives the exact refusal.
+ * @param size Size of the error buffer.
+ * @return True when the new backend is in force, or already was.
+ */
+bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error, size_t size) {
+    if (!renderer || !adapter || !error || !size)
+        return false;
+    error[0] = '\0';
+    if (!strcmp(renderer, backend_renderer) && !strcmp(adapter, backend_adapter))
+        return true;
+    if (sys_headless || !sys_window || !gpu_ready) {
+        (void)snprintf(error, size, "no GPU device is open on this window");
+        return false;
+    }
+    if (strlen(renderer) >= sizeof backend_renderer || strlen(adapter) >= sizeof backend_adapter) {
+        (void)snprintf(error, size, "the renderer or adapter name is too long");
+        return false;
+    }
+    if (!gpu->select(renderer, adapter, error, size)) {
+        char restore[256];
+        (void)gpu->select(backend_renderer, backend_adapter, restore, sizeof restore);
+        return false;
+    }
+    gpu->wait_idle();
+    gpu->close();
+    device_state_reset();
+    if (backend_open(renderer, adapter, error, size)) {
+        (void)snprintf(backend_renderer, sizeof backend_renderer, "%s", renderer);
+        (void)snprintf(backend_adapter, sizeof backend_adapter, "%s", adapter);
+        Sys_Log("video: backend swapped on the open window");
+        return true;
+    }
+    /* Refused: put the old device back so the window keeps drawing, and report the refusal that was met. */
+    gpu->close();
+    device_state_reset();
+    char again[256] = "";
+    if (!gpu->select(backend_renderer, backend_adapter, again, sizeof again) ||
+        !backend_open(backend_renderer, backend_adapter, again, sizeof again)) {
+        gpu_ready = false;
+        char met[256];
+        (void)snprintf(met, sizeof met, "%s", error);
+        (void)snprintf(error, size, "%s, and the previous backend did not open again: %s", met, again);
+    }
+    return false;
+}
 
 bool Sys_SetFramesInFlight(uint32_t frames) {
     if (sys_headless || !gpu_ready)
@@ -1099,8 +1243,13 @@ void Sys_VideoUnbindThread(void) {
 
 void Sys_VideoShutdown(void) {
     SDL_RemoveEventWatch(video_event_watch, NULL);
-    if (gpu)
+    if (gpu) {
+        char ignored[64];
         gpu->close();
+        (void)gpu->select("auto", "auto", ignored, sizeof ignored);
+    }
+    (void)snprintf(backend_renderer, sizeof backend_renderer, "auto");
+    (void)snprintf(backend_adapter, sizeof backend_adapter, "auto");
     if (sys_window)
         SDL_DestroyWindow(sys_window);
     gpu = NULL;

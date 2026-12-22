@@ -53,9 +53,10 @@ static int render_main(void *context) {
 }
 
 /**
- * Waits until the render thread drew every published packet.
+ * Waits until the render thread drew every published packet. Without a render thread there is nothing to wait for. A
+ * caller that changes the device or the thread layout calls it so no GPU work is in flight.
  */
-static void drain(void) {
+void R_SmpDrain(void) {
     if (!smp.thread || Sys_FenceReached(&smp.drawn, smp.published))
         return;
     atomic_fetch_add(&smp.stats_drains, 1);
@@ -68,7 +69,7 @@ static void drain(void) {
 static void stop_thread(void) {
     if (!smp.thread)
         return;
-    drain();
+    R_SmpDrain();
     R_FrameQueueClose(smp.queue);
     (void)Sys_ThreadJoin(smp.thread);
     smp.thread = NULL;
@@ -94,13 +95,13 @@ static bool smp_render(const R_CommandList *commands) {
     }
     if (packet)
         R_FrameQueueCancelWrite(smp.queue, packet);
-    drain();
+    R_SmpDrain();
     const bool refused = atomic_exchange(&smp.refused, false);
     return smp.inner->render(commands) && !refused;
 }
 
 static bool smp_init(const Sys_Config *config) {
-    drain();
+    R_SmpDrain();
     const bool ok = smp.inner->init(config);
     if (ok)
         Sys_VideoUnbindThread(); /* the device was made on this thread, the render thread takes it for each draw */
@@ -111,116 +112,116 @@ static void smp_shutdown(void) {
     smp.inner->shutdown();
 }
 static bool smp_poll_input(Sys_Input *input) {
-    drain();
+    R_SmpDrain();
     return smp.inner->poll_input(input);
 }
 static bool smp_apply_display(const Sys_DisplayRequest *request, float *applied_scale, char *error,
                               size_t error_size) {
-    drain();
+    R_SmpDrain();
     return smp.inner->apply_display(request, applied_scale, error, error_size);
 }
 static bool smp_get_display_info(Sys_DisplayInfo *info) {
-    drain();
+    R_SmpDrain();
     return smp.inner->get_display_info(info);
 }
 static bool smp_get_topology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer,
                              size_t renderer_size, char *adapter, size_t adapter_size) {
-    drain();
+    R_SmpDrain();
     return smp.inner->get_topology(monitors, capacity, count, renderer, renderer_size, adapter, adapter_size);
 }
 static bool smp_set_present_mode(Sys_PresentMode mode) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_present_mode(mode);
 }
 static bool smp_set_msaa(uint32_t samples) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_msaa(samples);
 }
 static bool smp_set_monitor(uint32_t monitor) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_monitor(monitor);
 }
 static void smp_set_lifecycle_hook(Sys_LifecycleHook hook, void *context) {
-    drain();
+    R_SmpDrain();
     smp.inner->set_lifecycle_hook(hook, context);
 }
 static void smp_set_audio_device_hook(Sys_AudioDeviceHook hook, void *context) {
-    drain();
+    R_SmpDrain();
     smp.inner->set_audio_device_hook(hook, context);
 }
 static uint64_t smp_lifecycle_epoch(void) {
-    drain();
+    R_SmpDrain();
     return smp.inner->lifecycle_epoch();
 }
 static bool smp_present(void) {
-    drain();
+    R_SmpDrain();
     return smp.inner->present();
 }
 static bool smp_capture_to_memory(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    drain();
+    R_SmpDrain();
     return smp.inner->capture_to_memory(rgb, width, height);
 }
 static void smp_free_capture(unsigned char *rgb) {
     smp.inner->free_capture(rgb);
 }
 static bool smp_arm_capture(void) {
-    drain();
+    R_SmpDrain();
     return smp.inner->arm_capture();
 }
 static bool smp_read_armed_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    drain();
+    R_SmpDrain();
     return smp.inner->read_armed_capture(rgb, width, height);
 }
 static bool smp_capture_file(const char *path) {
-    drain();
+    R_SmpDrain();
     return smp.inner->capture_file(path);
 }
 static bool smp_render_target_size(uint32_t *width, uint32_t *height) {
-    drain();
+    R_SmpDrain();
     return smp.inner->render_target_size(width, height);
 }
 static bool smp_update_resources(const R_Mesh *resources, size_t keep) {
-    drain();
+    R_SmpDrain();
     return smp.inner->update_resources(resources, keep);
 }
 static bool smp_video_size(uint32_t *width, uint32_t *height) {
-    drain();
+    R_SmpDrain();
     return smp.inner->video_size(width, height);
 }
 static struct SDL_Window *smp_window(void) {
-    drain();
+    R_SmpDrain();
     return smp.inner->window();
 }
 static bool smp_msaa_supported(uint32_t samples) {
-    drain();
+    R_SmpDrain();
     return smp.inner->msaa_supported(samples);
 }
 static bool smp_capture_pending(void) {
-    drain();
+    R_SmpDrain();
     return smp.inner->capture_pending();
 }
 static bool smp_set_brightness(int percent) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_brightness(percent);
 }
 static bool smp_set_texture_filter(int mode) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_texture_filter(mode);
 }
 static bool smp_set_world_smooth(int on) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_world_smooth(on);
 }
 static bool smp_set_window_mode(int mode) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_window_mode(mode);
 }
 static void smp_set_event_hook(R_HostEventHookFn hook, void *context) {
-    drain();
+    R_SmpDrain();
     smp.inner->set_event_hook(hook, context);
 }
 static bool smp_set_render_size(uint32_t width, uint32_t height) {
-    drain();
+    R_SmpDrain();
     return smp.inner->set_render_size(width, height);
 }
 

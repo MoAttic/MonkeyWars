@@ -133,6 +133,21 @@ typedef struct SysFrameHooks {
 } SysFrameHooks;
 
 /**
+ * The call the top of every frame makes before input, simulation or draw, to apply the settings written since the last
+ * frame.
+ * @param user The context given to Sys_FrameReconcileSet.
+ * @return MOTECH_OK, or a negative MoTechStatus when the live state is unknown and the loop must end.
+ */
+typedef int (*SysFrameReconcileFn)(void *user);
+
+/**
+ * Sets the reconcile call of the frame loop.
+ * @param fn The call, nullptr removes it.
+ * @param user Context passed to the call.
+ */
+void Sys_FrameReconcileSet(SysFrameReconcileFn fn, void *user);
+
+/**
  * Sets the rig calls of the frame loop.
  * @param hooks The calls, copied. nullptr removes them.
  */

@@ -1275,6 +1275,34 @@ static void gpu_close(void) {
     has_stats = false;
 }
 
+/**
+ * Waits until the GPU finished every submitted frame.
+ */
+static void gpu_wait_idle(void) {
+    ContextHold hold;
+    if (!context || !hold_begin(&hold))
+        return;
+    glFinish();
+    hold_end(&hold);
+}
+
+/**
+ * Chooses the API the next open makes. This device is OpenGL ES alone, so only auto and opengl are possible.
+ *
+ * @param renderer auto, opengl, vulkan or software.
+ * @param adapter Unused, the caller checks the opened device against it.
+ * @param error Receives the refusal.
+ * @param size Size of the error buffer.
+ * @return True for auto and opengl.
+ */
+static bool gpu_select(const char *renderer, const char *adapter, char *error, size_t size) {
+    (void)adapter;
+    if (!strcmp(renderer, "auto") || !strcmp(renderer, "opengl"))
+        return true;
+    (void)snprintf(error, size, "the %s renderer does not exist in the OpenGL ES backend of this build", renderer);
+    return false;
+}
+
 static const Sys_GpuDevice gles3_device = {.open = gpu_open,
                                            .close = gpu_close,
                                            .bind_thread = gpu_bind_thread,
@@ -1292,7 +1320,9 @@ static const Sys_GpuDevice gles3_device = {.open = gpu_open,
                                            .info = gpu_info,
                                            .arm_capture = gpu_arm_capture,
                                            .capture_pending = gpu_capture_pending,
-                                           .read_armed = gpu_read_armed};
+                                           .read_armed = gpu_read_armed,
+                                           .wait_idle = gpu_wait_idle,
+                                           .select = gpu_select};
 
 /**
  * Returns the Android OpenGL ES 3.0 device.

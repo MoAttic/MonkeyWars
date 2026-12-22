@@ -5,17 +5,26 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "motech/status.h"
 
 constexpr size_t BLOCK_FRAMES = 512;
-constexpr size_t FRAME_BYTES = 2 * sizeof(int16_t);
+constexpr size_t MAX_CHANNELS = 8;
+constexpr int CROSSFEED_DELAY = 16; /* samples, about 0.33 ms at 48 kHz, the head's path to the far ear */
 
 struct S_OutSdl {
+    SDL_AudioDeviceID id;
     SDL_AudioStream *stream;
     S_OutPullFn pull;
     void *context;
     _Atomic int status;
+    int spatial;       /* S_OUT_SPATIAL_* */
+    int src_channels;  /* channels of the stream the callback feeds: 2, or the device's for surround */
+    int device_channels;
+    int16_t delay[2][CROSSFEED_DELAY]; /* the crossfeed's delay lines, left then right */
+    int delay_at;
+    float low[2];      /* the crossfeed's low pass state */
 };
 
 static char last_error[256];
@@ -31,7 +40,72 @@ static void note_error(const char *what)
 }
 
 /**
- * The SDL pull callback: asks the mixer for the frames the device wants and queues them.
+ * Clamps a float to a 16 bit sample.
+ *
+ * @param value The sample.
+ * @return The clamped sample.
+ */
+static int16_t clamp16(float value)
+{
+    return value > 32767.0f ? 32767 : value < -32768.0f ? -32768 : (int16_t)value;
+}
+
+/**
+ * Mixes the far channel into each ear after a short delay and a low pass, the crossfeed that stands in for an HRTF on
+ * headphones. The mixer's stereo frames are changed in place.
+ *
+ * @param device The device holding the delay lines.
+ * @param block Interleaved stereo frames.
+ * @param frames The frame count.
+ */
+static void crossfeed(S_OutSdl *device, int16_t *block, size_t frames)
+{
+    for (size_t i = 0; i < frames; ++i) {
+        const int slot = device->delay_at;
+        const float far_left = device->delay[0][slot];
+        const float far_right = device->delay[1][slot];
+        device->delay[0][slot] = block[2 * i];
+        device->delay[1][slot] = block[2 * i + 1];
+        device->delay_at = (slot + 1) % CROSSFEED_DELAY;
+        device->low[0] += 0.35f * (far_right - device->low[0]);
+        device->low[1] += 0.35f * (far_left - device->low[1]);
+        const float left = (float)block[2 * i] * 0.78f + device->low[0] * 0.30f;
+        const float right = (float)block[2 * i + 1] * 0.78f + device->low[1] * 0.30f;
+        block[2 * i] = clamp16(left);
+        block[2 * i + 1] = clamp16(right);
+    }
+}
+
+/**
+ * Spreads stereo frames over a 5.1 or 7.1 layout in SDL channel order: front left and right, centre, no bass, rear
+ * pair and for 7.1 the side pair.
+ *
+ * @param stereo Interleaved stereo frames.
+ * @param frames The frame count.
+ * @param channels 6 or 8.
+ * @param out Receives frames * channels samples.
+ */
+static void surround(const int16_t *stereo, size_t frames, int channels, int16_t *out)
+{
+    for (size_t i = 0; i < frames; ++i) {
+        const float left = stereo[2 * i], right = stereo[2 * i + 1];
+        int16_t *frame = out + i * (size_t)channels;
+        frame[0] = stereo[2 * i];
+        frame[1] = stereo[2 * i + 1];
+        frame[2] = clamp16((left + right) * 0.35f);
+        frame[3] = 0;
+        const float rear = channels == 8 ? 0.35f : 0.5f;
+        frame[4] = clamp16(left * rear);
+        frame[5] = clamp16(right * rear);
+        if (channels == 8) {
+            frame[6] = clamp16(left * 0.5f);
+            frame[7] = clamp16(right * 0.5f);
+        }
+    }
+}
+
+/**
+ * The SDL pull callback: asks the mixer for the frames the device wants, shapes them for the spatial mode and queues them.
  *
  * @param userdata The S_OutSdl.
  * @param stream The SDL stream.
@@ -44,16 +118,25 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
     S_OutSdl *device = userdata;
     if (additional <= 0 || atomic_load_explicit(&device->status, memory_order_acquire) != MOTECH_OK)
         return;
-    int16_t block[BLOCK_FRAMES * 2];
-    size_t frames = ((size_t)additional + FRAME_BYTES - 1) / FRAME_BYTES;
+    int16_t stereo[BLOCK_FRAMES * 2];
+    int16_t wide[BLOCK_FRAMES * MAX_CHANNELS];
+    const size_t frame_bytes = (size_t)device->src_channels * sizeof(int16_t);
+    size_t frames = ((size_t)additional + frame_bytes - 1) / frame_bytes;
     while (frames) {
         const size_t count = frames < BLOCK_FRAMES ? frames : BLOCK_FRAMES;
-        const int rc = device->pull(device->context, block, count);
+        const int rc = device->pull(device->context, stereo, count);
         if (rc != (int)count) {
             atomic_store_explicit(&device->status, rc < 0 ? rc : MOTECH_ERR_IO, memory_order_release);
             return;
         }
-        if (!SDL_PutAudioStreamData(stream, block, (int)(count * FRAME_BYTES))) {
+        const void *data = stereo;
+        if (device->spatial == S_OUT_SPATIAL_HRTF) {
+            crossfeed(device, stereo, count);
+        } else if (device->spatial == S_OUT_SPATIAL_SURROUND) {
+            surround(stereo, count, device->src_channels, wide);
+            data = wide;
+        }
+        if (!SDL_PutAudioStreamData(stream, data, (int)(count * frame_bytes))) {
             atomic_store_explicit(&device->status, MOTECH_ERR_IO, memory_order_release);
             return;
         }
@@ -62,21 +145,46 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
 }
 
 /**
- * Opens the default playback device and starts it.
+ * Finds a playback device by its name.
+ *
+ * @param name The device name, or auto for the default device.
+ * @return The device id, or 0 when no device has the name.
+ */
+static SDL_AudioDeviceID find_device(const char *name)
+{
+    if (!name || !strcmp(name, "auto"))
+        return SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    int count = 0;
+    SDL_AudioDeviceID *devices = SDL_GetAudioPlaybackDevices(&count);
+    SDL_AudioDeviceID found = 0;
+    for (int i = 0; devices && i < count && !found; ++i) {
+        const char *device_name = SDL_GetAudioDeviceName(devices[i]);
+        if (device_name && !strcmp(device_name, name))
+            found = devices[i];
+    }
+    SDL_free(devices);
+    return found;
+}
+
+/**
+ * Opens a playback device with a layout and a spatial mode and starts it. The mixer behind the pull function is not
+ * touched, so a caller that reopens the device keeps its music, voices and volumes.
  *
  * @param out Receives the device.
  * @param sample_rate The stream rate in Hz.
+ * @param config The device, layout and spatial mode.
  * @param pull The pull function.
  * @param context The pull context.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_IO.
  */
-int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, S_OutPullFn pull, void *context)
+int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *config, S_OutPullFn pull, void *context)
 {
     if (!out)
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     last_error[0] = '\0';
-    if (!pull || sample_rate == 0)
+    if (!pull || sample_rate == 0 || !config || config->channels < 0 || config->channels > (int)MAX_CHANNELS ||
+        config->spatial < S_OUT_SPATIAL_OFF || config->spatial > S_OUT_SPATIAL_SURROUND)
         return MOTECH_ERR_INVALID;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         note_error("SDL_InitSubSystem(audio)");
@@ -89,24 +197,69 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, S_OutPullFn pull, void *c
     }
     device->pull = pull;
     device->context = context;
+    device->spatial = config->spatial;
     atomic_init(&device->status, MOTECH_OK);
-    const SDL_AudioSpec spec = {.format = SDL_AUDIO_S16, .channels = 2, .freq = (int)sample_rate};
-    device->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, pull_audio, device);
-    if (!device->stream) {
-        note_error("SDL_OpenAudioDeviceStream");
-        free(device);
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        return MOTECH_ERR_IO;
+    const SDL_AudioDeviceID wanted = find_device(config->device);
+    if (!wanted) {
+        (void)snprintf(last_error, sizeof last_error, "no playback device is named %s", config->device);
+        goto failed;
     }
-    if (!SDL_ResumeAudioStreamDevice(device->stream)) {
-        note_error("SDL_ResumeAudioStreamDevice");
-        SDL_DestroyAudioStream(device->stream);
-        free(device);
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        return MOTECH_ERR_IO;
+    const SDL_AudioSpec layout = {.format = SDL_AUDIO_S16, .channels = config->channels, .freq = (int)sample_rate};
+    device->id = SDL_OpenAudioDevice(wanted, config->channels ? &layout : nullptr);
+    if (!device->id) {
+        note_error("SDL_OpenAudioDevice");
+        goto failed;
+    }
+    SDL_AudioSpec actual;
+    if (!SDL_GetAudioDeviceFormat(device->id, &actual, nullptr)) {
+        note_error("SDL_GetAudioDeviceFormat");
+        goto failed;
+    }
+    device->device_channels = actual.channels;
+    if (config->channels && actual.channels != config->channels) {
+        (void)snprintf(last_error, sizeof last_error, "the device opened with %d channels, not the %d asked for",
+                       actual.channels, config->channels);
+        goto failed;
+    }
+    if (config->spatial == S_OUT_SPATIAL_HRTF && actual.channels != 2) {
+        (void)snprintf(last_error, sizeof last_error, "hrtf needs a stereo device, this one has %d channels",
+                       actual.channels);
+        goto failed;
+    }
+    if (config->spatial == S_OUT_SPATIAL_SURROUND && actual.channels != 6 && actual.channels != 8) {
+        (void)snprintf(last_error, sizeof last_error, "surround needs a 5.1 or 7.1 device, this one has %d channels",
+                       actual.channels);
+        goto failed;
+    }
+    device->src_channels = config->spatial == S_OUT_SPATIAL_SURROUND ? actual.channels : 2;
+    const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
+    device->stream = SDL_CreateAudioStream(&source, nullptr);
+    if (!device->stream) {
+        note_error("SDL_CreateAudioStream");
+        goto failed;
+    }
+    if (!SDL_SetAudioStreamGetCallback(device->stream, pull_audio, device)) {
+        note_error("SDL_SetAudioStreamGetCallback");
+        goto failed;
+    }
+    if (!SDL_BindAudioStream(device->id, device->stream)) {
+        note_error("SDL_BindAudioStream");
+        goto failed;
+    }
+    if (!SDL_ResumeAudioDevice(device->id)) {
+        note_error("SDL_ResumeAudioDevice");
+        goto failed;
     }
     *out = device;
     return MOTECH_OK;
+failed:
+    if (device->stream)
+        SDL_DestroyAudioStream(device->stream);
+    if (device->id)
+        SDL_CloseAudioDevice(device->id);
+    free(device);
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return MOTECH_ERR_IO;
 }
 
 /**
@@ -119,6 +272,7 @@ void S_OutSdlClose(S_OutSdl *device)
     if (!device)
         return;
     SDL_DestroyAudioStream(device->stream);
+    SDL_CloseAudioDevice(device->id);
     free(device);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
@@ -132,6 +286,17 @@ void S_OutSdlClose(S_OutSdl *device)
 int S_OutSdlStatus(const S_OutSdl *device)
 {
     return device ? atomic_load_explicit(&device->status, memory_order_acquire) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Reports the channels the device opened with.
+ *
+ * @param device The device.
+ * @return The channel count, 0 for no device.
+ */
+int S_OutSdlChannels(const S_OutSdl *device)
+{
+    return device ? device->device_channels : 0;
 }
 
 /**

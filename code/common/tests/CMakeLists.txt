@@ -26,6 +26,12 @@ com_test(library_random SOURCES "${qcommon}/com_math.c" LIBRARIES m)
 com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_options SOURCES "${sys}/sys_options.c" "${sys}/sys_cvars.c")
+# The live apply seam and its apply side, on a fake platform. Every domain is dirtied, applied and rolled back.
+com_test(sys_live SOURCES "${sys}/sys_live.c" "${sys}/sys_cvars.c")
+com_test(sys_live_apply SOURCES "${sys}/sys_live.c" "${sys}/sys_live_apply.c" "${sys}/sys_cvars.c")
+# The worker pool switched live: the new pool starts first, the old one finishes its jobs, a refused start keeps the old.
+com_test(threads_live SOURCES "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c" "${sys}/sys_cvars.c"
+    LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_commands SOURCES "${sys}/sys_commands.c" "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c"
     "${qcommon}/com_matchspec.c")
 com_test(matchspec SOURCES "${qcommon}/com_matchspec.c" "${qcommon}/com_matchcmd.c" "${client}/cl_runner_catalog.c"

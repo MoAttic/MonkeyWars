@@ -31,6 +31,7 @@
 /** The recording of the frame in flight and the platform it is drawn on. */
 static struct {
     const R_HostSys *sys; /* the platform table, wrapped by r_smp.c when r_smp is 1 */
+    const R_HostSys *raw_sys; /* the platform table as it came, which the render thread wraps and unwraps */
     bool bound;
     bool smp;
     bool in_frame;
@@ -127,10 +128,58 @@ static int bind_platform(const R_HostSys *sys, bool smp) {
     if (!sys || !sys->render || !sys->present || !sys->update_resources || !sys->capture_to_memory ||
         !sys->free_capture || !sys->set_render_size || !sys->render_target_size)
         return fail(MOTECH_ERR_CONTRACT, "the platform table lacks render, present, resources, capture or render size");
+    frame.raw_sys = sys;
     frame.sys = R_SmpSys(sys, smp);
     frame.smp = smp;
     frame.bound = true;
     return MOTECH_OK;
+}
+
+/**
+ * Drains the render thread, then switches between drawing inline and drawing on the render thread. Nothing is in flight
+ * when the switch happens, and a render thread that does not start is refused, never replaced by inline drawing.
+ *
+ * @param smp True for the render thread of r_smp.c, false for inline drawing.
+ * @param error Receives the refusal.
+ * @param capacity Size of the error buffer.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID inside a frame, or MOTECH_ERR_IO when the render thread did not start.
+ */
+int R_PluginSetSmp(bool smp, char *error, size_t capacity) {
+    if (frame.in_frame) {
+        (void)snprintf(error, capacity, "a frame is being recorded");
+        return MOTECH_ERR_INVALID;
+    }
+    if (!frame.bound || frame.smp == smp)
+        return MOTECH_OK; /* an unbound plugin reads r_smp at its first frame */
+    R_SmpDrain();
+    const R_HostSys *table = R_SmpSys(frame.raw_sys, smp);
+    if (smp && table == frame.raw_sys) {
+        /* The thread did not start: the table is the raw one again, so drawing stays inline and says so. */
+        frame.sys = table;
+        frame.smp = false;
+        (void)snprintf(error, capacity, "the render thread did not start");
+        return MOTECH_ERR_IO;
+    }
+    frame.sys = table;
+    frame.smp = smp;
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether the plugin draws on the render thread.
+ *
+ * @return True when r_smp is in force.
+ */
+bool R_PluginSmp(void) {
+    return frame.bound && frame.smp;
+}
+
+/**
+ * Marks the texture table dirty: the next frame uploads every texture of the registry again, from the first.
+ */
+void R_PluginTexturesDirty(void) {
+    frame.upload_pending = true;
+    frame.upload_first = 0;
 }
 
 /**

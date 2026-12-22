@@ -69,6 +69,29 @@ int R_FrameEnd(R_FramePacket *packet);
 int R_PluginBind(const R_HostSys *sys, bool smp);
 
 /**
+ * Drains the render thread and switches between inline drawing and drawing on the render thread, live. A render thread
+ * that does not start is refused and the plugin keeps drawing inline. Before the first frame it does nothing, since the
+ * first frame reads r_smp itself.
+ * @param smp True for the render thread of r_smp.c, false for inline drawing.
+ * @param error Receives the refusal.
+ * @param capacity Size of the error buffer.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID inside a frame, or MOTECH_ERR_IO when the render thread did not start.
+ */
+int R_PluginSetSmp(bool smp, char *error, size_t capacity);
+
+/**
+ * Tells whether a platform is bound and it draws on the render thread.
+ * @return True when r_smp is in force.
+ */
+bool R_PluginSmp(void);
+
+/**
+ * Marks the texture table dirty so every active texture uploads again from the first on the next frame. A new GPU device
+ * and a remount of the packs both call it.
+ */
+void R_PluginTexturesDirty(void);
+
+/**
  * Stops the render thread and frees everything the plugin holds.
  */
 void R_PluginShutdown(void);

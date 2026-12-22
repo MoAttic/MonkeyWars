@@ -38,6 +38,15 @@ typedef struct Com_ThreadingSettings {
 [[nodiscard]] bool Com_ThreadsStart(const Com_ThreadingSettings *settings);
 
 /**
+ * Switches the running worker pool to new settings live. The new pool starts first, so a refusal leaves the old pool and
+ * its settings in force. The old pool finishes every job it holds before it joins. A holder of Com_ThreadsJobs takes the
+ * pool again after the switch.
+ * @param settings The settings to apply.
+ * @return False when the pool was never started, when settings is nullptr, or when the OS gave no thread.
+ */
+[[nodiscard]] bool Com_ThreadsReconfigure(const Com_ThreadingSettings *settings);
+
+/**
  * Finishes every queued job, joins the workers and forgets the settings. Safe without a start.
  */
 void Com_ThreadsShutdown(void);

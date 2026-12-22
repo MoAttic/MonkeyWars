@@ -185,8 +185,10 @@ static void fixture_init(Fixture *f) {
     f->parts[1] = (Pack_ModelPart){.first_index = 3, .index_count = 3, .material = 1, .bone = 1, .flags = 0};
     strcpy(f->materials[1].image_path, "images/world/wall.png");
     f->materials[0].wrap_u = f->materials[0].wrap_v = R_WRAP_REPEAT;
+    f->materials[0].cull_mode = PACK_CULL_NONE;
     f->materials[1].wrap_u = f->materials[1].wrap_v = R_WRAP_CLAMP;
     f->materials[1].filter = R_FILTER_LINEAR;
+    f->materials[1].cull_mode = PACK_CULL_BACK;
     f->model = (Pack_Model){.vertices = f->vertices,
                             .vertex_count = 4,
                             .indices = f->indices,
@@ -342,6 +344,8 @@ static void test_draw_and_refusals(void) {
                    p1->mesh.texture_count > p1->mesh.materials[0].texture_index,
                "the flat and the textured material keep their images");
     Test_Check(p0->draw_states[0].depth_test && p0->draw_states[0].depth_write, "the depth buffer follows the state");
+    Test_Check(p0->draw_states[0].cull_mode == R_CULL_NONE && p1->draw_states[0].cull_mode == R_CULL_BACK,
+               "material cull modes match R_CullMode");
     Test_Check(!p0->lit, "with no dynamic light a pass is not lit");
     Test_Check(p0->viewport.enabled && near(p0->viewport.width, (float)TARGET), "the viewport is the state's");
     R_FramePacketFree(&packet);

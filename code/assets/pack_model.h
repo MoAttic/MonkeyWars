@@ -35,11 +35,18 @@ enum {
     PACK_ALPHA_BLEND = 2
 };
 
-/** Face culling of a material, from the glTF doubleSided flag. */
+/** Face culling of a material, from the glTF doubleSided flag. Matches R_CullMode so R_ModelRegister forwards it directly. */
 enum {
-    PACK_CULL_BACK = 0,
-    PACK_CULL_NONE = 1
+    PACK_CULL_NONE = R_CULL_NONE,
+    PACK_CULL_BACK = R_CULL_BACK
 };
+_Static_assert(PACK_WRAP_REPEAT == R_WRAP_REPEAT && PACK_WRAP_CLAMP == R_WRAP_CLAMP && PACK_WRAP_MIRROR == R_WRAP_MIRROR,
+               "PACK_WRAP must match R_Wrap");
+_Static_assert(PACK_FILTER_NEAREST == R_FILTER_NEAREST && PACK_FILTER_LINEAR == R_FILTER_LINEAR,
+               "PACK_FILTER must match R_Filter");
+_Static_assert(PACK_ALPHA_OPAQUE == R_ALPHA_OPAQUE && PACK_ALPHA_MASK == R_ALPHA_MASK && PACK_ALPHA_BLEND == R_ALPHA_BLEND,
+               "PACK_ALPHA must match R_AlphaMode");
+_Static_assert(PACK_CULL_NONE == R_CULL_NONE && PACK_CULL_BACK == R_CULL_BACK, "PACK_CULL must match R_CullMode");
 
 /**
  * Material description parsed from a pack GLB model.

@@ -52,10 +52,46 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
 }
 
 /** Shape of the pack table tree a world section holds: each table has this many entries and the tree is this deep, so
- * every nested lookup the game boot makes finds its entry, and the leaves are zeroed blocks that read as empty. The level
- * sections written are 0 to 10: the nine required ones and the two navigation sections, so no vision or visibility. */
+ * every nested lookup the game boot makes finds its entry, and the leaves are zeroed blocks that read as empty. All 13
+ * level sections are written. The bloodlust weapon group is a flat directory of 22 pairs of 32 byte queries. */
 enum { WORLD_FANOUT = 16, WORLD_DEPTH = 4, WORLD_LEAF_BYTES = 32, WORLD_ZERO_SECTION_BYTES = 4096,
-       LEVEL_SECTIONS_WRITTEN = 11 };
+       BLOODLUST_WEAPON_GROUP = 23, BLOODLUST_WEAPON_ENTRIES = 44 };
+
+/**
+ * Writes one section file holding a flat pack directory of zeroed entries.
+ * @param folder Folder of the file.
+ * @param name Section name without the extension.
+ * @param count Entries of the directory.
+ * @param entry_bytes Bytes of each entry.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
+ */
+static int write_directory(const char *folder, const char *name, uint32_t count, uint32_t entry_bytes)
+{
+    const size_t head = ((size_t)(count + 2) * sizeof(uint32_t) + 7u) & ~(size_t)7u;
+    const size_t size = head + (size_t)count * entry_bytes;
+    unsigned char *bytes = calloc(1, size);
+    if (bytes == nullptr) {
+        return MOTECH_ERR_IO;
+    }
+    uint32_t word = count;
+    memcpy(bytes, &word, sizeof word);
+    for (uint32_t entry = 0; entry < count; ++entry) {
+        word = (uint32_t)(head + (size_t)entry * entry_bytes);
+        memcpy(bytes + (1 + (size_t)entry) * sizeof word, &word, sizeof word);
+    }
+    word = (uint32_t)size;
+    memcpy(bytes + (1 + (size_t)count) * sizeof word, &word, sizeof word);
+    char path[1200];
+    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    FILE *file = fopen(path, "wb");
+    if (file == nullptr) {
+        free(bytes);
+        return MOTECH_ERR_IO;
+    }
+    const size_t written = fwrite(bytes, 1, size, file);
+    free(bytes);
+    return fclose(file) == 0 && written == size ? MOTECH_OK : MOTECH_ERR_IO;
+}
 
 /**
  * Appends one pack table tree to a buffer: the word count, one offset per entry from the table start, the total size,
@@ -149,7 +185,7 @@ static int write_zero_section(const char *folder, const char *name)
  */
 static int level_section_is_table(const char *name)
 {
-    return strcmp(name, "collision") == 0 || strcmp(name, "actor_links") == 0;
+    return strcmp(name, "collision") == 0 || strcmp(name, "actor_links") == 0 || strcmp(name, "visibility") == 0;
 }
 
 /**
@@ -165,17 +201,15 @@ static int write_world_sections(const MoTechFs *fs, const char *base)
     if (motech_fs_mkdirs(fs, folder) != MOTECH_OK) {
         return MOTECH_ERR_IO;
     }
-    /* The root sections 20 to 23 are optional, so the fixture writes the required 20 only and drops any left by an
-     * earlier run in the same work folder. */
-    for (int index = CACHE_ROOT_REQUIRED; Cache_RootSectionName(index) != nullptr; ++index) {
-        char stale[1200];
-        (void)snprintf(stale, sizeof stale, "%s/%s.bin", folder, Cache_RootSectionName(index));
-        if (remove(stale) != 0 && access(stale, F_OK) == 0) {
-            return MOTECH_ERR_IO;
+    /* Every named root section is required: the 22 live groups. Groups 20 and 22 are retired and have no file. */
+    for (int index = 0; index < CACHE_SECTION_MAX; ++index) {
+        const char *name = Cache_RootSectionName(index);
+        if (name == nullptr) {
+            continue;
         }
-    }
-    for (int index = 0; index < CACHE_ROOT_REQUIRED; ++index) {
-        if (write_empty_table(folder, Cache_RootSectionName(index), WORLD_DEPTH) != MOTECH_OK) {
+        const int written = index == BLOODLUST_WEAPON_GROUP ? write_directory(folder, name, BLOODLUST_WEAPON_ENTRIES, 32)
+                                                            : write_empty_table(folder, name, WORLD_DEPTH);
+        if (written != MOTECH_OK) {
             return MOTECH_ERR_IO;
         }
     }
@@ -190,7 +224,7 @@ static int write_world_sections(const MoTechFs *fs, const char *base)
         return MOTECH_ERR_IO;
     }
     (void)fputs("{\"id\":0,\"sections\":[", json);
-    for (int index = 0; index < LEVEL_SECTIONS_WRITTEN; ++index) {
+    for (int index = 0; Cache_LevelSectionName(index) != nullptr; ++index) {
         (void)fprintf(json, "%s\"%s\"", index == 0 ? "" : ",", Cache_LevelSectionName(index));
         const char *name = Cache_LevelSectionName(index);
         const int status = level_section_is_table(name) ? write_empty_table(folder, name, 1) : write_zero_section(folder, name);

@@ -17,6 +17,7 @@
 #include "MENU/ITEMS/SCENE/SELECTION_PREVIEW_OPERATIONS.H"
 #include "MENU/PAK/MENU_ISTRACKREQUESTITEM.H"
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "PORT/GAME_FAIL.H"
 
 extern void Player_RefreshActivePlayerSceneState(CPlayerPool *);
 extern void Cache_DrainAndCompactResources(s32 unusedHeap);
@@ -163,29 +164,20 @@ void Scene_LoadSceneResources(SceneLoadResourcesView *sceneToLoad, s32 cartridge
     Menu_RequestTrackBundle();
     linkGroupTypeData = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_LINK_GROUP_TYPES, sceneToLoad, &CResource_UnpackRequest, &g_linkGroupTypes)));
 #line 98
-    sceneToLoad->bloodlustDirectoryKey = 0;
-    sceneToLoad->bloodlustDirectorySize = 0;
     sceneToLoad->reservedWord3 = 0;
     sceneToLoad->reservedWord4 = -1;
     sceneToLoad->linkGroupTypes = linkGroupTypeData;
-    if (root->count > ROOT_BLOODLUST_LEVELS_INDEX) {
-        sceneToLoad->bloodlustDirectoryKey = Cache_SectionKey(root, ROOT_BLOODLUST_LEVELS_INDEX);
-        bloodlustLevelResource = /* This callee returns its allocated resource handle, not an integer ID. */
-            ((void **(*)(s32,void **,s32,void *,s32))Cache_RequestWordCountedResource)(0, (void **)&bloodlustLevelDirectory, sceneToLoad->bloodlustDirectoryKey, &g_constructBlLevelDataIndex, 1);
-        if (bloodlustLevelResource != 0) {
-            sceneToLoad->bloodlustDirectorySize = (s32) (((*bloodlustLevelDirectory * 4) + 15) & ~7);
-            Cache_ReleaseResource(0, bloodlustLevelResource);
-        } else {
-            sceneToLoad->bloodlustDirectoryKey = 0;
-        }
+    sceneToLoad->bloodlustDirectoryKey = Cache_SectionKey(root, ROOT_BLOODLUST_LEVELS_INDEX);
+    bloodlustLevelResource = /* This callee returns its allocated resource handle, not an integer ID. */
+        ((void **(*)(s32,void **,s32,void *,s32))Cache_RequestWordCountedResource)(0, (void **)&bloodlustLevelDirectory, sceneToLoad->bloodlustDirectoryKey, &g_constructBlLevelDataIndex, 1);
+    if (bloodlustLevelResource == 0) {
+        G_Fatal("the bloodlust level directory at %#x did not load", (unsigned)sceneToLoad->bloodlustDirectoryKey);
     }
-    if (root->count > ROOT_BLOODLUST_WEAPON_DATA) {
-        bloodlustWeaponResource = Cache_RequestSection(root, ROOT_BLOODLUST_WEAPON_DATA, sceneToLoad, &CResource_UnpackRequest, &g_bloodlustWeaponData);
-#line 116
-        Portal_LoadCollisionTable(((void *)(*(void **)bloodlustWeaponResource)));
-#line 117
-        Cache_ReleaseResource(0, bloodlustWeaponResource);
-    }
+    sceneToLoad->bloodlustDirectorySize = (s32) (((*bloodlustLevelDirectory * 4) + 15) & ~7);
+    Cache_ReleaseResource(0, bloodlustLevelResource);
+    bloodlustWeaponResource = Cache_RequestSection(root, ROOT_BLOODLUST_WEAPON_DATA, sceneToLoad, &CResource_UnpackRequest, &g_bloodlustWeaponData);
+    Portal_LoadCollisionTable(((void *)(*(void **)bloodlustWeaponResource)));
+    Cache_ReleaseResource(0, bloodlustWeaponResource);
     Scene_InitPreview((Shared_World *)sceneToLoad, cartridgeBankKey);
     g_screenImageResourcesEnabled = 1;
     Scene_CopySimpleModelHeader(sceneToLoad, &world->resources.simpleModelHeaders[0], 3500);

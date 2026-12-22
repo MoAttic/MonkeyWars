@@ -562,11 +562,11 @@ extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextRefe
     *g_resultsGoalTwoFormat, *g_resultsTimeLimitFormat, *g_resultsMinutesSecondsOneFormat, *g_resultsMinutesSecondsTwoFormat, *g_resultsMinutesOneFormat, *g_resultsMinutesTwoFormat, *g_resultsPlayerOrLivesOneFormat,
     *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
 extern void Cinema_AddMessage(char *);
+#include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
-extern void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Key_FindKeyIndex(s32);
 /* Level section 8 of the pack schema holds the level name. */

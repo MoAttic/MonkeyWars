@@ -22,6 +22,7 @@
 #include "particle/INSTHDR.H"
 #include "WEAPONS/BARREL_GETEYEDISTANCESQUARED.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "PORT/GAME_FAIL.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *block);
@@ -439,6 +440,9 @@ void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
 
     if (Control_IsSnapshotActive() == 0) {
         persistentDataResource = Cache_RequestResource(0, previewToLoad->sectionSixAddress, previewToLoad->sectionSixAddress, previewToLoad->sectionSixSize, 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
+        if (persistentDataResource == 0) {
+            G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)previewToLoad->sectionSixAddress, (int)previewToLoad->sectionSixSize);
+        }
         memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
 #line 332
         Cache_ReleaseResource(0, persistentDataResource);

@@ -237,7 +237,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 actorCount;
     s32 unusedInteger4;
     s32 previousStageId;
-    s32 resource_count;
     s32 navigationPointCount;
     s32 primaryDefinitionType;
     s32 secondaryDefinitionType;
@@ -518,8 +517,7 @@ scene_size_done:
         world->sceneIndexData = tmp;
     }
 #line 461
-    if (*((s32 *)((world->sceneResources))) >= 13) {
-#line 462
+    {
         visibilityResourceKey = Cache_SectionKey(levelSet, LEVEL_SECTION_VISIBILITY);
 #line 463
         (world->visibilityResourceKey) = visibilityResourceKey;
@@ -540,8 +538,6 @@ scene_size_done:
         } else {
             (world->resources.hasVisibilityPayload) = 0;
         }
-    } else {
-        (world->resources.hasVisibilityPayload) = 0;
     }
     (((world->resources.actorLinksResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
 #line 478
@@ -555,38 +551,19 @@ scene_size_done:
     (((world->levelInfo)) = (void *)(((uintptr_t)(*(void **)levelInfoHandle))));
 #line 482
     Scene_LoadSceneLight(table);
-    resource_count = *((s32 *)((world->sceneResources)));
-#line 484
     g_geometryFogEffectEnabled = ((u8) ((((struct SceneResourceFlagsView *)((world->levelInfo))))->flags) >> 2) & 1;
-#line 485
-    if (resource_count >= 9) {
+    {
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
         navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
-#line 487
         (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
-#line 488
-        if (navigationPointsHandle != 0) {
-            navigationPoints = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationPointsHandle));
-            (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
-            (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? (s32) navigationPoints->key : 0;
-        } else {
-            navigationPoints = 0;
-            (((g_navigationGraph.points)) = (void *)(0));
-            (g_navigationGraph.m_nNavNodes) = 0;
-        }
+        navigationPoints = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationPointsHandle));
+        (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
+        (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? (s32) navigationPoints->key : 0;
         navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
-#line 492
         (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
-#line 493
-        if (navigationLinksHandle != 0) {
-            navigationLinks = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationLinksHandle));
-            (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
-            (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? (s32) navigationLinks->key : 0;
-        } else {
-            navigationLinks = 0;
-            (((g_navigationGraph.m_pusNavLinks)) = (void *)(0));
-            (g_navigationGraph.m_nNavLinks) = 0;
-        }
+        navigationLinks = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationLinksHandle));
+        (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
+        (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? (s32) navigationLinks->key : 0;
         List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
         navigationPointCount = (g_navigationGraph.m_nNavNodes);
         if (navigationPointCount > 0) {
@@ -603,22 +580,11 @@ scene_size_done:
             }
         }
     }
-    if (*((s32 *)((world->sceneResources))) >= 12) {
-#line 512
-        navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
-#line 513
-        (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
-#line 514
-        if (navigationVisionHandle != 0) {
-            navigationVision = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationVisionHandle));
-            (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
-            (g_navigationGraph.visionCount) = navigationVision != 0 ? (s32) navigationVision->key : 0;
-        } else {
-            navigationVision = 0;
-            (((g_navigationGraph.links)) = (void *)(0));
-            (g_navigationGraph.visionCount) = 0;
-        }
-    }
+    navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
+    (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
+    navigationVision = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationVisionHandle));
+    (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
+    (g_navigationGraph.visionCount) = navigationVision != 0 ? (s32) navigationVision->key : 0;
     skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
     (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));

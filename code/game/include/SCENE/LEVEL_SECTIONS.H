@@ -18,16 +18,13 @@
 
 enum {
     /** Most sections a set holds: the root world has 24 and a level 13. */
-    CACHE_SECTION_MAX = 24,
-    /** Root world sections that must exist. Sections 20 to 23 are optional and a count of 20 or less omits them. */
-    CACHE_ROOT_REQUIRED = 20,
-    /** Level sections that must exist. Sections 9 to 12 are optional. */
-    CACHE_LEVEL_REQUIRED = 9
+    CACHE_SECTION_MAX = 24
 };
 
 /**
  * The sections of the root world data or of one level.
- * The count comes first so the game reads it as the directory count, one past the highest section present.
+ * The count comes first so the game reads it as the directory count: 24 for the root world and 13 for a level.
+ * Every named section is required. Root sections 20 and 22 are retired and have no name.
  */
 typedef struct CacheSectionSet {
     s32 count;
@@ -82,7 +79,7 @@ void Cache_LevelClose(CacheSectionSet *set);
  * @param index Section index in the pack schema numbering.
  * @return The base address. An absent section stops the run with the section name.
  */
-s32 Cache_SectionKey(const CacheSectionSet *set, s32 index);
+[[nodiscard]] s32 Cache_SectionKey(const CacheSectionSet *set, s32 index);
 
 /**
  * Gives the byte size of a section.
@@ -90,7 +87,7 @@ s32 Cache_SectionKey(const CacheSectionSet *set, s32 index);
  * @param index Section index in the pack schema numbering.
  * @return The size. An absent section stops the run with the section name.
  */
-s32 Cache_SectionSize(const CacheSectionSet *set, s32 index);
+[[nodiscard]] s32 Cache_SectionSize(const CacheSectionSet *set, s32 index);
 
 /**
  * Requests one section of a set through the resource cache on the caller.
@@ -99,9 +96,9 @@ s32 Cache_SectionSize(const CacheSectionSet *set, s32 index);
  * @param world Owner passed to the decoder.
  * @param decoder Decoder of the section, or null for raw bytes.
  * @param tag Spare tag passed to the request.
- * @return The cache node handle.
+ * @return The cache node handle. A request that yields no node stops the run.
  */
-void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, void *tag);
+[[nodiscard]] void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, void *tag);
 
 /**
  * Reads one section of any level straight from the pack without opening the level geometry.

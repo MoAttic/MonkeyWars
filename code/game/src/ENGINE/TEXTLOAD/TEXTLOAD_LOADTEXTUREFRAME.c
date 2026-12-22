@@ -68,28 +68,33 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
         kind = *(u8 *)GetPackSection(obj, 0);
         if (kind < 2) if (kind >= 0) {
             for (i = 0; i < count; i++) {
-                u16 *data = ((u16 *)(GetSizedPackSection(list2, i, &size)));
-#line 71
+                /* The palette entries are big endian RGBA5551 pixels, the bytes the installer wrote and keyed its PNGs by. */
+                u8 *data = ((u8 *)(GetSizedPackSection(list2, i, &size)));
                 n = size >> 1;
                 for (j = 0; j < n; j++) {
-                    u32 r = (data[j] >> 8) & 0xF8;
-                    u32 g = (data[j] >> 3) & 0xF8;
-                    u32 b = (data[j] << 2) & 0xF8;
-                    u32 a = data[j] & 1;
+                    u32 pixel = ((u32)data[j * 2] << 8) | data[j * 2 + 1];
+                    u32 r = (pixel >> 8) & 0xF8;
+                    u32 g = (pixel >> 3) & 0xF8;
+                    u32 b = (pixel << 2) & 0xF8;
+                    u32 a = pixel & 1;
                     switch (mode) {
                     case 1:
-                        data[j] = (g << 8) | (r << 3) | (b >> 2) | a;
+                        pixel = (g << 8) | (r << 3) | (b >> 2) | a;
                         break;
                     case 2:
-                        data[j] = (r << 8) | (r << 3) | (b >> 2) | a;
+                        pixel = (r << 8) | (r << 3) | (b >> 2) | a;
                         break;
                     case 3:
-                        data[j] = (g << 8) | (g << 3) | (b >> 2) | a;
+                        pixel = (g << 8) | (g << 3) | (b >> 2) | a;
                         break;
                     case 4:
-                        data[j] = (r + b + g) / 12 | a;
+                        pixel = (r + b + g) / 12 | a;
                         break;
+                    default:
+                        continue;
                     }
+                    data[j * 2] = (u8)(pixel >> 8);
+                    data[j * 2 + 1] = (u8)pixel;
                 }
             }
         }

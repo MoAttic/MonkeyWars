@@ -131,7 +131,9 @@ static void test_names(void) {
     CHECK(strcmp(Cache_RootSectionName(0), "objects_index") == 0);
     CHECK(strcmp(Cache_RootSectionName(5), "levels_index") == 0);
     CHECK(strcmp(Cache_RootSectionName(8), "warp_dests") == 0);
+    CHECK(strcmp(Cache_RootSectionName(21), "bloodlust_levels_index") == 0);
     CHECK(strcmp(Cache_RootSectionName(23), "bloodlust_weapon_data") == 0);
+    CHECK(Cache_RootSectionName(20) == NULL && Cache_RootSectionName(22) == NULL);
     CHECK(Cache_RootSectionName(24) == NULL && Cache_RootSectionName(-1) == NULL);
     CHECK(strcmp(Cache_LevelSectionName(0), "level_info") == 0);
     CHECK(strcmp(Cache_LevelSectionName(1), "collision") == 0);
@@ -139,17 +141,28 @@ static void test_names(void) {
     CHECK(Cache_LevelSectionName(13) == NULL);
 }
 
+/* Every named root section is required: a missing 21 stops the run with its name, and the set is not kept. */
+static void test_missing_root_section(const char *root) {
+    for (int i = 0; i < 24; i++) {
+        if (Cache_RootSectionName(i) != NULL && i != 21) {
+            put_root_section(root, i, 20 + (size_t)i);
+        }
+    }
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_RootSections();
+    }
+    CHECK(s_stopped && strstr(s_stopText, "bloodlust_levels_index") != NULL && strstr(s_stopText, "section 21") != NULL);
+}
+
 static void test_root_and_levels(const char *root) {
     const CacheSectionSet *set;
     uint8_t got[40];
-    /* Root sections 0 to 19 are required, 21 and 23 are the bloodlust pair. */
-    for (int i = 0; i < 20; i++) {
-        put_root_section(root, i, 20 + (size_t)i);
-    }
+    /* Root sections 0 to 19, 21 and 23 are the 22 live groups. Groups 20 and 22 are retired and have no file. */
     put_root_section(root, 21, 24);
-    put_root_section(root, 23, 28);
     set = Cache_RootSections();
     CHECK(set->count == 24);
+    CHECK(set->base[20] == 0 && set->base[22] == 0 && set->base[21] != 0 && set->base[23] != 0);
     CHECK(set->base[0] != 0 && set->base[1] > set->base[0]);
     CHECK(Cache_SectionKey(set, 5) == (s32)set->base[5]);
     CHECK(Cache_SectionSize(set, 5) == 25);
@@ -164,20 +177,27 @@ static void test_root_and_levels(const char *root) {
     CHECK(Cache_RootSections() == set);
 
     /* A level opens on the pool, maps its sections and counts one past the highest present. */
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 13; i++) {
         s_levelHasSection[i] = 1;
     }
-    s_levelHasSection[12] = 1;
     CacheSectionSet *first = Cache_LevelOpen(3);
     CHECK(first != NULL && first->count == 13 && s_levelOpens == 1);
     CHECK(Cache_SectionSize(first, 1) == 17 && Cache_SectionSize(first, 12) == 28);
     CHECK(Cache_SourceRead(first->base[2], 4, got) == MOTECH_OK && got[0] == 0x40 + 2 + 3);
     const uint32_t firstBase = first->base[0];
+    CHECK(Cache_SectionKey(first, 10) == (s32)first->base[10]);
     s_stopped = 0;
     if (setjmp(s_stop) == 0) {
-        (void)Cache_SectionKey(first, 10);
+        (void)Cache_SectionKey(first, 13);
     }
-    CHECK(s_stopped && strstr(s_stopText, "nav_links") != NULL);
+    CHECK(s_stopped && strstr(s_stopText, "section 13") != NULL);
+
+    /* A request that yields no cache node stops the run naming the section. */
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_RequestSection(first, 1, NULL, NULL, NULL);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "collision") != NULL && strstr(s_stopText, "did not load") != NULL);
 
     /* Closing the level removes its mapping, and a second level never reuses the address range. */
     Cache_LevelClose(first);
@@ -190,19 +210,26 @@ static void test_root_and_levels(const char *root) {
 }
 
 static void test_missing_sections(const char *root) {
-    s_levelHasSection[5] = 0;
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_LevelOpen(9);
+    /* Section 5 was required before and so is 9: every level section is required. */
+    static const int missing[] = {5, 9};
+    for (size_t m = 0; m < sizeof missing / sizeof missing[0]; m++) {
+        char want[16];
+        s_levelHasSection[missing[m]] = 0;
+        snprintf(want, sizeof want, "section %d", missing[m]);
+        s_stopped = 0;
+        if (setjmp(s_stop) == 0) {
+            (void)Cache_LevelOpen(9);
+        }
+        CHECK(s_stopped && strstr(s_stopText, want) != NULL);
+        s_levelHasSection[missing[m]] = 1;
     }
-    CHECK(s_stopped && strstr(s_stopText, "section 5") != NULL);
-    s_levelHasSection[5] = 1;
 
+    /* Retired root group 22 has no name and no section. */
     s_stopped = 0;
     if (setjmp(s_stop) == 0) {
         (void)Cache_SectionKey(Cache_RootSections(), 22);
     }
-    CHECK(s_stopped && strstr(s_stopText, "section_22") != NULL);
+    CHECK(s_stopped && strstr(s_stopText, "section 22") != NULL);
     (void)root;
 }
 
@@ -235,10 +262,11 @@ int main(void) {
     CHECK(s_pool != NULL);
 
     test_names();
+    test_missing_root_section(root);
     test_root_and_levels(root);
     test_missing_sections(root);
     test_level_name(root);
-    CHECK(s_levelOpens == 3 && s_levelCloses == 2);
+    CHECK(s_levelOpens == 4 && s_levelCloses == 2);
 
     Scene_LevelsUnbind();
     Sys_JobsDestroy(s_pool);

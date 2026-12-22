@@ -15,7 +15,7 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/ACTOR_DEFINITION.H"
 extern s32 GetDirectoryEntry(void *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
-extern void *Cache_RequestResource(s32, u32, u32, u32, s32, uintptr_t, void *, void *, s32);
+#include "SCENE/CACHE_REQUESTRESOURCE.H"
 extern void *GetPackSection(void *, s32);
 extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);

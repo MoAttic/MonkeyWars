@@ -8,6 +8,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/TEXTURE_REQUEST.H"
+#include "PORT/GAME_FAIL.H"
 #include "MENU/TRACK_TABLES.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/ACCESS_S8_10F.H"
@@ -186,6 +187,7 @@ s32 Track_LoadTrackSequence(s32 index) {
         loaded=LocatePackSection(((s32 *)(g_world.trackBundle)),g_world.trackLookup,0,&size2);
         if(loaded==0)table=0;
         else table=Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);
+        if(table==0)G_Fatal("the cinema directory at %#x of %d bytes did not load",(unsigned)loaded,(int)size2);
          {
             Shared_TrackTable *entries=((Shared_TrackTable *)(*(void **)table));
 #line 184

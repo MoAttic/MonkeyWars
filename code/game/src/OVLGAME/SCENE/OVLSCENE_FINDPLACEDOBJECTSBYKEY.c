@@ -12,6 +12,7 @@ extern void Cache_ReleaseResource(void *, void *);
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "MENU/ITEMS/SCENE/SELECTION_PREVIEW_OPERATIONS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "PORT/GAME_FAIL.H"
 #include "SYSTEM/DEFS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
@@ -32,6 +33,7 @@ void Scene_LoadPreviewBufferB(struct SceneLoadResourcesView *state) {
  int id;
  if(Control_IsSnapshotActive()==0) {
   resource=Cache_RequestResource(0,state->sectionSevenAddress,state->sectionSevenAddress,state->sectionSevenSize,0,0,CResource_UnpackRequest,g_gamePersistentData,1);
+  if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)state->sectionSevenAddress,(int)state->sectionSevenSize);
   memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
   Cache_ReleaseResource(0,resource);

@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "MENU/PAK/MENU_ISTRACKREQUESTITEM.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "PORT/GAME_FAIL.H"
 #include "RENDER/GETPACKSECTION.H"
 
 /* Returns one less than the word g_world.trackBundle points to. */
@@ -46,7 +47,11 @@ void *Menu_RequestTrackBundle(void) {
     if (res == 0) {
         return 0;
     }
-    return Cache_RequestResource(0, res, res, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    void *directory = Cache_RequestResource(0, res, res, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    if (directory == 0) {
+        G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)res, (int)size);
+    }
+    return directory;
 #line 49
 }
 

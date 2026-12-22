@@ -15,6 +15,7 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "COMMON/AIPROFILE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "PORT/GAME_FAIL.H"
 #include "RENDER/GETPACKSECTION.H"
 
 extern void DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
@@ -134,7 +135,10 @@ void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *o
         } else {
             table = Cache_RequestResource(0, key, key, size, 51, 0, 0, g_cinemaDirectoryText, 1);
         }
-        n = *((s32 *)(g_world.trackBundle)) - 1;
+        if (table == 0) {
+            G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)key, (int)size);
+        }
+        n =*((s32 *)(g_world.trackBundle)) - 1;
         entry = (TrackOverlayIdEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 134
         for (i = 0; i < n; i++, entry++) {
@@ -169,6 +173,9 @@ s32 Track_RequestTrackByKey(s32 key) {
         table = 0;
     } else {
         table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    }
+    if (table == 0) {
+        G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
     }
     i = 0;
     entries = (TrackResourceEntry *)(((s32 *)(*(void **)table)) + 2);
@@ -205,6 +212,9 @@ void Track_RequestTrackByName(char *name) {
             table = 0;
         } else {
             table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+        }
+        if (table == 0) {
+            G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
         }
         i = 0;
         entries = (TrackOverlayNamedEntry *)(((s32 *)(*(void **)table)) + 2);

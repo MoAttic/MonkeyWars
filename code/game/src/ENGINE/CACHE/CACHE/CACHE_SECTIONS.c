@@ -5,6 +5,7 @@
  * fence. Every section is mapped into a flat resource address space that Cache_SourceRead serves to the resource
  * cache, so the section bytes are read once and never copied until a request asks for them.
  */
+#include <assert.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -19,6 +20,8 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "sys/sys_jobs.h"
+
+static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the pack binaries are little endian");
 
 enum {
     REGION_MAX = 128,
@@ -54,7 +57,7 @@ static const char *const k_rootNames[ROOT_SECTION_COUNT] = {
     "objects_index", "scene_geometry", "object_types", "textures_index", "particle_effects", "levels_index",
     "section_06", "section_07", "warp_dests", "binaries_index", "object_types_extra", "particle_swooshes",
     "section_12", "curves", "rumble_labels", "section_15", "sprites_index", "section_17", "cinemas_index",
-    "link_group_types", "section_20", "bloodlust_levels_index", "section_22", "bloodlust_weapon_data"};
+    "link_group_types", NULL, "bloodlust_levels_index", NULL, "bloodlust_weapon_data"};
 
 static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
 static Region s_regions[REGION_MAX];
@@ -174,57 +177,36 @@ int Cache_SourceRead(uint32_t source, uint32_t bytes, void *destination) {
 }
 
 /**
- * Gives the highest present index plus one and stops the run when a required section is absent.
- * @param present Which indices were found.
- * @param total Entries in present.
- * @param required Indices below this must be present.
- * @param describe Set kind for the failure text.
- * @return The section count.
- */
-static s32 section_count(const bool *present, int total, int required, const char *describe) {
-    s32 count = 0;
-    for (int i = 0; i < total; i++) {
-        if (present[i]) {
-            count = i + 1;
-        } else if (i < required) {
-            G_Fatal("required %s section %d is missing from the pack", describe, i);
-        }
-    }
-    return count;
-}
-
-/**
  * Opens the root world sections the first time and gives the set afterwards.
  * @return The root set. A missing required section stops the run with its name.
  */
 const CacheSectionSet *Cache_RootSections(void) {
-    bool present[CACHE_SECTION_MAX] = {false};
     char path[96];
     if (s_root != NULL) {
         return s_root;
     }
-    s_root = calloc(1, sizeof *s_root);
-    if (s_root == NULL) {
+    CacheSectionSet *root = calloc(1, sizeof *root);
+    if (root == NULL) {
         G_Fatal("no memory for the root world section set");
     }
     for (int i = 0; i < ROOT_SECTION_COUNT; i++) {
         void *data = NULL;
         size_t size = 0;
         int status;
-        snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[i]);
-        status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
-        if (status == MOTECH_ERR_NOT_FOUND) {
+        if (k_rootNames[i] == NULL) {
             continue;
         }
+        snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[i]);
+        status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
         if (status != MOTECH_OK) {
-            G_Fatal("reading %s failed with status %d", path, status);
+            G_Fatal("required root world section %d (%s) did not read from %s: status %d", i, k_rootNames[i], path, status);
         }
-        s_root->root_data[i] = data;
-        s_root->size[i] = (uint32_t)size;
-        s_root->base[i] = region_add(data, (uint32_t)size, k_rootNames[i]);
-        present[i] = true;
+        root->root_data[i] = data;
+        root->size[i] = (uint32_t)size;
+        root->base[i] = region_add(data, (uint32_t)size, k_rootNames[i]);
     }
-    s_root->count = section_count(present, ROOT_SECTION_COUNT, CACHE_ROOT_REQUIRED, "root world");
+    root->count = ROOT_SECTION_COUNT;
+    s_root = root;
     return s_root;
 }
 
@@ -243,7 +225,6 @@ static void level_open_job(void *context) {
  * @return The level set. A missing level stops the run.
  */
 CacheSectionSet *Cache_LevelOpen(uint32_t id) {
-    bool present[CACHE_SECTION_MAX] = {false};
     Sys_Jobs *pool = Com_ThreadsJobs();
     Sys_JobFence fence = {0};
     CacheSectionSet *set;
@@ -277,17 +258,13 @@ CacheSectionSet *Cache_LevelOpen(uint32_t id) {
         const uint8_t *bytes = NULL;
         size_t size = 0;
         const int status = Pack_LevelSection(&set->level, k_levelNames[i], &bytes, &size);
-        if (status == MOTECH_ERR_NOT_FOUND) {
-            continue;
-        }
         if (status != MOTECH_OK) {
-            G_Fatal("level %u section %s failed with status %d", (unsigned)id, k_levelNames[i], status);
+            G_Fatal("required level %u section %d (%s) failed with status %d", (unsigned)id, i, k_levelNames[i], status);
         }
         set->size[i] = (uint32_t)size;
         set->base[i] = region_add(bytes, (uint32_t)size, k_levelNames[i]);
-        present[i] = true;
     }
-    set->count = section_count(present, LEVEL_SECTION_COUNT, CACHE_LEVEL_REQUIRED, "level");
+    set->count = LEVEL_SECTION_COUNT;
     s_levels[slot] = set;
     return set;
 }
@@ -378,12 +355,17 @@ s32 Cache_SectionSize(const CacheSectionSet *set, s32 index) {
  * @param world Owner passed to the decoder.
  * @param decoder Decoder of the section, or null for raw bytes.
  * @param tag Spare tag passed to the request.
- * @return The cache node handle.
+ * @return The cache node handle. A request that yields no node stops the run.
  */
 void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, void *tag) {
     const u32 key = (u32)Cache_SectionKey(set, index);
-    return (void **)Cache_RequestResource(0, key, key, (u32)Cache_SectionSize(set, index), REQUEST_MODE_SECTION,
-                                          (uintptr_t)world, decoder, tag, 1);
+    const u32 size = (u32)Cache_SectionSize(set, index);
+    void **node = (void **)Cache_RequestResource(0, key, key, size, REQUEST_MODE_SECTION, (uintptr_t)world, decoder, tag, 1);
+    if (node == NULL) {
+        G_Fatal("%s section %d (%s) at %#x of %u bytes did not load", set->is_level ? "level" : "root world", (int)index,
+                set->is_level ? Cache_LevelSectionName(index) : Cache_RootSectionName(index), (unsigned)key, (unsigned)size);
+    }
+    return node;
 }
 
 /**

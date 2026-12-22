@@ -15,6 +15,7 @@
 #include "COMMON/WORLD.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "PORT/GAME_FAIL.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "COMMON/HOST_LIBC.H"
 #include "TYPES.H"
@@ -48,6 +49,9 @@ void Tengine_LoadSelectedTexture(void) {
     g_artsendActionMappingSelection = 0;
     key = LocatePackSection(((void *)(world->textureDirectory)), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
     resource = Cache_RequestResource(0, key - 1, key, size, 9, -1, &Textload_PrepareTextureVariation, "Artsend Texture", 1);
+    if (resource == NULL) {
+        G_Fatal("texture resource %d at %#x of %d bytes did not load", (int)key - 1, (unsigned)key, (int)size);
+    }
     entries = ((void *)(uintptr_t)(resource->data));
     if (!entries) {
         Cache_UnlockResource(NULL, resource);

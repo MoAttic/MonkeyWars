@@ -58,6 +58,7 @@
 #include "sys_cvars.h"
 #include "sys_engine.h"
 #include "sys_first_run.h"
+#include "sys_prepack.h"
 #include "sys_frame.h"
 #include "sys_gpu.h"
 #include "sys_live_apply.h"
@@ -117,7 +118,7 @@ static void message(bool dialogs, bool error, const char *title, const char *tex
     fprintf(stderr, "%s\n%s\n", title, text);
     fflush(stderr);
     if (dialogs)
-        (void)SDL_ShowSimpleMessageBox(error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION, title, text, nullptr);
+        (void)Sys_PrepackNotice(title, text, error);
 }
 
 /**
@@ -138,7 +139,7 @@ static void show_startup_error(bool headless, const char *detail, const char *us
     else
         snprintf(text, sizeof text,
                  "MonkeyWars could not start (%s).\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.", detail);
-    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MonkeyWars Startup Error", text, nullptr);
+    (void)Sys_PrepackNotice("MonkeyWars Startup Error", text, true);
 }
 
 /**

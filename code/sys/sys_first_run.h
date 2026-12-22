@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Authentic First-Run Missing-Pack Screen and native OS ROM file picker (SDL_ShowOpenFileDialog).
+ * @module First-Run Missing-Pack Screen and native OS ROM file picker (SDL_ShowOpenFileDialog).
  *
- * When no Rage Wars pack is installed after scanning <USER_DIR>/roms/, renders an authentic in-game
- * notice styled after the cartridge "NO CONTROLLER PAK DETECTED" screen without needing any mounted .pk3
- * assets. Pressing any button opens the native OS file picker (Android SAF, Linux XDG portal, Windows),
- * runs the MoTech ROM extractor with the live startup loading bar, and boots straight into the game.
+ * When no Rage Wars pack is installed after scanning <USER_DIR>/roms/, shows the prepack screen (sys_prepack.h)
+ * at the native window resolution without needing any mounted .pk3 assets. Choosing Select ROM opens the native
+ * OS file picker (Android SAF, Linux XDG portal, Windows), runs the MoTech ROM extractor with the live startup
+ * loading bar, and boots straight into the game.
  */
 #ifndef SYS_FIRST_RUN_H
 #define SYS_FIRST_RUN_H

@@ -22,11 +22,10 @@ static const struct {
     {"continue", "Continue"},
     {"press_any_button", "Press Any Button"},
     {"menu_caption", "Main Menu"},
-    {"multiplayer", "Multiplayer"},
-    {"trials", "Trials"},
+    {"arcade_mode", "Arcade Mode"},
+    {"trials", "Enter Trials"},
     {"stats", "Player Stats"},
     {"options", "Options"},
-    {"controller_pak", "Controller Pak"},
     {"quit_game", "Quit Game"},
     {"choose", "Choose"},
     {"cheats", "Cheats"},
@@ -154,10 +153,9 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "menu_caption"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_TRIALS, .text_key = "trials"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_MULTIPLAYER, .text_key = "multiplayer"},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_ARCADE, .text_key = "arcade_mode"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_STATS, .text_key = "stats"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_OPTIONS, .text_key = "options"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_PAK, .text_key = "controller_pak"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_QUIT, .text_key = "quit_game"},
     };
     static const MwuiNode column[] = {

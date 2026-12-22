@@ -11,12 +11,15 @@ extern s32 Graphu64_NextRandom(void);
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "renderer/r_model.h"
 #include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+#include "motech/status.h"
 
 /** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
 R_ModelState g_selectPreviewState;
 #include "TYPES.H"
-#include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "PORT/GAME_OPTIONS.H"
+#include "PORT/SCREEN_SWITCH.H"
 
 
 
@@ -58,13 +61,9 @@ extern unsigned char g_frontendKeyUnlockEntries[];
 
 
 extern s32 Player_TestAchievementFlag7(void *profile, s32 character);
-extern int mwui_enable_all_unlocks(void);
-
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
-
-extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 
 /* Cycles player p's choice on the screen g_characterSelectionMenu: dims the item for the current choice at 0x18
    of p's 0x4C8-byte entry (from p's 36-byte layout row g_characterSelectionMenuEntries, cells from 0xC) to alpha 0x50
@@ -144,7 +143,6 @@ extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
 extern void Preview_SetPreviewTransformUpdate(void *, int);
 
-extern void SmXlate_SwitchScreen(int);
 
 /* Chooses a different enabled random character, updates its preview and selects an available costume. */
 
@@ -161,7 +159,6 @@ extern void SmXlate_SwitchScreen(int);
 extern s_CharacterData g_frontendKeyEntries[];
 
 
-extern s32 Widget_ListHasFlag100(void *widget);
 
 
 /* Counts how many of the four 0x4C8-byte entries g_characterSelectionMenu points to are in state 1 or 2. */
@@ -169,13 +166,12 @@ extern s32 Widget_ListHasFlag100(void *widget);
 
 
 
-extern s32 Menu_IsDispatchingTopScreen(void);
 
 /* Draw callback of the four-player screen g_characterSelectionMenu:on draw event 1 in state 3 it clips the display list to each joined or ready player's viewport in g_menuPlayerScissorRects and draws that panel through Preview_DrawModelPreview, in the flash fill (mode 3) while the panel's flash counter runs down and in opaque white otherwise, then restores the full-screen clip and the white fill; returns zero. */
 s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, s32 event)
 {
     s32 i;
-    if (event == 1 && Menu_IsDispatchingTopScreen() && ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
+    if (event == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
@@ -223,13 +219,14 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
     return 0;
 }
 
-void Menu_RefreshCharacterUnlocks(void) {
-    u8 bits[4];
+/**
+ * Works out which of the seventeen characters the profiles unlocked for the current trial kind.
+ * @param bits Receives one bit per roster row.
+ */
+static void character_unlock_bits(u8 bits[4]) {
     s32 i;
     s32 j;
     s32 found;
-    MenuWidget *widget;
-    MenuWidget *mark;
 
     for (i = 0; i < 17; i++) {
         found = 0;
@@ -243,7 +240,7 @@ void Menu_RefreshCharacterUnlocks(void) {
                 found = 1;
             }
         }
-        if (mwui_enable_all_unlocks()) {
+        if (G_OptionToggle("g_enableAllUnlocks")) {
             found = 1;
         }
         Defs_SetBitValue(bits, i, found);
@@ -257,111 +254,25 @@ void Menu_RefreshCharacterUnlocks(void) {
     if (g_gameSettings->trialKind == 0 || g_gameSettings->trialKind == 2) {
         Defs_SetBitValue(bits, 1, 1);
     }
-    for (i = 0; i < 17; i++) {
-        widget = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)g_frontendKeyEntries[i].id);
-#line 232
-        Widget_SetWidgetFlag100(widget, 0);
-        if (!Defs_TestBit(bits, i)) {
-            if (widget) {
-                Widget_SetWidgetFlag100(widget, 1);
-                Widget_SetWidgetFlag08(widget, 0);
-            }
-        } else if (g_gameSettings->trialKind == 1 && Defs_TestBit(g_profileUnlockedTrialBits, g_frontendKeyUnlockEntries[i][0]) == 1) {
-            mark = Node_FindWidgetByResourceId(widget, UNLOCK_MARK);
-            Widget_SetWidgetFlag08(mark, 1);
-            mark->alpha = 50;
-        }
-    }
 }
 
+/**
+ * Steps a player's costume choice to the next costume the profile unlocked for the chosen character.
+ * @param player Player slot 0 to 3.
+ */
 void Menu_CyclePlayerCharacterVariant(s32 player) {
-    MenuWidget *item;
     s32 choice;
     s32 count;
 
     choice = ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice;
-    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cells[choice].id);
-#line 253
-    Widget_SetWidgetFlag40(item, 0);
-    item->alpha = 80;
     count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind)];
     if (count <= 0) {
         count = 1;
     }
     choice = (choice + 1) % count;
-    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cells[choice].id);
-#line 261
-    Widget_SetWidgetFlag40(item, 1);
-    item->alpha = 150;
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = choice;
 }
-/* Puts player p's variant cursor on the given variant in one step, as the pointer asks. It leaves the current variant
-   and shows the target the way Menu_CyclePlayerCharacterVariant does for one step. */
-void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
-    SelectionScreenState *state = ((SelectionScreenState *)(g_characterSelectionMenu));
-    void *screen = ((void *)(state->screen));
-    MenuWidget *item = Node_FindWidgetByResourceId(screen, g_characterSelectionMenuEntries[player].cells[state->players[player].choice].id);
-    Widget_SetWidgetFlag40(item, 0);
-    item->alpha = 80;
-    item = Node_FindWidgetByResourceId(screen, g_characterSelectionMenuEntries[player].cells[choice].id);
-    Widget_SetWidgetFlag40(item, 1);
-    item->alpha = 150;
-    state->players[player].choice = choice;
-}
-#line 265
 
-void Menu_ShowPlayerCharacterSelection(s32 player) {
-    MenuWidget *frame;
-
-#line 270
-    ((((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight) = (Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cursor)));
-#line 271
-    frame = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)g_characterSelectionMenuEntries[player].kind);
-#line 272
-    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight))->x = frame->x - 2;
-#line 273
-    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight))->y = frame->y - 2;
-#line 274
-    Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight)), 1);
-#line 275
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 1;
-    Menu_RefreshPlayerCharacterVariants(player);
-    Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].title), 0);
-#line 278
-}
-
-void Menu_RefreshPlayerCharacterVariants(s32 player) {
-    MenuWidget *item;
-    s32 count;
-    s32 i;
-
-    for (i = 0; i < 3; i++) {
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].options[i].id), 1);
-#line 287
-    }
-    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)),
-#line 289
-                         g_characterSelectionMenuEntries[player].cells[((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice].id);
-    Widget_SetWidgetFlag40(item, 0);
-    item->alpha = 80;
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = 0;
-    if (((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind == -1) {
-        return;
-    }
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind)];
-    if (count <= 0) {
-        count = 1;
-    }
-    for (i = 0; i < count; i++) {
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].options[i].id), 0);
-#line 302
-    }
-    item = Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)),
-#line 304
-                         g_characterSelectionMenuEntries[player].cells[((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice].id);
-    Widget_SetWidgetFlag40(item, 1);
-    item->alpha = 150;
-}
 
 /* The roster loop below walks all eight roster slots, but the selection screen keeps only four player rows: the
  * original reads rows 4 to 7 as the guest memory after them (row 4's state is the screen's footerStep; rows 5 to 7
@@ -381,10 +292,6 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 3;
 #line 326
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].tintFramesLeft = 1;
-    for (i = 0; i < 3; i++) {
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuOptionCells[player][i].id), 1);
-#line 329
-    }
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = choice;
     Key_FindCharacterPreviewRow(choice);
     Preview_SetPreviewTransformUpdate(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 0);
@@ -414,7 +321,7 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
             slot[i].variant = (u8)selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->choice;
         }
     }
-    SmXlate_SwitchScreen(g_gameSettings->trialKind == 1 ? 10 : 8);
+    G_ScreenSwitch(g_gameSettings->trialKind == 1 ? 10 : 8);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {
@@ -425,11 +332,16 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     s32 index;
     s32 costumes;
 
+    u8 unlocked[4];
+
     tries = 0;
     done = 0;
+    character_unlock_bits(unlocked);
     do {
-        id = g_frontendKeyEntries[Graphu64_NextRandom() % 17].id;
-        if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), (u16)id)) == 0 && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
+        const s32 roster = Graphu64_NextRandom() % 17;
+
+        id = g_frontendKeyEntries[roster].id;
+        if (Defs_TestBit(unlocked, roster) && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
 #line 375
             done = 1;
         } else if (++tries > 5000) {

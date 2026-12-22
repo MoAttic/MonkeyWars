@@ -158,13 +158,7 @@ void Menu_DrawDynamicMenuText(LayeredText *object, s32 second, s32 third, s32 fo
 #if defined(VERSION_DE)
     Menu_DrawStyledMenuText(object, second, third, fourth, Menu_GetDynamicItemText(object), 1);
 #else
-    Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)),
-#if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-Menu_GetDynamicItemText
-#else
-Menu_GetGermanDynamicItemText
-#endif
-(object), 1);
+    Menu_DrawStyledMenuText(object, ((void *)(second)), third, ((void *)(fourth)), Menu_GetDynamicItemText(object), 1);
 #endif
 }
 

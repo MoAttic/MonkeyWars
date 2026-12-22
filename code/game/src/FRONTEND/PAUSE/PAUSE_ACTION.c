@@ -26,9 +26,6 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
-extern void Tsmos_RequestFrontendShutdown(void);
-extern void Tsmos_ActivateControllerState(void);
-extern void Tsmos_DeactivateControllerState(void);
 extern void Control_SaveControllerSetup(void);
 extern void Control_RestoreControllerSetup(void);
 extern void Pools_ResetActorPools(void *, s32);
@@ -72,7 +69,6 @@ int G_PauseShowRoot(void) {
 int G_PauseOpen(void) {
     pause_music_gain(0.0f);
     Control_SaveControllerSetup();
-    Tsmos_ActivateControllerState();
     return G_PauseShowRoot();
 }
 
@@ -109,9 +105,8 @@ void G_PauseReleaseMatch(void) {
  */
 static int pause_resume(void) {
     g_gameSession.clockPaused = 0;
-    Tsmos_RequestFrontendShutdown();
     pause_music_gain(1.0f);
-    Tsmos_SetModeOneFlag(2);
+    G_FrontendSetModeOne(2);
     Control_RestoreControllerSetup();
     return UI_ScreenClose(PAUSE_SCREEN_ROOT);
 }
@@ -160,7 +155,6 @@ static int pause_confirm_quit(void) {
     if (music != MOTECH_OK) {
         G_Fatal("pause: menu music track %d failed with status %d", (int)MUSIC_TRACK_MENU, music);
     }
-    Tsmos_DeactivateControllerState();
     G_PauseReleaseMatch();
     const int closed = pause_close_all();
     return closed != MOTECH_OK ? closed : UI_ScreenOpen(exit_screen);
@@ -172,7 +166,6 @@ static int pause_confirm_quit(void) {
  */
 static int pause_confirm_skip(void) {
     g_gameSession.clockPaused = 0;
-    Tsmos_DeactivateControllerState();
     if (ScenarioSetup_StartRandomCupStage() != 0) {
         G_PauseReleaseMatch();
         Stage_StartConfiguredMatch();
@@ -202,7 +195,6 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
             return pause_resume();
         case PAUSE_ROW_OPTIONS: {
             g_gameSession.clockPaused = 0;
-            Tsmos_DeactivateControllerState();
             const int closed = UI_ScreenClose(PAUSE_SCREEN_ROOT);
             return closed != MOTECH_OK ? closed : G_PauseTabOpen();
         }

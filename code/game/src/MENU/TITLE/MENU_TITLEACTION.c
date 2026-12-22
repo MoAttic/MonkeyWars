@@ -29,9 +29,6 @@ enum {
     PAGE_TRIALS = 20020
 };
 
-/* The Controller Pak page each of the first five rows of the six choice opens, in the order of the rows. */
-static const int pak_phases[5] = {4, 3, 0, 1, 2};
-
 /* The voice of the whoosh cue, or zero when none sounds. */
 static uint32_t whoosh_voice;
 
@@ -40,7 +37,6 @@ extern void Frontend_SeatCatalogPlayer(void);
 extern void Frontend_EnsureStatsProfile(void);
 extern void Frontend_ResetPlayedLevels(void);
 extern int Frontend_BeginTitleFade(void);
-extern void PAKInterface_SetScreenPhase(int phase);
 
 /**
  * Leaves one screen for another.
@@ -193,7 +189,6 @@ static int title_six(const MwuiAction *action) {
     if (row == 5) {
         return UI_ScreenClose(TITLE_OWNER_SIX);
     }
-    PAKInterface_SetScreenPhase(pak_phases[row]);
     return title_go(TITLE_OWNER_SIX, PAGE_PAK);
 }
 

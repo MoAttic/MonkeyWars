@@ -1,3 +1,4 @@
+#include <string.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -9,82 +10,14 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 
-extern void *g_courseOptionsScreen;
 extern unsigned int g_rewardItemTiers[102];
 #define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, struct TextEntry [][17])
-extern u8 *XPlus_CopyString(u8 *, u8 *);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 struct JoinNameEntry { void *names; s32 pad; };
 extern struct JoinNameEntry g_joinPlayerNamesLocalized[];
 #endif
-#if defined(VERSION_EU_X)
-enum { DRAW_ICON=913, DRAW_NAME=915, DRAW_VARIANT=914, DRAW_FIRST=916, DRAW_SECOND=917 };
-#elif defined(VERSION_DE)
-enum { DRAW_ICON=903, DRAW_NAME=905, DRAW_VARIANT=904, DRAW_FIRST=906, DRAW_SECOND=907 };
-#else
-enum { DRAW_ICON=909, DRAW_NAME=911, DRAW_VARIANT=910, DRAW_FIRST=912, DRAW_SECOND=913 };
-#endif
-void Join_UpdateJoinRequestDisplay(s32 index) {
-    void *window;
-    RequestDrawScreen *screen;
-    MenuWidget *widget;
-    s32 model;
-    char *name;
-    Shared_Game *game;
-    void *widgetObject;
-    void *variantObject;
-    char ***variantSlot;
-    screen = ((void *)(g_courseOptionsScreen));
-    window = ((void *)(screen->roots[index]));
-#line 37
-    if (screen->count < index || g_joinRequestEntries[index].id < 0) {
-        Widget_SetWidgetFlag08(window, 0);
-    } else {
-        widgetObject = Node_FindWidgetByResourceId(window, DRAW_ICON);
-        widget = widgetObject;
-        widget->alpha = 125;
-        model = Key_FindKeyIndex(g_joinRequestEntries[index].id);
-        widget->value = g_characterPortraitRecords[model].portrait;
-        widgetObject = Node_FindWidgetByResourceId(window, DRAW_NAME);
-        widget = widgetObject;
-        widget->alpha = 125;
-        model = Join_FindJoinModelIndex(g_joinRequestEntries[index].variant, g_joinRequestEntries[index].id);
-    name = g_joinRequestEntries[index].name;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-        game = &g_gameSettings;
-        XPlus_CopyString((u8 *)name, g_joinPlayerNamesLocalized[g_joinRequestEntries[index].variant * 17 + model].names[game->language]);
-#else
-        XPlus_CopyString((u8 *)name,
-          (u8 *)((char *)(*((void **)(g_rewardItemTiers[g_joinRequestEntries[index].variant][model].text))))
-#line 56
-        );
-#endif
-        ((widget->text) = (name));
-#line 59
-        widgetObject = Node_FindWidgetByResourceId(window, DRAW_VARIANT);
-        widget = widgetObject;
-        widget->alpha = 125;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-        widget->text = g_resultsRankTexts[g_joinRequestEntries[index].variant][game->language];
-#else
-        variantObject = &g_resultsRankTexts[g_joinRequestEntries[index].variant];
-        variantSlot = variantObject;
-        ((widget->text) = (((char *)(*((void **)(*(void **)variantObject))))));
-#line 68
-#endif
-        widgetObject = Node_FindWidgetByResourceId(window, DRAW_FIRST);
-        widget = widgetObject;
-        widget->alpha = 125;
-        widget->value = g_joinRequestDrawPairs[g_joinRequestEntries[index].word8].first;
-        widgetObject = Node_FindWidgetByResourceId(window, DRAW_SECOND);
-        widget = widgetObject;
-        widget->alpha = 125;
-        widget->value = g_joinRequestDrawPairs[g_joinRequestEntries[index].word8].second;
-    }
-}
 
 /* Seats the three join requests in free player settings slots, searching down from slot 7. */
-extern u8 *XPlus_CopyString(u8 *, u8 *);
 void Join_SeatJoinRequests(void) {
     Shared_PlayerSettingsRecord *player;
     s32 slot = 7;
@@ -106,7 +39,7 @@ void Join_SeatJoinRequests(void) {
                 player->team = g_joinRequestEntries[i].variant;
                 player->rank = g_joinRequestEntries[i].word8;
                 player->variant = g_joinRequestEntries[i].variantC;
-                XPlus_CopyString(player->name, (u8 *)g_joinRequestEntries[i].name);
+                strcpy((char *)player->name, g_joinRequestEntries[i].name);
                 slot--;
             }
         }
@@ -139,13 +72,11 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         }
         g_joinRequestEntries[i].id = id;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        XPlus_CopyString((u8 *)g_joinRequestEntries[i].name,
-                         g_joinPlayerNamesLocalized[tier * 17 + col].names[g_gameSettings.language]);
+        strcpy(g_joinRequestEntries[i].name,
+               (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
 #else
-        XPlus_CopyString(
-            (u8 *)g_joinRequestEntries[i].name,
-            (u8 *)((char *)(*((void **)(g_rewardItemTiers[tier][col].text))))
-        );
+        strcpy(g_joinRequestEntries[i].name,
+               (const char *)((char *)(*((void **)(g_rewardItemTiers[tier][col].text)))));
 #endif
     }
 }

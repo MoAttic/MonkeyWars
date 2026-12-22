@@ -5,7 +5,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CACHE_ALLOCATERESOURCE.H"
 #include "TYPES.H"
-#include "RESMGR/X_PLUS.H"
+#include <string.h>
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Releases the save buffer and clears its global state. */
@@ -36,7 +36,7 @@ void Note_AllocateScratchBuffer(void) {
     buffer = block->data;
     ((g_controllerPakProbeResource) = ((s32 *)block));
     ((g_controllerPakNoteLists) = (void *)(buffer));
-    XPlus_FillMemory(((void *)(buffer)), 0, 2064);
+    memset(((void *)(buffer)), 0, 2064);
 #line 39
     g_controllerPakProbeActive = 1;
 }

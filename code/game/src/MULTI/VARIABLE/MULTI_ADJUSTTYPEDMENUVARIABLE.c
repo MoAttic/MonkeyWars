@@ -3,7 +3,11 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHARED_DEBUGFIELD.H"
 #include "COMMON/SHARED_MENUSELECTION.H"
-#include "COMMON/HOST_LIBC.H"
+#include <stdio.h>
+
+/** Sizes of the debug value and label buffers. */
+static constexpr size_t DEBUG_VALUE_BYTES = 42;
+static constexpr size_t DEBUG_LABEL_BYTES = 64;
 
 
 /* Read the descriptor's runtime value type and format the scaled value. */
@@ -26,12 +30,12 @@ char *Menu_GetDynamicItemText(Shared_DebugWidget *widget) {
     case 8: { u32 *p = value; number = (f64)*p; break; }
     }
     number /= field->scale;
-    native_sprintf(g_debugVariableValueBuffer, g_debugVariableValueFormat, (f64)number);
+    (void)snprintf(g_debugVariableValueBuffer, DEBUG_VALUE_BYTES, g_debugVariableValueFormat, (f64)number);
     if (((uintptr_t)(field->name))!= 0) {
 #line 29
-        native_sprintf(g_debugVariableLabelBuffer, g_debugVariableNamedFormat, field->name, g_debugVariableValueBuffer);
+        (void)snprintf(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, g_debugVariableNamedFormat, field->name, g_debugVariableValueBuffer);
     } else {
-        native_sprintf(g_debugVariableLabelBuffer, g_debugVariableUnnamedFormat, g_debugVariableValueBuffer);
+        (void)snprintf(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, g_debugVariableUnnamedFormat, g_debugVariableValueBuffer);
     }
     return g_debugVariableLabelBuffer;
 }

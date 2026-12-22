@@ -1,3 +1,4 @@
+#include <string.h>
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
@@ -12,7 +13,14 @@
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 
-extern u8 *XPlus_CopyString(u8 *dst, u8 *name);
+/**
+ * Copies a seat name.
+ * @param dst Name field of the seat.
+ * @param name NUL terminated source name.
+ */
+static void copy_name(u8 *dst, const u8 *name) {
+    strcpy((char *)dst, (const char *)name);
+}
 
 /* Seats a joining player (request: kind+1, team, rank) in the highest free player slot, filling its index, kind (random for 20), team (random for 3, at most 2), rank and name (per language on the European cartridges); returns the slot or -1 when all are taken. */
 s32 Random_AddStageOpponent(u8 *request) {
@@ -64,7 +72,7 @@ s32 Random_AddStageOpponent(u8 *request) {
             name = joinTeamName((u8)player->team * 17 + Key_FindKeyIndex(player->character));
             break;
         }
-        XPlus_CopyString(player->name, name);
+        copy_name(player->name, name);
         result = i;
     }
     return result;
@@ -117,7 +125,7 @@ void Random_SetupRandomTeams(void) {
         player->locked = 0;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
-        XPlus_CopyString(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
+        copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
     }
     for (i = 0; i < playerCount - unlockedCount; i++) {
         player = &game->playerSettings[4 + unlockedCount + i];
@@ -126,7 +134,7 @@ void Random_SetupRandomTeams(void) {
         player->locked = 1;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
-        XPlus_CopyString(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
+        copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
     }
     for (i = 0; i < 8; i++) {
         player = &game->playerSettings[i];
@@ -161,7 +169,7 @@ static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
         name = joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character));
         break;
     }
-    XPlus_CopyString(player->name, name);
+    copy_name(player->name, name);
 }
 
 /* The first of the demo's characters no seat before this one holds, as the draw itself deals each one once. */

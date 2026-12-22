@@ -1,5 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "COMMON/HOST_LIBC.H"
+#include <ctype.h>
+#include <string.h>
 #include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/LONE/CONTROLLER_SI_MESSAGE_QUEUE.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
@@ -36,7 +37,6 @@ extern u8 g_controllerPakFilenameAlphabet[];
 
 
 
-extern s32 XPlus_UppercaseCharacter(s32 c);
 
 
 
@@ -45,7 +45,7 @@ static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
     s32 j;
 
     for (i = 0; i < n; i++) {
-        src[i] = XPlus_UppercaseCharacter(src[i]);
+        src[i] = (u8)toupper(src[i]);
         for (j = 0; j < 66; j++) {
             if (src[i] == g_controllerPakFilenameAlphabet[j]) {
                 dst[i] = j;
@@ -170,7 +170,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     if (result == 0) {
         Note_EncodeUppercaseFilename(ext, ext_name, 4);
         size = (size + 0xFF) & ~0xFF;
-        native_copy_bytes(name, game_name, 16);
+        memcpy(name, game_name, 16);
         Note_EncodeUppercaseFilename(name, game_name, 16);
         company_code = (company[0] << 8) | company[1];
         game_code = (code[0] << 24) | (code[1] << 16) | (code[2] << 8) | code[3];

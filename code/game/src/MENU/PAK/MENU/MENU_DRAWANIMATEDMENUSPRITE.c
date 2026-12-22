@@ -51,7 +51,6 @@ static inline void remove_item(struct ListPakClearMenuItemList *list, struct Men
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
 extern void * Menu_GetDynamicItemText(struct MenuItemTargetView *);
 #else
-extern void * Menu_GetGermanDynamicItemText(struct MenuItemTargetView *);
 #endif
 
 extern f32 Menu_MeasureLine(void *, f32, f32);
@@ -85,13 +84,7 @@ void Menu_MeasureMenuItemText(struct MenuItemTargetView *object, f32 scale) {
     void *target;
 
     if (object->kind == 5) {
-        target =
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-Menu_GetDynamicItemText
-#else
-Menu_GetGermanDynamicItemText
-#endif
-(object);
+        target = Menu_GetDynamicItemText(object);
     } else {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "motech/status.h"
+#include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
@@ -122,6 +123,45 @@ void G_MenuFrameTick(void) {
     G_MenuTitleTick();
     G_PauseTabStep(elapsed_ms);
     (void)G_ResultsCountdownTick(elapsed_ms);
+}
+
+/** Frontend mode flag set by the screens that open and close the frontend. */
+static int s_frontend_mode_one;
+
+/**
+ * Reports whether any frontend screen is open on the menu layer.
+ * @return True while a menu screen is open.
+ */
+bool G_FrontendActive(void) {
+    return UI_ScreenTop(UI_LAYER_MENU) >= 0;
+}
+
+/**
+ * Reads the frontend mode flag.
+ * @return The flag last stored by G_FrontendSetModeOne, 0 before the first store.
+ */
+int G_FrontendModeOne(void) {
+    return s_frontend_mode_one;
+}
+
+/**
+ * Stores the frontend mode flag.
+ * @param flag New flag value.
+ */
+void G_FrontendSetModeOne(int flag) {
+    s_frontend_mode_one = flag;
+}
+
+/** Closes every open screen on the menu layer, topmost first. */
+void G_FrontendRequestClose(void) {
+    int top = UI_ScreenTop(UI_LAYER_MENU);
+
+    while (top >= 0) {
+        if (UI_ScreenClose(top) != MOTECH_OK) {
+            break;
+        }
+        top = UI_ScreenTop(UI_LAYER_MENU);
+    }
 }
 
 /**

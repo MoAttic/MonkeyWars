@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "COMMON/HOST_LIBC.H"
+#include <string.h>
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -79,7 +79,7 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     u32 scaleY;
     s32 centerX, scaleX;
 
-    native_copy_bytes(mode, &g_videoModeLabels[(s16)g_frontendVideoModeId], 80);
+    memcpy(mode, &g_videoModeLabels[(s16)g_frontendVideoModeId], 80);
     hFirst = (u16)(mode->comRegs.hStart >> 16);
     hLast = (u16)mode->comRegs.hStart;
     vFirst[0] = (u16)(mode->fldRegs[0].vStart >> 16);
@@ -202,25 +202,6 @@ void Frontend_UpdateScreenMode(void) {
     if ((g_selectionMessageStage < 5) && (g_frontendActiveVideoModeIndex != g_frontendCurrentVideoModeIndex)) {
         Frontend_ApplyVideoMode();
         g_frontendActiveVideoModeIndex = g_frontendCurrentVideoModeIndex;
-    }
-}
-/* Returns the palette for the current screen mode g_frontendCurrentVideoModeIndex: modes 1, 2 and 3 have their own, mode 0
-   and anything else use the first. */
-extern int g_frontendScreenModePaletteDefault;
-extern int g_frontendScreenModePaletteOne;
-extern int g_frontendScreenModePaletteTwo;
-extern int g_frontendScreenModePaletteThree;
-int *Frontend_GetScreenModePalette(void) {
-    switch (g_frontendCurrentVideoModeIndex) {
-    case 0:
-    default:
-        return &g_frontendScreenModePaletteDefault;
-    case 1:
-        return &g_frontendScreenModePaletteOne;
-    case 2:
-        return &g_frontendScreenModePaletteTwo;
-    case 3:
-        return &g_frontendScreenModePaletteThree;
     }
 }
 /* Requests a new value when no change is pending: if g_selectionMessageStage is zero and the value differs from

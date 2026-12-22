@@ -1,7 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-#include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
+#include "PORT/SCREEN_SWITCH.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -31,20 +31,8 @@ extern void Frontend_StartNextQuickmatch(void);
 extern void *g_matchResultBadgeScreen;
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, Shared_Rec3 [8])
-extern void Widget_SetWidgetFlag08(void *, s32);
 
-/* Calls InitFrontendMenus and Tsmos_DeactivateControllerState, then SmXlate_SwitchScreen with 0x11. */
-#if defined(VERSION_EU)
-extern void Tsmos_InitializeEuropeanFrontend(void);
-#else
-extern void InitFrontendMenus(void);
-#endif
-
-extern void Tsmos_DeactivateControllerState(void);
-
-extern void SmXlate_SwitchScreen(s32);
-
-/* Clears the words at offsets 0x78 and 0x54 of g_matchRoundCounters, then calls SmXlate_SwitchScreen with 0x14
+/* Clears the words at offsets 0x78 and 0x54 of g_matchRoundCounters, then calls G_ScreenSwitch with 0x14
    unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
    Stage_StartConfiguredMatch. */
 
@@ -138,48 +126,12 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 
 extern void Scene_LoadLevelResources(void *, s32, s32);
 
-extern void MarkMenuEventHandled(void);
-
-/* Runs one frame of the screen g_matchResultBadgeScreen's confirmation prompt while g_selectionMessageStage is not positive:
-   on the first frame it marks the prompt open at 0x320 and asks Menu_SetFocusedElement for message 0x238,
-   or 0x237 when Widget_ListHasFlag100_AchieveUpdateresultsscreen rejects the object loaded for 0x238, then calls Tsmos_ActivateControllerState. Once
-   the choice word g_selectionMessageReply[1] reads one it clears it and either enables the prompt's object at
-   0xE4 and records the choice at 0x328, when the pending action g_selectionMessageReply[0] is -1, or disables
-   the object, clears 0x328 and hands the pending action to SmXlate_SwitchScreen through MarkMenuEventHandled.
-   Returns zero. On eu-x both message ids are renumbered 5 higher. */
-
-
-
-
-
-
 extern struct Shared_MenuReply g_selectionMessageReply;
 #define g_selectionMessageReply STORAGE_VIEW(g_selectionMessageReply, s32 [])
 
-extern s32 Widget_ListHasFlag100(void *);
-
-extern void Menu_SetFocusedElement(s32);
-
-extern void Tsmos_ActivateControllerState(void);
-
-#if defined(VERSION_DE)
-enum { CONFIRM_MESSAGE = 564, FALLBACK_MESSAGE = 563 };
-#elif defined(VERSION_EU_X)
-enum { CONFIRM_MESSAGE = 573, FALLBACK_MESSAGE = 572 };
-#else
-enum { CONFIRM_MESSAGE = 568, FALLBACK_MESSAGE = 567 };
-#endif
-
+/** Opens the match results screen over the menu layer. */
 void Frontend_InitMatchResultsMenu(void) {
-
-#if defined(VERSION_EU)
-Tsmos_InitializeEuropeanFrontend
-#else
-InitFrontendMenus
-#endif
-();
-    Tsmos_DeactivateControllerState();
-    SmXlate_SwitchScreen(17);
+    G_ScreenSwitch(17);
 }
 
 void Frontend_ContinueCupOrOpenResults(void) {
@@ -192,7 +144,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
         return;
     }
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
-        SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
+        G_ScreenSwitch(Menu_ResolveMatchExitScreen(20));
     } else {
         Stage_StartConfiguredMatch();
     }
@@ -203,7 +155,7 @@ void Frontend_OpenControllerModeResults(void) {
 
     state->m_bCTFOn = 0;
     state->m_bFragTagOn = 0;
-    SmXlate_SwitchScreen(15);
+    G_ScreenSwitch(15);
 }
 
 s32 Frontend_GetMatchEndReason(void) {
@@ -278,165 +230,7 @@ void Frontend_AwardResultMilestones(void) {
     }
 }
 
-void Frontend_DrawResultSelectionPreview(void) {
-    MatchScoreScreen *state = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
-    f32 *level;
 
-    if (state->selection != -1 && state->dirty != 0) {
-        level = &g_menuModelFillColor[3];
-        g_menuModelFillEnabled = 1;
-        *level = g_resultBadgeDrawParameters[1];
-#if defined(VERSION_DE)
-        Frontend_DrawResultModelPreviewDe((char *)&state->pad20);
-#else
-        Preview_DrawMenuModelItem((char *)&state->pad20);
-#endif
-        g_menuModelFillEnabled = 0;
-        *level = g_resultBadgeDefaultAlpha;
-    }
-}
-
-void Frontend_ShowResultRankBadge(s32 player, s32 kind, unsigned short group) {
-    MenuWidget *item;
-    MenuWidget *parent;
-    Shared_Rec3 *record;
-    u32 rank;
-    s32 id;
-    s32 frame;
-    record = &g_playerSettings[player];
-    parent = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->window)), group);
-#line 317
-    switch (kind) {
-    case 0:
-    default:
-#if defined(VERSION_DE)
-        id = 616;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 621;
-#elif defined(VERSION_EU_X)
-        id = 625;
-#endif
-        break;
-    case 1:
-#if defined(VERSION_DE)
-        id = 615;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 620;
-#elif defined(VERSION_EU_X)
-        id = 624;
-#endif
-        break;
-    case 2:
-#if defined(VERSION_DE)
-        id = 614;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 619;
-#elif defined(VERSION_EU_X)
-        id = 623;
-#endif
-        break;
-    case 3:
-#if defined(VERSION_DE)
-        id = 613;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 618;
-#elif defined(VERSION_EU_X)
-        id = 622;
-#endif
-        break;
-    }
-    item = Node_FindWidgetByResourceId(parent, id);
-    Widget_SetWidgetFlag08(item, 1);
-    item->alpha = 150;
-    rank = record->rank;
-    switch (rank) {
-    case 0:
-        frame = 99;
-        break;
-    case 1:
-        frame = 98;
-        break;
-    case 2:
-        frame = 97;
-        break;
-    case 3:
-        frame = 95;
-        break;
-    case 4:
-        frame = 96;
-        break;
-    default:
-        Widget_SetWidgetFlag08(item, 0);
-        frame = 96;
-        break;
-    }
-    item->value = frame;
-}
-
-void Frontend_HideResultBadgeGroup(s32 screenAddress) {
-    MenuWidget *root;
-    s32 badgeIndex;
-    s32 playerIndex;
-
-    root = Node_FindWidgetByResourceId(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->window)), screenAddress & 0xFFFF);
-#line 390
-    playerIndex = 0;
-    do {
-        switch(playerIndex) {
-        case 0: badgeIndex=ITEM0; break;
-        case 1: badgeIndex=ITEM1; break;
-        case 2: badgeIndex=ITEM2; break;
-        case 3: badgeIndex=ITEM3; break;
-        default: badgeIndex=ITEM0; break;
-        }
-        Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(root, badgeIndex), 0);
-        playerIndex += 1;
-    } while (playerIndex < 4);
-}
-
-s32 Frontend_DestroyMatchResults(void) {
-    CL_QuickMatch_StopNextGameCountdown();
-    Cache_FreeMemory(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
-    ((g_matchResultBadgeScreen) = (0));
-    return 0;
-}
-
-s32 Frontend_HandleResultsConfirmation(void *context) {
-    s32 *choice;
-    s32 taken;
-    s32 message;
-
-    if (g_selectionMessageStage <= 0) {
-        if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->phase == 0) {
-            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->phase = 1;
-            if (Widget_ListHasFlag100(Node_FindWidgetByResourceId(context, CONFIRM_MESSAGE)) == 0) {
-#line 470
-                message = CONFIRM_MESSAGE;
-            } else {
-                message = FALLBACK_MESSAGE;
-            }
-            Menu_SetFocusedElement(message);
-            Tsmos_ActivateControllerState();
-        }
-        choice = &g_selectionMessageReply[1];
-        taken = choice[0];
-        if (taken == 1) {
-            choice[0] = 0;
-            if (choice[-1] != -1) {
-                Widget_SetWidgetFlag08(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->buttonAddress)), 0);
-#line 483
-                ((MatchScoreScreen *)(g_matchResultBadgeScreen))->dirty = 0;
-                MarkMenuEventHandled();
-                SmXlate_SwitchScreen(choice[-1]);
-                return 0;
-            }
-            Widget_SetWidgetFlag08(((void *)(((MatchScoreScreen *)(g_matchResultBadgeScreen))->buttonAddress)), 1);
-#line 489
-            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->dirty = taken;
-        }
-    }
-    return 0;
-}
 
 #if defined(VERSION_US)
 unsigned int k_MatchReasonEncodedWords[1] = {

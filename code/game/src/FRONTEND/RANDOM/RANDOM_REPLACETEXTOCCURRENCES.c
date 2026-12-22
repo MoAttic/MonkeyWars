@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_MENUREPLY.H"
@@ -25,65 +28,37 @@ void Random_SetSelectedStage(s32 first, s32 second) {
     pair[-1] = first;
 }
 
-/* Replaces every occurrence of the second string in the first with the third, in place: while
-   XPlus_FindPatternEnd finds a match (returning the position just past it), it copies the text before
-   the match into a 200-byte buffer, appends the replacement through XPlus_AppendString, appends the
-   rest of the text, copies the buffer back and searches again. */
+/** Longest text the replacement builds, with its terminator. */
+static constexpr size_t REPLACE_TEXT_BYTES = 200;
 
-extern char *XPlus_FindPatternEnd(char *, char *);
-extern s32 XPlus_StringLength(char *);
-extern void XPlus_AppendString(char *, char *);
-
+/**
+ * Replaces every occurrence of the second string in the first with the third, in place.
+ * @param text Text edited in place.
+ * @param find Text to look for.
+ * @param replacement Text put in its place.
+ * @behavior A result longer than the working buffer is reported to stderr and stops the run.
+ */
 void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
-    char buffer[200];
+    char buffer[REPLACE_TEXT_BYTES];
+    const size_t findLength = strlen(find);
+    const size_t replacementLength = strlen(replacement);
     char *match;
-    s32 findLength;
-    s32 length;
-    s32 before;
-    s32 copied;
-    s32 i;
-    s32 j;
 
-    match = XPlus_FindPatternEnd(text, find);
-    findLength = XPlus_StringLength(find);
-    while (match != 0) {
-        length = XPlus_StringLength(text);
-        before = match - text - findLength;
-        i = 0;
-        if (i < before) {
-        copy_before:
-            buffer[i] = text[i];
-            i++;
-            if (i < before) {
-                goto copy_before;
-            }
+    if (findLength == 0) {
+        return;
+    }
+    while ((match = strstr(text, find)) != NULL) {
+        const size_t before = (size_t)(match - text);
+        const size_t after = strlen(match + findLength);
+
+        if (before + replacementLength + after >= REPLACE_TEXT_BYTES) {
+            (void)fprintf(stderr, "replace text: result of %zu bytes does not fit\n", before + replacementLength + after);
+            abort();
         }
-        buffer[before] = 0;
-        XPlus_AppendString(buffer, replacement);
-        j = XPlus_StringLength(buffer);
-        i = before + findLength;
-        if (i < length) {
-        copy_after:
-            buffer[j] = text[i];
-            j++;
-            i++;
-            buffer[j] = 0;
-            if (i < length) {
-                goto copy_after;
-            }
-        }
-        copied = XPlus_StringLength(buffer);
-        i = 0;
-        if (i < copied) {
-        copy_back:
-            text[i] = buffer[i];
-            i++;
-            if (i < copied) {
-                goto copy_back;
-            }
-        }
-        text[copied] = 0;
-        match = XPlus_FindPatternEnd(text, find);
+        memcpy(buffer, text, before);
+        memcpy(buffer + before, replacement, replacementLength);
+        memcpy(buffer + before + replacementLength, match + findLength, after + 1);
+        strcpy(text, buffer);
     }
 }
 

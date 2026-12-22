@@ -113,7 +113,7 @@ extern unsigned char g_fallbackScreenMessageEmitter[];
  * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
 static void *s_preview_proj_override;
 extern float g_frameElapsedTime;
-extern s32 ENG_GetFrameCounter(void);
+extern s32 g_gameLoopFrameCount;
 static PreviewIdle s_preview_idle;
 void Preview_SetProjectionOverride(void *mtx) {
     s_preview_proj_override = mtx;
@@ -149,7 +149,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
             /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
              * give the preview its own step (ui/preview_idle.h) for this one update and put the game's back. */
             const float savedStep = g_frameElapsedTime;
-            g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, ENG_GetFrameCounter(), savedStep);
+            g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, g_gameLoopFrameCount, savedStep);
             draw->flags = preview_idle_flags(draw->flags);
             Gobjinst_UpdateActorRootDisplacement(draw);
             g_frameElapsedTime = savedStep;
@@ -170,7 +170,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
 }
 
 #include "COMMON/WORLD.H"
-#include "RESMGR/X_PLUS.H"
+#include <string.h>
 extern void *Scene_FindActorDefinition(void *, s32, s32);
 extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(char *actor);
@@ -186,7 +186,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     ModelPreviewActor *draw;
     f32 ratio;
     PreviewActorDefinition *source;
-    XPlus_FillMemory(&local60, 0, sizeof(local60));
+    memset(&local60, 0, sizeof(local60));
     view = g_fallbackScreenMessageEmitter;
     Preview_SetView(&view->matrices[g_lightingBufferIndex]);
     self->updatePose = 1;

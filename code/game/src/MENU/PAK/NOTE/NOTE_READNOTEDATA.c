@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "COMMON/HOST_LIBC.H"
+#include <string.h>
 #include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
@@ -118,7 +118,7 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
     }
     if (result == 0)
     {
-      native_copy_bytes(((void *)(destination)), ((const void *)(addr)), length);
+      memcpy(((void *)(destination)), ((const void *)(addr)), length);
 #line 127
     }
   }

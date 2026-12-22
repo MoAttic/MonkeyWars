@@ -1,7 +1,6 @@
+#include "include_asm.h"
 
-#if defined(VERSION_US_REV1)
-/* ROM-grounded data: src/k_trackCameraInterpolationUnitFloats_us_rev1.c */
-const float g_trackCameraInterpolationUnitConstantsUsRev1[2] = {
+/* The unit weights of the track camera blends: one for the cubic and one for the linear blend. */
+float k_MenuBlendUnitConstants[2] = {
     1.0f, 1.0f,
 };
-#endif

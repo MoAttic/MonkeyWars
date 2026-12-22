@@ -7,6 +7,7 @@
 #include "COMMON/PAKQUEUESTATE.H"
 #include "TYPES.H"
 #include "PORT/CHEATS.H"
+#include "PORT/GAME_OPTIONS.H"
 
 extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, struct MemoryUsageStats)
@@ -14,7 +15,6 @@ extern struct Shared_Game g_gameSettings;
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ProfilePlayerBytes()
 extern s32 Achieve_CountEarnedAchievements(s32);
-extern int mwui_enable_all_cheats(void);
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #define CREDITS_LINES g_creditsLocalizedLines[g_languageIndex]
@@ -54,7 +54,7 @@ int Cheat_Total(void) {
     s32 total = 0;
     s32 i;
 
-    if (s_coded || mwui_enable_all_cheats()) {
+    if (s_coded || G_OptionToggle("g_enableAllCheats")) {
         return TOTAL_ALL;
     }
     for (i = 0; i < PROFILE_SLOTS; i++) {

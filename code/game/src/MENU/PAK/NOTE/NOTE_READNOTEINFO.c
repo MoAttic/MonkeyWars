@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 extern void Cache_ReleaseResource(void *, void *);
-#include "COMMON/HOST_LIBC.H"
+#include <string.h>
 #include "MENU/PAK/pak_note_search.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RESMGR/resmgr_string_memory.H"
@@ -120,7 +120,7 @@ static inline s32 Note_ReadFileIntoBuffer(s32 ch, s32 file_no, void *dst, s32 si
             result = -1;
         }
         if (result == 0) {
-            native_copy_bytes(dst, buf, size);
+            memcpy(dst, buf, size);
         }
     }
     Control_ReleasePakLock();
@@ -147,8 +147,8 @@ s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, u8 *name, u8 *ext, s32 *si
     } else {
         *exists = 1;
     *size = ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].file_size >> 8;
-    native_copy_bytes(company, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].company_code, 2);
-    native_copy_bytes(code, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_code, 4);
+    memcpy(company, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].company_code, 2);
+    memcpy(code, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_code, 4);
     Pak_DecodeNoteName(((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_name, name, 17);
     Pak_DecodeNoteName(((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].ext_name, ext, 4);
     code[4] = 0;
@@ -239,7 +239,7 @@ s32 Note_FindNoteByName(void *name, s32 channel, s32 *noteIndex) {
             return 0;
         }
         Pak_DecodeNoteName(encodedName, decodedName, 16);
-        if (XPlus_CompareStrings(decodedName, name) == 0) {
+        if (strcmp((const char *)decodedName, (const char *)name) == 0) {
             if (noteIndex != NULL) {
                 *noteIndex = note;
             }

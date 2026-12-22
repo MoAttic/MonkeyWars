@@ -1,3 +1,4 @@
+#include <string.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
 extern s32 Graphu64_NextRandom(void);
@@ -59,9 +60,9 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
             name = g_joinRequestEntries[i].name;
             game = &g_gameSettings;
-            XPlus_CopyString(name, ((char **)g_rewardItemTiers[tier][pick].second)[game->language]);
+            strcpy(name, ((char **)g_rewardItemTiers[tier][pick].second)[game->language]);
 #else
-            XPlus_CopyString(g_joinRequestEntries[i].name, ((char *)(*((void **)(g_rewardItemTiers[tier][pick].second)))));
+            strcpy(g_joinRequestEntries[i].name,((char *)(*((void **)(g_rewardItemTiers[tier][pick].second)))));
 #endif
         } while (g_joinRequestEntries[i].id == -1);
     }
@@ -95,7 +96,6 @@ extern unsigned int g_rewardItemTiers[102];
 #define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, Prize [][17])
 extern Reward g_joinRequestEntries[];
 
-extern void XPlus_CopyString(char *dst, char *src);
 
 void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
     s32 points[3];
@@ -144,7 +144,7 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         do {
             pick = Graphu64_NextRandom() % 17;
             g_joinRequestEntries[i].id = g_rewardItemTiers[tier][pick].id;
-            XPlus_CopyString(g_joinRequestEntries[i].name, ((char *)(*(void **)((void *)(g_rewardItemTiers[tier][pick].name)))));
+            strcpy(g_joinRequestEntries[i].name, ((char *)(*(void **)((void *)(g_rewardItemTiers[tier][pick].name)))));
         } while (g_joinRequestEntries[i].id == -1);
     }
 }

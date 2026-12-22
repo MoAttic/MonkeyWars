@@ -7,7 +7,7 @@
 #include "COMMON/OBJB.H"
 #include "COMMON/S1.H"
 #include "TYPES.H"
-#include "RESMGR/X_PLUS.H"
+#include <string.h>
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "SYSTEM/LIST.H"
@@ -132,7 +132,7 @@ extern void Cache_DrainAndCompactResources(s32);
 extern void Cache_ReleaseResource(void *, void *);
 extern void *Cache_AllocateResource(s32, s32, s32, char *);
 void Pools_ResetPlayers(struct ScreenMessageOwner *owner) {
-    XPlus_FillMemory(owner, 0, sizeof(*owner));
+    memset(owner, 0, sizeof(*owner));
     List_InitializeIntrusive(&owner->active, 0, sizeof(void *));
     List_InitializeIntrusive(&owner->available, 0, sizeof(void *));
     List_InitializeIntrusive(&owner->activeMessages, 0, sizeof(void *));
@@ -166,7 +166,7 @@ void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
         s32 bytes = actorCount * sizeof(*owner->actors);
         owner->allocation = Cache_AllocateResource(0, bytes, 35, g_camerasText);
         owner->actors = *owner->allocation;
-        XPlus_FillMemory(owner->actors, 0, bytes);
+        memset(owner->actors, 0, bytes);
         for (i = 0; i < actorCount; i++) {
             owner->actors[i].index = i;
             List_AppendIntrusive(&owner->available, &owner->actors[i]);

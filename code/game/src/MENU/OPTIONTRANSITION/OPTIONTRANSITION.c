@@ -19,8 +19,6 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
-extern void Tsmos_DeactivateControllerState(void);
-extern void ScenarioSetup_ResetSelectionIndicators(void);
 extern void Stage_StartConfiguredMatch(void);
 extern void CL_QuickMatch_ClearIntroOverlay(void);
 
@@ -82,10 +80,8 @@ int G_PauseOpenMatchStart(void) {
 static int pause_start_match(void) {
     const int setup_open = !s_quickmatch_start;
 
-    Tsmos_DeactivateControllerState();
     if (g_gameSettings.controllerMode == 0 && setup_open) {
         Cinema_ReleaseSequenceContext();
-        ScenarioSetup_ResetSelectionIndicators();
     }
     if (setup_open) {
         CL_QuickMatch_ClearIntroOverlay();

@@ -21,20 +21,15 @@ s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) 
     u8 *settings;
     struct Screen42 *screen;
     player = event & 0xFFFF;
-    MarkMenuEventHandled();
     if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state != 1) return 0;
     if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].selection != 5) return 0;
     {
         ((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state = 2;
-#line 30
-        for (i = 0; i < 6; i++) {
-            Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[0].window)), g_equipmentOptionWidgetIds[player][i].value), 1);
-#line 32
-        }
-        Key_FindKeyIndex(g_gameSettings.playerSettings[player].character);
         settings = (u8 *)((struct Screen42 *)(g_equipmentAndResultsScreen)) + (player * sizeof(struct Entry42) + 8);
         { void *panel = settings; settings = (u8 *)g_playerSettings; Preview_SetPreviewTransformUpdate(panel, 0); }
-        if (Frontend_CountActiveEquipmentPanels() != 0) return 0;
+        for (i = 0; i < 4; i++) {
+            if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[i].state == 1) return 0;
+        }
         {
             Equip_ApplySelectedPlayerLoadouts();
             screen = ((struct Screen42 *)(g_equipmentAndResultsScreen));

@@ -24,9 +24,6 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-extern void Tsmos_ActivateControllerState(void);
-extern void Tsmos_DeactivateControllerState(void);
-extern void ScenarioSetup_HideOptionsCue(void);
 extern void Join_ResetJoinRequestEntries(void);
 
 /** How long the TAB console takes to slide a page in, in milliseconds. */
@@ -187,7 +184,6 @@ int G_PauseTabAction(const MwuiAction *action) {
     int status = MOTECH_OK;
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_TAB_BACK)) {
         s_tab = 0;
-        Tsmos_ActivateControllerState();
         status = UI_ScreenClose(PAUSE_SCREEN_TAB);
         return status != MOTECH_OK ? status : G_PauseShowRoot();
     }
@@ -295,10 +291,7 @@ int G_PauseMatchAction(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_MATCH_SEAT) {
         pause_match_sync(0);
         Join_SeatJoinRequests();
-        ScenarioSetup_HideOptionsCue();
-        const int status = pause_match_close(25);
-        Tsmos_DeactivateControllerState();
-        return status;
+        return pause_match_close(25);
     }
     if (action->kind == MWUI_ACT_ACTIVATE) {
         switch (action->id) {

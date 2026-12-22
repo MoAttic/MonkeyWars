@@ -1,3 +1,5 @@
+#include <ctype.h>
+#include <stdlib.h>
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RECORDRECAT1C.H"
@@ -5,7 +7,6 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "OVLGAME/NOTE_ENCODENOTETEXT.H"
-#include "RESMGR/X_PLUS.H"
 #include "input/in_pfs.h"
 
 /* Chooses a free extension letter for a new note on the Controller Pak on channel ch: refuses with
@@ -119,7 +120,6 @@ void Note_DecodeNoteText(u8 *encodedText, u8 *noteText, s32 characterCount) {
     noteText[characterCount - 1] = 0;
 }
 
-extern int XPlus_UppercaseCharacter(int);
 extern unsigned char g_controllerPakFilenameAlphabet[68];
 
 /* Maps input bytes through a lookup table and stores results. */
@@ -136,7 +136,7 @@ void Note_EncodeNoteText(u8 *text, s8 *encodedText, s32 characterCount) {
         encodedCursor = encodedText;
         textCursor = text;
         do {
-            *textCursor = XPlus_UppercaseCharacter(*textCursor);
+            *textCursor = (u8)toupper(*textCursor);
             for (j = 0; j < 66; j += 1) {
                 if (*textCursor == g_controllerPakFilenameAlphabet[j]) {
                     *encodedCursor = (s8)j;
@@ -215,7 +215,9 @@ s32 Note_HasScratchBuffer(void) {
 typedef struct CacheResourceBlockView Handle;
 extern void Cache_ReleaseResource(void *heap, Handle *handle);
 extern u32 Defs_GetMemorySize(void);
-extern void *native_memory_ram(u32 offset, u32 bytes);
+/** Host blocks that hold the colour frames and the depth image, released on the next rebuild. */
+static void *s_colorFrameBlock;
+static void *s_depthFrameBlock;
 extern Handle *Cache_AllocateResourceAt(void *heap, void *address, u32 size, char *name);
 extern char s_bufferText[9];  /* "Z-Buffer" */
 extern char s_displayBufferText[15];    /* "Display Buffer" */
@@ -268,27 +270,25 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
 #line 266
     }
 
-    /* VI and the renderer share physical RDRAM. The native resource heap owns
-       commands and audio only, so no cache handle owns the image buffers. */
+    /* The colour frames and the depth image are zeroed host blocks. No cache handle owns them. */
     memoryEnd = Defs_GetMemorySize();
     if (memoryEnd >= 6 * megabyte) {
         g_renderFrameBufferCount = 3;
         bufferBytes = 345600;
-        colors = native_memory_ram(memoryEnd - 2 * megabyte, g_renderFrameBufferCount * bufferBytes);
-        g_depthImageBuffer = native_memory_ram(memoryEnd - megabyte, bufferBytes);
     } else {
         g_renderFrameBufferCount = 2;
         bufferBytes = 126144;
-        u32 total = (g_renderFrameBufferCount + 1) * bufferBytes;
-        colors = native_memory_ram(memoryEnd - total, total);
-        g_depthImageBuffer = native_memory_ram(memoryEnd - bufferBytes, bufferBytes);
     }
+    free(s_colorFrameBlock);
+    free(s_depthFrameBlock);
+    s_colorFrameBlock = calloc(g_renderFrameBufferCount, bufferBytes);
+    s_depthFrameBlock = calloc(1, bufferBytes);
+    colors = s_colorFrameBlock;
+    g_depthImageBuffer = s_depthFrameBlock;
     if (!colors || !g_depthImageBuffer) return 0;
     for (i = 0; i < g_renderFrameBufferCount; ++i) {
         g_colorImageBuffers[i] = colors + i * bufferBytes;
-        XPlus_FillMemory(g_colorImageBuffers[i], 0, bufferBytes);
     }
-    XPlus_FillMemory(g_depthImageBuffer, 0, bufferBytes);
 
     ((record->audioHeap) = (Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText)));
 #line 302

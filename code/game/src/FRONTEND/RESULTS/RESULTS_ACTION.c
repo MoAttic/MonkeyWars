@@ -8,13 +8,12 @@
 #include "COMMON/MENULISTSCREEN.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "FRONTEND/PAKINTERFACE_SETSCREENPHASE.H"
+#include "PORT/SCREEN_SWITCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 
-extern void SmXlate_SwitchScreen(s32);
 extern s32 Menu_ResolveMatchExitScreen(s32);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 
@@ -36,11 +35,11 @@ static int s_remaining_ms = -1;
 static int results_next_game(void) {
     Results_PlayFlat(RESULTS_CUE_CONFIRM);
     if (g_gameSettings.controllerMode != 0) {
-        SmXlate_SwitchScreen(RESULTS_SCREEN_TRIALS);
+        G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
         return MOTECH_OK;
     }
     if (ScenarioSetup_StartRandomCupStage() == 0) {
-        SmXlate_SwitchScreen(RESULTS_SCREEN_SETUP);
+        G_ScreenSwitch(RESULTS_SCREEN_SETUP);
     }
     return MOTECH_OK;
 }
@@ -56,9 +55,9 @@ static int results_exit(void) {
         return MOTECH_OK;
     }
     if (g_gameSettings.controllerMode == 0) {
-        SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));
+        G_ScreenSwitch(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));
     } else {
-        SmXlate_SwitchScreen(RESULTS_SCREEN_TRIALS);
+        G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
     }
     return MOTECH_OK;
 }
@@ -74,8 +73,7 @@ static int results_activate(int id) {
         return results_next_game();
     case RESULTS_ROW_PAK:
         Results_PlayFlat(RESULTS_CUE_CLICK);
-        PAKInterface_SetScreenPhase(5);
-        SmXlate_SwitchScreen(RESULTS_SCREEN_PAK);
+        G_ScreenSwitch(RESULTS_SCREEN_PAK);
         return MOTECH_OK;
     case RESULTS_ROW_EXIT:
         return results_exit();

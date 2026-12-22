@@ -1,12 +1,12 @@
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
-#include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
+#include <string.h>
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYERPROFILES.H"
-#include "RESMGR/X_PLUS.H"
+#include "PORT/CHEATS.H"
 
 
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -29,7 +29,6 @@ extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelect
 extern void Scene_CopyLevelName(Shared_World *, s32, char *, s32);
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
-extern s32 SmpSlider_GetTransitionMode(void *);
 
 extern void * g_currentStagePreset;
 #define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, unsigned char *)
@@ -37,13 +36,7 @@ extern void * g_currentStagePreset;
 /* g_playerSettings_Achieve is the hub's SlotSelectionPlayerConfig array: eight 0x96-byte records at Game+0xD0.
    This unit reaches them only as settings->playerSettings and declares nothing here. */
 
-extern void MarkMenuEventHandled(void);
-
-extern short Menu_GetFocusedElementId(void);
-
 extern void Player_InitializeProfile(char *);
-
-extern void PAKInterface_SetScreenPhase(s32);
 
 extern void Player_SetAchievementFlag7(char *, s32);
 
@@ -54,13 +47,9 @@ extern void Player_SetAchievementFlag7(char *, s32);
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileUnlockGroupFlags ((u8 *)(ProfileStorage() + 0x7d))
 
-extern int mwui_enable_all_unlocks(void);
 extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
-extern void Tsmos_SetIdleTimer(f32);
-extern void Tsmos_ActivateControllerState(void);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-extern void Focus_AdvanceActiveSlot(int *);
 extern s32 Control_IsControllerConnected(s32);
 
 /* Clears the match the previous main menu left: the cup category, the stage draw, every seat and every profile that a
@@ -72,7 +61,6 @@ void G_MenuTitleEnter(void) {
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(0, 0);
     counters->humanWon = 0;
-    Tsmos_SetIdleTimer(0.0f);
     g_gameSettings.local = 1;
 
     for (i = 0; i < 8; i++) {
@@ -86,7 +74,7 @@ void G_MenuTitleEnter(void) {
             g_localPlayerProfiles[i].player = -1;
             g_profileSlotEnabledFlags[i * sizeof(Profile)] = 0;
         }
-        XPlus_FillMemory((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
+        memset((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
     }
 }
 
@@ -247,8 +235,17 @@ int Frontend_RunRunnerRequest(int owner) {
     int flags;
 
     if (Runner_TakeCheats()) {
-        i = Encoded_ApplyEveryCheatCode(&flags);
-        Runner_NoteCheats(i, flags);
+        /* Opens every cheat as the unlock code does. The runner is told how many opened and which, one bit each. */
+        Cheat_UnlockAll();
+        flags = 0;
+        s32 opened = 0;
+        for (i = 0; i < CHEAT_COUNT; i++) {
+            if (!Cheat_Locked(i)) {
+                flags |= 1 << i;
+                opened++;
+            }
+        }
+        Runner_NoteCheats(opened, flags);
     }
     /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
     if (!Runner_TakeMatch(owner, &match)) {
@@ -309,7 +306,6 @@ void Frontend_PrepareOnePlayerTrials(void) {
     if (g_localPlayerProfiles[0].player < 0) {
         Player_InitializeProfileSlot(0);
     }
-    PAKInterface_SetScreenPhase(7);
     g_gameSettings.controllerMode = 1;
 }
 
@@ -382,7 +378,7 @@ int Frontend_BeginTitleFade(void) {
 
 /* Clears the five played level flags of the first profile, as the Reset row of the paired choices does. */
 void Frontend_ResetPlayedLevels(void) {
-    XPlus_FillMemory((char *)(ProfileStorage() + 0x7e), 0, 5);
+    memset((char *)(ProfileStorage() + 0x7e), 0, 5);
 }
 
 void Frontend_PrepareCustomGame(void) {

@@ -15,6 +15,9 @@
 #include "ui/ui_screen.h"
 
 #include <stdio.h>
+#include <string.h>
+
+#include "PORT/MENU_SEAM.H"
 
 /** Owner id of the in match screen the stage start opens. */
 constexpr int STAGE_GAME_SCREEN = 2;
@@ -43,15 +46,7 @@ struct Stage {
 extern void *g_currentStagePreset;
 extern s32 g_selectedLevelId;
 
-extern void MarkMenuEventHandled(void);
-extern void Tsmos_RequestFrontendShutdown(void);
 extern s32 Graphu64_NextRandom(void);
-
-
-
-
-
-extern void XPlus_CopyString(char *, char *);
 
 
 void Stage_StartConfiguredMatch(void) {
@@ -64,12 +59,11 @@ void Stage_StartConfiguredMatch(void) {
     int status_code;
     CGameStatus *match;
 
-    MarkMenuEventHandled();
+    G_FrontendRequestClose();
     status_code = UI_ScreenOpen(STAGE_GAME_SCREEN);
     if (status_code != MOTECH_OK) {
         (void)fprintf(stderr, "stage start: game screen refused, status %d\n", status_code);
     }
-    Tsmos_RequestFrontendShutdown();
     humans = 0;
     settings = (u8 *)&g_gameSettings;
     for (i = 0; i < 8; i++) {
@@ -127,7 +121,7 @@ void Stage_StartConfiguredMatch(void) {
     for (i = 0; i < 4; i++) {
         status = (struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[i]);
         if (status->joined == 1 && status->computer == 0) {
-            XPlus_CopyString(status->name, g_localPlayerProfiles[i].name);
+            strcpy((char *)status->name, (const char *)g_localPlayerProfiles[i].name);
             if (settings[13] != 0) {
                 status->team = 0;
             } else {

@@ -3,6 +3,9 @@
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/LONE/MENU_TINT_ALPHA.H"
+
+/** Tint alpha the wobbling menu model draw leaves for the red menu actor effect. */
+s32 g_menuTintAlpha;
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -132,7 +135,7 @@ typedef struct PakModelContext {
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
 extern f32 literals_Scene_GetPlatformRoutePoint;
 extern u8 Bound_DrawActorWithRedMenuEffect[], Bound_DrawActorWithMenuLighting[];
-extern void XPlus_FillMemory(void *, s32, s32);
+#include <string.h>
 extern u8 *Scene_FindActorDefinition(void *, s32, s32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
 extern void Gobjinst_InitializeActor(u8 *, s32, s32, s32, u8 *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
@@ -178,7 +181,7 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     f32 ratioX;
     f32 ratioY;
     f32 wobble, opacity;
-    XPlus_FillMemory(&zero, 0, 12);
+    memset(&zero, 0, 12);
     selectedWidget = ((MenuCharacterPreviewState *)(entry->state));
     if (selectedWidget == 0) return;
     widget = selectedWidget;

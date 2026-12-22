@@ -48,7 +48,6 @@ extern void * g_matchEndingTeamWheelClose;
 
 extern s32 g_pakProfileActionDialogResource;
 
-void Timer_ClearTimerFlag(void);
 
 void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t d);
 
@@ -117,7 +116,6 @@ s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, Arg1Struct *menuContext) {
     s32 val1C;
 
     val1C = menuContext->player;
-    Timer_ClearTimerFlag();
     Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakProfileActionDialogResource, val1C, menuContext->controller, 0);
     return 1;
 }

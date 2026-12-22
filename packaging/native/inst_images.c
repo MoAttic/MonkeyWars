@@ -555,9 +555,23 @@ static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uin
     return out;
 }
 
-/* Exports the authentic thin title prompt font (menu resource archive Font 1, 4bpp anti-aliased 6px caps)
- * as fonts/prompt_font.png (16x6 grid of 12x12 cells) and data/ui_prompt_font_widths.bin (96 bytes). */
-static int export_archive_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+/** One font of the menu resource archive and the files it exports. */
+typedef struct {
+    unsigned index;        /**< the record of the archive's font table */
+    int cell;              /**< the square cell of the 16 by 6 atlas */
+    int baseline;          /**< the cell row a glyph's offset is measured from */
+    const char *png;       /**< the atlas file below the staging folder */
+    const char *widths;    /**< the 96 byte width table below the staging folder */
+} ArchiveFont;
+
+/* Font 0 is the menu font: 13 by 10 sharp anti-aliased proportional glyphs. Font 1 is the thin 6 pixel title prompt font. */
+static const ArchiveFont k_menu_font = {0, 16, 12, "fonts/font.png", INST_IMAGES_FONT_WIDTHS};
+static const ArchiveFont k_prompt_font = {1, 12, 8, "fonts/prompt_font.png", "data/ui_prompt_font_widths.bin"};
+
+/* Exports one 4bpp anti-aliased font of the menu resource archive as a 16x6 grid of square cells and its 96 glyph widths.
+ * A malformed archive is EILSEQ: the game's menu text has no other source. */
+static int export_archive_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write,
+                               const ArchiveFont *font)
 {
     enum {
         FONT_TABLE_WORD = 2,
@@ -566,15 +580,17 @@ static int export_archive_prompt_font(const char *stage, const uint8_t *rom, siz
         FONT_DATA_LEN_WORD = 7,
         CHAR_DATA_WORD = 18,
         CHAR_DATA_LEN_WORD = 19,
-        PROMPT_FONT_INDEX = 1,
         FONT_RECORD_BYTES = 32,
-        CELL = 12,
         COLS = 16,
         ROWS = 6,
-        ATLAS_W = COLS * CELL,
-        ATLAS_H = ROWS * CELL,
     };
-    if (size < (size_t)ARCHIVE + 84u) return 0;
+    const int CELL = font->cell;
+    const int ATLAS_W = COLS * CELL;
+    const int ATLAS_H = ROWS * CELL;
+    if (size < (size_t)ARCHIVE + 84u) {
+        errno = EILSEQ;
+        return -1;
+    }
     const uint8_t *hdr = rom + ARCHIVE;
     const size_t room = size - ARCHIVE;
     const size_t ftable = be32(hdr + 4u * FONT_TABLE_WORD);
@@ -583,15 +599,19 @@ static int export_archive_prompt_font(const char *stage, const uint8_t *rom, siz
     const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
     const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
     const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
-    if (ftable_len < (PROMPT_FONT_INDEX + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
+    if (ftable_len < (font->index + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
         fdata > room || fdata_len > room - fdata || cdata > room || cdata_len > room - cdata) {
-        return 0;
+        errno = EILSEQ;
+        return -1;
     }
-    const uint8_t *frec = hdr + ftable + PROMPT_FONT_INDEX * FONT_RECORD_BYTES;
+    const uint8_t *frec = hdr + ftable + font->index * FONT_RECORD_BYTES;
     const size_t gtable = be32(frec + 20);
-    if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) return 0;
+    if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) {
+        errno = EILSEQ;
+        return -1;
+    }
 
-    uint8_t *atlas = calloc((size_t)ATLAS_W * ATLAS_H * 4u, 1u);
+    uint8_t *atlas = calloc((size_t)ATLAS_W * (size_t)ATLAS_H * 4u, 1u);
     if (!atlas) {
         errno = ENOMEM;
         return -1;
@@ -621,7 +641,7 @@ static int export_archive_prompt_font(const char *stage, const uint8_t *rom, siz
 
         const int cx = (idx % COLS) * CELL;
         const int cy = (idx / COLS) * CELL;
-        const int y_base = 8 + oy;
+        const int y_base = font->baseline + oy;
         const int draw_w = gw > CELL ? CELL : gw;
         for (int row = 0; row < gh; ++row) {
             const int dy = y_base + row;
@@ -645,13 +665,23 @@ static int export_archive_prompt_font(const char *stage, const uint8_t *rom, siz
               snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
               make_dir(fonts_dir) || make_dir(data_dir);
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/prompt_font.png", fonts_dir) >= (int)sizeof path ||
-              write_rgba(path, ATLAS_W, ATLAS_H, atlas, write);
+        bad = snprintf(path, sizeof path, "%s/%s", stage, font->png) >= (int)sizeof path ||
+              write_rgba(path, (uint32_t)ATLAS_W, (uint32_t)ATLAS_H, atlas, write);
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/ui_prompt_font_widths.bin", data_dir) >= (int)sizeof path ||
+        bad = snprintf(path, sizeof path, "%s/%s", stage, font->widths) >= (int)sizeof path ||
               write(path, widths, sizeof widths);
     free(atlas);
     return bad ? -1 : 0;
+}
+
+int inst_images_export_archive_fonts(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+{
+    if (!stage || !rom || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (export_archive_font(stage, rom, size, write, &k_menu_font)) return -1;
+    return export_archive_font(stage, rom, size, write, &k_prompt_font);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -690,7 +720,7 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
         bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
               write_rgba(path, iw, ih, inset, write);
     if (!bad)
-        bad = export_archive_prompt_font(stage, rom, size, write);
+        bad = inst_images_export_archive_fonts(stage, rom, size, write);
     free(lifted);
     free(splash);
     free(rock);
@@ -791,8 +821,8 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
         return -1;
     }
     if (make_dir(data_dir)) return -1;
-    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path ||
-        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_FONT_WIDTHS, stage) >= (int)sizeof widths_path) {
+    if (snprintf(path, sizeof path, "%s/hud_font.png", dir) >= (int)sizeof path ||
+        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >= (int)sizeof widths_path) {
         errno = ENAMETOOLONG;
         return -1;
     }

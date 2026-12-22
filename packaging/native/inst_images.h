@@ -18,6 +18,7 @@
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
 #define INST_IMAGES_FONT_WIDTHS "data/ui_font_widths.bin"
+#define INST_IMAGES_HUD_FONT_WIDTHS "data/ui_hud_font_widths.bin"
 
 /**
  * Writes one new file. The callback refuses an existing path.
@@ -112,10 +113,25 @@ int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *firs
 int inst_images_export_skins(const char *stage, InstWriteFile write);
 
 /**
- * Exports the game's text font as stage/images/ui/font.png: a 16 column by 6 row grid of 24 by 24 cells holding the
+ * Exports the two fonts of the menu resource archive. Font 0, the 13 by 10 sharp anti-aliased proportional menu font, is
+ * stage/fonts/font.png (16 by 6 cells of 16 pixels) with stage/data/ui_font_widths.bin. Font 1, the thin title prompt font,
+ * is stage/fonts/prompt_font.png (cells of 12 pixels) with stage/data/ui_prompt_font_widths.bin. Each width table holds 96
+ * bytes, byte i being the inked columns of character 32 + i.
+ * inst_images_export_boot calls this.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks either font is EILSEQ.
+ */
+int inst_images_export_archive_fonts(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+
+/**
+ * Exports the game's HUD banner font as stage/fonts/hud_font.png: a 16 column by 6 row grid of 24 by 24 cells holding the
  * characters 32 to 127 row by row, drawn from the glyphs of sprite 2 of the world's sprite group through the game's
  * character to glyph table. A character the table does not name stays a clear cell. Each glyph is trimmed of its clear
- * columns and sits left aligned in its cell. stage/data/ui_font_widths.bin holds 96 bytes, byte i being the inked columns of
+ * columns and sits left aligned in its cell. stage/data/ui_hud_font_widths.bin holds 96 bytes, byte i being the inked columns of
  * character 32 + i, 0 for a clear cell.
  *
  * @param stage The staging folder, which already exists.

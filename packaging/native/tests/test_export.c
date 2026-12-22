@@ -985,6 +985,69 @@ static void synthetic_archive(void)
     Test_Check(!inst_images_archive_texture(rom, 1024, 1, &w, &h), "a ROM too short for the archive is refused");
 }
 
+/**
+ * Puts one glyph record of a synthetic archive font.
+ * @param table The font's 96 record glyph table.
+ * @param ch The character.
+ * @param bitmap The glyph bitmap's offset in the character data.
+ * @param width The glyph width.
+ * @param height The glyph height.
+ * @param stored The stored row width in pixels.
+ * @param offset The signed offset of the first row from the baseline.
+ */
+static void put_glyph(uint8_t *table, char ch, unsigned bitmap, int width, int height, int stored, int offset)
+{
+    uint8_t *g = table + (size_t)(ch - 32) * 8u;
+    put_be32(g, bitmap);
+    g[4] = (uint8_t)width;
+    g[5] = (uint8_t)height;
+    g[6] = (uint8_t)stored;
+    g[7] = (uint8_t)offset;
+}
+
+/** Archive Font 0 is the menu font: fonts/font.png and its widths, beside Font 1 as the prompt font. */
+static void archive_fonts(void)
+{
+    enum { ARCHIVE = 0x200000, FONT_TABLE = 0x100, FONT_DATA = 0x200, CHAR_DATA = 0x800 };
+    static uint8_t rom[ARCHIVE + 0x1000];
+    uint8_t *header = rom + ARCHIVE;
+    put_be32(header + 8, FONT_TABLE);
+    put_be32(header + 12, 64);
+    put_be32(header + 24, FONT_DATA);
+    put_be32(header + 28, 2 * 96 * 8);
+    put_be32(header + 72, CHAR_DATA);
+    put_be32(header + 76, 0x400);
+    put_be32(header + FONT_TABLE + 20, 0);        /* Font 0 glyph table */
+    put_be32(header + FONT_TABLE + 32 + 20, 768); /* Font 1 glyph table */
+    uint8_t *menu = header + FONT_DATA, *prompt = header + FONT_DATA + 768;
+    put_glyph(menu, 'I', 0, 3, 10, 4, -10);
+    put_glyph(menu, 'M', 32, 13, 10, 14, -10);
+    put_glyph(prompt, 'P', 128, 7, 6, 8, -6);
+    memset(header + CHAR_DATA, 0xFF, 0x400);
+    (void)mkdir("export_work", 0755);
+    capture_reset();
+    Test_Check(!inst_images_export_archive_fonts("export_work", rom, sizeof rom, capture_write), "both archive fonts export");
+    const CapturedFile *png = capture_find("/fonts/font.png");
+    const CapturedFile *widths = capture_find("/data/ui_font_widths.bin");
+    Test_Check(png && png->size > 100 && !memcmp(png->bytes, "\x89PNG", 4) && png->bytes[19] == 0 && png->bytes[18] == 1 &&
+                   png->bytes[22] == 0 && png->bytes[23] == 96,
+               "Font 0 is the 256 by 96 menu font atlas");
+    Test_Check(widths && widths->size == 96 && widths->bytes['I' - 32] == 3 && widths->bytes['M' - 32] == 13 &&
+                   widths->bytes[0] == 0,
+               "Font 0 keeps its proportional glyph widths");
+    const CapturedFile *prompt_png = capture_find("/fonts/prompt_font.png");
+    const CapturedFile *prompt_widths = capture_find("/data/ui_prompt_font_widths.bin");
+    Test_Check(prompt_png && prompt_widths && prompt_widths->size == 96 && prompt_widths->bytes['P' - 32] == 7 &&
+                   widths->bytes['P' - 32] == 0,
+               "Font 1 stays the prompt font and does not leak into the menu font");
+    Test_Check(!capture_find("/fonts/hud_font.png"), "the archive fonts leave the HUD font alone");
+    capture_reset();
+    static uint8_t bare[ARCHIVE + 0x1000];
+    Test_Check(inst_images_export_archive_fonts("export_work", bare, sizeof bare, capture_write) == -1 && errno == EILSEQ,
+               "an archive with no font table is refused");
+    capture_reset();
+}
+
 /** The glyph trim keeps the inked columns and reports a clear glyph as zero. */
 static void glyph_trim(void)
 {
@@ -1133,13 +1196,13 @@ static void real_world(const uint8_t *world, size_t size)
     size_t whoosh = 0;
     Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
     capture_reset();
-    Test_Check(!inst_images_export_font("export_work", world, size, capture_write), "the game font exports");
-    const CapturedFile *font = capture_find("/fonts/font.png");
+    Test_Check(!inst_images_export_font("export_work", world, size, capture_write), "the HUD banner font exports");
+    const CapturedFile *font = capture_find("/fonts/hud_font.png");
     Test_Check(font && font->size > 2000 && !memcmp(font->bytes, "\x89PNG", 4) && font->bytes[18] == 1 &&
                    font->bytes[19] == 0x80 && font->bytes[22] == 0 && font->bytes[23] == 0x90,
                "the font is a 384 by 144 PNG");
-    const CapturedFile *widths = capture_find("/data/ui_font_widths.bin");
-    Test_Check(widths && widths->size == 96, "ui_font_widths.bin holds 96 bytes");
+    const CapturedFile *widths = capture_find("/data/ui_hud_font_widths.bin");
+    Test_Check(widths && widths->size == 96, "ui_hud_font_widths.bin holds 96 bytes");
     size_t inked = 0;
     for (size_t i = 0; widths && i < 96; ++i) {
         Test_Check(widths->bytes[i] <= 24, "no glyph is wider than its cell");
@@ -1210,6 +1273,7 @@ int main(int argc, char **argv)
     synthetic_exports();
     synthetic_ui();
     synthetic_archive();
+    archive_fonts();
     glyph_trim();
     theme_table();
     bar_pixels();
@@ -1232,6 +1296,12 @@ int main(int argc, char **argv)
     const CapturedFile *rock = capture_find("/textures/ui/rock.png");
     const CapturedFile *rock_inset = capture_find("/textures/ui/rock_inset.png");
     Test_Check(rock && rock_inset && !capture_find("/textures/ui/legal.png"), "the rock and its inset export and legal is gone");
+    const CapturedFile *menu_font = capture_find("/fonts/font.png");
+    const CapturedFile *menu_widths = capture_find("/data/ui_font_widths.bin");
+    Test_Check(menu_font && menu_font->size > 1000 && !memcmp(menu_font->bytes, "\x89PNG", 4) && menu_widths &&
+                   menu_widths->size == 96 && menu_widths->bytes['I' - 32] > 0 &&
+                   menu_widths->bytes['I' - 32] < menu_widths->bytes['M' - 32] && menu_widths->bytes['M' - 32] <= 13,
+               "archive menu font 0 and its 96 proportional glyph widths export");
     const CapturedFile *pfont = capture_find("/fonts/prompt_font.png");
     const CapturedFile *pwidths = capture_find("/data/ui_prompt_font_widths.bin");
     Test_Check(pfont && pfont->size > 500 && !memcmp(pfont->bytes, "\x89PNG", 4) && pwidths && pwidths->size == 96 &&

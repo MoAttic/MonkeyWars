@@ -13,7 +13,7 @@
  * through the VFS by Pack_ImageLoad.
  */
 
-/** The pack path of the font atlas. */
+/** The pack path of the font atlas: the menu font, Font 0 of the menu archive. */
 #define UI_FONT_PATH "fonts/font.png"
 
 /** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */
@@ -24,6 +24,10 @@
 
 /** Optional glyph widths for UI_PROMPT_FONT_PATH. */
 #define UI_PROMPT_FONT_WIDTHS_PATH "data/ui_prompt_font_widths.bin"
+
+/** The pack path of the HUD banner font atlas, sprite 2 of the world's sprite group, and its glyph widths. */
+#define UI_HUD_FONT_PATH "fonts/hud_font.png"
+#define UI_HUD_FONT_WIDTHS_PATH "data/ui_hud_font_widths.bin"
 
 /** The pack path of the rock wallpaper. */
 #define UI_ART_ROCK_PATH "textures/ui/rock.png"

@@ -14,6 +14,7 @@
 #include "motech/status.h"
 
 #define PACK_DIR "images/ui/buttons/"
+#define ATLAS_JSON "data/ui/buttons/atlas.json"
 
 typedef struct Loaded {
     SteelPack pack;
@@ -262,7 +263,7 @@ int SteelPack_Load(MoTechVfs *vfs)
     if (!l)
         return MOTECH_ERR_NOMEM;
     char *json = nullptr;
-    int status = read_text(vfs, PACK_DIR "atlas.json", &json);
+    int status = read_text(vfs, ATLAS_JSON, &json);
     if (status == MOTECH_OK)
         status = parse_meta(json, l);
     motech_vfs_free(json);

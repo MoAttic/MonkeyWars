@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 
 extern const uint8_t inst_steel_atlas_json_data[];
@@ -39,29 +40,29 @@ static int make_dir(const char *path)
 int inst_steel_export(const char *stage, InstWriteFile write)
 {
     static const SteelFile files[INST_STEEL_FILES] = {
-        {"atlas.json", inst_steel_atlas_json_data, &inst_steel_atlas_json_size},
-        {"atlas.png", inst_steel_atlas_png_data, &inst_steel_atlas_png_size},
-        {"cap-left.png", inst_steel_cap_left_data, &inst_steel_cap_left_size},
-        {"cap-middle.png", inst_steel_cap_middle_data, &inst_steel_cap_middle_size},
-        {"cap-right.png", inst_steel_cap_right_data, &inst_steel_cap_right_size},
-        {"font.png", inst_steel_font_data, &inst_steel_font_size},
+        {INST_STEEL_DATA_DIR "/atlas.json", inst_steel_atlas_json_data, &inst_steel_atlas_json_size},
+        {INST_STEEL_DIR "/atlas.png", inst_steel_atlas_png_data, &inst_steel_atlas_png_size},
+        {INST_STEEL_DIR "/cap-left.png", inst_steel_cap_left_data, &inst_steel_cap_left_size},
+        {INST_STEEL_DIR "/cap-middle.png", inst_steel_cap_middle_data, &inst_steel_cap_middle_size},
+        {INST_STEEL_DIR "/cap-right.png", inst_steel_cap_right_data, &inst_steel_cap_right_size},
+        {INST_STEEL_DIR "/font.png", inst_steel_font_data, &inst_steel_font_size},
     };
-    char images[4096], ui[4096], dir[4096], path[4096];
+    char path[4096];
     if (!stage || !write) {
         errno = EINVAL;
         return -1;
     }
-    if (snprintf(images, sizeof images, "%s/images", stage) >= (int)sizeof images ||
-        snprintf(ui, sizeof ui, "%s/" INST_IMAGES_UI_DIR, stage) >= (int)sizeof ui ||
-        snprintf(dir, sizeof dir, "%s/" INST_STEEL_DIR, stage) >= (int)sizeof dir) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-    if (make_dir(images) || make_dir(ui) || make_dir(dir)) return -1;
     for (size_t i = 0; i < INST_STEEL_FILES; i++) {
-        if (snprintf(path, sizeof path, "%s/%s", dir, files[i].name) >= (int)sizeof path) {
+        if (snprintf(path, sizeof path, "%s/%s", stage, files[i].name) >= (int)sizeof path) {
             errno = ENAMETOOLONG;
             return -1;
+        }
+        /* Make every folder of the file's path below the staging folder, each of which may already exist. */
+        for (char *slash = path + strlen(stage) + 1; (slash = strchr(slash, '/')) != nullptr; ++slash) {
+            *slash = '\0';
+            const int bad = make_dir(path);
+            *slash = '/';
+            if (bad) return -1;
         }
         if (write(path, files[i].data, *files[i].size)) return -1;
     }

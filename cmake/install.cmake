@@ -146,10 +146,11 @@ add_custom_command(OUTPUT "${installer_m_c}"
     COMMENT "Embedding the installer M"
     VERBATIM)
 # The six steel button cap files the pack export writes to images/ui/buttons, one generated unit each.
-set(steel_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/images/ui/buttons")
+set(steel_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui")
 set(steel_embedded "")
-foreach(steel atlas_json:atlas.json atlas_png:atlas.png cap_left:cap-left.png cap_middle:cap-middle.png
-        cap_right:cap-right.png font:font.png)
+foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:images/ui/buttons/atlas.png
+        cap_left:images/ui/buttons/cap-left.png cap_middle:images/ui/buttons/cap-middle.png
+        cap_right:images/ui/buttons/cap-right.png font:images/ui/buttons/font.png)
     string(REPLACE ":" ";" steel_parts "${steel}")
     list(GET steel_parts 0 steel_symbol)
     list(GET steel_parts 1 steel_file)

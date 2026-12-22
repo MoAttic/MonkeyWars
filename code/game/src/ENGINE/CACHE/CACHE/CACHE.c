@@ -12,6 +12,7 @@
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "PORT/LOAD_SOURCE.H"
+#include "PORT/GAME_FAIL.H"
 
 /* Locates one section inside a pack directory held in memory (GAMEFLOW.c). */
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
@@ -193,6 +194,9 @@ void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32
 
     Cache_ReadSource((uint32_t)resourceKey, sizeof(size), &size);
     resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7, 27, 0, 0, loadTag, 1);
+    if (resource == 0) {
+        G_Fatal("the pinned resource at %#x of %d words did not load", (unsigned)resourceKey, (int)size);
+    }
     *handle = ((void *)(*(void **)resource));
     return resource;
 }
@@ -216,5 +220,9 @@ void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelect
 
     (void)unusedCache;
     sectionSource = LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
-    return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
+    void **section = (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
+    if (section == 0) {
+        G_Fatal("pack section %d at %#x of %d bytes did not load", (int)sectionSelector, (unsigned)sectionSource, (int)sectionByteCount);
+    }
+    return section;
 }

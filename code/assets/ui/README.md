@@ -10,8 +10,8 @@ This directory is one VFS layer. Its `images/ui` folder holds:
   `slider_track.png`, `slider_fill.png`, `scroll_track.png`, `tab.png`, `console.png`, `console_grip.png`,
   `frame_inset.png`, `socket.png`, `sidebar.png`, `backdrop.png` and `scanlines.png`. Each has the pixel size the
   theme table names. A file of another size is refused at load.
-- `buttons/`: the steel cap pack (`atlas.png`, `atlas.json`, `font.png`, `cap-left.png`, `cap-middle.png`,
-  `cap-right.png`). See `buttons/README.md`.
+- `images/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
+  `cap-right.png`) and `data/ui/buttons/atlas.json`, its index. See `images/ui/buttons/README.md`.
 - `font.png`: the text atlas, written by the importer from the game font. It is a grid of 16 columns by 6 rows holding
   the characters 32 to 127 row by row, every cell the same size. A character outside that range is an error.
 

@@ -5,7 +5,7 @@ Steel cap icon set in the game's palette. Generated from the icon pack assets.
 ## What is here
 
 - `icons/<name>.png`: 193 icons, one file each, RGBA. Every icon is 13 rows tall on the 320x240 grid. Widths differ.
-- `atlas.png` with `atlas.json`: the same icons in one picture. `icons.<name>` gives x, y, w, h.
+- `atlas.png` with `data/ui/buttons/atlas.json` (JSON files live under `data/`): the same icons in one picture. `icons.<name>` gives x, y, w, h.
 - `font.png`: the cap font, 5 rows tall, cream on clear. `atlas.json` gives each glyph's column and width under `font.glyphs`.
 - `cap-left.png` (4 columns), `cap-middle.png` (1 column), `cap-right.png` (4 columns): the blank cap in three slices.
 

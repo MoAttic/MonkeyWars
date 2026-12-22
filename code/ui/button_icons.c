@@ -172,10 +172,10 @@ void button_icon_size(InputFamily family, PromptGlyph glyph, int scale, int *w,
  * @param family the input family
  * @param glyph the prompt glyph
  * @param node the node to fill
- * @param key the key storage of STEEL_CAP_KEY_MAX bytes the node points at
+ * @param key the key storage, at least STEEL_CAP_KEY_MAX bytes, the node points at
  * @return 0 on success, -1 for a missing argument
  */
-int button_icon_node(InputFamily family, PromptGlyph glyph, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]) {
+int button_icon_node(InputFamily family, PromptGlyph glyph, MwuiNode *node, char key[]) {
     SteelCap cap;
     steel_cap_for_prompt(family, glyph, &cap);
     return steel_cap_node(&cap, node, key);

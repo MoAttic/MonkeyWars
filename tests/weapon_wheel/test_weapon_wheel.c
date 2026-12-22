@@ -27,8 +27,6 @@ extern int ContPad_NativeWeaponWheelHeld(const void *player);
 extern void TeamSelect_UpdateDraftPanel(void *state, void *player, s32 unused2);
 extern void TeamSelect_ResetWeaponWheel(CBarrel *menu);
 
-#define GUEST_BASE 0x80100000u
-
 static struct {
     SharedPlayer player;
     AiProfile profile;
@@ -40,24 +38,6 @@ static struct {
 _Alignas(struct ControllerProfile) unsigned char g_controllerProfiles[sizeof(struct ControllerProfile[4])];
 #define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, struct ControllerProfile[4])
 
-void *guest_pointer(unsigned int word) {
-    if (word >= GUEST_BASE && word - GUEST_BASE < sizeof arena)
-        return (char *)&arena + (word - GUEST_BASE);
-    if (word >= GUEST_BASE + 0x10000u && word - (GUEST_BASE + 0x10000u) < sizeof g_controllerProfiles)
-        return (char *)g_controllerProfiles + (word - (GUEST_BASE + 0x10000u));
-    return 0;
-}
-
-unsigned int n64c_guest_word(const void *host) {
-    if (host == 0) return 0;
-    if ((const char *)host >= (const char *)&arena && (const char *)host < (const char *)&arena + sizeof arena)
-        return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
-    if ((const char *)host >= (const char *)g_controllerProfiles &&
-        (const char *)host < (const char *)g_controllerProfiles + sizeof g_controllerProfiles)
-        return (unsigned int)((const char *)host - (const char *)g_controllerProfiles) + GUEST_BASE + 0x10000u;
-    return 0;
-}
-
 f32 g_frameElapsedTime = 0.5f;
 f32 g_weaponWheelInitialSlotScale = 1.0f;
 f32 g_weaponWheelResetAngleStep = 0.5235988f;
@@ -66,8 +46,8 @@ f32 g_weaponWheelNegativeAnglePeriod = 6.283186f;
 f32 g_weaponWheelScalePoolPrefix[2] = {1.0f, 1.0f};
 Shared_Game g_gameSettings;
 ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
-N64cGuestPtr g_weaponInfoByType[22];
-N64cGuestPtr g_displayListCursor;
+void *g_weaponInfoByType[22];
+void *g_displayListCursor;
 
 static WeaponWheelInput fake_weapon_input;
 static IN_ModernInput fake_modern_input;
@@ -127,13 +107,13 @@ static void setup_player(unsigned serial) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (i = 0; i < 22; ++i) {
         arena.weaponInfo[i].alternate = -1;
-        GUEST_SET(g_weaponInfoByType[i], &arena.weaponInfo[i]);
+        g_weaponInfoByType[i] = &arena.weaponInfo[i];
     }
     Player *p = (Player *)&arena.player;
     Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
-    GUEST_SET(p->profile, &arena.profile);
-    GUEST_SET(p->weaponAnimation, &g_controllerProfiles[0]);
-    GUEST_SET(arena.input.controller, &g_controllerProfiles[0]);
+    p->profile = &arena.profile;
+    p->weaponAnimation = &g_controllerProfiles[0];
+    arena.input.controller = &g_controllerProfiles[0];
     arena.profile.controlMode = 2;
     actor->health = 100 << 8;
     for (i = 0; i < 22; ++i) {
@@ -324,7 +304,7 @@ static void test_dpad_left_right_cycle_weapons(void) {
     assert(actor->nextWeapon == 7);
 }
 
-/* Card aJvRjLE089Rz: selectedAction only moves when the weapon state machine reaches its idle switch, so while a switch
+/* selectedAction only moves when the weapon state machine reaches its idle switch, so while a switch
    is pending (or blocked) every tap anchored on selectedAction recomputed the same target and cycling never advanced
    until the wheel set an absolute target. Taps must walk on from the pending nextWeapon. */
 static void test_cycle_walks_from_pending_switch(void) {

@@ -103,6 +103,7 @@ int main(void) {
     Test_Check(vsync && Options_RowValue(vsync, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"), "vsync starts on");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0}) == MOTECH_OK, "accept turns vsync");
     Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_VSYNC)->string, "0"), "vsync is off");
+    Test_Check(s_refreshed == 1, "a turned row refreshes its page once");
 
     /* A range clamps at its end. */
     const OptRow *scale = row_named(20002, "RENDER SCALE", &id);
@@ -126,6 +127,8 @@ int main(void) {
     Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0}) == MOTECH_OK && s_opened == 20002, "video opens");
     Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, 99, 0}) == MOTECH_ERR_INVALID, "a row that does not exist is refused");
     Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_ACTIVATE, 1, 0}) == MOTECH_ERR_NOT_FOUND, "another owner is not an options screen");
+    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_BACK, 0, 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
+               "back on another owner closes nothing");
 
     /* Volume rows play the tick cue and move the music through the audio events. */
     row_named(20028, "MUSIC", &id);

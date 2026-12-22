@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Split screen viewport geometry of the real Camera_UpdateViewportLayoutAndBounds, on the 32 bit and the 64 bit guest
- * pointer paths. Three players follow the 3 PLAYER LAYOUT option: CENTRE keeps the first two enabled slots in the top
+/* Split screen viewport geometry of the real Camera_UpdateViewportLayoutAndBounds, on native pointers. Three players follow the 3 PLAYER LAYOUT option: CENTRE keeps the first two enabled slots in the top
  * left and top right panels and centres the third on the bottom half; CLASSIC is the cartridge's layout, every enabled
  * slot in its own quadrant (the bottom right one empty for slots 0 1 2), or the views in order during a framing
  * transition. One, two and four players keep the cartridge's layout whatever the option. */
@@ -21,31 +20,12 @@
 
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state);
 
-#define GUEST_BASE 0x80100000u
-
 static struct {
     RaceViewportState state;
     GameplayCamera cams[4];
 } arena;
 
-#if __SIZEOF_POINTER__ > 4
-void *guest_pointer(unsigned int word) {
-    if (word == 0) return 0;
-    assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
-    return (char *)&arena + (word - GUEST_BASE);
-}
-
-unsigned int n64c_guest_word(const void *host) {
-    if (host == 0) return 0;
-    assert((const char *)host >= (const char *)&arena && (const char *)host < (const char *)&arena + sizeof arena);
-    return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
-}
-#define SET_LINK(field, target) ((field).gword = n64c_guest_word(target))
-#define CLEAR_LINK(field) ((field).gword = 0)
-#else
 #define SET_LINK(field, target) ((field) = (target))
-#define CLEAR_LINK(field) ((field) = 0)
-#endif
 
 /* The reference screen and the insets the layout works from (whole numbers keep every value exact). */
 s32 g_hudReferenceViewportWidth = 320;

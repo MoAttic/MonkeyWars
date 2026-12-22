@@ -2,6 +2,7 @@
 /* r_smp on a fake platform: r_smp 0 hands the table back untouched; r_smp 1 draws every list on the render thread, in
  * order and intact after the caller reused its list, and every other call waits until the draws before it are done.
  * Entries the platform lacks stay NULL, and shutdown stops the thread after the last draw. */
+#undef NDEBUG /* the checks are the test: an NDEBUG build must still run them */
 #include "renderer/r_smp.h"
 #include "sys/sys_thread.h"
 #include <assert.h>
@@ -59,8 +60,7 @@ int main(void)
     }
     sys->shutdown();
     assert(shut);
-    assert(atomic_load(&drawn) == FRAMES);
-    assert(atomic_load(&wrong) == 0);
+    assert(atomic_load(&drawn) == FRAMES);    assert(atomic_load(&wrong) == 0);
     assert(atomic_load(&off_thread) == FRAMES);
     assert(refused_seen == 1);
     const R_SmpStats stats = R_SmpGetStats();

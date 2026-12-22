@@ -87,11 +87,11 @@ int main(void) {
     }
     Test_Check(Options_PageFind(1) == nullptr, "a screen that is not an options page has no table");
 
-    /* Options root has no header and matches the 6 v1.0.40 rows. */
+    /* Options root has no header and matches the v1.0.40 rows plus EXPANSIONS. */
     const OptPage *opt_root = Options_PageFind(20001);
     const MwuiNode *opt_tree = Options_PageBuild(opt_root, &focus);
-    Test_Check(opt_root->title == nullptr && opt_tree->child_count == 6,
-               "options root has no header and six rows");
+    Test_Check(opt_root->title == nullptr && opt_tree->child_count == 7,
+               "options root has no header and seven rows");
 
     /* Video Options is tabbed (DISPLAY, GRAPHICS, INTERFACE) with no Frame Interpolation row. */
     const OptPage *video = Options_PageFind(20002);

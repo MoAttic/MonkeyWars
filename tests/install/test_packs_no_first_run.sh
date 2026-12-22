@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Verify a user folder prepared by the pack install path never reports missing game data.
+# Verify a user folder prepared by the .pk3 pack install path never reports missing game data.
 # Usage: test_packs_no_first_run.sh BINARY ROM_DIR WORK_DIR
 set -eu
 
@@ -25,28 +25,26 @@ assert_no_first_run() {
     done
 }
 
-# 1. Prepared packs verify and capture without invoking first-run dialog.
+# 1. Prepared .pk3 pack verifies without invoking first-run dialog.
 c1="$WORK/verify_capture"
 rm -rf -- "$c1"
 mkdir -p "$c1"
 HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --rom "$ROM" --extract-only --no-dialog
-[ -f "$c1/user/base/pack.json" ]
-[ -f "$c1/user/base/rom.z64" ]
-for folder in audio/sfx audio/music data/music data/audio data/world images/ui images/world models levels; do
-    [ -d "$c1/user/base/$folder" ]
-done
-[ -f "$c1/user/base/audio/music/0052.mid" ]
-[ -f "$c1/user/base/data/music/0052.json" ]
+pk3="$c1/user/games/ragewars/us-rev1.pk3"
+[ -f "$pk3" ]
+[ ! -e "$c1/user/base/rom.z64" ]
 [ ! -e "$c1/user/packs" ]
+grep -aFq "audio/music/0052.mid" "$pk3"
+grep -aFq "data/music/0052.json" "$pk3"
 
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --verify-assets 2>&1)
 assert_no_first_run "$out"
 printf '%s\n' "$out" | grep -Fq "assets: ok us-rev1"
 
-# 2. A damaged cartridge image is reported as damaged data, not as first run.
-printf '\377' | dd of="$c1/user/base/rom.z64" bs=1 seek=12345 count=1 conv=notrunc 2>/dev/null
+# 2. A damaged .pk3 archive is reported as damaged data, not as first run.
+printf '\377' | dd of="$pk3" bs=1 seek=12345 count=1 conv=notrunc 2>/dev/null
 rc=0
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --no-dialog 2>&1) || rc=$?
@@ -54,7 +52,7 @@ out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRI
 printf '%s\n' "$out" | grep -Fq "damaged"
 assert_no_first_run "$out"
 
-# 3. Absent packs/ROMS falls back to first-run dialog.
+# 3. Absent packs/ROMs fails cleanly with first-run guidance.
 c2="$WORK/negative"
 rm -rf -- "$c2"
 mkdir -p "$c2"
@@ -62,6 +60,6 @@ rc=0
 out=$(HOME="$c2" XDG_DATA_HOME="$c2/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c2/user" --no-dialog 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
-printf '%s\n' "$out" | grep -Fq "needs your game cartridge data"
+printf '%s\n' "$out" | grep -Fq "does not include any game data"
 
 echo "test_packs_no_first_run: ok"

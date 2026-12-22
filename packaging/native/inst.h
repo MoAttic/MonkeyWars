@@ -12,7 +12,7 @@
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
-#define INST_FORMAT 5
+#define INST_FORMAT 1
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 

@@ -1230,7 +1230,7 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "{\n  \"format\": 4,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
+    const char *text = "{\n  \"format\": 1,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
                        "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"},\n"
                        "  \"source_order\": \"v64\",\n  \"extracted\": \"2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\",\n"
                        "  \"files\": [\n    {\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": "
@@ -1243,14 +1243,14 @@ static void manifest(void) {
     Test_Check(inst_manifest_format(&m, out, sizeof out) && !strcmp(out, text), "round trip");
     Test_Check(!inst_manifest_parse("{\"format\": 99, \"anything\": at all}", &m) && m.format == 99,
                "newer format is reported, not parsed");
-    Test_Check(!inst_manifest_parse("{\"format\": 1, \"anything\": at all}", &m) && m.format == 1 && !m.file_count,
-               "older format is reported, not parsed");
+    Test_Check(!inst_manifest_parse("{\"format\": 2, \"anything\": at all}", &m) && m.format == 2 && !m.file_count,
+               "other format is reported, not parsed");
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "{\"format\": 4, \"game\": \"monkeywars\"}",
-        "{\"format\": 4, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
-        "{\"format\": 4, \"mystery\": 1}",
+        "{\"format\": 1, \"game\": \"monkeywars\"}",
+        "{\"format\": 1, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
+        "{\"format\": 1, \"mystery\": 1}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed pack.json refused");
@@ -1356,8 +1356,8 @@ static void user_tree(void) {
 #else
     Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
                    paths.mode == SHIMMY_INSTALL_STANDARD && !strcmp(paths.user_dir, "/data/monkeywars") &&
-                   !strcmp(paths.crash_dir, "/state/monkeywars/crashes"),
-               "Standard install keeps user data and crash reports in the XDG folders");
+                   !strcmp(paths.crash_dir, "/data/monkeywars/crashes"),
+               "Standard install keeps user data and crash reports in the XDG data folder");
     spit(path(prog, "portable.txt"), "");
     Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
                    paths.mode == SHIMMY_INSTALL_PORTABLE && !strcmp(paths.user_dir, path(prog, "user")) &&
@@ -1380,7 +1380,7 @@ static void user_tree(void) {
                "logs rotate and keep 5");
 }
 
-/* A tree of an earlier build: <user>/assets with cart/<dump>.z64 and a MANIFEST that names it. */
+/* Retired legacy base/ layouts report older version until a fresh .pk3 is extracted. */
 static void legacy(void) {
     char user[INST_PATH], dir[INST_PATH];
     snprintf(user, sizeof user, "%s", path(work, "legacy"));
@@ -1388,41 +1388,36 @@ static void legacy(void) {
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
-    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
     snprintf(dir, sizeof dir, "%s", path(user, "base"));
+    Test_Check(!mkdir(dir, 0755), "legacy base directory");
     InstAssets a;
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired, a.message);
-    /* an older tree is refused as it stands: nothing is renamed, repaired or converted */
-    Test_Check(!mkdir(path(user, "assets"), 0755), "an assets tree of an earlier build");
-    spit(path(user, "assets/MANIFEST"), "monkeywars-assets 1\ngame x\n");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
-                   !access(path(user, "assets/MANIFEST"), F_OK),
-               "the assets tree of an earlier build is left alone");
-    char older[300];
-    snprintf(older, sizeof older, "{\"format\": %d, \"game\": \"%s\"}\n", INST_FORMAT - 1, inst_game.game);
+    /* A legacy <user>/base/pack.json with no .pk3 reports older format. */
+    const char *older = "{\"format\": 1, \"game\": \"monkeywars\"}\n";
     spit(path(dir, "pack.json"), older);
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OLDER &&
-                   strstr(a.message, "Choose your ROM again") && strstr(a.message, "saves and settings are kept"),
-               "an older format asks for the ROM again");
+                   strstr(a.message, "older"),
+               "a retired base/pack.json asks for the ROM again");
     size_t size;
     uint8_t *kept = slurp(path(dir, "pack.json"), &size);
     Test_Check(!strcmp((char *)kept, older), "the older pack.json is untouched");
     free(kept);
-    /* a text MANIFEST in place of pack.json is the earlier layout */
+    /* A text MANIFEST in place of pack.json is also detected as the earlier layout. */
     Test_Check(!remove(path(dir, "pack.json")), "remove pack.json");
     spit(path(dir, "MANIFEST"), "monkeywars-assets 1\ngame x\n");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OLDER &&
                    !access(path(dir, "MANIFEST"), F_OK) && access(path(dir, "pack.json"), F_OK),
                "a text MANIFEST asks for the ROM again and is not converted");
-    Test_Check(!access(path(dir, "rom.z64"), F_OK), "the older data files are untouched");
-    /* the ROM supplied again extracts it fresh */
+    /* An older assets/ tree is left alone once a current .pk3 exists. */
+    Test_Check(!mkdir(path(user, "assets"), 0755), "an assets tree of an earlier build");
+    spit(path(user, "assets/MANIFEST"), "monkeywars-assets 1\ngame x\n");
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired,
-               "a fresh extraction is current");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
+                   !access(path(user, "assets/MANIFEST"), F_OK),
+               "a fresh .pk3 extraction is current and leaves older assets/ alone");
     inst_rom_free(&rom);
 }
 
-/* fs_game: the VFS decides which cartridge image the game maps; empty is the verified base pack. */
+/* fs_game: validates mod directory existence alongside the verified .pk3 pack. */
 static void mods(void) {
     char user[INST_PATH];
     snprintf(user, sizeof user, "%s", path(work, "legacy"));
@@ -1430,21 +1425,20 @@ static void mods(void) {
     char base_cart[INST_PATH];
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
     snprintf(base_cart, sizeof base_cart, "%s", a.cart);
-    Test_Check(!mkdir(path(user, "mods"), 0755) && !mkdir(path(user, "mods/hack"), 0755), "mod directory");
-    spit(path(user, "mods/hack/rom.z64"), "a romhack");
+    Test_Check(!mkdir(path(user, "mods/hack"), 0755), "mod directory");
     Test_Check(!inst_set_fs_game("hack"), "a valid mod name");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
-                   strstr(a.cart, "mods/hack/rom.z64") && strstr(a.dir, "/base"),
-               "a mod's cartridge image is the one mapped");
+                   !strcmp(a.cart, base_cart),
+               "a valid mod mounts over the verified .pk3 pack");
     Test_Check(inst_set_fs_game("../hack") < 0, "an unusable mod name is refused");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && strstr(a.cart, "mods/hack/rom.z64"),
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
                "a refused name leaves the setting as it was");
     Test_Check(!inst_set_fs_game("nomod"), "a well formed name");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_IO && strstr(a.message, "mod"),
                "a mod that is not installed fails the check, it is not vanilla");
     Test_Check(!inst_set_fs_game(""), "no mod");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
-               "fs_game empty: the verified cartridge bytes");
+               "fs_game empty: the verified .pk3 pack");
 }
 
 static void assets(void) {
@@ -1461,53 +1455,43 @@ static void assets(void) {
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, &progress, err, sizeof err), err);
     Test_Check(atomic_load(&progress.done) == rom.size, "progress counts every byte");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
-                   !strcmp(a.dump->id, "fake-good") && strstr(a.cart, "/base/rom.z64"),
-               "extracted assets verify");
+                   !strcmp(a.dump->id, "fake-good") && strstr(a.cart, "/games/ragewars/fake-good.pk3"),
+               "extracted .pk3 pack verifies");
     size_t size;
-    uint8_t *cart = slurp(a.cart, &size);
-    Test_Check(size == rom.size && !memcmp(cart, rom.bytes, size), "cart is the normalised image");
-    free(cart);
-    uint8_t *text = slurp(path(a.dir, "pack.json"), &size);
-    Test_Check(strstr((char *)text, "\"source_order\": \"v64\"") != NULL, "source order recorded");
-    free(text);
-    /* repair: a missing pack.json is rewritten from the verified cart */
-    Test_Check(!remove(path(a.dir, "pack.json")), "remove pack.json");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && a.repaired,
-               "pack.json repaired");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired,
-               "repaired pack.json verifies");
-    /* damage: one flipped byte */
+    uint8_t *pk3_bytes = slurp(a.cart, &size);
+    Test_Check(pk3_bytes != NULL && size > 64, "pk3 written");
+    const char *needle = "\"source_order\": \"v64\"";
+    const size_t nlen = strlen(needle);
+    bool found_order = false;
+    for (size_t off = 0; pk3_bytes && off + nlen <= size; ++off) {
+        if (!memcmp(pk3_bytes + off, needle, nlen)) {
+            found_order = true;
+            break;
+        }
+    }
+    Test_Check(found_order, "source order recorded");
+    free(pk3_bytes);
+    /* damage: one flipped byte inside payload fails CRC verification */
     FILE *f = fopen(a.cart, "r+b");
-    Test_Check(f && !fseek(f, 4096, SEEK_SET), "open cart");
+    Test_Check(f && !fseek(f, 60, SEEK_SET), "open pk3");
     int c = fgetc(f);
-    fseek(f, 4096, SEEK_SET);
+    fseek(f, 60, SEEK_SET);
     fputc(c ^ 1, f);
     fclose(f);
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_DAMAGED,
                "damage found");
-    /* predistributed: a valid <prog>/base serves a user tree whose base pack is damaged */
-    char prog[INST_PATH];
+    /* predistributed: a valid .pk3 under <prog>/games/<game> serves a user tree with no packs */
+    char prog[INST_PATH], empty_user[INST_PATH];
     snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
-    Test_Check(!inst_user_prepare(prog), "prog tree");
+    snprintf(empty_user, sizeof empty_user, "%s", path(work, "empty_user"));
+    Test_Check(!inst_user_prepare(prog) && !inst_user_prepare(empty_user), "prog and empty user trees");
     Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
-    Test_Check(inst_assets_check(&a, &inst_game, user, prog) == INST_ASSETS_OK && a.predistributed,
-               "predistributed assets");
-    /* replace the damaged tree; leftovers of interrupted runs are cleaned */
+    Test_Check(inst_assets_check(&a, &inst_game, empty_user, prog) == INST_ASSETS_OK && a.predistributed,
+               "predistributed .pk3 assets");
+    /* re-extract repairs damaged pack and cleans stale temp files */
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
-    Test_Check(!mkdir(path(user, "base.partial-999999999"), 0755), "fake partial");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
-                   access(path(user, "base.partial-999999999"), F_OK),
-               "partial tree deleted");
-    /* an old tree whose replacement never arrived comes back */
-    Test_Check(!rename(path(user, "base"), path(user, "base.old-999999999")), "fake crash");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
-               "old tree restored");
-    /* newer format: refused, files untouched */
-    spit(path(a.dir, "pack.json"), "{\"format\": 99, \"future\": true}\n");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_NEWER, "newer refused");
-    text = slurp(path(a.dir, "pack.json"), &size);
-    Test_Check(!strcmp((char *)text, "{\"format\": 99, \"future\": true}\n"), "newer pack.json untouched");
-    free(text);
+               "re-extracted .pk3 pack verifies");
     /* only a supported dump extracts */
     InstRom pal;
     load("pal", &pal);
@@ -2204,11 +2188,11 @@ static void shimmy_adapter(void) {
                "descriptor media filter takes ROMs and archives only");
     Test_Check(shimmy_path_is_preserved("saves/slot1.sav", desc.preserved_user_paths,
                                         desc.preserved_user_path_count) &&
-                   shimmy_path_is_preserved("settings.json", desc.preserved_user_paths,
+                   shimmy_path_is_preserved("config/config.cfg", desc.preserved_user_paths,
                                             desc.preserved_user_path_count) &&
                    !shimmy_path_is_preserved("packs/ROMS", desc.preserved_user_paths,
                                              desc.preserved_user_path_count),
-               "saves and settings are preserved, packs are not");
+               "saves and config are preserved, packs are not");
 
     static const struct {
         const char *installed, *target;

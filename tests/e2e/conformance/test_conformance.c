@@ -15,6 +15,7 @@
 #include "motech/conformance.h"
 #include "motech/engine.h"
 #include "motech/fs.h"
+#include "packaging/native/inst_zip.h"
 #include "motech/pack.h"
 #include "qcommon/com_threads.h"
 #include "SCENE/LEVEL_SECTIONS.H"
@@ -250,16 +251,27 @@ int main(int argc, char **argv)
         return 1;
     }
     const char *work = argv[1];
-    char base[1024];
+    char games_dir[1024];
+    char pk3_path[1100];
+    char overrides[1024];
     char config[1024];
     char scratch[1024];
-    (void)snprintf(base, sizeof base, "%s/base", work);
+    (void)snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", work);
+    (void)snprintf(pk3_path, sizeof pk3_path, "%s/conformance.pk3", games_dir);
+    (void)snprintf(overrides, sizeof overrides, "%s/overrides/ragewars", work);
     (void)snprintf(config, sizeof config, "%s/config", work);
     (void)snprintf(scratch, sizeof scratch, "%s/scratch", work);
     const MoTechFs *fs = motech_fs_posix();
-    if (motech_fs_mkdirs(fs, base) != MOTECH_OK || motech_fs_mkdirs(fs, config) != MOTECH_OK ||
-        motech_fs_mkdirs(fs, scratch) != MOTECH_OK) {
+    if (motech_fs_mkdirs(fs, games_dir) != MOTECH_OK || motech_fs_mkdirs(fs, overrides) != MOTECH_OK ||
+        motech_fs_mkdirs(fs, config) != MOTECH_OK || motech_fs_mkdirs(fs, scratch) != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: cannot create %s\n", work);
+        return 1;
+    }
+    char zip_err[256] = "";
+    InstZipWriter *zw = inst_zip_writer_create(pk3_path, zip_err, sizeof zip_err);
+    if (zw == nullptr || inst_zip_writer_add(zw, "pack.json", "{}\n", 3u) != 0 ||
+        inst_zip_writer_finish(zw, zip_err, sizeof zip_err) != 0) {
+        (void)fprintf(stderr, "conformance: cannot create %s: %s\n", pk3_path, zip_err);
         return 1;
     }
     MoTechVfs *vfs = motech_vfs_create();
@@ -268,9 +280,9 @@ int main(int argc, char **argv)
         return 1;
     }
     motech_vfs_set_fs(vfs, fs);
-    int status = write_world_sections(fs, base);
+    int status = write_world_sections(fs, overrides);
     if (status != MOTECH_OK) {
-        (void)fprintf(stderr, "conformance: cannot write the world sections under %s\n", base);
+        (void)fprintf(stderr, "conformance: cannot write the world sections under %s\n", overrides);
         motech_vfs_destroy(vfs);
         return 1;
     }

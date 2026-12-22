@@ -586,7 +586,7 @@ static bool run_crash_case(Display *dpy, Window root, Atom wm_protocols, Atom wm
                            const char *display_str, const char *case_name, const char *case_dir,
                            const char *game_bin) {
     char crash_dir[PATH_CAP], pending_path[PATH_CAP];
-    if (!join_path(crash_dir, sizeof crash_dir, case_dir, "xdg-state/monkeywars/crashes") ||
+    if (!join_path(crash_dir, sizeof crash_dir, case_dir, "xdg-data/monkeywars/crashes") ||
         !join_path(pending_path, sizeof pending_path, crash_dir, "pending-1234.crash"))
         return false;
     if (!mkdir_p(crash_dir))

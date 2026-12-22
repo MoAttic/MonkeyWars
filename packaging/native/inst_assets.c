@@ -48,9 +48,9 @@
  * audio/music and the payload files of the audio member), the graphics and world member folders, the song data, the cue
  * table, the world data, the menu and world images, the models and the levels. A retained pack must open again, so the
  * member folders stay with the Wave 2 folders. */
-static const char *const RETAINED_FOLDERS[] = {"audio",      "textures",     "world",        "data/music",
-                                               "data/audio", "data/world",   "textures/ui",  "textures/world",
-                                               "fonts",      "models",       "levels"};
+static const char *const RETAINED_FOLDERS[] = {"audio",      "textures",   "world", "data/music",
+                                               "data/audio", "data/world", "fonts", "models",
+                                               "levels"};
 /* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
 #define MIDI_LIMIT (64u << 20)

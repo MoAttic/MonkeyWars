@@ -1236,7 +1236,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
         camera_uniforms[17] = p_desc->fog.far_plane;
-        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VOLUMETRIC ? 2.0f : p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
@@ -1269,7 +1269,9 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                     return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
                 const float fog_mode_flag =
-                    !p_desc->fog.enabled ? 0.0f : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
+                    !p_desc->fog.enabled ? 0.0f
+                    : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
+                    : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
                 /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the
                  * three point filter in the shader over a point sample, or by point. */
                 const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);

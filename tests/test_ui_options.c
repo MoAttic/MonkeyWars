@@ -142,6 +142,25 @@ int main(void) {
                    !strcmp(motech_cvar_find(cvars, "r_msaa")->string, "2"),
                "anti-aliasing steps to 2X");
 
+    /* FOG cycles OFF, ON and VOLUMETRIC, starts OFF, and each step writes r_fog. */
+    const OptRow *fog = row_named(20002, "FOG:", &id);
+    Test_Check(fog && fog->kind == OPT_ROW_CHOICE && !strcmp(fog->cvar, "r_fog") &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF") &&
+                   !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
+               "fog starts OFF with r_fog 0");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1}) == MOTECH_OK &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON") &&
+                   !strcmp(motech_cvar_find(cvars, "r_fog")->string, "1"),
+               "fog steps to ON");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1}) == MOTECH_OK &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC") &&
+                   !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
+               "fog steps to VOLUMETRIC");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1}) == MOTECH_OK &&
+                   G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1}) == MOTECH_OK &&
+                   !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
+               "fog steps back to OFF");
+
     /* r_smp is the one Experimental toggle under Enhanced Options on Graphics and defaults to 0. */
     const OptRow *smp = row_named(20002, "THREADED PRESENT (EXPERIMENTAL)", &id);
     Test_Check(smp && smp->experimental && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"),

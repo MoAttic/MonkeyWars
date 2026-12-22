@@ -186,6 +186,7 @@ int main(int argc, char **argv) {
     fill_draw(&fog_draw, &fog_quad, flat);
     fog_draw.fog = (R_FogState){.enabled = true, .mode = R_FOG_VERTEX_FACTOR, .color = {0, 0, 1, 1},
                                 .near_plane = 0.0f, .far_plane = 1.0f};
+    (void)R_FogSetLevel(R_FOG_LEVEL_N64);
     const R_Draw *fog_one[1] = {&fog_draw};
     snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);

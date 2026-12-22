@@ -66,6 +66,8 @@ typedef struct SysLivePlatform {
     bool (*msaa)(void *user, unsigned samples, char *error, size_t capacity);
     /** Sets the frame uniforms of the lights: the switch, the mode and the shadow quality. */
     void (*lighting)(void *user, bool enabled, int mode, int shadow);
+    /** Sets the distance fog level: 0 Off, 1 On (the cartridge's linear fog), 2 Volumetric. */
+    void (*fog)(void *user, int level);
     /** Sets a field of view in degrees for one player, or for all when player is -1. Zero is the scene default. */
     void (*fov)(void *user, int player, int degrees);
     /** Reconfigures the audio stream and keeps the mixer, the music and the volumes. */

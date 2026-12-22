@@ -12,6 +12,9 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "PORT/GAME_FAIL.H"
 
+/* Whether the loaded level has distance fog. The level loader sets it from the level flags. */
+extern int g_geometryFogEffectEnabled;
+
 extern R_ModelState g_selectPreviewState;
 extern Shared_ParticleLighting g_playerModelLighting[];
 extern unsigned char g_sceneLightDirection[];
@@ -347,6 +350,10 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
             state.view = active->viewport;
             state.scissor = active->scissor;
             state.preview = active->preview;
+            /* A level without fog, a menu backdrop and a preview draw unfogged. The renderer's fog level then decides
+             * whether the distance fog shows, and the view's screen and underwater tints are not part of it. */
+            if (g_geometryFogEffectEnabled != 0)
+                state.fog = active->fog;
         }
     }
     memcpy(state.prim, draw->prim, sizeof state.prim);

@@ -797,7 +797,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
         camera_uniforms[17] = p_desc->fog.far_plane;
-        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VOLUMETRIC ? 2.0f : p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
         memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
@@ -838,7 +838,9 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                 sampler_filter = R_FILTER_NEAREST;
             }
             const float fog_mode_flag =
-                !p_desc->fog.enabled ? 0.0f : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
+                !p_desc->fog.enabled ? 0.0f
+                : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
+                : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
             const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
             const float scale_s =
                 shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);

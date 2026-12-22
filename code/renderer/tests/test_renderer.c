@@ -159,7 +159,7 @@ int main(void) {
     bad = pass0;
     bad.fog.mode = R_FOG_VERTEX_FACTOR;
     Test_Check(R_ValidatePass(&bad), "vertex factor fog mode accepted");
-    bad.fog.mode = R_FOG_VERTEX_FACTOR + 1u;
+    bad.fog.mode = R_FOG_VOLUMETRIC + 1u;
     Test_Check(!R_ValidatePass(&bad), "invalid fog mode rejected");
     bad = pass0;
     bad.lighting = (R_LightState){.enabled = true,

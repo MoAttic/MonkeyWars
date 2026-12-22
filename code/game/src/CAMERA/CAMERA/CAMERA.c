@@ -1424,6 +1424,21 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
                 state->valid = true;
             }
         }
+        {
+            /* The cartridge's fog position runs 0 to 1000 along the encoded depth, and the camera blends its near edge. */
+            u8 fogRed = view->color[0] & 0xF8, fogGreen = view->color[1] & 0xF8, fogBlue = view->color[2] & 0xF8;
+            if (g_gameSettings.flags & 0x4000) {
+                fogRed = fogGreen = fogBlue = 0;
+            }
+            state->fog = (R_FogState){.enabled = true,
+                                      .mode = R_FOG_LINEAR_DEPTH,
+                                      .color = {(f32)(fogRed | (fogRed >> 5)) / 255.0f,
+                                                (f32)(fogGreen | (fogGreen >> 5)) / 255.0f,
+                                                (f32)(fogBlue | (fogBlue >> 5)) / 255.0f, 1.0f},
+                                      .near_plane = (f32)view->fogNear / 1000.0f,
+                                      .far_plane = 1.0f,
+                                      .mix = R_FOG_MIX_COLOR};
+        }
         s_activePlayer = player;
     }
     Geometry_SetViewEffect(view->monochrome);

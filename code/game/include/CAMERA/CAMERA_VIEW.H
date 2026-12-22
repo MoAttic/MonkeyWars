@@ -19,6 +19,9 @@ enum { CAMERA_VIEW_PLAYERS = 4 };
 typedef struct CameraViewState {
     R_Viewport viewport;
     R_Scissor scissor;
+    /** The cartridge's distance fog of the view: the fog colour and the near edge the camera blends. Draws copy it
+     *  when the level has fog, and the renderer's fog level decides whether it shows. */
+    R_FogState fog;
     bool preview;
     bool valid;
 } CameraViewState;

@@ -66,6 +66,7 @@ static void test_every_cvar_owner(void) {
         {"r_brightness", SYS_LIVE_GRAPHICS},      {"r_textureFilter", SYS_LIVE_GRAPHICS},
         {"r_msaa", SYS_LIVE_GRAPHICS},            {"r_dynamicLighting", SYS_LIVE_GRAPHICS},
         {"r_lightingMode", SYS_LIVE_GRAPHICS},    {"r_shadowQuality", SYS_LIVE_GRAPHICS},
+        {"r_fog", SYS_LIVE_GRAPHICS},
         {"r_fov", SYS_LIVE_GRAPHICS},             {"r_renderer", SYS_LIVE_BACKEND},
         {"r_adapter", SYS_LIVE_BACKEND},          {"r_smp", SYS_LIVE_THREADING},
         {"com_workerThreads", SYS_LIVE_THREADING}, {"s_device", SYS_LIVE_AUDIO},
@@ -96,6 +97,7 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_brightness", "60", SYS_LIVE_GRAPHICS},   {"r_textureFilter", "1", SYS_LIVE_GRAPHICS},
         {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_dynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_lightingMode", "2", SYS_LIVE_GRAPHICS},  {"r_shadowQuality", "3", SYS_LIVE_GRAPHICS},
+        {"r_fog", "2", SYS_LIVE_GRAPHICS},
         {"r_fov", "90", SYS_LIVE_GRAPHICS},          {"r_renderer", "vulkan", SYS_LIVE_BACKEND},
         {"r_adapter", "Test GPU", SYS_LIVE_BACKEND}, {"r_smp", "1", SYS_LIVE_THREADING},
         {"com_workerThreads", "4", SYS_LIVE_THREADING}, {"s_device", "Speakers", SYS_LIVE_AUDIO},
@@ -298,7 +300,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 30, "thirty cvars are owned");
+    Test_Check(total == 31, "thirty one cvars are owned");
     motech_cvar_registry_destroy(registry);
 }
 

@@ -74,10 +74,18 @@ enum { R_COMBINE_SLOTS = 16 };
  * the factor, which an additive or multiply surface needs so it fades and does not glow. ALPHA scales the alpha by one
  * minus the factor and leaves the colour, for a blended surface that should fade out. */
 typedef enum { R_FOG_MIX_COLOR = 0, R_FOG_MIX_TO_BLACK = 1, R_FOG_MIX_ALPHA = 2 } R_FogMix;
+/* LINEAR_DEPTH is the cartridge's distance fog. VERTEX_FACTOR takes the factor from the vertex alpha. VOLUMETRIC is the
+ * smooth exponential atmosphere: near_plane holds the density per world unit of view distance and far_plane the
+ * falloff per world unit of height. Only R_FogResolve makes a volumetric state. */
 typedef enum {
     R_FOG_LINEAR_DEPTH = 0,
-    R_FOG_VERTEX_FACTOR = 1
+    R_FOG_VERTEX_FACTOR = 1,
+    R_FOG_VOLUMETRIC = 2
 } R_FogMode;
+/* The r_fog setting: Off draws no distance fog, On draws the cartridge's linear fog, Volumetric the smooth atmosphere. */
+enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_N64 = 1, R_FOG_LEVEL_VOLUMETRIC = 2 };
+/* Density per world unit of view distance and falloff per world unit of height the Volumetric level uses, in millionths. */
+enum { R_FOG_VOLUMETRIC_DENSITY_PER_MILLION = 450, R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION = 1500 };
 typedef enum {
     R_CLEAR_NONE = 0,
     R_CLEAR_COLOR = 1u << 0,
@@ -275,6 +283,14 @@ bool R_ValidateDrawState(const R_DrawState *state);
 bool R_ValidateViewport(const R_Viewport *viewport);
 bool R_ValidateScissor(const R_Scissor *scissor);
 bool R_ValidateFog(const R_FogState *fog);
+/* Sets the fog level, one of R_FOG_LEVEL_*. A value outside them is refused and leaves the level as it was. The
+ * level starts Off. */
+bool R_FogSetLevel(int level);
+int R_FogGetLevel(void);
+/* The fog a pass draws with, for a fog a draw submitted. Off disables it, whatever the draw asked. On keeps the
+ * cartridge fog. Volumetric turns linear distance fog into the smooth atmosphere with the same colour and mix. Only
+ * the fog changes, so a screen or underwater tint, which is not fog, stays whole. */
+R_FogState R_FogResolve(const R_FogState *submitted);
 bool R_ValidateLight(const R_LightState *light);
 /* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term for a normal in the space of
  * diffuse_direction, which points at the light. A normal of zero length gets the ambient term alone. */

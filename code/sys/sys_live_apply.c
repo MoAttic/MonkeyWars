@@ -217,13 +217,13 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
  */
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
-    int brightness, filter, msaa, dynamic, mode, shadow, fov;
+    int brightness, filter, msaa, dynamic, mode, shadow, fov, fog;
     int player_fov[4];
     static const char *const player_names[4] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
     if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
         Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_dynamicLighting", &dynamic) ||
         Sys_CvarInt(cvars, "r_lightingMode", &mode) || Sys_CvarInt(cvars, "r_shadowQuality", &shadow) ||
-        Sys_CvarInt(cvars, "r_fov", &fov))
+        Sys_CvarInt(cvars, "r_fov", &fov) || Sys_CvarInt(cvars, "r_fog", &fog))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
     for (int player = 0; player < 4; ++player)
         if (Sys_CvarInt(cvars, player_names[player], &player_fov[player]))
@@ -243,6 +243,7 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         return refuse(error, capacity, what, cause);
     }
     platform->lighting(platform->user, dynamic != 0, mode, shadow);
+    platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < 4; ++player)
         if (player_fov[player])

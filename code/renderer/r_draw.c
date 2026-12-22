@@ -922,7 +922,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),
                                        .height = (uint32_t)(y1 - y0), .enabled = true};
         }
-        pass.fog = draw->fog;
+        pass.fog = R_FogResolve(&draw->fog);
         pass.texture_filter = texture_filter;
         build->materials[i] = (R_Material){.texture_index = def.texture,
                                            .wrap_u = def.state.sampler.wrap_u,

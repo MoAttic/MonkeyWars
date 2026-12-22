@@ -31,6 +31,7 @@
 #include "game/include/ONSCRN/HUD_DRAW.H"
 #include "game/include/CAMERA/CAMERA_LENS.H"
 #include "game/include/PORT/CHEATS.H"
+#include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
@@ -941,6 +942,12 @@ static void live_lighting(void *user, bool enabled, int mode, int shadow) {
     R_LightsSetShadowQuality(shadow);
 }
 
+static void live_fog(void *user, int level) {
+    (void)user;
+    if (!R_FogSetLevel(level))
+        G_Fatal("r_fog level %d is outside the fog levels", level);
+}
+
 static void live_fov(void *user, int player, int degrees) {
     (void)user;
     if (player < 0)
@@ -1012,6 +1019,7 @@ static bool live_start(void) {
                                       .texture_filter = live_texture_filter,
                                       .msaa = live_msaa,
                                       .lighting = live_lighting,
+                                      .fog = live_fog,
                                       .fov = live_fov,
                                       .audio = live_audio,
                                       .mods = live_mods,

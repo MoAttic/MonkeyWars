@@ -305,7 +305,29 @@ void main() {
         shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);
     if (material.fog_color.a > 0.5) {
         float factor;
-        if (material.fog_color.a > 1.5) {
+        vec3 fog_rgb = material.fog_color.rgb;
+        if (material.fog_color.a > 2.5) {
+            /* Volumetric: exponential in the view distance, thinner with height. parameters.z is the density per unit
+             * of distance and parameters.w the falloff per unit of height. */
+            float thickness = exp(-material.parameters.w * max(vertex_world.y, 0.0));
+            factor = clamp(1.0 - exp(-material.parameters.z * vertex_fog * thickness), 0.0, 1.0);
+            /* The dynamic lights near the surface light the haze a little. */
+            int light_total = int(material.counts.y) * 65536 + int(material.counts.x);
+            vec3 scatter = vec3(0.0);
+            for (int i = 0; i < min(light_total, 8); ++i) {
+                vec4 pos_rad = light_at(i * 3);
+                vec4 col_int = light_at(i * 3 + 1);
+                vec3 to_light = (pos_rad.xyz - vertex_world) * pos_rad.w;
+                scatter += col_int.rgb * col_int.a * (0.12 / (1.0 + dot(to_light, to_light)));
+            }
+            /* A faint warm glow toward a fixed sun, for a surface that has the camera position. */
+            if (material.light_info.x > 0.5) {
+                vec3 view_ray = normalize(vertex_world - material.camera_pos.xyz);
+                float toward = max(dot(view_ray, normalize(vec3(0.4, 0.7, 0.5))), 0.0);
+                scatter += vec3(1.0, 0.95, 0.85) * (0.08 * pow(toward, 6.0));
+            }
+            fog_rgb = clamp(fog_rgb + min(scatter, vec3(0.35)), 0.0, 1.0);
+        } else if (material.fog_color.a > 1.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
             float span = max(material.parameters.w - material.parameters.z, 1e-6);
@@ -316,7 +338,7 @@ void main() {
         else if (material.extra.x > 0.5)
             shaded.rgb *= 1.0 - factor;
         else
-            shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
+            shaded.rgb = mix(shaded.rgb, fog_rgb, factor);
     }
     output_color = vec4(shaded.rgb * material.combiner.w, shaded.a); /* combiner.w is the brightness */
 }

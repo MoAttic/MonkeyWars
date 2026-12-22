@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 /** Most rows one options page holds. */
-#define OPT_MAX_ROWS 20
+#define OPT_MAX_ROWS 24
 /** Node id of a tabbed options page's top tab selector. */
 #define OPT_TAB_ID 100
 /** Most bytes of one row value text. */

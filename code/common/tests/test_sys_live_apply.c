@@ -27,6 +27,7 @@ typedef struct Platform {
     unsigned msaa;
     bool lights;
     int light_mode, shadow;
+    int fog_level;
     int fov_all, fov_player[4];
     SysLiveAudio audio;
     char device[64];
@@ -143,6 +144,10 @@ static void p_lighting(void *user, bool enabled, int mode, int shadow) {
     p->shadow = shadow;
 }
 
+static void p_fog(void *user, int level) {
+    ((Platform *)user)->fog_level = level;
+}
+
 static void p_fov(void *user, int player, int degrees) {
     Platform *p = user;
     if (player < 0) {
@@ -189,6 +194,7 @@ static SysLivePlatform table(Platform *p) {
                              .texture_filter = p_filter,
                              .msaa = p_msaa,
                              .lighting = p_lighting,
+                             .fog = p_fog,
                              .fov = p_fov,
                              .audio = p_audio,
                              .mods = p_mods,
@@ -204,7 +210,7 @@ typedef struct Rig {
 
 static void rig_open(Rig *rig) {
     *rig = (Rig){0};
-    rig->platform = (Platform){.workers = -1, .msaa = 1, .supported_msaa = 4, .vsync_off_supported = true,
+    rig->platform = (Platform){.workers = -1, .fog_level = -1, .msaa = 1, .supported_msaa = 4, .vsync_off_supported = true,
                                .vrr_supported = false, .renderer = "auto", .adapter = "auto"};
     rig->table = table(&rig->platform);
     rig->cvars = motech_cvar_registry_create();
@@ -278,6 +284,26 @@ static void test_graphics_live(void) {
                "the field of view and the player override reached the platform");
     set(&rig, "r_msaa", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.msaa == 1, "msaa 0 is one sample, off");
+    rig_close(&rig);
+}
+
+/** r_fog starts Off, and each level reaches the platform at once, with no restart, in both directions. */
+static void test_fog_live(void) {
+    Rig rig;
+    rig_open(&rig);
+    const MoTechCvar *fog = motech_cvar_find(rig.cvars, "r_fog");
+    Test_Check(fog && !strcmp(fog->string, "0"), "r_fog defaults to 0, Off");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == -1, "an unchanged r_fog applies nothing");
+    set(&rig, "r_fog", "1");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns the fog On live");
+    set(&rig, "r_fog", "2");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 2, "r_fog 2 turns Volumetric on live");
+    set(&rig, "r_fog", "0");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 0, "r_fog 0 turns the fog Off live");
+    Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 0, "a fog change restarts nothing");
+    Test_Check(motech_cvar_set(rig.cvars, "r_fog", "3") != MOTECH_OK && motech_cvar_set(rig.cvars, "r_fog", "-1") != MOTECH_OK &&
+                   !strcmp(motech_cvar_find(rig.cvars, "r_fog")->string, "0"),
+               "a fog level outside Off, On and Volumetric is refused");
     rig_close(&rig);
 }
 
@@ -500,6 +526,7 @@ int main(void) {
     test_display_live();
     test_presentation_live();
     test_graphics_live();
+    test_fog_live();
     test_backend_live();
     test_threading_live_smp_both();
     test_audio_live();

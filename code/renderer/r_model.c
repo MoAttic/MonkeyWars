@@ -794,7 +794,7 @@ static int submit(const DrawArgs *args) {
     R_PassInit(&pass);
     pass.viewport = s->view;
     pass.scissor = s->scissor;
-    pass.fog = s->fog;
+    pass.fog = R_FogResolve(&s->fog);
     pass.lighting = s->lights;
     pass.clear_flags = s->preview ? R_CLEAR_DEPTH : R_CLEAR_NONE;
     memcpy(pass.projection.matrix, folded, sizeof folded);

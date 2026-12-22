@@ -28,6 +28,7 @@ static const char *const k_renderer_values[] = {"auto", "opengl", "vulkan", "sof
 static const char *const k_fov[] = {"ORIGINAL", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
 static const char *const k_fov_values[] = {"0", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
 static const char *const k_lighting[] = {"OFF", "VERTEX", "FULL", nullptr};
+static const char *const k_fog[] = {"OFF", "ON", "VOLUMETRIC", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"ORIGINAL", "ENHANCED", "REMASTERED", nullptr};
 static const char *const k_channels[] = {"AUTO", "MONO", "STEREO", "5.1", "7.1", nullptr};
@@ -109,6 +110,7 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE(1, "TEXTURE FILTER:", "r_textureFilter", k_filter),
     SEC_CHOICE_TEXT(1, "ANTI-ALIASING:", "r_msaa", k_msaa, k_msaa_values),
     SEC_TOGGLE(1, "DYNAMIC LIGHTING:", "r_dynamicLighting"),
+    SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
     SEC_CHOICE(1, "WEAPON DETAIL:", "g_weaponModels", k_weapons),
     SEC_CHOICE_TEXT(1, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     SEC_CHOICE_TEXT(1, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
@@ -141,6 +143,7 @@ static const OptRow k_game_rows[] = {
 static const OptRow k_advanced_rows[] = {
     OPT_CHOICE("TEXTURE FILTER:", "r_textureFilter", k_filter),
     OPT_TOGGLE("DYNAMIC LIGHTING:", "r_dynamicLighting"),
+    OPT_CHOICE("FOG:", "r_fog", k_fog),
     OPT_CHOICE("LIGHTING MODE:", "r_lightingMode", k_lighting),
     OPT_CHOICE("SHADOW QUALITY:", "r_shadowQuality", k_shadow),
     OPT_TOGGLE("SHOW FPS:", "r_showFps"),

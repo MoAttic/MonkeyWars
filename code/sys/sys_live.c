@@ -29,6 +29,7 @@ static const struct {
     {"r_dynamicLighting", SYS_LIVE_GRAPHICS},
     {"r_lightingMode", SYS_LIVE_GRAPHICS},
     {"r_shadowQuality", SYS_LIVE_GRAPHICS},
+    {"r_fog", SYS_LIVE_GRAPHICS},
     {"r_fov", SYS_LIVE_GRAPHICS},
     {"r_fov1", SYS_LIVE_GRAPHICS},
     {"r_fov2", SYS_LIVE_GRAPHICS},

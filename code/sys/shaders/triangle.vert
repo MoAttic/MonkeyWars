@@ -40,7 +40,11 @@ void main() {
     vertex_uv = uv;
     float ndc_depth = clip.w != 0.0 ? clip.z / clip.w : clip.z;
     vertex_depth = ndc_depth;
-    if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5) {
+    bool volumetric = camera.fog_params.w > 0.5 && camera.fog_params.z > 1.5;
+    if (volumetric) {
+        /* Volumetric fog: the view distance of the vertex, which is the clip w of a perspective projection. */
+        vertex_fog = max(clip.w, 0.0);
+    } else if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5) {
         /* Vertex factor fog: the vertex alpha is the factor and the surface draws opaque. */
         vertex_fog = clamp(color.a, 0.0, 1.0);
         vertex_color.a = 1.0;
@@ -50,10 +54,10 @@ void main() {
     } else {
         vertex_fog = 0.0;
     }
-    if (camera.light_info.x > 0.5) {
+    if (camera.light_info.x > 0.5 || volumetric) {
         vec4 world = camera.model * vec4(position, 1.0);
         vertex_world = world.xyz;
-        vertex_normal = mat3(camera.model) * normal_of_vertex();
+        vertex_normal = camera.light_info.x > 0.5 ? mat3(camera.model) * normal_of_vertex() : vec3(0.0);
     } else {
         vertex_world = vec3(0.0);
         vertex_normal = vec3(0.0);

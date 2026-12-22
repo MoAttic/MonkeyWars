@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_public.h"
 #include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -184,10 +185,39 @@ bool R_ValidateScissor(const R_Scissor *scissor) {
            scissor->height <= (uint32_t)INT32_MAX - (uint32_t)scissor->y;
 }
 
+static atomic_int g_fog_level = R_FOG_LEVEL_OFF;
+
+bool R_FogSetLevel(int level) {
+    if (level < R_FOG_LEVEL_OFF || level > R_FOG_LEVEL_VOLUMETRIC)
+        return false;
+    atomic_store(&g_fog_level, level);
+    return true;
+}
+
+int R_FogGetLevel(void) {
+    return atomic_load(&g_fog_level);
+}
+
+R_FogState R_FogResolve(const R_FogState *submitted) {
+    R_FogState fog = *submitted;
+    const int level = R_FogGetLevel();
+    if (level == R_FOG_LEVEL_OFF || !fog.enabled) {
+        fog.enabled = false;
+    } else if (level == R_FOG_LEVEL_N64) {
+        if (fog.mode == R_FOG_VOLUMETRIC)
+            fog.enabled = false;
+    } else if (fog.mode == R_FOG_LINEAR_DEPTH) {
+        fog.mode = R_FOG_VOLUMETRIC;
+        fog.near_plane = (float)R_FOG_VOLUMETRIC_DENSITY_PER_MILLION * 1e-6f;
+        fog.far_plane = (float)R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION * 1e-6f;
+    }
+    return fog;
+}
+
 bool R_ValidateFog(const R_FogState *fog) {
     if (!fog)
         return false;
-    if (fog->mode > R_FOG_VERTEX_FACTOR || fog->mix > R_FOG_MIX_ALPHA)
+    if (fog->mode > R_FOG_VOLUMETRIC || fog->mix > R_FOG_MIX_ALPHA)
         return false;
     if (!fog->enabled)
         return true;
@@ -196,6 +226,9 @@ bool R_ValidateFog(const R_FogState *fog) {
     for (size_t i = 0; i < 4; ++i)
         if (fog->color[i] < 0.0f || fog->color[i] > 1.0f)
             return false;
+    if (fog->mode == R_FOG_VOLUMETRIC)
+        return isfinite(fog->near_plane) && isfinite(fog->far_plane) && fog->near_plane >= 0.0f &&
+               fog->far_plane >= 0.0f;
     return isfinite(fog->near_plane) && isfinite(fog->far_plane) &&
            fog->far_plane > fog->near_plane;
 }

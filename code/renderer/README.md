@@ -39,6 +39,9 @@ them. `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, l
 
 - Matrices are column major. Depth is moved from GL clip to GPU clip in the pass.
 - Fog depth in linear mode is clip depth times one half plus one half. Vertex factor mode takes the vertex alpha.
+- The fog level (`r_fog`, set with `R_FogSetLevel`) starts Off. Every pass takes its fog from `R_FogResolve`. Off draws no
+  fog, On keeps the linear fog above, and Volumetric turns it into exponential fog in view distance that thins with
+  height. The fog colour and mix are never changed, so a screen or underwater tint stays whole.
 - Viewport and scissor are in surface pixels.
 - Everything a pass points at lives until the next `R_FrameBegin`. A released model is freed then.
 - No edge or count is capped here. The GPU backend refuses what its device cannot make.

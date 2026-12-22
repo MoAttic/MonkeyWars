@@ -60,7 +60,7 @@ extern int Gsky_StartFadeModeTwo(void *outputStorage);
 
 
 
-extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool);
+extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct GameplayCamera *pool);
 
 extern void Gsky_ReleaseMessageBuffer(void *bufferOwner);
 

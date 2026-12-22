@@ -38,7 +38,7 @@ s32 CCinema_RequestTrackWithCallbacks(s32, void *, s32 *);
 void Playerai_BeginRoundEndWait(SharedPlayer *widget) {
     s32 clearedActorFlags;
 
-    ((Shared_ActorView *)widget)->unk_0x0860 = 0;
+    widget->roundEndWait = 0;
     Player_ReleaseObjectHandles(((ResourceHandleOwner *)(((uintptr_t)(widget)))));
 #line 43
     clearedActorFlags = widget->actor.flags & 0xFF7FFFFF;
@@ -77,8 +77,8 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player) {
         player->animationId = 1;
     }
     waitLimit = g_playerRoundEndWaitConstants[1];
-    wait = *(f32 *) &((Shared_ActorView *)player)->unk_0x0860 + g_frameElapsedTime;
-    *(f32 *) &((Shared_ActorView *)player)->unk_0x0860 = wait;
+    wait = ((SharedPlayer *)player)->roundEndWait + g_frameElapsedTime;
+    ((SharedPlayer *)player)->roundEndWait = wait;
     if (wait > waitLimit) {
         goto fire;
     }
@@ -109,7 +109,7 @@ void Playerai_NoopRoundEndViewAngles_de(void) {
 
 void Playerai_UpdateShortSequenceWait(void *player) {
     SharedPlayer *actor = player;
-    if (((Shared_ActorView *)actor)->unk_0x0850 == 0) {
+    if (actor->sequenceBusy == 0) {
         if ((actor->stateTimer & 0x8000) == 0) {
             Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
         }
@@ -133,23 +133,23 @@ void Playerai_SetRunEndFlag(struct SharedPlayer *player) {
 void Playerai_UpdateRunEndTransition(void *runEndPlayer)
 {
   f32 elapsedTime;
-  elapsedTime = ((PlayerSequenceRunEndActorView *)(runEndPlayer))->poseTimer;
+  elapsedTime = ((SharedPlayer *)(runEndPlayer))->stateTime;
   if (g_playerRunEndTransitionDelay < elapsedTime)
   {
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->overkill = 1;
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->tintMode = -1;
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->tintTime = 0;
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->reactionFlags = (((PlayerSequenceRunEndActorView *)(runEndPlayer))->reactionFlags) & (~0x20);
+    ((SharedPlayer *)(runEndPlayer))->roundResetWordB = 1;
+    ((SharedPlayer *)(runEndPlayer))->fxStage = -1;
+    ((SharedPlayer *)(runEndPlayer))->fxTime = 0;
+    ((SharedPlayer *)(runEndPlayer))->fxFlags = (((SharedPlayer *)(runEndPlayer))->fxFlags) & (~0x20);
     Player_UpdateRunEndPlayer(runEndPlayer);
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->scaleX = g_playerRunEndModelScale;
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->scaleY = g_playerRunEndModelScale;
-    ((PlayerSequenceRunEndActorView *)(runEndPlayer))->scaleZ = g_playerRunEndModelScale;
+    ((SharedPlayer *)(runEndPlayer))->actor.scale.x = g_playerRunEndModelScale;
+    ((SharedPlayer *)(runEndPlayer))->actor.scale.y = g_playerRunEndModelScale;
+    ((SharedPlayer *)(runEndPlayer))->actor.scale.z = g_playerRunEndModelScale;
     return;
   }
   ContPad_ClearControllerInput(((SharedPlayer *)runEndPlayer)->tuning);
-  ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->burstRequest = 0;
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((SharedPlayer *) runEndPlayer)->aiController))))->burstRequest = 0;
 #line 148
-  ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->actionFlagFrames = 0;
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((SharedPlayer *) runEndPlayer)->aiController))))->actionFlagFrames = 0;
 #line 149
 }
 
@@ -162,7 +162,7 @@ void Playerai_UpdateSequenceWait(void *player) {
     SharedPlayer *actor = player;
     f32 value;
 
-    if (((Shared_ActorView *)actor)->unk_0x0850 != 0) {
+    if (actor->sequenceBusy != 0) {
         return;
     }
     if ((actor->stateTimer & 0x8000) == 0) {

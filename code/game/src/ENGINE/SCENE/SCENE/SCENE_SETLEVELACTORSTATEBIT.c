@@ -64,7 +64,7 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
     base2[idx2 >> 3] &= ~mask;
 }
 
-void Scene_SetRecordBitForLevel(Field_void_80 *worldState, s32 index, s32 recordBitIndex, s32 enabled) {
+void Scene_SetRecordBitForLevel(Shared_World *worldState, s32 index, s32 recordBitIndex, s32 enabled) {
     void *table;
     u8 *base1;
     u8 *base2;
@@ -72,7 +72,7 @@ void Scene_SetRecordBitForLevel(Field_void_80 *worldState, s32 index, s32 record
     s32 idx;
     s32 idx2;
 
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->value)), 0), index), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->bitSections)), 0), index), 1);
 #line 73
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -106,9 +106,9 @@ void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     s32 idx2;
 
     bitIndex = levelBitRecord->bitIndex;
-    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
+    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 106
-    levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
+    levelIndex = ((Shared_World *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -139,9 +139,9 @@ s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     s32 mask;
 
     bitIndex = levelBitRecord->bitIndex;
-    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
+    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 138
-    levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
+    levelIndex = ((Shared_World *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -153,7 +153,7 @@ s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     return (recordBits[bitIndex >> 3] & mask) != 0;
 }
 
-void Scene_SetTriggerBitForLevel(Field_void_80 *worldState, s32 index, s32 triggerBitIndex, s32 enabled) {
+void Scene_SetTriggerBitForLevel(Shared_World *worldState, s32 index, s32 triggerBitIndex, s32 enabled) {
     void *table;
     u8 *base1;
     u8 *base2;
@@ -161,7 +161,7 @@ void Scene_SetTriggerBitForLevel(Field_void_80 *worldState, s32 index, s32 trigg
     s32 idx;
     s32 idx2;
 
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->value)), 0), index), 2);
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->bitSections)), 0), index), 2);
 #line 159
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -196,9 +196,9 @@ void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
     s32 idx2;
 
     bitIndex = item->bitIndex;
-    levelResources = ((void *)(((WorldSceneDispatchEnabledEntityTrigger *)(world))->levels));
+    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 193
-    levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
+    levelIndex = ((Shared_World *)(world))->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -267,7 +267,7 @@ s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 
 void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex) {
     u8 *counter;
     void *counterSections;
-    counterSections = GetPackSection((((void *)(((struct Field_void_80 *) ((s8 *) world))->value))), 1);
+    counterSections = GetPackSection((((void *)(((Shared_World *)world)->bitSections))), 1);
 #line 260
     GetPackSection(counterSections, 0);
     counter = GetPackSection(counterSections, 1) + triggerIndex;
@@ -287,7 +287,7 @@ s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex) {
     void *packSectionResult;
     u8 *result;
 
-    packSectionResult = GetPackSection((((void *)(((struct Field_void_80 *) ((s8 *) world))->value))), 1);
+    packSectionResult = GetPackSection((((void *)(((Shared_World *)world)->bitSections))), 1);
 #line 277
     GetPackSection(packSectionResult, 0);
     result = (u8 *)((char *)GetPackSection(packSectionResult, 1)) + triggerIndex;

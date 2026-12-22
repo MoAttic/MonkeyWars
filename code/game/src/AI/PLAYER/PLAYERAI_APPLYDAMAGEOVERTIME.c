@@ -1,6 +1,7 @@
 #include "include_asm.h"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -127,7 +128,7 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
     CVector3 viewOffset;
     void *animationResource;
     SharedPlayer *actor;
-    PlayerCameraTargetView *message;
+    GameplayCamera *message;
     LevelActor *object = actorIn;
 
     if (object->flags & 0x40000) {
@@ -138,12 +139,12 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
             Gobjinst_UpdateModelBounds(actorIn, GetPackSection(((void *)(*(void **)animationResource)), 0));
 #line 128
             if (shadowMode != 0) {
-                message = ((PlayerCameraTargetView *)(actor->view));
+                message = ((GameplayCamera *)(actor->view));
 #line 130
                 if (message != 0) {
                     viewOffset.x = message->position.x - object->position0.x;
                     viewOffset.y = 0.0f;
-                    viewOffset.z = (((PlayerCameraTargetView *)(actor->view)))->position.z - object->position0.z;
+                    viewOffset.z = (((GameplayCamera *)(actor->view)))->position.z - object->position0.z;
 #line 134
                     GameObject_DrawBlobShadow(actorIn, &viewOffset, shadowMode);
                 }

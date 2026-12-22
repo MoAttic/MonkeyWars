@@ -183,7 +183,7 @@ void Nav_UpdateRetreatMovement(void *actorObject)
     }
 
     if (g_navigationRetreatDistanceLimit < Graphu64_GetSquaredDistance(
-            &((SharedPlayer *)(((SharedPlayer *)(brain->target))->self))->actor.position0.x,
+            &((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation))->actor.position0.x,
 #line 172
             &((SharedPlayer *)(brain->player))->actor.position0.x)) {
 #line 173

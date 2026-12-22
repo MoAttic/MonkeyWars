@@ -3,12 +3,6 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 
-typedef struct SharedTrackObjectPrefix {
-    u32 reservedElements[2];
-    CVector3 position;
-    u8 reservedBytes[0x3C];
-} SharedTrackObjectPrefix;
-
 typedef struct SharedTrackCamera {
     u8 reservedBytes2[0x28];
     f32 distance;

@@ -21,9 +21,9 @@ s32 Cbarrel_TestFlaggedAimObstruction(ActorInstanceHeader *probingActor, void *u
     ((DraftAimPlayer *)probingActor)->position.y += Gobjinst_GetActorHeight(probingActor) * scale;
     ((DraftAimPlayer *)probingActor)->position.y += ((DraftAimPlayer *)probingActor)->height;
 
-    desired = ((ActorBarrelIsTargetInViewCone *)(target))->position;
+    desired = ((LevelActor *)(target))->position0;
     desired.y += Gobjinst_GetActorHeight(target) * scale;
-    desired.y += ((ActorBarrelIsTargetInViewCone *)(target))->eye;
+    desired.y += ((LevelActor *)(target))->eyeHeight;
 
     CCollision_SweepPoint(probingActor, ((Player *)(probingActor))->pos, desired, &g_particleCollisionProbeResult);
     *probingActor = saved;

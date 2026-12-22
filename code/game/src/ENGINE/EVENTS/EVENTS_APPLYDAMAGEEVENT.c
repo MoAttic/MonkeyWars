@@ -238,40 +238,40 @@ extern s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *);
 extern s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *);
 extern s32 g_damageShieldSelection;
 extern Shield g_damageFallbackShield;
-static inline void storeActorHealth(Shared_ReactionActor *actor, s32 value) { actor->health = value; }
-static inline void storePlayerHealth(Shared_ReactionPlayer *player, s32 value) {
+static inline void storeActorHealth(LevelActor *actor, s32 value) { actor->behavior.health = value; }
+static inline void storePlayerHealth(SharedPlayer *player, s32 value) {
     player->health = value;
-    player->actorHealth = player->health;
-    storeActorHealth(&player->actor2E8, player->health);
+    player->actor.behavior.health = player->health;
+    storeActorHealth(&player->weapon, player->health);
 }
-static inline void buildDamage(CDamageInfo *event, Shared_ReactionActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void buildDamage(CDamageInfo *event, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
     Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, *shield);
 }
-static inline void reflectedProjectile(Shared_ReactionPlayer *player, Shared_ReactionActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void reflectedProjectile(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
     CDamageInfo event;
     CDamageInfo *p = &event;
     buildDamage(p, target, damage * 2.0f, radius, flags, shield);
-    if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->damageState, p);
+    if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior.flags, p);
 }
-static inline void reflectedActor(Shared_ReactionPlayer *player, Shared_ReactionActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void reflectedActor(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
     CDamageInfo event;
     CDamageInfo *p = &event;
     f32 value = damage * k_damageEventScaleConstants[13];
     buildDamage(p, target, value, radius, flags, shield);
-    if (value > 0.0f) Barrel_RunDamageHook(player, &player->damageState, p);
+    if (value > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior.flags, p);
 }
-static inline s32 adjustHit(Shared_ReactionActor *target, CVector3 *position) {
+static inline s32 adjustHit(LevelActor *target, CVector3 *position) {
     s32 adjusted;
     s16 ownerState;
-    Shared_ReactionPlayer *owner;
+    SharedPlayer *owner;
     CVector3 body, origin;
         adjusted = 0;
-        if ((target->category == 1) && (target->flags & 0x300000)) {
-            owner = ((Shared_ReactionPlayer *)(target->player));
+        if ((target->kind == 1) && (target->flags & 0x300000)) {
+            owner = ((SharedPlayer *)(target->behavior.animation));
 #line 268
-            if (((void *)target == (void *)&owner->actor2E8) && ((ownerState = owner->weaponIndex, (ownerState == 0)) || (ownerState == 17) || (ownerState == 16))) {
+            if (((void *)target == (void *)&owner->weapon) && ((ownerState = owner->selectedWeapon, (ownerState == 0)) || (ownerState == 17) || (ownerState == 16))) {
                 body = (*position);
-                origin = owner->position;
+                origin = owner->actor.position0;
                 Graphu64_InterpolateVector(&(*position), 0.75f, &body, &origin);
                 (*position).y += Gobjinst_GetActorHeight(owner) * k_damageEventScaleConstants[0];
                 adjusted = 1;
@@ -279,28 +279,28 @@ static inline s32 adjustHit(Shared_ReactionActor *target, CVector3 *position) {
         }
         return adjusted;
 }
-static inline f32 hitSize(Shared_ReactionActor *target) {
-    if (target->category == 1) return Gobjinst_GetRootMeanSquareScale(target);
+static inline f32 hitSize(LevelActor *target) {
+    if (target->kind == 1) return Gobjinst_GetRootMeanSquareScale(target);
     else return k_damageEventScaleConstants[2];
 }
-static inline void hitImpulse(Shared_ReactionActor *source, Shared_ReactionActor *target, Shared_DamageParameters copied, CVector3 *out) {
+static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_DamageParameters copied, CVector3 *out) {
     CVector3 delta;
     CVector3 direction;
     CVector3 push;
     f32 orientation[4][4];
     f32 radius, distance;
     radius = (f32)copied.radius * k_damageEventScaleConstants[6];
-    radius *= Events_GetActorSizeScale(&target->category);
+    radius *= Events_GetActorSizeScale(&target->kind);
     out->z = 0.0f;
     out->y = 0.0f;
     out->x = 0.0f;
     /* The de release skips the push when the source has no health left. */
     if (
 #ifdef VERSION_DE
-        source->health != 0 &&
+        source->behavior.health != 0 &&
 #endif
-        target->category == 2) {
-        Graphu64_SubtractVectors(&direction, &source->position, &target->position);
+        target->kind == 2) {
+        Graphu64_SubtractVectors(&direction, &source->position0, &target->position0);
         distance = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         Graphu64_NormalizeVec3(&direction);
         if (!(radius <= distance)) {
@@ -308,8 +308,8 @@ static inline void hitImpulse(Shared_ReactionActor *source, Shared_ReactionActor
         }
     }
 }
-static inline f32 scaleHit(Shared_ReactionActor *self, Shared_ReactionActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
-    Shared_ReactionPlayer *player;
+static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
+    SharedPlayer *player;
     s32 shielded;
     s32 scaled;
     s32 special;
@@ -327,17 +327,17 @@ static inline f32 scaleHit(Shared_ReactionActor *self, Shared_ReactionActor *tar
     scale = k_damageEventScaleConstants[3];
     scaled = 1;
     if (self->flags & 0x300000) {
-        player = ((Shared_ReactionPlayer *)(self->player));
+        player = ((SharedPlayer *)(self->behavior.animation));
 #line 327
     }
     if (g_gameSettings.local != 0 && (flags & 0x200)) {
         shielded = 0;
     }
-    if (target->category == 2) {
-        if (target->type == 1028 || target->type == 1026) {
+    if (target->kind == 2) {
+        if (target->modelIndex == 1028 || target->modelIndex == 1026) {
             special = 1;
         }
-        if (target->category == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_damageShieldSelection != -1 && !special) {
+        if (target->kind == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_damageShieldSelection != -1 && !special) {
             shield = &g_damageFallbackShield;
             falloff = 0;
             goto have;
@@ -350,11 +350,11 @@ have:
         scale *= shield->factor;
     }
     if (falloff != 0) {
-        if (player != 0 && (player->reactionFlags & 2) && scale == k_damageEventScaleConstants[4] && (flags & 0x200)) {
+        if (player != 0 && (player->fxFlags & 2) && scale == k_damageEventScaleConstants[4] && (flags & 0x200)) {
             scale = 0.0f;
         } else {
-            body = self->position;
-            bottom = self->position.y + self->height;
+            body = self->position0;
+            bottom = self->position0.y + self->eyeHeight;
             top = bottom + Gobjinst_GetActorHeight(self);
             if (top < position.y) {
                 body.y = top;
@@ -376,16 +376,16 @@ have:
     return scale;
 }
 
-void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor *target, s32 kind, CVector3 position, Shared_DamageParameters params, s32 falloff, s32 knockback, s32 flags) {
+void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, CVector3 position, Shared_DamageParameters params, s32 falloff, s32 knockback, s32 flags) {
     s32 restored2;
     s32 restored;
     f32 damage;
     CVector3 impulse;
     s32 adjusted;
-    Shared_ReactionActor *owner;
-    Shared_ReactionPlayer *ownerPlayer;
+    LevelActor *owner;
+    SharedPlayer *ownerPlayer;
     s32 restored3;
-    Shared_ReactionPlayer *carrier;
+    SharedPlayer *carrier;
     s32 maximum;
     s32 maximum2;
     u8 category;
@@ -395,12 +395,12 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
     CDamageInfo *event;
     f32 radius;
     s32 maximum3;
-    Shared_ReactionPlayer *attacker;
-    Shared_ReactionPlayer *victim;
+    SharedPlayer *attacker;
+    SharedPlayer *victim;
 
     attacker = NULL;
     if (source->flags & 0x300000) {
-        attacker = ((Shared_ReactionPlayer *)(source->player));
+        attacker = ((SharedPlayer *)(source->behavior.animation));
 #line 399
     }
     if (Events_CanDamageActor(source, target) != 0) {
@@ -413,17 +413,17 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
             hitImpulse(source, target, params, &impulse);
             event = &hit;
             Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
-            category = target->category;
+            category = target->kind;
             if (category == 2) {
-                projectile = &target->objectKind;
-                owner = ((Shared_ReactionActor *)(target->owner));
+                projectile = (Shared_ReactionObjectKind *)&target->kind;
+                owner = ((LevelActor *)(target->owner));
 #line 414
-                if ((owner != NULL) && (owner->category == 1)) {
+                if ((owner != NULL) && (owner->kind == 1)) {
                     if (owner->flags & 0x300000) {
-                        ownerPlayer = ((Shared_ReactionPlayer *)(owner->player));
+                        ownerPlayer = ((SharedPlayer *)(owner->behavior.animation));
 #line 417
                         if (attacker != NULL) {
-                            if (ownerPlayer->reactionFlags & 0x40) {
+                            if (ownerPlayer->fxFlags & 0x40) {
                                 restored = ownerPlayer->health + (s32) (damage * k_damageEventScaleConstants[8]);
                                 maximum = Player_GetMaxHealth(ownerPlayer);
                                 if (restored < maximum) {
@@ -434,10 +434,10 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                         }
                         if (attacker != NULL) {
                             {
-                                if (attacker->reactionFlags & 0x10) {
+                                if (attacker->fxFlags & 0x10) {
                                     reflectedProjectile(ownerPlayer, target, damage, radius, flags, &shield);
                                 }
-                                if ((attacker != NULL) && (attacker->reactionFlags & 0x1000) && (Particle_HasKindOneEntry(projectile) != 0)) {
+                                if ((attacker != NULL) && (attacker->fxFlags & 0x1000) && (Particle_HasKindOneEntry(projectile) != 0)) {
                                     restored2 = attacker->health + (s32) damage;
                                     maximum2 = Player_GetMaxHealth(ownerPlayer);
                                     if (restored2 < maximum2) {
@@ -448,40 +448,40 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                                 }
                             }
                         }
-                        if ((damage > 0.0f) && (attacker != NULL) && (ownerPlayer->reactionFlags & 8) && (ownerPlayer != attacker)) {
-                            attacker->reactionFlags = (s32) (attacker->reactionFlags | 0x4000);
-                            attacker->reactionTimer = (f32) k_damageEventScaleConstants[10];
+                        if ((damage > 0.0f) && (attacker != NULL) && (ownerPlayer->fxFlags & 8) && (ownerPlayer != attacker)) {
+                            attacker->fxFlags = (s32) (attacker->fxFlags | 0x4000);
+                            attacker->jumpCooldown = (f32) k_damageEventScaleConstants[10];
                         }
-                        if (ownerPlayer->reactionFlags & 0x200) {
+                        if (ownerPlayer->fxFlags & 0x200) {
                             damage *= k_damageEventScaleConstants[11];
                             Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
                         }
-                    } else if (target->type == 1063) {
+                    } else if (target->modelIndex == 1063) {
                         carrier = NULL;
-                        if (owner->team == 1036) {
-                            carrier = ((Shared_ReactionPlayer *)(owner->player));
+                        if (owner->type == 1036) {
+                            carrier = ((SharedPlayer *)(owner->behavior.animation));
 #line 455
                         }
-                        if ((carrier != NULL) && (carrier->reactionFlags & 0x200)) {
+                        if ((carrier != NULL) && (carrier->fxFlags & 0x200)) {
                             damage *= k_damageEventScaleConstants[11];
                             Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
                         }
                     }
                     if (attacker != NULL) {
-                        if ((attacker->reactionFlags & 0x800) && ((Particle_HasKindZeroEntry(projectile) != 0) || (Particle_HasKindTwoEntry(projectile) != 0))) {
+                        if ((attacker->fxFlags & 0x800) && ((Particle_HasKindZeroEntry(projectile) != 0) || (Particle_HasKindTwoEntry(projectile) != 0))) {
                             damage = 0.0f;
                         }
-                        if ((attacker != NULL) && (attacker->reactionFlags & 0x400)) {
+                        if ((attacker != NULL) && (attacker->fxFlags & 0x400)) {
                             damage = 0.0f;
                         }
                     }
                 }
             } else if (category == 1) {
                 if (target->flags & 0x300000) {
-                    victim = ((Shared_ReactionPlayer *)(target->player));
+                    victim = ((SharedPlayer *)(target->behavior.animation));
 #line 473
                     if (attacker != NULL) {
-                        if (victim->reactionFlags & 0x40) {
+                        if (victim->fxFlags & 0x40) {
                             restored3 = victim->health + (s32) (damage * k_damageEventScaleConstants[12]);
                             maximum3 = Player_GetMaxHealth(victim);
                             if (restored3 < maximum3) {
@@ -492,29 +492,29 @@ void Events_ApplyDamageEvent(Shared_ReactionActor *source, Shared_ReactionActor 
                     }
                     if (attacker != NULL) {
                         {
-                            if (attacker->reactionFlags & 0x10) {
+                            if (attacker->fxFlags & 0x10) {
                                 reflectedActor(victim, target, damage, radius, flags, &shield);
                             }
                         }
                     }
-                    if ((damage > 0.0f) && (attacker != NULL) && (attacker != victim) && (victim->reactionFlags & 8)) {
-                        attacker->reactionFlags = (s32) (attacker->reactionFlags | 0x4000);
-                        attacker->reactionTimer = (f32) k_damageEventScaleConstants[14];
+                    if ((damage > 0.0f) && (attacker != NULL) && (attacker != victim) && (victim->fxFlags & 8)) {
+                        attacker->fxFlags = (s32) (attacker->fxFlags | 0x4000);
+                        attacker->jumpCooldown = (f32) k_damageEventScaleConstants[14];
                     }
-                    if (victim->reactionFlags & 0x200) {
+                    if (victim->fxFlags & 0x200) {
                         damage *= k_damageEventScaleConstants[15];
                         Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
                     }
                 }
-                if ((attacker != NULL) && (attacker->reactionFlags & 0x400)) {
+                if ((attacker != NULL) && (attacker->fxFlags & 0x400)) {
                     damage = 0.0f;
                 }
                 if ((damage > 0.0f) && (attacker != NULL)) {
-                    attacker->damageToggle = (s32) (attacker->damageToggle == 0);
+                    attacker->impactTwistPending = (s32) (attacker->impactTwistPending == 0);
                 }
             }
             if (damage != 0.0f) {
-                Barrel_RunDamageHook(source, &source->damageState, &hit);
+                Barrel_RunDamageHook(source, &source->behavior.flags, &hit);
                 Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, flags);
             }
         }

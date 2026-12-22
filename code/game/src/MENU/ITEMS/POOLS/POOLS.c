@@ -67,7 +67,7 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     camera->blendTime = unitValue;
     camera->fogNear = 995;
     camera->previousFogNear = 995;
-    camera->reservedByteI = 0;
+    camera->mode548 = 0;
     camera->dirty = 0;
     camera->pixelXScale = unitValue;
     camera->pixelYScale = unitValue;
@@ -116,7 +116,7 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     camera->fadeEnabled = 0;
     camera->monochrome = 0;
     camera->kickStep = 50;
-    camera->reservedHalf = 0;
+    camera->effectArg = 0;
     g_cameraFramingTransitionTimer = 0;
     List_InitializeIntrusive(&((GameplayCamera *)camera)->objects, 0, sizeof(void *));
     Gsky_InitializeMessageEntryPool(camera);

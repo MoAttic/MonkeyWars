@@ -585,15 +585,12 @@ void Triggered_InitializeMotionState(void *object, void *state)
     value = motionDefinition->speed;
     motionState->actionTimer = 0;
     motionState->actionDuration = 0;
-    motionState->reservedWord12C = 0;
-    motionState->reservedWord130 = 0;
     motionState->cueTimer = value;
     scaled = motionDefinition->speed;
-    motionState->reservedWord144 = 0;
+    motionState->chargeLevel = 0;
     scaled = scaled * k;
-    motionState->reservedWord148 = 0;
-    motionState->reservedWord14C = 0;
-    motionState->reservedWord168 = 0;
+    motionState->triggered = 0;
+    motionState->alternate = 0;
     motionState->openTimer = 0;
     motionState->fireMode = scaled;
     if (motionResource->motion.flags & 4) {

@@ -153,7 +153,8 @@ top:
 }
 
 /* 8024E130_3.CPP */
-void InstHdr_CopyActorPositionAndModel(void *actor, Triple t, void *positionOut, s32 *modelOut, s32 unusedPositionMode, s32 unusedModelMode);
+#undef InstHdr_CopyActorPositionAndModel
+void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *actor, struct Triple t, CVector3 *positionOut, s32 *modelOut, s32 unusedPositionMode, s32 unusedModelMode);
 
 extern f32 Region_GetPolygonHeight(struct Node75 *node, f32 x, f32 z);
 
@@ -265,7 +266,7 @@ int InstHdr_GetActorMotionFlags(void *levelActor) {
 /* Returns the float at offset 0x20 of the entry Scene_GetModelRecordByIndexPointer finds in g_world_AchieveUpdateresultsscreen for an object's
    key at 0x14, when the key's flag halfword at 2 has bit 0 set; zero otherwise. */
 
-void InstHdr_CopyActorPositionAndModel(void *levelActor, Triple t, void *positionOut, s32 *modelOut, s32 unused6, s32 unused7) {
+void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *levelActor, struct Triple t, CVector3 *positionOut, s32 *modelOut, s32 unused6, s32 unused7) {
     char unused[0x150];
     Triple *output = positionOut;
     *output = t;
@@ -301,7 +302,7 @@ f32 InstHdr_GetActorTriangleTopOffset(void *actor) {
     f32 upperPairHeight;
     f32 highestVertexHeight;
     void *groundTriangle;
-    groundTriangle = ((void *)((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle)));
+    groundTriangle = ((void *)((((LevelActor *)actor)->model)));
 #line 325
     upperPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
 #line 326
@@ -315,7 +316,7 @@ f32 InstHdr_GetActorTriangleTopOffset(void *actor) {
     if (!(upperPairHeight <= highestVertexHeight)) {
         highestVertexHeight = upperPairHeight;
     }
-    return highestVertexHeight - (((struct ActorSurfaceHeightView *) ((s8 *) actor))->surfaceBaseHeight);
+    return highestVertexHeight - (((LevelActor *)actor)->position0.y);
 }
 
 f32 InstHdr_GetActorTriangleBottomOffset(void *actor) {
@@ -323,7 +324,7 @@ f32 InstHdr_GetActorTriangleBottomOffset(void *actor) {
     f32 lowerPairHeight;
     f32 lowestVertexHeight;
     void *groundTriangle;
-    groundTriangle = ((void *)((((struct ActorSurfaceHeightView *) ((s8 *) actor))->groundTriangle)));
+    groundTriangle = ((void *)((((LevelActor *)actor)->model)));
 #line 343
     lowerPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
 #line 344
@@ -337,7 +338,7 @@ f32 InstHdr_GetActorTriangleBottomOffset(void *actor) {
     if (!(lowestVertexHeight <= lowerPairHeight)) {
         lowestVertexHeight = lowerPairHeight;
     }
-    return (((struct ActorSurfaceHeightView *) ((s8 *) actor))->surfaceBaseHeight) - lowestVertexHeight;
+    return (((LevelActor *)actor)->position0.y) - lowestVertexHeight;
 }
 
 s32 InstHdr_HasTypeOneFlagOne(void *actorStorage)

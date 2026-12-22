@@ -2,6 +2,7 @@
 #include "PORT/VALUE_BITS.H"
 #include <stddef.h>
 #include "COMMON/ACTORRESOURCEHEADER.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/GRAPHU64_MATH.H"
@@ -296,7 +297,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
             yaw.w = cosf(angle);
-            MultiplyQuaternions(&result, &yaw, &((PlayerCameraTargetView *)weapon)->orientation);
+            MultiplyQuaternions(&result, &yaw, &((GameplayCamera *)weapon)->orientation);
         } else {
             angle = 1.5707964f;
             Player_BuildPlayerOrientation(player, &own);
@@ -468,7 +469,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
                       (perpendicularDirection.x * impactDirection.x) + (perpendicularDirection.y * impactDirection.y) +
                           (perpendicularDirection.z * impactDirection.z));
         Graphu64_NormalizeVec3(&twistAxis);
-        ((Field_Vec_18 *)(twistState))->value = twistAxis;
+        ((Dest *)twistState)->twistAxis = twistAxis;
        }
       }
     }

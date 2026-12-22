@@ -77,13 +77,13 @@ void Control_ResetControllerPak(ControllerProfile *profile) {
 }
 
 /** Report whether flag 0x1000 is set in the word at offset 0xB4. */
-int Control_IsStartPressed(Shared_Effect *object) {
-    int flags = object->state & 0x1000;
+int Control_IsStartPressed(struct ControllerProfile *object) {
+    int flags = object->pressedButtons & 0x1000;
     return flags != 0;
 }
 
-int Control_IsStartButtonSet(Shared_Effect *effect) {
-    int flag = effect->state & 0x1000;
+int Control_IsStartButtonSet(struct ControllerProfile *effect) {
+    int flag = effect->pressedButtons & 0x1000;
     return flag != 0;
 }
 
@@ -114,8 +114,8 @@ int Control_IsNavDown(void *controllerProfile) {
     return flag != 0;
 }
 
-int Control_IsButtonBSet(Shared_Effect *effect) {
-    int flag = effect->state & 0x4000;
+int Control_IsButtonBSet(struct ControllerProfile *effect) {
+    int flag = effect->pressedButtons & 0x4000;
     return flag != 0;
 }
 

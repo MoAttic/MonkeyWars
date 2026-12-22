@@ -11,7 +11,7 @@ extern void Scene_ClearTransparentInstanceCount(void *object);
 extern void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *);
 extern s32 Scene_GetLevelActorIndex(void *container, void *);
 extern void Scene_FindSelectedTriggerRange(char *world, s32, s32, s32 *, s32 *);
-extern void Scene_CacheBlLevelData(void *world, s32);
+extern void Scene_CacheBlLevelData(Shared_World *world, s32);
 extern void Scene_AccessLevelStateSection(Shared_World *, s32, s32 index, s32);
 extern void Scene_SetSelectedLevelStateBit(Shared_World *, s32, s32 index, s32, s32, s32);
 extern s32 Scene_TestSelectedLevelStateBit(Shared_World *, s32, s32 index, s32, s32);

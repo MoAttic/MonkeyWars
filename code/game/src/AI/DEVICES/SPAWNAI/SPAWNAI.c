@@ -344,7 +344,7 @@ void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
 }
 
 /* Starts an eligible actor action with a random delay and descriptor duration, applies its flags and callback, then clears the pending flag when required. */
-_Static_assert(offsetof(ActorMotionState, table) == offsetof(struct Dest, table), "motion dispatch");
+
 
 void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
     ActionInfo *info = &((struct ActorActionDescriptor *)(actor->definition))->info;

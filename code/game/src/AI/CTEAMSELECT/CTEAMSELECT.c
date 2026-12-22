@@ -315,7 +315,7 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, DraftPlayer17F4C *player, s32 u
 #line 305
             ((player->effect) = (0));
         }
-        player->word11F0 = 0; ((Shared_ActorView *)player)->unk_0x11F8 = -1;
+        player->word11F0 = 0; ((SharedPlayer *)player)->spinFrame = -1;
     }
     switch (state->m_Mode) {
     case 1:

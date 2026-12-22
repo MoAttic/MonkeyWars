@@ -263,7 +263,7 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         }
     }
 
-    callback = ((void (*)(void *, void *))(((struct WeaponMarkerCallbackView *) ((char *) ((void *)(g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction]))))->callback));
+    callback = ((void (*)(void *, void *))(((WeaponInfo *)(g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction]))->callback));
 #line 255
     if (callback != 0) {
         callback(actorStorage, stateController);

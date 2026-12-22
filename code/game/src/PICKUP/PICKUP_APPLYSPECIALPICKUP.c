@@ -124,7 +124,7 @@ typedef SpecialPickupRecipientView ObjRecV4;
 typedef SpecialPickupDefinition ObjRecV9;
 typedef CGameStatus ObjRecV12;
 typedef SpecialPickupPlayerOptions ObjRecV13;
-typedef SpecialPickupLinkedPlayerView ObjRecV3;
+typedef SharedPlayer ObjRecV3;
 
 typedef Shared_FullPlayerMenuGlobals FullPlayerMenuGlobals;
 
@@ -250,7 +250,7 @@ case_BD7:
                 listMenuData->m_CTFMode = 0;
                 listMenuData->m_CTFPlayerWithFlag = 1;
                 ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->carryingFlag = 1U;
-                linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(g_gameSession.menu[0].m_ActiveList.head));
+                linkedPlayer = ((SharedPlayer *)(g_gameSession.menu[0].m_ActiveList.head));
                 handled = 1;
                 if (linkedPlayer != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -259,7 +259,7 @@ case_BD7:
 #endif
                     do {
                     if ((const void *)linkedPlayer != (const void *)recipientActor) {
-                        messageCamera = ((void *)(linkedPlayer->messageCamera));
+                        messageCamera = ((void *)(linkedPlayer->view));
                         if (messageCamera != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                             Camera_PostScreenMessage(game, messageCamera, ((u8 *)(g_pickupFlagCarriedText[settings->language])));
@@ -268,7 +268,7 @@ case_BD7:
 #endif
                         }
                     }
-                    linkedPlayer = ((struct SpecialPickupLinkedPlayerView *)(linkedPlayer->nextPlayer));
+                    linkedPlayer = ((SharedPlayer *)(linkedPlayer->next));
                     } while (linkedPlayer != 0);
                 }
                 goto command_done;
@@ -309,11 +309,11 @@ case_BD8:
                             loopBonus = 195.0f;
                             do {
                                 linkedPlayer = &((ObjRecV3 *)(*(void **)loopEntries))[playerIndex];
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->options))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
-                                    linkedPlayer->reactionFlags = (s32) (linkedPlayer->reactionFlags | 0x2000);
-                                    linkedPlayer->bonusDuration = (f32) (linkedPlayer->bonusDuration + loopBonus);
+                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->record))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
+                                    linkedPlayer->fxFlags = (s32) (linkedPlayer->fxFlags | 0x2000);
+                                    linkedPlayer->timeScaleCountdown = (f32) (linkedPlayer->timeScaleCountdown + loopBonus);
                                 }
-                                messageCamera3 = ((void *)(linkedPlayer->messageCamera));
+                                messageCamera3 = ((void *)(linkedPlayer->view));
                                 if (messageCamera3 != 0) {
                                     Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera3, PICKUP_TEXT(g_pickupReactionOneText));
                                 }

@@ -430,13 +430,13 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
 void Playerai_DrawViewPlayer(void *world, void *view) {
     WorldPlayerHeadView *object;
     PlayerViewModeView *argument;
-    PlayerViewRenderListNode *viewPlayer;
+    SharedPlayer *viewPlayer;
 
 #if defined(VERSION_US_REV1)
     if (g_playerViewRenderingEnabled != 0) {
         object = world;
         object = world;
-    viewPlayer = ((PlayerViewRenderListNode *)(((CPlayerPool *)object)->m_ActiveList.head));
+    viewPlayer = ((SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 451
         if (viewPlayer != 0) {
             do {
@@ -447,7 +447,7 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
                     ((SharedPlayer *)viewPlayer)->actor.type != g_fragTagModelId) {
                     Player_DrawHeldWeapon(viewPlayer, view);
                 }
-                viewPlayer = ((PlayerViewRenderListNode *)(((SharedPlayer *)viewPlayer)->next));
+                viewPlayer = ((SharedPlayer *)(((SharedPlayer *)viewPlayer)->next));
 #line 460
             } while (viewPlayer != 0);
         }

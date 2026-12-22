@@ -203,14 +203,14 @@ s32 Track_LoadTrackSequence(s32 index) {
         ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
         if((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
 #line 195
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->kind.position;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
 #line 196
             ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
 #line 197
         }
         if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2) {
             if(captured!=0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->kind.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->position0;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=captured->yaw;
             }
             else {

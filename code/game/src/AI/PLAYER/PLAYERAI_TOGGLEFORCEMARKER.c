@@ -56,13 +56,13 @@ void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) {
 void Playerai_AddCappedEventCounter(void *player, s32 increment) {
     u16 wrappedSum;
     u16 cappedCounter;
-    wrappedSum = (((struct PlayerForceMarkerCounterView *) ((s8 *) player))->eventCounter) + increment;
+    wrappedSum = (((SharedPlayer *)player)->forceMarkerCounter) + increment;
     cappedCounter = wrappedSum;
-    (((struct PlayerForceMarkerCounterView *) ((s8 *) player))->eventCounter) = wrappedSum;
+    (((SharedPlayer *)player)->forceMarkerCounter) = wrappedSum;
     if ((u32) (cappedCounter & 0xFFFF) >= 101U) {
         cappedCounter = 100;
     }
-    (((struct PlayerForceMarkerCounterView *) ((s8 *) player))->eventCounter) = cappedCounter;
+    (((SharedPlayer *)player)->forceMarkerCounter) = cappedCounter;
 }
 
 void Player_GetPlayerViewTranslation(void *player, f32 *origin) {

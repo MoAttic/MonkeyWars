@@ -27,7 +27,7 @@ typedef struct ControllerInputByteStateView ControllerInputByteStateView;
 
 extern void Control_RefreshControllerConnection(void *controllerProfile);
 
-extern int Control_IsStartButtonSet(Shared_Effect *effect);
+extern int Control_IsStartButtonSet(struct ControllerProfile *effect);
 
 
 
@@ -44,7 +44,7 @@ extern void Control_ReleasePakLock(void);
 
 
 
-extern int Control_IsButtonBSet(Shared_Effect *effect);
+extern int Control_IsButtonBSet(struct ControllerProfile *effect);
 
 extern float g_controllerRumbleUpdateInterval;
 

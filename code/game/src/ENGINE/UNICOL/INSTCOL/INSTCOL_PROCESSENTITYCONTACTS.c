@@ -1,6 +1,7 @@
 extern void CRenderSortRecord_Swap();
 extern int CRenderSortRecord_CompareDepth();
 extern void Instcol_TestEntityContact(void *, void *, void *);
+extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -86,7 +87,7 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, BoxContactActor *actor, CV
             if ((edge.x * offset.x + edge.y * offset.y + edge.z * offset.z) < 0.0f) { inside = 0; break; }
         }
         if (!inside) continue;
-        if (InstHdr_UsesDefaultDefinitionHandling(actor)) polygon.kind = ray->motionSettings->WallBehavior;
+        if (InstHdr_UsesDefaultDefinitionHandling((LevelActor *)actor)) polygon.kind = ray->motionSettings->WallBehavior;
         else polygon.kind = ray->motionSettings->InstanceBehavior;
         polygon.type = 8;
         polygon.response = ray->motionSettings->GroundFriction;

@@ -51,19 +51,19 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
         if (player->computerControlled == 0) {
             switch (player->playerIndex) {
             case 0:
-                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 52
                 break;
             case 1:
-                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 55
                 break;
             case 2:
-                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 58
                 break;
             case 3:
-                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 61
                 break;
             }
@@ -107,10 +107,10 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
     } else if (((uintptr_t)(player->view))!= 0) {
 #line 97
         if (player->runType != 0) {
-            Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 99
         } else {
-            Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 101
         }
     }

@@ -25,9 +25,9 @@ void Scene_CollectSecondarySpecialActors(Shared_World *scene) {
  do {g_sceneSpecialActorTables.platformActors[i] = 0;i--;offset-=4;} while(i>=0);
  i=0;
  if(scene->actorCount>0)do {
-  if((((LevelActor *)(actor->definition)))->kind==3) {if((((LevelActor *)(actor->definition)))->motionAngles==3030){if(scene->actorCount)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
+  if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==3) {if((((ActorDefinitionModelRecord *)(actor->definition)))->modelIndex==3030){if(scene->actorCount)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
 #line 30
-  else if((((LevelActor *)(actor->definition)))->kind==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret((void **)&g_sceneSpecialActorTables.platformActors[count++], (void *)(actor)));}
+  else if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret((void **)&g_sceneSpecialActorTables.platformActors[count++], (void *)(actor)));}
 #line 31
   if(count>=10)return;
   actor++;

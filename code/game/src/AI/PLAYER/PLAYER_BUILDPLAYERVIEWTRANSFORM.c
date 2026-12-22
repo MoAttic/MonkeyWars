@@ -68,9 +68,9 @@ extern void Playerai_BuildEyeMarkerTransform(SharedPlayer *);
 extern void Player_UpdateBodyMovementAndActions(SharedPlayer *);
 extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
 
-extern s32 Control_IsStartPressed(Shared_Effect *);
+extern s32 Control_IsStartPressed(struct ControllerProfile *);
 
-extern s32 Menu_CountLiveNodes(MenuWeaponsUpdateWorldPlayers *);
+extern s32 Menu_CountLiveNodes(void *head);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 extern void Playerai_UpdateRoundLimits(WorldWeaponsUpdateWorldPlayers *);
@@ -105,7 +105,7 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 #line 97
             if (Cinema_IsSequenceActive() != 0 && (player->actionFlags & 0x8000)) {
                 Cinema_RequestSequenceFade();
-            } else if (Control_IsStartPressed(((Shared_Effect *)(((SharedPlayer *)player)->controller))) != 0) {
+            } else if (Control_IsStartPressed(((struct ControllerProfile *)(((SharedPlayer *)player)->controller))) != 0) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
@@ -197,7 +197,7 @@ void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
     pitch = ((SharedPlayer *)player)->pitch + ((SharedPlayer *)player)->sway[0] - ((SharedPlayer *)player)->viewPitch;
     yaw = ((SharedPlayer *)player)->kickPitch + ((SharedPlayer *)player)->sway[1];
     roll = ((SharedPlayer *)player)->strideRoll + ((SharedPlayer *)player)->sway[2];
-    x = player->pos.x + ((SharedPlayer *)player)->weaponOffset;
+    x = player->pos.x + ((SharedPlayer *)player)->weaponOffset.x;
     z = player->pos.z + ((SharedPlayer *)player)->weaponOffset.z;
     heading = ((LevelActor *)player)->yaw;
     y = player->pos.y;

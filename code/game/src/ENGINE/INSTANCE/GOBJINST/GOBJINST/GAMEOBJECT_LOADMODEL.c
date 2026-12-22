@@ -269,7 +269,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
 #line 219
         }
         callback = (void (*)(void *, void *, CollisionInfo *))
-            ((void (*)(void))(uintptr_t)(((ActorModelCallbackView *)actor)->callback));
+            ((void (*)(void))(uintptr_t)(((LevelActor *)actor)->behavior.updateStatus));
 #line 221
         if (callback != 0) {
             callback(actor, &((LevelActor *)actor)->behavior.flags, collision);

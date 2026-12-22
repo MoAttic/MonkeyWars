@@ -60,7 +60,7 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     CVector3 eye;
     CVector3 target;
     CVector3 delta;
-    SharedTrackObjectPrefix saved;
+    u8 saved[offsetof(LevelActor, scale)];
     f32 matrix[16];
     CVector3 rotated;
     LevelActor *actor;
@@ -92,14 +92,14 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
 #line 91
         if ((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
 #line 92
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->kind.position;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
 #line 93
             ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
 #line 94
         }
         if (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2) {
             if (actor != 0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->kind.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->position0;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = actor->yaw;
             } else {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x = 0.0f;
@@ -118,13 +118,13 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
         Graphu64_AddVec3(&eye, &eye, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
         Graphu64_SubtractVectors(&delta, &target, &eye);
         if (actor != 0) {
-            saved = actor->kind;
-            actor->kind.position = target;
+            __builtin_memcpy(saved, actor, sizeof saved);
+            actor->position0 = target;
             Scene_RequestVisibleGridSections(&g_world);
             collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings);
 #line 121
             Scene_UnlockActiveSectionResources(&g_world);
-            actor->kind = saved;
+            __builtin_memcpy(actor, saved, sizeof saved);
             if (collisionHit != 0) {
                 eye = g_currentActorInstance.origin;
             }

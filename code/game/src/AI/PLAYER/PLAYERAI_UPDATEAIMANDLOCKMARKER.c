@@ -36,13 +36,13 @@ void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 void Player_BuildAimMarkerMatrices(struct SharedPlayer *, CVector3 *, CVector3 *);
-CQuatern Playerai_ComputeAimRotation(void *, AimActor **, void *);
+CQuatern Playerai_ComputeAimRotation(void *, LevelActor **, void *);
 CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 typedef struct TargetLockAttackerView TargetLockAttackerView;
 typedef struct TargetLockTargetView TargetLockTargetView;
 s32 Playerai_CanLockTarget(TargetLockAttackerView *, TargetLockTargetView *);
 f32 Gobjinst_GetActorHeight(void *);
-void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
+void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     AimOutput aimResult;
     CVector3 localForward;
     CVector3 smoothOffset;
@@ -54,13 +54,13 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
     AimOutput probeLow;
     CQuatern probeHigh;
     CVector3 direction;
-    AimActor *lockedTarget, *probeTarget;
+    LevelActor *lockedTarget, *probeTarget;
     CVector3 *aimOffsetOutput, *smoothPosition, *outputPosition, *unusedAimOffset, *smoothVelocity, *outputVelocity;
     f32 smoothingFactor, springAcceleration, springDamping, hitDistance, lockElapsed, targetSwitchDelay, initialLockDelay;
     s16 selectedWeapon, unusedWeaponVariant;
     s32 aimIcon;
     s32 unusedWeaponFlags, allowFallbackLock, lockedIcon;
-    AimActor *rayHitActor, *target;
+    LevelActor *rayHitActor, *target;
     GameplayCamera *view;
     lockedTarget = NULL;
     SharedPlayer *actor = (SharedPlayer *)player;
@@ -88,11 +88,11 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
     localForward.z = g_playerAimLockProbeDistance;
     Graphu64_TransformPoint(matrix, &localForward, &desired);
     if (actor->marker != 0) {
-        if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((AimActor *)(((AimHit *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
+        if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((LevelActor *)(((AimHit *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
 #line 85
             if (rayHitActor->kind == 1) {
                 if (((LevelActor *)rayHitActor)->flags & 0x300000) {
-                    Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->pos, &actor->actor.position0);
+                    Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->position0, &actor->actor.position0);
                     hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
                     direction = localForward;
                     Graphu64_NormalizeVec3(&direction);
@@ -188,12 +188,12 @@ block_15:
         actor->carriedVelocity.x = 0;
         actor->carriedVelocity.y = 0;
         actor->carriedVelocity.z = 0;
-        actor->targetTimer = desired;
+        actor->targetPosition = desired;
         actor->smoothVelocity.x = 0;
         actor->smoothVelocity.y = 0;
         actor->smoothVelocity.z = 0;
     }
-    smoothPosition = &actor->targetTimer;
+    smoothPosition = &actor->targetPosition;
     smoothingFactor = g_playerAimTargetSpringScale;
     Graphu64_SubtractVectors(&smoothOffset, &aimResult.xyz, smoothPosition);
     Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration * smoothingFactor * IN_TurnSpringScaleNow());
@@ -208,7 +208,7 @@ block_15:
     }
     switch (actor->icons) {
     case 1:
-        if ((lockedTarget == NULL) || (((AimActor *)(actor->controllerOwner))!= lockedTarget)) {
+        if ((lockedTarget == NULL) || (((LevelActor *)(actor->controllerOwner))!= lockedTarget)) {
 #line 202
             ((actor->controllerOwner) = (lockedTarget));
 #line 203
@@ -222,7 +222,7 @@ block_15:
         }
         goto reset_position;
     case 2:
-            if (((AimActor *)(actor->candidateTarget))!= lockedTarget) {
+            if (((LevelActor *)(actor->candidateTarget))!= lockedTarget) {
 #line 214
                 ((actor->candidateTarget) = (lockedTarget));
 #line 215
@@ -230,13 +230,13 @@ block_15:
             } else {
                 actor->controllerTimer += g_frameElapsedTime;
             }
-            if ((lockedTarget != NULL) && (((AimActor *)(actor->controllerOwner))!= lockedTarget) && (targetSwitchDelay <= actor->controllerTimer)) {
+            if ((lockedTarget != NULL) && (((LevelActor *)(actor->controllerOwner))!= lockedTarget) && (targetSwitchDelay <= actor->controllerTimer)) {
 #line 220
                 ((actor->controllerOwner) = (lockedTarget));
 #line 221
                 actor->controllerTimer = 0.0f;
             }
-            target = ((AimActor *)(actor->controllerOwner));
+            target = ((LevelActor *)(actor->controllerOwner));
 #line 224
             lockedTarget = target;
             if (target != NULL) {
@@ -247,8 +247,8 @@ block_15:
                 if (actor->selectedWeapon == 18) {
                     aimResult.xyz = lockedTarget->focus;
                 } else {
-                    aimResult.xyz = lockedTarget->pos;
-                    aimResult.xyz.y = aimResult.xyz.y + lockedTarget->height;
+                    aimResult.xyz = lockedTarget->position0;
+                    aimResult.xyz.y = aimResult.xyz.y + lockedTarget->eyeHeight;
                     aimResult.xyz.y += Gobjinst_GetActorHeight(lockedTarget) * g_playerAimTargetHeightScale;
                 }
                 if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {

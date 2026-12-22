@@ -1126,6 +1126,7 @@ struct WeaponInfo {
     void *animation;
 #line 1190
     s32 animationCount;
+    void *callback;
 };
 
 

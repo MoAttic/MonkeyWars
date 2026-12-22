@@ -23,8 +23,8 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
 
     if (icon == 730 || icon == 740 || icon == 700 || icon == 751 || icon == 752
         || icon == 753 || icon == 754) {
-        x = view->viewWidth[2] + view->viewWidth[0] * 0.5f;
-        y = view->viewWidth[3] + view->viewWidth[1] * 0.5f;
+        x = view->viewLeft + view->viewWidth * 0.5f;
+        y = view->viewTop + view->viewHeight * 0.5f;
     } else {
         if (!(view->clipPlanes[5].x * point->x + view->clipPlanes[5].y * point->y + view->clipPlanes[5].z * point->z
               <= view->clipPlanes[5].w)) {
@@ -36,8 +36,8 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
             return;
         }
         if (g_gameSettings.local != 0) {
-            x = view->viewWidth[2] + x / g_hudReferenceViewportWidth * view->viewWidth[0];
-            y = view->viewWidth[3] + y / g_hudReferenceViewportHeight * view->viewWidth[1];
+            x = view->viewLeft + x / g_hudReferenceViewportWidth * view->viewWidth;
+            y = view->viewTop + y / g_hudReferenceViewportHeight * view->viewHeight;
         }
     }
     offset = scale * size - 1.0f;

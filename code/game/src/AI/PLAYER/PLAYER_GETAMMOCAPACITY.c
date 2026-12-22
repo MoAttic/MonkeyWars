@@ -59,7 +59,7 @@ extern f32 Gobjinst_GetActorHeight(Actor_u1 *actor);
 
 void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
     f32 nearestDistanceSquared;
-    PlayerPositionListNode *candidatePlayer;
+    SharedPlayer *candidatePlayer;
     void *result;
     f32 dx, dy, dz, distSq;
 
@@ -67,22 +67,22 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
 
     nearestDistanceSquared = g_playerDamageTimerDurationScale;
     object = world;
-    candidatePlayer = ((PlayerPositionListNode *)(object->players));
+    candidatePlayer = ((SharedPlayer *)(object->players));
     result = 0;
     if (candidatePlayer != 0) {
         do {
-            dx = candidatePlayer->positionX - point.x;
+            dx = candidatePlayer->actor.position0.x - point.x;
             dx = dx * dx;
-            dy = candidatePlayer->positionY - point.y;
+            dy = candidatePlayer->actor.position0.y - point.y;
             dy = dy * dy;
-            dz = candidatePlayer->positionZ - point.z;
+            dz = candidatePlayer->actor.position0.z - point.z;
             dz = dz * dz;
             distSq = (dx + dy) + dz;
             if (distSq < nearestDistanceSquared) {
                 nearestDistanceSquared = distSq;
                 result = candidatePlayer;
             }
-            candidatePlayer = ((PlayerPositionListNode *)(candidatePlayer->next));
+            candidatePlayer = ((SharedPlayer *)(candidatePlayer->next));
         } while (candidatePlayer != 0);
     }
     return result;
@@ -213,7 +213,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
 void Playerai_EndRound(void *roundContext) {
     CGameStatus *state;
     Round *round = roundContext;
-    Node_Weapons_EndRound *node;
+    SharedPlayer *node;
 
     state = &g_gameSettings.counters;
     if ((state->elapsed != 0) || (state->state != 0)) {
@@ -224,33 +224,33 @@ void Playerai_EndRound(void *roundContext) {
     if (state->teams != 0) {
         if (state->round == 0) {
             state->round = 1;
-            node = ((Node_Weapons_EndRound *)(round->players));
+            node = ((SharedPlayer *)(round->players));
 #line 229
             while (node != 0) {
                 Player_SetPlayerState(node, node, 21);
-                node = ((Node_Weapons_EndRound *)(node->next));
+                node = ((SharedPlayer *)(node->next));
 #line 232
             }
         }
     } else {
         state->elapsed = 1;
-        node = ((Node_Weapons_EndRound *)(round->players));
+        node = ((SharedPlayer *)(round->players));
 #line 237
         while (node != 0) {
             Player_SetPlayerState(node, node, 21);
-            node = ((Node_Weapons_EndRound *)(node->next));
+            node = ((SharedPlayer *)(node->next));
 #line 240
         }
     }
 
     g_playerRoundEndSignal.value = 1;
-    node = ((Node_Weapons_EndRound *)(round->players));
+    node = ((SharedPlayer *)(round->players));
 #line 245
     while (node != 0) {
-        node->roundEndTimer = 0;
-        ((u8 *)(node->state))[142] = 1;
+        node->roundResetWordA = 0;
+        ((u8 *)(node->record))[142] = 1;
 #line 248
-        node = ((Node_Weapons_EndRound *)(node->next));
+        node = ((SharedPlayer *)(node->next));
 #line 249
     }
 }
@@ -289,12 +289,12 @@ void Playerai_ResetPlayerControllers(struct Context *object) {
 
 void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
     GamePlayerListView *object_record = (void *)object;
-    PlayerTimeScaleListNode *record = ((PlayerTimeScaleListNode *)(object_record->players));
+    SharedPlayer *record = ((SharedPlayer *)(object_record->players));
 #line 280
     if (record != 0) {
         do {
-            record->timeScale = timeScale;
-            record = ((PlayerTimeScaleListNode *)(record->next));
+            record->shield = timeScale;
+            record = ((SharedPlayer *)(record->next));
 #line 284
         } while (record != 0);
     }
@@ -374,7 +374,7 @@ f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
     return 1.0f - value;
 }
 
-s32 Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId) {
+s32 Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
     void *p = ((void *)(g_weaponInfoByType[weaponId]));
     if (((SharedPlayer *)aimPlayer)->weapon.behavior.fireMode == 1) {
         return ((GlobalState *)p)->primaryFireMode;

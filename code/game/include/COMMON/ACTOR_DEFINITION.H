@@ -15,6 +15,15 @@ typedef struct ActorDefinitionHeader {
     s32 flags;
 } ActorDefinitionHeader;
 
+/* The model keyed definition read straight from the pack, little endian, no pointer member. */
+typedef struct ActorDefinitionModelRecord {
+    s32 kind;
+    s32 flags;
+    u8 unusedBytes[0x20];
+    s16 modelIndex;
+} ActorDefinitionModelRecord;
+_Static_assert(sizeof(ActorDefinitionModelRecord) == 0x2C, "model keyed actor definition size");
+
 /* The bounded variant extends the common definition with two bound values. */
 typedef struct EffectDefinitionBounds {
     ActorDefinitionHeader header;

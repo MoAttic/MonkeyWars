@@ -8,12 +8,13 @@
 #include "COMMON/SCENERECAT10C0.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "TYPES.H"
+#include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/GETPACKSECTION.H"
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
-    return GetPackSection((((void *)(((struct ScenePackResourceView *) ((s8 *) world))->pack))), resourceId);
+    return GetPackSection((((void *)(((Shared_World *)world)->objectSections))), resourceId);
 #line 16
 }
 

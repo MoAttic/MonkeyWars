@@ -117,7 +117,7 @@ static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i) {
         turn.x = cur[3][0];
         turn.y = cur[3][1];
         turn.z = cur[3][2];
-        axis = part->initialScale;
+        axis = part->twistAxis;
         angle = g_boneTwistImpulseCurve[25 - part->state12] * 0.5f;
         angle *= 0.3f;
         angle *= (n == 5 ? -2.0f : (f32)n);
@@ -612,7 +612,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             if (actor->renderFlags != 0) {
                 s32 bit = 1 << actor->team;
 
-                if ((*(Dest *)&actor->behavior).effectPartMask & bit) {
+                if (actor->behavior.handle & bit) {
                     Shared_PosePartTable *table = GetPackSection(modelPack, 3);
                     s32 n = table->count;
 

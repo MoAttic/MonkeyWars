@@ -142,7 +142,7 @@ extern void Graphu64_ScaleMatrixWorld(void *matrix, f32 sx, f32 scaleY, f32 scal
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Geometry_QueueDirectModel(s32 model, void *transform, void *lighting, s32 flags, s32 materialOverride);
 
-void Playerai_DrawAnimatedSprite(char *object, char *camera) {
+void Playerai_DrawAnimatedSprite(Shared_Effect *object, void *camera) {
     f32 first[16];
     f32 second[16];
     s32 output[4];
@@ -153,7 +153,7 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
     char *matrix;
 
     Geometry_InvalidateMaterialKeys();
-    if (((AnimationSprite *)(object))->model == 0 || ((AnimationSprite *)(object))->active == 0) {
+    if (object->model == 0 || object->state == 0) {
         return;
     }
 
@@ -167,12 +167,10 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
     w = ((GameplayCamera *)(camera))->viewWidth + x;
     ClearDepthRect(&g_gameSession, (s32)x, (s32)w, (s32)y, (s32)z, 0);
 
-    Graphu64_BuildScaleMatrix(first, ((AnimationSprite *)(object))->scaleX,
-                   ((AnimationSprite *)(object))->scaleY, ((AnimationSprite *)(object))->scaleZ);
-    YawMatrix(first, ((AnimationSprite *)(object))->yaw);
-    PitchMatrix(first, ((AnimationSprite *)(object))->pitch);
-    TranslateMatrix((char *)first, ((AnimationSprite *)(object))->position.x,
-                   ((AnimationSprite *)(object))->position.y, ((AnimationSprite *)(object))->position.z);
+    Graphu64_BuildScaleMatrix(first, object->scaleX, object->scaleY, object->scaleZ);
+    YawMatrix(first, object->yaw);
+    PitchMatrix(first, object->pitch);
+    TranslateMatrix((char *)first, object->position.x, object->position.y, object->position.z);
     SwapMatrixUpForward(first);
 
     matrix = (char *)second;
@@ -185,17 +183,10 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
         }
 #line 184
     }
-    {
-        s32 offset = (g_lightingBufferIndex << 6) + 16;
-        Graphu64_ConvertMatrixToFixed(matrix, object + offset);
-    }
-    Graphu64_TransformPoint(first, (char *)&((LevelActor *)object)->transform[13], output);
-    {
-        s32 offset = (g_lightingBufferIndex << 6) + 16;
-        Geometry_QueueDirectModel(((AnimationSprite *)(object))->model, (object + offset),
-                       &g_playerModelLighting, 0, -1);
-#line 193
-    }
+    Graphu64_ConvertMatrixToFixed(matrix, object->matrices[g_lightingBufferIndex]);
+    Graphu64_TransformPoint(first, &object->position, output);
+    Geometry_QueueDirectModel(object->model, object->matrices[g_lightingBufferIndex],
+                   &g_playerModelLighting, 0, -1);
     Geometry_FlushModelBatch();
     Geometry_SetPrimitiveAlphaOverride(0, 32);
 }
@@ -216,42 +207,48 @@ static inline void nextMessage(s32 *next) {
     *next %= 4;
 }
 
-void Player_PostKillMessages(Shared_ReactionPlayer *a,Shared_ReactionPlayer *b,Shared_ReactionInteraction *unused) {
+/* The four kill messages of a player share its 100 byte text buffer, 25 bytes each. */
+enum { PLAYER_KILL_MESSAGE_SIZE = 25 };
+static inline char *killMessage(SharedPlayer *player) {
+    return (char *)player->effectPayload + player->messageNext * PLAYER_KILL_MESSAGE_SIZE;
+}
+
+void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInteraction *unused) {
     MenuSettings *settings = &g_frontendScreenStatus.settings;
     MatchModes *modes;
     if (!settings->local) return;
     if (a!=b) {
-        if (!((Shared_ReactionStatistics *)(a->statistics))->isHuman) return;
+        if (!((Shared_ReactionStatistics *)(a->record))->isHuman) return;
 #line 219
         modes = &g_frontendScreenStatus.modes;
         if (modes->tag) {
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_tagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->statistics))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
 #line 223
-            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
 #line 224
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->statistics))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
 #line 227
-            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
 #line 228
         } else {
             if (!modes->captureFlag) return;
-            Player_ComposeKillLine(a->messages[a->messageNext], sizeof a->messages[0], reactionText(&g_captureFlagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->statistics))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_captureFlagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
 #line 232
-            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
 #line 233
             nextMessage(&a->messageNext);
-            CopyString(a->messages[a->messageNext], reactionText(&g_captureFlagKillerFollowupMessage, settings));
-            if (((uintptr_t)(a->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->owner)),a->messages[a->messageNext],1.5f);
+            CopyString(killMessage(a), reactionText(&g_captureFlagKillerFollowupMessage, settings));
+            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(a->view)),killMessage(a),1.5f);
 #line 236
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(b->messages[b->messageNext], sizeof b->messages[0], reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->statistics))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
 #line 239
-            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
 #line 240
             nextMessage(&b->messageNext);
-            CopyString(b->messages[b->messageNext], reactionText(&g_captureFlagVictimFollowupMessage, settings));
-            if (((uintptr_t)(b->owner))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->owner)),b->messages[b->messageNext],1.5f);
+            CopyString(killMessage(b), reactionText(&g_captureFlagVictimFollowupMessage, settings));
+            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,((void *)(b->view)),killMessage(b),1.5f);
 #line 243
         }
     }
@@ -272,7 +269,7 @@ int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, s32);
 
 
-void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
+void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
     f32 facingSine;
     f32 sourceForwardProjection;
     f32 accumulatedStun;
@@ -290,8 +287,8 @@ void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *dam
     s32 hasSpecialSourceFlag;
     s32 clampedHealth;
     struct Shared_ReactionSource *damageSource;
-    struct Shared_ReactionPlayer *damagedPlayer;
-    struct Shared_ReactionPlayer *creditedPlayer;
+    SharedPlayer *damagedPlayer;
+    SharedPlayer *creditedPlayer;
     u16 *sourceHandle;
     s32 interactionType;
     u16 projectileType;
@@ -304,10 +301,10 @@ void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *dam
     s32 suicideTeam;
     u8 sourceKind;
     struct Shared_ReactionObjectKind *interactionObject;
-    struct Shared_ReactionPlayer *projectileOwner;
+    SharedPlayer *projectileOwner;
     struct Shared_ReactionSource *reaction_source;
     struct Shared_ReactionAttribution *attributionSource;
-    struct Shared_ReactionPlayerIndex *attributed_actor;
+    SharedPlayer *attributed_actor;
     s32 projectile_present;
     struct Shared_ReactionStatistics *victimKillStatistics;
     struct Shared_ReactionStatistics *killerTeamStatistics;
@@ -326,9 +323,9 @@ void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *dam
     creditedPlayer = 0;
     kind = -1;
     if ((Cinema_IsSequenceInWindow() == 0) && (Cinema_IsSequenceActive() == 0) && !(g_gameSettings.flags & 1)) {
-        damagedPlayer = ((struct Shared_ReactionPlayer *)(attacker->player));
+        damagedPlayer = ((SharedPlayer *)(attacker->actor.behavior.animation));
 #line 321
-        sourceHandle = ((u16 *)(damagedPlayer->sourceModelHandles));
+        sourceHandle = ((u16 *)(damagedPlayer->actor.model));
 #line 322
         wasAlive = damagedPlayer->health > 0;
         if (sourceHandle == 0) {
@@ -354,7 +351,7 @@ flag_done:
         if (hasSpecialSourceFlag != 0) {
             kind = 23;
         }
-        if (damagedPlayer->action == 32) {
+        if (damagedPlayer->actionState == 32) {
             kind = 32;
         }
         if (packet != 0) {
@@ -406,14 +403,14 @@ block_early_return:
                 return;
 block_33:
                 if (damagedPlayer->health > 0) {
-                    accumulatedStun = damagedPlayer->stun + g_playerDamageStunIncrement[0];
-                    damagedPlayer->stun = accumulatedStun < g_playerMinimumAccumulatedStun ? g_playerMinimumAccumulatedStun : accumulatedStun;
+                    accumulatedStun = damagedPlayer->timeScale + g_playerDamageStunIncrement[0];
+                    damagedPlayer->timeScale = accumulatedStun < g_playerMinimumAccumulatedStun ? g_playerMinimumAccumulatedStun : accumulatedStun;
 
                 }
                 packet->damage = 256;
                 goto block_46;
 block_38:
-                if (damagedPlayer->reactionFlags & 0x1000) {
+                if (damagedPlayer->fxFlags & 0x1000) {
                     previousHealth = damagedPlayer->health;
                     if (previousHealth <= 0) {
                         packet->damage = 0;
@@ -446,32 +443,32 @@ block_47:
                 sourceKind = damageSource->kind;
                 if (sourceKind != 1) {
                     if (sourceKind == 2) {
-                        projectileOwner = ((struct Shared_ReactionPlayer *)(damageSource->projectileOwner));
+                        projectileOwner = ((SharedPlayer *)(damageSource->projectileOwner));
 #line 437
                         reaction_source = damageSource;
                         if (projectileOwner != 0) {
-                            if (projectileOwner->category == 1) {
-                                if (projectileOwner->flags & 0x300000) {
+                            if (projectileOwner->actor.kind == 1) {
+                                if (projectileOwner->actor.flags & 0x300000) {
                                     creditedPlayer = projectileOwner;
-                                } else if (projectileOwner->type == 1036) {
-                                    creditedPlayer = ((struct Shared_ReactionPlayer *)(projectileOwner->player));
+                                } else if (projectileOwner->actor.type == 1036) {
+                                    creditedPlayer = ((SharedPlayer *)(projectileOwner->actor.behavior.animation));
 #line 444
                                 }
                             }
                             projectileType = reaction_source->type;
                             if (((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
-                                specialHitStatistics = ((void *)(creditedPlayer->statistics));
+                                specialHitStatistics = ((void *)(creditedPlayer->record));
 #line 449
                                 specialHitStatistics->special_hits = (u16) (specialHitStatistics->special_hits + 1);
                             }
-                            facingSine = sinf(attacker->heading);
-                            sourceForwardProjection = ((damagedPlayer->positionX - reaction_source->positionX) * -facingSine) + ((damagedPlayer->positionZ - reaction_source->positionZ) * -cosf(attacker->heading));
+                            facingSine = sinf(attacker->actor.yaw);
+                            sourceForwardProjection = ((damagedPlayer->actor.position0.x - reaction_source->positionX) * -facingSine) + ((damagedPlayer->actor.position0.z - reaction_source->positionZ) * -cosf(attacker->actor.yaw));
                             if (sourceForwardProjection < g_playerDamageRearProjectionThreshold) {
 
-                                damagedPlayer->hitDirection = 1;
+                                damagedPlayer->specialState = 1;
                             } else if (sourceForwardProjection > g_playerDamageFrontProjectionThreshold) {
 
-                                damagedPlayer->hitDirection = 2;
+                                damagedPlayer->specialState = 2;
                             } else {
                                 goto block_69;
                             }
@@ -479,11 +476,11 @@ block_47:
                     }
                 } else {
                     if (damageSource->flags & 0x300000) {
-                        creditedPlayer = ((struct Shared_ReactionPlayer *)(damageSource->player));
+                        creditedPlayer = ((SharedPlayer *)(damageSource->player));
 #line 467
                     }
 block_69:
-                    damagedPlayer->hitDirection = 0;
+                    damagedPlayer->specialState = 0;
                 }
             } else {
                 creditedPlayer = damagedPlayer;
@@ -506,7 +503,7 @@ block_69:
                                 goto block_87;
                             default:
                                 if (!(packet->damageFlags & 0x100000)) {
-                                    hitCounterIndex = creditedPlayer->profileIndex;
+                                    hitCounterIndex = creditedPlayer->playerIndex;
                                     goto block_86;
                                 }
                                 goto block_87;
@@ -514,10 +511,10 @@ block_69:
                     }
                     } while (0);
                     if ((attributionSource != 0) && (attributionSource->kind == 1) && (attributionSource->flags & 0x300000)) {
-                        attributed_actor = ((struct Shared_ReactionPlayerIndex *)(attributionSource->creditedPlayer));
+                        attributed_actor = ((SharedPlayer *)(attributionSource->creditedPlayer));
 #line 500
                         if (!(packet->damageFlags & 0x100000)) {
-                            hitCounterIndex = attributed_actor->profileIndex;
+                            hitCounterIndex = attributed_actor->playerIndex;
 block_86:
                             ++g_playerHitCounts[hitCounterIndex];
 
@@ -528,33 +525,33 @@ block_86:
 block_87:
                 if (creditedPlayer != 0) {
 block_88:
-                    if ((creditedPlayer != damagedPlayer) && (damagedPlayer->isBot != 0)) {
-                        ((((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->lastAttacker) = (creditedPlayer));
+                    if ((creditedPlayer != damagedPlayer) && (damagedPlayer->computerControlled != 0)) {
+                        ((((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->lastAttacker) = (creditedPlayer));
 #line 514
-                        ((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->attackerMemoryTicks = 500;
+                        ((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->attackerMemoryTicks = 500;
 #line 515
                     }
                     if ((creditedPlayer != 0) && (damagedPlayer->health == 0)) {
-                        countedDeathStatistics = ((void *)(damagedPlayer->statistics));
+                        countedDeathStatistics = ((void *)(damagedPlayer->record));
 #line 518
                         if (countedDeathStatistics->counted == 0) {
                             countedDeathStatistics->counted = 1U;
                             killerPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], creditedPlayer);
-                            victimKillStatistics = ((void *)(damagedPlayer->statistics));
+                            victimKillStatistics = ((void *)(damagedPlayer->record));
 #line 522
                             if ((victimKillStatistics->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
                                 victimKillStatistics->kills_special[killerPlayerIndex]++;
                             } else {
-                                ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->kills_normal[killerPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(damagedPlayer->record))->kills_normal[killerPlayerIndex]++;
 #line 526
                             }
                             victimPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], damagedPlayer);
-                            if ((((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
+                            if ((((Shared_ReactionStatistics *)(damagedPlayer->record))->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
 #line 529
-                                ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->deaths_special[victimPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(creditedPlayer->record))->deaths_special[victimPlayerIndex]++;
 #line 530
                             } else {
-                                ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->deaths_normal[victimPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(creditedPlayer->record))->deaths_normal[victimPlayerIndex]++;
 #line 532
                             }
                             Player_PostKillMessages(damagedPlayer, creditedPlayer, packet);
@@ -577,16 +574,16 @@ block_88:
                                 damagedPlayer->deathReactionVariant = (s32) (Graphu64_NextRandom() % 7);
                             }
                             if (killerPlayerIndex == victimPlayerIndex) {
-                                suicideStatistics = ((void *)(damagedPlayer->statistics));
+                                suicideStatistics = ((void *)(damagedPlayer->record));
 #line 552
                                 suicideStatistics->deaths_self = (u16) (suicideStatistics->deaths_self + 1);
-                                suicideScoreStatistics = ((void *)(damagedPlayer->statistics));
+                                suicideScoreStatistics = ((void *)(damagedPlayer->record));
 #line 554
                                 statisticsValue = suicideScoreStatistics->score - 1;
                                 suicideScoreStatistics->score = (u16) statisticsValue;
                                 statisticsValue = g_teamScoringEnabled;
                                 if (statisticsValue != 0) {
-                                    suicideTeam = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
+                                    suicideTeam = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 559
 
                                     if (suicideTeam >= 0) {
@@ -604,32 +601,32 @@ block_88:
                                     }
                                 }
                             } else {
-                                victimDeathStatistics = ((void *)(damagedPlayer->statistics));
+                                victimDeathStatistics = ((void *)(damagedPlayer->record));
 #line 576
                                 victimDeathStatistics->deaths_other = (u16) (victimDeathStatistics->deaths_other + 1);
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(damagedPlayer->botRecord))->searchNodeKey);
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->searchNodeKey);
 #line 578
                                 actorStatisticsNode->primaryReactionCount = (s32) (actorStatisticsNode->primaryReactionCount + 1);
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(creditedPlayer->botRecord))->searchNodeKey);
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(creditedPlayer->aiController))->searchNodeKey);
 #line 580
                                 actorStatisticsNode->secondaryReactionCount = (s32) (actorStatisticsNode->secondaryReactionCount + 1);
-                                if (((Shared_ReactionStatistics *)(damagedPlayer->statistics))->isHuman == 1) {
+                                if (((Shared_ReactionStatistics *)(damagedPlayer->record))->isHuman == 1) {
 #line 582
                                     if (g_matchRoundCounters.m_bFragTagOn != 0) {
-                                        specialKillStatistics = ((void *)(creditedPlayer->statistics));
+                                        specialKillStatistics = ((void *)(creditedPlayer->record));
 #line 584
                                         ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
 #line 585
                                         specialKillStatistics->special_kills = (u16) (specialKillStatistics->special_kills + 1);
-                                        specialScoreStatistics = ((void *)(creditedPlayer->statistics));
+                                        specialScoreStatistics = ((void *)(creditedPlayer->record));
 #line 587
                                         statisticsValue = specialScoreStatistics->score + 1;
                                         specialScoreStatistics->score = (u16) statisticsValue;
                                         statisticsValue = g_teamScoringEnabled;
                                         if (statisticsValue != 0) {
-                                            specialKillerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->team;
+                                            specialKillerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->record))->team;
 #line 592
-                                            score_owner_6 = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
+                                            score_owner_6 = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 593
 
                                             if (specialKillerTeam >= 0) {
@@ -655,23 +652,23 @@ block_88:
                                 } else {
 block_124:
                                     if (g_teamScoringEnabled != 0) {
-                                        killerTeamStatistics = ((void *)(creditedPlayer->statistics));
+                                        killerTeamStatistics = ((void *)(creditedPlayer->record));
 #line 617
-                                        if (killerTeamStatistics->team == ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team) {
+                                        if (killerTeamStatistics->team == ((Shared_ReactionStatistics *)(damagedPlayer->record))->team) {
 #line 618
                                             killerTeamStatistics->score = (u16) (killerTeamStatistics->score - 1);
                                         } else {
                                             killerTeamStatistics->score = (u16) (killerTeamStatistics->score + 1);
                                         }
                                     } else {
-                                        killerScoreStatistics = ((void *)(creditedPlayer->statistics));
+                                        killerScoreStatistics = ((void *)(creditedPlayer->record));
 #line 624
                                         killerScoreStatistics->score = (u16) (killerScoreStatistics->score + 1);
                                     }
                                     if (g_teamScoringEnabled != 0) {
-                                        killerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->statistics))->team;
+                                        killerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->record))->team;
 #line 628
-                                        score_owner_8 = ((Shared_ReactionStatistics *)(damagedPlayer->statistics))->team;
+                                        score_owner_8 = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 629
 
                                         if (killerTeam >= 0) {
@@ -903,7 +900,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
-int Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId);
+int Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
 s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
@@ -917,7 +914,7 @@ static __inline__ s32 containsFire(void **entries, s32 effect) {
  return 0;
 }
 #line 864
-void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
+void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
 
     AimView *weapon;
     s16 *mode;
@@ -930,17 +927,17 @@ void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
     s16 *ammo;
     weapon = ((AimView *)(aimPlayer->view));
 #line 870
-    if (aimPlayer->state < 2 || (s16)aimPlayer->state == 16 || (s16)aimPlayer->state == 17) return;
+    if (aimPlayer->actionState < 2 || (s16)aimPlayer->actionState == 16 || (s16)aimPlayer->actionState == 17) return;
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
-        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weaponActionMode = 2;
+        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 2;
     mode = ((void *)(Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon)));
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
-        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weaponActionMode = 1;
+        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 1;
     if (mode) {
         WeaponInfo *table = ((void *)(g_weaponInfoByType[aimPlayer->selectedWeapon]));
         void **gentries;
-        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode.classMode)) gentries=&table->weaponClass;
+        if (use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_playerWeaponClassMode.classMode)) gentries=&table->weaponClass;
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #line 882
@@ -953,65 +950,65 @@ fire:
         *ammo -= (u16)mode[3];
         if (*ammo < 0) *ammo = 0;
         if (*ammo == 0) {
-            if (aimPlayer->weapons[aimPlayer->selectedWeapon][1] == 3 || aimPlayer->weapons[aimPlayer->selectedWeapon][1] == 7) {
-                aimPlayer->weapons[aimPlayer->selectedWeapon][0] = 0;
-                aimPlayer->weapons[aimPlayer->selectedWeapon][1] = -1;
+            if (aimPlayer->slots[aimPlayer->selectedWeapon].category == 3 || aimPlayer->slots[aimPlayer->selectedWeapon].category == 7) {
+                aimPlayer->slots[aimPlayer->selectedWeapon].kind = 0;
+                aimPlayer->slots[aimPlayer->selectedWeapon].category = -1;
             }
         }
     }
-    if (aimPlayer->equippedKind == 17) {
-        if (aimPlayer->animation == 4100) {timer=aimPlayer->animationTimer; amount = g_playerWeaponFire1004Duration;}
-        else if (aimPlayer->animation == 4000) {timer=aimPlayer->animationTimer; amount = g_playerWeaponFireFA0Duration;}
+    if (aimPlayer->slot == 17) {
+        if (aimPlayer->animationId == 4100) {timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1004Duration;}
+        else if (aimPlayer->animationId == 4000) {timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFireFA0Duration;}
         else {
-            if (aimPlayer->weaponKind == 8) aimPlayer->animation = 4100;
-            else aimPlayer->animation = 4000;
+            if (aimPlayer->weapon.behavior.state == 8) aimPlayer->animationId = 4100;
+            else aimPlayer->animationId = 4000;
             goto clear;
         }
         goto consume;
     }
-    if (aimPlayer->animation == 1) aimPlayer->animation = 4400;
-    else if (aimPlayer->animation == 4400) { timer=aimPlayer->animationTimer; amount = g_playerWeaponFire1130Duration; goto consume; }
-    else if (aimPlayer->animation == 2600) aimPlayer->animation = 4405;
-    else if (aimPlayer->animation == 4405) { timer=aimPlayer->animationTimer; amount = g_playerWeaponFire1135Duration; goto consume; }
-    else if (aimPlayer->animation == 20) aimPlayer->animation = 4420;
-    else if (aimPlayer->animation == 4420) { timer=aimPlayer->animationTimer; amount = g_playerWeaponFire1144Duration; goto consume; }
-    else if (aimPlayer->selectedWeapon == 0 && aimPlayer->weaponKind == 8) aimPlayer->animation = 24158;
+    if (aimPlayer->animationId == 1) aimPlayer->animationId = 4400;
+    else if (aimPlayer->animationId == 4400) { timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1130Duration; goto consume; }
+    else if (aimPlayer->animationId == 2600) aimPlayer->animationId = 4405;
+    else if (aimPlayer->animationId == 4405) { timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1135Duration; goto consume; }
+    else if (aimPlayer->animationId == 20) aimPlayer->animationId = 4420;
+    else if (aimPlayer->animationId == 4420) { timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1144Duration; goto consume; }
+    else if (aimPlayer->selectedWeapon == 0 && aimPlayer->weapon.behavior.state == 8) aimPlayer->animationId = 24158;
     else {
-            if (aimPlayer->animation == 24158) { timer=aimPlayer->animationTimer; amount = g_playerWeaponFire5E5EDuration; goto consume; }
-        if ((u32)(aimPlayer->animation - 24100) < 3) aimPlayer->animation = 24150;
-        else if (aimPlayer->animation == 24150) { timer=aimPlayer->animationTimer; amount=g_playerWeaponFireDefaultDuration; goto consume; }
-        else if (aimPlayer->animation == 24105) aimPlayer->animation = 24153;
-        else if (aimPlayer->animation == 24153) { timer=aimPlayer->animationTimer; amount=g_playerWeaponFireDefaultDuration; goto consume; }
-        else if (aimPlayer->animation == 24106) aimPlayer->animation = 24154;
-        else if (aimPlayer->animation == 24154) { timer=aimPlayer->animationTimer; amount = g_playerWeaponFire5E5ADuration; goto consume; }
-        else if (aimPlayer->animation == 24107) aimPlayer->animation = 24155;
-        else if (aimPlayer->animation == 24155) { timer=aimPlayer->animationTimer; amount=g_playerWeaponFireDefaultDuration; goto consume; }
-        else if (aimPlayer->animation == 24108) aimPlayer->animation = 24156;
+            if (aimPlayer->animationId == 24158) { timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire5E5EDuration; goto consume; }
+        if ((u32)(aimPlayer->animationId - 24100) < 3) aimPlayer->animationId = 24150;
+        else if (aimPlayer->animationId == 24150) { timer=aimPlayer->actor.currentTrack.time; amount=g_playerWeaponFireDefaultDuration; goto consume; }
+        else if (aimPlayer->animationId == 24105) aimPlayer->animationId = 24153;
+        else if (aimPlayer->animationId == 24153) { timer=aimPlayer->actor.currentTrack.time; amount=g_playerWeaponFireDefaultDuration; goto consume; }
+        else if (aimPlayer->animationId == 24106) aimPlayer->animationId = 24154;
+        else if (aimPlayer->animationId == 24154) { timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire5E5ADuration; goto consume; }
+        else if (aimPlayer->animationId == 24107) aimPlayer->animationId = 24155;
+        else if (aimPlayer->animationId == 24155) { timer=aimPlayer->actor.currentTrack.time; amount=g_playerWeaponFireDefaultDuration; goto consume; }
+        else if (aimPlayer->animationId == 24108) aimPlayer->animationId = 24156;
         else {
-                    if (aimPlayer->animation == 24156) { timer=aimPlayer->animationTimer; amount=g_playerWeaponFireDefaultDuration; goto consume; }
-            if (aimPlayer->animation == 24109) aimPlayer->animation = 24157;
-            else if (aimPlayer->animation == 24157) { timer=aimPlayer->animationTimer; amount=g_playerWeaponFireDefaultDuration; goto consume; }
-            else { aimPlayer->firing = 0; goto spawn; }
+                    if (aimPlayer->animationId == 24156) { timer=aimPlayer->actor.currentTrack.time; amount=g_playerWeaponFireDefaultDuration; goto consume; }
+            if (aimPlayer->animationId == 24109) aimPlayer->animationId = 24157;
+            else if (aimPlayer->animationId == 24157) { timer=aimPlayer->actor.currentTrack.time; amount=g_playerWeaponFireDefaultDuration; goto consume; }
+            else { aimPlayer->actor.currentTrack.blending = 0; goto spawn; }
         }
     }
     goto clear;
 ordinary:
-    timer=aimPlayer->animationTimer; amount = g_playerWeaponFireDefaultDuration;
+    timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFireDefaultDuration;
 consume:
-    if (!(amount <= timer)) { aimPlayer->firing = 0; goto spawn; }
-    aimPlayer->animationTimer = timer-amount;
+    if (!(amount <= timer)) { aimPlayer->actor.currentTrack.blending = 0; goto spawn; }
+    aimPlayer->actor.currentTrack.time = timer-amount;
 clear:
-    aimPlayer->firing = 0;
+    aimPlayer->actor.currentTrack.blending = 0;
 spawn:
     if (weapon && weapon->mode != 1) direction = weapon->origin;
     else Player_GetPlayerViewTranslation(aimPlayer, &direction.x);
-    position = aimPlayer->position;
+    position = aimPlayer->actor.position1;
     extra = 0;
-    if (aimPlayer->lockState == 2) extra = ((void *)(aimPlayer->lockedTarget));
+    if (aimPlayer->icons == 2) extra = ((void *)(aimPlayer->controllerOwner));
 #line 946
     Particle_SpawnEffectGroup(&g_actorParticleEffectSystem, aimPlayer, aimPlayer, 0, ((s32)(extra)), effect, position, aim,
 #line 947
-                     direction, &aimPlayer->aim, -1, (aimPlayer->movementFlags&0x1000)?5:1);
+                     direction, &aimPlayer->aimPoint, -1, (aimPlayer->actor.motionState&0x1000)?5:1);
     if (effect == 1044 || effect == 1069) {
         s32 shots = aimPlayer->shots - 1;
         if (shots < 0) shots = 0;

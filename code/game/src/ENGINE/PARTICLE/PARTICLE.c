@@ -697,7 +697,7 @@ static inline struct IntPair scaleDamageValue(struct IntPair value, f32 scale) {
 }
 extern void *g_particleLinkedAttachmentEffect;
 
-s32 InstHdr_UsesDefaultDefinitionHandling(void *);
+#include "INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.H"
 void Graphu64_ConvertMatrixToFloat(f32 *, void *);
 extern void Gobjinst_ApplyImpactBoneTwist(void *, void *, void *, CVector3, CVector3, s32);
 void Graphu64_InvertAffineMatrix(f32 *, f32 *);

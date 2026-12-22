@@ -20,16 +20,16 @@
 
 extern void InstHdr_CopyActorPositionAndModel(void *actor, Triple input, Triple *output,
                           s32 *actorField, s32 unused0, s32 unused1);
-extern CQuatern Gobjinst_BuildActorAimQuaternion(CActor_t *actor);
-extern s32 Gobjinst_GetModelRenderMode(CActor_t *actor);
-extern CQuatern Simpinst_BuildGroundRotation(CActor_t *actor);
+extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *actor);
+extern s32 Gobjinst_GetModelRenderMode(LevelActor *actor);
+extern CQuatern Simpinst_BuildGroundRotation(LevelActor *actor);
 
 void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     Triple copiedInput;
     CVector3 position;
     CQuatern rotation;
     s32 actorField;
-    CActor_t *typedActor;
+    LevelActor *typedActor;
     s32 mode;
     s32 eventValue;
     s32 value;
@@ -39,7 +39,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     InstHdr_CopyActorPositionAndModel(actor, input, &copiedInput, &actorField, 0, mode);
     eventValue = 0;
 
-    switch (((CActor_t *)actor)->type) {
+    switch (((LevelActor *)actor)->kind) {
     case 0:
     case 2:
         position.x = position.y = position.z = 0.0f;
@@ -49,16 +49,16 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
 
     case 1:
         typedActor = actor;
-        position = typedActor->position;
+        position = typedActor->position1;
         rotation = Gobjinst_BuildActorAimQuaternion(typedActor);
-        eventValue = typedActor->eventValue;
+        eventValue = typedActor->frameValue;
         if (Gobjinst_GetModelRenderMode(typedActor) == 5) {
             mode = 3;
         }
         break;
 
     case 3:
-        position = ((CActor_t *)actor)->position;
+        position = ((LevelActor *)actor)->position1;
         rotation = Simpinst_BuildGroundRotation(actor);
         break;
     }
@@ -66,7 +66,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor, 0, eventValue, kind,
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
-    if ((((CActor_t *)actor)->type == 1) && (typedActor->objectId == 1036)) {
+    if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {
         value = typedActor->eventCount - 1;
         if (value < 0) {
             value = 0;

@@ -12,6 +12,7 @@ struct OverlayScriptTableView {
 };
 
 
+typedef struct COverlay COverlay;
 struct COverlay {
     s32 active;
     void *script;

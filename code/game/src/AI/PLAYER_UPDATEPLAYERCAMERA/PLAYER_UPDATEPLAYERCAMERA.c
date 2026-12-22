@@ -76,7 +76,7 @@ extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
 void TeamSelect_DrawTeamWheelSprites(void *, void *, void *);
-void Playerai_DrawAnimatedSprite(void *, Shared_HudView *);
+void Playerai_DrawAnimatedSprite(Shared_Effect *, void *);
 void Playerai_DrawAimHud(Shared_HudPlayer *, Shared_HudView *);
 void Playerai_DrawAmmoCounters(Shared_HudPlayer *, Shared_HudView *);
 void Playerai_DrawHudSprite1FC(Shared_HudPlayer *, Shared_HudView *);
@@ -152,7 +152,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         OnScreen_UpdateMoverScript(&((SharedPlayer *)player)->hudMovers[11].active);
         Playerai_DrawAimHud(player, view);
         if (((GameplayCamera *)view)->bobSuppressed == 0) {
-            Playerai_DrawAnimatedSprite(((SharedPlayer *)player)->effect, view);
+            Playerai_DrawAnimatedSprite(&((SharedPlayer *)player)->effect, view);
         }
         if (!(g_gameSession.clockPaused != 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
         TeamSelect_DrawWeaponWheelSprites(((SharedPlayer *)player)->weaponWheel, view, player);
@@ -221,7 +221,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                 OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->runType, x + sx * 30.0f, y + sy * 24.0f, sx, sy, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
             }
         } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && ((SharedPlayer *)player)->computerControlled == 0) {
-            n = ((Shared_ActorView *)player)->reserved133C - 1;
+            n = ((SharedPlayer *)player)->laps - 1;
             if (n < 0) {
                 n = 0;
             }
@@ -593,7 +593,7 @@ void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeap
         if (actor->controlKind == 1) {
             Gsky_SetPlayerViewInputs(view, 0, model->yaw, actor->pitch + actor->sway[0] - actor->viewPitch,
                           actor->kickPitch + actor->sway[1], actor->strideRoll + actor->sway[2],
-                          body->x + actor->weaponOffset, body->y, body->z + actor->weaponOffset.z,
+                          body->x + actor->weaponOffset.x, body->y, body->z + actor->weaponOffset.z,
                           ((actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim) < (40.96f) ? (40.96f) : (actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim)), rotation, model->model, actor->zoomed,
                           3.0f);
         } else if (actor->controlKind == 2) {
@@ -836,7 +836,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       next770u = slotInfo->next;
       if (next770 != (-1))
       {
-        if (player->slots[next770].owned != 0)
+        if (player->slots[next770].kind != 0)
         {
           ((SharedPlayer *)player)->requestedWeapon = next770u;
         }
@@ -1350,7 +1350,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     ((GameplayCamera *)((SharedPlayer *)player)->view)->monochrome = ((SharedPlayer *)player)->score;
 #line 1341
-    ((GameplayCamera *)((SharedPlayer *)player)->view)->reservedHalf = ((SharedPlayer *)player)->forceMarkerCounter;
+    ((GameplayCamera *)((SharedPlayer *)player)->view)->effectArg = ((SharedPlayer *)player)->forceMarkerCounter;
 #line 1342
   }
   if (((SharedPlayer *)player)->forceMarkerCounter != 0)
@@ -1765,13 +1765,13 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
         if (have == 0 && amount > 0) {
             switch (slot) {
             case 0:
-                ((SharedPlayer *)(player))->zoom.unk_0x0CC0 = 1;
+                ((SharedPlayer *)(player))->pendingWeapon = 1;
                 break;
             case 1:
-                ((SharedPlayer *)(player))->zoom.unk_0x0CC0 = 5;
+                ((SharedPlayer *)(player))->pendingWeapon = 5;
                 break;
             case 2:
-                ((SharedPlayer *)(player))->zoom.unk_0x0CC0 = 4;
+                ((SharedPlayer *)(player))->pendingWeapon = 4;
                 break;
             }
         }

@@ -36,7 +36,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     s32 i;
     SharedPlayer *player;
     id = InstHdr_GetActorType(((void *)(prop)));
-    if (((actor)->type == 1 && ((actor)->flags & 0x300000) != 0)) {
+    if (((actor)->actor.type == 1 && ((actor)->actor.flags & 0x300000) != 0)) {
         player = actor;
         if (player->health == 0) {
             return 0;
@@ -52,13 +52,13 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
             if (player->actor.type == g_playerSpecialModelIds[0] || player->actor.type == g_playerSpecialModelIds[1]) {
                 return 1;
             }
-            if (player->slots[powerup->index].pad1 != -1) {
+            if (player->slots[powerup->index].category != -1) {
                 return 0;
             }
             for (i = 0; i < 22; i++) {
-                if (player->slots[i].pad1 == 3) {
+                if (player->slots[i].category == 3) {
                     noState3 = 0;
-                } else if (player->slots[i].pad1 == 7) {
+                } else if (player->slots[i].category == 7) {
                     noState7 = 0;
                 }
             }
@@ -92,7 +92,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         }
         return 0;
     }
-    return ((actor)->type == 1 && ((actor)->flags & 0x300000) != 0);
+    return ((actor)->actor.type == 1 && ((actor)->actor.flags & 0x300000) != 0);
 }
 typedef struct Handler Handler;
 /* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each item handler table in turn (g_pickupPowerupDefinitions, g_pickupWeaponDefinitions, g_pickupHealthDefinitions, g_pickupSingleDefinitions, g_pickupAmmoDefinitions, g_pickupTargetedDefinitions and g_pickupSpecialDefinitions) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the g_pickupAmmoDefinitions handler. */

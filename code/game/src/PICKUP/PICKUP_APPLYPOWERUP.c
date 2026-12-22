@@ -189,14 +189,14 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
 #line 187
     sound = ((struct PowerupIdEntry *)(pickupEntry))->sound;
     callback = ((struct PowerupIdEntry *)(pickupEntry))->callback;
-    if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
+    if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 190
-        Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
+        Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
 #line 191
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                          ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 195
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -207,7 +207,7 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
     }
     if (sound != 0) {
         G_SoundAt(sound,
-                      ((ActorPickupCanCollect *)player)->position, -1);
+                      ((SharedPlayer *)player)->actor.position0, -1);
     }
     if (callback != 0) {
         G_SoundFlat(callback);
@@ -228,18 +228,18 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
     s32 callback;
 
     result = 0;
-    if (((struct ActorPickupCanCollect *)(player))->count > 0) {
+    if (((SharedPlayer *)(player))->health > 0) {
         s32 limit;
 
-        ((struct ActorPickupCanCollect *)(player))->count +=
+        ((SharedPlayer *)(player))->health +=
             ((struct TimedItemEffect *)(pickup))->amount << 8;
         limit = Player_GetMaxHealth(player);
-        if (((struct ActorPickupCanCollect *)(player))->count < limit) {
-            limit = ((struct ActorPickupCanCollect *)(player))->count;
+        if (((SharedPlayer *)(player))->health < limit) {
+            limit = ((SharedPlayer *)(player))->health;
         }
         result = 1;
-        ((struct ActorPickupCanCollect *)(player))->count = limit;
-        ((struct ActorPickupCanCollect *)(player))->active = limit;
+        ((SharedPlayer *)(player))->health = limit;
+        ((SharedPlayer *)(player))->actor.behavior.health = limit;
     }
 
     if (result != 0) {
@@ -247,14 +247,14 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
 #line 241
         sound = ((struct TimedItemEffect *)(pickup))->sound;
         callback = ((struct TimedItemEffect *)(pickup))->callback;
-        if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 244
-            Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
+            Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
 #line 245
                           128, 50, 50, 75, 0, 0, 2);
             if (resource != 0) {
                 Camera_PostScreenMessage(&g_frontendScreenStatus,
-                              ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                              ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 249
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -265,7 +265,7 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
         }
         if (sound != 0) {
             G_SoundAt(sound,
-                          ((ActorPickupCanCollect *)player)->position, -1);
+                          ((SharedPlayer *)player)->actor.position0, -1);
         }
         if (callback != 0) {
             G_SoundFlat(callback);
@@ -287,14 +287,14 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
     s32 callback;
     s32 amount;
 
-    amount = ((struct ActorPickupCanCollect *)(player))->fraction +
+    amount = ((SharedPlayer *)(player))->fraction +
              (u16)((struct PowerupIdEntry *)(pickup))->index;
-    ((struct ActorPickupCanCollect *)(player))->fraction = amount;
+    ((SharedPlayer *)(player))->fraction = amount;
     if ((s16)amount >= 100) {
-        ((struct ActorPickupCanCollect *)(player))->fraction = amount - 100;
-        if (((struct ActorPickupCanCollect *)(player))->lives < 9) {
-            ((struct ActorPickupCanCollect *)(player))->lives =
-                (u16)((struct ActorPickupCanCollect *)(player))->lives + 1;
+        ((SharedPlayer *)(player))->fraction = amount - 100;
+        if (((SharedPlayer *)(player))->runType < 9) {
+            ((SharedPlayer *)(player))->runType =
+                (u16)((SharedPlayer *)(player))->runType + 1;
         }
     }
 
@@ -302,14 +302,14 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
 #line 292
     sound = ((struct PowerupIdEntry *)(pickup))->sound;
     callback = ((struct PowerupIdEntry *)(pickup))->callback;
-    if (((uintptr_t)(((struct ActorPickupCanCollect *)(player))->owner))!= 0) {
+    if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 295
-        Gsky_StartFade(((void *)(((struct ActorPickupCanCollect *)(player))->owner)),
+        Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
 #line 296
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                          ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 300
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -320,7 +320,7 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
     }
     if (sound != 0) {
         G_SoundAt(sound,
-                      ((ActorPickupCanCollect *)player)->position, -1);
+                      ((SharedPlayer *)player)->actor.position0, -1);
     }
     if (callback != 0) {
         G_SoundFlat(callback);

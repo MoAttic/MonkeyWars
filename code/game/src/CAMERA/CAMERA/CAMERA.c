@@ -1830,7 +1830,6 @@ const float k_CameraHalfWords[1] = {
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
-extern void Cache_MarkResourceInUse(s32, void *);
 extern void Gsky_DrawViewportEffectNoOp(void);
 extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);

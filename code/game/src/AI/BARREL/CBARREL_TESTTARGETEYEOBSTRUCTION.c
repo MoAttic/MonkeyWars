@@ -27,11 +27,11 @@ s32 Cbarrel_TestTargetEyeObstruction(ActorInstanceHeader *attacker, void *unused
 
     saved = *attacker;
     ((struct BarrelAnchorActorView *)attacker)->pos.y += Gobjinst_GetActorHeight(attacker);
-    ((struct BarrelAnchorActorView *)attacker)->pos.y += ((ActorBarrelIsTargetInViewCone *)(target))->eye;
+    ((struct BarrelAnchorActorView *)attacker)->pos.y += ((LevelActor *)(target))->eyeHeight;
 
-    desired = ((ActorBarrelIsTargetInViewCone *)(target))->position;
+    desired = ((LevelActor *)(target))->position0;
     desired.y += Gobjinst_GetActorHeight(target);
-    desired.y += ((ActorBarrelIsTargetInViewCone *)(target))->eye;
+    desired.y += ((LevelActor *)(target))->eyeHeight;
 
     collisions = CCollision_SweepPoint(attacker, ((struct BarrelAnchorActorView *)attacker)->pos, desired, &g_defaultProbeMotionSettings);
     if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == target)

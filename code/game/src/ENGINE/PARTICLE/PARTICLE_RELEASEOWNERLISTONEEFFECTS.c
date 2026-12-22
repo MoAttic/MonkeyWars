@@ -210,17 +210,17 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
 }
 
 int Particle_GetEffectResource(void *particle) {
-    ObjParticleInitializeAttachmentsAndSound *actor = particle;
-    return ((int)((uintptr_t)(actor->effectResource)));
+    Shared_Particle *actor = particle;
+    return ((int)((uintptr_t)(actor->owner)));
 #line 198
 }
 
 s32 Particle_GetRenderLayer(void *particle) {
-    ObjParticleInitializeAttachmentsAndSound *object = particle;
+    Shared_Particle *object = particle;
     s32 result;
 
     result = 0;
-    if ((*((s32 *)(object->effectFlags))) & 0x02000000) {
+    if ((*((s32 *)(object->desc))) & 0x02000000) {
 #line 206
         if (object->flags & 2) {
             result = 2;
@@ -247,91 +247,91 @@ void Particle_ReleaseObjectAndSound(void *object) {
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
-void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
+void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
     CQuatern q;
     CVector3 pos;
 
-    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
+    if ((*((s32 *)(source->desc)) & 0x10) != 0) {
 #line 237
         pos = g_particleZeroVector;
     } else {
-        pos = source->rotation;
+        pos = source->inst.velocity;
     }
     q = Graphu64_BuildDirectionQuaternion(&pos);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->effectResource)),
+                  ((struct EffectActor *)(source->owner)),
 #line 244
-                  ((s32 *)(source->effectIndex)),
+                  ((s32 *)(source->ownerId)),
 #line 245
-                  source->effectCount, kind,
+                  ((s32)((uintptr_t)(source->target))), kind,
                   pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
                   (source->flags & 0x200006) | 1);
 }
 
-void Particle_SpawnWithModeMinusThree(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
+void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
     CQuatern rotation;
     CVector3 position;
 
-    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
+    if ((*((s32 *)(source->desc)) & 0x10) != 0) {
 #line 255
         position = g_particleZeroVector;
     } else {
-        position = source->rotation;
+        position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->effectResource)),
+                  ((struct EffectActor *)(source->owner)),
 #line 262
-                  ((s32 *)(source->effectIndex)),
+                  ((s32 *)(source->ownerId)),
 #line 263
-                  source->effectCount, kind,
+                  ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -3,
                   (source->flags & 0x200006) | 1);
 }
 
-void Particle_SpawnWithModeMinusTwo(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
+void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
     CQuatern rotation;
     CVector3 position;
 
-    if ((*((s32 *)(source->effectFlags)) & 0x10) != 0) {
+    if ((*((s32 *)(source->desc)) & 0x10) != 0) {
 #line 273
         position = g_particleZeroVector;
     } else {
-        position = source->rotation;
+        position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->effectResource)),
+                  ((struct EffectActor *)(source->owner)),
 #line 280
-                  ((s32 *)(source->effectIndex)),
+                  ((s32 *)(source->ownerId)),
 #line 281
-                  source->effectCount, kind,
+                  ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -2,
                   (source->flags & 0x200006) | 1);
 }
 
-void Particle_SpawnWithModeMinusFive(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
+void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
     CQuatern rotation;
     CVector3 position;
 
-    if (*((s32 *)(source->effectFlags)) & 0x10) {
+    if (*((s32 *)(source->desc)) & 0x10) {
 #line 291
         position = g_particleZeroVector;
     } else {
-        position = source->rotation;
+        position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->effectResource)),
+                  ((struct EffectActor *)(source->owner)),
 #line 298
-                  ((s32 *)(source->effectIndex)),
+                  ((s32 *)(source->ownerId)),
 #line 299
-                  source->effectCount, kind,
+                  ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
                   (source->flags & 0x200006) | 1);
 }
 
-void Particle_InitializeAttachmentsAndSound(ObjParticleInitializeAttachmentsAndSound *actor, ParamsParticleInitializeAttachmentsAndSound *parameters) {
+void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, ParamsParticleInitializeAttachmentsAndSound *parameters) {
     s32 soundId;
     s8 lightType;
     s8 resourceId;
@@ -342,13 +342,13 @@ void Particle_InitializeAttachmentsAndSound(ObjParticleInitializeAttachmentsAndS
         Fx_AttachActorRibbon(&g_actorParticleScene, actor, resourceId);
     }
     lightType = parameters->attachmentIndex;
-    actor->soundHandle = lightType == -1 ? 0 : ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, lightType)));
+    actor->handle = lightType == -1 ? 0 : ((s32)(Gdynlight_AllocateWorldLight(&g_dynamicLightPool, lightType)));
     if (!(actor->flags & 0x200000) && (soundId = parameters->soundId, (soundId != 0))) {
-        switch(actor->modelId) {
+        switch(actor->inst.type) {
         case 34: case 95: case 96:
             Particle_PlayAttachedSound(actor,soundId); break;
         default:
-            G_SoundAt(soundId, *(CVector3 *)&actor->positionX, -1); break;
+            G_SoundAt(soundId, actor->inst.pos, -1); break;
         }
     }
 }
@@ -356,15 +356,15 @@ void Particle_InitializeAttachmentsAndSound(ObjParticleInitializeAttachmentsAndS
 void Particle_ReleaseAttachments(void *particle) {
     s32 attachmentLightHandle;
 
-    if (((ObjParticleInitializeAttachmentsAndSound *)particle)->active1D9 != 0) {
+    if (((Shared_Particle *)particle)->drawWhenHidden != 0) {
         Particle_UpdateMatrix(particle);
         Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
     }
-    attachmentLightHandle = ((ObjParticleInitializeAttachmentsAndSound *)particle)->soundHandle;
+    attachmentLightHandle = ((Shared_Particle *)particle)->handle;
     if (attachmentLightHandle != 0) {
         Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(attachmentLightHandle)));
 #line 336
-        ((ObjParticleInitializeAttachmentsAndSound *)particle)->soundHandle = 0;
+        ((Shared_Particle *)particle)->handle = 0;
     }
 }
 
@@ -395,7 +395,7 @@ void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
 }
 
 void Particle_CaptureSharedTrailState(void *particle) {
-    ((ObjParticleInitializeAttachmentsAndSound *)particle)->flags |= 0x20000;
+    ((Shared_Particle *)particle)->flags |= 0x20000;
     *(CVector3 *)&((Shared_Particle *)particle)->inst.pos = g_currentActorInstance.origin;
     *(CVector3 *)&((Shared_Particle *)particle)->inst.velocity = g_currentActorInstance.pointHitPosition;
 }

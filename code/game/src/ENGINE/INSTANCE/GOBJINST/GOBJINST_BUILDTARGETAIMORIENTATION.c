@@ -83,8 +83,8 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
             return result;
         }
     }
-    origin = ((ActorBarrelIsTargetInViewCone *)(target))->position;
-    origin.y += ((ActorBarrelIsTargetInViewCone *)(target))->eye;
+    origin = ((LevelActor *)(target))->position0;
+    origin.y += ((LevelActor *)(target))->eyeHeight;
     origin.y += Gobjinst_GetActorHeight(target) * 0.75f;
     Graphu64_SubtractVectors(&dir, &origin, &point);
     Graphu64_NormalizeVec3(&dir);

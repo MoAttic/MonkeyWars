@@ -105,8 +105,8 @@ extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 f32 Barrel_GetEyeDistanceSquared(void *candidate, CVector3 v) {
     f32 eyeDeltaY;
 
-    Graphu64_SubtractVectors(&v, &v, &((ActorBarrelIsTargetInViewCone *)(candidate))->position);
-    eyeDeltaY = v.y - ((ActorBarrelIsTargetInViewCone *)(candidate))->eye;
+    Graphu64_SubtractVectors(&v, &v, &((LevelActor *)(candidate))->position0);
+    eyeDeltaY = v.y - ((LevelActor *)(candidate))->eyeHeight;
     v.y = eyeDeltaY;
     return (v.x * v.x) + (eyeDeltaY * eyeDeltaY) + (v.z * v.z);
 }
@@ -214,7 +214,7 @@ void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, BarrelTarget
     Triple local1;
     Triple local2;
 
-    local1 = actorView->actor.position0;
+    __builtin_memcpy(&local1, &actorView->actor.position0, sizeof local1);
     local2.x = 0;
     local2.y = 0;
     local2.z = 0;

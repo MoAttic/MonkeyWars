@@ -22,7 +22,7 @@
 extern int Player_AddAmmo(void *, int, int);
 
 /** Apply a three-channel effect descriptor and its optional payloads. */
-s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect *ammoBundle) {
+s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, MultiChannelItemEffect *ammoBundle) {
     void *resource;
     s32 sound;
     s32 callback;
@@ -35,14 +35,14 @@ s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect
 #line 34
     sound = ammoBundle->effect.sound;
     callback = ammoBundle->effect.callback;
-    if (((uintptr_t)(player->owner))!= 0) {
+    if (((uintptr_t)(player->view))!= 0) {
 #line 37
-        Gsky_StartFade(((void *)(player->owner)),
+        Gsky_StartFade(((void *)(player->view)),
 #line 38
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct GameplayCamera *)(player->owner)),
+                          ((struct GameplayCamera *)(player->view)),
 #line 42
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -53,7 +53,7 @@ s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect
     }
     if (sound != 0) {
         G_SoundAt(sound,
-                      player->position, -1);
+                      player->actor.position0, -1);
     }
     if (callback != 0) {
         G_SoundFlat(callback);
@@ -110,7 +110,7 @@ s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {
     if (((uintptr_t)(actorView->view))!= 0) {
 #line 111
         input = k_pickupBonusSelectionConstants[0];
-        (((GameplayCamera *)(actorView->view)))->pad124 = 0;
+        (((GameplayCamera *)(actorView->view)))->kickStep = 0;
 #line 113
         value = Graphu64_RandomFloat(input);
         {

@@ -243,7 +243,6 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
 #line 230
     motionState->actionTimer = 0;
     motionState->actionDuration = 0;
-    motionState->reservedWord12C = 0;
     if ((((BreakableDefinition *)(actor->definition)))->flags & 1) {
 #line 234
         actor->flags = actor->flags | 0x10000;
@@ -295,7 +294,6 @@ void Action_ClearBreakableState(void *actor, void *actorMotionState) {
     Dest *state = actorMotionState;
     Rumble_SetActorStateBit(&g_world, actor, 0);
     Link_DispatchActorLinks(actor, 0x200000, actor);
-    state->reservedWord12C = 0;
 }
 
 s32 Actionai_UpdateHealthFlag(LevelActor *actor) {

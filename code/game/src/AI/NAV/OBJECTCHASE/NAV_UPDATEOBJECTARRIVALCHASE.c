@@ -58,14 +58,14 @@ void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
     } else if (bot->arrived != 0) {
         Scaled_SetBehaviourState(bot, 8);
     } else {
-        bot->destination = ((RouteChaseThing *)(bot->routeObject))->pos;
+        bot->destination = ((SharedPlayer *)(bot->routeObject))->actor.position0;
 #line 58
     }
     Nav_RunBehaviorHandler(bot);
     if (((uintptr_t)(bot->routeObject))!= 0) {
 #line 61
         Nav_UpdateTargetSteering(bot);
-        if (Graphu64_GetPointDistance(&((RouteChaseThing *)(bot->player))->pos, &((RouteChaseThing *)(bot->routeObject))->pos) < g_objectChaseArrivalDistance && bot->arrived == 0) {
+        if (Graphu64_GetPointDistance(&((SharedPlayer *)(bot->player))->actor.position0, &((SharedPlayer *)(bot->routeObject))->actor.position0) < g_objectChaseArrivalDistance && bot->arrived == 0) {
 #line 63
             bot->arrived = 1;
             none = -1;

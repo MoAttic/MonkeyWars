@@ -163,8 +163,10 @@ struct SharedPlayer {
     s32 surfaced;
     s32 collisionState;
     s32 periodicTick;
+    s32 sequenceBusy;
     f32 effectCountdown;
     s32 roundResetWordA;
+    f32 roundEndWait;
     s32 animationId;
     s32 previousAnimationId;
     struct Shared_Effect effect;
@@ -208,6 +210,8 @@ struct SharedPlayer {
     void *effectLights[3];
     f32 reserve;
     struct SharedPlayer *killHistory[8];
+    struct SharedPlayer *lastKiller;
+    s32 deathReactionVariant;
     s32 materialEffectActive;
     s32 killHistoryTimers[8];
     f32 nameWidths[8];

@@ -64,7 +64,7 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
         Triple delta;
         Triple step;
         unsigned int actor_2;
-        Triple position;
+        CVector3 position;
         f32 divisor;
         s32 i;
         s8 count;

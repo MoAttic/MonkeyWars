@@ -80,7 +80,7 @@ extern void *g_volumeTwoMinimumLabel;
 extern void *g_volumeTwoMaximumLabel;
 extern void *g_volumeTwoNeutralLabel;
 
-s32 Control_IsStartPressed(Shared_Effect *);
+s32 Control_IsStartPressed(struct ControllerProfile *);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

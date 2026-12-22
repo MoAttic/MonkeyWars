@@ -19,11 +19,11 @@
 
 
 
-extern f32 Gobjinst_GetActorHeight(ActorBarrelIsTargetInViewCone *);
-extern CQuatern Gobjinst_BuildActorAimQuaternion(ActorBarrelIsTargetInViewCone *);
+extern f32 Gobjinst_GetActorHeight(LevelActor *);
+extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *);
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
-s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarrelIsTargetInViewCone *target, f32 range, f32 across, f32 up)
+s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range, f32 across, f32 up)
 {
   CVector3 from;
   CVector3 to;
@@ -41,11 +41,11 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   f32 forwardLength;
   f32 angle;
   f32 zero;
-  from = viewer->position;
-  from.y += viewer->eye;
+  from = viewer->position0;
+  from.y += viewer->eyeHeight;
   from.y += Gobjinst_GetActorHeight(viewer) * 0.9f;
-  to = target->position;
-  to.y += target->eye;
+  to = target->position0;
+  to.y += target->eyeHeight;
   to.y += Gobjinst_GetActorHeight(target) * 0.9f;
   Graphu64_SubtractVectors(&dir, &to, &from);
   distance = sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
@@ -312,10 +312,10 @@ BarrelAnchorActorView *Cbarrel_SelectCombatTarget(BarrelAnchorActorView *actor, 
             }
             if (lineOfSight != 0) {
                 saved = *(ActorInstanceHeader *)actor;
-                actor->pos.y += Gobjinst_GetActorHeight((ActorBarrelIsTargetInViewCone *)actor);
+                actor->pos.y += Gobjinst_GetActorHeight((LevelActor *)actor);
                 actor->pos.y += candidate->height;
                 target = candidate->pos;
-                target.y += Gobjinst_GetActorHeight((ActorBarrelIsTargetInViewCone *)candidate);
+                target.y += Gobjinst_GetActorHeight((LevelActor *)candidate);
                 target.y += candidate->height;
                 blocked = CCollision_SweepPoint(actor, actor->pos, target, &g_defaultProbeMotionSettings);
                 if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == (ActorInstanceHeader *)candidate) {

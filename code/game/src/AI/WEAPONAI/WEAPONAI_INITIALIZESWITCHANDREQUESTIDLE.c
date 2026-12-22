@@ -98,7 +98,6 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState
 #include "TYPES.H"
 #include "WEAPONS/PLAYER_INVENTORY.H"
 
-typedef struct WeaponOwner { u8 pad0[0x1D8]; void *player; } WeaponOwner;
 typedef struct WeaponSlot {
     u8 pad0[0x130];
     f32 delay;
@@ -110,23 +109,23 @@ typedef struct WeaponSlot {
 } WeaponSlot;
 s32 Particle_CountOwnerListOneEffects(s32 *, void *);
 s32 Weaponai_CanStartFiring(void *owner, void *slot) {
-    WeaponOwner *weaponOwner = (WeaponOwner *)owner;
+    LevelActor *weaponOwner = (LevelActor *)owner;
     WeaponSlot *weaponSlot = (WeaponSlot *)slot;
-    WeaponPlayer *player = ((WeaponPlayer *)(weaponOwner->player));
-    if (weaponSlot->delay > 0.0f || !Player_HasAmmoForMode(player, player->mode)) return 0;
-    if ((((WeaponStatus *)(player->status))->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->recoil > 0.0f || player->busy != 0) return 0;
+    SharedPlayer *player = ((SharedPlayer *)(weaponOwner->behavior.animation));
+    if (weaponSlot->delay > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
+    if ((((WeaponStatus *)(player->record))->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
 #line 110
-    switch ((s16)(player->mode - 1)) {
+    switch ((s16)(player->selectedWeapon - 1)) {
     case 10:
-        if (player->flags6AC & 0x4000) return 0;
+        if (player->inputFlags & 0x4000) return 0;
         break;
     case 17:
-        if (player->state788 != 2) return 0;
+        if (player->icons != 2) return 0;
         break;
     case 8:
         if (weaponSlot->timer148 > 0.0f && weaponSlot->mode13C == 2) return 0;
-        if (player->ammo < 50 && weaponSlot->mode13C == 2) return 0;
-        if (player->ammo < 10) {
+        if (player->ammo[1] < 50 && weaponSlot->mode13C == 2) return 0;
+        if (player->ammo[1] < 10) {
             if (weaponSlot->mode13C == 1) return 0;
         }
         break;

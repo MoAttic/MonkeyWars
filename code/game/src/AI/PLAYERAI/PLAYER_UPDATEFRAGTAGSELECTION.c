@@ -187,7 +187,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s32 playerIndex;
     FragTagSelectedTeamProfileView *rotatingPlayerProfile;
     FragTagSelectedTeamProfileView *chosenPlayerProfile;
-    PlayerCameraTargetView *allPlayersView;
+    FragTagCameraView *allPlayersView;
     FragTagCameraView *rotatingView;
     FragTagCameraView *chosenView;
     FragTagCameraView *flippedView;
@@ -267,7 +267,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             playerProfile = ((FragTagCandidateProfileView *)(player->profile));
 #line 212
                             if (playerProfile->assigned == 0) {
-                                allPlayersView = ((PlayerCameraTargetView *)(player->view));
+                                allPlayersView = ((FragTagCameraView *)(player->view));
 #line 214
                                 if ((allPlayersView != 0) && (allPlayersView->disabled == 0)) {
                                     allPlayersViewWidth = allPlayersView->viewportWidth;

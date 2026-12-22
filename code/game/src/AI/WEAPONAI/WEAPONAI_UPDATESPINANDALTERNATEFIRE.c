@@ -16,6 +16,7 @@
 #include "COMMON/GAMEPLAY_ROUND_RULES.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "TYPES.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
@@ -218,7 +219,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     target = ((char *)(((SharedPlayer *)player)->view));
 #line 211
     if (target != 0) {
-        position = &((PlayerCameraTargetView *)target)->position;
+        position = &((GameplayCamera *)target)->position;
     } else {
         position = &((SharedPlayer *)player)->actor.position0;
     }
@@ -235,10 +236,10 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
         if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1017);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1017);
 #line 230
         } else {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1227);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1227);
 #line 232
         }
     }

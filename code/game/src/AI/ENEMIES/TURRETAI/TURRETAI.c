@@ -103,7 +103,7 @@ void Turret_CalcOrientMtx(LevelActor *owner, TurretRiderTargetView *rider) {
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);
     Graphu64_LimitVectorLength(&owner->position0.x, 20000.0f);
     TranslateMatrix((char *)model, owner->position0.x, owner->position0.y, owner->position0.z);
-    Graphu64_MultiplyAffineMatrices(&owner->transform.right.x, alignment, model);
+    Graphu64_MultiplyAffineMatrices(owner->transform, alignment, model);
     SwapMatrixUpForward(&owner->transform);
 }
 

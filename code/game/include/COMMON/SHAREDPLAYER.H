@@ -157,7 +157,14 @@ struct Shared_Model;
 
 struct Shared_Effect;
 struct Shared_Effect {
-    char pad0[0xB4];
+    s32 model;
+    f32 matrices[2][16];
+    f32 scaleX;
+    f32 scaleY;
+    f32 scaleZ;
+    f32 pitch;
+    f32 yaw;
+    CVector3 position;
     s32 state;
 };
 
@@ -203,8 +210,8 @@ struct Shared_Input {
 
 struct Shared_Slot;
 struct Shared_Slot {
-    s8 owned;
-    s8 pad1;
+    s8 kind; /* nonzero when the weapon is owned */
+    s8 category; /* weapon category, -1 when none */
 };
 
 struct Body;

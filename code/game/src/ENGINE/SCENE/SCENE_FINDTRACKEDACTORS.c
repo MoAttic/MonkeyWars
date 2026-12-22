@@ -108,30 +108,30 @@ void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 max
     Cache_LevelSectionCopy((uint32_t)type, LEVEL_NAME_SECTION, levelName, maximumBytes);
 }
 
-void *Scene_GetBlLevelData(void *world, s32 record) {
+void *Scene_GetBlLevelData(Shared_World *world, s32 record) {
     s32 sectionSize;
     void **resource;
     s32 key;
     s32 size;
     s32 one;
 
-    if (((struct RegionFreeBlockSizeView *)(world))->value == 0 || ((struct WorldTrackedRecordView *)(world))->value != record) {
+    if (world->resourceHandle == 0 || world->resourceKey != record) {
         Scene_ReleaseCachedLevelData(world);
-        if (((struct WorldResourceKeyView *)(world))->value != 0) {
+        if (world->challengeFile != 0) {
             size = 16;
             one = 1;
-            resource = Cache_RequestResource(0, ((struct WorldResourceKeyView *)(world))->value,
-                                     ((struct WorldResourceKeyView *)(world))->value,
-                                     ((struct RegionAllocatedBlockSizeView *)(world))->value, size, 0, 0,
+            resource = Cache_RequestResource(0, world->challengeFile,
+                                     world->challengeFile,
+                                     world->challengeFileSize, size, 0, 0,
                                      g_sceneResourceRequestSpareDe, one);
             if (resource != 0) {
-                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), ((struct WorldResourceKeyView *)(world))->value,
+                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
 #line 135
                                     record, &sectionSize);
                 Cache_ReleaseResource(0, resource);
-                if (((((struct WorldResourceHandleView *)(world))->value) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
+                if (((world->resourceHandle) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
                                    &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one))) != 0) {
-                    ((struct WorldTrackedRecordView *)(world))->value = record;
+                    world->resourceKey = record;
 #line 141
                 } else {
                     return 0;
@@ -139,9 +139,9 @@ void *Scene_GetBlLevelData(void *world, s32 record) {
             }
         }
     }
-    if (((uintptr_t)(((struct WorldResourceHandleView *)(world))->value))!= 0) {
+    if (((uintptr_t)(world->resourceHandle))!= 0) {
 #line 148
-        return ((void *)(*((void **)(((struct SceneLevelNameView *)(world))->value))));
+        return ((void *)(*((void **)(world->resourceHandle))));
 #line 149
     }
     return 0;
@@ -296,30 +296,30 @@ void Scene_ResetTransitionViewport(void) {
     Cinema_SetViewport(viewportWidth, viewportHeight, 0, 0);
 }
 
-void Scene_CacheBlLevelData(void *world, s32 sectionIndex) {
+void Scene_CacheBlLevelData(Shared_World *world, s32 sectionIndex) {
     s32 sectionSize;
     void **resource;
     s32 key;
     s32 size;
     s32 one;
 
-    if (((struct RegionFreeBlockSizeView *)(world))->value == 0 || ((struct WorldTrackedRecordView *)(world))->value != sectionIndex) {
+    if (world->resourceHandle == 0 || world->resourceKey != sectionIndex) {
         Scene_ReleaseCachedLevelData(world);
-        if (((struct WorldResourceKeyView *)(world))->value != 0) {
+        if (world->challengeFile != 0) {
             size = 16;
             one = 1;
-            resource = Cache_RequestResource(0, ((struct WorldResourceKeyView *)(world))->value,
-                                     ((struct WorldResourceKeyView *)(world))->value,
-                                     ((struct RegionAllocatedBlockSizeView *)(world))->value, size, 0, 0,
+            resource = Cache_RequestResource(0, world->challengeFile,
+                                     world->challengeFile,
+                                     world->challengeFileSize, size, 0, 0,
                                      g_sceneResourceRequestSpareDe, one);
             if (resource != 0) {
-                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), ((struct WorldResourceKeyView *)(world))->value,
+                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
 #line 331
                                     sectionIndex, &sectionSize);
                 Cache_ReleaseResource(0, resource);
-                if (((((struct WorldResourceHandleView *)(world))->value) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
+                if (((world->resourceHandle) = (Cache_RequestResource(0, key, key, sectionSize, size, 0,
                                    &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one))) != 0) {
-                    ((struct WorldTrackedRecordView *)(world))->value = sectionIndex;
+                    world->resourceKey = sectionIndex;
 #line 337
                 }
             }
@@ -349,12 +349,12 @@ void Scene_ReleaseCachedLevelData(Shared_World *world) {
     }
 }
 
-void Scene_AccessLevelStateSection(struct WorldSceneDispatchEnabledEntityTrigger *world, s32 usePrimaryLevels, s32 index, s32 levelIndex) {
+void Scene_AccessLevelStateSection(Shared_World *world, s32 usePrimaryLevels, s32 index, s32 levelIndex) {
     void *base;
     void *table;
 
     if (usePrimaryLevels != 0) {
-        base = ((void *)(world->levels));
+        base = ((void *)(world->bitSections));
 #line 369
     } else {
         base = ((void *)(world->secondaryLevels));
@@ -366,7 +366,7 @@ void Scene_AccessLevelStateSection(struct WorldSceneDispatchEnabledEntityTrigger
     GetPackSection(table, 1);
 }
 
-void Scene_SetSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigger *world, s32 usePrimaryLevels, s32 index, s32 levelIndex, s32 bitIndex, s32 enabled) {
+void Scene_SetSelectedLevelStateBit(Shared_World *world, s32 usePrimaryLevels, s32 index, s32 levelIndex, s32 bitIndex, s32 enabled) {
     void *base;
     void *table;
     u8 *base1;
@@ -376,7 +376,7 @@ void Scene_SetSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigge
     s32 idx2;
 
     if (usePrimaryLevels != 0) {
-        base = ((void *)(world->levels));
+        base = ((void *)(world->bitSections));
 #line 389
     } else {
         base = ((void *)(world->secondaryLevels));
@@ -403,7 +403,7 @@ void Scene_SetSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigge
     base2[idx2 >> 3] &= ~mask;
 }
 
-s32 Scene_TestSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigger *world, s32 usePrimaryLevels, s32 index, s32 levelIndex, s32 bitIndex) {
+s32 Scene_TestSelectedLevelStateBit(Shared_World *world, s32 usePrimaryLevels, s32 index, s32 levelIndex, s32 bitIndex) {
     void *base;
     void *table;
     u8 *stateBits;
@@ -411,7 +411,7 @@ s32 Scene_TestSelectedLevelStateBit(struct WorldSceneDispatchEnabledEntityTrigge
     s32 i;
 
     if (usePrimaryLevels != 0) {
-        base = ((void *)(world->levels));
+        base = ((void *)(world->bitSections));
 #line 422
     } else {
         base = ((void *)(world->secondaryLevels));
@@ -449,13 +449,13 @@ s32 Scene_TestSecondaryLevelBit(void *worldStorage, s32 index, s32 bitIndex) {
     return (stateBits[i >> 3] & mask) != 0;
 }
 
-s32 Scene_TestActorBitForLevel(Field_void_80 *world, s32 index, s32 actorIndex) {
+s32 Scene_TestActorBitForLevel(Shared_World *world, s32 index, s32 actorIndex) {
     void *table;
     u8 *stateBits;
     s32 mask;
     s32 i;
 
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 0);
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), index), 0);
 #line 463
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -468,13 +468,13 @@ s32 Scene_TestActorBitForLevel(Field_void_80 *world, s32 index, s32 actorIndex) 
     return (stateBits[i >> 3] & mask) != 0;
 }
 
-s32 Scene_TestRecordBitForLevel(Field_void_80 *world, s32 index, s32 recordIndex) {
+s32 Scene_TestRecordBitForLevel(Shared_World *world, s32 index, s32 recordIndex) {
     void *table;
     u8 *stateBits;
     s32 mask;
     s32 i;
 
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), index), 1);
 #line 481
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -487,13 +487,13 @@ s32 Scene_TestRecordBitForLevel(Field_void_80 *world, s32 index, s32 recordIndex
     return (stateBits[i >> 3] & mask) != 0;
 }
 
-s32 Scene_TestTriggerBitForLevel(Field_void_80 *world, s32 index, s32 triggerIndex) {
+s32 Scene_TestTriggerBitForLevel(Shared_World *world, s32 index, s32 triggerIndex) {
     void *table;
     u8 *stateBits;
     s32 mask;
     s32 i;
 
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->value)), 0), index), 2);
+    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), index), 2);
 #line 499
     GetPackSection(table, 0);
     GetPackSectionSize(table, 1);
@@ -604,10 +604,10 @@ void Scene_FindTrackedActors(Shared_World *world) {
         ((g_sceneTrackedActors[i]) = (0));
     }
     for (i = 0; i < world->actorCount; actor++, i++) {
-        LevelActor *def = ((LevelActor *)(actor->definition));
+        ActorDefinitionModelRecord *def = ((ActorDefinitionModelRecord *)(actor->definition));
 #line 598
         if (def->kind == 3) {
-            if (Scene_GetModelIdAtIndex(&g_world, def->motionAngles) == 3031) {
+            if (Scene_GetModelIdAtIndex(&g_world, def->modelIndex) == 3031) {
                 ((g_fragTagObjectiveActor) = (actor));
                 return;
             }

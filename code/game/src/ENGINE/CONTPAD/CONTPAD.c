@@ -94,7 +94,7 @@ static WeaponInventory available_weapons(SharedPlayer *actor) {
     /* The original barrel stores a holding flag and an ordered slot per weapon.
        Insert by slot and keep weapon ID order within a shared slot. */
     for (weapon = 0; weapon < WEAPON_TYPES; ++weapon) {
-        const Shared_ActionSlot action = actor->slots[weapon];
+        const Shared_Slot action = actor->slots[weapon];
         int at;
         /* The game falls back to weapon zero when the barrel has no melee entry. */
         if ((weapon && (!action.kind || action.category < 0)) || !weapon_is_selectable(actor, weapon)) continue;

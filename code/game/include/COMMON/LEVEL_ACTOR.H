@@ -84,6 +84,7 @@ struct Dest {
     s32 triggered;
     s32 alternate;
     s32 openTimer;
+    CVector3 twistAxis; /* axis of the impact twist applied to the bones of a hit actor */
 };
 
 typedef struct LevelActor LevelActor;

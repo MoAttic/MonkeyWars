@@ -48,7 +48,7 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect) {
     AiTarget *target = aiTarget;
-    Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(target->player)), effect);
+    Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(target->player)), effect);
 #line 48
 }
 
@@ -248,7 +248,7 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
     }
     state = ((SharedPlayer *)actor)->selectedWeapon;
     if ((state == 14) || (state == one) || (state == 0)) {
-        result = ((Shared_ActorView *)actor)->unk_0x11F8;
+        result = ((SharedPlayer *)actor)->spinFrame;
     }
     Geometry_DrawModelResource(((void **)(lookup->value)),
 #line 242
@@ -524,10 +524,10 @@ void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest 
 #line 494
     fireState->cueTimer = 0;
     if (use_hd_actor_weapon_models(cueOwner->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
-        Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1017);
+        Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1017);
 #line 498
     } else {
-        Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1227);
+        Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1227);
 #line 500
     }
     Playerai_StartPrimaryAttachedSound(cueOwner, 1930);
@@ -590,10 +590,10 @@ void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
         if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actor)->behavior.animation)), 1019);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actor)->behavior.animation)), 1019);
 #line 560
         } else {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actor)->behavior.animation)), 1229);
+            Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actor)->behavior.animation)), 1229);
 #line 562
         }
         Actor_RequestActorState(actor, fireState, 4);

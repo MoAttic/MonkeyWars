@@ -292,8 +292,8 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void *playerProfile;
     struct SceneResourceSixWordRecord *visibilityHeader;
     void *skyLayerTable;
-    struct SceneActorDefinitionKindView *primaryActorDefinition;
-    struct SceneActorDefinitionKindView *secondaryActorDefinition;
+    ActorDefinitionModelRecord *primaryActorDefinition;
+    ActorDefinitionModelRecord *secondaryActorDefinition;
     void *unusedPointer1;
 
     void *secondaryActor;
@@ -636,7 +636,7 @@ loop_81:
         kind_655 = 1621;
         kind_656 = 1622;
 loop_89:
-        primaryActorDefinition = ((struct SceneActorDefinitionKindView *)(((LevelActor *)scene_actor_ptr)->definition));
+        primaryActorDefinition = ((ActorDefinitionModelRecord *)(((LevelActor *)scene_actor_ptr)->definition));
 #line 587
         primaryDefinitionType = primaryActorDefinition->kind;
         if (primaryDefinitionType == actor_type3) {
@@ -713,7 +713,7 @@ block_109:
         second_type10 = 10;
         second_kind_64e = 1614;
 loop_114:
-        secondaryActorDefinition = ((struct SceneActorDefinitionKindView *)(((LevelActor *)secondaryActor)->definition));
+        secondaryActorDefinition = ((ActorDefinitionModelRecord *)(((LevelActor *)secondaryActor)->definition));
 #line 658
         secondaryDefinitionType = secondaryActorDefinition->kind;
         if (secondaryDefinitionType == second_type3) {
@@ -794,7 +794,7 @@ block_122:
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
-void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *world, Entity *entity) {
+void Scene_DispatchEnabledEntityTrigger(Shared_World *world, Entity *entity) {
     s32 index;
     s32 level;
     void *mask;
@@ -805,7 +805,7 @@ void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *
 
     index = entity->index;
     level = world->level;
-    mask = GetPackSection(GetPackSection(GetPackSection(((void *)(world->levels)), 0), level), 2);
+    mask = GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), level), 2);
 #line 756
     GetPackSection(mask, 0);
     GetPackSectionSize(mask, 1);

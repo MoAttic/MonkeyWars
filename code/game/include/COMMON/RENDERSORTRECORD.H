@@ -65,7 +65,6 @@ struct Plane {
 
 
 
-s32 InstHdr_UsesDefaultDefinitionHandling(void *);
 #if defined(__has_include)
 #endif
 #endif

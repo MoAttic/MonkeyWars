@@ -335,7 +335,7 @@ case 7:
                 }
                 if (hasAmmoDrop != 0) {
                     nearestSpawnPoint = Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0));
-                    InstHdr_CopyActorPositionAndModel(player, player->actor.position0, &spawnPosition, &spawnProbeResult, 0, 0);
+                    InstHdr_CopyActorPositionAndModel(player, *(Triple *)&player->actor.position0, &spawnPosition, &spawnProbeResult, 0, 0);
                     if (nearestSpawnPoint != 0) {
                         spawnPosition = *(CVector3 *)nearestSpawnPoint;
                     }

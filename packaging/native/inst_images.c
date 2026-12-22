@@ -635,6 +635,35 @@ static const uint8_t k_font_pairs[FONT_PAIRS][2] = {
     {251, 84}, {252, 85}, {241, 86}, {231, 87}, {230, 88}, {191, 89}, {161, 90},
 };
 
+/* Renders a bold percent sign into a 24 by 24 glyph matching sprite 2's stroke weight and row span. */
+static void synthesize_percent_glyph(uint8_t *rgba)
+{
+    const float r_out = 4.9f, r_in = 2.0f, bar_half = 1.95f;
+    const float c0x = 6.0f, c0y = 6.0f, c1x = 16.0f, c1y = 17.0f;
+    const float ax = 17.0f, ay = 2.0f, bx = 5.0f, by = 21.0f;
+    const float dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    memset(rgba, 0, (size_t)FONT_CELL * (size_t)FONT_CELL * 4u);
+    for (int y = 0; y < FONT_CELL; ++y) {
+        for (int x = 0; x < FONT_CELL; ++x) {
+            const float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            const float d0 = fabsf(hypotf(px - c0x, py - c0y) - 0.5f * (r_out + r_in)) - 0.5f * (r_out - r_in);
+            const float d1 = fabsf(hypotf(px - c1x, py - c1y) - 0.5f * (r_out + r_in)) - 0.5f * (r_out - r_in);
+            float t = ((px - ax) * dx + (py - ay) * dy) / len2;
+            if (t < 0.0f) t = 0.0f;
+            if (t > 1.0f) t = 1.0f;
+            const float dbar = hypotf(px - (ax + t * dx), py - (ay + t * dy)) - bar_half;
+            float d = d0 < d1 ? d0 : d1;
+            if (dbar < d) d = dbar;
+            float cov = 0.5f - d;
+            if (cov <= 0.0f) continue;
+            if (cov > 1.0f) cov = 1.0f;
+            uint8_t *out = rgba + ((size_t)y * FONT_CELL + (size_t)x) * 4u;
+            out[0] = out[1] = out[2] = 255;
+            out[3] = (uint8_t)(cov * 255.0f + 0.5f);
+        }
+    }
+}
+
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
 {
     char dir[4096], path[4096], widths_path[4096];
@@ -702,6 +731,19 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
                 memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4,
                        glyph + ((size_t)y * (size_t)gw + (size_t)first) * 4, (size_t)inked * 4);
             free(glyph);
+        }
+        if (!result && glyph_of['%'] == 0xff) {
+            uint8_t pct[FONT_CELL * FONT_CELL * 4];
+            synthesize_percent_glyph(pct);
+            int first = 0;
+            const int inked = inst_images_glyph_trim(pct, FONT_CELL, FONT_CELL, &first);
+            const size_t cell = (size_t)('%' - FONT_FIRST);
+            const size_t cell_x = (cell % FONT_COLUMNS) * FONT_CELL;
+            const size_t cell_y = (cell / FONT_COLUMNS) * FONT_CELL;
+            widths[cell] = (uint8_t)inked;
+            for (int y = 0; inked && y < FONT_CELL; ++y)
+                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4,
+                       pct + ((size_t)y * FONT_CELL + (size_t)first) * 4, (size_t)inked * 4);
         }
         free(owned);
         if (!result) result = write_rgba(path, (uint32_t)width, (uint32_t)height, atlas, write);

@@ -224,15 +224,17 @@ static Texel clear_texel(void)
     return (Texel){0, 0, 0, 0};
 }
 
-/* Soft translucent warm amber glow bar under the focused row. */
+/* Soft translucent warm gold glow bar under the focused row, feathered smoothly with no hard border. */
 static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
 {
-    const int cx = imin(x, w - 1 - x);
-    const int cy = imin(y, h - 1 - y);
-    const unsigned vx = cx >= 6 ? 255u : (unsigned)(cx + 1) * 255u / 7u;
-    const unsigned vy = cy >= 2 ? 255u : (unsigned)(cy + 1) * 255u / 3u;
-    const unsigned a = (peak_alpha * vx * vy) / (255u * 255u);
-    return (Texel){218, 152, 34, a};
+    const float fx = (float)imin(x, w - 1 - x) / (float)(w > 2 ? (w - 1) / 3 : 1);
+    const float fy = (float)imin(y, h - 1 - y) / (float)(h > 2 ? (h - 1) / 2 : 1);
+    const float tx = fx >= 1.0f ? 1.0f : fx;
+    const float ty = fy >= 1.0f ? 1.0f : fy;
+    const float sx = tx * tx * (3.0f - 2.0f * tx);
+    const float sy = ty * ty * (3.0f - 2.0f * ty);
+    const unsigned a = (unsigned)((float)peak_alpha * sx * sy + 0.5f);
+    return (Texel){224, 160, 42, a};
 }
 
 /* Thin amber-outlined slider track with a dark translucent interior. */

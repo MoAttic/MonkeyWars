@@ -16,7 +16,7 @@
 /** The integer scale a steel cap is composed at before the renderer fits it to its box. */
 enum { CAP_IMAGE_SCALE = 4 };
 /** Where the 67x73 rock inset sits inside the 284x183 rock, and the half-width of the linear seam bridge. */
-enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110, ROCK_SEAM_BAND = 2 };
+enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110, ROCK_SEAM_BAND = 1 };
 /** Size of the smooth continuous title vignette texture sampled with linear filtering. */
 enum { VIGNETTE_W = 256, VIGNETTE_H = 144 };
 

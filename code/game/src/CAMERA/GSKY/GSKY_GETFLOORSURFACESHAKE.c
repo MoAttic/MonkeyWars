@@ -25,8 +25,6 @@ extern f32 Region_GetPolygonHeight(void *node, f32 positionX, f32 positionZ);
 
 extern void *Cache_AllocateResource(int a, int b, int c, void *d);
 
-extern void SoundElement_SetListenerCamera(void *listenerCamera);
-
 extern void Cache_DrainAndCompactResources(s32 a);
 
 void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
@@ -140,8 +138,6 @@ void Gsky_ReleaseScreenMessageRendering(struct ScreenMessageOwner *owner) {
     void *allocation;
 
     owner->state = 1;
-    SoundElement_SetListenerCamera(&owner->rendering);
-#line 137
     Cache_DrainAndCompactResources(0);
     allocation = owner->allocation;
     if (allocation != 0) {

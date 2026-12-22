@@ -57,10 +57,4 @@ extern void Game_ClockBind(double (*clock)(void *user), void *user);
  */
 extern uint64_t Game_ClockTicks(void);
 
-/**
- * Returns the frame queue the present path reads. Defined by the renderer.
- * @return The live frame queue, never null once the renderer plugin booted.
- */
-extern R_FrameQueue *R_LiveFrameQueue(void);
-
 #endif

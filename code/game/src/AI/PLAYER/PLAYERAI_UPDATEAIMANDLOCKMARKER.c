@@ -63,8 +63,8 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
     AimActor *rayHitActor, *target;
     GameplayCamera *view;
     lockedTarget = NULL;
-    Shared_ActorView *actor = (Shared_ActorView *)player;
-    view = actor->message;
+    SharedPlayer *actor = (SharedPlayer *)player;
+    view = actor->view;
 #line 64
     springAcceleration = g_playerAimSpringAcceleration;
     springDamping = g_playerAimSpringDamping;
@@ -87,18 +87,18 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
     localForward.y = 0;
     localForward.z = g_playerAimLockProbeDistance;
     Graphu64_TransformPoint(matrix, &localForward, &desired);
-    if (actor->targeting != 0) {
+    if (actor->marker != 0) {
         if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((AimActor *)(((AimHit *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
 #line 85
             if (rayHitActor->kind == 1) {
                 if (((LevelActor *)rayHitActor)->flags & 0x300000) {
-                    Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->pos, &actor->position.vector);
+                    Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->pos, &actor->actor.position0);
                     hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
                     direction = localForward;
                     Graphu64_NormalizeVec3(&direction);
                     Graphu64_ScaleVector(&probeLow.xyz, &direction, hitDistance);
                     Graphu64_TransformPoint(matrix, &probeLow.xyz, (CVector3 *)&probeHigh);
-                    actor->aimPoint2 = (*(CVector3 *)&probeHigh);
+                    actor->aim = (*(CVector3 *)&probeHigh);
                     Player_BuildAimMarkerMatrices((void *)player, (CVector3 *)&probeHigh, &((AimHit *)(g_collisionCurrentActor))->normal);
                 } else {
                     goto block_14;
@@ -109,18 +109,18 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
         } else {
 block_14:
 block_15:
-            actor->aimPoint2 = actor->aimPoint;
+            actor->aim = actor->aimPoint;
             Player_BuildAimMarkerMatrices((void *)player, &actor->aimPoint, &((AimHit *)(g_collisionCurrentActor))->normal);
         }
     } else {
-        actor->aimPoint2 = desired;
+        actor->aim = desired;
     }
-    if (actor->selectedAction == 1 && actor->weapon.behavior.fireMode == 2) {
+    if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
         aimIcon = 710;
     } else {
-        weapon=((void *)(g_weaponInfoByType[actor->selectedAction])); aimIcon=weapon->idle;
+        weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); aimIcon=weapon->idle;
     }
-    selectedWeapon = actor->selectedAction;
+    selectedWeapon = actor->selectedWeapon;
     lockedIcon = aimIcon + 100;
     allowFallbackLock = 1;
     if ((selectedWeapon == 1) || (selectedWeapon == 18)) {
@@ -130,15 +130,15 @@ block_15:
         targetSwitchDelay = 0.0f;
         initialLockDelay = 0.0f;
     }
-    switch (actor->selectedAction) {
+    switch (actor->selectedWeapon) {
     case 7:
-        if (actor->unk_0x07E8 != 0) {
+        if (actor->zoomed != 0) {
             aimIcon = 740;
             lockedIcon = -1;
         }
         break;
     case 2:
-        if (actor->unk_0x07E8 != 0) {
+        if (actor->zoomed != 0) {
             aimIcon = 700;
             lockedIcon = -1;
         }
@@ -168,7 +168,7 @@ block_15:
     (*(CVector3 *)&probeHigh).y += g_playerAimProbeRadius;
     if (lockedTarget == NULL) {
         aimResult.xyz = desired;
-        if ((((AimController *)(actor->controls))->active != 0) && (allowFallbackLock != 0)) {
+        if ((((AimController *)(actor->record))->active != 0) && (allowFallbackLock != 0)) {
 #line 164
             probeHigh = Playerai_ComputeAimRotation(player, &probeTarget, &probeLow.words);
             if (probeTarget != NULL) {
@@ -181,19 +181,19 @@ block_15:
         }
     }
     if (aimIcon == -1) {
-        actor->controllerMode = 0;
-    } else if (actor->controllerMode == 0) {
-        actor->controllerMode = 1;
-        actor->out = desired;
-        actor->velocity.x = 0;
-        actor->velocity.y = 0;
-        actor->velocity.z = 0;
-        actor->smooth = desired;
+        actor->icons = 0;
+    } else if (actor->icons == 0) {
+        actor->icons = 1;
+        actor->carriedPosition = desired;
+        actor->carriedVelocity.x = 0;
+        actor->carriedVelocity.y = 0;
+        actor->carriedVelocity.z = 0;
+        actor->targetTimer = desired;
         actor->smoothVelocity.x = 0;
         actor->smoothVelocity.y = 0;
         actor->smoothVelocity.z = 0;
     }
-    smoothPosition = &actor->smooth;
+    smoothPosition = &actor->targetTimer;
     smoothingFactor = g_playerAimTargetSpringScale;
     Graphu64_SubtractVectors(&smoothOffset, &aimResult.xyz, smoothPosition);
     Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration * smoothingFactor * IN_TurnSpringScaleNow());
@@ -202,11 +202,11 @@ block_15:
     Graphu64_AddVec3(smoothPosition, smoothPosition, smoothVelocity);
     Graphu64_ScaleVector(smoothVelocity, smoothVelocity, springDamping * smoothingFactor);
     if (lockedTarget != NULL) {
-        weapon=((void *)(g_weaponInfoByType[actor->selectedAction])); actor->lockedAimModelResource=weapon->locked+100;
+        weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); actor->target=weapon->locked+100;
     } else {
-        actor->lockedAimModelResource = lockedIcon;
+        actor->target = lockedIcon;
     }
-    switch (actor->controllerMode) {
+    switch (actor->icons) {
     case 1:
         if ((lockedTarget == NULL) || (((AimActor *)(actor->controllerOwner))!= lockedTarget)) {
 #line 202
@@ -217,7 +217,7 @@ block_15:
         lockElapsed = actor->controllerTimer + g_frameElapsedTime;
         actor->controllerTimer = lockElapsed;
         if (initialLockDelay <= lockElapsed) {
-            actor->controllerMode = 2;
+            actor->icons = 2;
             actor->controllerTimer = 0.0f;
         }
         goto reset_position;
@@ -241,20 +241,20 @@ block_15:
             lockedTarget = target;
             if (target != NULL) {
                 if (Playerai_CanLockTarget((void *)player, (void *)target) == 0) {
-                    actor->controllerMode = 1;
+                    actor->icons = 1;
                     actor->controllerTimer = 0.0f;
                 }
-                if (actor->selectedAction == 18) {
+                if (actor->selectedWeapon == 18) {
                     aimResult.xyz = lockedTarget->focus;
                 } else {
                     aimResult.xyz = lockedTarget->pos;
                     aimResult.xyz.y = aimResult.xyz.y + lockedTarget->height;
                     aimResult.xyz.y += Gobjinst_GetActorHeight(lockedTarget) * g_playerAimTargetHeightScale;
                 }
-                if (actor->selectedAction == 1 && actor->weapon.behavior.fireMode == 2) {
+                if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
                     aimIcon = 711;
                 } else {
-                    weapon=((void *)(g_weaponInfoByType[actor->selectedAction])); aimIcon=weapon->locked;
+                    weapon=((void *)(g_weaponInfoByType[actor->selectedWeapon])); aimIcon=weapon->locked;
                 }
             } else {
                 goto reset_position;
@@ -268,12 +268,12 @@ reset_position:
         break;
     }
     aimOffsetOutput = &smoothOffset;
-    outputPosition = &actor->out;
+    outputPosition = &actor->carriedPosition;
     Graphu64_SubtractVectors(aimOffsetOutput, &aimResult.xyz, outputPosition);
     Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration);
-    outputVelocity = &actor->velocity;
+    outputVelocity = &actor->carriedVelocity;
     Graphu64_AddVec3(outputVelocity, outputVelocity, &smoothOffset);
     Graphu64_AddVec3(outputPosition, outputPosition, outputVelocity);
     Graphu64_ScaleVector(outputVelocity, outputVelocity, springDamping);
-    actor->aimModelResource = (s32) aimIcon;
+    actor->carried = (s32) aimIcon;
 }

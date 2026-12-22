@@ -9,6 +9,9 @@
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H"
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/MOTION_STEP.H"
+#include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "TYPES.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
 extern f32 g_playerMotionResetAndProbeScales[2];
@@ -23,7 +26,6 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
 
-extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *);
 
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
@@ -123,7 +125,7 @@ s32 Playerai_ProbeCollisionAdjustedPosition(ActorInstanceHeader *actor, CVector3
     saved = *actor;
     ((struct BarrelAnchorActorView *)actor)->pos.y += Gobjinst_GetActorHeight(actor) * g_playerMotionResetAndProbeScales[1];
     ((struct BarrelAnchorActorView *)actor)->pos.y += ((struct BarrelAnchorActorView *)actor)->height;
-    Unicol_MoveActorWithCollision(actor, *position, &g_defaultProbeMotionSettings);
+    Unicol_MoveActorWithCollision((LevelActor *)actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings);
 
     moved = (position->x != ((struct BarrelAnchorActorView *)actor)->pos.x) ||
             (position->y != ((struct BarrelAnchorActorView *)actor)->pos.y) ||
@@ -137,18 +139,18 @@ s32 Playerai_ProbeCollisionAdjustedPosition(ActorInstanceHeader *actor, CVector3
 f32 Playerai_SumActivePlayerDistances(void *roundContext, f32 *position) {
     f32 result;
     Round *round = roundContext;
-    Shared_ActorView *actorView;
+    SharedPlayer *actorView;
 
-    actorView = ((Shared_ActorView *)(round->players));
+    actorView = ((SharedPlayer *)(round->players));
 #line 155
     result = 0.0f;
     if (actorView != 0) {
         do {
-            if (((uintptr_t)(actorView->message))!= 0) {
+            if (((uintptr_t)(actorView->view))!= 0) {
 #line 159
-                result += Graphu64_GetPointDistance(position, &actorView->position.vector.x);
+                result += Graphu64_GetPointDistance(position, &actorView->actor.position0.x);
             }
-            actorView = ((Shared_ActorView *)(actorView->next));
+            actorView = ((SharedPlayer *)(actorView->next));
 #line 162
         } while (actorView != 0);
     }

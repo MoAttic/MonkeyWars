@@ -45,10 +45,10 @@ extern void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused);
 /** Report whether the nested pointer's word at 0x564 is nonzero. */
 int Playerai_HasActiveView(void *object) {
     LinkedActorOwnerView *object_record = object;
-    View *nested = ((View *)(object_record->owner));
+    GameplayCamera *nested = ((GameplayCamera *)(object_record->owner));
 #line 48
     if (nested != 0) {
-        return nested->shieldActive != 0;
+        return nested->sceneEffects.entries != 0;
     }
     return 0;
 }
@@ -62,23 +62,23 @@ void Playerai_LoadActorModel(void *actor) {
     s32 modelKind;
     void *result;
 
-    modelKind = ((Shared_ActorView *)actor)->state;
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->transientFlag == 1) {
+    modelKind = ((SharedPlayer *)actor)->slot;
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->transientFlag == 1) {
 #line 65
         modelKind = 19;
     }
     result = Scene_FindActorDefinition(&g_world, 11, modelKind);
     if (result != 0) {
-        ((((Shared_ActorView *)actor)->model) = (result));
+        ((((SharedPlayer *)actor)->actor.definition) = (result));
 #line 70
     } else {
         result = Scene_FindActorDefinition(&g_world, 11, -1);
         if (result != 0) {
-            ((((Shared_ActorView *)actor)->model) = (result));
+            ((((SharedPlayer *)actor)->actor.definition) = (result));
 #line 74
         } else {
             result = Scene_FindActorDefinition(&g_world, -1, -1);
-            ((((Shared_ActorView *)actor)->model) = (result));
+            ((((SharedPlayer *)actor)->actor.definition) = (result));
 #line 77
         }
     }
@@ -94,22 +94,22 @@ void Playerai_UpdateCharacterModel(void *actor) {
     base = &g_gameSettings;
     if (base->local == 0) {
         modelKind = 102;
-    } else if (base->fragTagEnabled != 0 && ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->transientFlag != 0) {
+    } else if (base->fragTagEnabled != 0 && ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->transientFlag != 0) {
 #line 92
         modelKind = g_fragTagModelId;
     } else {
         modelKind = g_characterModelIds[((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character];
 #line 95
-        ((Shared_ActorView *)actor)->id = ((struct Shared_ControlView *)(((Shared_ActorView *)actor)->controls))->playerId;
+        ((SharedPlayer *)actor)->actor.renderPass = ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->playerId;
 #line 96
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((Shared_ActorView *)actor)->effectId);
+    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);
 }
 
 void Playerai_UpdateHeldWeaponModel(Player *actor) {
     s32 modelOffset;
 
-    if (((Shared_ActorView *)actor)->remote != 0) {
+    if (((SharedPlayer *)actor)->computerControlled != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
             modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode.classMode) ? 0 : 23;
             goto after;
@@ -117,33 +117,33 @@ void Playerai_UpdateHeldWeaponModel(Player *actor) {
     }
     modelOffset = use_hd_weapon_models(g_playerWeaponClassMode.classMode) ? 0 : 23;
 after:
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((Shared_ActorView *)actor)->weapon,
-        ((WeaponInfo *)((void *)(g_weaponInfoByType[((Shared_ActorView *)actor)->selectedAction])))->model + modelOffset,
-        (s32)((uintptr_t *)((WeaponInfo *)g_weaponInfoByType[((Shared_ActorView *)actor)->selectedAction])->animation)[4]);
+    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((SharedPlayer *)actor)->weapon,
+        ((WeaponInfo *)((void *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon])))->model + modelOffset,
+        (s32)((uintptr_t *)((WeaponInfo *)g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon])->animation)[4]);
 #line 114
 }
 
 void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
     CVector3 viewOffset;
     void *animationResource;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
     PlayerCameraTargetView *message;
-    ActorAnimationResourceView *object = actorIn;
+    LevelActor *object = actorIn;
 
     if (object->flags & 0x40000) {
         animationResource = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
         if (animationResource != 0) {
-            actor = ((Shared_ActorView *)(object->owner));
+            actor = ((SharedPlayer *)(object->behavior.animation));
 #line 127
             Gobjinst_UpdateModelBounds(actorIn, GetPackSection(((void *)(*(void **)animationResource)), 0));
 #line 128
             if (shadowMode != 0) {
-                message = ((PlayerCameraTargetView *)(actor->message));
+                message = ((PlayerCameraTargetView *)(actor->view));
 #line 130
                 if (message != 0) {
-                    viewOffset.x = message->position.x - object->position.x;
+                    viewOffset.x = message->position.x - object->position0.x;
                     viewOffset.y = 0.0f;
-                    viewOffset.z = (((PlayerCameraTargetView *)(actor->message)))->position.z - object->position.z;
+                    viewOffset.z = (((PlayerCameraTargetView *)(actor->view)))->position.z - object->position0.z;
 #line 134
                     GameObject_DrawBlobShadow(actorIn, &viewOffset, shadowMode);
                 }
@@ -188,19 +188,19 @@ extern void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s
  * HONEST-FORM-OPEN: the step check stores the same value in both arms. jump2 cross-jumps the arms and
  * deletes the test, but its reads of `previous` and `step` keep both live past the sum, which puts the
  * sum in $f2 as in the ROM (REV1-ONE-65B RESULT.md). */
-void Playerai_ApplyDamageOverTime(Shared_ActorView *player, void *source) {
+void Playerai_ApplyDamageOverTime(SharedPlayer *player, void *source) {
     s32 missing;
     s32 amount;
     f32 elapsed;
     f32 previous;
     f32 step;
-    previous = player->recoveryTime;
+    previous = player->surfaced;
     step = g_frameElapsedTime;
     elapsed = previous + step;
     if (elapsed - previous != step) {
-        player->recoveryTime = elapsed;
+        player->surfaced = elapsed;
     } else {
-        player->recoveryTime = elapsed;
+        player->surfaced = elapsed;
     }
     if (300.0f < elapsed) {
         missing = 150 - (player->health >> 8);
@@ -213,6 +213,6 @@ void Playerai_ApplyDamageOverTime(Shared_ActorView *player, void *source) {
         }
         player->collisionState = 1;
         Player_ApplyPlayerDamage(player, source, amount << 8, 0, 31);
-        player->recoveryTime -= 22.5f;
+        player->surfaced -= 22.5f;
     }
 }

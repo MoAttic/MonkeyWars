@@ -556,7 +556,7 @@ static inline void announcePowerup(struct Player *player, PowerupEntry *entry)
 #line 644
         Gsky_StartFade(((void *)(player->camera)), 128, 50, 50, 75, 0, 0, 2);
 #line 645
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->camera)), ((u8 *)(text[MENU_LANGUAGE])));
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->camera)), ((u8 *)(text[MENU_LANGUAGE])));
 #line 646
     }
     if (sound) G_SoundAt(sound, player->pos, -1);
@@ -612,10 +612,10 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
     f32 *data = (f32 *)(&obj->definition->flags);
 
     switch ((s16)(pickup->id - 1800)) {
-    case 0: ((Shared_ActorView *)player)->shieldTime = g_specialPickupShieldDurationEu; break;
-    case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
+    case 0: ((SharedPlayer *)player)->shield = g_specialPickupShieldDurationEu; break;
+    case 1: ((SharedPlayer *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
-    case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
+    case 3: ((SharedPlayer *)player)->powerupCountdown += data[3]; break;
     case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
@@ -625,9 +625,9 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
     text = pickup->text;
     sound = pickup->sound;
     event = pickup->event;
-    if (((Shared_ActorView *)player)->message != 0) {
-        Gsky_StartFade(((Shared_ActorView *)player)->message, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((char **)text)[g_languageIndex]);
+    if (((SharedPlayer *)player)->view != 0) {
+        Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
     if (sound) G_SoundAt(sound, player->pos, -1);
     if (event) G_SoundFlat(event);
@@ -651,10 +651,10 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
     f32 *data = (f32 *)(&((struct SpecialPickupActorDefinitionView *)(obj->definition))->flags);
 
     switch ((s16)(pickup->id - 1800)) {
-    case 0: ((Shared_ActorView *)player)->shieldTime = g_specialPickupShieldDurationEu; break;
-    case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
+    case 0: ((SharedPlayer *)player)->shield = g_specialPickupShieldDurationEu; break;
+    case 1: ((SharedPlayer *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
-    case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
+    case 3: ((SharedPlayer *)player)->powerupCountdown += data[3]; break;
     case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
@@ -664,9 +664,9 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
     text = pickup->text;
     sound = pickup->sound;
     event = pickup->event;
-    if (((Shared_ActorView *)player)->message != 0) {
-        Gsky_StartFade(((Shared_ActorView *)player)->message, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((Shared_ActorView *)player)->message, ((char **)text)[g_languageIndex]);
+    if (((SharedPlayer *)player)->view != 0) {
+        Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
     if (sound) G_SoundAt(sound, player->pos, -1);
     if (event) G_SoundFlat(event);

@@ -30,27 +30,27 @@ extern void Geometry_QueueDirectModel(s32 model, void *transform, void *lighting
 
 void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *position) {
     CVector3 markerDelta;
-    Shared_ActorView *node;
+    SharedPlayer *node;
     void *bestNode;
     f32 bestDist;
     f32 distSq;
 
-    node = ((Shared_ActorView *)(forcePlayerList->head));
+    node = ((SharedPlayer *)(forcePlayerList->head));
 #line 39
     bestDist = 0.0f;
     bestNode = 0;
     if (node != 0) {
         do {
-            if (node->actorState != 0 &&
-                node->marker.time != 0.0f) {
-                Graphu64_SubtractVectors(&markerDelta, position, &node->targetPosition);
+            if (node->controlKind != 0 &&
+                node->zoom != 0.0f) {
+                Graphu64_SubtractVectors(&markerDelta, position, &node->aimPosition);
                 distSq = markerDelta.x * markerDelta.x + markerDelta.y * markerDelta.y + markerDelta.z * markerDelta.z;
                 if (bestNode == 0 || distSq < bestDist) {
                     bestNode = node;
                     bestDist = distSq;
                 }
             }
-            node = ((Shared_ActorView *)(node->next));
+            node = ((SharedPlayer *)(node->next));
 #line 53
         } while (node != 0);
     }
@@ -58,22 +58,22 @@ void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *po
 }
 
 void Playerai_BuildForceMarkerTransform(char *actorView, s32 unused1, CVector3 *direction) {
-    Shared_ActorView *actor = (Shared_ActorView *)actorView;
+    SharedPlayer *actor = (SharedPlayer *)actorView;
     Matrix matrix;
     CVector3 offset;
 
     BuildDirectionMatrix(&matrix, direction);
     Graphu64_ScaleVector(&offset, direction, 5.12f);
-    Graphu64_AddVec3(&offset, &offset, &actor->targetPosition);
+    Graphu64_AddVec3(&offset, &offset, &actor->aimPosition);
     TranslateMatrix(&matrix, offset.x, offset.y, offset.z);
     SwapMatrixUpForward(&matrix);
-    Graphu64_ConvertMatrixToFixed(&matrix, actor->transform1600);
+    Graphu64_ConvertMatrixToFixed(&matrix, actor->markerTransform);
 }
 
 /** Report whether the floating field at offset 0x11FC is positive. */
 int Playerai_HasForceMarker(char *object) {
-    Shared_ActorView *actor = (void *)object;
-    return actor->marker.time > 0.0f;
+    SharedPlayer *actor = (void *)object;
+    return actor->zoom > 0.0f;
 }
 
 void Playerai_DrawForceMarker(char *player) {
@@ -87,7 +87,7 @@ void Playerai_DrawForceMarker(char *player) {
     }
     if (index != -1) {
         Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, index),
-                      ((Shared_ActorView *)player)->transform1600, &g_defaultParticleLighting, 0, -1);
+                      ((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
 #line 89
     }
 }
@@ -96,7 +96,7 @@ void Playerai_ClearDamageTimers(void *player) {
     s32 effectIndex;
     char *effectBase;
     effectIndex = 4;
-    effectBase = (char *)player + 96;
+    effectBase = (char *)&((SharedPlayer *)player)->actor.rotation.y;
     do {
         (((struct PlayerForceMarkerStateView *) ((s8 *) effectBase))->remainingTime) = 0;
         effectIndex -= 1;

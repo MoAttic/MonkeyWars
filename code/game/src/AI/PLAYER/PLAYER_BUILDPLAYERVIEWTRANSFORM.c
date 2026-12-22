@@ -30,8 +30,7 @@ extern void ContPad_BuildControllerState(void *, void *);
 extern void **Cache_AllocateResource(int, int, int, char *);
 
 void Player_AllocPlayerList(PlayerList *list, int count) {
-    _Static_assert(sizeof(Shared_ActorView) >= sizeof(SharedPlayer), "player pool covers every player view");
-    int playerSize = count * sizeof(Shared_ActorView);
+    int playerSize = count * sizeof(SharedPlayer);
     int stateSize = count * sizeof(Brain);
     char *states;
     void **handle;
@@ -49,7 +48,7 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 #line 40
     memset(states, 0, stateSize);
     for (i = 0; i < count; i++) {
-        ((Shared_ActorView *)list->players)[i].owner = states + i * sizeof(Brain);
+        ((SharedPlayer *)list->players)[i].aiController = states + i * sizeof(Brain);
 #line 43
     }
 }
@@ -90,9 +89,9 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             world->spin = 0;
         }
         rules = &g_gameSettings.counters;
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
 #line 86
-            ContPad_BuildControllerState((struct ControllerInput *)((Shared_ActorView *)player)->profile, (Player *)player);
+            ContPad_BuildControllerState((struct ControllerInput *)((SharedPlayer *)player)->tuning, (Player *)player);
             g_frameElapsedTime = frameTime;
             if (rules->teams != 0 || rules->teamRule != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
@@ -102,16 +101,16 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             }
             Player_UpdatePlayerCamera(player, player);
         }
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
 #line 97
             if (Cinema_IsSequenceActive() != 0 && (player->actionFlags & 0x8000)) {
                 Cinema_RequestSequenceFade();
-            } else if (Control_IsStartPressed(((Shared_Effect *)(((Shared_ActorView *)player)->controller))) != 0) {
+            } else if (Control_IsStartPressed(((Shared_Effect *)(((SharedPlayer *)player)->controller))) != 0) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && ((Shared_ActorView *)player)->health != 0
-                           && ((uintptr_t)(((Shared_ActorView *)player)->message))!= 0 && ((struct View *)(((Shared_ActorView *)player)->message))->shieldActive == 0
+                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && ((SharedPlayer *)player)->health != 0
+                           && ((uintptr_t)(((SharedPlayer *)player)->view))!= 0 && ((struct GameplayCamera *)(((SharedPlayer *)player)->view))->sceneEffects.entries == 0
 #line 104
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     g_gameSettings.gameplayMenuOpen = 1;
@@ -141,9 +140,9 @@ void Player_BuildPlayerOrientation(Player *player, CQuatern *output)
     CQuatern oriented;
     f32 pitch, yaw, roll, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    pitch = ((Shared_ActorView *)player)->pitchOffset + ((Shared_ActorView *)player)->sway[0] - ((Shared_ActorView *)player)->viewPitchCorrection;
-    yaw = ((Shared_ActorView *)player)->kickYaw + ((Shared_ActorView *)player)->sway[1];
-    roll = ((Shared_ActorView *)player)->unk_0x072C + ((Shared_ActorView *)player)->sway[2];
+    pitch = ((SharedPlayer *)player)->pitch + ((SharedPlayer *)player)->sway[0] - ((SharedPlayer *)player)->viewPitch;
+    yaw = ((SharedPlayer *)player)->kickPitch + ((SharedPlayer *)player)->sway[1];
+    roll = ((SharedPlayer *)player)->strideRoll + ((SharedPlayer *)player)->sway[2];
     heading = ((LevelActor *)player)->yaw;
     scale = 0.5f;
     rollAngle = roll * scale;
@@ -194,12 +193,12 @@ void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
     f32 oriented[4][4];
     f32 eyeHeight, height, pitch, yaw, roll, x, y, z, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    eyeHeight = ((Shared_ActorView *)player)->baseHeight + ((Shared_ActorView *)player)->modelBlend - ((Shared_ActorView *)player)->speed;
-    pitch = ((Shared_ActorView *)player)->pitchOffset + ((Shared_ActorView *)player)->sway[0] - ((Shared_ActorView *)player)->viewPitchCorrection;
-    yaw = ((Shared_ActorView *)player)->kickYaw + ((Shared_ActorView *)player)->sway[1];
-    roll = ((Shared_ActorView *)player)->unk_0x072C + ((Shared_ActorView *)player)->sway[2];
-    x = player->pos.x + ((Shared_ActorView *)player)->sideOffset;
-    z = player->pos.z + ((Shared_ActorView *)player)->forwardOffset;
+    eyeHeight = ((SharedPlayer *)player)->weaponOffset.y + ((SharedPlayer *)player)->cameraHeightOffset - ((SharedPlayer *)player)->crouch;
+    pitch = ((SharedPlayer *)player)->pitch + ((SharedPlayer *)player)->sway[0] - ((SharedPlayer *)player)->viewPitch;
+    yaw = ((SharedPlayer *)player)->kickPitch + ((SharedPlayer *)player)->sway[1];
+    roll = ((SharedPlayer *)player)->strideRoll + ((SharedPlayer *)player)->sway[2];
+    x = player->pos.x + ((SharedPlayer *)player)->weaponOffset;
+    z = player->pos.z + ((SharedPlayer *)player)->weaponOffset.z;
     heading = ((LevelActor *)player)->yaw;
     y = player->pos.y;
     height = (eyeHeight < 40.96f) ? 40.96f : eyeHeight;

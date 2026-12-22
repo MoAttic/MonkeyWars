@@ -196,7 +196,7 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                          ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 195
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -254,7 +254,7 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
                           128, 50, 50, 75, 0, 0, 2);
             if (resource != 0) {
                 Camera_PostScreenMessage(&g_frontendScreenStatus,
-                              ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                              ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 249
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -309,7 +309,7 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct ScreenMessagePool *)(((struct ActorPickupCanCollect *)(player))->owner)),
+                          ((struct GameplayCamera *)(((struct ActorPickupCanCollect *)(player))->owner)),
 #line 300
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);

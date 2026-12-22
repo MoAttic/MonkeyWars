@@ -12,6 +12,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/RESOURCELOADSTATE.H"
@@ -54,7 +55,6 @@ extern void Playerai_EmptyWeaponEffectHook(void *, void *);
 
 
 
-extern struct EntryPlayerHasLinkedWorldFlagSix *Scene_GetModelRecordByIndexPointer(Shared_World *, void *);
 #line 58
 
 /* Returns the constant after g_playerForceMarkerBasisScale less the cube of its difference from the argument. */
@@ -97,8 +97,8 @@ void Playerai_EmptyHandlerAfterInitializeStateBlendToZero_de(void) {
 
 
 
-s32 Playerai_IsSpeedAboveThreshold(Shared_ActorView *actor) {
-    f32 field = actor->speed;
+s32 Playerai_IsSpeedAboveThreshold(SharedPlayer *actor) {
+    f32 field = actor->crouch;
     f32 konst = g_playerSpeedThreshold;
     s32 result = 1;
     if (!(konst < field)) {
@@ -153,18 +153,18 @@ void Playerai_UpdateCrouchClearance(Player *player, LevelActor *actor, s32 unuse
     }
 }
 
-void Playerai_UpdateActionTransitionBlend(Shared_ActorView *actor) {
+void Playerai_UpdateActionTransitionBlend(SharedPlayer *actor) {
     f32 easedBlend;
     f32 targetBlend;
     f32 blendStep;
 
     targetBlend = 0.0f;
-    if ((u32)((u16)actor->action - 9) < 4U) {
+    if ((u32)((u16)actor->actionState - 9) < 4U) {
         targetBlend = g_playerActionBlendTargetAndMinimumStep[0];
     }
-    easedBlend = actor->transitionBlend;
+    easedBlend = actor->swim;
     Graphu64_EaseValueToward(&easedBlend, targetBlend, 0.25f);
-    blendStep = easedBlend - actor->transitionBlend;
+    blendStep = easedBlend - actor->swim;
     if (blendStep < 0.0f) {
         if (-blendStep < g_playerActionBlendTargetAndMinimumStep[1]) {
             goto clamp;
@@ -173,7 +173,7 @@ void Playerai_UpdateActionTransitionBlend(Shared_ActorView *actor) {
 clamp:
         blendStep = 0.0f;
     }
-    actor->transitionBlend = actor->transitionBlend + blendStep;
+    actor->swim = actor->swim + blendStep;
 }
 
 void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
@@ -273,12 +273,12 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
 }
 
 s32 Playerai_HasLinkedWorldFlagSix(struct LinkedWorldFlagsView *object) {
-    struct EntryPlayerHasLinkedWorldFlagSix *entry;
+    const Shared_Surface *entry;
 
     if (object->flags != 0) {
         entry = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->flags)));
 #line 274
-        if (entry != 0 && (entry->flags & 0x40)) {
+        if (entry != 0 && (entry->flags52 & 0x40)) {
             return 1;
         }
     }

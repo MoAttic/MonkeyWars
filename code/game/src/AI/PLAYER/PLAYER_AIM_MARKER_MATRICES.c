@@ -52,7 +52,7 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
 
     if (((uintptr_t)(player->view))!= 0) {
 #line 54
-        origin = ((struct View *)(player->view))->position;
+        origin = ((struct GameplayCamera *)(player->view))->position;
 #line 55
     } else {
         Player_GetPlayerViewTranslation(player, &origin);
@@ -77,7 +77,7 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     aim = player->aim;
     if (((uintptr_t)(player->view))!= 0) {
 #line 77
-        height = ((struct View *)(player->view))->position.y - player->actor.behavior.muzzle.y;
+        height = ((struct GameplayCamera *)(player->view))->position.y - player->actor.behavior.muzzle.y;
 #line 78
         aimHeight = aim.y;
         height = height < 0.0f ? aimHeight + height : aimHeight - height;

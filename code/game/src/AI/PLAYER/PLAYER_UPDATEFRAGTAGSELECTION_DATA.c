@@ -88,11 +88,11 @@ void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {
 #line 87
     if (result != 0) {
         t0 = ((ModelBlend *)result)->blend;
-        t1 = ((Shared_ActorView *)actorView)->modelBlend;
+        t1 = ((SharedPlayer *)actorView)->cameraHeightOffset;
         t0 = t0 - t1;
         t0 = t0 * g_playerModelBlendRate;
         t1 = t1 + t0;
-        ((Shared_ActorView *)actorView)->modelBlend = t1;
+        ((SharedPlayer *)actorView)->cameraHeightOffset = t1;
     }
 }
 
@@ -218,9 +218,9 @@ void *Playerai_ResetProfileState(void *actorObject) {
 }
 
 s32 Playerai_IsRoundEndState(void *actorObject) {
-    Shared_ActorView *player = actorObject;
+    SharedPlayer *player = actorObject;
     s16 action;
-    action = player->action;
+    action = player->actionState;
     if ((action == 21) || (action == 19) || (action == 20)) {
         return 1;
     }
@@ -240,7 +240,7 @@ void Playerai_BuildEyeMarkerTransform(Player1680 *player) {
 
 void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerIndex) {
     struct PlayerWorldActorTables *world = playerWorld;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
     s32 eligibleOrdinal;
 
     actor = 0;
@@ -250,14 +250,14 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
 #line 249
         if (actor != 0) {
             do {
-                if ((u8)((struct Shared_ControlView *)(actor->controls))->resetFlag == 0) {
+                if ((u8)((struct Shared_ControlView *)(actor->record))->resetFlag == 0) {
 #line 252
                     if (eligibleOrdinal == (s32) eligiblePlayerIndex) {
                         return actor;
                     }
                     eligibleOrdinal += 1;
                 }
-                actor = ((Shared_ActorView *)(actor->next));
+                actor = ((SharedPlayer *)(actor->next));
 #line 258
             } while (actor != 0);
         }
@@ -267,29 +267,29 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
 
 void Playerai_ClearPlayerResetFlags(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-    Shared_ActorView *record = ((void *)(world->players));
+    SharedPlayer *record = ((void *)(world->players));
 #line 267
     while (record != 0) {
-        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
 #line 269
         if ((u8)nested->resetFlag == 1) {
             nested->resetFlag = 0;
         }
-        record = ((Shared_ActorView *)(record->next));
+        record = ((SharedPlayer *)(record->next));
 #line 273
     }
 }
 
 void Playerai_ResetAllPlayerHealth(void *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-    Shared_ActorView *record = ((void *)(world->players));
+    SharedPlayer *record = ((void *)(world->players));
 #line 279
     if (record != 0) {
         do {
-            ((struct Shared_ControlView *)(record->controls))->transientFlag = 0;
+            ((struct Shared_ControlView *)(record->record))->transientFlag = 0;
 #line 282
             Playerai_InitializePlayerHealth(record);
-            record = ((Shared_ActorView *)(record->next));
+            record = ((SharedPlayer *)(record->next));
 #line 284
         } while (record != 0);
     }
@@ -297,16 +297,16 @@ void Playerai_ResetAllPlayerHealth(void *object) {
 
 s32 Playerai_CountEligiblePlayers(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-    Shared_ActorView *record = ((void *)(world->players));
+    SharedPlayer *record = ((void *)(world->players));
 #line 291
     s32 count = 0;
     while (record != 0) {
-        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
 #line 294
         if ((u8)nested->resetFlag == 0) {
             count += 1;
         }
-        record = ((Shared_ActorView *)(record->next));
+        record = ((SharedPlayer *)(record->next));
 #line 298
     }
     return count;
@@ -314,14 +314,14 @@ s32 Playerai_CountEligiblePlayers(char *object) {
 
 s32 Playerai_CountActivePlayers(char *object) {
     struct PlayerWorldActorTables *world = (void *)object;
-    Shared_ActorView *record = ((void *)(world->players));
+    SharedPlayer *record = ((void *)(world->players));
 #line 305
     s32 count = 0;
     while (record != 0) {
-        if (record->actorState != 0) {
+        if (record->controlKind != 0) {
             count += 1;
         }
-        record = ((Shared_ActorView *)(record->next));
+        record = ((SharedPlayer *)(record->next));
 #line 311
     }
     return count;

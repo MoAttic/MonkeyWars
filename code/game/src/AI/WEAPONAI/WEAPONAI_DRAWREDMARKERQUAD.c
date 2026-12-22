@@ -100,12 +100,12 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     s32 slot;
     s32 category;
     s32 special;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
     char *indexed;
     char *scan;
 
     actor = player;
-    category = actor->actions[actor->selectedAction].category;
+    category = actor->slots[actor->selectedWeapon].category;
     if (category < 0) {
         category = 0;
     }
@@ -118,13 +118,13 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
         special = 6;
         do {
             for (slot = 0; slot < 22; slot++) {
-                if (category == actor->actions[slot].category) {
+                if (category == actor->slots[slot].category) {
                     break;
                 }
             }
             if ((slot < 22) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
                 if ((slot != special) || (actor->ammo[0] >= 11)) {
-                    if ((actor->remote == 0) || (slot < 18)) {
+                    if ((actor->computerControlled == 0) || (slot < 18)) {
                         return slot;
                     }
                 }
@@ -134,7 +134,7 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
         } while (category < 8);
     }
 
-    category = actor->actions[actor->selectedAction].category;
+    category = actor->slots[actor->selectedWeapon].category;
     if (category < 0) {
         category = 0;
     }
@@ -147,7 +147,7 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
         special = 6;
         do {
             for (slot = 0; slot < 22; slot++) {
-                if (category == actor->actions[slot].category) {
+                if (category == actor->slots[slot].category) {
                     break;
                 }
             }
@@ -307,27 +307,27 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
 
     state = ((void *)(((LevelActor *)part)->behavior.animation));
 #line 296
-    index = ((Shared_ActorView *)state)->nextWeapon;
-    unsigned_index = (u16)((Shared_ActorView *)state)->nextWeapon;
-    if ((((Shared_ActorView *)state)->selectedAction != index) || (g_world.mode != 4)) {
+    index = ((SharedPlayer *)state)->requestedWeapon;
+    unsigned_index = (u16)((SharedPlayer *)state)->requestedWeapon;
+    if ((((SharedPlayer *)state)->selectedWeapon != index) || (g_world.mode != 4)) {
         if (Weapon_IsPrimarySwitchGroup(index) != 0) {
-            ((Shared_ActorView *)state)->weaponChanged = 1;
+            ((SharedPlayer *)state)->weaponChanged = 1;
         } else if (Weapon_IsSecondarySwitchGroup(index) != 0) {
-            ((Shared_ActorView *)state)->secondaryChanged = 1;
+            ((SharedPlayer *)state)->secondaryChanged = 1;
         } else if (Weapon_IsSpecialSwitchGroup(index) != 0) {
-            ((Shared_ActorView *)state)->specialChanged = 1;
+            ((SharedPlayer *)state)->specialChanged = 1;
         }
-        ((Shared_ActorView *)state)->selectedAction = unsigned_index;
+        ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
         ((struct Dest *)body)->table = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
-        ((struct Dest *)body)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))->animationCount;
-        owner = ((void *)(((Shared_ActorView *)state)->message));
+        ((struct Dest *)body)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))->animationCount;
+        owner = ((void *)(((SharedPlayer *)state)->view));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
                 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction]))))[g_frontendScreenStatus.settings.language])));
+                ((void *)(((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))[g_frontendScreenStatus.settings.language])));
 #else
-                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((Shared_ActorView *)state)->selectedAction])))))));
+                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon])))))));
 #endif
         }
         ((struct Dest *)body)->pitch = 0;

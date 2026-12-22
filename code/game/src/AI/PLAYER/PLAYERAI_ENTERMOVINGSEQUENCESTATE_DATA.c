@@ -80,7 +80,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawVi
     CVector3 *offset;
     SharedMovement *movement;
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
-    mount=((struct Mount *)(((Shared_ActorView *)player)->mount));
+    mount=((struct Mount *)(((SharedPlayer *)player)->mount));
 #line 82
     wave=cosf(player->rideTime*g_playerRideWaveFrequency);
     wave=(((wave+g_playerRideWaveInputOffset)*g_playerRideWaveInputScale+g_playerRideWaveOutputOffset)*g_playerRideWaveOutputScale);

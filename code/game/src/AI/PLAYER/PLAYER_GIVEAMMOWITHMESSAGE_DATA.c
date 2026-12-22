@@ -13,18 +13,18 @@ void Playerai_PostMessageHistoryEntry(void *player, u8 *message, f32 size) {
     s32 count;
     s32 messageCameraAddress;
 
-    count = ((Shared_ActorView *)player)->messageIndex + 1;
-    ((Shared_ActorView *)player)->messageIndex = count;
+    count = ((SharedPlayer *)player)->historyIndex + 1;
+    ((SharedPlayer *)player)->historyIndex = count;
     if (count == 5) {
-        ((Shared_ActorView *)player)->messageIndex = 0;
+        ((SharedPlayer *)player)->historyIndex = 0;
     }
-    snprintf((char *)((Shared_ActorView *)player)->messageHistory[((Shared_ActorView *)player)->messageIndex],
-             sizeof ((Shared_ActorView *)player)->messageHistory[0], "%s", (const char *)message);
-    messageCameraAddress = ((s32)((uintptr_t)(((Shared_ActorView *)player)->message)));
+    snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
+             sizeof ((SharedPlayer *)player)->messageHistory[0], "%s", (const char *)message);
+    messageCameraAddress = ((s32)((uintptr_t)(((SharedPlayer *)player)->view)));
 #line 23
     if (messageCameraAddress != 0) {
         Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, ((void *)(messageCameraAddress)),
-                      ((Shared_ActorView *)player)->messageHistory[((Shared_ActorView *)player)->messageIndex],
+                      ((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
                       size);
     }
 }

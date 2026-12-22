@@ -19,12 +19,12 @@
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
 /* Whether the target's view reports an active shield. */
 static inline s32 Weapons_TargetShielded(TargetLockTargetView *target) {
-    View *view = ((View *)(target->view));
+    GameplayCamera *view = ((GameplayCamera *)(target->view));
 #line 22
     if (view == NULL) {
         return 0;
     }
-    return view->shieldActive != 0;
+    return view->sceneEffects.entries != 0;
 }
 /* Checks whether the player's current weapon can lock onto the target. Kind 0 and 7 targets never lock. */
 s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetView *target) {

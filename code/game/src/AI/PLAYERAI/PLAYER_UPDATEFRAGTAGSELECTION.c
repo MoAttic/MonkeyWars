@@ -790,7 +790,7 @@ static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) 
                 if (count == (s32) index) {
                     return player;
                 }
-                player = ((SharedPlayer *)(((Shared_ActorView *)player)->next));
+                player = ((SharedPlayer *)(((SharedPlayer *)player)->next));
 #line 709
                 count += 1;
             } while (player != 0);
@@ -997,7 +997,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
             if (owner == 0) {
                 blocked = 0;
             } else {
-                blocked = ((View *)(owner))->shieldActive != 0;
+                blocked = ((GameplayCamera *)(owner))->sceneEffects.entries != 0;
             }
             if (blocked == 0) {
                 Block *base;
@@ -1049,19 +1049,19 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
 
                     actor = &((FragTagLinkedActorView *)(node))->actorBlock;
                     if (((PlayerViewModeView *)(owner))->viewMode == 0) {
-                        if (((CachedPlayerModelView *)(actor))->renderFlags & 0x40000) {
+                        if (((LevelActor *)(actor))->flags & 0x40000) {
                             void *resource;
 
                             resource = Cache_RequestResource(
-                                0, ((CachedPlayerModelView *)(actor))->resourceKey,
-                                ((CachedPlayerModelView *)(actor))->resourceKey,
-                                ((CachedPlayerModelView *)(actor))->resourceFlags,
+                                0, ((LevelActor *)(actor))->resource,
+                                ((LevelActor *)(actor))->resource,
+                                ((LevelActor *)(actor))->resourceFlags,
                                 4, 0, 0, g_playerModelResourceTag, 1);
                             if (resource != 0) {
                                 void *linked;
                                 void *linkedOwner;
 
-                                linked = ((void *)(((CachedPlayerModelView *)(actor))->player));
+                                linked = ((void *)(((LevelActor *)(actor))->behavior.animation));
 #line 968
                                 Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
 #line 969
@@ -1071,11 +1071,11 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                     CVector3 delta;
 
                                     delta.x = ((ViewPositionXView *)(linkedOwner))->positionX -
-                                              ((CachedPlayerModelView *)(actor))->positionX;
+                                              ((LevelActor *)(actor))->position0.x;
                                     delta.y = 0.0f;
                                     delta.z = (((ViewPositionZView *)((((LinkedActorOwnerView *)(linked))->owner))))->positionZ -
 #line 977
-                                              ((CachedPlayerModelView *)(actor))->positionZ;
+                                              ((LevelActor *)(actor))->position0.z;
                                     GameObject_DrawBlobShadow(actor, &delta, 1);
                                 }
                                 Cache_UnlockResource(0, resource);
@@ -1136,7 +1136,7 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
                 model = Scene_FindModelIdIndex(&g_world, 3205);
             }
             if (model != -1) {
-                Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((Shared_ActorView *)player)->transform1600, &g_defaultParticleLighting, 0, -1);
+                Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
             }
         }
         if (((FragTagPlayerListView *)(player))->weaponHandle != 0 && ((FragTagPlayerListView *)(player))->alternateFireState != 0 && ((FragTagPlayerListView *)(player))->weaponHandle == ((unsigned int)(view))) {
@@ -1216,33 +1216,33 @@ extern void BuildDirectionMatrix(Matrix *, CVector3 *);
 extern void TranslateMatrix(Matrix *, f32 x, f32 y, f32 z);
 extern void SwapMatrixUpForward(Matrix *);
 extern void Graphu64_ConvertMatrixToFixed(Matrix *src, void *dst);
-static inline void buildForceMarkerTransform(Shared_ActorView *player, s32 attract, CVector3 *normal) {
+static inline void buildForceMarkerTransform(SharedPlayer *player, s32 attract, CVector3 *normal) {
     Matrix matrix;
     CVector3 offset;
     BuildDirectionMatrix(&matrix, normal);
     Graphu64_ScaleVector(&offset, normal, 5.12f);
-    Graphu64_AddVec3(&offset, &offset, &player->targetPosition);
+    Graphu64_AddVec3(&offset, &offset, &player->aimPosition);
     TranslateMatrix(&matrix, offset.x, offset.y, offset.z);
     SwapMatrixUpForward(&matrix);
-    Graphu64_ConvertMatrixToFixed(&matrix, player->transform1600);
+    Graphu64_ConvertMatrixToFixed(&matrix, player->markerTransform);
 }
 extern const float g_forceMarkerDurationEuropean;
-void Playerai_ToggleForceMarkerEuropean(Shared_ActorView *player, s32 attract) {
+void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
     void *screen;
     if (player->aimTarget != 0) {
-        if (player->marker.time > 0.0f) {
-            player->marker.time = 0;
+        if (player->zoom > 0.0f) {
+            player->zoom = 0;
             G_SoundFlat(1400);
-            screen = player->message;
+            screen = player->view;
             if (screen == 0) return;
             Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerRemovedTextEuropean[g_frontendScreenStatus.settings.language]);
         } else {
-            player->targetPosition = player->aimPoint;
-            player->attract = attract;
-            player->marker.time = g_forceMarkerDurationEuropean;
+            player->aimPosition = player->aimPoint;
+            player->zoomMode = attract;
+            player->zoom = g_forceMarkerDurationEuropean;
             buildForceMarkerTransform(player, attract, &player->aimNormal);
             G_SoundFlat(1400);
-            screen = player->message;
+            screen = player->view;
             if (screen == 0) return;
             if (attract != 0) Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerAttractTextEuropean[g_frontendScreenStatus.settings.language]);
             else Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerRepulseTextEuropean[g_frontendScreenStatus.settings.language]);

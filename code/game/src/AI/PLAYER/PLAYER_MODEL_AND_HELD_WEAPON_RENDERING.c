@@ -49,23 +49,23 @@ void Player_DrawPlayerModel(void *player, void *camera) {
     value = 102;
     if (g_gameSettings.local != 0) {
         if ((g_resultExitPending != 0) &&
-            (((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->transientFlag != 0)) {
+            (((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->transientFlag != 0)) {
 #line 52
             value = g_fragTagModelId;
         } else {
             value = g_characterModelIds[(((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character];
 #line 55
             ((LevelActor *)player)->renderPass =
-                ((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->playerId;
+                ((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->playerId;
 #line 57
         }
     }
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, player, value,
-                  ((Shared_ActorView *)player)->effectId);
+                  ((SharedPlayer *)player)->animationId);
 
 
     Gobjinst_DrawVisibleCachedActor(player, camera);
-    if (((Shared_ActorView *)player)->targeting != 0) {
+    if (((SharedPlayer *)player)->marker != 0) {
         Player_DrawRedMarkerPrism(player);
     }
 }
@@ -80,11 +80,11 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
     f32 top;
     f32 bottom;
 
-    if ((((Shared_ActorView *)player)->selectedAction != -1) &&
-        (((Shared_ActorView *)player)->lives != 0)) {
+    if ((((SharedPlayer *)player)->selectedWeapon != -1) &&
+        (((SharedPlayer *)player)->runType != 0)) {
         Geometry_InvalidateMaterialKeys();
 
-        entry = ((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]));
+        entry = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
         rect = camera->viewport;
         x = rect[0];
         y = rect[1];
@@ -96,13 +96,13 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
                       (s32)bottom, camera->clipMode);
 
         Geometry_BeginModelBatch();
-        Gobjinst_DrawVisibleCachedActor(&((Shared_ActorView *)player)->weapon, camera);
+        Gobjinst_DrawVisibleCachedActor(&((SharedPlayer *)player)->weapon, camera);
         Geometry_FlushModelBatch();
         {
             /* The held weapon's light at the weapon's grip height. It lights the first person viewmodel alone
              * (R_LIGHT_VIEWMODEL), never the character holding it. */
-            const Shared_ActorView *av = (const Shared_ActorView *)player;
-            const R_HeldWeaponLight *held = R_HeldWeaponLightFor((int)av->selectedAction);
+            const SharedPlayer *av = (const SharedPlayer *)player;
+            const R_HeldWeaponLight *held = R_HeldWeaponLightFor((int)av->selectedWeapon);
             const R_ParticleLight *wl = R_HeldWeaponLightProfile(held, (int)av->weapon.motionState);
             if (wl != 0) {
                 const LevelActor *la = (const LevelActor *)player;

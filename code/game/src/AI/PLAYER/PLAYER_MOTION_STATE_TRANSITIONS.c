@@ -42,7 +42,7 @@ void Player_InitRecordDefaults(void *record) {
 }
 
 s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
-    s16 state = ((Shared_ActorView *)player)->action;
+    s16 state = ((SharedPlayer *)player)->actionState;
     s32 blocked;
 
     if ((state == 21) || (state == 19) || (state == 20)) {
@@ -54,10 +54,10 @@ s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
         if ((((LevelActor *)bodyActor)->motionState & 0x20000) == 0) {
             return 0;
         }
-        if (((Shared_ActorView *)player)->action == 13) {
+        if (((SharedPlayer *)player)->actionState == 13) {
             return 0;
         }
-        if (((Shared_ActorView *)player)->action == 14) {
+        if (((SharedPlayer *)player)->actionState == 14) {
             return 0;
         }
         Player_SetPlayerState(player, bodyActor, 13);
@@ -67,7 +67,7 @@ s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
 }
 
 s32 Playerai_TryEnterBodyFlagState(void *player, void *bodyActor) {
-    s16 state = ((Shared_ActorView *)player)->action;
+    s16 state = ((SharedPlayer *)player)->actionState;
     s32 blocked;
     s32 flags;
 
@@ -79,10 +79,10 @@ s32 Playerai_TryEnterBodyFlagState(void *player, void *bodyActor) {
     if (blocked == 0) {
         if ((((MovementDescriptor *)(((LevelActor *)bodyActor)->definition)))->body.header.flags & 1) {
 #line 81
-            if (((Shared_ActorView *)player)->action == 38) {
+            if (((SharedPlayer *)player)->actionState == 38) {
                 return 0;
             }
-            if (((Shared_ActorView *)player)->unk_0x0664 & 0x8000) {
+            if (((SharedPlayer *)player)->stateTimer & 0x8000) {
                 return 0;
             }
             flags = ((LevelActor *)bodyActor)->motionState;
@@ -102,13 +102,13 @@ fire:
 s32 Player_TryStartJump(void *player, LevelActor *actor) {
     f32 jumpDelay;
 
-    if (((Shared_ActorView *)player)->unk_0x07E8 == 0) {
-        jumpDelay = ((Shared_ActorView *)player)->unk_0x06E4;
+    if (((SharedPlayer *)player)->zoomed == 0) {
+        jumpDelay = ((SharedPlayer *)player)->jumpDelay;
         if (!(g_playerJumpInputDelayLimit < jumpDelay)) {
             if (!(actor->motionState & 0xC0000)) {
                 if ((((MovementDescriptor *)(actor->definition)))->body.header.flags & 2) {
 #line 109
-                    if ((((Shared_ActorView *)player)->unk_0x06B0 & 0x10) && (((Shared_ActorView *)player)->stun <= 0.0f)) {
+                    if ((((SharedPlayer *)player)->actionFlags & 0x10) && (((SharedPlayer *)player)->jumpCooldown <= 0.0f)) {
                         Player_SetPlayerState(player, actor, 5);
                         return 1;
                     }

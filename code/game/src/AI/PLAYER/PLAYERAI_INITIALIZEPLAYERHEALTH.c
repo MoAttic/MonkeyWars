@@ -115,16 +115,16 @@ void Playerai_UpdateTargetFacing(void *player, void *body) {
     f32 comparisonAngle;
 
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    if (((Shared_ActorView *)player)->targeting != 0) {
+    if (((SharedPlayer *)player)->marker != 0) {
         aimRotation = Playerai_ComputeAimRotation(player, &aimTarget, &aimWords);
         if (aimTarget != 0) {
-            position = &((Shared_ActorView *)player)->position.vector.x;
-            if (!(g_playerTargetFacingDistanceLimits[1] < Graphu64_GetPointDistance(position, &((Shared_ActorView *)aimTarget)->position.vector.x))) {
-                if (CCollision_SweepPoint(player, ((Shared_ActorView *)player)->position.vector,
-                                     ((Shared_ActorView *)aimTarget)->position.vector,
+            position = &((SharedPlayer *)player)->actor.position0.x;
+            if (!(g_playerTargetFacingDistanceLimits[1] < Graphu64_GetPointDistance(position, &((SharedPlayer *)aimTarget)->actor.position0.x))) {
+                if (CCollision_SweepPoint(player, ((SharedPlayer *)player)->actor.position0,
+                                     ((SharedPlayer *)aimTarget)->actor.position0,
                                      &g_particleCollisionProbeResult) == 0 ||
                     ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == aimTarget) {
-                    Graphu64_SubtractVectors(&toTarget, &((Shared_ActorView *)aimTarget)->position.vector, (CVector3 *)position);
+                    Graphu64_SubtractVectors(&toTarget, &((SharedPlayer *)aimTarget)->actor.position0, (CVector3 *)position);
                     targetAngle = Graphu64_GetHorizontalAngle(&toTarget);
                     Graphu64_WrapPeriodicValue(&targetAngle);
                     Graphu64_WrapPeriodicValue(&((LevelActor *)body)->yaw);

@@ -14,20 +14,20 @@
 
 
 
-extern void Gsky_ProjectToScreen(View *, CVector3 *, f32 *, f32 *);
+extern void Gsky_ProjectToScreen(GameplayCamera *, CVector3 *, f32 *, f32 *);
 
-void Playerai_DrawProjectedAimIcon(View *view, CVector3 *point, s32 icon, f32 frame, f32 scale, f32 size) {
+void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 icon, f32 frame, f32 scale, f32 size) {
     f32 x;
     f32 y;
     f32 offset;
 
     if (icon == 730 || icon == 740 || icon == 700 || icon == 751 || icon == 752
         || icon == 753 || icon == 754) {
-        x = view->viewport[2] + view->viewport[0] * 0.5f;
-        y = view->viewport[3] + view->viewport[1] * 0.5f;
+        x = view->viewWidth[2] + view->viewWidth[0] * 0.5f;
+        y = view->viewWidth[3] + view->viewWidth[1] * 0.5f;
     } else {
-        if (!(view->normal.x * point->x + view->normal.y * point->y + view->normal.z * point->z
-              <= view->distance)) {
+        if (!(view->clipPlanes[5].x * point->x + view->clipPlanes[5].y * point->y + view->clipPlanes[5].z * point->z
+              <= view->clipPlanes[5].w)) {
             return;
         }
         Gsky_ProjectToScreen(view, point, &x, &y);
@@ -36,8 +36,8 @@ void Playerai_DrawProjectedAimIcon(View *view, CVector3 *point, s32 icon, f32 fr
             return;
         }
         if (g_gameSettings.local != 0) {
-            x = view->viewport[2] + x / g_hudReferenceViewportWidth * view->viewport[0];
-            y = view->viewport[3] + y / g_hudReferenceViewportHeight * view->viewport[1];
+            x = view->viewWidth[2] + x / g_hudReferenceViewportWidth * view->viewWidth[0];
+            y = view->viewWidth[3] + y / g_hudReferenceViewportHeight * view->viewWidth[1];
         }
     }
     offset = scale * size - 1.0f;

@@ -90,7 +90,7 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
 
 void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position, void *excludedPlayer) {
     f32 nearestDistanceSquared;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
     void *nearestPlayer;
     f32 dx, dy, dz, distSq;
 
@@ -113,7 +113,7 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
                     nearestPlayer = actor;
                 }
             }
-            actor = ((Shared_ActorView *)(actor->next));
+            actor = ((SharedPlayer *)(actor->next));
 #line 115
         } while (actor != 0);
     }
@@ -123,12 +123,12 @@ void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position,
 s32 Player_GetPlayerIndex(void *world, void *playerAddress)
 {
     CPlayerPool *pool = world;
-    return (s32)((Shared_ActorView *)playerAddress - (Shared_ActorView *)pool->m_Players);
+    return (s32)((SharedPlayer *)playerAddress - (SharedPlayer *)pool->m_Players);
 }
 
 void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
     Round *round = (Round *)object;
-    Shared_ActorView *record = ((Shared_ActorView *)(round->players));
+    SharedPlayer *record = ((SharedPlayer *)(round->players));
 #line 129
     if (record != 0) {
         do {
@@ -136,7 +136,7 @@ void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
 #line 132
                 return record;
             }
-            record = ((Shared_ActorView *)(record->next));
+            record = ((SharedPlayer *)(record->next));
 #line 135
         } while (record != 0);
     }
@@ -148,7 +148,7 @@ void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex) {
     if (playerIndex >= (u32)pool->m_ActiveList.count) return 0;
     SharedPlayer *player = pool->m_ActiveList.head;
     for (u32 i = 0; i < playerIndex; ++i)
-        player = ((Shared_ActorView *)player)->next;
+        player = ((SharedPlayer *)player)->next;
     return player;
 }
 
@@ -164,7 +164,7 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
 #line 170
         if (result != 0) {
             do {
-                playerView = ((void *)(((Shared_ActorView *)result)->message));
+                playerView = ((void *)(((SharedPlayer *)result)->view));
 #line 173
                 if (playerView != 0 && ((GameplayCamera *)playerView)->messageList.flag == 0) {
                     if (currentViewIndex == (s32) viewPlayerIndex) {
@@ -172,7 +172,7 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
                     }
                     currentViewIndex += 1;
                 }
-                result = ((void *)(((Shared_ActorView *)result)->next));
+                result = ((void *)(((SharedPlayer *)result)->next));
 #line 180
             } while (result != 0);
         }
@@ -181,7 +181,7 @@ void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex
 }
 
 int Playerai_BeginRoundEnd(char *forcePlayerList) {
-    Shared_ActorView *p;
+    SharedPlayer *p;
     int count;
     CGameStatus *s;
     CGameStatus *t;
@@ -194,9 +194,9 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
         return 0;
     }
     count = 0;
-    for (p = ((Shared_ActorView *)(((ForcePlayerList *)forcePlayerList)->head)); p != 0; p = ((Shared_ActorView *)(p->next))) {
+    for (p = ((SharedPlayer *)(((ForcePlayerList *)forcePlayerList)->head)); p != 0; p = ((SharedPlayer *)(p->next))) {
 #line 201
-        if (((struct Shared_ControlView *)(p->controls))->roundEnded == 1) {
+        if (((struct Shared_ControlView *)(p->record))->roundEnded == 1) {
 #line 202
             count++;
         }
@@ -257,23 +257,23 @@ void Playerai_EndRound(void *roundContext) {
 
 /** Find the first linked record whose nested flags include either type marker. */
 void *Playerai_FindPlayerWithMarker(char *object) {
-    Shared_ActorView *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
+    SharedPlayer *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 255
     while (record != 0) {
-        Shared_ControlView *nested = ((Shared_ControlView *)(record->controls));
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
 #line 257
         if (nested->transientFlag == 1 ||
             (u8)nested->resetFlag == 1) {
             return record;
         }
-        record = ((Shared_ActorView *)(record->next));
+        record = ((SharedPlayer *)(record->next));
 #line 262
     }
     return record;
 }
 
 void Playerai_ResetPlayerControllers(struct Context *object) {
-    Shared_ActorView *record = ((void *)(object->head));
+    SharedPlayer *record = ((void *)(object->head));
 #line 268
     if (record != 0) {
         do {
@@ -281,7 +281,7 @@ void Playerai_ResetPlayerControllers(struct Context *object) {
 #line 271
             (((struct IntegerStateD4 *)(record->controller)))->clearedWord = 0;
 #line 272
-            record = ((Shared_ActorView *)(record->next));
+            record = ((SharedPlayer *)(record->next));
 #line 273
         } while (record != 0);
     }
@@ -301,15 +301,15 @@ void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
 }
 
 s32 Playerai_CountLocalActivePlayers(struct Context *context) {
-    Shared_ActorView *record = ((void *)(context->head));
+    SharedPlayer *record = ((void *)(context->head));
 #line 290
     s32 count = 0;
     if (record != 0) {
         do {
-            if (record->actionEnabled != 0 && record->remote == 0) {
+            if (record->actionEnabled != 0 && record->computerControlled == 0) {
                 count += 1;
             }
-            record = ((Shared_ActorView *)(record->next));
+            record = ((SharedPlayer *)(record->next));
 #line 297
         } while (record != 0);
     }
@@ -336,24 +336,24 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     s32 new_value;
     f32 saved_value;
 
-    base = &((Shared_ActorView *)player)->weapon;
-    old_value = ((Shared_ActorView *)player)->effectId;
+    base = &((SharedPlayer *)player)->weapon;
+    old_value = ((SharedPlayer *)player)->animationId;
     saved_value = g_frameElapsedTime;
     base->renderFlags = 0x10;
     base->flags &= 0xFFFDFFFF;
     Gobjinst_UpdateActorController(base);
-    if (((Shared_ActorView *)player)->stun <= 0.0f) {
+    if (((SharedPlayer *)player)->jumpCooldown <= 0.0f) {
         Gobjinst_UpdateActorRootDisplacement(base);
     }
-    new_value = ((Shared_ActorView *)player)->effectId;
+    new_value = ((SharedPlayer *)player)->animationId;
     g_frameElapsedTime = saved_value;
     if (old_value != new_value) {
         ((LevelActor *)player)->currentTrack.blending = 0;
     }
-    ((Shared_ActorView *)player)->weapon.position0 = ((LevelActor *)player)->position0;
-    ((Shared_ActorView *)player)->weapon.yaw = ((LevelActor *)player)->yaw;
-    ((Shared_ActorView *)player)->weapon.model = ((LevelActor *)player)->model;
-    ((Shared_ActorView *)player)->weapon.rotation = ((LevelActor *)player)->rotation;
+    ((SharedPlayer *)player)->weapon.position0 = ((LevelActor *)player)->position0;
+    ((SharedPlayer *)player)->weapon.yaw = ((LevelActor *)player)->yaw;
+    ((SharedPlayer *)player)->weapon.model = ((LevelActor *)player)->model;
+    ((SharedPlayer *)player)->weapon.rotation = ((LevelActor *)player)->rotation;
 }
 
 f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
@@ -376,7 +376,7 @@ f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
 
 s32 Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId) {
     void *p = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((Shared_ActorView *)aimPlayer)->weapon.behavior.fireMode == 1) {
+    if (((SharedPlayer *)aimPlayer)->weapon.behavior.fireMode == 1) {
         return ((GlobalState *)p)->primaryFireMode;
     }
     return ((GlobalState *)p)->alternateFireMode;
@@ -387,7 +387,7 @@ s16 Playerai_GetWeaponClassId(Player *player, s32 weaponId) {
     WeaponInfo *weaponDefinition;
 
     weaponDefinition = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((Shared_ActorView *)player)->weapon.behavior.fireMode == 1) {
+    if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->weaponClass));
 #line 375
     } else {
@@ -405,7 +405,7 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     s32 ammoSlot;
     WeaponInfo *weapon;
 
-    if ((weaponId == 1) && (((Shared_ActorView *)actor)->actions[1].kind != 0)) {
+    if ((weaponId == 1) && (((SharedPlayer *)actor)->slots[1].kind != 0)) {
         return -1;
     }
     weapon = ((void *)(g_weaponInfoByType[weaponId]));
@@ -422,7 +422,7 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
         ammoSlot = -1;
     }
     if (ammoSlot != -1) {
-        return ((Shared_ActorView *)actor)->ammo[ammoSlot];
+        return ((SharedPlayer *)actor)->ammo[ammoSlot];
     }
     return -1;
 }
@@ -432,7 +432,7 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     s32 ammoClassId;
     WeaponInfo *weapon;
 
-    weapon = ((void *)(g_weaponInfoByType[((Shared_ActorView *)player)->selectedAction]));
+    weapon = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
     if (((Player *)player)->gear == 1) {
         selectedClassEntry = ((s16 *)(weapon->weaponClass));
 #line 417
@@ -456,9 +456,9 @@ s32 Player_GetMaxHealth(void *player) {
     s32 value;
     s8 type;
 
-    if (g_gameSettings.counters.enabled != 0 && (((struct PlayerProfileStatusView *)(((Shared_ActorView *)o)->controls)))->display != 0) {
+    if (g_gameSettings.counters.enabled != 0 && (((struct PlayerProfileStatusView *)(((SharedPlayer *)o)->record)))->display != 0) {
 #line 437
-        type = (((struct PlayerProfileStatusView *)(((Shared_ActorView *)o)->controls)))->kind;
+        type = (((struct PlayerProfileStatusView *)(((SharedPlayer *)o)->record)))->kind;
 #line 438
         if (type == 11) {
             value = 0x19000;
@@ -476,8 +476,8 @@ s32 Player_GetMaxHealth(void *player) {
         value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health << 8;
 #line 451
     }
-    if (g_gameSettings.controllerMode == 1 && ((Shared_ActorView *)o)->remote == 0) {
-        value += g_characterHealthBonuses[((Shared_ActorView *)o)->mode].value;
+    if (g_gameSettings.controllerMode == 1 && ((SharedPlayer *)o)->computerControlled == 0) {
+        value += g_characterHealthBonuses[((SharedPlayer *)o)->playerIndex].value;
     }
     return value;
 }
@@ -539,7 +539,7 @@ int Playerai_SetPositionAndFloor(void *player, void *newPosition) {
     flag = Scene_FindFloorPolygon(&g_world, src);
     ((LevelActor *)player)->position0 = *src;
     ((LevelActor *)player)->model = flag;
-    ((Shared_ActorView *)player)->weapon.position0 = *src;
-    ((Shared_ActorView *)player)->weapon.model = flag;
+    ((SharedPlayer *)player)->weapon.position0 = *src;
+    ((SharedPlayer *)player)->weapon.model = flag;
     return flag != 0;
 }

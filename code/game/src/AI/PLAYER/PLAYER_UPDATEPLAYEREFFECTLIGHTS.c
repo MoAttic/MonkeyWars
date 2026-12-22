@@ -197,85 +197,85 @@ void Player_UpdatePlayerEffectLights(struct Player *player) {
     struct PlayerEffectLight *light;
     s32 flicker;
     if (g_gameSettings.flags & 0x4000) {
-        ((Shared_ActorView *)player)->rangeTimer = 0.0f;
-    } else if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))!= 0) {
+        ((SharedPlayer *)player)->powerupCountdown = 0.0f;
+    } else if (((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))!= 0) {
 #line 186
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))))));
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))))));
 #line 187
-        ((((Shared_ActorView *)player)->rangeNodes[2]) = (void *)(0));
+        ((((SharedPlayer *)player)->effectLights[2]) = (void *)(0));
 #line 188
     }
-    if (((Shared_ActorView *)player)->rangeTimer != 0.0f) {
-        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[0]));
+    if (((SharedPlayer *)player)->powerupCountdown != 0.0f) {
+        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[0]));
 #line 191
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
         }
         if (light != 0) {
-            ((((Shared_ActorView *)player)->rangeNodes[0]) = ((struct RangeNode *)light));
+            ((((SharedPlayer *)player)->effectLights[0]) = ((struct RangeNode *)light));
 #line 196
             placePlayerLight(player, light, g_playerFirstLightForwardOffset, &g_playerFirstLightHeight, &g_playerFirstLightRadius);
         }
-        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[1]));
+        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[1]));
 #line 199
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, g_playerSecondaryLightPattern);
         }
         if (light != 0) {
-            ((((Shared_ActorView *)player)->rangeNodes[1]) = ((struct RangeNode *)light));
+            ((((SharedPlayer *)player)->effectLights[1]) = ((struct RangeNode *)light));
 #line 204
             placePlayerLight(player, light, g_playerSecondLightForwardOffset, &g_playerSecondLightHeight, &PLAYER_SECOND_LIGHT_RADIUS);
         }
-        if (((Shared_ActorView *)player)->rangeTimer < g_playerRangeLightFirstInterval) {
+        if (((SharedPlayer *)player)->powerupCountdown < g_playerRangeLightFirstInterval) {
             flicker = 1;
-            if (((Shared_ActorView *)player)->rangeTimer < g_playerRangeLightSecondInterval) {
+            if (((SharedPlayer *)player)->powerupCountdown < g_playerRangeLightSecondInterval) {
                 flicker ^= (Graphu64_NextRandom() % 100) < 50;
             } else {
                 if ((Graphu64_NextRandom() % 100) < 15) {
                     flicker = 0;
                 }
             }
-            if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))!= 0) {
+            if (((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))!= 0) {
 #line 216
-                (((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[0])))->active = flicker;
+                (((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[0])))->active = flicker;
 #line 217
             }
-            if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))!= 0) {
+            if (((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))!= 0) {
 #line 219
-                (((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[1])))->active = flicker;
+                (((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[1])))->active = flicker;
 #line 220
             }
         }
     } else {
-        if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))!= 0) {
 #line 224
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[0]))))));
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))))));
 #line 225
-            ((((Shared_ActorView *)player)->rangeNodes[0]) = (void *)(0));
+            ((((SharedPlayer *)player)->effectLights[0]) = (void *)(0));
 #line 226
         }
-        if (((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))!= 0) {
 #line 228
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[1]))))));
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))))));
 #line 229
-            ((((Shared_ActorView *)player)->rangeNodes[1]) = (void *)(0));
+            ((((SharedPlayer *)player)->effectLights[1]) = (void *)(0));
 #line 230
         }
     }
     if (g_gameSettings.flags & 0x4000) {
-        light = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[2]));
+        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[2]));
 #line 234
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
         }
         if (light != 0) {
-            ((((Shared_ActorView *)player)->rangeNodes[2]) = ((struct RangeNode *)light));
+            ((((SharedPlayer *)player)->effectLights[2]) = ((struct RangeNode *)light));
 #line 239
             placePlayerLight(player, light, 0.0f, &g_playerRangeLightHeight, &g_playerRangeLightRadius);
         }
-        if ((((Shared_ActorView *)player)->actionFlags & 0x20) && ((uintptr_t)(((Shared_ActorView *)player)->rangeNodes[2]))!= 0) {
+        if ((((SharedPlayer *)player)->inputFlags & 0x20) && ((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))!= 0) {
 #line 242
-            struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(((Shared_ActorView *)player)->rangeNodes[2]));
+            struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[2]));
 #line 243
             if (((void *)(entry->pattern)) == PLAYER_MODE_LIGHT_PATTERN) {
                 ((entry->pattern) = (g_playerAlternateModeLightPattern));

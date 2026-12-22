@@ -4,6 +4,8 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/GAMEPLAY_MOVEMENT.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "TYPES.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
@@ -49,19 +51,19 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
         if (player->computerControlled == 0) {
             switch (player->playerIndex) {
             case 0:
-                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 52
                 break;
             case 1:
-                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 55
                 break;
             case 2:
-                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 58
                 break;
             case 3:
-                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+                Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 61
                 break;
             }
@@ -105,10 +107,10 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
     } else if (((uintptr_t)(player->view))!= 0) {
 #line 97
         if (player->runType != 0) {
-            Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 99
         } else {
-            Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
+            Menu_OpenDialog(((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 101
         }
     }
@@ -122,7 +124,6 @@ extern u8 g_playerSequenceSavedViewBytes[];
 
 extern void Playerai_AdvanceCurrentRunEndState(void);
 
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 extern s32 CCinema_RequestTrackWithCallbacks(s32 requestId, void *requestContextCallback, VoidCallback completionCallback);
 extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
 
@@ -136,6 +137,7 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
     s32 enabled;
     u32 resource_flags;
     void *resource;
+    const Shared_Surface *modelRecord;
     s32 i;
 
     enabled = 1;
@@ -143,10 +145,10 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
 
     if (((uintptr_t)(playerActor->modelRecordIndexPointer))!= 0) {
 #line 133
-        resource = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(playerActor->modelRecordIndexPointer)));
+        modelRecord = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(playerActor->modelRecordIndexPointer)));
 #line 134
-        if (resource != 0) {
-            resource_flags = ((PlayerSequenceResourceView *)(resource))->resourceFlagBits;
+        if (modelRecord != 0) {
+            resource_flags = modelRecord->flags;
         }
     }
 

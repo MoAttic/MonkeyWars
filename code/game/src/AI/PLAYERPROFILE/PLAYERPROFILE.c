@@ -424,7 +424,7 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
 
     object = ((char *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 394
-    handOffset = ((WeaponInfo *) ((void *)(g_weaponInfoByType[((Shared_ActorView *)object)->selectedAction])))->handOffset;
+    handOffset = ((WeaponInfo *) ((void *)(g_weaponInfoByType[((SharedPlayer *)object)->selectedWeapon])))->handOffset;
     if (g_weaponHandMirrorX != 0) {
         handOffset.x = -handOffset.x;
     }
@@ -437,10 +437,10 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
     Graphu64_ScaleVector(&scaledOffset, &((LevelActor *)weaponActor)->scale, 0.1f);
     Graphu64_BuildScaleMatrix(&offsetMatrix, scaledOffset.x, scaledOffset.y, scaledOffset.z);
     Graphu64_ScaleVector(&handOffset, &handOffset, -10.24f);
-    if (((Shared_ActorView *)object)->message != 0) {
-        Graphu64_GetMatrixTranslation(&(((GameplayCamera *)(((Shared_ActorView *)object)->message)))->viewOrient, &position);
+    if (((SharedPlayer *)object)->view != 0) {
+        Graphu64_GetMatrixTranslation(&(((GameplayCamera *)(((SharedPlayer *)object)->view)))->viewOrient, &position);
 #line 409
-        MatrixFromQuaternion((CQuatern *)(&(((GameplayCamera *)(((Shared_ActorView *)object)->message)))->orientation),
+        MatrixFromQuaternion((CQuatern *)(&(((GameplayCamera *)(((SharedPlayer *)object)->view)))->orientation),
                       &worldMatrix);
 #line 411
     } else {

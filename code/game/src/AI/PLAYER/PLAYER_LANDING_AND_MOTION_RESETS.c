@@ -45,8 +45,8 @@ extern void Player_ReleaseObjectHandles(struct ItemsHandleOwner *object);
 void Player_AbsorbImpact(void *player, LevelActor *actor) {
     f32 value;
     f32 minimum;
-    ((Shared_ActorView *)player)->forwardSpeed *= g_playerImpactHorizontalDamping;
-    ((Shared_ActorView *)player)->lateralSpeed *= g_playerImpactHorizontalDamping;
+    ((SharedPlayer *)player)->movementSpeed *= g_playerImpactHorizontalDamping;
+    ((SharedPlayer *)player)->sideSpeed *= g_playerImpactHorizontalDamping;
 
     value = actor->position1.y * g_playerImpactVerticalDamping;
     minimum = g_playerImpactMinimumVerticalSpeed;
@@ -55,8 +55,8 @@ void Player_AbsorbImpact(void *player, LevelActor *actor) {
         actor->position1.y = minimum;
     }
 
-    ((Shared_ActorView *)player)->collisionState = 0;
-    Gsky_ResetHeadBob(((struct GameplayCamera *)(((Shared_ActorView *)player)->message)));
+    ((SharedPlayer *)player)->collisionState = 0;
+    Gsky_ResetHeadBob(((struct GameplayCamera *)(((SharedPlayer *)player)->view)));
 #line 60
     TeamSelect_EmptyWeaponWheelHook();
 
@@ -77,10 +77,10 @@ void Player_AbsorbImpact(void *player, LevelActor *actor) {
 
 
 void Player_DampMotion(void *actorState, void *levelActor) {
-    Shared_ActorView *actor = actorState;
+    SharedPlayer *actor = actorState;
     LevelActor *other = levelActor;
-    actor->forwardSpeed = actor->forwardSpeed * (g_playerMotionDamping);
-    actor->lateralSpeed = actor->lateralSpeed * (g_playerMotionDamping);
+    actor->movementSpeed = actor->movementSpeed * (g_playerMotionDamping);
+    actor->sideSpeed = actor->sideSpeed * (g_playerMotionDamping);
     other->position1.y = other->position1.y * (g_playerMotionDamping);
 }
 
@@ -153,8 +153,8 @@ void Player_AimPreviousPositionAtReset(void *aimPlayerState) {
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
 
-    weaponAimPositionPtr = &((Shared_ActorView *)aimPlayerState)->weapon.behavior.initialPosition;
-    Graphu64_SubtractVectors(&vector, &((Shared_ActorView *)aimPlayerState)->resetPosition, weaponAimPositionPtr);
+    weaponAimPositionPtr = &((SharedPlayer *)aimPlayerState)->weapon.behavior.initialPosition;
+    Graphu64_SubtractVectors(&vector, &((SharedPlayer *)aimPlayerState)->resetPosition, weaponAimPositionPtr);
     Graphu64_NormalizeVec3(&vector);
     Graphu64_ScaleVector(&vector, &vector, 30.0f);
     Graphu64_AddVec3(&((Player *)aimPlayerState)->previousPosition, weaponAimPositionPtr, &vector);
@@ -165,10 +165,10 @@ void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(void) {
 
 void Player_ResetStunAndReleaseHandles(void *widget) {
     LevelActor *actor = widget;
-    Shared_ActorView *player = widget;
+    SharedPlayer *player = widget;
     actor->flags &= 0xFF7FFFFF;
-    player->stun = 0;
-    player->marker.time = 0.0f;
+    player->jumpCooldown = 0;
+    player->zoom = 0.0f;
     actor->flags |= 0x01000000;
     Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(((uintptr_t)(widget)))));
 #line 173
@@ -179,11 +179,11 @@ void Player_EmptyHandlerAfterResetStunAndReleaseHandles_de(void) {
 
 /** Reset two object fields and replace the control word's mode bit. */
 void Player_ResetStunFlags(void *actorState) {
-    Shared_ActorView *actor = actorState;
-    actor->flags &= 0xFF7FFFFF;
-    actor->stun = 0;
-    actor->marker.word = 0;
-    actor->flags |= 0x01000000;
+    SharedPlayer *actor = actorState;
+    actor->actor.flags &= 0xFF7FFFFF;
+    actor->jumpCooldown = 0;
+    actor->zoom = 0;
+    actor->actor.flags |= 0x01000000;
 }
 
 /** Perform the no-op callback at VRAM 0x8022D278. */

@@ -107,7 +107,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team0SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team0SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team0SelectedNotice)));
 #line 106
 #endif
             G_SoundFlat(742);
@@ -118,7 +118,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team1SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team1SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team1SelectedNotice)));
 #line 116
 #endif
             G_SoundFlat(740);
@@ -129,7 +129,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team2SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team2SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team2SelectedNotice)));
 #line 126
 #endif
             G_SoundFlat(744);
@@ -140,7 +140,7 @@ run:
 #elif defined(VERSION_EU_X)
             Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team3SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team3SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team3SelectedNotice)));
 #line 136
 #endif
             G_SoundFlat(748);

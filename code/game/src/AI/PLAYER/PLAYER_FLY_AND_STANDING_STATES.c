@@ -62,25 +62,25 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
     s32 result;
     void *data;
 
-    if (((PlayerFlyModeView *)player)->action == 0 &&
-        !(((PlayerFlyModeView *)player)->motionFlags & 0xE000)) {
-        ((PlayerFlyModeView *)player)->action = 1;
+    if (((SharedPlayer *)player)->actionState == 0 &&
+        !(((SharedPlayer *)player)->inputFlags & 0xE000)) {
+        ((SharedPlayer *)player)->actionState = 1;
     }
-    ((PlayerFlyModeView *)player)->lean = 0;
+    ((SharedPlayer *)player)->strideRoll = 0;
 
     held = g_playerFlyYawInputScale[1];
     Graphu64_EaseValueToward(&((PlayerFlyBodyView *)(bodyActor))->yaw,
                   ((PlayerFlyBodyView *)bodyActor)->yaw +
-                      (f32)(((ControllerAxesView *)(((PlayerFlyModeView *)player)->controller)))->x * g_playerFlyYawInputScale[0],
+                      (f32)(((ControllerAxesView *)(((SharedPlayer *)player)->controller)))->x * g_playerFlyYawInputScale[0],
 #line 73
                   held);
-    Graphu64_EaseValueToward(&((PlayerFlyModeView *)(player))->pitch,
-                  ((PlayerFlyModeView *)player)->pitch +
-                      (f32)-(((ControllerAxesView *)(((PlayerFlyModeView *)player)->controller)))->y * g_playerFlyPitchInputScale[0],
+    Graphu64_EaseValueToward(&((SharedPlayer *)(player))->pitch,
+                  ((SharedPlayer *)player)->pitch +
+                      (f32)-(((ControllerAxesView *)(((SharedPlayer *)player)->controller)))->y * g_playerFlyPitchInputScale[0],
 #line 77
                   held);
 
-    value = ((PlayerFlyModeView *)player)->lateralInput;
+    value = ((SharedPlayer *)player)->liftInput;
     if (value != 0.0f) {
         f32 step;
         f32 limit;
@@ -90,14 +90,14 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         } else {
             limit = value * g_playerFlyForwardSpeedScale;
         }
-        ((PlayerFlyModeView *)player)->forwardSpeed =
-            Graphu64_IntegrateBoundedValue(((PlayerFlyModeView *)player)->forwardSpeed, step, limit);
+        ((SharedPlayer *)player)->movementSpeed =
+            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed, step, limit);
     } else {
-        ((PlayerFlyModeView *)player)->forwardSpeed =
-            Graphu64_DecayToZero(((PlayerFlyModeView *)player)->forwardSpeed, g_playerFlyForwardSpeedDecay);
+        ((SharedPlayer *)player)->movementSpeed =
+            Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed, g_playerFlyForwardSpeedDecay);
     }
 
-    value = ((PlayerFlyModeView *)player)->forwardInput;
+    value = ((SharedPlayer *)player)->strafe;
     if (value != 0.0f) {
         f32 step;
         f32 limit;
@@ -107,14 +107,14 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         } else {
             limit = value * g_playerFlyRightSpeedScale;
         }
-        ((PlayerFlyModeView *)player)->lateralSpeed =
-            Graphu64_IntegrateBoundedValue(((PlayerFlyModeView *)player)->lateralSpeed, step, limit);
+        ((SharedPlayer *)player)->sideSpeed =
+            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed, step, limit);
     } else {
-        ((PlayerFlyModeView *)player)->lateralSpeed =
-            Graphu64_DecayToZero(((PlayerFlyModeView *)player)->lateralSpeed, g_playerFlyStrafeSpeedDecay);
+        ((SharedPlayer *)player)->sideSpeed =
+            Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed, g_playerFlyStrafeSpeedDecay);
     }
 
-    flags = ((PlayerFlyModeView *)player)->motionFlags;
+    flags = ((SharedPlayer *)player)->inputFlags;
     if (flags & 0x10) {
         ((PlayerFlyBodyView *)bodyActor)->verticalSpeed =
             Graphu64_IntegrateBoundedValue(((PlayerFlyBodyView *)bodyActor)->verticalSpeed, g_playerFlyRiseAcceleration, 71.68f);
@@ -130,30 +130,30 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         f32 angle;
         angle = ((PlayerFlyBodyView *)bodyActor)->yaw;
         angle += (held = g_playerFlyPositiveYawPeriod);
-        direction.x = ((PlayerFlyModeView *)player)->forwardSpeed * sinf(angle);
+        direction.x = ((SharedPlayer *)player)->movementSpeed * sinf(angle);
     }
     direction.y = ((PlayerFlyBodyView *)bodyActor)->verticalSpeed;
-    direction.z = ((PlayerFlyModeView *)player)->forwardSpeed *
+    direction.z = ((SharedPlayer *)player)->movementSpeed *
                   cosf(((PlayerFlyBodyView *)bodyActor)->yaw + held);
     held = g_playerFlyNegativeYawPeriod;
-    direction.x += ((PlayerFlyModeView *)player)->lateralSpeed *
+    direction.x += ((SharedPlayer *)player)->sideSpeed *
                    sinf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
-    direction.z += ((PlayerFlyModeView *)player)->lateralSpeed *
+    direction.z += ((SharedPlayer *)player)->sideSpeed *
                    cosf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
 
     Graphu64_ScaleVector(&direction, &direction, g_frameElapsedTime);
-    Graphu64_AddVec3(&((PlayerFlyModeView *)(player))->previousPosition,
-                  &((PlayerFlyModeView *)(player))->previousPosition, &direction);
+    Graphu64_AddVec3(&((SharedPlayer *)(player))->movementPosition,
+                  &((SharedPlayer *)(player))->movementPosition, &direction);
     result = Scene_FindFloorPolygon(&g_world, &((PlayerFlyBodyView *)bodyActor)->position);
     if (result != 0) {
         ((PlayerFlyBodyView *)bodyActor)->model = result;
     }
 
-    if (((PlayerFlyModeView *)player)->action == 1 &&
-        (((PlayerFlyModeView *)player)->motionFlags & 0xE000) == 0xE000 &&
-        (((PlayerFlyModeView *)player)->inputFlags & 0xE000)) {
+    if (((SharedPlayer *)player)->actionState == 1 &&
+        (((SharedPlayer *)player)->inputFlags & 0xE000) == 0xE000 &&
+        (((SharedPlayer *)player)->actionFlags & 0xE000)) {
         Player_SetPlayerState(player, bodyActor, 2);
-        data = ((void *)(((PlayerFlyModeView *)player)->view));
+        data = ((void *)(((SharedPlayer *)player)->view));
 #line 153
         if (data != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus, data, &s_flyModeOffText);

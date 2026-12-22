@@ -21,7 +21,7 @@ extern void Particle_ReleaseOwnerEmitters(void *world, s32 owner);
 
 void Player_SetPlayerResetPosition(void *actorObject, CVector3 *newResetPosition)
 {
-  Shared_ActorView *player = actorObject;
+  SharedPlayer *player = actorObject;
   void *positionRecord;
   player->resetPosition = *newResetPosition;
   positionRecord = actorObject;
@@ -97,38 +97,38 @@ extern void SwapMatrixUpForward(Matrix *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 /* Copy of Playerai_BuildForceMarkerTransform: orients the marker matrix along the aim normal, moves it to the marker origin
  * pushed 5.12 units off the surface and packs it into the player's marker transform. */
-static inline void buildForceMarkerTransform(Shared_ActorView *player, s32 attract, CVector3 *normal) {
+static inline void buildForceMarkerTransform(SharedPlayer *player, s32 attract, CVector3 *normal) {
     Matrix matrix;
     CVector3 offset;
     BuildDirectionMatrix(&matrix, normal);
     Graphu64_ScaleVector(&offset, normal, 5.12f);
-    Graphu64_AddVec3(&offset, &offset, &player->targetPosition);
+    Graphu64_AddVec3(&offset, &offset, &player->aimPosition);
     TranslateMatrix(&matrix, offset.x, offset.y, offset.z);
     SwapMatrixUpForward(&matrix);
-    Graphu64_ConvertMatrixToFixed(&matrix, player->transform1600);
+    Graphu64_ConvertMatrixToFixed(&matrix, player->markerTransform);
 }
 /* Toggles the player's attract/repulse marker while the aim ray hits something: a live marker is removed
  * ("ATTRACT REMOVED"); otherwise a new one is placed at the aim point for 150 frames, pulling when
  * attract is set ("ATTRACT MARKED") and pushing otherwise ("REPULSE MARKED"). */
-void Playerai_ToggleForceMarker(Shared_ActorView *player, s32 attract) {
+void Playerai_ToggleForceMarker(SharedPlayer *player, s32 attract) {
     void *screen;
     u8 *text;
     if (((uintptr_t)(player->aimTarget))!= 0) {
 #line 116
-        if (player->marker.time > 0.0f) {
-            player->marker.time = 0;
+        if (player->zoom > 0.0f) {
+            player->zoom = 0;
             G_SoundFlat(1400);
-            screen = ((void *)(player->message));
+            screen = ((void *)(player->view));
 #line 120
             if (screen == 0) return;
             text = ((u8 *)(g_forceMarkerRemovedText));
         } else {
-            player->targetPosition = player->aimPoint;
-            player->attract = attract;
-            player->marker.time = 150.0f;
+            player->aimPosition = player->aimPoint;
+            player->zoomMode = attract;
+            player->zoom = 150.0f;
             buildForceMarkerTransform(player, attract, &player->aimNormal);
             G_SoundFlat(1400);
-            screen = ((void *)(player->message));
+            screen = ((void *)(player->view));
 #line 129
             if (screen == 0) return;
             if (attract != 0) text = ((u8 *)(g_forceMarkerAttractText));

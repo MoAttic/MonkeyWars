@@ -98,23 +98,23 @@ static inline s32 released(void *actor, char *player) {
     char *control;
     s32 latch;
 
-    if (((Shared_ActorView *)player)->stun > g_weaponAlternateStunLimit) {
+    if (((SharedPlayer *)player)->jumpCooldown > g_weaponAlternateStunLimit) {
         return 1;
     }
-    if ((((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)player)->remote != 0) {
-        control = ((char *)(((Shared_ActorView *)player)->owner));
+    if ((((LevelActor *)actor)->flags & 0x300000) && ((SharedPlayer *)player)->computerControlled != 0) {
+        control = ((char *)(((SharedPlayer *)player)->aiController));
 #line 105
         latch = ((NavigationBrainView *)control)->triggerLatch;
         ((NavigationBrainView *)control)->triggerLatch = 0;
         return latch == 0;
     }
-    if (!(((Shared_ActorView *)player)->actionFlags & 0x2000)) {
+    if (!(((SharedPlayer *)player)->inputFlags & 0x2000)) {
         return 1;
     }
-    if (((Shared_ActorView *)player)->actionState != 0) {
+    if (((SharedPlayer *)player)->locked != 0) {
         return 1;
     }
-    return Player_HasAmmoForMode(player, ((Shared_ActorView *)player)->selectedAction) == 0;
+    return Player_HasAmmoForMode(player, ((SharedPlayer *)player)->selectedWeapon) == 0;
 }
 
 void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
@@ -215,12 +215,12 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
 
     player = ((char *)(actor->behavior.animation));
 #line 210
-    target = ((char *)(((Shared_ActorView *)player)->message));
+    target = ((char *)(((SharedPlayer *)player)->view));
 #line 211
     if (target != 0) {
         position = &((PlayerCameraTargetView *)target)->position;
     } else {
-        position = &((Shared_ActorView *)player)->position.vector;
+        position = &((SharedPlayer *)player)->actor.position0;
     }
     if (released(actor, player)) {
         Actor_RequestActorState(actor, attack, 2);
@@ -234,7 +234,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
-        if (use_hd_actor_weapon_models(((Shared_ActorView *)player)->remote != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
             Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1017);
 #line 230
         } else {

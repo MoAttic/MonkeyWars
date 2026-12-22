@@ -196,17 +196,17 @@ int Weapon_CheckSinglePlayerFirePermission(WeaponPlayerPermissionView *player) {
 #endif
 
 /* 80231F5C_7.CPP */
-extern void Playerai_StartSecondaryAttachedSound(Shared_ActorView *actor, s32 soundId);
+extern void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId);
 
-void Weapon_InitializeChargeForWeaponFive(Shared_ActorView *actorView, struct Dest *fireState) {
-    Shared_ActorView *weaponOwner;
+void Weapon_InitializeChargeForWeaponFive(SharedPlayer *actorView, struct Dest *fireState) {
+    SharedPlayer *weaponOwner;
     s16 idx;
 
-    weaponOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->behavior.animation));
+    weaponOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 200
-    idx = weaponOwner->selectedAction;
+    idx = weaponOwner->selectedWeapon;
     fireState->chargeReserve = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponFiveChargeRateScale;
-    if ((weaponOwner->selectedAction == 5) && (weaponOwner->weaponLoopSoundHandle == 0)) {
+    if ((weaponOwner->selectedWeapon == 5) && (weaponOwner->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 1130);
     }
 }
@@ -224,7 +224,7 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
 
     actor = ((void *)(((LevelActor *)actorStorage)->behavior.animation));
 #line 219
-    resource = ((void *)(((Shared_ActorView *)actor)->message));
+    resource = ((void *)(((SharedPlayer *)actor)->view));
 #line 220
     result = -1;
     if (resource == 0) {
@@ -235,7 +235,7 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
             return;
         }
     }
-    state = ((Shared_ActorView *)actor)->selectedAction;
+    state = ((SharedPlayer *)actor)->selectedWeapon;
     one = 1;
     if ((state == one) && (weaponState->fireEnabled == 0)) {
         return;
@@ -246,7 +246,7 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
     if ((state >= 18) && (Playerai_GetWeaponAmmo(actor, state) <= 0)) {
         return;
     }
-    state = ((Shared_ActorView *)actor)->selectedAction;
+    state = ((SharedPlayer *)actor)->selectedWeapon;
     if ((state == 14) || (state == one) || (state == 0)) {
         result = ((Shared_ActorView *)actor)->unk_0x11F8;
     }
@@ -297,7 +297,7 @@ s32 Weapon_PickRandomArmedWeapon(void *player) {
     s32 weapon;
     s32 remainingArmedSteps;
 
-    weapon = ((Shared_ActorView *)player)->selectedAction;
+    weapon = ((SharedPlayer *)player)->selectedWeapon;
     remainingArmedSteps = Graphu64_NextRandom() % 22;
     if (remainingArmedSteps >= 0) {
         do {
@@ -330,8 +330,8 @@ void Weapon_ResetControllerAndSpin(LevelActor *actor, struct Dest *fireState) {
 
     controller = ((void *)(actor->behavior.animation));
 #line 315
-    ((Shared_ActorView *)controller)->controllerMode = 1;
-    ((((Shared_ActorView *)controller)->controllerOwner) = (void *)(0));
+    ((SharedPlayer *)controller)->icons = 1;
+    ((((SharedPlayer *)controller)->controllerOwner) = (void *)(0));
 #line 317
     ((Player *)controller)->controllerTimer = 0;
     fireState->pitch = 0;
@@ -341,28 +341,28 @@ void Weapon_ResetControllerAndSpin(LevelActor *actor, struct Dest *fireState) {
     }
 }
 
-s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, Shared_ActorView *actorView) {
+s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, SharedPlayer *actorView) {
     s32 wasActionReady;
     void *owner;
 
     {
-        f32 field = actorView->stun;
+        f32 field = actorView->jumpCooldown;
         if (g_weaponTriggerStunThreshold < field) {
             return 1;
         }
     }
-    if ((actor->flags & 0x300000) && (actorView->remote != 0)) {
-        owner = ((void *)(actorView->owner));
+    if ((actor->flags & 0x300000) && (actorView->computerControlled != 0)) {
+        owner = ((void *)(actorView->aiController));
 #line 337
         wasActionReady = ((LevelActor *)owner)->behavior.actionReady;
         ((LevelActor *)owner)->behavior.actionReady = 0;
         return wasActionReady == 0;
     }
-    if (actorView->actionFlags & 0x2000) {
-        if (actorView->actionState != 0) {
+    if (actorView->inputFlags & 0x2000) {
+        if (actorView->locked != 0) {
             return 1;
         }
-        return Player_HasAmmoForMode(actorView, actorView->selectedAction) == 0;
+        return Player_HasAmmoForMode(actorView, actorView->selectedWeapon) == 0;
     }
     return 1;
 }
@@ -372,15 +372,15 @@ void Weapon_ReleaseLinkedActorHandles(void *weaponActor) {
 #line 352
 }
 
-void Weapon_InitializeChargeForWeaponEight(Shared_ActorView *actorView, struct Dest *fireState) {
+void Weapon_InitializeChargeForWeaponEight(SharedPlayer *actorView, struct Dest *fireState) {
     void *weaponOwner;
     s16 idx;
 
     weaponOwner = ((void *)(((LevelActor *)actorView)->behavior.animation));
 #line 359
-    idx = ((Shared_ActorView *)weaponOwner)->selectedAction;
+    idx = ((SharedPlayer *)weaponOwner)->selectedWeapon;
     fireState->chargeReserve = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponEightChargeRateScale[0];
-    if ((((Shared_ActorView *)weaponOwner)->selectedAction == 8) && (((Shared_ActorView *)weaponOwner)->weaponLoopSoundHandle == 0)) {
+    if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) && (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
     }
 }
@@ -502,28 +502,28 @@ void Weapon_UpdateNormalFireAction(void *actor, WeaponNormalFireActionView *atta
 
     weaponOwner = ((void *)(((LevelActor *)o)->behavior.animation));
 #line 475
-    idx = ((Shared_ActorView *)weaponOwner)->action;
+    idx = ((SharedPlayer *)weaponOwner)->actionState;
     action = g_weaponActionRecords[idx].action;
 
-    if (Player_HasAmmoForMode(weaponOwner, ((Shared_ActorView *)weaponOwner)->selectedAction) == 0) {
-        ((Shared_ActorView *)weaponOwner)->nextWeapon = Weaponai_FindNextUsableWeapon(weaponOwner);
+    if (Player_HasAmmoForMode(weaponOwner, ((SharedPlayer *)weaponOwner)->selectedWeapon) == 0) {
+        ((SharedPlayer *)weaponOwner)->requestedWeapon = Weaponai_FindNextUsableWeapon(weaponOwner);
     } else {
         attack->fireRequestFlag = 1;
-        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((Shared_ActorView *)o)->flags & 0x400)) {
+        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((SharedPlayer *)o)->actor.flags & 0x400)) {
             Actor_RequestActorState(actor, attack, action);
         }
     }
 }
 
-void Weapon_InitializeChargeAndStartupCues(Shared_ActorView *actorView, struct Dest *fireState) {
-    Shared_ActorView *cueOwner;
-    Shared_ActorView *weaponOwner;
+void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest *fireState) {
+    SharedPlayer *cueOwner;
+    SharedPlayer *weaponOwner;
     s16 index;
 
-    cueOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->behavior.animation));
+    cueOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 494
     fireState->cueTimer = 0;
-    if (use_hd_actor_weapon_models(cueOwner->remote != 0, g_playerWeaponClassMode.classMode)) {
+    if (use_hd_actor_weapon_models(cueOwner->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
         Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1017);
 #line 498
     } else {
@@ -533,14 +533,14 @@ void Weapon_InitializeChargeAndStartupCues(Shared_ActorView *actorView, struct D
     Playerai_StartPrimaryAttachedSound(cueOwner, 1930);
     Playerai_StartSecondaryAttachedSound(cueOwner, 1920);
 
-    weaponOwner = ((Shared_ActorView *)(((LevelActor *)actorView)->behavior.animation));
+    weaponOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 505
-    index = weaponOwner->selectedAction;
+    index = weaponOwner->selectedWeapon;
     fireState->chargeReserve =
         ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
         g_weaponStartupChargeRateScale;
-    if ((weaponOwner->selectedAction == 8) &&
-        (weaponOwner->weaponLoopSoundHandle == 0)) {
+    if ((weaponOwner->selectedWeapon == 8) &&
+        (weaponOwner->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
     }
 }
@@ -578,7 +578,7 @@ extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 #line 546
 
-void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, struct Dest *fireState) {
+void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState) {
     void *player;
     void *weaponOwner;
     s16 index;
@@ -589,7 +589,7 @@ void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, struct Dest *fireS
         Player_SetPlayerState(player, player, 2);
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
-        if (use_hd_actor_weapon_models(((Shared_ActorView *)player)->remote != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
             Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(((LevelActor *)actor)->behavior.animation)), 1019);
 #line 560
         } else {
@@ -602,12 +602,12 @@ void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, struct Dest *fireS
 
         weaponOwner = ((void *)(((LevelActor *)actor)->behavior.animation));
 #line 568
-        index = ((Shared_ActorView *)weaponOwner)->selectedAction;
+        index = ((SharedPlayer *)weaponOwner)->selectedWeapon;
         fireState->chargeReserve =
             ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
             g_weaponChargeEntryCueAndRate[1];
-        if ((((Shared_ActorView *)weaponOwner)->selectedAction == 8) &&
-            (((Shared_ActorView *)weaponOwner)->weaponLoopSoundHandle == 0)) {
+        if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) &&
+            (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {
             Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
         }
     }
@@ -631,8 +631,8 @@ void Weapon_UpdateHeldAlternateFire(void *weaponActor, void *attack) {
     actor = ((void *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 595
     ((struct Dest *)attack)->fireMode = 2;
-    if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
-        ((Shared_ActorView *)actor)->nextWeapon = Weaponai_FindNextUsableWeapon(actor);
+    if (Player_HasAmmoForMode(actor, ((SharedPlayer *)actor)->selectedWeapon) == 0) {
+        ((SharedPlayer *)actor)->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
         return;
     }
 
@@ -642,8 +642,8 @@ void Weapon_UpdateHeldAlternateFire(void *weaponActor, void *attack) {
         }
     }
 
-    if (!((((Shared_ActorView *)actor)->actionFlags & 0x4000) &&
-          (((Shared_ActorView *)actor)->health != 0))) {
+    if (!((((SharedPlayer *)actor)->inputFlags & 0x4000) &&
+          (((SharedPlayer *)actor)->health != 0))) {
         Actor_RequestActorState(weaponActor, attack, 2);
         Playerai_EndHeldAlternateFire(actor);
         ((struct Dest *)attack)->fireMode = 1;
@@ -659,7 +659,7 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     s16 idx;
     s32 value;
 
-    actor = ((void *)(((ActorAnimationResourceView *)weaponActor)->owner));
+    actor = ((void *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 625
     idx = ((WeaponSpecialFirePlayerView *)(actor))->weaponActionIndex;
     value = g_weaponActionRecords[idx].action;
@@ -679,7 +679,7 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
             ((WeaponSpecialFirePlayerView *)(actor))->nextUsableWeapon = Weaponai_FindNextUsableWeapon(actor);
         }
     } else if (Weaponai_TryRequestFiringState(weaponActor, attack) == 0 &&
-               !(((ActorAnimationResourceView *)weaponActor)->flags & 0x400)) {
+               !(((LevelActor *)weaponActor)->flags & 0x400)) {
         Actor_RequestActorState(weaponActor, attack, value);
     }
 }

@@ -51,8 +51,8 @@ extern void *g_playerSourceEffectFinalMessage;
 
 
 void Player_StartSourceEffect(void *actor, void *effectSource) {
-    Shared_ActorView *state = actor;
-    Shared_ActorView *source = effectSource;
+    SharedPlayer *state = actor;
+    SharedPlayer *source = effectSource;
     void *owner;
     void *payload;
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -60,15 +60,15 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     MenuSettings *settings;
 #endif
 
-    if (state->pending != 0.0f) {
+    if (state->pendingTime != 0.0f) {
         return;
     }
 
     G_SoundFlat(2885);
-    state->pending = g_playerSourceEffectDuration;
+    state->pendingTime = g_playerSourceEffectDuration;
     ((state->parent) = (source));
 #line 68
-    owner = ((void *)(state->message));
+    owner = ((void *)(state->view));
 #line 69
     if (owner == 0) {
         return;
@@ -107,26 +107,26 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
 #endif
 #endif
-                  ((struct Shared_ControlView *)(source->controls))->pad84);
+                  ((struct Shared_ControlView *)(source->record))->pad84);
     Player_CollapseKillSpaces((char *)payload);
 #line 107
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->message, payload);
+    Camera_PostScreenMessage(game, state->view, payload);
 #else
-    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(state->message)), payload);
+    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(state->view)), payload);
 #line 111
 #endif
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->message, ((void *)(g_playerSourceEffectFinalMessageEuropean))[settings->language]);
+    Camera_PostScreenMessage(game, state->view, ((void *)(g_playerSourceEffectFinalMessageEuropean))[settings->language]);
 #else
-    Camera_PostScreenMessage(&g_frontendScreenStatus, state->message, ((void *)(g_playerSourceEffectFinalMessageEuropean)));
+    Camera_PostScreenMessage(&g_frontendScreenStatus, state->view, ((void *)(g_playerSourceEffectFinalMessageEuropean)));
 #endif
 #else
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->message, ((void *)(g_playerSourceEffectFinalMessage))[settings->language]);
+    Camera_PostScreenMessage(game, state->view, ((void *)(g_playerSourceEffectFinalMessage))[settings->language]);
 #else
-    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(state->message)), ((void *)(g_playerSourceEffectFinalMessage)));
+    Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(state->view)), ((void *)(g_playerSourceEffectFinalMessage)));
 #line 123
 #endif
 #endif

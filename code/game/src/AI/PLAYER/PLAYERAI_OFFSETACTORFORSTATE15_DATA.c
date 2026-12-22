@@ -35,50 +35,50 @@ s32 CCinema_RequestTrackWithCallbacks(s32, void *, s32 *);
 
 
 
-void Playerai_BeginRoundEndWait(Shared_ActorView *widget) {
+void Playerai_BeginRoundEndWait(SharedPlayer *widget) {
     s32 clearedActorFlags;
 
-    widget->unk_0x0860 = 0;
+    ((Shared_ActorView *)widget)->unk_0x0860 = 0;
     Player_ReleaseObjectHandles(((ResourceHandleOwner *)(((uintptr_t)(widget)))));
 #line 43
-    clearedActorFlags = widget->flags & 0xFF7FFFFF;
-    widget->flags = clearedActorFlags;
-    widget->unk_0x001C = 0;
-    widget->unk_0x0020 = 0;
-    widget->unk_0x0024 = 0;
-    widget->stun = 0.0f;
-    widget->flags = clearedActorFlags | 0x01000000;
-    widget->marker.word = 0;
-    widget->flags = clearedActorFlags | 0x01000000;
-    if (((s32 *)(widget->animationStateTable))== &g_playerSpecialAnimationTable) {
+    clearedActorFlags = widget->actor.flags & 0xFF7FFFFF;
+    widget->actor.flags = clearedActorFlags;
+    widget->actor.position1.x = 0;
+    widget->actor.position1.y = 0;
+    widget->actor.position1.z = 0;
+    widget->jumpCooldown = 0.0f;
+    widget->actor.flags = clearedActorFlags | 0x01000000;
+    widget->zoom = 0;
+    widget->actor.flags = clearedActorFlags | 0x01000000;
+    if (((s32 *)(widget->character))== &g_playerSpecialAnimationTable) {
 #line 53
-        widget->effectId = 24100;
+        widget->animationId = 24100;
     } else {
-        widget->effectId = 1;
+        widget->animationId = 1;
     }
 }
 
-void Playerai_UpdateRoundEndWait(Shared_ActorView *player) {
+void Playerai_UpdateRoundEndWait(SharedPlayer *player) {
     f32 wait;
     f32 waitLimit;
     CGameStatus *mode;
 
-    player->flags &= 0xFF7FFFFF;
-    player->unk_0x001C = 0;
-    player->unk_0x0020 = 0;
-    player->unk_0x0024 = 0;
-    player->stun = 0.0f;
-    player->marker.word = 0;
-    player->flags |= 0x01000000;
-    if (((s32 *)(player->animationStateTable))== &g_playerSpecialAnimationTable) {
+    player->actor.flags &= 0xFF7FFFFF;
+    player->actor.position1.x = 0;
+    player->actor.position1.y = 0;
+    player->actor.position1.z = 0;
+    player->jumpCooldown = 0.0f;
+    player->zoom = 0;
+    player->actor.flags |= 0x01000000;
+    if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
 #line 72
-        player->effectId = 24100;
+        player->animationId = 24100;
     } else {
-        player->effectId = 1;
+        player->animationId = 1;
     }
     waitLimit = g_playerRoundEndWaitConstants[1];
-    wait = *(f32 *) &player->unk_0x0860 + g_frameElapsedTime;
-    *(f32 *) &player->unk_0x0860 = wait;
+    wait = *(f32 *) &((Shared_ActorView *)player)->unk_0x0860 + g_frameElapsedTime;
+    *(f32 *) &((Shared_ActorView *)player)->unk_0x0860 = wait;
     if (wait > waitLimit) {
         goto fire;
     }
@@ -108,12 +108,12 @@ void Playerai_NoopRoundEndViewAngles_de(void) {
 }
 
 void Playerai_UpdateShortSequenceWait(void *player) {
-    Shared_ActorView *actor = player;
-    if (actor->unk_0x0850 == 0) {
-        if ((actor->unk_0x0664 & 0x8000) == 0) {
-            Graphu64_EaseValueToward(&actor->unk_0x072C, 1.308997f, 0.25f);
+    SharedPlayer *actor = player;
+    if (((Shared_ActorView *)actor)->unk_0x0850 == 0) {
+        if ((actor->stateTimer & 0x8000) == 0) {
+            Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
         }
-        if (actor->actionTimer > g_playerShortSequenceWaitLimit) {
+        if (actor->stateTime > g_playerShortSequenceWaitLimit) {
             Player_UpdateRunEndPlayer(player);
         }
     }
@@ -146,7 +146,7 @@ void Playerai_UpdateRunEndTransition(void *runEndPlayer)
     ((PlayerSequenceRunEndActorView *)(runEndPlayer))->scaleZ = g_playerRunEndModelScale;
     return;
   }
-  ContPad_ClearControllerInput(((Shared_ActorView *)runEndPlayer)->profile);
+  ContPad_ClearControllerInput(((SharedPlayer *)runEndPlayer)->tuning);
   ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->burstRequest = 0;
 #line 148
   ((struct PlayerSequenceRunEndStateView *) (((char *)(((PlayerSequenceRunEndActorView *) runEndPlayer)->controller))))->actionFlagFrames = 0;
@@ -159,16 +159,16 @@ void Playerai_RequestTrackFifty(s32 requestValue) {
 }
 
 void Playerai_UpdateSequenceWait(void *player) {
-    Shared_ActorView *actor = player;
+    SharedPlayer *actor = player;
     f32 value;
 
-    if (actor->unk_0x0850 != 0) {
+    if (((Shared_ActorView *)actor)->unk_0x0850 != 0) {
         return;
     }
-    if ((actor->unk_0x0664 & 0x8000) == 0) {
-        Graphu64_EaseValueToward(&actor->unk_0x072C, 1.308997f, 0.25f);
+    if ((actor->stateTimer & 0x8000) == 0) {
+        Graphu64_EaseValueToward(&actor->strideRoll, 1.308997f, 0.25f);
     }
-    value = actor->actionTimer;
+    value = actor->stateTime;
     if (g_playerSequenceWaitLimit < value) {
         Player_UpdateRunEndPlayer(player);
     }

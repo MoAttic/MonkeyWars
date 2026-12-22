@@ -20,7 +20,7 @@ extern f32 g_playerOutOfBoundsAndMarkerHeightConstants;
 
 
 
-void Playerai_RecoverOutOfBoundsActor(Shared_ActorView *player, LevelActor *actor) {
+void Playerai_RecoverOutOfBoundsActor(SharedPlayer *player, LevelActor *actor) {
     void *actorModelEntryResult;
 
     actorModelEntryResult = ((void *)(InstHdr_FindActorModelEntry(actor)));
@@ -28,9 +28,9 @@ void Playerai_RecoverOutOfBoundsActor(Shared_ActorView *player, LevelActor *acto
     if ((actorModelEntryResult != 0) && (((Shared_Surface *)actorModelEntryResult)->flags & 0x4000)) {
         actor->position1.y = 0;
     } else if (actor->position0.y < (g_sceneMinimumActorHeight - g_playerOutOfBoundsAndMarkerHeightConstants)) {
-        Player_PlacePlayerAtSpawnPoint(player, player->spawn, 0, 0);
+        Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 0);
     }
     if (InstHdr_GetActorMotionState(actor) != 0) {
-        player->contactPosition = actor->position0;
+        player->previousTargetPosition = actor->position0;
     }
 }

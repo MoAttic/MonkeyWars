@@ -226,10 +226,10 @@ void Player_BeginLateralLeap(void *movementState, void *actorMotion) {
 void Player_UpdateLateralLeap(void *player, LevelActor *actor) {
     f32 currentLateralSpeed;
 
-    currentLateralSpeed = ((Shared_ActorView *)player)->lateralSpeed;
-    if ((currentLateralSpeed < 0.0f && ((Shared_ActorView *)player)->lateralInput >= 0.0f) ||
-        (currentLateralSpeed > 0.0f && ((Shared_ActorView *)player)->lateralInput <= 0.0f) ||
-        (((Shared_ActorView *)player)->actionTimer >= g_playerLateralLeapDuration)) {
+    currentLateralSpeed = ((SharedPlayer *)player)->sideSpeed;
+    if ((currentLateralSpeed < 0.0f && ((SharedPlayer *)player)->strafe >= 0.0f) ||
+        (currentLateralSpeed > 0.0f && ((SharedPlayer *)player)->strafe <= 0.0f) ||
+        (((SharedPlayer *)player)->stateTime >= g_playerLateralLeapDuration)) {
         Player_SetPlayerState(player, actor, 8);
     } else {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;

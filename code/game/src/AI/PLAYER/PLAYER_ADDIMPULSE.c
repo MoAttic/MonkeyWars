@@ -21,7 +21,7 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     f32 reserveValue;
     f32 clampedReserve;
 
-    reserveValue = ((Shared_ActorView *)actor)->reserve - amount;
+    reserveValue = ((SharedPlayer *)actor)->reserve - amount;
     clampedReserve = g_playerReserveBounds_de[1];
     if (!(reserveValue <= clampedReserve)) {
         if (actor != 0) {
@@ -31,7 +31,7 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
         }
     }
     reserveValue = g_playerReserveBounds_de[1];
-    ((Shared_ActorView *)actor)->reserve = clampedReserve;
+    ((SharedPlayer *)actor)->reserve = clampedReserve;
     if (clampedReserve <= reserveValue) {
         Barrel_FillDamagePacket(&damage, damageSource, ((LevelActor *)actor)->behavior.health + 6400, 25.599998f, 128, 0);
         Playerai_ApplyDamagePacket(actor, &((LevelActor *)actor)->behavior.flags, &damage);
@@ -46,6 +46,6 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
 
 
 void Player_AddImpulse(void *actorView, f32 amount) {
-    ((Shared_ActorView *)actorView)->impulse = ((Shared_ActorView *)actorView)->impulse + amount * g_playerImpulseScale;
-    ((Shared_ActorView *)actorView)->impulseFlags = ((Shared_ActorView *)actorView)->impulseFlags | 0x2000;
+    ((SharedPlayer *)actorView)->timeScaleCountdown = ((SharedPlayer *)actorView)->timeScaleCountdown + amount * g_playerImpulseScale;
+    ((SharedPlayer *)actorView)->fxFlags = ((SharedPlayer *)actorView)->fxFlags | 0x2000;
 }

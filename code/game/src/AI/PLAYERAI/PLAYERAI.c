@@ -2,6 +2,8 @@
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
+#include "COMMON/GAMEPLAY_MOVEMENT.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
@@ -268,7 +270,6 @@ s32 Player_GetPlayerIndex(void *, void *);
 s32 Player_GetMaxHealth(void *);
 int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, s32);
-void * Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
 
 void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
@@ -310,7 +311,7 @@ void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *dam
     s32 projectile_present;
     struct Shared_ReactionStatistics *victimKillStatistics;
     struct Shared_ReactionStatistics *killerTeamStatistics;
-    struct Shared_ReactionFlags *sourceFlags;
+    const Shared_Surface *sourceFlags;
     struct Shared_ReactionObjectStatistics *actorStatisticsNode;
 
     struct Shared_ReactionStatistics *suicideStatistics;
@@ -798,16 +799,16 @@ weapon:
 void Playerai_InitializeMovementAndAim(void *playerObject) {
     char *object = playerObject;
     void *attributes;
-    void *state = ((Shared_ActorView *)object)->profile;
+    void *state = ((SharedPlayer *)object)->tuning;
     f32 zero;
     f32 default_value;
     f32 tail_value;
     CVector3 *tail_vector;
     s32 type;
-    if (((Shared_ActorView *)object)->remote != 0) {
+    if (((SharedPlayer *)object)->computerControlled != 0) {
         attributes = g_botControllerProfile;
     } else {
-        s32 index = ((Shared_ActorView *)object)->mode;
+        s32 index = ((SharedPlayer *)object)->playerIndex;
         attributes = g_controllerProfiles + index * sizeof(ControllerProfile);
 #line 758
     }
@@ -893,7 +894,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     ((PlayerControllerReleaseView *)(object))->reservedFloat83C = zero;
     ((PlayerControllerReleaseView *)(object))->recoveryTime = zero;
     ((PlayerControllerReleaseView *)(object))->collisionState = 0;
-    (((struct PlayerControllerResetStateView *)(((Shared_ActorView *)object)->controls)))->state = 0;
+    (((struct PlayerControllerResetStateView *)(((SharedPlayer *)object)->record)))->state = 0;
 #line 839
     ((PlayerControllerReleaseView *)(object))->reservedFloat704 = zero;
     ((PlayerControllerReleaseView *)(object))->score = 0;
@@ -1026,11 +1027,11 @@ spawn:
    18, none for a bonus profile, the low half of the second loadout word of the definition when the player is a computer, else the first
    action marked 1) before loading the weapon's animation table and count. */
 extern int Weapon_HoldPinned(void *player);
-extern void Achieve_ApplyPlayerOptionOverrides(Shared_ActorView *);
-extern void Achieve_EnableLevelWeapons(Shared_ActorView *);
+extern void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *);
+extern void Achieve_EnableLevelWeapons(SharedPlayer *);
 
 void Player_ResetPlayerWeapons(struct Player *player) {
-    Shared_ActorView *actor = (Shared_ActorView *)player;
+    SharedPlayer *actor = (SharedPlayer *)player;
     Shared_Game *game;
     s32 i;
     s32 j;
@@ -1041,16 +1042,16 @@ void Player_ResetPlayerWeapons(struct Player *player) {
         actor->ammo[i] = 0;
     }
     for (i = 21; i >= 0; i--) {
-        actor->actions[i].kind = 0;
+        actor->slots[i].kind = 0;
     }
     game = &g_gameSettings;
-    if (game->local == 1 && ((uintptr_t)(actor->model))!= 0) {
+    if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
 #line 980
-        if (game->fragTagEnabled == 0 || ((AiProfile *)(actor->controls))->bonus == 0) {
+        if (game->fragTagEnabled == 0 || ((AiProfile *)(actor->record))->bonus == 0) {
 #line 981
             for (j = 1; j < 22; j++) {
-                actor->actions[j].kind = 0;
-                actor->actions[j].category = -1;
+                actor->slots[j].kind = 0;
+                actor->slots[j].category = -1;
             }
         }
         switch (g_gameSettings.controllerMode) {
@@ -1065,7 +1066,7 @@ void Player_ResetPlayerWeapons(struct Player *player) {
             break;
         }
     }
-    if (((uintptr_t)(actor->model))== 0) {
+    if (((uintptr_t)(actor->actor.definition))== 0) {
 #line 999
         actor->ammo[0] = 100;
         actor->ammo[1] = 100;
@@ -1076,61 +1077,61 @@ void Player_ResetPlayerWeapons(struct Player *player) {
         actor->ammo[2] = 0;
         actor->ammo[3] = 0;
     }
-    if (actor->state == 17) {
-        actor->nextWeapon = 16;
-        actor->selectedAction = 16;
+    if (actor->slot == 17) {
+        actor->requestedWeapon = 16;
+        actor->selectedWeapon = 16;
         actor->queuedAction = 16;
         actor->lastAction = 16;
-    } else if (actor->state == 18) {
-        actor->nextWeapon = 17;
-        actor->selectedAction = 17;
+    } else if (actor->slot == 18) {
+        actor->requestedWeapon = 17;
+        actor->selectedWeapon = 17;
         actor->queuedAction = 17;
         actor->lastAction = 17;
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((AiProfile *)(actor->controls))->bonus != 0) {
+    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((AiProfile *)(actor->record))->bonus != 0) {
 #line 1019
-        actor->selectedAction = 0;
-        actor->nextWeapon = 0;
+        actor->selectedWeapon = 0;
+        actor->requestedWeapon = 0;
         actor->queuedAction = 0;
-        actor->lastAction = actor->selectedAction;
+        actor->lastAction = actor->selectedWeapon;
     } else {
-        if (actor->remote != 0) {
-            definition = ((AiCharacterDefinition *)(actor->model));
+        if (actor->computerControlled != 0) {
+            definition = ((AiCharacterDefinition *)(actor->actor.definition));
 #line 1026
             if (definition != 0 && definition->loadout != 0) {
-                actor->nextWeapon = (u16)definition->loadout[1] - 1219;
-                actor->selectedAction = actor->nextWeapon;
+                actor->requestedWeapon = (u16)definition->loadout[1] - 1219;
+                actor->selectedWeapon = actor->requestedWeapon;
             } else {
-                actor->nextWeapon = 0;
-                actor->selectedAction = 0;
+                actor->requestedWeapon = 0;
+                actor->selectedWeapon = 0;
             }
         } else {
             for (k = 0; k < 22; k++) {
-                if (actor->actions[k].category == 1) {
+                if (actor->slots[k].category == 1) {
                     break;
                 }
             }
             if (k < 22) {
-                actor->nextWeapon = k;
-                actor->selectedAction = k;
+                actor->requestedWeapon = k;
+                actor->selectedWeapon = k;
             } else {
-                actor->nextWeapon = 0;
-                actor->selectedAction = 0;
+                actor->requestedWeapon = 0;
+                actor->selectedWeapon = 0;
             }
         }
-        actor->queuedAction = actor->selectedAction;
-        actor->lastAction = actor->selectedAction;
+        actor->queuedAction = actor->selectedWeapon;
+        actor->lastAction = actor->selectedWeapon;
     }
     if (Weapon_HoldPinned(player)) {
         /* A runner match pinned this seat: it starts the round with that weapon in hand. */
-        actor->nextWeapon = ((Shared_ActorView *)player)->nextWeapon;
-        actor->selectedAction = actor->nextWeapon;
-        actor->queuedAction = actor->nextWeapon;
-        actor->lastAction = actor->nextWeapon;
+        actor->requestedWeapon = ((SharedPlayer *)player)->requestedWeapon;
+        actor->selectedWeapon = actor->requestedWeapon;
+        actor->queuedAction = actor->requestedWeapon;
+        actor->lastAction = actor->requestedWeapon;
     }
     if (game->local != 0) {
-        weaponInfo = ((void *)(g_weaponInfoByType[actor->nextWeapon]));
+        weaponInfo = ((void *)(g_weaponInfoByType[actor->requestedWeapon]));
         actor->weapon.behavior.table = weaponInfo->animation;
-        weaponInfo = ((void *)(g_weaponInfoByType[actor->selectedAction]));
+        weaponInfo = ((void *)(g_weaponInfoByType[actor->selectedWeapon]));
         actor->weapon.behavior.actionTimer = weaponInfo->animationCount;
     }
 }
@@ -1155,11 +1156,11 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
     s32 i;
     f32 bestDistance;
     f32 distance;
-    Shared_ActorView *other;
+    SharedPlayer *other;
     void *floor;
     s32 cell;
     Player_ReleaseObjectHandles(player);
-    Control_SetProfileMode(((void *)(((Shared_ActorView *)player)->controller)), 0);
+    Control_SetProfileMode(((void *)(((SharedPlayer *)player)->controller)), 0);
 #line 1084
     world = &g_world;
     if (reset) {
@@ -1172,9 +1173,9 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
         bestDistance = 0.0f;
         for (i = 0; i < count; i++) {
             distance = k_spawnNearestPlayerInitialDistance;
-            for (other = ((Shared_ActorView *)(g_transientPlayerList)); other; other = ((Shared_ActorView *)(other->next))) {
+            for (other = ((SharedPlayer *)(g_transientPlayerList)); other; other = ((SharedPlayer *)(other->next))) {
 #line 1096
-                f32 d = Graphu64_GetPointDistance(&points[i].pos, &other->position.vector);
+                f32 d = Graphu64_GetPointDistance(&points[i].pos, &other->actor.position0);
                 if (d < distance) distance = d;
             }
             if (bestDistance <= distance) {
@@ -1183,10 +1184,10 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
             }
         }
         if (best == -1) goto fallback;
-        ((Shared_ActorView *)player)->weapon.position0 = points[best].pos;
-        ((Shared_ActorView *)player)->position.vector = ((Shared_ActorView *)player)->weapon.position0;
-        ((LevelActor *)player)->yaw = ((Shared_ActorView *)player)->weapon.yaw = points[best].heading;
-        floor = Scene_FindFloorPolygon(&g_world, &((Shared_ActorView *)player)->position.vector);
+        ((SharedPlayer *)player)->weapon.position0 = points[best].pos;
+        ((SharedPlayer *)player)->actor.position0 = ((SharedPlayer *)player)->weapon.position0;
+        ((LevelActor *)player)->yaw = ((SharedPlayer *)player)->weapon.yaw = points[best].heading;
+        floor = Scene_FindFloorPolygon(&g_world, &((SharedPlayer *)player)->actor.position0);
     } else {
         if (model != 0 && player != 0) {
             floor = 0;
@@ -1198,13 +1199,13 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
             Scene_SetSelection(world, model, scale);
             goto done;
         }
-        ((Shared_ActorView *)player)->weapon.position0 = single.pos;
-        ((Shared_ActorView *)player)->position.vector = ((Shared_ActorView *)player)->weapon.position0;
-        ((LevelActor *)player)->yaw = ((Shared_ActorView *)player)->weapon.yaw = single.heading;
+        ((SharedPlayer *)player)->weapon.position0 = single.pos;
+        ((SharedPlayer *)player)->actor.position0 = ((SharedPlayer *)player)->weapon.position0;
+        ((LevelActor *)player)->yaw = ((SharedPlayer *)player)->weapon.yaw = single.heading;
         floor = Scene_GetModelSectionTwoRecord(world, single.pad12);
     }
-    ((Shared_ActorView *)player)->weapon.model = floor;
-    ((Shared_ActorView *)player)->modelId = floor;
+    ((SharedPlayer *)player)->weapon.model = floor;
+    ((SharedPlayer *)player)->actor.model = floor;
     Player_InitActorHudState(player);
     goto done;
 fallback:
@@ -1213,10 +1214,10 @@ done:
     {
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
-        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);
+        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
     }
-    cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((Shared_ActorView *)player)->position.vector);
-    (((AiController *)(((Shared_ActorView *)player)->owner)))->current = cell;
+    cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((SharedPlayer *)player)->actor.position0);
+    (((AiController *)(((SharedPlayer *)player)->aiController)))->current = cell;
 #line 1134
 }
 

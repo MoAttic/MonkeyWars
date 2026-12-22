@@ -42,7 +42,7 @@ s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct ScreenMessagePool *)(player->owner)),
+                          ((struct GameplayCamera *)(player->owner)),
 #line 42
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_languageIndex]);
@@ -74,14 +74,14 @@ void *Pickup_FindBonusEntry(s32 bonusId) {
 
 /** Apply optional resource, sound, and callback effects for an actor. */
 void Pickup_ShowFeedback(void *recipientActor, void *resource, s32 sound, s32 callback) {
-    if (((uintptr_t)(((Shared_ActorView *)recipientActor)->message))!= 0) {
+    if (((uintptr_t)(((SharedPlayer *)recipientActor)->view))!= 0) {
 #line 81
-        Gsky_StartFade(((void *)(((Shared_ActorView *)recipientActor)->message)),
+        Gsky_StartFade(((void *)(((SharedPlayer *)recipientActor)->view)),
 #line 82
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((struct ScreenMessagePool *)(((Shared_ActorView *)recipientActor)->message)),
+                          ((struct GameplayCamera *)(((SharedPlayer *)recipientActor)->view)),
 #line 86
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
                           ((void **)resource)[g_frontendScreenStatus.settings.language]);
@@ -99,25 +99,25 @@ void Pickup_ShowFeedback(void *recipientActor, void *resource, s32 sound, s32 ca
     }
 }
 
-s32 Pickup_ToggleEffectAndFlash(Shared_ActorView *actorView) {
+s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {
     f32 value;
     f32 input;
     f32 threshold;
     u32 converted;
 
-    actorView->pickupEffectToggle =
-        actorView->pickupEffectToggle == 0;
-    if (((uintptr_t)(actorView->message))!= 0) {
+    actorView->score =
+        actorView->score == 0;
+    if (((uintptr_t)(actorView->view))!= 0) {
 #line 111
         input = k_pickupBonusSelectionConstants[0];
-        (((RacerViewport *)(actorView->message)))->pad124 = 0;
+        (((GameplayCamera *)(actorView->view)))->pad124 = 0;
 #line 113
         value = Graphu64_RandomFloat(input);
         {
             extern u32 Game_F32ToU32(f32);
             converted = (s32)Game_F32ToU32(value);
         }
-        Gsky_StartFade(((void *)(actorView->message)), 0xFF, 0xFF, 0xFF,
+        Gsky_StartFade(((void *)(actorView->view)), 0xFF, 0xFF, 0xFF,
 #line 121
                       0xFF, (u8)converted, 1, 0);
     }

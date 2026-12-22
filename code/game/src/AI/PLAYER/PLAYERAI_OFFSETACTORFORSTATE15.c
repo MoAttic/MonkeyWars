@@ -115,20 +115,20 @@ void Playerai_InitializeActorModelEffect(void *effectPlayerState, void *sourceAc
     CVector3 effectDisplacement;
 
     actorModelEntry = InstHdr_FindActorModelEntry(sourceActor);
-    ((((Shared_ActorView *)o)->effectModel) = (((void *)(actorModelEntry))));
+    ((((SharedPlayer *)o)->effectModel) = (((void *)(actorModelEntry))));
 #line 119
     if (actorModelEntry != 0) {
-        ((Shared_ActorView *)o)->modelState = 0;
-        ((Shared_ActorView *)o)->effectPosition.x = ((LevelActor *)a1)->position0.x;
-        ((Shared_ActorView *)o)->effectPosition.y = ((LevelActor *)a1)->position0.y;
-        ((Shared_ActorView *)o)->effectPosition.z = ((LevelActor *)a1)->position0.z;
+        ((SharedPlayer *)o)->modelState = 0;
+        ((SharedPlayer *)o)->effectPosition.x = ((LevelActor *)a1)->position0.x;
+        ((SharedPlayer *)o)->effectPosition.y = ((LevelActor *)a1)->position0.y;
+        ((SharedPlayer *)o)->effectPosition.z = ((LevelActor *)a1)->position0.z;
         modelEffectOffset.x = (((ModelBlend *)(actorModelEntry)))->effectOffset.x;
         modelEffectOffset.y = (((ModelBlend *)(actorModelEntry)))->effectOffset.y;
         modelEffectOffset.z = (((ModelBlend *)(actorModelEntry)))->effectOffset.z;
 #line 127
-        Graphu64_SubtractVectors(&effectDisplacement, &modelEffectOffset, &((Shared_ActorView *)o)->effectPosition);
+        Graphu64_SubtractVectors(&effectDisplacement, &modelEffectOffset, &((SharedPlayer *)o)->effectPosition);
         effectDisplacement.y = 0.0f;
-        ((Shared_ActorView *)o)->modelDistance = Graphu64_GetHorizontalAngle(&effectDisplacement);
+        ((SharedPlayer *)o)->modelDistance = Graphu64_GetHorizontalAngle(&effectDisplacement);
     }
 }
 

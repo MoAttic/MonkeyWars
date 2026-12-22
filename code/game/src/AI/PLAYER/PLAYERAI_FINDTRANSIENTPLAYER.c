@@ -77,15 +77,15 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
     total2 = 0;
     total1 = 0;
     total0 = 0;
-    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((Shared_ActorView *)player)->next) {
+    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)player)->next) {
 #line 86
-        self = (s32)((Shared_ActorView *)player - (Shared_ActorView *)game->m_Players);
+        self = (s32)((SharedPlayer *)player - (SharedPlayer *)game->m_Players);
 #line 87
         for (other = 0; other < 8; other++) {
             if (other == self) {
                 continue;
             }
-            stats = ((char *)(((struct Shared_ActorView *)(player))->controls));
+            stats = ((char *)(((struct SharedPlayer *)(player))->record));
 #line 92
             switch (((Record *)(stats))->team) {
             case 0xFF:
@@ -135,9 +135,9 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
 }
 
 /** Return the animation-table offset selected by the actor state. */
-s32 Playerai_SelectCharacterSound(struct Shared_ActorView *player, s32 baseSoundId) {
+s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) {
     s32 *types = &g_fragTagModelId;
-    u16 type = player->kind;
+    u16 type = player->actor.type;
     char *state;
     s32 offset;
 
@@ -162,7 +162,7 @@ s32 Playerai_SelectCharacterSound(struct Shared_ActorView *player, s32 baseSound
     } else if (type == types[-1]) {
         offset = 1000;
     } else {
-        state = ((char *)(player->controls));
+        state = ((char *)(player->record));
 #line 168
         switch (((struct Shared_ControlView *)(state))->mode) {
         default:
@@ -376,12 +376,12 @@ void Playerai_RotatePlayerPoseBuffers(struct CPlayerPool_t *playerPool) {
 
         do {
             Gobjinst_RotatePoseMatrixBuffers(node);
-            Gobjinst_RotatePoseMatrixBuffers(&((struct Shared_ActorView *)(node))->weapon);
+            Gobjinst_RotatePoseMatrixBuffers(&((struct SharedPlayer *)(node))->weapon);
             Playerai_DrawCachedModelAndShadow(node, 0);
             if (base[29] != 0) {
                 Gobjinst_BuildAnimatedPose(node, 1);
             }
-            node = ((Shared_ActorView *)node)->next;
+            node = ((SharedPlayer *)node)->next;
 #line 379
         } while (node != 0);
     }
@@ -392,9 +392,9 @@ void Playerai_RotatePlayerPoseBuffers(struct CPlayerPool_t *playerPool) {
 void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
     Shared_World *scene = world;
     CPlayerPool *players = pool;
-    for (SharedPlayer *node = players->m_ActiveList.head; node; node = ((Shared_ActorView *)node)->next) {
+    for (SharedPlayer *node = players->m_ActiveList.head; node; node = ((SharedPlayer *)node)->next) {
         ((LevelActor *)node)->eyeHeight = 0;
-        ((Shared_ActorView *)node)->weapon.eyeHeight = 0;
+        ((SharedPlayer *)node)->weapon.eyeHeight = 0;
         if (!InstHdr_CanActorReceiveInteraction(node)) continue;
         if (scene->interactiveCount < 512) scene->interactive[scene->interactiveCount++] = node;
         if (scene->moverCount < 128) scene->movers[scene->moverCount++] = node;
@@ -413,13 +413,13 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
     if (cur != 0) {
         do {
             argument = view;
-            if (((void *)(((Shared_ActorView *)cur)->message))!= view ||
+            if (((void *)(((SharedPlayer *)cur)->view))!= view ||
 #line 430
                 argument->viewMode == 1 ||
                 Cinema_IsSequenceFlagTwoSet() != 0) {
                 Player_DrawPlayerModel(cur, view);
             }
-            cur = ((PlayerViewListNode *)(((Shared_ActorView *)cur)->next));
+            cur = ((PlayerViewListNode *)(((SharedPlayer *)cur)->next));
 #line 435
         } while (cur != 0);
     }
@@ -441,13 +441,13 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
         if (viewPlayer != 0) {
             do {
                 argument = view;
-                if (((void *)(((Shared_ActorView *)viewPlayer)->message))== view &&
+                if (((void *)(((SharedPlayer *)viewPlayer)->view))== view &&
 #line 455
                     argument->viewMode == 0 &&
-                    ((Shared_ActorView *)viewPlayer)->kind != g_fragTagModelId) {
+                    ((SharedPlayer *)viewPlayer)->actor.type != g_fragTagModelId) {
                     Player_DrawHeldWeapon(viewPlayer, view);
                 }
-                viewPlayer = ((PlayerViewRenderListNode *)(((Shared_ActorView *)viewPlayer)->next));
+                viewPlayer = ((PlayerViewRenderListNode *)(((SharedPlayer *)viewPlayer)->next));
 #line 460
             } while (viewPlayer != 0);
         }
@@ -460,10 +460,10 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
             argument = view;
             if (viewPlayer->view == view &&
                 argument->viewMode == 0 &&
-                ((Shared_ActorView *)viewPlayer)->kind != g_fragTagModelId) {
+                ((SharedPlayer *)viewPlayer)->actor.type != g_fragTagModelId) {
                 Player_DrawHeldWeapon(viewPlayer, view);
             }
-            viewPlayer = ((Shared_ActorView *)viewPlayer)->next;
+            viewPlayer = ((SharedPlayer *)viewPlayer)->next;
         } while (viewPlayer != 0);
     }
 #endif
@@ -472,7 +472,7 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
 /* Notifies the entity list associated with roundContext about entity and calls a handler for each owner. */
 void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
     Round *round = roundContext;
-    Shared_ActorView *viewPlayer;
+    SharedPlayer *viewPlayer;
 
 #if defined(VERSION_US_REV1)
     if (g_playerViewRenderingEnabled != 0) {
@@ -483,11 +483,11 @@ void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
 #line 490
         if (viewPlayer != 0) {
             do {
-                if (((void *)(viewPlayer->message))== entity) {
+                if (((void *)(viewPlayer->view))== entity) {
 #line 493
                     Player_DrawHeadsUpDisplay(viewPlayer, entity);
                 }
-                viewPlayer = ((Shared_ActorView *)(((Shared_ActorView *)viewPlayer)->next));
+                viewPlayer = ((SharedPlayer *)(((SharedPlayer *)viewPlayer)->next));
 #line 496
             } while (viewPlayer != 0);
         }
@@ -506,7 +506,7 @@ void *Playerai_GetFirstPlayer(void *world) {
 
 void *Playerai_FindTransientPlayer(struct Context *context) {
     CGameStatus *base = (&g_gameSettings.counters);
-    Shared_ActorView *record;
+    SharedPlayer *record;
 
     if (base->m_bFragTagOn != 0 && base->m_FragTagFlipTimer != 0) {
         return 0;
@@ -515,11 +515,11 @@ void *Playerai_FindTransientPlayer(struct Context *context) {
 #line 518
     if (record != 0) {
         do {
-            if (((struct Shared_ControlView *)(record->controls))->transientFlag == 1) {
+            if (((struct Shared_ControlView *)(record->record))->transientFlag == 1) {
 #line 521
                 return record;
             }
-            record = ((Shared_ActorView *)(record->next));
+            record = ((SharedPlayer *)(record->next));
 #line 524
         } while (record != 0);
     }

@@ -187,13 +187,13 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
         offset = condition[0] * 2;
         indexed = player;
         indexed += offset;
-        return ((Shared_ActorView *)player)->ammo[condition[0]] >= condition[3];
+        return ((SharedPlayer *)player)->ammo[condition[0]] >= condition[3];
     sw_arg1_3:
-        return ((Shared_ActorView *)player)->ammo[0] >= 3;
+        return ((SharedPlayer *)player)->ammo[0] >= 3;
     sw_arg1_4:
-        return ((Shared_ActorView *)player)->ammo[0] >= 5;
+        return ((SharedPlayer *)player)->ammo[0] >= 5;
     sw_arg1_12:
-        if (((Shared_ActorView *)player)->ammo[2] == 0) {
+        if (((SharedPlayer *)player)->ammo[2] == 0) {
             goto check_external;
         }
     sw_arg1_0:
@@ -231,28 +231,28 @@ s32 Playerai_TryEnterLandedState(void *player, LevelActor *actor) {
 
 
 
-void Playerai_SelectMovementAnimation(FragTagRespawnActorView *object) {
+void Playerai_SelectMovementAnimation(SharedPlayer *object) {
     int suppress = 0;
     float value;
 
-    if (object->unk_0x086C == 4420) {
-        suppress = object->unk_0x010E == 0;
+    if (object->animationId == 4420) {
+        suppress = object->actor.currentTrack.blending == 0;
     }
-    if (object->ownerId == g_fragTagModelId) {
-        object->unk_0x086C = 2210;
+    if (object->actor.type == g_fragTagModelId) {
+        object->animationId = 2210;
         return;
     }
     if (!suppress) {
-        value = object->unk_0x06C0;
+        value = object->movementSpeed;
         if (g_playerMovementForwardAnimationThreshold <= value) {
-            object->unk_0x086C = 2210;
+            object->animationId = 2210;
             return;
         }
         if (value <= g_playerMovementReverseAnimationThreshold) {
-            object->unk_0x086C = 2215;
+            object->animationId = 2215;
             return;
         }
-        object->unk_0x086C = 20;
+        object->animationId = 20;
     }
 }
 
@@ -276,24 +276,24 @@ void Playerai_UpdateStoredRunEndPlayer(void) {
 #line 271
 }
 
-void Playerai_ResetMotionAndSelectIdleAnimation(FragTagRespawnActorView *player)
+void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player)
 {
   s32 clearedActorFlags;
-  clearedActorFlags = player->flags & 0xFF7FFFFF;
-  player->flags = clearedActorFlags;
-  player->unk_0x001C = 0;
-  player->unk_0x0020 = 0;
-  player->unk_0x0024 = 0;
-  player->unk_0x11D8 = 0.0f;
-  player->flags = clearedActorFlags | 0x01000000;
-  player->unk_0x11FC = 0;
-  player->flags = clearedActorFlags | 0x01000000;
-  if (player->unk_0x13B4 == (&g_playerSpecialAnimationTable))
+  clearedActorFlags = player->actor.flags & 0xFF7FFFFF;
+  player->actor.flags = clearedActorFlags;
+  player->actor.position1.x = 0;
+  player->actor.position1.y = 0;
+  player->actor.position1.z = 0;
+  player->jumpCooldown = 0.0f;
+  player->actor.flags = clearedActorFlags | 0x01000000;
+  player->zoom = 0;
+  player->actor.flags = clearedActorFlags | 0x01000000;
+  if (player->character == (&g_playerSpecialAnimationTable))
   {
-    player->unk_0x086C = 24100;
+    player->animationId = 24100;
     return;
   }
-  player->unk_0x086C = 1;
+  player->animationId = 1;
 }
 
 void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState) {
@@ -318,27 +318,27 @@ void Playerai_EmptyPlayerResourceHook(void) {
 void Playerai_RespawnFragTagPlayer(void *player) {
     s32 mode;
 
-    ((struct Shared_ControlView *)(((Shared_ActorView *)player)->controls))->transientFlag = 1;
+    ((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->transientFlag = 1;
 #line 315
     mode = g_gameSettings.counters.m_nFragTagSkin;
     switch (mode) {
     case 0:
-        G_SoundAt(6305, ((Shared_ActorView *)player)->position.vector, -1);
+        G_SoundAt(6305, ((SharedPlayer *)player)->actor.position0, -1);
 #line 321
         break;
     case 1:
-        G_SoundAt(6505, ((Shared_ActorView *)player)->position.vector, -1);
+        G_SoundAt(6505, ((SharedPlayer *)player)->actor.position0, -1);
 #line 326
         break;
     case 2:
-        G_SoundAt(6405, ((Shared_ActorView *)player)->position.vector, -1);
+        G_SoundAt(6405, ((SharedPlayer *)player)->actor.position0, -1);
 #line 331
         break;
     }
     TeamSelect_EmptyWeaponWheelHook();
-    ((FragTagRespawnActorView *)player)->unk_0x11B4 = 0;
-    Actor_RequestActorState(&((Shared_ActorView *)player)->weapon, &((Shared_ActorView *)player)->weapon.behavior.flags, 1);
-    Player_PlacePlayerAtSpawnPoint(player, ((Shared_ActorView *)player)->spawn, 0, 1);
+    ((SharedPlayer *)player)->locked = 0;
+    Actor_RequestActorState(&((SharedPlayer *)player)->weapon, &((SharedPlayer *)player)->weapon.behavior.flags, 1);
+    Player_PlacePlayerAtSpawnPoint(player, ((SharedPlayer *)player)->currentItem, 0, 1);
     Playerai_InitializePlayerHealth(player);
 }
 

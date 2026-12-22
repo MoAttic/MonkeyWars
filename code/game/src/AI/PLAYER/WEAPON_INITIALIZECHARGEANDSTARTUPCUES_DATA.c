@@ -12,20 +12,20 @@
 
 
 
-void Playerai_StartPrimaryAttachedSound(Shared_ActorView *actor, s32 soundId) {
+void Playerai_StartPrimaryAttachedSound(SharedPlayer *actor, s32 soundId) {
     s32 viewAddress;
     void *soundPosition;
 
-    viewAddress = ((s32)((uintptr_t)(actor->message)));
+    viewAddress = ((s32)((uintptr_t)(actor->view)));
     if (viewAddress != 0) {
         soundPosition = (void *)((char *)&(((GameplayCamera *)(viewAddress)))->position);
 #line 23
     } else {
-        soundPosition = &actor->position;
+        soundPosition = &actor->actor.position0;
     }
     if (g_world.frozen == 0 && g_gameSession.clockPaused == 0) {
-        G_SoundStop((uint32_t)actor->weaponSoundHandle);
-        actor->weaponSoundHandle = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        G_SoundStop((uint32_t)actor->firstHandle);
+        actor->firstHandle = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 29
     }
 }
@@ -36,20 +36,20 @@ void Playerai_StopPrimaryAttachedSound(void *player) {
     (((struct PlayerLoopingSoundHandleView *) ((s8 *) player))->primarySoundHandle) = 0;
 }
 
-void Playerai_StartSecondaryAttachedSound(Shared_ActorView *actor, s32 soundId) {
+void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId) {
     s32 viewAddress;
     void *soundPosition;
 
     if (g_world.frozen == 0 && g_gameSession.clockPaused == 0) {
-        viewAddress = ((s32)((uintptr_t)(actor->message)));
+        viewAddress = ((s32)((uintptr_t)(actor->view)));
         if (viewAddress != 0) {
             soundPosition = (void *)((char *)&(((GameplayCamera *)(viewAddress)))->position);
 #line 45
         } else {
-            soundPosition = &actor->position;
+            soundPosition = &actor->actor.position0;
         }
-        G_SoundStop((uint32_t)actor->weaponLoopSoundHandle);
-        actor->weaponLoopSoundHandle = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        G_SoundStop((uint32_t)actor->startupSoundNode);
+        actor->startupSoundNode = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 50
     }
 }

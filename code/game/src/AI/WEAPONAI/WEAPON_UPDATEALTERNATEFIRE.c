@@ -238,36 +238,36 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
     s32 mode;
 
     actor = levelActor->behavior.animation;
-    state = g_weaponActionRecords[((Shared_ActorView *)actor)->action].action;
+    state = g_weaponActionRecords[((SharedPlayer *)actor)->actionState].action;
     if ((s8)((Dest *)weaponSlot)->busy != 0) {
-        if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
+        if (Player_HasAmmoForMode(actor, ((SharedPlayer *)actor)->selectedWeapon) == 0) {
             if (((Dest *)weaponSlot)->fireMode == 2) {
                 ((Dest *)weaponSlot)->fireMode = 1;
-                if (Player_HasAmmoForMode(actor, ((Shared_ActorView *)actor)->selectedAction) == 0) {
-                    ((Shared_ActorView *)actor)->nextWeapon = Weaponai_FindNextUsableWeapon(actor);
+                if (Player_HasAmmoForMode(actor, ((SharedPlayer *)actor)->selectedWeapon) == 0) {
+                    ((SharedPlayer *)actor)->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
                 }
             }
         }
     }
     Playerai_EndHeldAlternateFire(actor);
-    ((Shared_ActorView *)actor)->marker.word = 0;
-    ((WeaponAnimationState *)((Shared_ActorView *)actor)->controller)->speed = 0;
+    ((SharedPlayer *)actor)->zoom = 0;
+    ((WeaponAnimationState *)((SharedPlayer *)actor)->controller)->speed = 0;
     ((Dest *)weaponSlot)->fireCounter = 0;
 
     audio = &g_gameSettings.counters;
     if ((audio->m_bFragTagOn != 0) &&
-        (((Shared_ActorView *)actor)->controls->transientFlag != 0)) {
-        if (((Shared_ActorView *)actor)->unk_0x06B0 & 0x2000) {
+        (((SharedPlayer *)actor)->record->transientFlag != 0)) {
+        if (((SharedPlayer *)actor)->actionFlags & 0x2000) {
             mode = audio->m_nFragTagSkin;
             switch (mode) {
             case 0:
-                G_SoundAt(6305, ((Shared_ActorView *)actor)->position.vector, -1);
+                G_SoundAt(6305, ((SharedPlayer *)actor)->actor.position0, -1);
                 break;
             case 1:
-                G_SoundAt(6505, ((Shared_ActorView *)actor)->position.vector, -1);
+                G_SoundAt(6505, ((SharedPlayer *)actor)->actor.position0, -1);
                 break;
             case 2:
-                G_SoundAt(6405, ((Shared_ActorView *)actor)->position.vector, -1);
+                G_SoundAt(6405, ((SharedPlayer *)actor)->actor.position0, -1);
                 break;
             }
         }

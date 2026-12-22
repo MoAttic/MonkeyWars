@@ -3,6 +3,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "TYPES.H"
 #include "COMMON/BALLISTICPARAMS.H"
 
@@ -104,7 +105,7 @@ static inline void *ContactActorModel(const ActorMotion *contact) {
 }
 
 void CCollision_StoreContactResult(ActorMotion *contactInput) {
-    CCollisionResults *results = (CCollisionResults *)g_collisionCurrentActor;
+    CollisionResult *results = g_collisionCurrentActor;
     {
         s32 type = contactInput->collisionState;
         s32 sw_type_value = type - 1;
@@ -125,33 +126,33 @@ void CCollision_StoreContactResult(ActorMotion *contactInput) {
     }
     do {
     sw_type_1:
-        results->instance0 = contactInput->hitActor;
-        results->instanceValue4 = ContactActorModel(contactInput);
-        results->vec8 = TripleBits(contactInput->interpolated);
-        results->value = -1;
+        results->actor = contactInput->hitActor;
+        results->actorModel = ContactActorModel(contactInput);
+        results->origin = contactInput->interpolated;
+        results->matrixIndex = -1;
         break;
     sw_type_2:
-        results->instanceValueC4 = ContactActorModel(contactInput);
-        results->vecC8 = TripleBits(contactInput->interpolated);
+        results->typedHit = ContactActorModel(contactInput);
+        results->typedHitPosition = contactInput->interpolated;
         results->contactAuxValue = contactInput->contactAuxValue;
         break;
     sw_type_3:
-        results->instance0 = contactInput->hitActor;
-        results->instanceValue4 = contactInput->hitActor->model;
-        results->vec8 = TripleBits(contactInput->interpolated);
-        results->value = -1;
+        results->actor = contactInput->hitActor;
+        results->actorModel = contactInput->hitActor->model;
+        results->origin = contactInput->interpolated;
+        results->matrixIndex = -1;
         break;
     sw_type_4:
-        results->instance0 = contactInput->hitActor;
-        results->instanceValue4 = contactInput->hitActor->model;
-        results->vec8 = TripleBits(contactInput->interpolated);
-        results->value = contactInput->blockValue;
-        results->block18 = contactInput->block10C;
+        results->actor = contactInput->hitActor;
+        results->actorModel = contactInput->hitActor->model;
+        results->origin = contactInput->interpolated;
+        results->matrixIndex = contactInput->blockValue;
+        __builtin_memcpy(&results->bounds, &contactInput->block10C, sizeof(results->bounds));
         break;
     sw_type_5:
-        results->instance88 = contactInput->hitActor;
-        results->instanceValue8C = contactInput->hitActor->model;
-        results->vec90 = TripleBits(contactInput->interpolated);
+        results->pointHit = contactInput->hitActor;
+        results->pointHitModel = contactInput->hitActor->model;
+        results->pointHitPosition = contactInput->interpolated;
         break;
     sw_type_6:
     sw_type_7:
@@ -161,9 +162,9 @@ void CCollision_StoreContactResult(ActorMotion *contactInput) {
 
     sw_type_default:;
     } while (0);
-    results->vecF0 = TripleBits(contactInput->normal);
-    results->vecE4 = TripleBits(contactInput->interpolated);
-    results->typeFC = contactInput->collisionState;
+    results->normal = contactInput->normal;
+    results->point = contactInput->interpolated;
+    results->kind = contactInput->collisionState;
     results->contactValue = contactInput->contactValue;
 }
 

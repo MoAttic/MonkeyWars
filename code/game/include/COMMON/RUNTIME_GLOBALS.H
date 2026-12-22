@@ -88,22 +88,27 @@ typedef struct CharacterRosterRow {
    surface kind. */
 typedef struct CollisionResult {
     void *actor;
+    void *actorModel;
     CVector3 origin;
     s32 matrixIndex;
     Shield bounds;
-    s32 pointHit;
+    s32 boundsTail;
+    void *pointHit;
+    void *pointHitModel;
     CVector3 pointHitPosition;
     s32 materialHit;
     CVector3 materialHitPosition;
     s32 surfaceHitKind;
     s32 spaceHit;
     CVector3 spaceHitPosition;
-    s32 typedHit;
+    void *typedHit;
     CVector3 typedHitPosition;
+    s32 contactAuxValue;
     CVector3 direction;
     CVector3 point;
     CVector3 normal;
     s32 kind;
+    s32 contactValue;
 } CollisionResult;
 /* The special actors a level load records: the platform actors, the four primary actors with the primary model
    actor, and the secondary model actor. */

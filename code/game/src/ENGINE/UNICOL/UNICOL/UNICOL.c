@@ -6,6 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
@@ -90,7 +91,7 @@ s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSe
 
     __builtin_memset(&frame, 0, sizeof(frame));
     CCollision_ClearResultFlags();
-    __builtin_memcpy(&((CCollisionResults *)g_collisionCurrentActor)->actorRoom, &actor->position1, 12);
+    g_collisionCurrentActor->direction = actor->position1;
     actor->motionState = actor->motionState & ~0x18;
     frame.actor = actor;
     motionContinuation = 0;

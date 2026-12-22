@@ -7,6 +7,7 @@
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OUTPUT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "ANIM/CCOLLISION_TESTSEGMENTDISK.H"
@@ -71,7 +72,14 @@ s32 CCollision_TestSegmentDisk(ActorMotion *ray, PolygonCCollisionTestSegmentPol
 
 void CCollision_ClearResultFlags(void)
 {
-  ((World *)(g_collisionCurrentActor))->resultFlagsF = (((World *)(g_collisionCurrentActor))->state = (((World *)(g_collisionCurrentActor))->resultFlagsE = (((World *)(g_collisionCurrentActor))->resultFlagsD = (((World *)(g_collisionCurrentActor))->resultFlagsC = (((World *)(g_collisionCurrentActor))->resultFlagsB = (((World *)(g_collisionCurrentActor))->resultFlagsA = 0))))));
+    CollisionResult *r = g_collisionCurrentActor;
+    r->actor = 0;
+    r->pointHit = 0;
+    r->materialHit = 0;
+    r->spaceHit = 0;
+    r->typedHit = 0;
+    r->kind = 0;
+    r->contactValue = 0;
 }
 
 void CCollision_UpdateSurfaceResponseFlags(ActorMotion *motion, MotionContactResult *contact) {

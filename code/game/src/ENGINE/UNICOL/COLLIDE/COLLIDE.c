@@ -1,6 +1,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "COMMON/OUTPUT.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -23,14 +24,14 @@ void CCollision_Initialize(void) {
 
 /** Reset the selected fields of the current global record. */
 void CCollision_ResetResult(void) {
-    Reusable *record = ((void *)(g_collisionCurrentActor));
-    record->reservedWord = 0;
-    record->collisionCounter = -1;
-    record->reservedWord2 = 0;
-    record->reservedWord3 = 0;
-    record->reservedWord4 = 0;
-    record->reservedWord5 = 0;
-    record->reservedWord6 = 0;
+    CollisionResult *record = g_collisionCurrentActor;
+    record->actor = 0;
+    record->matrixIndex = -1;
+    record->pointHit = 0;
+    record->materialHit = 0;
+    record->spaceHit = 0;
+    record->surfaceHitKind = 0;
+    record->typedHit = 0;
 }
 
 /* 8023A284_32.CPP */
@@ -47,13 +48,14 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
             CCollisionInfo2_t *info = ((CCollisionInfo2_t *)(setup->m_pCollInfo));
 #line 48
 
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord = 0;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->collisionCounter = counter;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord2 = 0;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord3 = 0;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord4 = 0;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord5 = 0;
-            ((Reusable *)((void *)(g_collisionCurrentActor)))->reservedWord6 = 0;
+            CollisionResult *record = g_collisionCurrentActor;
+            record->actor = 0;
+            record->matrixIndex = counter;
+            record->pointHit = 0;
+            record->materialHit = 0;
+            record->spaceHit = 0;
+            record->surfaceHitKind = 0;
+            record->typedHit = 0;
 
             info->dwFlags = setup->m_dwFlags;
             info->InstanceBehavior = setup->m_InstanceBehavior;

@@ -13,7 +13,7 @@
 #include "assets/pack_texture.h"
 #include "motech/status.h"
 
-#define PACK_DIR "images/ui/buttons/"
+#define PACK_DIR "textures/ui/buttons/"
 #define ATLAS_JSON "data/ui/buttons/atlas.json"
 
 typedef struct Loaded {

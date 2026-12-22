@@ -12,8 +12,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define INST_IMAGES_DIR "images/world"
-#define INST_IMAGES_UI_DIR "images/ui"
+#define INST_IMAGES_DIR "textures/world"
+#define INST_IMAGES_UI_DIR "textures/ui"
+#define INST_IMAGES_FONTS_DIR "fonts"
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
 #define INST_IMAGES_FONT_WIDTHS "data/ui_font_widths.bin"

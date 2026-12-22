@@ -9,7 +9,7 @@
 #define SHA2 "0000000000000000000000000000000000000000000000000000000000000001"
 
 /* A complete document with every member. */
-#define HEAD "{\"format\": 4, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
+#define HEAD "{\"format\": 5, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
 #define FILE_ONE "{\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": \"" SHA "\"}"
 
 static InstManifest m;
@@ -33,7 +33,7 @@ static void identity(void) {
                "every member is read");
     accepts(HEAD "}", "the optional members may be absent");
     Test_Check(!m.source_order[0] && !m.extracted[0] && !m.file_count, "and stay empty");
-    accepts("  {\n \"format\" :\t4 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
+    accepts("  {\n \"format\" :\t5 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
             "white space is free and the dump members come in any order");
     accepts(HEAD ", \"files\": []}", "an empty file list parses");
     accepts(HEAD ", \"source_order\": \"z64\"}", "z64 is a source order");
@@ -66,46 +66,46 @@ static void shape(void) {
     refuses("", "empty text is refused");
     refuses("[]", "an array is refused");
     refuses("{}", "an empty object is refused");
-    refuses("{\"game\": \"g\", \"format\": 4}", "format must come first");
+    refuses("{\"game\": \"g\", \"format\": 5}", "format must come first");
     refuses("{\"format\" 2}", "a member needs its colon");
     refuses("{format: 2}", "a name is quoted");
-    refuses("{\"format\": 4 \"game\": \"g\"}", "members need commas");
+    refuses("{\"format\": 5 \"game\": \"g\"}", "members need commas");
     refuses(HEAD ",}", "a trailing comma is refused");
     refuses(HEAD "} x", "text after the document is refused");
     refuses(HEAD, "an unclosed document is refused");
-    refuses("{\"format\": 4, \"mystery\": 1}", "an unknown member is refused");
-    refuses("{\"format\": 4, \"a-name-longer-than-fifteen\": 1}", "a long name is refused");
-    refuses("{\"format\": 4, \"game\": \"g\"}", "a document with no dump is refused");
-    refuses("{\"format\": 4, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a document with no game is refused");
+    refuses("{\"format\": 5, \"mystery\": 1}", "an unknown member is refused");
+    refuses("{\"format\": 5, \"a-name-longer-than-fifteen\": 1}", "a long name is refused");
+    refuses("{\"format\": 5, \"game\": \"g\"}", "a document with no dump is refused");
+    refuses("{\"format\": 5, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a document with no game is refused");
 }
 
 static void members(void) {
     refuses(HEAD ", \"game\": \"again\"}", "a game twice is refused");
-    refuses("{\"format\": 4, \"game\": \"\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "an empty game is refused");
-    refuses("{\"format\": 4, \"game\": \"a b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a space is refused");
-    refuses("{\"format\": 4, \"game\": \"a\\\"b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a quote is refused");
-    refuses("{\"format\": 4, \"game\": 7, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game that is no text is refused");
+    refuses("{\"format\": 5, \"game\": \"\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "an empty game is refused");
+    refuses("{\"format\": 5, \"game\": \"a b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a space is refused");
+    refuses("{\"format\": 5, \"game\": \"a\\\"b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a quote is refused");
+    refuses("{\"format\": 5, \"game\": 7, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game that is no text is refused");
     char long_game[256];
     memset(long_game, 'a', 64);
     long_game[64] = 0;
     char json[512];
-    snprintf(json, sizeof json, "{\"format\": 4, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
+    snprintf(json, sizeof json, "{\"format\": 5, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
     refuses(json, "a game of 64 bytes is refused");
     long_game[63] = 0;
-    snprintf(json, sizeof json, "{\"format\": 4, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
+    snprintf(json, sizeof json, "{\"format\": 5, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
     accepts(json, "a game of 63 bytes is read");
     refuses(HEAD ", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a dump twice is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": 5}", "a dump that is no object is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"sha256\": \"" SHA "\"}}", "a dump with no id is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\"}}", "a dump with no digest is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"id\": \"e\", \"sha256\": \"" SHA "\"}}", "an id twice is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"sha256\": \"" SHA "\"}}", "a digest twice is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"x\": 1}}", "an unknown dump member is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d e\", \"sha256\": \"" SHA "\"}}", "an id with a space is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"abc\"}}", "a short digest is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" "A000000000000000000000000000000000000000000000000000000000000000" "\"}}",
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": 5}", "a dump that is no object is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"sha256\": \"" SHA "\"}}", "a dump with no id is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\"}}", "a dump with no digest is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"id\": \"e\", \"sha256\": \"" SHA "\"}}", "an id twice is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"sha256\": \"" SHA "\"}}", "a digest twice is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"x\": 1}}", "an unknown dump member is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d e\", \"sha256\": \"" SHA "\"}}", "an id with a space is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"abc\"}}", "a short digest is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" "A000000000000000000000000000000000000000000000000000000000000000" "\"}}",
             "a digest in capitals is refused");
-    refuses("{\"format\": 4, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"", "an unclosed dump is refused");
+    refuses("{\"format\": 5, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"", "an unclosed dump is refused");
     refuses(HEAD ", \"source_order\": \"x64\"}", "an unknown source order is refused");
     refuses(HEAD ", \"source_order\": 1}", "a source order that is no text is refused");
     refuses(HEAD ", \"source_order\": \"z64\", \"source_order\": \"z64\"}", "a source order twice is refused");

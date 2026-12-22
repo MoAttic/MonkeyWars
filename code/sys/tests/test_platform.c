@@ -30,13 +30,14 @@ int main(void) {
                "temporary directory fits without truncation");
     Test_Check(mkdtemp(root) != NULL, "create isolated home");
     char config_home[SYS_PATH_SIZE], data_home[SYS_PATH_SIZE];
-    char config_path[SYS_PATH_SIZE], data_path[SYS_PATH_SIZE];
+    char legacy_config_path[SYS_PATH_SIZE], config_path[SYS_PATH_SIZE], data_path[SYS_PATH_SIZE];
     char file_path[SYS_PATH_SIZE];
     const char *app_id = "platform-lifecycle-test";
     Test_Check(snprintf(config_home, sizeof(config_home), "%s/config", root) > 0 &&
                    snprintf(data_home, sizeof(data_home), "%s/data", root) > 0 &&
-                   snprintf(config_path, sizeof(config_path), "%s/config/%s", root, app_id) > 0 &&
+                   snprintf(legacy_config_path, sizeof(legacy_config_path), "%s/config/%s", root, app_id) > 0 &&
                    snprintf(data_path, sizeof(data_path), "%s/data/%s", root, app_id) > 0 &&
+                   snprintf(config_path, sizeof(config_path), "%s/config", data_path) > 0 &&
                    snprintf(file_path, sizeof(file_path), "%s/state.txt", data_path) > 0,
                "format isolated paths");
     Test_Check(unsetenv("RECOMPLAUNCHER_DATA") == 0 &&
@@ -81,9 +82,10 @@ int main(void) {
                    "initialization preserves fatal signal handler");
     Test_Check(strcmp(Sys_UserPath(SYS_PATH_CONFIG), config_path) == 0 &&
                    strcmp(Sys_UserPath(SYS_PATH_DATA), data_path) == 0,
-               "application ID selects user directories");
-    Test_Check(access(config_path, F_OK) == 0 && access(data_path, F_OK) == 0,
-               "user directories are created");
+               "application ID selects unified user directories");
+    Test_Check(access(config_path, F_OK) == 0 && access(data_path, F_OK) == 0 &&
+                   access(legacy_config_path, F_OK) != 0,
+               "unified user directories are created without split XDG_CONFIG_HOME");
     const char content[] = "lifecycle";
     char actual[sizeof(content)] = {0};
     size_t size = 0;
@@ -131,8 +133,8 @@ int main(void) {
                    "shutdown preserves fatal signal handler");
         Test_Check(sigaction(signals[i], &old_handlers[i], NULL) == 0, "restore signal handler");
     }
-    Test_Check(unlink(file_path) == 0 && rmdir(data_path) == 0 && rmdir(config_path) == 0 &&
-                   rmdir(data_home) == 0 && rmdir(config_home) == 0 && rmdir(root) == 0,
+    Test_Check(unlink(file_path) == 0 && rmdir(config_path) == 0 && rmdir(data_path) == 0 &&
+                   rmdir(data_home) == 0 && rmdir(root) == 0,
                "remove isolated test directories");
     return 0;
 }

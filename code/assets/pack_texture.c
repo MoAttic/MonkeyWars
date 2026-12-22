@@ -43,7 +43,7 @@ int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out)
 {
     char path[64];
-    const int length = snprintf(path, sizeof path, "images/world/%016" PRIx64 "_%016" PRIx64 ".png", frame_key,
+    const int length = snprintf(path, sizeof path, "textures/world/%016" PRIx64 "_%016" PRIx64 ".png", frame_key,
                                 palette_key);
     if (length < 0 || (size_t)length >= sizeof path) return MOTECH_ERR_INVALID;
     return Pack_ImageLoad(vfs, path, out);

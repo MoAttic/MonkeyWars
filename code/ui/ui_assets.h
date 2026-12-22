@@ -14,16 +14,16 @@
  */
 
 /** The pack path of the font atlas. */
-#define UI_FONT_PATH "images/ui/font.png"
+#define UI_FONT_PATH "fonts/font.png"
 
 /** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */
 #define UI_FONT_WIDTHS_PATH "data/ui_font_widths.bin"
 
 /** The pack path of the rock wallpaper. */
-#define UI_ART_ROCK_PATH "images/ui/rock.png"
+#define UI_ART_ROCK_PATH "textures/ui/rock.png"
 
 /** The pack path of the rock inset. */
-#define UI_ART_ROCK_INSET_PATH "images/ui/rock_inset.png"
+#define UI_ART_ROCK_INSET_PATH "textures/ui/rock_inset.png"
 
 /** The wallpaper images a backdrop draws. */
 typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;

@@ -455,7 +455,7 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         status = MOTECH_ERR_NOT_FOUND;
     } else {
         char path[96];
-        if (snprintf(path, sizeof path, "images/ui/%s.png", key) >= (int)sizeof path)
+        if (snprintf(path, sizeof path, "textures/ui/%s.png", key) >= (int)sizeof path)
             return MOTECH_ERR_INVALID;
         status = Pack_ImageLoad(vfs, path, &slot->pixels);
         if (status == MOTECH_OK)

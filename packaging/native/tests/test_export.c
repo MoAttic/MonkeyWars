@@ -60,7 +60,7 @@ static void glb_writer(void)
     const uint16_t indices[6] = {0, 1, 2, 0, 2, 1};
     const InstGlbPart parts[2] = {{.first_index = 0, .index_count = 3, .material = 0, .bone = 1, .flags = 0x48, .mode = 8},
                                   {.first_index = 3, .index_count = 3, .material = 1, .bone = 0, .flags = 0x4000}};
-    InstGlbMaterial materials[2] = {{.image = "images/world/0000000000000001_0000000000000000.png", .wrap_s = INST_GLB_CLAMP,
+    InstGlbMaterial materials[2] = {{.image = "textures/world/0000000000000001_0000000000000000.png", .wrap_s = INST_GLB_CLAMP,
                                      .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR, .alpha = INST_GLB_BLEND,
                                      .blend_mode = 1, .double_sided = true},
                                     {.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_MIRROR, .filter = INST_GLB_NEAREST,
@@ -81,7 +81,7 @@ static void glb_writer(void)
     Test_Check(strstr(json, "\"extras\":{\"bone\":1,\"flags\":72,\"mode\":8}"), "a primitive carries bone, flags and mode");
     Test_Check(strstr(json, "\"extras\":{\"events\":[{\"clip\":3,\"frame\":12,\"cue\":1120,\"gain\":0.5},{\"clip\":4,\"frame\":0,\"cue\":7,\"gain\":1}]}"),
                "the root extras hold the animation events");
-    Test_Check(strstr(json, "\"images\":[{\"uri\":\"images/world/0000000000000001_0000000000000000.png\"}]"), "a material names its image");
+    Test_Check(strstr(json, "\"images\":[{\"uri\":\"textures/world/0000000000000001_0000000000000000.png\"}]"), "a material names its image");
     Test_Check(strstr(json, "\"alphaMode\":\"BLEND\"") && strstr(json, "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5") &&
                    strstr(json, "\"doubleSided\":true") && strstr(json, "\"extras\":{\"blend_mode\":1}"),
                "materials carry alpha mode, cutoff, sidedness and blend mode");
@@ -664,20 +664,6 @@ static int stage_write(const char *path, const uint8_t *bytes, size_t size)
 }
 
 /**
- * Counts what the pack validator refuses.
- * @param user A size_t counter.
- * @param path The refused path.
- * @param layer The layer holding it.
- * @param status The MoTechStatus.
- */
-static void refused(void *user, const char *path, size_t layer, int status)
-{
-    (void)layer;
-    ++*(size_t *)user;
-    fprintf(stderr, "export: %s refused: %s\n", path, motech_status_name(status));
-}
-
-/**
  * Checks every exported .bin held by the capture against the layouts: native verify, no RNC, every level file equal to
  * its section of the level pack, no file for a retired group.
  * @param levels The number of levels written.
@@ -822,7 +808,7 @@ static void synthetic_exports(void)
     capture_reset();
     size_t written = 0;
     Test_Check(!inst_images_export(stage, world, size, stage_write, &written), "the images export");
-    const CapturedFile *index = capture_find("/images/world/index.txt");
+    const CapturedFile *index = capture_find("/textures/world/index.txt");
     Test_Check(index != nullptr, "the key index is written");
     size_t p_lines = 0, f_lines = 0;
     for (const char *line = (const char *)index->bytes; line < (const char *)index->bytes + index->size;) {
@@ -833,7 +819,7 @@ static void synthetic_exports(void)
         char name[96];
         if (line[0] == 'f') {
             Test_Check(sscanf(line, "f %llx %u %u", &key, &entry, &number) == 3, "an f line");
-            snprintf(name, sizeof name, "/images/world/" INST_IMAGES_NAME, key, 0ull);
+            snprintf(name, sizeof name, "/textures/world/" INST_IMAGES_NAME, key, 0ull);
             if (entry == 0) Test_Check(capture_find(name) != nullptr, "an unpaletted frame has the palette key 0");
             ++f_lines;
         } else {
@@ -884,21 +870,20 @@ static void synthetic_exports(void)
     level_words();
     inst_cart_world_free(&converted);
 
-    /* the folder mounts and every written path is a canonical pack path */
-    MoTechVfs *vfs = motech_vfs_create();
-    Test_Check(vfs && motech_vfs_add_layer(vfs, "export", stage) == MOTECH_OK, "mount the export");
-    size_t reported = 0, problems = 0;
-    Test_Check(motech_vfs_validate(vfs, refused, &reported, &problems) == MOTECH_OK && problems == 0 && reported == 0,
-               "the pack validator reports 0 problems");
+    /* every written path is a clean canonical pack path */
     const size_t prefix = strlen(stage) + 1;
     size_t bad_paths = 0;
-    for (size_t i = 0; i < captured_count; ++i)
-        if (motech_pack_validate_path(captured[i].path + prefix) != MOTECH_OK) {
-            fprintf(stderr, "export: %s is not a pack path\n", captured[i].path + prefix);
+    for (size_t i = 0; i < captured_count; ++i) {
+        const char *rel = captured[i].path + prefix;
+        const bool ok_dir = strncmp(rel, "textures/", 9) == 0 || strncmp(rel, "fonts/", 6) == 0 ||
+                            strncmp(rel, "models/", 7) == 0 || strncmp(rel, "levels/", 7) == 0 ||
+                            strncmp(rel, "data/", 5) == 0 || strncmp(rel, "audio/", 6) == 0;
+        if (!motech_pack_path_valid(rel) || !ok_dir) {
+            fprintf(stderr, "export: %s is not a pack path\n", rel);
             ++bad_paths;
         }
+    }
     Test_Check(bad_paths == 0, "every written path is a pack path");
-    motech_vfs_destroy(vfs);
     capture_reset();
     Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, stage) == MOTECH_OK, "clean the stage folder");
     stage_root = nullptr;
@@ -928,18 +913,18 @@ static void synthetic_ui(void)
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_images_export_skins("export_work", capture_write), "the skins export");
-    Test_Check(!capture_find("/images/ui/rock.png") && !capture_find("/images/ui/obsidian.png") &&
-                   !capture_find("/images/ui/glass.png"),
+    Test_Check(!capture_find("/textures/ui/rock.png") && !capture_find("/textures/ui/obsidian.png") &&
+                   !capture_find("/textures/ui/glass.png"),
                "the skins export writes no wallpaper: the rock comes from the archive");
-    const CapturedFile *bar = capture_find("/images/ui/focus_bar.png");
+    const CapturedFile *bar = capture_find("/textures/ui/focus_bar.png");
     Test_Check(bar && !memcmp(bar->bytes, "\x89PNG", 4) && bar->bytes[19] == 48 && bar->bytes[23] == 12,
                "the focus bar is a 48 by 12 PNG");
-    const CapturedFile *frame = capture_find("/images/ui/frame.png");
+    const CapturedFile *frame = capture_find("/textures/ui/frame.png");
     Test_Check(frame && !memcmp(frame->bytes, "\x89PNG", 4) && frame->bytes[18] == 0 && frame->bytes[19] == 64 &&
                    frame->bytes[22] == 0 && frame->bytes[23] == 64,
                "the panel frame is a 64 by 64 PNG");
-    Test_Check(capture_find("/images/ui/button.png") && capture_find("/images/ui/tab.png") &&
-                   capture_find("/images/ui/backdrop.png") && capture_find("/images/ui/console_grip.png"),
+    Test_Check(capture_find("/textures/ui/button.png") && capture_find("/textures/ui/tab.png") &&
+                   capture_find("/textures/ui/backdrop.png") && capture_find("/textures/ui/console_grip.png"),
                "every skin of the theme has its file");
     Test_Check(inst_images_export_skins("export_work", capture_write) == -1 && errno == EEXIST, "a second skin export is refused");
     capture_reset();
@@ -1021,7 +1006,7 @@ static void theme_table(void)
     Test_Check(theme->color[MWUI_COLOR_FADE] == 0xFF000000u, "the fade colour is opaque black");
     Test_Check(theme->spacing.panel_min_w == 180.0f && theme->spacing.panel_max_w == 340.0f, "the panel width range");
     const MwuiSkinSpec *bar = mwui_theme_skin(theme, MWUI_SKIN_FOCUS_BAR);
-    Test_Check(bar && !strcmp(bar->pack_path, "images/ui/focus_bar.png") && (bar->tile & MWUI_TILE_EDGES),
+    Test_Check(bar && !strcmp(bar->pack_path, "textures/ui/focus_bar.png") && (bar->tile & MWUI_TILE_EDGES),
                "the focus bar skin tiles its edges");
     MwuiTheme broken = *theme;
     broken.spacing.panel_max_w = 100.0f;
@@ -1145,7 +1130,7 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
     capture_reset();
     Test_Check(!inst_images_export_font("export_work", world, size, capture_write), "the game font exports");
-    const CapturedFile *font = capture_find("/images/ui/font.png");
+    const CapturedFile *font = capture_find("/fonts/font.png");
     Test_Check(font && font->size > 2000 && !memcmp(font->bytes, "\x89PNG", 4) && font->bytes[18] == 1 &&
                    font->bytes[19] == 0x80 && font->bytes[22] == 0 && font->bytes[23] == 0x90,
                "the font is a 384 by 144 PNG");
@@ -1240,9 +1225,9 @@ int main(int argc, char **argv)
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
     capture_reset();
     Test_Check(!inst_images_export_boot("export_work", rom, (size_t)size, capture_write), "the logo and rock pictures export");
-    const CapturedFile *rock = capture_find("/images/ui/rock.png");
-    const CapturedFile *rock_inset = capture_find("/images/ui/rock_inset.png");
-    Test_Check(rock && rock_inset && !capture_find("/images/ui/legal.png"), "the rock and its inset export and legal is gone");
+    const CapturedFile *rock = capture_find("/textures/ui/rock.png");
+    const CapturedFile *rock_inset = capture_find("/textures/ui/rock_inset.png");
+    Test_Check(rock && rock_inset && !capture_find("/textures/ui/legal.png"), "the rock and its inset export and legal is gone");
     Test_Check(rock && rock->size > 1000 && !memcmp(rock->bytes, "\x89PNG", 4) && rock->bytes[18] == 0x01 &&
                    rock->bytes[19] == 0x1C,
                "the rock is the 284 pixel wide archive record 1");

@@ -8,7 +8,7 @@
 #include "packaging/native/inst_images.h"
 
 /** The folder of the pack pictures inside the staging folder. */
-#define INST_STEEL_DIR "images/ui/buttons"
+#define INST_STEEL_DIR "textures/ui/buttons"
 
 /** The folder of the pack index, JSON files belonging under data. */
 #define INST_STEEL_DATA_DIR "data/ui/buttons"

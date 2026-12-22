@@ -20,7 +20,7 @@
     "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"                                   \
     "{\"bufferView\":3,\"componentType\":5126,\"count\":1,\"type\":\"MAT4\"}],"                                    \
     "\"skins\":[{\"joints\":[0],\"inverseBindMatrices\":3}],"                                                      \
-    "\"images\":[{\"uri\":\"images/ui/skin.png\"}],"                                                               \
+    "\"images\":[{\"uri\":\"textures/ui/skin.png\"}],"                                                             \
     "\"samplers\":[{\"wrapS\":33071,\"wrapT\":10497,\"magFilter\":9728}],"                                         \
     "\"textures\":[{\"sampler\":0,\"source\":0}],"                                                                 \
     "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"alphaMode\":\"MASK\","        \

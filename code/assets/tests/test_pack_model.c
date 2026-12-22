@@ -25,7 +25,7 @@ static void test_load(void)
     CHECK(model.bone_count == 1 && model.bind[0][0] == 1.0f && model.bind[0][5] == 1.0f && model.bind[0][1] == 0.0f);
     CHECK(model.vertex_bones == nullptr);
     CHECK(model.material_count == 1);
-    CHECK(strcmp(model.materials[0].image_path, "images/ui/skin.png") == 0);
+    CHECK(strcmp(model.materials[0].image_path, "textures/ui/skin.png") == 0);
     CHECK(model.materials[0].wrap_u == PACK_WRAP_CLAMP && model.materials[0].wrap_v == PACK_WRAP_REPEAT);
     CHECK(model.materials[0].filter == PACK_FILTER_NEAREST && model.materials[0].alpha_mode == PACK_ALPHA_MASK);
     CHECK(model.materials[0].alpha_cutoff == 0.25f && model.materials[0].cull_mode == PACK_CULL_NONE);

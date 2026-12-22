@@ -248,7 +248,7 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
         errno = EILSEQ;
         return -1;
     }
-    if (snprintf(top, sizeof top, "%s/images", stage) >= (int)sizeof top ||
+    if (snprintf(top, sizeof top, "%s/textures", stage) >= (int)sizeof top ||
         snprintf(dir, sizeof dir, "%s/" INST_IMAGES_DIR, stage) >= (int)sizeof dir ||
         snprintf(path, sizeof path, "%s/" INST_IMAGES_INDEX, dir) >= (int)sizeof path) {
         errno = ENAMETOOLONG;
@@ -292,7 +292,7 @@ done:
 static int ui_dir(const char *stage, char *dir, size_t capacity)
 {
     char top[4096];
-    if (snprintf(top, sizeof top, "%s/images", stage) >= (int)sizeof top ||
+    if (snprintf(top, sizeof top, "%s/textures", stage) >= (int)sizeof top ||
         snprintf(dir, capacity, "%s/" INST_IMAGES_UI_DIR, stage) >= (int)capacity) {
         errno = ENAMETOOLONG;
         return -1;
@@ -679,7 +679,11 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
     uint8_t glyph_of[256];
     memset(glyph_of, 0xff, sizeof glyph_of);
     for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
-    if (ui_dir(stage, dir, sizeof dir)) return -1;
+    if (snprintf(dir, sizeof dir, "%s/" INST_IMAGES_FONTS_DIR, stage) >= (int)sizeof dir) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (make_dir(dir)) return -1;
     char data_dir[4096];
     if (snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir) {
         errno = ENAMETOOLONG;

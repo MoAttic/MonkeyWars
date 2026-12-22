@@ -4,51 +4,59 @@
 #include <string.h>
 
 static char paths[2][SYS_PATH_SIZE];
+
+static bool init_from_root(const char *root) {
+    if (!root || !root[0])
+        return false;
+    size_t len = strlen(root);
+    while (len > 1 && (root[len - 1] == '/' || root[len - 1] == '\\')) {
+        if (len == 3 && root[1] == ':')
+            break;
+        --len;
+    }
+    int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, root);
+    int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, root);
+    return data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
+           SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+}
+
+bool Sys_PathsInit(const char *application_id) {
+    const char *launcher_data = SDL_getenv("RECOMPLAUNCHER_DATA");
+    if (launcher_data && launcher_data[0])
+        return init_from_root(launcher_data);
 #if defined(__linux__)
-static bool linux_path(char *path, const char *variable, const char *fallback,
-                       const char *application_id) {
-    const char *base = SDL_getenv(variable);
+    char root[SYS_PATH_SIZE];
+    const char *base = SDL_getenv("XDG_DATA_HOME");
     int length;
     if (base && base[0] == '/') {
-        length = snprintf(path, SYS_PATH_SIZE, "%s/%s", base, application_id);
+        length = snprintf(root, sizeof root, "%s/%s", base, application_id);
     } else {
         const char *home_directory = SDL_getenv("HOME");
         if (!home_directory || home_directory[0] != '/')
             return false;
-        length =
-            snprintf(path, SYS_PATH_SIZE, "%s/%s/%s", home_directory, fallback, application_id);
+        length = snprintf(root, sizeof root, "%s/.local/share/%s", home_directory, application_id);
     }
-    return length > 0 && length < SYS_PATH_SIZE && SDL_CreateDirectory(path);
-}
-#endif
-bool Sys_PathsInit(const char *application_id) {
-    const char *launcher_data = SDL_getenv("RECOMPLAUNCHER_DATA");
-    if (launcher_data && launcher_data[0]) {
-        size_t len = strlen(launcher_data);
-        while (len > 1 && (launcher_data[len - 1] == '/' || launcher_data[len - 1] == '\\')) {
-            if (len == 3 && launcher_data[1] == ':')
-                break;
-            --len;
-        }
-        int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, launcher_data);
-        int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, launcher_data);
-        return data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
-               SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    return length > 0 && length < (int)sizeof root && init_from_root(root);
+#elif defined(_WIN32)
+    const char *local_app_data = SDL_getenv("LOCALAPPDATA");
+    if (local_app_data && local_app_data[0]) {
+        char root[SYS_PATH_SIZE];
+        int length = snprintf(root, sizeof root, "%s\\%s", local_app_data, application_id);
+        return length > 0 && length < (int)sizeof root && init_from_root(root);
     }
-#if defined(__linux__)
-    if (!linux_path(paths[SYS_PATH_CONFIG], "XDG_CONFIG_HOME", ".config", application_id) ||
-        !linux_path(paths[SYS_PATH_DATA], "XDG_DATA_HOME", ".local/share", application_id))
+    char *path = SDL_GetPrefPath("", application_id);
+    if (!path)
         return false;
-    return true;
+    bool ok = init_from_root(path);
+    SDL_free(path);
+    return ok;
 #else
     char *path = SDL_GetPrefPath("", application_id);
     if (!path)
         return false;
-    int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%sconfig", path);
-    int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%s", path);
+    bool ok = init_from_root(path);
     SDL_free(path);
-    return config > 0 && config < SYS_PATH_SIZE && data > 0 && data < SYS_PATH_SIZE &&
-           SDL_CreateDirectory(paths[0]) && SDL_CreateDirectory(paths[1]);
+    return ok;
 #endif
 }
 void Sys_PathsShutdown(void) {

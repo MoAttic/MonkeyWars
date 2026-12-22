@@ -94,7 +94,7 @@ static const SysCvarRow table[] = {
     {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
     TOGGLE("g_enableAllCheats", "0"),
     TOGGLE("g_enableAllUnlocks", "0"),
-    RANGE("g_weaponModels", "0", 0, 2),
+    RANGE("g_weaponModels", "2", 0, 2),
     RANGE("g_threePlayerLayout", "0", 0, 1),
     CHOSEN("g_bloodColor", 2),
     CHOSEN("g_twoPlayerLayout", 1),

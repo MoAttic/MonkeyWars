@@ -128,6 +128,17 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
             endforeach()
         endforeach()
     endforeach()
+    # Layer 2c: low-detail (original N64) weapon model combinations alongside the high-detail default.
+    foreach(scenario split-1p-hopeless split-4p-hopeless demo-4bot-hopeless)
+        set(name runner_lowres_weapons_${scenario})
+        add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
+            --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog
+            +set g_weaponModels 0)
+        set_tests_properties(${name} PROPERTIES LABELS "runner;image;slice;e2e_gameplay;e2e_weapon_detail" RUN_SERIAL ON TIMEOUT 120
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+        list(APPEND runner_runs ${name})
+    endforeach()
     # One target per slice: build only the runner variant, then run just that slice.
     foreach(slice menus gameplay aspect resolution)
         add_custom_target(e2e-${slice}

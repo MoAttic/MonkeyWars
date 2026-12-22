@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 
-#include "tests/test_check.h"
+#include "test_check.h"
 
 #define NEAR(a, b) (fabs((double)(a) - (double)(b)) < 1e-9)
 #define DEG(x) ((x) * 0.017453292519943295)

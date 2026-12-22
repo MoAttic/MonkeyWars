@@ -13,8 +13,9 @@
 #include "cl_runner_render.h"
 #include "cl_runner_rig.h"
 #include "input/in_script.h"
-#include "ui/ui_menu.h"
 #include "ui/screens.h"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -387,13 +388,11 @@ void RageRunner_Poll(void)
     if (!run.scenario) return;
     {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        const MenuPresentation shown = UI_MenuPresentation();
-        view.owner = shown.owner;
-        atomic_store(&run.owner, shown.owner);
-        view.match = shown.in_match;
-        view.level = shown.in_match ? shown.level : -1;
-        view.screen_w = shown.screen_width;
-        view.screen_h = shown.screen_height;
+        /* The menu layer's top screen is the owner. A held HUD layer means a match is on, and the seated level is its arena. */
+        view.owner = UI_ScreenTop(UI_LAYER_MENU);
+        atomic_store(&run.owner, view.owner);
+        view.match = UI_ScreenTop(UI_LAYER_HUD) >= 0;
+        view.level = view.match && run.seated_known ? run.seated.level : -1;
         if (run.seated_known) {
             view.seated_known = 1;
             view.seated_humans = run.seated.humans;

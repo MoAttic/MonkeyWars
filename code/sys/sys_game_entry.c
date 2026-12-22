@@ -15,13 +15,16 @@
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "assets/pack_texture.h"
 #include "audio/s_plugin.h"
-#include "client/cl_match_bridge.h"
 #include "client/cl_runner.h"
+#include "client/cl_runner_match.h"
 #include "debug/dbg_public.h"
 #include "game/g_public.h"
 #include "game/include/PORT/AWARDS.H"
 #include "game/include/PORT/CHEATS.H"
+#include "game/include/RENDER/GEOMETRY_MODEL.H"
+#include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_plugin.h"
 #include "motech/config.h"
 #include "motech/engine.h"
@@ -31,6 +34,7 @@
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_shimmy.h"
 #include "qcommon/com_threads.h"
+#include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "sys_commands.h"
 #include "sys_crash.h"
@@ -40,6 +44,8 @@
 #include "sys_options.h"
 #include "sys_process.h"
 #include "sys_public.h"
+#include "ui/screens/options_rows.h"
+#include "ui/ui_boot.h"
 
 #if !defined(__ANDROID__)
 #include "shimmy/uninstall.h"
@@ -475,7 +481,7 @@ static int config_load(void) {
  */
 static bool console_start_match(void *context, const Com_MatchSpec *spec, char *error, size_t capacity) {
     (void)context;
-    if (!CL_Console_RequestMatch(spec, error, capacity))
+    if (!Runner_RequestMatch(spec, error, capacity))
         return false;
     char line[256], seed[256];
     if (!Com_MatchSpecFormat(spec, seed, sizeof seed))
@@ -529,6 +535,100 @@ static void award_set(void *context, int profile, Com_AwardBank bank, int index,
 }
 
 /**
+ * Loads one material image of the model renderer from the mounted pack. A missing or wrong image is named on stderr,
+ * and the model that asked for it is refused.
+ *
+ * @param user The mounted virtual file system.
+ * @param path Pack path of the image.
+ * @param out Receives the decoded image.
+ * @return MOTECH_OK, or the status of the refused load.
+ */
+static int model_image_load(void *user, const char *path, Pack_Image *out) {
+    const int status = Pack_ImageLoad(user, path, out);
+    if (status != MOTECH_OK)
+        fprintf(stderr, "models: the image %s did not load: %s\n", path, motech_status_name(status));
+    return status;
+}
+
+/**
+ * Releases the pixels of an image model_image_load decoded.
+ *
+ * @param user Unused.
+ * @param image The image to release, which must hold pixels.
+ */
+static void model_image_release(void *user, Pack_Image *image) {
+    (void)user;
+    if (!image->rgba) {
+        fprintf(stderr, "models: an image with no pixels was released\n");
+        return;
+    }
+    Pack_ImageFree(image);
+}
+
+static bool assets_bound;
+static MoTechGameModApi game_api;
+static const MoTechGameModApi *game_inner;
+
+/**
+ * Gives the model renderer the interpolation alpha of the frame, then runs the game's render.
+ *
+ * @param self The game's own state.
+ * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
+ */
+static void game_render(void *self, double alpha) {
+    const int status = R_ModelAlphaSet((float)alpha);
+    if (status != MOTECH_OK)
+        fprintf(stderr, "render: the model alpha %.3f was refused: %s\n", alpha, motech_status_name(status));
+    game_inner->render(self, alpha);
+}
+
+/**
+ * Binds the mounted pack to every consumer that reads assets: the model renderer images, the model registry, the level
+ * sections, the options rows and the menu pictures.
+ *
+ * @return MOTECH_OK, or the status of the first refused step with its name on stderr.
+ */
+static int bind_assets(void) {
+    const R_ModelImageSource images = {.load = model_image_load, .release = model_image_release, .user = vfs};
+    int status = R_ModelBindImages(&images);
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "plugins: the model images were refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    assets_bound = true;
+    Geometry_ModelsBind(vfs);
+    status = Scene_LevelsBind(vfs);
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "plugins: the level sections were refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    static OptBinding options;
+    options = (OptBinding){.cvars = motech_engine_cvars(engine),
+                           .config = motech_engine_config(engine),
+                           .cheat_is_on = Cheat_IsOn,
+                           .cheat_set = Cheat_Set};
+    status = Options_Bind(&options);
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    status = UI_Boot(vfs);
+    if (status != MOTECH_OK)
+        fprintf(stderr, "plugins: the menu pictures did not load: %s\n", motech_status_name(status));
+    return status;
+}
+
+/**
+ * Takes down what bind_assets bound, in reverse order.
+ */
+static void release_assets(void) {
+    UI_Shutdown();
+    Scene_LevelsUnbind();
+    Geometry_ModelsRelease();
+    (void)R_ModelBindImages(nullptr);
+}
+
+/**
  * Registers the five plugins on the engine.
  *
  * @param fs_game The active mod folder name, empty for the base game.
@@ -545,12 +645,20 @@ static int register_plugins(const char *fs_game) {
         fprintf(stderr, "plugins: cannot mount the packs under %s: %s\n", user_dir, motech_status_name(status));
         return status;
     }
+    status = bind_assets();
+    if (status != MOTECH_OK)
+        return status;
+    MoTechPluginInfo game = G_Plugin();
+    game_inner = game.api;
+    game_api = *game_inner;
+    game_api.render = game_render;
+    game.api = &game_api;
     const struct {
         const char *name;
         MoTechPluginInfo info;
     } plugins[] = {
         {"pack", Pack_Plugin(vfs)}, {"renderer", R_Plugin()}, {"input", IN_Plugin()},
-        {"audio", S_Plugin()},      {"game", G_Plugin()},
+        {"audio", S_Plugin()},      {"game", game},
     };
     for (size_t i = 0; i < sizeof plugins / sizeof *plugins; ++i) {
         status = motech_engine_register_plugin(engine, &plugins[i].info);
@@ -648,6 +756,9 @@ done:
     }
     if (window)
         Sys_FrameClose();
+    if (assets_bound)
+        release_assets();
+    assets_bound = false;
     motech_vfs_destroy(vfs);
     vfs = nullptr;
     motech_engine_destroy(engine);

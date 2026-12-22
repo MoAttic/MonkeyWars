@@ -22,7 +22,7 @@ bool CL_FramerateRead(const MoTechCvarRegistry *cvars, int *unlock) {
     return var && unlock && parse_unlock(var->string, unlock);
 }
 
-static bool read_option(const char *name, const char *value, PresentationSettings *p) {
+static bool read_option(const char *name, const char *value, CL_Presentation *p) {
     if (!strcmp(name, CL_VSYNC))
         return parse_unlock(value, &p->vsync);
     if (!strcmp(name, CL_VRR))
@@ -30,22 +30,22 @@ static bool read_option(const char *name, const char *value, PresentationSetting
     if (!value || !*value || strcmp(name, CL_FPS_CAP))
         return false;
     if (!strcmp(value, "auto") || !strcmp(value, "max")) {
-        p->cap_policy = !strcmp(value, "auto") ? CAP_AUTO : UI_CAP_MAX;
+        p->cap_policy = !strcmp(value, "auto") ? CL_CAP_AUTO : CL_CAP_MAX;
         p->cap_hz = 0;
         return true;
     }
     if (value[strspn(value, "0123456789")])
         return false;
     const unsigned long hz = strtoul(value, nullptr, 10);
-    if (hz < UI_CAP_HZ_MIN || hz > CAP_HZ_MAX)
+    if (hz < CL_CAP_HZ_MIN || hz > CL_CAP_HZ_MAX)
         return false;
-    p->cap_policy = CAP_FIXED;
-    p->cap_hz = (u32)hz;
+    p->cap_policy = CL_CAP_FIXED;
+    p->cap_hz = (uint32_t)hz;
     return true;
 }
 
 static bool validate_option(void *context, const char *value) {
-    PresentationSettings presentation = {0};
+    CL_Presentation presentation = {0};
     return read_option(context, value, &presentation);
 }
 
@@ -61,11 +61,11 @@ bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars) {
     return true;
 }
 
-bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, PresentationSettings *presentation) {
+bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, CL_Presentation *presentation) {
     const MoTechCvar *cap = motech_cvar_find(cvars, CL_FPS_CAP);
     const MoTechCvar *vsync = motech_cvar_find(cvars, CL_VSYNC);
     const MoTechCvar *vrr = motech_cvar_find(cvars, CL_VRR);
-    PresentationSettings out = {0};
+    CL_Presentation out = {0};
     if (!cap || !vsync || !vrr || !CL_FramerateRead(cvars, &out.unlock) ||
         !read_option(CL_FPS_CAP, cap->string, &out) ||
         !read_option(CL_VSYNC, vsync->string, &out) ||
@@ -75,11 +75,11 @@ bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, PresentationSettin
     return true;
 }
 
-void CL_FramerateFormatCap(const PresentationSettings *p, char *value, size_t capacity) {
-    if (p->cap_policy == CAP_FIXED)
+void CL_FramerateFormatCap(const CL_Presentation *p, char *value, size_t capacity) {
+    if (p->cap_policy == CL_CAP_FIXED)
         snprintf(value, capacity, "%u", p->cap_hz);
     else
-        snprintf(value, capacity, "%s", p->cap_policy == UI_CAP_MAX ? "max" : "auto");
+        snprintf(value, capacity, "%s", p->cap_policy == CL_CAP_MAX ? "max" : "auto");
 }
 
 static CL_FramerateResult refuse(CL_FramerateSettings *settings, CL_FramerateResult result,

@@ -2,14 +2,25 @@
 #ifndef RWE_FRAMERATE_SETTINGS_H
 #define RWE_FRAMERATE_SETTINGS_H
 #include <stddef.h>
+#include <stdint.h>
 
 #include "motech/engine.h"
-#include "ui/ui_menu.h"
 
 #define CL_FPS_UNLOCK "r_fpsUnlock"
 #define CL_FPS_CAP "r_fpsCap"
 #define CL_VSYNC "r_vsync"
 #define CL_VRR "r_vrr" /* 0/1: with vsync, adaptive swap and pacing on real frame times (variable refresh display) */
+
+/* The presentation half: how the window shows pictures. CL_CAP_AUTO is the display refresh rate, CL_CAP_MAX no limit,
+ * CL_CAP_FIXED cap_hz pictures a second (CL_CAP_HZ_MIN to CL_CAP_HZ_MAX). */
+enum { CL_CAP_AUTO, CL_CAP_MAX, CL_CAP_FIXED, CL_CAP_HZ_MIN = 2, CL_CAP_HZ_MAX = 100000 };
+typedef struct {
+    int unlock;     /* 0/1: draw extra pictures between game frames */
+    int vsync;      /* 0/1: the window's buffer swap waits for the display */
+    int vrr;        /* 0/1: with vsync, the display is variable refresh */
+    int cap_policy; /* CL_CAP_* */
+    uint32_t cap_hz;
+} CL_Presentation;
 
 enum { CL_FRAMERATE_MESSAGE = 256, CL_FRAMERATE_VALUE = 16 };
 
@@ -56,8 +67,8 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, MoTechEngine *engine,
 /* Register the cap, vsync and vrr archives before config.cfg runs. r_vrr defaults to 0, so an archive written
  * before it existed reads as plain vsync. */
 bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars);
-bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, PresentationSettings *presentation);
-void CL_FramerateFormatCap(const PresentationSettings *presentation, char *value, size_t capacity);
+bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, CL_Presentation *presentation);
+void CL_FramerateFormatCap(const CL_Presentation *presentation, char *value, size_t capacity);
 /* Strict read for startup and the shared menu transaction; no apply and no save. */
 bool CL_FramerateRead(const MoTechCvarRegistry *cvars, int *unlock);
 /* The menu passes its 0/1 candidate; nullptr commits the staged cvar for fps_apply.

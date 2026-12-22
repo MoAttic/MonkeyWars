@@ -45,6 +45,24 @@ bool IN_PakPresent(int player);
 uint8_t *IN_PakImage(int player);
 
 /**
+ * Reads one 32 byte block of a player's card.
+ * @param player Zero based player index.
+ * @param page Zero based block index, below IN_PAK_BLOCKS.
+ * @param out Destination buffer receiving 32 bytes.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player, block or buffer, or MOTECH_ERR_NOT_FOUND for a slot without a card.
+ */
+int IN_PakRead(int player, uint32_t page, uint8_t out[32]);
+
+/**
+ * Writes one 32 byte block of a player's card and marks it changed.
+ * @param player Zero based player index.
+ * @param page Zero based block index, below IN_PAK_BLOCKS.
+ * @param in Source buffer holding 32 bytes.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player, block or buffer, or MOTECH_ERR_NOT_FOUND for a slot without a card.
+ */
+int IN_PakWrite(int player, uint32_t page, const uint8_t in[32]);
+
+/**
  * Marks a range of the card image changed so the next flush saves it.
  * @param player Zero based player.
  * @param offset First changed byte.

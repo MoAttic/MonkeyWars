@@ -9,11 +9,24 @@
 
 enum { CL_RESOLUTION_MESSAGE = 256 };
 
+/* The window modes of r_fullscreen. */
+enum { CL_WIN_WINDOWED, CL_WIN_BORDERLESS, CL_WIN_FULLSCREEN };
+
+/* The aspect ratios of r_aspectRatio, in menu order. */
+enum {
+    CL_ASPECT_AUTO = 0,
+    CL_ASPECT_4_3 = 1,
+    CL_ASPECT_16_9 = 2,
+    CL_ASPECT_16_10 = 3,
+    CL_ASPECT_21_9 = 4,
+    CL_ASPECT_MAX = CL_ASPECT_21_9
+};
+
 typedef struct {
     int width, height;
     int fullscreen; /* 0 windowed, 1 borderless desktop, 2 desktop fullscreen */
-    int render_scale; /* integer percent, or 0 for the fixed original world target */
-    int aspect_ratio; /* ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
+    int render_scale; /* integer percent of the window size, 1 to IN_RANGE_RENDER_SCALE_MAX */
+    int aspect_ratio; /* CL_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } CL_Resolution;
 
 /* The window owner applies all fields together. On failure it leaves the working display intact

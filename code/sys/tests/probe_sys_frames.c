@@ -66,7 +66,13 @@ int main(void) {
         const float black[] = {0, 0, 0, 1};
         R_Begin(&commands, black);
         t0 = Sys_Nanoseconds();
-        ok = R_SubmitMesh(&commands, &mesh) && Sys_Render(&commands);
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.clear_flags = R_CLEAR_ALL;
+        memcpy(pass.clear_color, black, sizeof pass.clear_color);
+        pass.mesh = mesh;
+        pass.has_mesh = true;
+        ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
         fflush(stdout);
     }

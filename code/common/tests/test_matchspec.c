@@ -2,7 +2,7 @@
 /* Layer 1: the deterministic match seed (com_matchspec.h) and the console commands over it. Pure data, no game, no disk. */
 #include "qcommon/com_matchspec.h"
 #include "client/cl_runner_catalog.h"
-#include "client/cl_match_bridge.h"
+#include "client/cl_runner_match.h"
 #include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -391,7 +391,7 @@ static void runner_console_scenarios(void) {
         }
         RunnerMatch match;
         Test_Check(typed == 3 && starts.starts == 1, "three lines start exactly one match");
-        NativeMatch_FromSpec(&match, &starts.last);
+        Runner_MatchFromSpec(&match, &starts.last);
         const RunnerMatch *want = &scenario->match;
         Test_Check(match.start == want->start && match.humans == want->humans && match.bots == want->bots &&
                        match.level == want->level && (want->start == RUNNER_ATTRACT || match.kind == want->kind),

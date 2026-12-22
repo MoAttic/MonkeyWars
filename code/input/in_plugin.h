@@ -36,24 +36,6 @@ const MoTechInputApi *IN_InputApi(void);
 MoTechInputMap *IN_Map(void);
 
 /**
- * Reads one 32 byte Controller Pak page for the given player slot.
- * @param player Zero based player index.
- * @param page Zero based 32 byte Controller Pak page index.
- * @param out Destination buffer receiving 32 bytes.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
- */
-int IN_PakRead(int player, uint32_t page, uint8_t out[32]);
-
-/**
- * Writes one 32 byte Controller Pak page for the given player slot.
- * @param player Zero based player index.
- * @param page Zero based 32 byte Controller Pak page index.
- * @param in Source buffer holding 32 bytes to write.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
- */
-int IN_PakWrite(int player, uint32_t page, const uint8_t in[32]);
-
-/**
  * Triggers Rumble Pak haptic feedback for the given player slot.
  * @param player Zero based player index.
  * @param strength Normalized rumble strength from 0.0 to 1.0.

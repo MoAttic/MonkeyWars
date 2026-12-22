@@ -181,8 +181,8 @@ static void fixture_init(Fixture *f) {
     }
     const uint16_t index[6] = {0, 1, 2, 1, 3, 2};
     memcpy(f->indices, index, sizeof index);
-    f->parts[0] = (Pack_ModelPart){0, 3, 0, 0};
-    f->parts[1] = (Pack_ModelPart){3, 3, 1, 1};
+    f->parts[0] = (Pack_ModelPart){.first_index = 0, .index_count = 3, .material = 0, .bone = 0, .flags = 0};
+    f->parts[1] = (Pack_ModelPart){.first_index = 3, .index_count = 3, .material = 1, .bone = 1, .flags = 0};
     strcpy(f->materials[1].image_path, "images/world/wall.png");
     f->materials[0].wrap_u = f->materials[0].wrap_v = R_WRAP_REPEAT;
     f->materials[1].wrap_u = f->materials[1].wrap_v = R_WRAP_CLAMP;

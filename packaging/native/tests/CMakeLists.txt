@@ -83,8 +83,10 @@ endforeach()
 set(native "${format_root}/packaging/native")
 add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
     "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
-    "${native}/inst_png.c")
-target_include_directories(test_export PRIVATE "${format_root}")
+    "${native}/inst_png.c" "${native}/inst_title.c" "${format_root}/code/assets/ui/gen/skin_pixels.c"
+    "${format_root}/code/ui/mwui_theme.c")
+target_include_directories(test_export PRIVATE "${format_root}" "${format_root}/code" "${format_root}/code/ui"
+    "${format_root}/code/assets/ui/gen")
 set_target_properties(test_export PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(test_export PRIVATE /W4 /WX)

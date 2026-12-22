@@ -81,6 +81,37 @@ static void test_refusals(void)
 }
 
 /**
+ * Checks a level whose level.json has no geometry key opens with no geometry, and that a named geometry file that is
+ * missing or damaged refuses the open.
+ */
+static void test_geometry_key(void)
+{
+    char root[64];
+    fx_tree(root, sizeof root);
+    const char *plain = "{\"id\":6,\"sections\":[\"cols\"]}";
+    fx_write(root, "base", "levels/0006/level.json", plain, strlen(plain));
+    fx_write(root, "base", "levels/0006/cols.bin", "\x01", 1);
+    const char *missing = "{\"id\":7,\"geometry\":\"levels/0007/level.glb\",\"sections\":[]}";
+    fx_write(root, "base", "levels/0007/level.json", missing, strlen(missing));
+    const char *damaged = "{\"id\":8,\"geometry\":\"levels/0008/level.glb\",\"sections\":[]}";
+    fx_write(root, "base", "levels/0008/level.json", damaged, strlen(damaged));
+    fx_write(root, "base", "levels/0008/level.glb", "not a glb", 9);
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    Pack_Level level;
+    const uint8_t *bytes = nullptr;
+    size_t size = 0;
+    CHECK(Pack_LevelOpen(vfs, 6, &level) == MOTECH_OK);
+    CHECK(Pack_LevelGeometry(&level) == nullptr);
+    CHECK(Pack_LevelSection(&level, "cols", &bytes, &size) == MOTECH_OK && size == 1);
+    Pack_LevelClose(&level);
+    CHECK(Pack_LevelOpen(vfs, 7, &level) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Pack_LevelOpen(vfs, 8, &level) != MOTECH_OK);
+    CHECK(Pack_LevelGeometry(&level) == nullptr);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
+/**
  * Runs the level reader tests.
  * @return 0 when every check passed.
  */
@@ -88,5 +119,6 @@ int main(void)
 {
     test_open();
     test_refusals();
+    test_geometry_key();
     return failures ? 1 : 0;
 }

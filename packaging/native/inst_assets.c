@@ -42,7 +42,16 @@
 #define INST_MANIFEST_LIMIT (8u << 20)
 /* The largest PNG file of an overlay entry read back. */
 #define WORLD_PNG_LIMIT (32u << 20)
-#define WORLD_INDEX_LIMIT (16u << 20) /* the world textures' key index: some thousand lines of under 64 bytes */
+/* The largest file of a retained pack folder. */
+#define RETAIN_FILE_LIMIT (256u << 20)
+
+/* The top folders the importer writes beside the cartridge image, moved whole out of the import folder. */
+static const char *const RETAINED_TOPS[] = {"audio", "images", "data", "models", "levels"};
+
+/* The pack folders a retained pack keeps, as pack relative paths: the sounds, the songs, their data, the cue table, the
+ * world data, the menu and world images, the models and the levels. */
+static const char *const RETAINED_FOLDERS[] = {"audio/sfx", "audio/music", "data/music", "data/audio", "data/world",
+                                               "images/ui", "images/world", "models", "levels"};
 /* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
 #define MIDI_LIMIT (64u << 20)
@@ -1818,9 +1827,8 @@ InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set
     return locale;
 }
 
-/* Copies a folder of folders of files (the PNG files of one world group) and the files at its top (the world textures'
- * key index). The files are copied byte for byte. */
-static int copy_group_files(const char *from, const char *to) {
+/* Copies a folder and everything below it, file by file and byte for byte. */
+static int copy_tree(const char *from, const char *to) {
     DIR *top = opendir(from);
     if (!top)
         return -1;
@@ -1833,58 +1841,43 @@ static int copy_group_files(const char *from, const char *to) {
         if (join(from_entry, sizeof from_entry, from, entry->d_name) || join(to_entry, sizeof to_entry, to, entry->d_name) ||
             stat(from_entry, &st)) {
             rc = -1;
-            break;
-        }
-        if (!S_ISDIR(st.st_mode)) {
+        } else if (S_ISDIR(st.st_mode)) {
+            rc = copy_tree(from_entry, to_entry);
+        } else if (S_ISREG(st.st_mode)) {
             size_t size;
-            uint8_t *bytes = read_all(from_entry, WORLD_INDEX_LIMIT, &size);
+            uint8_t *bytes = read_all(from_entry, RETAIN_FILE_LIMIT, &size);
             rc = !bytes || write_product(to_entry, bytes, size) ? -1 : 0;
             free(bytes);
-            continue;
-        }
-        if (!ensure_dir(to_entry)) {
+        } else {
             rc = -1;
-            break;
         }
-        DIR *inner = opendir(from_entry);
-        if (!inner) {
-            rc = -1;
-            break;
-        }
-        for (struct dirent *file; !rc && (file = readdir(inner));) {
-            if (file->d_name[0] == '.')
-                continue;
-            char from_file[INST_PATH], to_file[INST_PATH];
-            size_t size;
-            if (join(from_file, sizeof from_file, from_entry, file->d_name) ||
-                join(to_file, sizeof to_file, to_entry, file->d_name)) {
-                rc = -1;
-                break;
-            }
-            uint8_t *bytes = read_all(from_file, WORLD_PNG_LIMIT, &size);
-            rc = !bytes || write_product(to_file, bytes, size) ? -1 : 0;
-            free(bytes);
-        }
-        closedir(inner);
     }
     closedir(top);
     return rc;
 }
 
-/* The PNG files of the world textures and of a pack's world descriptor, from the pack at source into the stage. */
-static int copy_world_files(const char *source, const char *stage) {
-    static const char *const folders[] = {"world", "sprites", "transitions"};
-    char from_top[INST_PATH], to_top[INST_PATH];
-    if (join(from_top, sizeof from_top, source, "textures") || join(to_top, sizeof to_top, stage, "textures") ||
-        !ensure_dir(to_top))
+/* Makes every folder above a pack relative path, below root. */
+static int make_parents(const char *root, const char *rel) {
+    char path[INST_PATH];
+    if (join(path, sizeof path, root, rel))
         return -1;
-    for (size_t i = 0; i < sizeof folders / sizeof *folders; i++) {
-        char from[INST_PATH], to[INST_PATH];
-        if (join(from, sizeof from, from_top, folders[i]) || join(to, sizeof to, to_top, folders[i]))
+    for (char *slash = path + strlen(root) + 1; (slash = strchr(slash, '/')); ++slash) {
+        *slash = 0;
+        const bool made = ensure_dir(path);
+        *slash = '/';
+        if (!made)
             return -1;
-        if (access(from, F_OK))
-            continue; /* a group left raw has no folder */
-        if (copy_group_files(from, to))
+    }
+    return 0;
+}
+
+/* Copies each folder of the pack the importer writes from the pack at source into the stage. A folder the source lacks
+ * fails the copy. */
+static int retain_folders(const char *source, const char *stage) {
+    for (size_t i = 0; i < sizeof RETAINED_FOLDERS / sizeof RETAINED_FOLDERS[0]; i++) {
+        char from[INST_PATH], to[INST_PATH];
+        if (make_parents(stage, RETAINED_FOLDERS[i]) || join(from, sizeof from, source, RETAINED_FOLDERS[i]) ||
+            join(to, sizeof to, stage, RETAINED_FOLDERS[i]) || copy_tree(from, to))
             return -1;
     }
     return 0;
@@ -1900,22 +1893,8 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
     snprintf(manifest.extracted, sizeof manifest.extracted, "%s%s", recipe->version, split_media ? "-media" : "");
     for (size_t i = 0; i < recipe->count; ++i) {
         const InstPackSlice *slice = &recipe->layout[i];
-        if (media_dir(slice)) {
-            char path[INST_PATH];
-            uint8_t *owned;
-            const uint8_t *bytes = member_bytes(&pack->members[i], &owned);
-            const bool is_world = !strcmp(slice->name, "world");
-            int bad = !bytes || (split_media ? media_files(stage, slice, bytes, is_world ? manifest.world : NULL)
-                                             : (join(path, sizeof path, stage, slice->name) ||
-                                                write_product(path, bytes, slice->size)));
-            /* the audio slice's samples and songs are files that may be edited: its digest is the stored one */
-            if (!bad && split_media && !strcmp(slice->name, "audio"))
-                bad = audio_stored_digest(slice, bytes, manifest.files[i].sha256);
-            free(owned);
-            if (bad || (is_world && copy_world_files(source, stage)))
-                return -1;
-            continue;
-        }
+        if (media_dir(slice))
+            continue; /* the media of the cartridge are the folders retain_folders copies */
         /* Boot may have in-memory regional fixups. Copy the original bytes
          * without linking the program tree to a writable user file. */
         char from[INST_PATH], to[INST_PATH], digest[65];
@@ -1931,7 +1910,7 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
         if (bad)
             return -1;
     }
-    return write_manifest(stage, &manifest);
+    return retain_folders(source, stage) ? -1 : write_manifest(stage, &manifest);
 }
 
 #ifdef RAGE_INSTALL_TEST
@@ -2080,8 +2059,11 @@ static bool media_complete(const char *dir) {
     MoTechVfs *vfs = motech_vfs_create();
     bool complete = false;
     if (vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, dir) == MOTECH_OK)
-        complete = motech_vfs_exists(vfs, "audio/0000.wav") && motech_vfs_exists(vfs, "music/0000.mid") &&
-                   motech_vfs_exists(vfs, "data/music/0000.json") && motech_vfs_exists(vfs, "images/ui/0000.png");
+        complete = motech_vfs_exists(vfs, "data/audio/cues.json") && motech_vfs_exists(vfs, "audio/music/0000.mid") &&
+                   motech_vfs_exists(vfs, "data/music/0000.json") && motech_vfs_exists(vfs, "images/ui/0000.png") &&
+                   motech_vfs_exists(vfs, "images/ui/logo.png") && motech_vfs_exists(vfs, "images/ui/legal.png") &&
+                   motech_vfs_exists(vfs, "images/ui/whoosh_00.png") && motech_vfs_exists(vfs, "images/world/index.txt") &&
+                   motech_vfs_exists(vfs, "levels/0000/level.json");
     motech_vfs_destroy(vfs);
     return complete;
 }
@@ -2249,12 +2231,14 @@ static int import_media(const InstRom *rom, const char *dir) {
     int rc = join(media, sizeof media, dir, ".media") || mkdir(media, 0755);
     if (!rc)
         rc = inst_import_media(&normalized, recipe->layout, recipe->count, media, NULL);
+    if (!rc)
+        rc = inst_images_export_boot(media, normalized.bytes, normalized.size, write_product);
     if (normalized.bytes != rom->bytes)
         free(normalized.bytes);
-    static const char *const tops[] = {"audio", "music", "images", "data"};
-    for (size_t i = 0; !rc && i < sizeof tops / sizeof tops[0]; i++) {
+    for (size_t i = 0; !rc && i < sizeof RETAINED_TOPS / sizeof RETAINED_TOPS[0]; i++) {
         char from[INST_PATH], to[INST_PATH];
-        rc = join(from, sizeof from, media, tops[i]) || join(to, sizeof to, dir, tops[i]) || rename(from, to);
+        rc = join(from, sizeof from, media, RETAINED_TOPS[i]) || join(to, sizeof to, dir, RETAINED_TOPS[i]) ||
+             rename(from, to);
     }
     if (!rc)
         rc = rmdir(media);

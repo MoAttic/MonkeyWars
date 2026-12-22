@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #define INST_IMAGES_DIR "images/world"
+#define INST_IMAGES_UI_DIR "images/ui"
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
 
@@ -48,4 +49,39 @@ int inst_images_name(char *out, size_t capacity, uint64_t frame_key, uint64_t pa
  * @return 0 on success, -1 with errno set. A slice with no texture group is EILSEQ: nothing is skipped quietly.
  */
 int inst_images_export(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
+
+/**
+ * Exports the menu whoosh sweep, the 13 frames of sprite 103 of the world's sprite group, as
+ * stage/images/ui/whoosh_00.png to whoosh_12.png.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param written Receives the number of files written, may be nullptr.
+ * @return 0 on success, -1 with errno set. A slice with no whoosh sprite or one of another frame count is EILSEQ.
+ */
+int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
+
+/**
+ * Exports the boot pictures of the menu resource archive: stage/images/ui/logo.png is the title picture and
+ * stage/images/ui/legal.png the notice backdrop.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks either picture is EILSEQ.
+ */
+int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+
+/**
+ * Renders the full bleed skins of the shared theme: stage/images/ui/rock.png and obsidian.png at 256 by 256 and
+ * glass.png at 64 by 64.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+int inst_images_export_skins(const char *stage, InstWriteFile write);
 #endif

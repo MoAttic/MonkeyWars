@@ -8,8 +8,19 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "mwui_theme.h"
 #include "packaging/native/inst_png.h"
+#include "packaging/native/inst_title.h"
 #include "packaging/native/inst_world.h"
+#include "skin_pixels.h"
+
+/* The sprite of group 16 that is the menu whoosh sweep, and the frames it holds. */
+enum { WHOOSH_SPRITE_ID = 103, WHOOSH_FRAMES = 13 };
+
+/* The menu resource archive at the start of the graphics slice: word 0 is the texture table, word 1 its end, word 16 the
+ * image block. A record is 28 bytes: bits per pixel at 8, width at 10, height at 12, colours at 14, image at 20, palette
+ * at 24. Record 0 is the title picture (inst_title.h) and record 1 the notice backdrop. */
+enum { ARCHIVE = 0x200000, TABLE_WORD = 0, TABLE_END_WORD = 1, IMAGES_WORD = 16, RECORD_BYTES = 28, LEGAL_RECORD = 1 };
 
 /** A growing text buffer for the key index. */
 typedef struct {
@@ -258,4 +269,257 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
 done:
     free(index.text);
     return result;
+}
+
+/**
+ * Makes stage/images/ui and names it.
+ * @param stage The staging folder, which already exists.
+ * @param dir Receives the images/ui folder path.
+ * @param capacity Room in dir.
+ * @return 0 when the folder is there, -1 with errno set.
+ */
+static int ui_dir(const char *stage, char *dir, size_t capacity)
+{
+    char top[4096];
+    if (snprintf(top, sizeof top, "%s/images", stage) >= (int)sizeof top ||
+        snprintf(dir, capacity, "%s/" INST_IMAGES_UI_DIR, stage) >= (int)capacity) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    return make_dir(top) || make_dir(dir) ? -1 : 0;
+}
+
+/**
+ * Writes an RGBA picture as one PNG file.
+ * @param path The file path.
+ * @param width Pixels in a row.
+ * @param height Rows.
+ * @param rgba The pixels, 4 bytes each.
+ * @param write The file writer.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_rgba(const char *path, uint32_t width, uint32_t height, uint8_t *rgba, InstWriteFile write)
+{
+    InstPng png = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .stride = 4 * (size_t)width,
+                   .rows = rgba};
+    uint8_t *bytes = nullptr;
+    size_t bytes_size = 0;
+    if (inst_png_write(&png, &bytes, &bytes_size)) {
+        errno = ENOMEM;
+        return -1;
+    }
+    const int bad = write(path, bytes, bytes_size);
+    free(bytes);
+    return bad ? -1 : 0;
+}
+
+/**
+ * Reads a signed big endian 16 bit word.
+ * @param p Two readable bytes.
+ * @return The word.
+ */
+static int be16s(const uint8_t *p)
+{
+    return (int16_t)((uint16_t)p[0] << 8 | p[1]);
+}
+
+/**
+ * Decodes one 8 bit colour indexed texture of the menu resource archive. A colour whose 5551 alpha bit is clear is
+ * transparent.
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param index The record of the texture table.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return A malloc'd RGBA buffer the caller frees, nullptr for a record that does not read.
+ */
+static uint8_t *archive_texture(const uint8_t *rom, size_t size, size_t index, uint32_t *width, uint32_t *height)
+{
+    if (size < (size_t)ARCHIVE + 4u * (IMAGES_WORD + 1u)) return nullptr;
+    const uint8_t *header = rom + ARCHIVE;
+    const size_t table = be32(header + 4 * TABLE_WORD), end = be32(header + 4 * TABLE_END_WORD),
+                 images = be32(header + 4 * IMAGES_WORD), room_total = size - ARCHIVE;
+    if (end < table || end > room_total || index >= (end - table) / RECORD_BYTES || images >= room_total) return nullptr;
+    const uint8_t *record = header + table + index * RECORD_BYTES;
+    const int bits = be16s(record + 8), w = be16s(record + 10), h = be16s(record + 12), colours = be16s(record + 14);
+    const size_t image = be32(record + 20), palette = be32(record + 24), room = room_total - images;
+    if (bits != 8 || w < 16 || h < 16 || w > INST_TITLE_MAX || h > INST_TITLE_MAX || colours < 1 || colours > 256 ||
+        image > room || (size_t)w * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
+        return nullptr;
+    uint8_t *out = malloc((size_t)w * (size_t)h * 4);
+    if (!out) return nullptr;
+    uint8_t colour[256][4] = {{0}};
+    for (int i = 0; i < colours; ++i) {
+        const unsigned word = (unsigned)be16s(header + images + palette + 2u * (unsigned)i) & 0xffffu;
+        colour[i][0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
+        colour[i][1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
+        colour[i][2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
+        colour[i][3] = word & 1 ? 255 : 0;
+    }
+    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
+        const uint8_t pixel = header[images + image + i];
+        if (pixel >= colours) {
+            free(out);
+            return nullptr;
+        }
+        memcpy(out + 4 * i, colour[pixel], 4);
+    }
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return out;
+}
+
+/**
+ * Exports the menu whoosh sweep, the 13 frames of sprite 103 of the world's sprite group.
+ * @param stage The staging folder, which already exists.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param written Receives the number of files written, may be nullptr.
+ * @return 0 on success, -1 with errno set. A slice with no whoosh sprite or one of another frame count is EILSEQ.
+ */
+int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
+{
+    char dir[4096], path[4096];
+    size_t count = 0, local = 0;
+    if (!written) written = &local;
+    *written = 0;
+    if (!stage || !world || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (ui_dir(stage, dir, sizeof dir)) return -1;
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *owned = nullptr;
+        const uint8_t *block;
+        size_t block_size = 0;
+        InstWorldSpriteFiles files;
+        if (inst_world_sprite_block(world, size, i, &owned, &block, &block_size)) {
+            free(owned); /* an empty entry holds no sprite */
+            continue;
+        }
+        const int unreadable = inst_world_sprite_export(block, block_size, &files);
+        free(owned);
+        if (unreadable) continue;
+        int result = 0;
+        if (files.id != WHOOSH_SPRITE_ID) {
+            inst_world_sprite_files_free(&files);
+            continue;
+        }
+        if (files.frames != WHOOSH_FRAMES) {
+            errno = EILSEQ;
+            result = -1;
+        }
+        for (size_t k = 0; !result && k < files.frames; ++k) {
+            if (snprintf(path, sizeof path, "%s/whoosh_%02zu.png", dir, k) >= (int)sizeof path) {
+                errno = ENAMETOOLONG;
+                result = -1;
+            } else if (write(path, files.file[k].data, files.file[k].size)) {
+                result = -1;
+            } else {
+                ++*written;
+            }
+        }
+        inst_world_sprite_files_free(&files);
+        return result;
+    }
+    errno = EILSEQ;
+    return -1;
+}
+
+/**
+ * Exports the boot pictures from the menu resource archive: images/ui/logo.png is the title picture of inst_title.h
+ * and images/ui/legal.png is the notice backdrop, record 1 of the archive's texture table.
+ * @param stage The staging folder, which already exists.
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks either picture is EILSEQ.
+ */
+int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+{
+    char dir[4096], path[4096];
+    uint32_t width = 0, height = 0;
+    if (!stage || !rom || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (ui_dir(stage, dir, sizeof dir)) return -1;
+    int w = 0, h = 0;
+    uint8_t *logo = inst_title_decode(rom, size, &w, &h);
+    if (!logo) {
+        errno = EILSEQ;
+        return -1;
+    }
+    int bad = snprintf(path, sizeof path, "%s/logo.png", dir) >= (int)sizeof path ||
+              write_rgba(path, (uint32_t)w, (uint32_t)h, logo, write);
+    free(logo);
+    if (bad) return -1;
+    uint8_t *legal = archive_texture(rom, size, LEGAL_RECORD, &width, &height);
+    if (!legal) {
+        errno = EILSEQ;
+        return -1;
+    }
+    bad = snprintf(path, sizeof path, "%s/legal.png", dir) >= (int)sizeof path || write_rgba(path, width, height, legal, write);
+    free(legal);
+    return bad ? -1 : 0;
+}
+
+/**
+ * Renders one skin of the shared theme and writes it at the skin's pack path below the staging folder.
+ * @param stage The staging folder.
+ * @param theme The shared theme.
+ * @param skin The skin.
+ * @param width The width the pack needs.
+ * @param height The height the pack needs.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_skin(const char *stage, const MwuiTheme *theme, MwuiSkin skin, int width, int height, InstWriteFile write)
+{
+    char path[4096];
+    const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
+    if (!spec || spec->width != width || spec->height != height || !spec->pack_path) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (snprintf(path, sizeof path, "%s/%s", stage, spec->pack_path) >= (int)sizeof path) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    const size_t bytes = (size_t)width * (size_t)height * 4u;
+    uint8_t *rgba = malloc(bytes);
+    if (!rgba) return -1;
+    int result = -1;
+    if (skin_pixels(theme, skin, rgba, bytes) != bytes) errno = EILSEQ;
+    else result = write_rgba(path, (uint32_t)width, (uint32_t)height, rgba, write);
+    free(rgba);
+    return result;
+}
+
+/**
+ * Renders the three full bleed skins the pack ships: images/ui/rock.png and obsidian.png at 256 by 256 and glass.png at
+ * 64 by 64.
+ * @param stage The staging folder, which already exists.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+int inst_images_export_skins(const char *stage, InstWriteFile write)
+{
+    char dir[4096];
+    if (!stage || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    const MwuiTheme *theme = mwui_theme_shared();
+    if (ui_dir(stage, dir, sizeof dir)) return -1;
+    return export_skin(stage, theme, MWUI_SKIN_ROCK, 256, 256, write) ||
+                   export_skin(stage, theme, MWUI_SKIN_OBSIDIAN, 256, 256, write) ||
+                   export_skin(stage, theme, MWUI_SKIN_GLASS, 64, 64, write)
+               ? -1
+               : 0;
 }

@@ -184,6 +184,8 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_images.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/code/ui/mwui_theme.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_glb.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_level.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cues.c
@@ -201,6 +203,8 @@ function(install_library name facts)
     add_library(${name} STATIC ${install_sources} "${facts}")
     add_dependencies(${name} rage_version rage_install_icon_gen)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
+    # The skin renderer and the theme table include their headers bare, as the skin_gen tool builds them.
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
     target_link_libraries(${name} PUBLIC rage_sha256 motech_pack shimmy)
     rw_warnings(${name})
 endfunction()

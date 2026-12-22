@@ -319,6 +319,31 @@ static void synthetic_exports(void)
     capture_reset();
 }
 
+/** The skins render at the pack's sizes, and a world or ROM without the pictures is refused. */
+static void synthetic_ui(void)
+{
+    static uint8_t world[1 << 16];
+    const size_t size = synthetic_world(world);
+    (void)mkdir("export_work", 0755);
+    capture_reset();
+    Test_Check(!inst_images_export_skins("export_work", capture_write), "the skins export");
+    const CapturedFile *rock = capture_find("/images/ui/rock.png");
+    const CapturedFile *obsidian = capture_find("/images/ui/obsidian.png");
+    const CapturedFile *glass = capture_find("/images/ui/glass.png");
+    Test_Check(rock && obsidian && glass && !memcmp(rock->bytes, "\x89PNG", 4), "rock, obsidian and glass are PNG files");
+    Test_Check(rock->bytes[18] == 1 && rock->bytes[19] == 0 && obsidian->bytes[18] == 1 && obsidian->bytes[19] == 0 &&
+                   glass->bytes[18] == 0 && glass->bytes[19] == 64,
+               "the IHDR widths are 256, 256 and 64");
+    Test_Check(inst_images_export_skins("export_work", capture_write) == -1 && errno == EEXIST, "a second skin export is refused");
+    capture_reset();
+    Test_Check(inst_images_export_whoosh("export_work", world, size, capture_write, nullptr) == -1 && errno == EILSEQ,
+               "a world with no sprite group has no whoosh");
+    static uint8_t rom[1 << 12];
+    Test_Check(inst_images_export_boot("export_work", rom, sizeof rom, capture_write) == -1 && errno == EILSEQ,
+               "a ROM with no menu archive has no boot pictures");
+    capture_reset();
+}
+
 /**
  * The counting writer of the ROM checks, which keeps nothing.
  * @param path The file path.
@@ -344,6 +369,8 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(!inst_images_export("export_work", world, size, count_write, &written) && written > 400, "the ROM's textures export");
     Test_Check(!inst_level_write_all("export_work", world, size, count_write, &levels) && levels == 37, "37 levels export");
     Test_Check(!inst_level_write_roots("export_work", world, size, count_write), "24 root groups export");
+    size_t whoosh = 0;
+    Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 13, "13 whoosh frames export");
     Test_Check(!inst_model_count(world, size, &objects) && objects == 347, "347 objects");
     for (size_t i = 0; i < objects; ++i) {
         uint8_t *glb;
@@ -377,6 +404,7 @@ int main(int argc, char **argv)
     glb_writer();
     cue_table();
     synthetic_exports();
+    synthetic_ui();
     const char *path = argc > 1 && argv[1][0] ? argv[1] : getenv("RAGE_TEST_ROM");
     if (!path || !path[0]) {
         puts("export: no ROM given, the real ROM checks are skipped");
@@ -391,6 +419,7 @@ int main(int argc, char **argv)
     Test_Check(rom && fread(rom, 1, (size_t)size, f) == (size_t)size, "read the ROM");
     fclose(f);
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
+    Test_Check(!inst_images_export_boot("export_work", rom, (size_t)size, count_write), "the logo and legal pictures export");
     free(rom);
     return 0;
 }

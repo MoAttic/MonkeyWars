@@ -344,6 +344,8 @@ static GLuint upload_image(const unsigned char *rgba, int width, int height) {
     glBindTexture(GL_TEXTURE_2D, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    if (width > 1 || height > 1)
+        glGenerateMipmap(GL_TEXTURE_2D);
     return texture;
 }
 
@@ -492,9 +494,11 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
             for (int filter = 0; filter < 2; ++filter) {
                 GLuint sampler = 0;
                 glGenSamplers(1, &sampler);
-                const GLint quality = filter == R_FILTER_LINEAR ? GL_LINEAR : GL_NEAREST;
-                glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, quality);
-                glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, quality);
+                const bool linear = filter == R_FILTER_LINEAR;
+                glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
+                glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
+                if (!linear)
+                    glSamplerParameterf(sampler, GL_TEXTURE_MAX_LOD, 0.0f);
                 glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, wrap[u]);
                 glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, wrap[v]);
                 samplers[u][v][filter] = sampler;

@@ -887,8 +887,23 @@ static bool live_brightness(void *user, int percent, char *error, size_t capacit
 
 static bool live_texture_filter(void *user, int mode, char *error, size_t capacity) {
     (void)user;
-    if (mode < SYS_TEXTURE_FILTER_HARDWARE || mode > SYS_TEXTURE_FILTER_POINT ||
-        !Sys_SetTextureFilter((Sys_TextureFilter)mode)) {
+    Sys_TextureFilter filter;
+    /* r_textureFilter matches v1.0.40 and options_rows.c: 0 = N64 3-Point, 1 = Smooth (Bilinear), 2 = Sharp (Nearest). */
+    switch (mode) {
+    case 0:
+        filter = SYS_TEXTURE_FILTER_THREE_POINT;
+        break;
+    case 1:
+        filter = SYS_TEXTURE_FILTER_HARDWARE;
+        break;
+    case 2:
+        filter = SYS_TEXTURE_FILTER_POINT;
+        break;
+    default:
+        snprintf(error, capacity, "texture filter %d is not a filter", mode);
+        return false;
+    }
+    if (!Sys_SetTextureFilter(filter)) {
         snprintf(error, capacity, "texture filter %d is not a filter", mode);
         return false;
     }

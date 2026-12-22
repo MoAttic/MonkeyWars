@@ -353,6 +353,69 @@ static void release_new_resources(RenderResources *set, size_t keep) {
  * @param keep How many leading textures stay.
  * @return True when the set was replaced.
  */
+/**
+ * Returns the number of mipmap levels for a 2D texture.
+ * @param width Base width in pixels.
+ * @param height Base height in pixels.
+ * @return Level count, at least 1.
+ */
+static uint32_t mip_levels_for(uint32_t width, uint32_t height) {
+    uint32_t levels = 1;
+    uint32_t span = width > height ? width : height;
+    while (span > 1u) {
+        span >>= 1u;
+        ++levels;
+    }
+    return levels;
+}
+
+/**
+ * Computes the total RGBA8 byte size of a texture's full mipmap chain.
+ * @param width Base width in pixels.
+ * @param height Base height in pixels.
+ * @return Total byte count across all mip levels.
+ */
+static size_t mip_chain_bytes(uint32_t width, uint32_t height) {
+    size_t total = 0;
+    uint32_t w = width, h = height;
+    for (;;) {
+        total += (size_t)w * (size_t)h * 4u;
+        if (w <= 1u && h <= 1u)
+            break;
+        w = w > 1u ? w >> 1u : 1u;
+        h = h > 1u ? h >> 1u : 1u;
+    }
+    return total;
+}
+
+/**
+ * Generates the next RGBA8 mip level by 2x2 box filtering.
+ * @param src Source mip level RGBA8 bytes.
+ * @param sw Source width in pixels.
+ * @param sh Source height in pixels.
+ * @param dst Destination mip level RGBA8 bytes.
+ * @param dw Destination width in pixels.
+ * @param dh Destination height in pixels.
+ */
+static void mip_downsample_rgba8(const unsigned char *src, uint32_t sw, uint32_t sh, unsigned char *dst, uint32_t dw,
+                                 uint32_t dh) {
+    for (uint32_t y = 0; y < dh; ++y) {
+        const uint32_t sy0 = y * 2u < sh ? y * 2u : sh - 1u;
+        const uint32_t sy1 = sy0 + 1u < sh ? sy0 + 1u : sy0;
+        for (uint32_t x = 0; x < dw; ++x) {
+            const uint32_t sx0 = x * 2u < sw ? x * 2u : sw - 1u;
+            const uint32_t sx1 = sx0 + 1u < sw ? sx0 + 1u : sx0;
+            const unsigned char *p00 = src + ((size_t)sy0 * sw + sx0) * 4u;
+            const unsigned char *p10 = src + ((size_t)sy0 * sw + sx1) * 4u;
+            const unsigned char *p01 = src + ((size_t)sy1 * sw + sx0) * 4u;
+            const unsigned char *p11 = src + ((size_t)sy1 * sw + sx1) * 4u;
+            unsigned char *o = dst + ((size_t)y * dw + x) * 4u;
+            for (int c = 0; c < 4; ++c)
+                o[c] = (unsigned char)(((unsigned)p00[c] + p10[c] + p01[c] + p11[c] + 2u) >> 2u);
+        }
+    }
+}
+
 static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
     Sys_VideoStageSet("texture upload");
     bool ok = false;
@@ -396,12 +459,13 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
             SDL_GPUTextureCreateInfo info = white_info;
             info.width = source->width;
             info.height = source->height;
+            info.num_levels = mip_levels_for(source->width, source->height);
             next.textures[i] = SDL_CreateGPUTexture(device, &info);
             if (!next.textures[i]) {
                 (void)Sys_VideoFail("create scene texture");
                 made = false;
             }
-            image_bytes += (size_t)source->width * source->height * 4u;
+            image_bytes += mip_chain_bytes(source->width, source->height);
         }
         if (!made) {
             release_new_resources(&next, keep);
@@ -432,9 +496,21 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
         size_t offset = 0;
         for (size_t i = keep; i < next.texture_count; ++i) {
             const R_Texture *source = &mesh->textures[i];
-            const size_t bytes = (size_t)source->width * source->height * 4u;
-            memcpy(mapped + offset, source->rgba8, bytes);
-            offset += bytes;
+            uint32_t lw = source->width, lh = source->height;
+            const size_t base_bytes = (size_t)lw * lh * 4u;
+            unsigned char *prev = mapped + offset;
+            memcpy(prev, source->rgba8, base_bytes);
+            offset += base_bytes;
+            while (lw > 1u || lh > 1u) {
+                const uint32_t nw = lw > 1u ? lw >> 1u : 1u;
+                const uint32_t nh = lh > 1u ? lh >> 1u : 1u;
+                unsigned char *curr = mapped + offset;
+                mip_downsample_rgba8(prev, lw, lh, curr, nw, nh);
+                prev = curr;
+                lw = nw;
+                lh = nh;
+                offset += (size_t)lw * lh * 4u;
+            }
         }
         memset(mapped + offset, 255, 4);
         SDL_UnmapGPUTransferBuffer(device, upload);
@@ -456,14 +532,20 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
         offset = 0;
         for (size_t i = keep; i < next.texture_count; ++i) {
             const R_Texture *source = &mesh->textures[i];
-            const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
-                                                     .offset = (uint32_t)offset,
-                                                     .pixels_per_row = source->width,
-                                                     .rows_per_layer = source->height};
-            const SDL_GPUTextureRegion to = {
-                .texture = next.textures[i], .w = source->width, .h = source->height, .d = 1};
-            SDL_UploadToGPUTexture(copy, &from, &to, false);
-            offset += (size_t)source->width * source->height * 4u;
+            uint32_t lw = source->width, lh = source->height;
+            const uint32_t levels = mip_levels_for(lw, lh);
+            for (uint32_t level = 0; level < levels; ++level) {
+                const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
+                                                         .offset = (uint32_t)offset,
+                                                         .pixels_per_row = lw,
+                                                         .rows_per_layer = lh};
+                const SDL_GPUTextureRegion to = {
+                    .texture = next.textures[i], .mip_level = level, .w = lw, .h = lh, .d = 1};
+                SDL_UploadToGPUTexture(copy, &from, &to, false);
+                offset += (size_t)lw * lh * 4u;
+                lw = lw > 1u ? lw >> 1u : 1u;
+                lh = lh > 1u ? lh >> 1u : 1u;
+            }
         }
         const SDL_GPUTextureTransferInfo white_from = {
             .transfer_buffer = upload, .offset = (uint32_t)offset, .pixels_per_row = 1, .rows_per_layer = 1};
@@ -820,14 +902,29 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     for (uint32_t u = 0; u < 3; ++u)
         for (uint32_t v = 0; v < 3; ++v)
             for (uint32_t filter = 0; filter < 2; ++filter) {
-                SDL_GPUFilter quality = filter == R_FILTER_LINEAR ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
-                const SDL_GPUSamplerCreateInfo sampler_info = {.min_filter = quality,
-                                                               .mag_filter = quality,
-                                                               .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
-                                                               .address_mode_u = address[u],
-                                                               .address_mode_v = address[v],
-                                                               .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE};
+                const bool linear = filter == R_FILTER_LINEAR;
+                const SDL_GPUFilter quality = linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+                SDL_GPUSamplerCreateInfo sampler_info = {
+                    .min_filter = quality,
+                    .mag_filter = quality,
+                    .mipmap_mode = linear ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+                    .address_mode_u = address[u],
+                    .address_mode_v = address[v],
+                    .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                    .min_lod = 0.0f,
+                    .max_lod = linear ? 1000.0f : 0.0f,
+                    .enable_anisotropy = linear,
+                    .max_anisotropy = linear ? 16.0f : 1.0f};
                 samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
+                if (!samplers[u][v][filter] && linear) {
+                    sampler_info.max_anisotropy = 4.0f;
+                    samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
+                }
+                if (!samplers[u][v][filter] && linear) {
+                    sampler_info.enable_anisotropy = false;
+                    sampler_info.max_anisotropy = 1.0f;
+                    samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
+                }
                 if (!samplers[u][v][filter])
                     return Sys_VideoFail("create material sampler");
             }

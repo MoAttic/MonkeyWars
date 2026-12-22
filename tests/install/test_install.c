@@ -6,6 +6,7 @@
 #include "../test_check.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_cart_convert.h"
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_icon.h"
 #include "packaging/native/inst_layout.h"
@@ -276,7 +277,30 @@ static void fixture_u16(uint8_t *p, uint16_t v) {
     p[1] = (uint8_t)v;
 }
 
-/* Minimal valid UI, audio (pcm16 + adpcm + required cues/track), and world (texture, model, level, 12-frame whoosh). */
+static size_t fixture_empty_dir(uint8_t *out) {
+    menu_dword(out, 0);
+    menu_dword(out + 4, 8);
+    return 8;
+}
+
+static size_t fixture_empty_leaf(uint8_t *out, uint32_t stride) {
+    menu_dword(out, stride);
+    menu_dword(out + 4, 0);
+    return 8;
+}
+
+static size_t fixture_type_size(const InstCartLayout *layout, const char *name) {
+    for (uint16_t i = 0; i < layout->type_count; ++i)
+        if (!strcmp(layout->types[i].name, name))
+            return inst_cart_type_size(layout, i);
+    return 0;
+}
+
+static size_t fixture_rnc_group(uint8_t *out, uint8_t *body, size_t body_sz) {
+    return fixture_rnc_store(out, body, body_sz);
+}
+
+/* Minimal valid UI, audio (pcm16 + adpcm + required cues/track), and world passing native world conversion. */
 static void fixture_media(uint8_t *bytes) {
     /* 1. UI archive at 0x200000: 16-bit 2x1 texture at 0x200070 = 0x1234abcd. */
     uint8_t *ui = bytes + 0x200000;
@@ -304,7 +328,6 @@ static void fixture_media(uint8_t *bytes) {
     menu_dword(ctl, 2);
     menu_dword(ctl + 4, 24);   /* file 0: pcm16 */
     menu_dword(ctl + 12, 128); /* file 1: adpcm (sound player font) */
-    /* File 0 at ctl+24: bank_record at +40, inst at +56, sound at +76, wave at +92 */
     ctl[24 + 3] = 1;
     menu_dword(ctl + 24 + 4, 40);
     ctl[40 + 1] = 1;
@@ -312,10 +335,9 @@ static void fixture_media(uint8_t *bytes) {
     ctl[56 + 15] = 1;
     menu_dword(ctl + 56 + 16, 76);
     menu_dword(ctl + 76 + 8, 92);
-    menu_dword(ctl + 92, 0);     /* base = 0 */
-    menu_dword(ctl + 92 + 4, 4); /* len = 4 */
-    ctl[92 + 8] = 1;             /* INST_AL_RAW16_WAVE */
-    /* File 1 at ctl+128: bank_record at +144, inst at +160, sound at +180, wave at +196, book at +224 */
+    menu_dword(ctl + 92, 0);
+    menu_dword(ctl + 92 + 4, 4);
+    ctl[92 + 8] = 1;
     ctl[128 + 3] = 1;
     menu_dword(ctl + 128 + 4, 144);
     ctl[144 + 1] = 1;
@@ -323,15 +345,13 @@ static void fixture_media(uint8_t *bytes) {
     ctl[160 + 15] = 1;
     menu_dword(ctl + 160 + 16, 180);
     menu_dword(ctl + 180 + 8, 196);
-    menu_dword(ctl + 196, 4);     /* base = 4 */
-    menu_dword(ctl + 196 + 4, 9); /* len = 9 (1 ADPCM frame) */
-    ctl[196 + 8] = 0;             /* INST_AL_ADPCM_WAVE */
+    menu_dword(ctl + 196, 4);
+    menu_dword(ctl + 196 + 4, 9);
+    ctl[196 + 8] = 0;
     menu_dword(ctl + 196 + 16, 224);
-    menu_dword(ctl + 224, 2);     /* order = 2 */
-    menu_dword(ctl + 224 + 4, 1); /* npredictors = 1 */
-    /* Samples at audio+320: 4 bytes pcm16 + 9 bytes adpcm */
+    menu_dword(ctl + 224, 2);
+    menu_dword(ctl + 224 + 4, 1);
     menu_dword(audio + samples_off, 0xcafe1234);
-    /* Cue bank at audio+352 */
     static const uint32_t req_cues[5] = {3704u, 3705u, 3709u, 3713u, 3715u};
     uint8_t s_keys[28] = {0}, s_weights[28] = {0}, vgroup[16] = {0}, var0[64] = {0}, pad4[4] = {0};
     menu_dword(s_keys + 4, 5);
@@ -342,17 +362,16 @@ static void fixture_media(uint8_t *bytes) {
     }
     menu_dword(vgroup, 8);
     menu_dword(vgroup + 4, 1);
-    vgroup[12] = 100; /* volume = 100, sound number = 0 */
+    vgroup[12] = 100;
     const uint8_t *v_secs[2] = {pad4, vgroup};
     const size_t v_sizes[2] = {4, 16};
     const size_t var_sz = fixture_pack(var0, v_secs, v_sizes, 2);
     const uint8_t *idx_secs[5] = {var0, var0, var0, var0, var0};
     const size_t idx_sizes[5] = {var_sz, var_sz, var_sz, var_sz, var_sz};
     uint8_t s_idx[512], instr_pack[768], m_keys[12] = {0}, m_hdr[8] = {0}, m_seq[72] = {0}, m_idx[128], song_pack[192];
-    /* a compact sequence: sixteen track offsets (track 0 at 68), the division, then one track that only ends */
     m_seq[3] = 68;
-    m_seq[66] = 0x01, m_seq[67] = 0xe0; /* division 480 */
-    m_seq[69] = 0xff, m_seq[70] = 0x2f; /* delta 0, end of track */
+    m_seq[66] = 0x01, m_seq[67] = 0xe0;
+    m_seq[69] = 0xff, m_seq[70] = 0x2f;
     const size_t s_idx_sz = fixture_pack(s_idx, idx_secs, idx_sizes, 5);
     const uint8_t *inst_secs[3] = {s_keys, s_weights, s_idx};
     const size_t inst_sizes[3] = {sizeof s_keys, sizeof s_weights, s_idx_sz};
@@ -369,91 +388,226 @@ static void fixture_media(uint8_t *bytes) {
     const size_t bank_sizes[2] = {instr_sz, song_sz};
     (void)fixture_pack(audio + bank_off, bank_secs, bank_sizes, 2);
 
-    /* 3. World slice at 0x50f768: 24 root groups with 1 model, 1 texture, 1 level, and 12-frame sprite 103. */
-    static uint8_t grp[24][4096], mesh[1024], stored[2048];
+    /* 3. World slice at 0x50f768: 24 valid root groups with 1 model, 1 texture, 1 level, whoosh (103) and font (2). */
+    static uint8_t grp[24][8192], body[4096], empty[8];
     size_t grp_sz[24];
-    const uint8_t empty8[8] = {0};
-    for (int g = 0; g < 24; ++g) {
-        memcpy(grp[g], empty8, 8);
-        grp_sz[g] = 8;
+    const size_t empty_sz = fixture_empty_dir(empty);
+    for (int g = 0; g < 24; ++g)
+        grp_sz[g] = fixture_empty_dir(grp[g]);
+
+    /* Group 0: 1 triangle model bundle */
+    {
+        uint8_t verts[8 + 3 * 16] = {0}, parts[28] = {0}, nodes[120] = {0}, pad[8] = {0}, tail[8] = {0};
+        uint8_t part[64], meshes[128], frame[512], stored[1024], frames[1280], meta[64], bounds[8] = {0};
+        uint8_t binds[8], obj[2048];
+        menu_dword(verts, 16);
+        menu_dword(verts + 4, 3);
+        for (int v = 0; v < 3; ++v) {
+            uint8_t *r = verts + 8 + 16 * v;
+            r[1] = (uint8_t)(10 * (v + 1));
+            r[3] = (uint8_t)(20 * (v + 1));
+            r[15] = 255;
+        }
+        const uint8_t cmds[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
+        const uint8_t mat[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
+        const uint8_t *ps[2] = {mat, cmds};
+        const size_t psz[2] = {24, sizeof cmds};
+        const size_t part_sz = fixture_pack(part, ps, psz, 2);
+        const uint8_t *plp[1] = {part};
+        const size_t pls[1] = {part_sz};
+        const size_t meshes_sz = fixture_pack(meshes, plp, pls, 1);
+        menu_dword(parts + 4, 1);
+        menu_dword(nodes + 4, 1);
+        const uint8_t *fs[6] = {verts, pad, meshes, parts, tail, nodes};
+        const size_t fsz[6] = {sizeof verts, 8, meshes_sz, sizeof parts, 8, sizeof nodes};
+        const size_t frame_sz = fixture_pack(frame, fs, fsz, 6);
+        const size_t st_sz = fixture_rnc_store(stored, frame, frame_sz);
+        const uint8_t *stp[1] = {stored};
+        const size_t sts[1] = {st_sz};
+        const size_t frames_sz = fixture_pack(frames, stp, sts, 1);
+        fixture_empty_leaf(binds, 4);
+        const uint8_t *ms[2] = {bounds, binds};
+        const size_t msz[2] = {8, 8};
+        const size_t meta_sz = fixture_pack(meta, ms, msz, 2);
+        const uint8_t *os[4] = {meta, frames, empty, tail};
+        const size_t osz[4] = {meta_sz, frames_sz, empty_sz, 8};
+        const size_t obj_sz = fixture_pack(obj, os, osz, 4);
+        const uint8_t *objs[1] = {obj};
+        const size_t objsz[1] = {obj_sz};
+        grp_sz[0] = fixture_pack(grp[0], objs, objsz, 1);
     }
-    /* Group 3: 1 RGBA32 2x2 texture */
-    uint8_t info32[4] = {2, 0, 1, 1}, frame32[16] = {1, 2, 3, 255}, frames32[64], blk32[256];
-    const uint8_t *f32_p[1] = {frame32};
-    const size_t f32_s[1] = {16};
-    const size_t f32_sz = fixture_pack(frames32, f32_p, f32_s, 1);
-    const uint8_t *b32_p[3] = {info32, frames32, empty8};
-    const size_t b32_s[3] = {4, f32_sz, 8};
-    const size_t blk32_sz = fixture_pack(blk32, b32_p, b32_s, 3);
-    const uint8_t *tex_p[1] = {blk32};
-    const size_t tex_s[1] = {blk32_sz};
-    grp_sz[3] = fixture_pack(grp[3], tex_p, tex_s, 1);
-    /* Group 0: 1 triangle model */
-    uint8_t verts[8 + 3 * 16] = {0};
-    for (int v = 0; v < 3; ++v) {
-        uint8_t *r = verts + 8 + 16 * v;
-        r[1] = (uint8_t)(10 * (v + 1));
-        r[3] = (uint8_t)(20 * (v + 1));
-        r[15] = 255;
+    /* Group 1: intelligence directory */
+    grp_sz[1] = fixture_rnc_group(grp[1], empty, empty_sz);
+    /* Group 2: object types */
+    grp_sz[2] = fixture_rnc_group(grp[2], body, fixture_empty_leaf(body, 2));
+    /* Group 3: 1 RGBA32 2x2 texture (RNC-stored) */
+    {
+        const uint8_t info32[6] = {2, 0, 1, 1, 0, 0};
+        uint8_t frame32[16] = {1, 2, 3, 255}, frames32[64], blk32[256], stream32[512];
+        const uint8_t *f32_p[1] = {frame32};
+        const size_t f32_s[1] = {16};
+        const size_t f32_sz = fixture_pack(frames32, f32_p, f32_s, 1);
+        const uint8_t *b32_p[3] = {info32, frames32, empty};
+        const size_t b32_s[3] = {6, f32_sz, empty_sz};
+        const size_t blk32_sz = fixture_pack(blk32, b32_p, b32_s, 3);
+        const size_t st32_sz = fixture_rnc_store(stream32, blk32, blk32_sz);
+        const uint8_t *tex_p[1] = {stream32};
+        const size_t tex_s[1] = {st32_sz};
+        grp_sz[3] = fixture_pack(grp[3], tex_p, tex_s, 1);
     }
-    const uint8_t cmds[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-    uint8_t mat[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
-    const uint8_t *ps[2] = {mat, cmds};
-    const size_t psz[2] = {24, sizeof cmds};
-    uint8_t part[64], plist[128], res[2048], obj[2560];
-    const size_t part_sz = fixture_pack(part, ps, psz, 2);
-    const uint8_t *plp[1] = {part};
-    const size_t pls[1] = {part_sz};
-    const size_t plist_sz = fixture_pack(plist, plp, pls, 1);
-    const uint8_t *ms[3] = {verts, empty8, plist};
-    const size_t msz[3] = {sizeof verts, 8, plist_sz};
-    const size_t mesh_sz = fixture_pack(mesh, ms, msz, 3);
-    const size_t st_sz = fixture_rnc_store(stored, mesh, mesh_sz);
-    const uint8_t *stp[1] = {stored};
-    const size_t sts[1] = {st_sz};
-    const size_t res_sz = fixture_pack(res, stp, sts, 1);
-    const uint8_t *os[3] = {empty8, res, empty8};
-    const size_t osz[3] = {8, res_sz, 8};
-    const size_t obj_sz = fixture_pack(obj, os, osz, 3);
-    const uint8_t *objs[1] = {obj};
-    const size_t objsz[1] = {obj_sz};
-    grp_sz[0] = fixture_pack(grp[0], objs, objsz, 1);
-    /* Group 5: 1 level of 13 sections */
-    uint8_t lvl[256], lsec[4] = {1, 2, 3, 4};
-    const uint8_t *lsecs[13];
-    size_t lszs[13];
-    for (int s = 0; s < 13; ++s) {
-        lsecs[s] = lsec;
-        lszs[s] = 4;
+    /* Group 4: particle effects */
+    {
+        uint8_t words[8], effects[8];
+        const uint8_t *pe[3] = {words, words, effects};
+        const size_t pesz[3] = {0, fixture_empty_leaf(words, 4), fixture_empty_leaf(effects, 60)};
+        grp_sz[4] = fixture_rnc_group(grp[4], body, fixture_pack(body, pe, pesz, 3));
     }
-    const size_t lvl_sz = fixture_pack(lvl, lsecs, lszs, 13);
-    const uint8_t *lvls[1] = {lvl};
-    const size_t lvlsz[1] = {lvl_sz};
-    grp_sz[5] = fixture_pack(grp[5], lvls, lvlsz, 1);
-    /* Group 16: sprite id 103 with 12 frames (16x16 tag 1 = 128 alpha bytes + 16 header bytes per frame) */
-    uint8_t whoosh[2048];
-    memset(whoosh, 0, sizeof whoosh);
-    const size_t wframes = 12, frame_sz = 8 + 8 + 128;
-    fixture_u16(whoosh, (uint16_t)wframes);
-    fixture_u16(whoosh + 2, 103);
-    size_t wpos = 8 + 8 * wframes;
-    for (size_t f = 0; f < wframes; ++f) {
-        menu_dword(whoosh + 8 + 8 * f, (uint32_t)wpos);
-        whoosh[8 + 8 * f + 4] = 1; /* tag 1 */
-        fixture_u16(whoosh + wpos, 1);
-        fixture_u16(whoosh + wpos + 2, 1);
-        fixture_u16(whoosh + wpos + 4, 16);
-        fixture_u16(whoosh + wpos + 6, 16);
-        menu_dword(whoosh + wpos + 8, 16);
-        menu_dword(whoosh + wpos + 12, 16);
-        wpos += frame_sz;
+    /* Group 5: 1 level of 13 valid sections */
+    {
+        const InstCartLayout *lv = inst_cart_level_layout();
+        static uint8_t raw[13][512], stream[13][1024];
+        const uint8_t *sections[13];
+        size_t sizes[13], rsz[13] = {0};
+        memset(raw[0], 0, 20);
+        rsz[0] = 20;
+        uint8_t r0[8], r1[8], r2[8], r3[8];
+        const uint8_t *reg[4] = {r0, r1, r2, r3};
+        const size_t regsz[4] = {
+            fixture_empty_leaf(r0, (uint32_t)fixture_type_size(lv, "CROMRegionSet_t")),
+            fixture_empty_leaf(r1, (uint32_t)fixture_type_size(lv, "CROMCorner_t")),
+            fixture_empty_leaf(r2, (uint32_t)fixture_type_size(lv, "CROMRegion_t")),
+            fixture_empty_leaf(r3, (uint32_t)fixture_type_size(lv, "CROMRegionBlock_t")),
+        };
+        rsz[1] = fixture_pack(raw[1], reg, regsz, 4);
+        rsz[2] = fixture_empty_dir(raw[2]);
+        rsz[3] = fixture_empty_leaf(raw[3], (uint32_t)fixture_type_size(lv, "CROMObjectInstance_t"));
+        uint8_t f0[8], gb[8];
+        fixture_empty_leaf(f0, 4);
+        fixture_empty_leaf(gb, (uint32_t)fixture_type_size(lv, "CROMGridBounds_t"));
+        const uint8_t *grid[5] = {f0, f0, f0, f0, gb};
+        const size_t gridsz[5] = {8, 8, 8, 8, 8};
+        rsz[4] = fixture_pack(raw[4], grid, gridsz, 5);
+        rsz[5] = fixture_empty_dir(raw[5]);
+        rsz[6] = fixture_empty_leaf(raw[6], (uint32_t)fixture_type_size(lv, "CROMSkyLayer_t"));
+        uint8_t lk[8];
+        fixture_empty_leaf(lk, (uint32_t)fixture_type_size(lv, "CROMLink_t"));
+        const uint8_t *links[4] = {f0, lk, f0, lk};
+        const size_t linksz[4] = {8, 8, 8, 8};
+        rsz[7] = fixture_pack(raw[7], links, linksz, 4);
+        rsz[8] = 0;
+        rsz[9] = fixture_empty_leaf(raw[9], (uint32_t)fixture_type_size(lv, "CROMCornerEnc_t"));
+        rsz[10] = fixture_empty_leaf(raw[10], (uint32_t)fixture_type_size(lv, "NavigationPortal"));
+        rsz[11] = fixture_empty_leaf(raw[11], 1);
+        uint8_t vis[24] = {0};
+        const uint8_t *vp[1] = {vis};
+        const size_t vsz[1] = {sizeof vis};
+        rsz[12] = fixture_pack(raw[12], vp, vsz, 1);
+        for (int s = 0; s < 13; ++s) {
+            if (s == 0 || s == 5 || s == 8 || s == 12) {
+                sections[s] = raw[s];
+                sizes[s] = rsz[s];
+            } else {
+                sections[s] = stream[s];
+                sizes[s] = fixture_rnc_store(stream[s], raw[s], rsz[s]);
+            }
+        }
+        uint8_t lvl[4096];
+        const size_t lvl_sz = fixture_pack(lvl, sections, sizes, 13);
+        const uint8_t *lvls[1] = {lvl};
+        const size_t lvlsz[1] = {lvl_sz};
+        grp_sz[5] = fixture_pack(grp[5], lvls, lvlsz, 1);
     }
-    const uint8_t *sp[1] = {whoosh};
-    const size_t spsz[1] = {wpos};
-    grp_sz[16] = fixture_pack(grp[16], sp, spsz, 1);
+    /* Groups 6 & 7: bit sets */
+    {
+        uint8_t cnt[4] = {0}, bs[32];
+        const uint8_t *bsp[2] = {cnt, cnt};
+        const size_t bssz[2] = {4, 0};
+        const size_t bs_sz = fixture_pack(bs, bsp, bssz, 2);
+        const uint8_t *t6[2] = {empty, bs};
+        const size_t t6sz[2] = {empty_sz, bs_sz};
+        grp_sz[6] = fixture_rnc_group(grp[6], body, fixture_pack(body, t6, t6sz, 2));
+        const uint8_t *t7[1] = {empty};
+        const size_t t7sz[1] = {empty_sz};
+        grp_sz[7] = fixture_rnc_group(grp[7], body, fixture_pack(body, t7, t7sz, 1));
+    }
+    /* Group 8: warps */
+    {
+        uint8_t wi[8], wp[8];
+        const uint8_t *ws[2] = {wi, wp};
+        const size_t wsz[2] = {fixture_empty_leaf(wi, 4), fixture_empty_leaf(wp, 20)};
+        grp_sz[8] = fixture_rnc_group(grp[8], body, fixture_pack(body, ws, wsz, 2));
+    }
+    grp_sz[10] = fixture_rnc_group(grp[10], body, fixture_empty_leaf(body, 2));
+    grp_sz[11] = fixture_rnc_group(grp[11], empty, empty_sz);
+    grp_sz[12] = fixture_rnc_group(grp[12], body, fixture_empty_leaf(body, 8));
+    grp_sz[13] = fixture_rnc_group(grp[13], body, fixture_empty_leaf(body, 24));
+    grp_sz[14] = fixture_rnc_group(grp[14], body, fixture_empty_leaf(body, 22));
+    grp_sz[15] = fixture_rnc_group(grp[15], body, fixture_empty_leaf(body, 4));
+    /* Group 16: RNC-stored sprite id 103 (12-frame whoosh) and sprite id 2 (font, 63 distinct 4x4 glyphs). */
+    {
+        uint8_t whoosh[2048], whoosh_st[2600], font_spr[2200], font_st[2800];
+        memset(whoosh, 0, sizeof whoosh);
+        const size_t wframes = 12, frame_sz = 8 + 8 + 128;
+        fixture_u16(whoosh, (uint16_t)wframes);
+        fixture_u16(whoosh + 2, 103);
+        size_t wpos = 8 + 8 * wframes;
+        for (size_t f = 0; f < wframes; ++f) {
+            menu_dword(whoosh + 8 + 8 * f, (uint32_t)wpos);
+            whoosh[8 + 8 * f + 4] = 1;
+            fixture_u16(whoosh + wpos, 1);
+            fixture_u16(whoosh + wpos + 2, 1);
+            fixture_u16(whoosh + wpos + 4, 16);
+            fixture_u16(whoosh + wpos + 6, 16);
+            menu_dword(whoosh + wpos + 8, 16);
+            menu_dword(whoosh + wpos + 12, 16);
+            wpos += frame_sz;
+        }
+        memset(font_spr, 0, sizeof font_spr);
+        const size_t fframes = 63, fg_sz = 8 + 8 + 8;
+        fixture_u16(font_spr, (uint16_t)fframes);
+        fixture_u16(font_spr + 2, 2);
+        size_t fpos = 8 + 8 * fframes;
+        for (size_t f = 0; f < fframes; ++f) {
+            menu_dword(font_spr + 8 + 8 * f, (uint32_t)fpos);
+            font_spr[8 + 8 * f + 4] = 1;
+            fixture_u16(font_spr + fpos, 1);
+            fixture_u16(font_spr + fpos + 2, 1);
+            fixture_u16(font_spr + fpos + 4, 4);
+            fixture_u16(font_spr + fpos + 6, 4);
+            menu_dword(font_spr + fpos + 8, 4);
+            menu_dword(font_spr + fpos + 12, 4);
+            memset(font_spr + fpos + 16, 0xFF, 8);
+            fpos += fg_sz;
+        }
+        const uint8_t *sp[2] = {whoosh_st, font_st};
+        const size_t spsz[2] = {fixture_rnc_store(whoosh_st, whoosh, wpos),
+                                fixture_rnc_store(font_st, font_spr, fpos)};
+        grp_sz[16] = fixture_pack(grp[16], sp, spsz, 2);
+    }
+    grp_sz[17] = fixture_rnc_group(grp[17], body, fixture_empty_leaf(body, 4));
+    /* Group 18: cinema index (track table + 37 empty sequences) */
+    {
+        uint8_t table[8], bl[8], seq[128];
+        fixture_empty_leaf(table, 76);
+        fixture_empty_leaf(bl, 8);
+        const uint8_t *sqp[4] = {empty, bl, bl, bl};
+        const size_t sqsz[4] = {empty_sz, 8, 8, 8};
+        const size_t seq_sz = fixture_pack(seq, sqp, sqsz, 4);
+        const uint8_t *cn[38];
+        size_t cnsz[38];
+        cn[0] = table, cnsz[0] = 8;
+        for (int i = 1; i < 38; ++i)
+            cn[i] = seq, cnsz[i] = seq_sz;
+        grp_sz[18] = fixture_pack(grp[18], cn, cnsz, 38);
+    }
+    grp_sz[19] = fixture_rnc_group(grp[19], body, fixture_empty_leaf(body, 4));
+    grp_sz[23] = fixture_rnc_group(grp[23], empty, empty_sz);
     const uint8_t *roots[24];
-    for (int g = 0; g < 24; ++g) roots[g] = grp[g];
+    for (int g = 0; g < 24; ++g)
+        roots[g] = grp[g];
     (void)fixture_pack(bytes + 0x50f768, roots, grp_sz, 24);
+    /* The world slice runs to 0x7a0ae8, so group 23 ends at the slice end (unused trailing bytes stay zero). */
+    menu_dword(bytes + 0x50f768 + 4u + 4u * 24u, 0x7a0ae8 - 0x50f768);
 }
 
 static void legacy_media(const InstGame *game, const InstRom *rom, const InstPack *pack, const char *stage) {

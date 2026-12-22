@@ -671,6 +671,68 @@ static void test_multibone_part(void) {
 }
 
 /**
+ * Fills a column major bone: a quarter turn about z, then a translation.
+ *
+ * @param m Receives the matrix.
+ * @param x Translation along x.
+ * @param y Translation along y.
+ * @param z Translation along z.
+ */
+static void quarter_turn_z(float m[16], float x, float y, float z) {
+    R_MatrixIdentity(m);
+    m[0] = 0.0f;
+    m[1] = 1.0f;
+    m[4] = -1.0f;
+    m[5] = 0.0f;
+    m[12] = x;
+    m[13] = y;
+    m[14] = z;
+}
+
+/**
+ * Verifies the skinning convention with three bones that rotate, scale and translate: each vertex is placed by the column
+ * major matrix of its own bone, the image of the x axis is the first column and the translation is the last column.
+ */
+static void test_multibone_rotation(void) {
+    Fixture f;
+    fixture_init(&f);
+    uint16_t vbones[4] = {0, 1, 2, 1};
+    f.model.vertex_bones = vbones;
+    f.model.bone_count = 3;
+    f.parts[0].bone = 0;
+    f.parts[1].bone = 1;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "three-bone model registers");
+
+    view_with(0, 0.0f, 0.0f);
+    float bones[3][16];
+    quarter_turn_z(bones[0], 5.0f, 0.0f, 0.0f);
+    R_MatrixIdentity(bones[1]);
+    bones[1][0] = bones[1][5] = bones[1][10] = 0.5f;
+    bones[1][13] = 7.0f;
+    quarter_turn_z(bones[2], 0.0f, 0.0f, 3.0f);
+    const R_ModelState s = plain_state(0);
+
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 3, &s) == MOTECH_OK, "the three-bone part draws");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    Test_Check(mesh->vertex_count == 3, "the three-bone part keeps three vertices");
+    Test_Check(near(mesh->vertices[0].position[0], 5.0f) && near(mesh->vertices[0].position[1], 0.0f) &&
+                   near(mesh->vertices[0].position[2], 0.0f),
+               "the origin vertex lands on the translation of bone 0");
+    Test_Check(near(mesh->vertices[1].position[0], 0.5f) && near(mesh->vertices[1].position[1], 7.0f) &&
+                   near(mesh->vertices[1].position[2], 0.0f),
+               "the x vertex is halved and moved by bone 1");
+    Test_Check(near(mesh->vertices[2].position[0], -1.0f) && near(mesh->vertices[2].position[1], 0.0f) &&
+                   near(mesh->vertices[2].position[2], 3.0f),
+               "the y vertex turns onto minus x by bone 2");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -688,6 +750,7 @@ static void run(bool smp) {
     test_register_and_views();
     test_draw_and_refusals();
     test_multibone_part();
+    test_multibone_rotation();
     test_lights();
     test_vertex_lighting();
     test_owner_interpolation();

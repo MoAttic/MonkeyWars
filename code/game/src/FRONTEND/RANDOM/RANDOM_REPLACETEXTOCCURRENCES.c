@@ -3,28 +3,22 @@
 #include <string.h>
 #include "include_asm.h"
 #include "COMMON/SHARED_MENUREPLY.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/ACTIVE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 
-/* Marks the pair ending at g_selectionMessageReply.ready as set by storing one there, and stores its argument in the
-   word before it; Random_SetSelectedStage fills the pair ending at g_selectedLevelId. */
-
+/* Marks g_selectionMessageReply ready with its result value. */
 void Random_SetMenuChoiceResult(s32 value) {
-    s32 *pair = &g_selectionMessageReply.ready;
-
-    pair[0] = 1;
-    pair[-1] = value;
+    g_selectionMessageReply.value = value;
+    g_selectionMessageReply.ready = 1;
 }
 
-/* Stores a pair of words: the second argument in g_selectedLevelId and the first in the word before
-   it; Random_SetMenuChoiceResult does the same for the pair ending at g_selectionMessageReply.ready. */
-
+/* Sets the selected match mode and level id directly instead of indexing before g_selectedLevelId. */
 void Random_SetSelectedStage(s32 first, s32 second) {
-    s32 *pair = &g_selectedLevelId;
-
-    pair[0] = second;
-    pair[-1] = first;
+    g_currentResultMode.kind = first;
+    g_currentResultMode.goal = second;
+    g_selectedLevelId = second;
 }
 
 /** Longest text the replacement builds, with its terminator. */

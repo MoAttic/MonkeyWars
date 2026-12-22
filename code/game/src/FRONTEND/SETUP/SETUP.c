@@ -39,7 +39,8 @@ int Setup_Prepare(void) {
     if (status != MOTECH_OK) {
         return status;
     }
-    return Match_CuePlay(MATCH_CUE_SCENARIO_OPEN);
+    (void)Match_CuePlay(MATCH_CUE_SCENARIO_OPEN);
+    return MOTECH_OK;
 }
 
 /** Forgets the arena catalogue sizes so the next visit prepares them again. */

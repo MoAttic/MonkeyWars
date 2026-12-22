@@ -20,22 +20,18 @@ enum { RESULTS_COUNTDOWN_CAPACITY = 48 };
 static int s_countdown_seconds = -1;
 static char s_countdown_text[RESULTS_COUNTDOWN_CAPACITY];
 
-/* Screen 17: the results page. A title, the model preview beside the rows, the countdown under both. */
+/* Screen 17: the results page. A title, the model preview, the countdown, and the action bar below. */
 static const MwuiNode s_results_rows[] = {
     {.kind = MWUI_BUTTON, .id = RESULTS_ROW_NEXT, .text_key = "results.next"},
-    {.kind = MWUI_BUTTON, .id = RESULTS_ROW_PAK, .text_key = "results.pak"},
     {.kind = MWUI_BUTTON, .id = RESULTS_ROW_EXIT, .text_key = "results.exit"},
-};
-
-static const MwuiNode s_results_body[] = {
-    {.kind = MWUI_VIEWPORT, .id = RESULTS_VIEW_MODEL, .weight = 1.0f},
-    {.kind = MWUI_VBOX, .weight = 1.0f, MWUI_CHILDREN(s_results_rows)},
+    {.kind = MWUI_BUTTON, .id = RESULTS_ROW_PAK, .text_key = "results.pak"},
 };
 
 static const MwuiNode s_results_children[] = {
     {.kind = MWUI_LABEL, .text_key = "results.title"},
-    {.kind = MWUI_HBOX, .weight = 1.0f, MWUI_CHILDREN(s_results_body)},
+    {.kind = MWUI_VIEWPORT, .id = RESULTS_VIEW_MODEL, .weight = 1.0f},
     {.kind = MWUI_LABEL, .text_key = "results.countdown"},
+    {.kind = MWUI_HBOX, MWUI_CHILDREN(s_results_rows)},
 };
 
 static const MwuiNode s_results_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_results_children)};

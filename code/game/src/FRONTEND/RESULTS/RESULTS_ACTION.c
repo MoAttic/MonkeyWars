@@ -11,6 +11,7 @@
 #include "PORT/SCREEN_SWITCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 
@@ -35,10 +36,12 @@ static int s_remaining_ms = -1;
 static int results_next_game(void) {
     Results_PlayFlat(RESULTS_CUE_CONFIRM);
     if (g_gameSettings.controllerMode != 0) {
+        G_PauseReleaseMatch();
         G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
         return MOTECH_OK;
     }
     if (ScenarioSetup_StartRandomCupStage() == 0) {
+        G_PauseReleaseMatch();
         G_ScreenSwitch(RESULTS_SCREEN_SETUP);
     }
     return MOTECH_OK;
@@ -54,6 +57,7 @@ static int results_exit(void) {
         Random_SetMenuChoiceResult(RESULTS_CHOICE_CUP_LEAVE);
         return MOTECH_OK;
     }
+    G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode == 0) {
         G_ScreenSwitch(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));
     } else {

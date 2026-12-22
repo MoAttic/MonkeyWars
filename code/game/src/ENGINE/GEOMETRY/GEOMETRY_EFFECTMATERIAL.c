@@ -68,7 +68,7 @@ uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsign
     Pack_ImageFree(&image);
     if (texture == R_TEXTURE_NONE)
         G_Fatal("Effect_MaterialTexture: the renderer refused texture %016llx", (unsigned long long)frame_key);
-    R_MaterialDef def = R_MaterialDefault(texture);
+    R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.sampler.wrap_u = wrap_of(wrapS);
     def.state.sampler.wrap_v = wrap_of(wrapT);
     const R_MaterialHandle material = R_RegisterMaterial(&def);
@@ -108,7 +108,7 @@ uint32_t Effect_MaterialIntensity(const uint8_t *texels, uint32_t width, uint32_
     free(rgba);
     if (texture == R_TEXTURE_NONE)
         G_Fatal("Effect_MaterialIntensity: the renderer refused the texture");
-    R_MaterialDef def = R_MaterialDefault(texture);
+    R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.sampler.wrap_u = R_WRAP_CLAMP;
     def.state.sampler.wrap_v = R_WRAP_CLAMP;
     const R_MaterialHandle material = R_RegisterMaterial(&def);

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -50,20 +51,20 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
         q.w = k_turretIdentityQuaternionW;
     } else if (dir->y < k_turretVerticalAimLowerLimit) {
         angle = k_turretInvertedAimAngle;
-        q.x = g_turretAimSine = R_Sinf(angle);
+        q.x = g_turretAimSine = sinf(angle);
         q.y = 0.0f;
         q.z = 0.0f;
-        q.w = R_Cosf(angle);
+        q.w = cosf(angle);
     } else {
         turn = Graphu64_ArcCos(dir->x * up.x + dir->y * up.y + dir->z * up.z);
         Graphu64_CrossVectors(&axis, &up, dir);
         Graphu64_NormalizeVec3(&axis);
         angle = turn * k_turretTurnAngleScale;
-        g_turretAimSine = R_Sinf(angle);
+        g_turretAimSine = sinf(angle);
         q.x = axis.x * g_turretAimSine;
         q.y = axis.y * g_turretAimSine;
         q.z = axis.z * g_turretAimSine;
-        q.w = R_Cosf(angle);
+        q.w = cosf(angle);
     }
     return q;
 }
@@ -84,19 +85,19 @@ void Turret_CalcOrientMtx(struct Owner *owner, TurretRiderTargetView *rider) {
     if (segment->m_RotNode == -1) {
         angle = owner->heading;
         angleScale = k_turretQuaternionAngleScale;
-        sine = R_Sinf(angle * angleScale);
+        sine = sinf(angle * angleScale);
         rotation.x = 0.0f;
         rotation.y = sine;
         g_turretAimSine = sine;
         rotation.z = 0.0f;
-        rotation.w = R_Cosf(owner->heading * angleScale);
+        rotation.w = cosf(owner->heading * angleScale);
     } else {
-        g_turretAimSine = R_Sinf(rider->heading * k_turretHeadingSineScale);
+        g_turretAimSine = sinf(rider->heading * k_turretHeadingSineScale);
     }
     rotation.x = 0.0f;
     rotation.z = 0.0f;
     rotation.y = g_turretAimSine;
-    rotation.w = R_Cosf(rider->heading * k_turretHeadingCosineScale);
+    rotation.w = cosf(rider->heading * k_turretHeadingCosineScale);
     MultiplyQuaternions(&combined, &rotation, &owner->orientation);
     MatrixFromQuaternion(&combined, model);
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);

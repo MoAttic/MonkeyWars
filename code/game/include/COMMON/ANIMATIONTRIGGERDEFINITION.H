@@ -275,7 +275,6 @@ struct Shared_World;
 extern void Rumble_SetActorStateBit(struct Shared_World *, void *, s32);
 extern void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 eventFlags, void *eventActor);
 extern void Barrel_SpawnActorEffect(void *, s32, Triple, s32);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 struct Player;
 extern void Barrel_SpawnFlaggedEffects(struct Player *, s32 *, s32, s32, s32);
 struct RibbonWorld;

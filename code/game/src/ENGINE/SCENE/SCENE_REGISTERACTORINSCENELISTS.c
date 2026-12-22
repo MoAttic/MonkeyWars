@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/WORLD.H"
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "include_asm.h"
@@ -234,7 +235,7 @@ Player *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
         object = ((Player *)(world->objects[i]));
 #line 220
         Graphu64_SubtractVectors(&delta, &object->pos, &player->pos);
-        distance = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         if (distance <= best) {
             nearest = object;
             best = distance;

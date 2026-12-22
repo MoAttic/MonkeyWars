@@ -7,13 +7,12 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
-#include "n64c_guest_os.h"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "COMMON/CONTROLLER_READ_IMPORTS.H"
 #include "input/in_pad.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_thread.h"
 /* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
  * State 0 starts a read through the message queue, converts the pads to the four per-player input
  * records (Control_UpdateControllerInput), ORs their button words into the combined record, adds the stick
@@ -112,7 +111,7 @@ void Control_ReadControllerStates(void) {
 }
 
 /* Polls the controller paks when they are enabled: after Rumble_RecycleFinishedEffectNodes it tries to take the pak lock
- * g_controllerReadMessageQueue without blocking and, holding it, refreshes the four pak entries through Control_UpdateControllerRumble and
+ * g_controllerReadLock without blocking and, holding it, refreshes the four pak entries through Control_UpdateControllerRumble and
  * advances the pak state (state 0 moves to state 1, the status query, once Control_IsAnyControllerPakEnabled detects a
  * pak; states 1 to 3 reset to 0), then releases the lock. */
 
@@ -128,8 +127,10 @@ void Control_PollControllerPaks(void) {
 
     if (g_controllerInputReady != 0) {
         Rumble_RecycleFinishedEffectNodes(&g_controllerRumblePool);
-        if ((locked = osRecvMesg(&g_controllerReadMessageQueue, 0, 0) == 0)) {
-            g_controllerAudioThreadId = osGetThreadId(0);
+        bool expected = false;
+        locked = atomic_compare_exchange_strong(&g_controllerReadLock, &expected, true);
+        if (locked) {
+            g_controllerAudioThreadId = (s32)Sys_ThreadCurrent();
         }
         if (locked) {
             Control_ReadControllerStates();
@@ -149,7 +150,7 @@ void Control_PollControllerPaks(void) {
                 break;
             }
             g_controllerAudioThreadId = -1;
-            osSendMesg(&g_controllerReadMessageQueue, 0, 1);
+            atomic_store(&g_controllerReadLock, false);
         }
     }
 }

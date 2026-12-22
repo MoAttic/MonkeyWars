@@ -136,8 +136,6 @@ struct Target;
 typedef struct Target Target;
 
 
-extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 soundPosition, void *trackedPosition, s32 ownerId,
-                         f32 playbackScale);
 
 extern void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect);
 #if defined(__has_include)

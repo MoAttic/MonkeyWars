@@ -14,7 +14,7 @@ extern IntrusiveList g_resourceRecencyList;
 #include "stddef.h"
 #include "TYPES.H"
 #include "COMMON/EXTERNS.H"
-#include "AUDIO/HASHTABLE.H"
+#include "ENGINE/CACHE_HASHTABLE.H"
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"

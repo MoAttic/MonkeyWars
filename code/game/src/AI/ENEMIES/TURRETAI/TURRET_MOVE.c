@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
@@ -19,7 +20,6 @@ typedef struct Owner Owner;
 
 
 
-extern f32 R_Sqrtf(f32);
 
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 
@@ -65,7 +65,7 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
 #line 62
     throttle = rider->throttle;
     if (segment->radius != 0.0f || segment->rise != 0.0f) {
-        limit = segment->length / R_Sqrtf(segment->radius * segment->radius + segment->rise * segment->rise);
+        limit = segment->length / sqrtf(segment->radius * segment->radius + segment->rise * segment->rise);
     } else {
         limit = 0.0f;
     }
@@ -117,9 +117,9 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     }
     rider->throttle = throttle;
     position = rider->base;
-    position.x += segment->radius * R_Sinf(segment->angle);
+    position.x += segment->radius * sinf(segment->angle);
     position.y += segment->rise;
-    position.z += segment->radius * R_Cosf(segment->angle);
+    position.z += segment->radius * cosf(segment->angle);
     Graphu64_InterpolateVector(rider->frame, throttle, &rider->base, &position);
 }
 
@@ -182,7 +182,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
     if (best != 0) {
         ((rider->target) = (best));
 #line 176
-        result->distance = R_Sqrtf(nearest);
+        result->distance = sqrtf(nearest);
         ((result->target) = (best));
 #line 178
     } else {

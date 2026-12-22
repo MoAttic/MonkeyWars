@@ -1,12 +1,11 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "COMMON/OBJRECAT4V7.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
-#include "renderer/r_math.h"
-#include "RSP/FIXED_MATRIX_CONVERSION_CONSTANTS.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 
 /* Transforms an axis-aligned box by a matrix: starts the new minimum and maximum at the matrix translation and, for every matrix entry, adds the smaller of its products with the old minimum and maximum to the new minimum and the larger to the new maximum. */
 
@@ -153,7 +152,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     f32 length;
 
     Graphu64_SubtractVectors(&forward, target, eye);
-    length = R_Sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
+    length = sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
     if (0.001f < length) {
         length = -1.0f / length;
         forward.x *= length;
@@ -166,7 +165,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     }
 
     Graphu64_CrossVectors(&right, up, &forward);
-    length = R_Sqrtf(right.x * right.x + right.y * right.y + right.z * right.z);
+    length = sqrtf(right.x * right.x + right.y * right.y + right.z * right.z);
     if (0.001f < length) {
         length = 1.0f / length;
         right.x *= length;
@@ -179,7 +178,7 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     }
 
     Graphu64_CrossVectors(&upward, &forward, &right);
-    length = 1.0f / R_Sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
+    length = 1.0f / sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
     upward.x *= length;
     upward.y *= length;
     upward.z *= length;
@@ -244,10 +243,28 @@ void Graphu64_MultiplyMatrices(f32 *out, f32 *left, f32 *right)
     out[(3) * 4 + (3)] = (left[(3) * 4] * right[(3)]) + (left[(3) * 4 + 1] * right[4 + (3)]) + (left[(3) * 4 + 2] * right[8 + (3)]) + (left[(3) * 4 + 3] * right[12 + (3)]);
 }
 
+/** Converts one matrix element to signed 16.16 fixed point, truncating toward zero and saturating at the s32 limits. */
+static s32 Graphu64_ElementToFixed(f32 value) {
+    double scaled = (double)value * 65536.0;
+    if (isnan(scaled) || scaled >= 2147483647.0) return INT32_MAX;
+    if (scaled <= -2147483648.0) return INT32_MIN;
+    return (s32)scaled;
+}
+
+/** Writes a float matrix as the split whole and fraction words of a 16.16 fixed matrix. */
+static void Graphu64_MatrixToFixedWords(f32 mf[4][4], PackedMatrixWords *dst) {
+    u32 *words = (u32 *)dst;
+    for (int index = 0; index < 16; index += 2) {
+        u32 even = (u32)Graphu64_ElementToFixed(mf[index / 4][index % 4]);
+        u32 odd = (u32)Graphu64_ElementToFixed(mf[index / 4][index % 4 + 1]);
+        words[index / 2] = (even & 0xFFFF0000u) | (odd >> 16);
+        words[index / 2 + 8] = (even << 16) | (odd & 0xFFFFu);
+    }
+}
+
 void GraphU64_PackFixedMatrix(f32 *src, PackedMatrixWords *dst) {
-    /* Use the same bounded signed 16.16 conversion as the other host matrices.
-     * The guest enables invalid-operation traps, including for float-to-int. */
-    R_MtxF2L((f32 (*)[4])src, dst);
+    /* Bounded signed 16.16 conversion of the whole matrix. */
+    Graphu64_MatrixToFixedWords((f32 (*)[4])src, dst);
 }
 
 void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
@@ -269,7 +286,7 @@ void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
     affine[3][1] = src[13];
     affine[3][2] = src[14];
     affine[3][3] = 1.0f;
-    R_MtxF2L(affine, dst);
+    Graphu64_MatrixToFixedWords(affine, dst);
 }
 
 void Graphu64_UnpackFixedMatrix(f32 *dst, PackedMatrixWords *src) {
@@ -340,15 +357,15 @@ void Graphu64_InterpolateQuaternionArc(CQuatern *out, f32 amount, CQuatern *a, C
     }
 
     angle = Graphu64_ArcCos(dot);
-    sine = R_Sinf(angle);
+    sine = sinf(angle);
     if (sine == 0.0f) {
         *out = *a;
         return;
     }
 
     inverseSine = g_matrixAndSlerpUnitConstants[1] / sine;
-    scaleA = R_Sinf((g_matrixAndSlerpUnitConstants[1] - amount) * angle) * inverseSine;
-    scaleB = R_Sinf(amount * angle) * inverseSine;
+    scaleA = sinf((g_matrixAndSlerpUnitConstants[1] - amount) * angle) * inverseSine;
+    scaleB = sinf(amount * angle) * inverseSine;
     if (dot < negativeDot) {
         other = &negative;
     }
@@ -396,7 +413,7 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount,
         out->y = a->y + amount * (other->y - a->y);
         out->z = a->z + amount * (other->z - a->z);
         out->w = a->w + amount * (other->w - a->w);
-        magnitude = R_Sqrtf((out->x * out->x) + (out->y * out->y) +
+        magnitude = sqrtf((out->x * out->x) + (out->y * out->y) +
                                   (out->z * out->z) + (out->w * out->w));
         if (magnitude != 0.0f) {
             scale = g_quaternionInterpolationThresholdConstants[1] / magnitude;
@@ -407,15 +424,15 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *out, f32 amount,
         }
     } else {
         angle = Graphu64_ArcCos(dot);
-        sine = R_Sinf(angle);
+        sine = sinf(angle);
         if (sine == 0.0f) {
             *out = *a;
             return;
         }
 
         inverseSine = g_quaternionSlerpUnitScale / sine;
-        scaleA = R_Sinf((g_quaternionSlerpUnitScale - amount) * angle) * inverseSine;
-        scaleB = R_Sinf(amount * angle) * inverseSine;
+        scaleA = sinf((g_quaternionSlerpUnitScale - amount) * angle) * inverseSine;
+        scaleB = sinf(amount * angle) * inverseSine;
         if (dot < negativeDot) {
             other = &negative;
         }
@@ -442,7 +459,7 @@ CVector3 Graphu64_BlendRandomDirection(CVector3 *in, f32 amount) {
     random.z = (f32)((Graphu64_NextRandom() % 20000) - 10000);
     randomPtr = &random;
 
-    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -452,7 +469,7 @@ CVector3 Graphu64_BlendRandomDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = R_Sqrtf((in->x * in->x) +
+    inputMagnitude = sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -484,7 +501,7 @@ CVector3 Graphu64_BlendRandomXDirection(CVector3 *in, f32 amount) {
     random.z = in->z;
     randomPtr = &random;
 
-    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -494,7 +511,7 @@ CVector3 Graphu64_BlendRandomXDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = R_Sqrtf((in->x * in->x) +
+    inputMagnitude = sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -525,7 +542,7 @@ CVector3 Graphu64_BlendRandomYDirection(CVector3 *in, f32 amount) {
     random.z = in->z;
     randomPtr = &random;
 
-    randomMagnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
+    randomMagnitude = sqrtf((randomPtr->x * randomPtr->x) +
                                     (randomPtr->y * randomPtr->y) +
                                     (randomPtr->z * randomPtr->z));
     if (randomMagnitude != 0.0f) {
@@ -535,7 +552,7 @@ CVector3 Graphu64_BlendRandomYDirection(CVector3 *in, f32 amount) {
         randomPtr->z *= randomScale;
     }
 
-    inputMagnitude = R_Sqrtf((in->x * in->x) +
+    inputMagnitude = sqrtf((in->x * in->x) +
                                    (in->y * in->y) +
                                    (in->z * in->z));
     if (inputMagnitude != 0.0f) {
@@ -567,7 +584,7 @@ CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount
         f32 magnitude;
         f32 scale;
 
-        magnitude = R_Sqrtf((randomPtr->x * randomPtr->x) +
+        magnitude = sqrtf((randomPtr->x * randomPtr->x) +
                                   (randomPtr->y * randomPtr->y) +
                                   (randomPtr->z * randomPtr->z));
         if (magnitude != 0.0f) {
@@ -581,7 +598,7 @@ CVector3 *Graphu64_BlendRandomZDirection(CVector3 *out, CVector3 *in, f32 amount
         f32 magnitude;
         f32 scale;
 
-        magnitude = R_Sqrtf((in->x * in->x) +
+        magnitude = sqrtf((in->x * in->x) +
                                   (in->y * in->y) +
                                   (in->z * in->z));
         if (magnitude != 0.0f) {
@@ -613,7 +630,7 @@ CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *input) {
     f32 angle;
     f32 axisMagnitude;
 
-    magnitude = R_Sqrtf((input->x * input->x) +
+    magnitude = sqrtf((input->x * input->x) +
                               (input->y * input->y) +
                               (input->z * input->z));
     if (magnitude == 0.0f) {
@@ -646,12 +663,12 @@ pole:
             f32 scale;
 
             halfAngle = 0.0f;
-            scale = R_Sinf(halfAngle);
+            scale = sinf(halfAngle);
             result.z = normalized.z * scale;
             g_turretAimSine = scale;
             result.x = halfAngle;
             result.y = halfAngle;
-            result.w = R_Cosf(halfAngle);
+            result.w = cosf(halfAngle);
         }
         } else {
 general:
@@ -666,7 +683,7 @@ general:
             axis.y = (basis.z * normalized.x) - (basis.x * normalized.z);
             axis.z = (basis.x * normalized.y) - (basis.y * normalized.x);
 
-            axisMagnitude = R_Sqrtf((axis.x * axis.x) +
+            axisMagnitude = sqrtf((axis.x * axis.x) +
                                           (axis.y * axis.y) +
                                           (axis.z * axis.z));
             if (axisMagnitude != 0.0f) {
@@ -679,12 +696,12 @@ general:
             }
 
             halfAngle = angle * g_quaternionHalfAngleScale;
-            scale = R_Sinf(halfAngle);
+            scale = sinf(halfAngle);
             result.x = axis.x * scale;
             result.y = axis.y * scale;
             result.z = axis.z * scale;
             g_turretAimSine = scale;
-            result.w = R_Cosf(halfAngle);
+            result.w = cosf(halfAngle);
         }
         }
     }

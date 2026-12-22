@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -12,13 +13,11 @@
    with what SoundVoicePool_GetGlobalState returns, and each is then cleared. */
 
 
-extern s32 *SoundVoicePool_GetGlobalState(void);
-extern s32 SoundVoicePool_StopNode(void *work, void *wantedNode);
 
 void Player_ReleaseObjectHandles(struct ItemsHandleOwner *object) {
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(object->first)));
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)(object->first))));
     object->first = 0;
-    SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(object->second)));
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)(object->second))));
 #line 22
     object->second = 0;
 }

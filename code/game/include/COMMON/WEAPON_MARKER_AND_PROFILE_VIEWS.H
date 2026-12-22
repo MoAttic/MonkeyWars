@@ -184,8 +184,6 @@ typedef struct MarkerActor { u8 pad0[0x1D8]; void *node; } MarkerActor;
 #line 176
 extern s32 g_lightingBufferIndex;
 extern struct UnitVtx g_weaponRedMarkerVertices[];
-extern s32 Geometry_SetModePreset(s32);
-extern void Geometry_SetCombineMode(u32);
 extern void Fx_DrawRedParticleQuad(const void *);
 
 extern s32 Weapon_IsSecondarySwitchGroup(s32);

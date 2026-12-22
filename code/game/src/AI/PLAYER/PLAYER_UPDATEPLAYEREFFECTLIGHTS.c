@@ -1,5 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/OBJRECAT4V6.H"

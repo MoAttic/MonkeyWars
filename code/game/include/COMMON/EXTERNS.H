@@ -6,18 +6,14 @@
 
 
 #include "COMMON/SHAREDPLAYER.H"
-extern void Audio_ResolveInstrumentSectionZero(void *instrument, s16 index);
 
 #include "COMMON/LISTNODE.H"
-extern int Audio_IsSoundInstanceLimitReached(AudioInstanceLimitOwner *obj, int id);
 
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 
 
 
 
-extern void AudioWorld_RecyclePendingSoundsByKey(void *channelOwner, s32 matchingKey);
-extern void AudioWorld_RecyclePendingSoundsByTrack(struct AudioPendingSoundListOwner *, s32);
 
 extern void rw_audio_snd_priority(char *, short, unsigned char);
 extern void rw_audio_snd_fx(char *, unsigned char);

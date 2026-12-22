@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/AIPROFILE.H"
@@ -29,7 +31,6 @@ extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateWadingState *, char *);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 /* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
 static CVector3 soundPositionFromWords(const s32 *words) {
     CVector3 position;
@@ -70,9 +71,9 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
     } else {
         g_globalGameplayFlags[0] &= ~0x100000;
     }
-    player->views5E8.view730_79.sway[0] = R_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.043633237f;
-    player->views5E8.view730_79.sway[1] = R_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.043633237f;
-    player->views5E8.view730_79.sway[2] = R_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.043633237f;
+    player->views5E8.view730_79.sway[0] = sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.043633237f;
+    player->views5E8.view730_79.sway[1] = sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.043633237f;
+    player->views5E8.view730_79.sway[2] = sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.043633237f;
     if (!try_jump(player, body)) {
         idle = 0;
         if (player->views5E8.view86C_127.animation == 4420) {
@@ -92,7 +93,7 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
         player->views5E8.view11C4_144.soundTime += g_frameElapsedTime;
         if (5.12f < player->views5E8.view6C8_57.speed && 11.25f < player->views5E8.view11C4_144.soundTime) {
             player->views5E8.view11C4_144.soundTime = 0.0f;
-            SoundElement_PlaySoundAtPosition(g_playerClimbMovementParameters.strokeSound, soundPositionFromWords(&body->x), 0, -1);
+            G_SoundAt(g_playerClimbMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
 #line 88
         }
     }

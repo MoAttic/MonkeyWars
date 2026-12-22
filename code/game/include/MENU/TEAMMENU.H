@@ -259,7 +259,6 @@ struct TeamWeaponPlayer;
 typedef struct TeamWeaponPlayer TeamWeaponPlayer;
 extern void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponPlayer *player);
 
-extern void SoundElement_StopAudioBySecondaryValue(s32);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

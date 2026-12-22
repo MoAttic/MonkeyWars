@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
@@ -92,7 +93,6 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "ENGINE/PARTICLE.H"
 
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Particle_Release(void *, void *);
@@ -483,7 +483,7 @@ void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
                           (particle->flags & 0x200006) | 1);
         }
         if (sound != 0xFFFF) {
-            SoundElement_PlaySoundAtPosition((s16)sound, g_particlePrimaryContactPosition, 0, -1);
+            G_SoundAt((s16)sound, g_particlePrimaryContactPosition, -1);
         }
     }
 skip_effects:
@@ -554,7 +554,7 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)sound, g_particleTertiaryContactPosition, 0, -1);
+        G_SoundAt((s16)sound, g_particleTertiaryContactPosition, -1);
     }
     particle->flags |= 0x200;
     if ((((struct Shared_ParticleDesc *)(particle->desc))->flags & 0x20000) != 0) {
@@ -618,7 +618,7 @@ void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)sound, g_particleSecondaryContactPosition, 0, -1);
+        G_SoundAt((s16)sound, g_particleSecondaryContactPosition, -1);
     }
     Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
                   particle->rotationScale);
@@ -679,7 +679,7 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)sound, g_particleSecondaryContactPosition, 0, -1);
+        G_SoundAt((s16)sound, g_particleSecondaryContactPosition, -1);
     }
     Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
                   particle->rotationScale);
@@ -757,7 +757,7 @@ static inline void Particle_DispatchSurfaceContact(LiveParticle *actor) {
     sound = desc->events->sounds[event];
     if (effect != 0xffff) Events_DeliverContactEffect(actor, actor, effect, -1, actor->particle.inst.pos, VALUE_BITS(ContactEffectStyle, params));
     if (model != 0xffff) Particle_SpawnChildEffect(actor, model, actor->particle.space, 1);
-    if (sound != 0xffff) SoundElement_PlaySoundAtPosition((s16)sound, actor->particle.inst.pos, 0, -1);
+    if (sound != 0xffff) G_SoundAt((s16)sound, actor->particle.inst.pos, -1);
 }
 #endif
 void Particle_HitTarget(void *particle) {
@@ -870,7 +870,7 @@ void Particle_HitTarget(void *particle) {
 #if defined(VERSION_DE)
         if (actor->particle.inst.type!=297)
 #endif
-            SoundElement_PlaySoundAtPosition((s16)sound, g_particleContactState.position, 0, ((s32)(actor)));
+            G_SoundAt((s16)sound, g_particleContactState.position, ((s32)(actor)));
 #line 808
 #if defined(VERSION_DE)
         else Particle_DispatchSurfaceContact(actor);
@@ -955,7 +955,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             Particle_SpawnChildEffect(particle, particleType, particle->space, 1);
         }
         if (soundType != 0xFFFF) {
-            SoundElement_PlaySoundAtPosition(soundType, particle->inst.pos, 0, -1);
+            G_SoundAt(soundType, particle->inst.pos, -1);
         }
     } else {
         switch (hit) {
@@ -1017,7 +1017,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             Particle_SpawnChildEffect(particle, model, -8, 1);
         }
         if (sound != 0xFFFF) {
-            SoundElement_PlaySoundAtPosition(sound, g_particleContactState.position, 0, ((s32)(particle)));
+            G_SoundAt(sound, g_particleContactState.position, ((s32)(particle)));
 #line 934
         }
         if (particle->flags & 0x30000) {

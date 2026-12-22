@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
@@ -467,8 +468,8 @@ block_47:
 #line 449
                                 specialHitStatistics->special_hits = (u16) (specialHitStatistics->special_hits + 1);
                             }
-                            facingSine = R_Sinf(attacker->heading);
-                            sourceForwardProjection = ((damagedPlayer->positionX - reaction_source->positionX) * -facingSine) + ((damagedPlayer->positionZ - reaction_source->positionZ) * -R_Cosf(attacker->heading));
+                            facingSine = sinf(attacker->heading);
+                            sourceForwardProjection = ((damagedPlayer->positionX - reaction_source->positionX) * -facingSine) + ((damagedPlayer->positionZ - reaction_source->positionZ) * -cosf(attacker->heading));
                             if (sourceForwardProjection < g_playerDamageRearProjectionThreshold) {
 
                                 damagedPlayer->hitDirection = 1;
@@ -1224,8 +1225,6 @@ fallback:
 done:
     {
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
-        extern void R_MarkCameraCut(const void *camera);
-        R_MarkCameraCut(((struct GameplayCamera *)(((Shared_ActorView *)player)->message)));
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);
     }

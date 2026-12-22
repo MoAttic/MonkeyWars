@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -109,13 +110,13 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     corners[7].y = bottom;
     corners[7].z = minZ;
     BuildPitchMatrix(rest, ((Dest *)anim)->restPitch);
-    sine = R_Sinf(((LevelActor *)obj)->yaw * 0.5f);
+    sine = sinf(((LevelActor *)obj)->yaw * 0.5f);
     yaw.x = 0.0f;
     yaw.y = sine;
     yaw.z = 0.0f;
     angle = ((LevelActor *)obj)->yaw * 0.5f;
     g_turretAimSine = sine;
-    yaw.w = R_Cosf(angle);
+    yaw.w = cosf(angle);
     MultiplyQuaternions(&orient, &yaw, &((LevelActor *)obj)->rotation);
     MatrixFromQuaternion(&orient, turn);
     Graphu64_MultiplyAffineMatrices(matrix, rest, turn);

@@ -357,7 +357,6 @@ typedef struct SteeringDescriptor { u8 pad0[0x30]; void *motion; } SteeringDescr
 #line 337
 typedef struct SteeringParticle { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x34]; u32 flags; u8 pad60[0xB8]; void *descriptor; u8 pad11C[0x18]; void *target; u8 pad138[8]; f32 time; u8 pad144[0x30]; CVector3 direction; u8 pad180[0x5C]; void *sound; } SteeringParticle;
 #line 338
-extern void *SoundVoicePool_PlaySpatialSound(void *,s32,CVector3 *,void *,s32);
 
 typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;

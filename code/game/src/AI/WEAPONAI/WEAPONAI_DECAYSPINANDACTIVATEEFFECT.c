@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -10,7 +11,6 @@
 #include "COMMON/MENU_TEXT.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Runs a spinning weapon's barrel for its holder at 0x1D8: unless the weapon is in state 4 the spin
    speed at 0x128 decays, the spin angle at 0x124 advances by twice the speed per frame, and the
@@ -50,7 +50,7 @@ static inline s32 can_fire(char *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 51
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
@@ -83,7 +83,7 @@ void Weaponai_DecaySpinAndActivateEffect(Shared_Actor *actor, WeaponFireState *w
     }
     if ((((SharedPlayer *)(player))->views5E8.view6AC_45.inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->views5E8.chargeView.charge > 0) {
         if (!(((SharedPlayer *)(player))->views122C.view122C_2.options & 0x18400)) {
-            SoundElement_PlayFlatSound(1980);
+            G_SoundFlat(1980);
         }
         ((SharedPlayer *)(player))->views122C.view122C_2.options |= 0x18400;
         ((SharedPlayer *)(player))->fxTime = 25.0f;

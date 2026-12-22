@@ -4,7 +4,7 @@
 /* g_modeLifecycleHandlers2_us_rev1_ModeLifecycleHandlers2UsRev1Data.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/ragewars_mode_lifecycle_handlers_D35FC_us_rev1.c */
-extern char g_ClearSessionPlayerPoolsEntry[];
+extern char g_setN64_ClearSessionPlayerPoolsEntry[];
 extern char g_modeLifecycleHandlers1_us_rev1[];
 #line 8
 uintptr_t g_modeLifecycleHandlers2_us_rev1[2] = {

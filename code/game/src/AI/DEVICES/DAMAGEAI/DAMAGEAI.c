@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "include_asm.h"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -288,7 +289,7 @@ void DamageAI_ActivateActor(Obj5324 *actor, s32 *activationContext) {
     mode = pFlag->mode;
     if (mode == 4) {
         if (rec->soundIdWord.whole != -1) {
-            SoundElement_PlaySoundAtPosition(rec->soundIdWord.half.id, actor->pos.v, 0, -1);
+            G_SoundAt(rec->soundIdWord.half.id, actor->pos.v, -1);
         }
         if (rec->spawnEffectKind != -1) {
             Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, actor->pos.t, 0);

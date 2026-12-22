@@ -1,4 +1,4 @@
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/FIELD_VEC_B0.H"
@@ -163,17 +163,17 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     if (gap > 0.0f) {
         Graphu64_SubtractVectors(&away, &actor->pos, &pos);
         angle = Graphu64_GetHorizontalAngle(&away);
-        pos.x -= gap * R_Sinf(angle);
-        pos.z -= gap * R_Cosf(angle);
+        pos.x -= gap * sinf(angle);
+        pos.z -= gap * cosf(angle);
     }
     if (mode == 2) {
         pos.y = RW_MIN_LT(pos.y, InstHdr_GetModelRecordValue20(actor));
     }
     if (boost) {
         reach = InstHdr_GetActorReach(actor);
-        probe.x = actor->pos.x + reach * R_Sinf(tracker->angle);
+        probe.x = actor->pos.x + reach * sinf(tracker->angle);
         probe.y = tracker->height;
-        probe.z = actor->pos.z + reach * R_Cosf(tracker->angle);
+        probe.z = actor->pos.z + reach * cosf(tracker->angle);
         range = Barrel_FindClearAimAngle(actor, probe, target, k_barrelClearAimSearchRange);
         pos.y = tracker->height;
     } else {
@@ -186,10 +186,10 @@ void Cbarrel_ResolveTrackGoal(BarrelAnchorActorView *actor, Tracker *tracker, s3
     out->m_DeltaAngle = range;
     out->m_vTargetPos = pos;
     out->m_vDeltaTargetPos = delta;
-    out->m_DistFrom = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    out->m_DistFrom = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
     delta.y = 0.0f;
     pos.y = 0.0f;
     out->m_vXZTargetPos = pos;
     out->m_vXZDeltaTargetPos = delta;
-    out->m_XZDistFrom = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    out->m_XZDistFrom = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
 }

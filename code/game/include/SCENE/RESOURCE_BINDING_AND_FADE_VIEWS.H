@@ -3,7 +3,6 @@
 #ifndef SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H
 #define SCENE_RESOURCE_BINDING_AND_FADE_VIEWS_H
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "COMMON/MANAGER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 struct Manager {

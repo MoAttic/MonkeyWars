@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include <stdint.h>
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
@@ -521,7 +522,7 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordI = 0;
     player->reservedWordF = 0;
     if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && ((Shared_ActorView *)player)->lives < 11) {
-        SoundElement_PlayDialogGroup(g_playerStateDialogGroups[((Shared_ActorView *)player)->lives]);
+        G_SoundFlat(g_playerStateDialogGroups[((Shared_ActorView *)player)->lives]);
     }
     if (isOnline()) {
         Player_ResetPlayerWeapons(player);

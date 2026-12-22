@@ -1,3 +1,4 @@
+#include <stdatomic.h>
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
@@ -54,7 +55,7 @@ ContPad g_controllerPadData[4];
 u8 g_controllerPakEnabledBytes[4];
 s8 g_controllerPakFrontendState;
 char g_controllerQueryStatus[16];
-OSMesgQueue g_controllerReadMessageQueue;
+atomic_bool g_controllerReadLock;
 OSMesgQueue g_controllerSiMessageQueue;
 OSMesg g_controllerSiMessageBuffer[2];
 struct RumbleNodePoolView g_controllerRumblePool;

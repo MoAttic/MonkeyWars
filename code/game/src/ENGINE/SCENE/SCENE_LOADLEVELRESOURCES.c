@@ -164,7 +164,6 @@ enum {
     LEVEL_SECTION_VISIBILITY = 12
 };
 extern s32 Cache_WaitForResourceLoads(void *);
-extern void SoundVoicePool_Initialize(void *, void *, s32);
 extern void Scene_ShowResultsGoal(void);
 extern s32 Scene_GetModelIdAtIndex(void *world, int modelIndex);
 extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
@@ -358,7 +357,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Hud_InitializeWorldActorPools((struct RibbonWorld *)&g_actorParticleScene);
     CCollision_Initialize();
     Ovlgame_InitializeDynamicLightPool(&world->resources.dynamicLightPool);
-    SoundVoicePool_Initialize(&g_soundVoicePoolGlobalState, &g_spatialSoundPoolNodes, 15);
     Hud_StartPanelMovers(&g_gameSession.hud);
     do {
         playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, initializationIndex);

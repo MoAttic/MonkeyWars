@@ -4,6 +4,7 @@
 struct ControllerProfile;
 #ifndef COMMON_PAKQUEUESTATE_TYPES_H
 #define COMMON_PAKQUEUESTATE_TYPES_H
+#include <stdatomic.h>
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
@@ -14,8 +15,8 @@ typedef struct PakQueueState {
     OSMesgQueue queue;
 } PakQueueState;
 
-/* The controller-pak message queue: the queue member of the PakQueueState that starts 8 bytes lower. */
-extern OSMesgQueue g_controllerReadMessageQueue;
+/* The controller read lock: true while a controller read or pak operation owns the pad state. */
+extern atomic_bool g_controllerReadLock;
 
 /* The four controller profiles, one per port. Pinned at an 8-mod-16 guest address,
  * so cap alignment to the 4-byte record alignment instead of the x86_64 16-byte array minimum. */

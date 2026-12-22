@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -21,7 +23,6 @@
 #include "particle/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
 
 /* Particle_UpdateMatrix_ParticleSpawninterpolatedtrail.CPP */
-extern s32 SoundVoicePool_StopNode(void *work, void *wantedNode);
 
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
@@ -85,7 +86,6 @@ void Particle_SpawnInterpolatedTrail(TrailActor *actor) {
         }
 }
 
-extern void *SoundVoicePool_GetGlobalState(void);
 
 void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
     void *node;
@@ -98,14 +98,14 @@ void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
         }
         Particle_StopSound(soundParticle);
     }
-    ((((SoundParticle *)soundParticle)->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), soundId, &((SoundParticle *)soundParticle)->particle.inst.pos, &((SoundParticle *)soundParticle)->particle.inst.pos, -1)));
+    ((((SoundParticle *)soundParticle)->sound) = ((void *)(uintptr_t)G_SoundAt(soundId, *(&((SoundParticle *)soundParticle)->particle.inst.pos), -1)));
 #line 95
 }
 
 void Particle_StopSound(void *a) {
     if (((uintptr_t)(((SoundParticle *)a)->sound))!= 0) {
 #line 99
-        SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(((SoundParticle *)a)->sound)));
+        G_SoundStop((uint32_t)(uintptr_t)(((void *)(((SoundParticle *)a)->sound))));
 #line 100
         ((((SoundParticle *)a)->sound) = (void *)(0));
 #line 101
@@ -446,7 +446,7 @@ void Particle_UpdateForcesAndMotion(ParticleEffect *effect)
         x = effect->velocity.x;
         y = effect->velocity.y;
         z = effect->velocity.z;
-        speed = R_Sqrtf(x * x + y * y + z * z);
+        speed = sqrtf(x * x + y * y + z * z);
         limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(((struct EffectEntry *)(effect->entry))->motion))->speedLimit);
 #line 420
         if (acceleration > 0.0f) {

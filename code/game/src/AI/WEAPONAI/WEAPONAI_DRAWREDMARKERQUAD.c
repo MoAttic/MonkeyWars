@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
@@ -16,7 +17,6 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "WEAPONS/WEAPONAI_DRAWREDMARKERQUAD.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "renderer/r_interp.h"
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType);
@@ -201,7 +201,7 @@ s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
         }
         number++;
     }
-    SoundElement_PlayFlatSound(3405);
+    G_SoundFlat(3405);
     result = player->selected;
     return result;
 }

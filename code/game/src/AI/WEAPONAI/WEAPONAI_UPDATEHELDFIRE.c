@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -10,10 +11,8 @@
 #include "WEAPONS/PLAYERRECAT1450V1.H"
 #include "RENDER/PLAYERAI_TOGGLEFORCEMARKER.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 extern void Playerai_BeginHeldAlternateFire(void *);
-extern int SoundElement_PlaySoundAtPosition(short, CVector3, void *trackedPosition, int);
 /* Runs a player's aiming action: refreshes the idle state when the action is not allowed; while the aim
  * flag 0x4000 is held and the weapon may fire (as in Weaponai_TryEnterAlternateStateEight) the attack enters aiming and, for scoped
  * weapons, zooms in through Playerai_ToggleForceMarker_WeaponaiUpdateheldfire; when aiming stops it zooms back out unless the zoom was already
@@ -60,7 +59,7 @@ static inline s32 can_fire(char *player, f32 *scale) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 60
 #if defined(VERSION_EU)
@@ -168,7 +167,7 @@ void Weaponai_UpdateHeldFire(Shared_Actor *actor, WeaponFireState *attack) {
         } else {
             if (state->mode == 5) {
                 Playerai_StopSecondaryAttachedSound(state);
-                SoundElement_PlaySoundAtPosition(1120, state->position, ((&state->position)), -1);
+                G_SoundAt(1120, state->position, -1);
             }
             if (state->mode == 3 && can_fire((char *)state, &k_heldFireLockedNoticeScale) != 0 && state->mode594 == 2) {
                 Actor_RequestActorState(actor, attack, 11);

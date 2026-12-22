@@ -24,6 +24,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
 #include "PORT/LOAD_SOURCE.H"
+#include "PORT/MENU_SEAM.H"
 
 enum {
     G_VI_RETRACES_PER_SECOND = 60
@@ -102,6 +103,7 @@ void G_Tick(void *self, double fixed_dt) {
     module->retracesPerTick = retraces < 1.0 ? 1u : (uint32_t)retraces;
     Cache_PumpLoads();
     Game_Tick(&g_gameSession, module->retracesPerTick);
+    G_MenuFrameTick();
 }
 
 void G_Render(void *self, double alpha) {

@@ -1,6 +1,6 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 
-extern void Nav_ResetPatrolRouteSelection();
+extern void Nav_ResetPatrolRouteSelection(void *object);
 extern void Nav_UpdatePatrolRoute();
 extern void Nav_InitTargetFollowing();
 extern void Nav_UpdateTargetRouteFollow();

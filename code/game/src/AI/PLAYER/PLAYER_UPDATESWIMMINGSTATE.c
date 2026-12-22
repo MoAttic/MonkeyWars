@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "TYPES.H"
@@ -53,8 +55,8 @@ void Player_UpdateSwimmingState(SharedPlayer *player, SharedPlayer *body) {
         player->turnAccumulator = 0.0f;
         if (InstHdr_GetActorMotionState(body) == 0) {
             detachDistance = g_playerSwimConstants;
-            player->views5E8.view6E8_79.movementPosition.x -= R_Sinf(body->views1C.view6C_5.heading) * detachDistance;
-            player->views5E8.view6E8_79.movementPosition.z -= R_Cosf(body->views1C.view6C_5.heading) * detachDistance;
+            player->views5E8.view6E8_79.movementPosition.x -= sinf(body->views1C.view6C_5.heading) * detachDistance;
+            player->views5E8.view6E8_79.movementPosition.z -= cosf(body->views1C.view6C_5.heading) * detachDistance;
         }
         Player_SetPlayerState(player, body, 5);
         return;
@@ -91,8 +93,8 @@ block_25:
         }
         movementHeading = body->views1C.view6C_5.heading;
         jumpHeadingOffset = g_playerClimbJumpHeadingOffset;
-        motionSine = R_Sinf(movementHeading + jumpHeadingOffset);
-        motionIntermediate = R_Cosf(body->views1C.view6C_5.heading + jumpHeadingOffset);
+        motionSine = sinf(movementHeading + jumpHeadingOffset);
+        motionIntermediate = cosf(body->views1C.view6C_5.heading + jumpHeadingOffset);
         body->views1C.view1C_0.localDisplacement.x += motionSine * g_playerClimbJumpDisplacementScale;
         body->views1C.view1C_0.localDisplacement.z += motionIntermediate * g_playerClimbJumpDisplacementScale;
         releaseTurn = player->views5E8.view728_73.kickPitch;
@@ -105,7 +107,7 @@ block_25:
         player->turnAccumulator = 0.0f;
         return;
     }
-    strideRoll = player->views5E8.view6DC_60.strideSign * player->views5E8.view6C0_51.movementSpeed * R_Sinf(player->views5E8.view658_23.stride * g_playerClimbStrideFrequency);
+    strideRoll = player->views5E8.view6DC_60.strideSign * player->views5E8.view6C0_51.movementSpeed * sinf(player->views5E8.view658_23.stride * g_playerClimbStrideFrequency);
     rollInput = player->views5E8.view6A8_44.lift;
     if (rollInput > 0.0f || rollInput < 0.0f)
         Graphu64_EaseValueToward(&player->views5E8.view72C_75.strideRoll, strideRoll, 0.25f);
@@ -154,13 +156,13 @@ block_25:
 #line 151
                 surfaceFlagsOrActorKind = player->views1C.view38_3.flags;
                 if (surfaceFlagsOrActorKind & 0x200) {
-                    SoundElement_PlaySoundAtPosition(strideSound(PLAYER_CLIMB_STEP_SOUND_ENTRY), body->views0.view8_4.position, 0, -1);
+                    G_SoundAt(strideSound(PLAYER_CLIMB_STEP_SOUND_ENTRY), body->views0.view8_4.position, -1);
                 } else if (surfaceFlagsOrActorKind & 0x400) {
-                    SoundElement_PlaySoundAtPosition(strideSound(PLAYER_CLIMB_RELEASE_SOUND_ENTRY), body->views0.view8_4.position, 0, -1);
+                    G_SoundAt(strideSound(PLAYER_CLIMB_RELEASE_SOUND_ENTRY), body->views0.view8_4.position, -1);
                 } else if (surfaceFlagsOrActorKind & 0x800) {
-                    SoundElement_PlaySoundAtPosition(strideSound(PLAYER_CLIMB_JUMP_SOUND_ENTRY), body->views0.view8_4.position, 0, -1);
+                    G_SoundAt(strideSound(PLAYER_CLIMB_JUMP_SOUND_ENTRY), body->views0.view8_4.position, -1);
                 } else {
-                    SoundElement_PlaySoundAtPosition(strideSound(player->views5DC.view5E0_10.slot), body->views0.view8_4.position, 0, -1);
+                    G_SoundAt(strideSound(player->views5DC.view5E0_10.slot), body->views0.view8_4.position, -1);
                 }
             }
         }
@@ -170,8 +172,8 @@ block_25:
     eyez = &player->views5E8.view6E8_79.movementPosition.z;
     movementHeading = body->views1C.view6C_5.heading;
     strafeHeadingOffset = g_playerClimbStrafeHeadingOffset;
-    motionSine = R_Sinf(movementHeading - strafeHeadingOffset);
-    motionIntermediate = R_Cosf(body->views1C.view6C_5.heading - strafeHeadingOffset);
+    motionSine = sinf(movementHeading - strafeHeadingOffset);
+    motionIntermediate = cosf(body->views1C.view6C_5.heading - strafeHeadingOffset);
     {
     f32 horizontal = *eyex + motionSine * player->views5E8.view6C4_54.sideSpeed * player->views5E8.view66C_29.movementTimeScale;
     f32 coefficient = k_playerSwimmingVerticalMotionScale;

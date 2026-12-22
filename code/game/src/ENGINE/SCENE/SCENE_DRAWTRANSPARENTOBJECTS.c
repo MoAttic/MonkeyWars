@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FLOOR_RESOURCE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
@@ -20,7 +21,6 @@
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
 #include "RENDER/GETPACKSECTION.H"
-#include "VOICE/VOICE.H"
 void Scene_UpdateAndDrawWorld(void *world) {
     Shared_World *state;
     Shared_Game *input;
@@ -79,7 +79,6 @@ extern void Gobjinst_UpdateActorRootDisplacement(char *);
 extern s32 IsModeThirteen(void);
 extern void Player_UpdateWorldPlayers(void *world);
 extern s32 Playerai_BeginRoundEnd(void *forcePlayerList);
-extern void *SoundVoicePool_GetGlobalState(void);
 void Scene_UpdateActorsAndRoundState(void *world) {
     s32 count;
     s32 total;
@@ -126,7 +125,7 @@ first_pass_done:
         Player_UpdateWorldPlayers((void *)g_gameSession.menu);
     }
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
-        SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
+        G_MusicPlay(MUSIC_TRACK_MENU);
         {
         s32 sw_mode_value = ((GlobalMode *)(void *)g_gameSession.menu)->mode;
         if ((unsigned int)sw_mode_value > 4) {
@@ -167,7 +166,6 @@ first_pass_done:
             g_frameElapsedTime = saved_delta;
         } while (count < total);
     }
-    SoundVoicePool_RetireFinishedSounds(SoundVoicePool_GetGlobalState());
 }
 extern void Scene_SwapDistanceSortEntries();
 extern s32 Scene_CompareDistanceDescending();

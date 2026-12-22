@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -19,7 +20,6 @@
 #include "TYPES.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Runs a charge weapon's fire for its holder at 0x1D8: picks the holder's next weapon at 0x770 through
    Weaponai_FindNextUsableWeapon when the current one cannot be used; while the fire input 0x4000 is held on a weapon
@@ -71,7 +71,7 @@ static inline s32 can_fire(char *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 71
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
@@ -101,7 +101,6 @@ extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 
 static inline s32 released(void *actor, char *player) {
@@ -142,7 +141,7 @@ void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *f
             Actor_RequestActorState(actor, fire, 5);
             fire->mode = 2;
         } else {
-            SoundElement_PlayFlatSound(3405);
+            G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 134
                 Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
@@ -236,7 +235,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-        SoundElement_PlaySoundAtPosition(1940, *position, ((position)), -1);
+        G_SoundAt(1940, *position, -1);
         Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponFirstAlternateChargeScale, 0.4f);
         return;
     }

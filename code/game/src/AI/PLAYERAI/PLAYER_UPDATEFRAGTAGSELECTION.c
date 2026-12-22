@@ -1,8 +1,9 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/UI_OPTIONS.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/OBJRECV5.H"
@@ -282,13 +283,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 225
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-                                    SoundElement_PlaySoundAtPosition(6305, player->position, ((&player->position)), -1);
+                                    G_SoundAt(6305, player->position, -1);
                                     break;
                                 case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, player->position, ((&player->position)), -1);
+                                    G_SoundAt(6505, player->position, -1);
                                     break;
                                 case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, player->position, ((&player->position)), -1);
+                                    G_SoundAt(6405, player->position, -1);
 #line 234
                                     break;
                                 }
@@ -360,13 +361,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 299
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-                        SoundElement_PlaySoundAtPosition(6305, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
+                        G_SoundAt(6305, rotatingPlayer->position, -1);
                         break;
                     case 1:
-                        SoundElement_PlaySoundAtPosition(6505, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
+                        G_SoundAt(6505, rotatingPlayer->position, -1);
                         break;
                     case 2:
-                        SoundElement_PlaySoundAtPosition(6405, rotatingPlayer->position, ((&rotatingPlayer->position)), -1);
+                        G_SoundAt(6405, rotatingPlayer->position, -1);
 #line 308
                         break;
                     }
@@ -446,13 +447,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 380
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-                        SoundElement_PlaySoundAtPosition(6305, chosenPlayer->position, ((&chosenPlayer->position)), -1);
+                        G_SoundAt(6305, chosenPlayer->position, -1);
                         break;
                     case 1:
-                        SoundElement_PlaySoundAtPosition(6505, chosenPlayer->position, ((&chosenPlayer->position)), -1);
+                        G_SoundAt(6505, chosenPlayer->position, -1);
                         break;
                     case 2:
-                        SoundElement_PlaySoundAtPosition(6405, chosenPlayer->position, ((&chosenPlayer->position)), -1);
+                        G_SoundAt(6405, chosenPlayer->position, -1);
 #line 389
                         break;
                     }
@@ -509,7 +510,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (remainingFlipTicks <= 0) {
                     case6_entry->m_FragTagFlipTimer = 0;
                     if (g_pickupSavedMusicPlaybackEnabled != 0) {
-                        SoundElement_SetMusicPlaybackEnabled(g_pickupSavedMusicPlaybackEnabled);
+                        G_MusicPlay(g_pickupSavedMusicPlaybackEnabled);
                     }
                     playerIndex = 0;
                     banner_half = g_fragTagChosenBannerHalfWidth;
@@ -535,13 +536,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 463
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-                                    SoundElement_PlaySoundAtPosition(6305, flippedPlayer->position, ((&flippedPlayer->position)), -1);
+                                    G_SoundAt(6305, flippedPlayer->position, -1);
                                     break;
                                 case 1:
-                                    SoundElement_PlaySoundAtPosition(6505, flippedPlayer->position, ((&flippedPlayer->position)), -1);
+                                    G_SoundAt(6505, flippedPlayer->position, -1);
                                     break;
                                 case 2:
-                                    SoundElement_PlaySoundAtPosition(6405, flippedPlayer->position, ((&flippedPlayer->position)), -1);
+                                    G_SoundAt(6405, flippedPlayer->position, -1);
 #line 472
                                     break;
                                 }
@@ -695,7 +696,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     u32 slot;
     u8 mode;
     if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()
-        || (gameStatus()->mode == 0 && (gameStatus()->teams || !UI_Options_FragTagBug()))
+        || (gameStatus()->mode == 0 && (gameStatus()->teams || !G_OptionToggle("g_fragTagBug")))
     ) {
         return 0;
     }
@@ -802,9 +803,7 @@ static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) 
 extern unsigned char g_gameplayRoundState[];
 #define g_gameplayRoundState STORAGE_VIEW(g_gameplayRoundState, s32)
 
-extern void *SoundVoicePool_GetGlobalState(void);
 
-extern s32 SoundVoicePool_StopNode(void *, void *);
 
 extern void Gobjinst_UpdateActorController(void *base);
 
@@ -990,14 +989,10 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 #line 889
     while (actor != 0) {
         if (Cinema_IsSequenceInWindow() != 0 || ((ObjRecV5 *)(actor))->voiceActive == 0) {
-            void *work;
-
-            work = SoundVoicePool_GetGlobalState();
-            SoundVoicePool_StopNode(work, ((void *)(((ObjRecV5 *)(actor))->firstResourceHandle.v0)));
+            G_SoundStop((uint32_t)(uintptr_t)(((void *)(((ObjRecV5 *)(actor))->firstResourceHandle.v0))));
 #line 895
             ((ObjRecV5 *)(actor))->firstResourceHandle.v1 = 0;
-            work = SoundVoicePool_GetGlobalState();
-            SoundVoicePool_StopNode(work, ((void *)(((ObjRecV5 *)(actor))->secondResourceHandle.v0)));
+            G_SoundStop((uint32_t)(uintptr_t)(((void *)(((ObjRecV5 *)(actor))->secondResourceHandle.v0))));
 #line 898
             ((ObjRecV5 *)(actor))->secondResourceHandle.v1 = 0;
         } else if (g_frontendScreenStatus.status[7] == 0) {
@@ -1223,7 +1218,6 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 extern void BuildDirectionMatrix(Matrix *, CVector3 *);
 extern void TranslateMatrix(Matrix *, f32 x, f32 y, f32 z);
 extern void SwapMatrixUpForward(Matrix *);
@@ -1244,7 +1238,7 @@ void Playerai_ToggleForceMarkerEuropean(Shared_ActorView *player, s32 attract) {
     if (player->aimTarget != 0) {
         if (player->marker.time > 0.0f) {
             player->marker.time = 0;
-            SoundElement_PlayFlatSound(1400);
+            G_SoundFlat(1400);
             screen = player->message;
             if (screen == 0) return;
             Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerRemovedTextEuropean[g_frontendScreenStatus.settings.language]);
@@ -1253,7 +1247,7 @@ void Playerai_ToggleForceMarkerEuropean(Shared_ActorView *player, s32 attract) {
             player->attract = attract;
             player->marker.time = g_forceMarkerDurationEuropean;
             buildForceMarkerTransform(player, attract, &player->aimNormal);
-            SoundElement_PlayFlatSound(1400);
+            G_SoundFlat(1400);
             screen = player->message;
             if (screen == 0) return;
             if (attract != 0) Camera_PostScreenMessage((void *)&g_frontendScreenStatus, screen, (u8 *)g_forceMarkerAttractTextEuropean[g_frontendScreenStatus.settings.language]);

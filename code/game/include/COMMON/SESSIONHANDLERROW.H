@@ -50,7 +50,6 @@ extern int g_sessionUpdateCount;
 extern void * g_displayListCursor;
 extern u32 g_renderFrameBufferCount;
 extern void *g_colorImageBuffers[];
-extern void R_MtxIdent(s32 *);
 extern void Items_ResetGameOptions(void *);
 
 typedef Node_Pak_CountLiveNodes TimingQueue;

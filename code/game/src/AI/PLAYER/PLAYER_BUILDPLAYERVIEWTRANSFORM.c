@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
@@ -14,7 +15,6 @@ extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/VIEWFLAGS.H"
 #include "FRONTEND/FRONTEND_OPENGAMEPLAYFRONTEND.H"
 #include "RESMGR/X_PLUS.H"
-#include "ENGINE/AUDIO/T2SOUNDELEMENT/SOUND_CONTEXT_CONTROL.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -119,8 +119,6 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 #line 104
                            && ((&g_matchEndingTeamWheelClose.rules)->locked == 0 || g_matchEndingTeamWheelClose.allowed == 0)) {
                     g_matchEndingTeamWheelClose.open = 1;
-                    SoundElement_EnableMusicGainOverride();
-                    SoundElement_DisablePeriodicSound();
                     TeamSelect_EmptyWeaponWheelHook();
                     player->views5E8.viewF54_132.selection = -1;
                     player->views5E8.viewF90_134.choice = -1;
@@ -154,23 +152,23 @@ void Player_BuildPlayerOrientation(Player *player, CQuatern *output)
     scale = 0.5f;
     rollAngle = roll * scale;
     orientation = ((LevelActor *)player)->rotation;
-    g_turretAimSine = R_Sinf(rollAngle);
+    g_turretAimSine = sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;
     rollRotation.z = g_turretAimSine;
-    rollRotation.w = R_Cosf(rollAngle);
+    rollRotation.w = cosf(rollAngle);
     pitchAngle = pitch * scale;
-    g_turretAimSine = R_Sinf(pitchAngle);
+    g_turretAimSine = sinf(pitchAngle);
     pitchRotation.x = g_turretAimSine;
     pitchRotation.y = 0.0f;
     pitchRotation.z = 0.0f;
-    pitchRotation.w = R_Cosf(pitchAngle);
+    pitchRotation.w = cosf(pitchAngle);
     yawAngle = (heading + yaw) * scale;
-    g_turretAimSine = R_Sinf(yawAngle);
+    g_turretAimSine = sinf(yawAngle);
     yawRotation.x = 0.0f;
     yawRotation.y = g_turretAimSine;
     yawRotation.z = 0.0f;
-    yawRotation.w = R_Cosf(yawAngle);
+    yawRotation.w = cosf(yawAngle);
     MultiplyQuaternions(&pitchYaw, &pitchRotation, &yawRotation);
     MultiplyQuaternions(&oriented, &pitchYaw, &orientation);
     MultiplyQuaternions(output, &rollRotation, &oriented);
@@ -212,23 +210,23 @@ void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
     scale = 0.5f;
     rollAngle = roll * scale;
     orientation = ((LevelActor *)player)->rotation;
-    g_turretAimSine = R_Sinf(rollAngle);
+    g_turretAimSine = sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;
     rollRotation.z = g_turretAimSine;
-    rollRotation.w = R_Cosf(rollAngle);
+    rollRotation.w = cosf(rollAngle);
     pitchAngle = pitch * scale;
-    g_turretAimSine = R_Sinf(pitchAngle);
+    g_turretAimSine = sinf(pitchAngle);
     pitchRotation.x = g_turretAimSine;
     pitchRotation.y = 0.0f;
     pitchRotation.z = 0.0f;
-    pitchRotation.w = R_Cosf(pitchAngle);
+    pitchRotation.w = cosf(pitchAngle);
     yawAngle = (heading + yaw) * scale;
-    g_turretAimSine = R_Sinf(yawAngle);
+    g_turretAimSine = sinf(yawAngle);
     yawRotation.x = 0.0f;
     yawRotation.y = g_turretAimSine;
     yawRotation.z = 0.0f;
-    yawRotation.w = R_Cosf(yawAngle);
+    yawRotation.w = cosf(yawAngle);
     MultiplyQuaternions(&pitchYaw, &pitchRotation, &yawRotation);
     MultiplyQuaternions(&rotation, &rollRotation, &pitchYaw);
     MatrixFromQuaternion(&rotation, viewRotation);

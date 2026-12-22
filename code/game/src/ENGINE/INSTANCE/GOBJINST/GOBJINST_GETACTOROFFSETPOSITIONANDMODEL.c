@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
@@ -163,8 +164,8 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
         if (actor->y < lowerNext) {
             return 0;
         }
-        sine = R_Sinf(actor->angle);
-        cosine = R_Cosf(actor->angle);
+        sine = sinf(actor->angle);
+        cosine = cosf(actor->angle);
         Region_GetNodeEdgeCross(&direction, node);
         if (direction.x * -sine + direction.z * -cosine < 0.0f) {
             return 1;

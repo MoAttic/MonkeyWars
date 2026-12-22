@@ -1,3 +1,4 @@
+#include <math.h>
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -299,7 +300,7 @@ f32 Defs_CosineEase(f32 fraction)
       clampedFraction = clampBound;
     }
   }
-  return (g_cosineEaseOutputConstants[0] - R_Cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
+  return (g_cosineEaseOutputConstants[0] - cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
 }
 
 /** Return whether an address lies within one of three recognized ranges. */

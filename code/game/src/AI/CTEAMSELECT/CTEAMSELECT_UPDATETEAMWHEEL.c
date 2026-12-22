@@ -1,10 +1,10 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "MENU/TEAMMENU.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Runs a player's team selection menu each frame unless a menu is paused (Cinema_IsSequenceActive): while the
    game is ending (g_matchEndingTeamWheelClose) an open menu is closed through TeamSelect_CloseTeamWheel; a closed menu opens through
@@ -112,7 +112,7 @@ run:
             Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team0SelectedNotice)));
 #line 106
 #endif
-            SoundElement_PlayFlatSound(742);
+            G_SoundFlat(742);
             break;
         case 1:
 #ifdef VERSION_EU
@@ -123,7 +123,7 @@ run:
             Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team1SelectedNotice)));
 #line 116
 #endif
-            SoundElement_PlayFlatSound(740);
+            G_SoundFlat(740);
             break;
         case 2:
 #ifdef VERSION_EU
@@ -134,7 +134,7 @@ run:
             Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team2SelectedNotice)));
 #line 126
 #endif
-            SoundElement_PlayFlatSound(744);
+            G_SoundFlat(744);
             break;
         case 3:
 #ifdef VERSION_EU
@@ -145,7 +145,7 @@ run:
             Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team3SelectedNotice)));
 #line 136
 #endif
-            SoundElement_PlayFlatSound(748);
+            G_SoundFlat(748);
             break;
         }
         /* fall through */

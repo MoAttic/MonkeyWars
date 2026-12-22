@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/RESOURCELOADSTATE.H"
@@ -10,7 +11,6 @@ extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIPLE.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/PLAYERPROFILES.H"
 
 /* Handles a player's attack trigger: nothing while cooling down past g_weaponTriggerCooldownLimit; the trigger is the
@@ -96,7 +96,7 @@ static inline s32 can_fire(char *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((AttackTriggerPlayer *)(player))->playerIndex], ((AttackTriggerPlayer *)(player))->weaponMode);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((void *)(((AttackTriggerPlayer *)(player))->camera)) != 0) {
             Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(((AttackTriggerPlayer *)(player))->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
                           Player_GetPlayerIndex(&g_playerViewRenderContext, player), g_alternateFireMessageDuration);
@@ -151,7 +151,7 @@ static inline s32 can_toggle_mode(Player *player) {
     if (g_gameSettings.controllerMode != 1) return 1;
     allowed = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot], player->selectedAction);
     if (allowed == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(player->camera))) {
 #line 153
             Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
@@ -181,7 +181,7 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
         if (((AttackTriggerAction *)attack)->fireMode == 1) {
             ((AttackTriggerAction *)attack)->fireMode = 2;
             if (!Player_HasAmmoForMode(player, player->selectedAction)) {
-                SoundElement_PlayFlatSound(3405);
+                G_SoundFlat(3405);
                 if (((uintptr_t)(player->camera))) {
 #line 181
                     Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)),
@@ -218,7 +218,6 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
 
 extern s16 g_weaponActionRecords[];
 extern s16 Weaponai_FindNextUsableWeapon(void *player);
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, void *trackedPosition, s32 ownerId);
 
 
 
@@ -263,19 +262,13 @@ void Weaponai_UpdateAfterAmmoModeChange(LevelActor *levelActor, void *weaponSlot
             mode = audio->m_nFragTagSkin;
             switch (mode) {
             case 0:
-                SoundElement_PlaySoundAtPosition(6305,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              &((Player *)actor)->pos, -1);
+                G_SoundAt(6305, ((Shared_ActorView *)actor)->position.vector, -1);
                 break;
             case 1:
-                SoundElement_PlaySoundAtPosition(6505,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              &((Player *)actor)->pos, -1);
+                G_SoundAt(6505, ((Shared_ActorView *)actor)->position.vector, -1);
                 break;
             case 2:
-                SoundElement_PlaySoundAtPosition(6405,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              &((Player *)actor)->pos, -1);
+                G_SoundAt(6405, ((Shared_ActorView *)actor)->position.vector, -1);
                 break;
             }
         }

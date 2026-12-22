@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
@@ -131,16 +132,16 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
         f32 angle;
         angle = ((PlayerFlyBodyView *)bodyActor)->yaw;
         angle += (held = g_playerFlyPositiveYawPeriod);
-        direction.x = ((PlayerFlyModeView *)player)->forwardSpeed * R_Sinf(angle);
+        direction.x = ((PlayerFlyModeView *)player)->forwardSpeed * sinf(angle);
     }
     direction.y = ((PlayerFlyBodyView *)bodyActor)->verticalSpeed;
     direction.z = ((PlayerFlyModeView *)player)->forwardSpeed *
-                  R_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw + held);
+                  cosf(((PlayerFlyBodyView *)bodyActor)->yaw + held);
     held = g_playerFlyNegativeYawPeriod;
     direction.x += ((PlayerFlyModeView *)player)->lateralSpeed *
-                   R_Sinf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
+                   sinf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
     direction.z += ((PlayerFlyModeView *)player)->lateralSpeed *
-                   R_Cosf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
+                   cosf(((PlayerFlyBodyView *)bodyActor)->yaw - held);
 
     Graphu64_ScaleVector(&direction, &direction, g_frameElapsedTime);
     Graphu64_AddVec3(&((PlayerFlyModeView *)(player))->previousPosition,

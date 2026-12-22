@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
@@ -29,7 +30,7 @@ const float k_BarrelGetfacingsideEncodedWordsBlock1[1] = {
 /* 80213ED4_4.CPP */
 /* Picks an actor's target (the tracked enemy when the aim point is chosen, else the nearest permitted target from Cbarrel_SelectCombatTarget), classifies it into one of eight kinds, and fills the target record with the kind, target, height difference, position, direction and distance, both in full and flattened to the horizontal plane. */
 extern void *Cbarrel_SelectCombatTarget(void *,void *,s32,s32), *Playerai_GetRouteCursorPoint(void *);
-extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3),R_Sqrtf(f32);
+extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Tracker *ctx, BarrelAnchorActorView *target) {
     if (ctx->active == 0) {
@@ -121,12 +122,12 @@ void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker,
 #line 110
     targetInfo->m_vTargetPos = pos;
     targetInfo->m_vDeltaTargetPos = delta;
-    targetInfo->m_DistFrom = R_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
+    targetInfo->m_DistFrom = sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
     delta.y = 0.0f;
     pos.y = 0;
     targetInfo->m_vXZTargetPos = pos;
     targetInfo->m_vXZDeltaTargetPos = delta;
-    targetInfo->m_XZDistFrom = R_Sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
+    targetInfo->m_XZDistFrom = sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
 }
 
 extern void * g_currentActorInstance;
@@ -147,14 +148,14 @@ static inline f32 Weapons_ProbeHeading(Actor_u1 *actor, CVector3 point) {
 
     dx = point.x - actor->position.x;
     dz = point.z - actor->position.z;
-    dist = R_Sqrtf(dx * dx + dz * dz);
+    dist = sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = R_Sinf(actor->yaw);
+        s = sinf(actor->yaw);
     } while (0);
-    c = -R_Cosf(actor->yaw);
+    c = -cosf(actor->yaw);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f)) < (-1.0f) ? (-1.0f) : (RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);
@@ -185,9 +186,9 @@ f32 Barrel_FindClearAimAngle(Actor_u1 *actor, CVector3 point, void *target, f32 
                     angle -= offset;
                     bias = (-RW_PI_F6 / 12.0f);
                 }
-                cosine = R_Sinf(actor->yaw + 3.1415927f + angle);
+                cosine = sinf(actor->yaw + 3.1415927f + angle);
                 probe.x = actor->position.x + cosine * (distance * Gobjinst_GetActorRadius(actor));
-                sine = R_Cosf(actor->yaw + 3.1415927f + angle);
+                sine = cosf(actor->yaw + 3.1415927f + angle);
                 probe.z = actor->position.z + sine * (distance * Gobjinst_GetActorRadius(actor));
                 if (!Gobjinst_ProbeActorMovement(actor, probe, 0)) {
                     angle += bias;
@@ -215,14 +216,14 @@ static inline f32 angleTo(BarrelAnchorActorView *actor, CVector3 point) {
 
     dx = point.x - actor->pos.x;
     dz = point.z - actor->pos.z;
-    dist = R_Sqrtf(dx * dx + dz * dz);
+    dist = sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = R_Sinf(actor->heading);
+        s = sinf(actor->heading);
     } while (0);
-    c = -R_Cosf(actor->heading);
+    c = -cosf(actor->heading);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f)) < ((-1.0f)) ? ((-1.0f)) : (RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);

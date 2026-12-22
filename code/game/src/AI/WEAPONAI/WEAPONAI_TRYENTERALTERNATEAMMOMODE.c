@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/VECTOR4F.H"
@@ -10,7 +11,6 @@
 #include "TYPES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Continues a player's secondary action: refreshes the idle state when the current action is not allowed;
  * a player flagged 0x4000 that may fire with a type 1 request takes action 5 and marks the request type 2,
@@ -51,7 +51,7 @@ static inline s32 can_fire(char *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 51
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
@@ -78,7 +78,7 @@ void Weaponai_TryEnterAlternateAmmoMode(Shared_Actor *actor, WeaponFireState *fi
             fireState->mode = 2;
             return;
         } else {
-            SoundElement_PlayFlatSound(3405);
+            G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 75
                 Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),

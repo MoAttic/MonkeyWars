@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -25,7 +26,6 @@ extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
 extern s32 InstHdr_CanActorCastShadow(void *);
 extern f32 InstHdr_GetActorGroundHeight(char *);
 extern void *Map_ReserveEntries(s32);
-extern f32 R_Sqrtf(f32);
 extern void Gdynlight_AccumulateLightDirections(void *, CVector3, void *, void *);
 extern void Graphu64_BuildPlaneProjectionMatrix(f32 *, CVector3 *, f32);
 extern void TranslateMatrix(void *, f32, f32, f32);
@@ -72,7 +72,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
             dir.x = ((struct Shared_ParticleLighting *)(light))->direction[0] * 0.007874016f;
             dir.y = ((struct Shared_ParticleLighting *)(light))->direction[1] * 0.007874016f;
             dir.z = ((struct Shared_ParticleLighting *)(light))->direction[2] * 0.007874016f;
-            strength = R_Sqrtf((f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] +
+            strength = sqrtf((f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[0] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1]) *
                        -0.00090497744f;

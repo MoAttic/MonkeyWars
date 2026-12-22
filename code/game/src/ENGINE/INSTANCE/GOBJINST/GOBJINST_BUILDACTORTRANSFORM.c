@@ -1,6 +1,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MODEL_RENDER.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/LISTHEADER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
@@ -43,13 +43,13 @@ void Gobjinst_BuildActorTransform(void *levelActor) {
 
     angle = ((struct LevelActor *)(levelActor))->yaw;
     scale = (0.5f);
-    sine = R_Sinf(angle * scale);
+    sine = sinf(angle * scale);
     trig.x = 0.0f;
     trig.y = sine;
     trig.z = 0.0f;
     angle = ((struct LevelActor *)(levelActor))->yaw * scale;
     g_turretAimSine = sine;
-    trig.w = R_Cosf(angle);
+    trig.w = cosf(angle);
 
     product_ptr = &product;
     MultiplyQuaternions(product_ptr, &trig, copy_ptr);

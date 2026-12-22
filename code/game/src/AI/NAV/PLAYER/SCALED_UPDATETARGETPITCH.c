@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
@@ -73,12 +74,12 @@ void Scaled_UpdateTargetPitch(Brain *object) {
         delta.y -= origin.y;
         delta.z -= origin.z;
         correction = targetHeight - ownHeight;
-        brain->distance = R_Sqrtf(delta.x*delta.x + delta.y*delta.y + delta.z*delta.z);
+        brain->distance = sqrtf(delta.x*delta.x + delta.y*delta.y + delta.z*delta.z);
         vertical = delta.y;
         delta.y = 0.0f;
         vertical += correction;
         zero = delta.y;
-        horizontal = R_Sqrtf(delta.x*delta.x + delta.z*delta.z);
+        horizontal = sqrtf(delta.x*delta.x + delta.z*delta.z);
         if (horizontal == zero) {
             if (vertical < zero) brain->speed[0] = g_targetPitchDownAngle;
             else brain->speed[0] = g_targetPitchUpAngle;

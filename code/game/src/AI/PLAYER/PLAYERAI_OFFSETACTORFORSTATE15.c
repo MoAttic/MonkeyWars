@@ -1,3 +1,4 @@
+#include <math.h>
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
@@ -5,7 +6,6 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "SOUND/EXTERNS.H"
 #include "COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H"
 #include "TYPES.H"
 #include "SOUND/PLAYERAI_OFFSETACTORFORSTATE15.H"
@@ -177,8 +177,8 @@ void Playerai_OffsetActorForState15(Actor126 *actor, Object126 *positionedObject
         object = positionedObject;
         object_angle = object->angle;
         angle = g_playerForceMarkerTilt;
-        sine = R_Sinf(object_angle + angle);
-        cosine = R_Cosf(object->angle + angle);
+        sine = sinf(object_angle + angle);
+        cosine = cosf(object->angle + angle);
         sine *= g_playerForceMarkerBasisScale;
         cosine *= g_playerForceMarkerBasisScale;
         object->x += sine;

@@ -70,7 +70,6 @@ int g_audioSampleRomBase;
 void *g_audioHeap;
 struct RumbleEffectNode g_controllerRumbleNodes[8];
 struct ControllerProfile g_botControllerProfile;
-OSMesg g_controllerAccessMessages[1];
 s32 g_controllerPakProbePending[4];
 short g_firstConnectedControllerPort;
 u8 g_controllerPakStatusBytes[4];

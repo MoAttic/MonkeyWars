@@ -17,7 +17,6 @@
 #include "SYSTEM/DEFS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
-#include "renderer/r_math.h"
 #include "renderer/r_plugin.h"
 
 /* SCENE_12.CPP */

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -83,10 +84,10 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
             delta.x = initialDeltaX;
             delta.y = initialHeightDelta;
             delta.z = deltaZ;
-            actor->distance = R_Sqrtf((initialDeltaX * initialDeltaX) + (initialHeightDelta * initialHeightDelta) + (deltaZ * deltaZ));
+            actor->distance = sqrtf((initialDeltaX * initialDeltaX) + (initialHeightDelta * initialHeightDelta) + (deltaZ * deltaZ));
             heightDelta = delta.y;
             delta.y = 0;
-            horizontalDistance = R_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
+            horizontalDistance = sqrtf((delta.x * delta.x) + (delta.z * delta.z));
             {
                 switch (trajectoryMode) {
                 case 10:
@@ -205,11 +206,11 @@ block_43:
                     delta.x = deltaX;
                     delta.y = currentDeltaY;
                     delta.z = currentDeltaZ;
-                    actor->distance = R_Sqrtf((deltaX * deltaX) + (currentDeltaY * currentDeltaY) + (currentDeltaZ * currentDeltaZ));
+                    actor->distance = sqrtf((deltaX * deltaX) + (currentDeltaY * currentDeltaY) + (currentDeltaZ * currentDeltaZ));
                     heightDelta = delta.y;
                     delta.y = 0;
-                    horizontalDistance = R_Sqrtf((delta.x * delta.x) + (delta.z * delta.z));
-                    angleCosine = R_Cosf(actor->targetPitch * 0.0174532942f);
+                    horizontalDistance = sqrtf((delta.x * delta.x) + (delta.z * delta.z));
+                    angleCosine = cosf(actor->targetPitch * 0.0174532942f);
                     angleCosineSquared = angleCosine * angleCosine;
                     trajectoryHeight = (XMath_EvaluateTangent(actor->targetPitch * 0.0174532942f) * horizontalDistance) + ((lateral * (horizontalDistance * horizontalDistance)) / (2.0f * (scale * scale) * angleCosineSquared));
                     if (((heightDelta - 1.0f) <= trajectoryHeight) && (trajectoryHeight <= (heightDelta + 1.0f))) {
@@ -339,17 +340,17 @@ s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
     invDuration = g_ballisticInverseDistanceScale / actor->distance;
     delta.x = (actor->targetPosition.x - ((LevelActor *)actor->player)->position0.x) * invDuration;
 #line 334
-    delta.x *= scale * R_Cosf(actor->targetPitch);
+    delta.x *= scale * cosf(actor->targetPitch);
     delta.z = (actor->targetPosition.z - ((LevelActor *)actor->player)->position0.z) * invDuration;
 #line 336
-    delta.z *= scale * R_Cosf(actor->targetPitch);
-    delta.y = scale * R_Sinf(actor->targetPitch);
+    delta.z *= scale * cosf(actor->targetPitch);
+    delta.y = scale * sinf(actor->targetPitch);
 
     acceleration.x = 0.0f;
     acceleration.y = lateral;
     acceleration.z = 0.0f;
 
-    total = (scale * R_Cosf(actor->targetPitch)) / actor->distance;
+    total = (scale * cosf(actor->targetPitch)) / actor->distance;
     if (total == 0.0f) {
         return 0;
     }

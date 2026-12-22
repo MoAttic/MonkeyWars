@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/PACKED.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -25,7 +26,6 @@ extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 extern void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale);
 
-extern f32 R_Sqrtf(f32);
 
 static inline void edge(CVector3 *out, CVector3 *a, CVector3 *b) {
     Graphu64_SubtractVectors(out, a, b);
@@ -76,7 +76,7 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon) {
     up.y = one;
     up.z = 0.0f;
     Graphu64_CrossVectors(&axis, &up, &normal);
-    len = R_Sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+    len = sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
     if (len == 0.0f) {
         result.z = 0.0f;
         result.y = 0.0f;
@@ -86,12 +86,12 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon) {
         Graphu64_ScaleVector(&axis, &axis, one / len);
         angle = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
         angle *= 0.5f;
-        scale = R_Sinf(angle);
+        scale = sinf(angle);
         result.x = axis.x * scale;
         result.y = axis.y * scale;
         result.z = axis.z * scale;
         g_turretAimSine = scale;
-        result.w = R_Cosf(angle);
+        result.w = cosf(angle);
     }
     *out = result;
     return out;
@@ -113,7 +113,7 @@ CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon) {
     up.y = one;
     up.z = 0;
     Graphu64_CrossVectors(&axis, &up, &a);
-    len = R_Sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+    len = sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
     if (len == 0) {
         result.z = 0;
         result.y = 0;
@@ -123,12 +123,12 @@ CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon) {
         Graphu64_ScaleVector(&axis, &axis, one / len);
         angle = Graphu64_ArcCos(up.x * a.x + up.y * a.y + up.z * a.z);
         angle *= g_regionUpQuaternionHalfAngleScale[0];
-        scale = R_Sinf(angle);
+        scale = sinf(angle);
         result.x = axis.x * scale;
         result.y = axis.y * scale;
         result.z = axis.z * scale;
         g_turretAimSine = scale;
-        result.w = R_Cosf(angle);
+        result.w = cosf(angle);
     }
     *out = result;
     return out;
@@ -496,7 +496,7 @@ f32 Region_GetTriangleEdgeAngle(void *triangle, s32 edgeIndex) {
 #line 464
     dx = v0->x - v1->x;
     dz = v0->z - v1->z;
-    mag = R_Sqrtf((dx * dx) + (dz * dz));
+    mag = sqrtf((dx * dx) + (dz * dz));
     if (mag == 0.0f) {
         return 0.0f;
     }

@@ -1,6 +1,7 @@
 #ifndef PORT_FRAME_RATE_HUD_H
 #define PORT_FRAME_RATE_HUD_H
 #include "TYPES.H"
+#include "PORT/GAME_OPTIONS.H"
 
 /* The frame counter is one item of the frame's own HUD pass, drawn once
    per frame in the top left corner of the whole screen. screenWidth and screenHeight are that screen's size in game
@@ -24,7 +25,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
     do { \
         if (showing) { \
             HUD_SCREEN_ANCHOR_BEGIN(HUD_ANCHOR_LEFT); \
-            Onscrn_DrawFrameRate(mwui_hud_frame_rate(), (f32)g_hudReferenceViewportWidth, \
+            Onscrn_DrawFrameRate(G_HudFrameRate(),(f32)g_hudReferenceViewportWidth, \
                                  (f32)g_hudReferenceViewportHeight, g_gameSettings.hudFade); \
             HUD_ANCHOR_END(); \
         } \

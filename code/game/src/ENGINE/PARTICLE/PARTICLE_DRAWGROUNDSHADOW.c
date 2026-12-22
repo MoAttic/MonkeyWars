@@ -1,7 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "abi.h"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -111,10 +111,10 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     }
     angle = 0.78539824f;
     tilt = Graphu64_BuildDirectionQuaternion(&ground->normal);
-    roll.x = g_turretAimSine = R_Sinf(angle);
+    roll.x = g_turretAimSine = sinf(angle);
     roll.y = 0.0f;
     roll.z = 0.0f;
-    roll.w = R_Cosf(angle);
+    roll.w = cosf(angle);
     MultiplyQuaternions(&rotation, &roll, &tilt);
     floor = ground->height;
     height = actor->inst.pos.y - floor;

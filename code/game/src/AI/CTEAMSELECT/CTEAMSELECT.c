@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 extern int TeamSelect_TryCloseWeaponWheel(void *, void *);
 extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -18,7 +20,6 @@ extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/RESOURCELOADSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "abi.h"
 #include "MENU/RESET_STORAGE.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -61,7 +62,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, Player *p
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
             if (menu->m_Selected == item->slot) {
-                blue = red = R_Cosf(menu->m_Glow) * 63.0f + 192.0f;
+                blue = red = cosf(menu->m_Glow) * 63.0f + 192.0f;
                 alpha = 1.0f;
                 green = red;
             } else {
@@ -248,7 +249,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         entry = (Entry34 *)&((Block24 *)menu)[slot];
         weapon = entry->weapon;
         if (entry->owned == 0) {
-            SoundElement_PlayFlatSound(3405);
+            G_SoundFlat(3405);
             return;
         }
         if (weapon < 0) {

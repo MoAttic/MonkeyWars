@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/AIPROFILE.H"
@@ -119,7 +120,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
     best = 0;
     if (player->weapon != -1) angle = ((DraftAimWeapon *)((void *)(g_weaponInfoByType[player->weapon])))->angle;
     else angle = bestPosition.x;
-    threshold = R_Cosf(angle * g_playerAimConeAngleScale);
+    threshold = cosf(angle * g_playerAimConeAngleScale);
     if (angle != 0.0f) {
         unit.x = 0.0f;
         unit.y = 0.0f;
@@ -192,16 +193,16 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
         Graphu64_NormalizeVec3(&axis.x);
         scale = g_playerAimFallbackTurnScale;
         threshold = Graphu64_ArcCos(threshold);
-        amount = R_Sqrtf(g_playerAimTurnRootBase - threshold / (angle * scale));
-        amount = R_Sqrtf(amount);
+        amount = sqrtf(g_playerAimTurnRootBase - threshold / (angle * scale));
+        amount = sqrtf(amount);
         threshold *= amount;
         threshold *= scale;
-        amount = R_Sinf(threshold);
+        amount = sinf(threshold);
         correction.x = axis.x * amount;
         correction.y = axis.y * amount;
         correction.z = axis.z * amount;
         g_turretAimSine = amount;
-        correction.w = R_Cosf(threshold);
+        correction.w = cosf(threshold);
         facing = Gobjinst_BuildActorAimQuaternion((char *)player);
         MultiplyQuaternions(&result, &facing, &correction);
     }

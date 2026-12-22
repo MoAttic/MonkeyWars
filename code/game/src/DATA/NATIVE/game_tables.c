@@ -69,7 +69,7 @@ extern int Node_SelectNextGridColumn();
 extern int Node_SelectNextGridRow();
 extern int Node_SelectPreviousGridColumn();
 extern int Node_SelectPreviousGridRow();
-extern int Pickup_ApplyLifePoints();
+extern s32 Pickup_ApplyLifePoints(void *player, void *pickup);
 extern int Pickup_ApplyPowerup();
 extern int PlayerMatrix_ActivateMotion();
 extern int PlayerMatrix_AdvanceClosing();

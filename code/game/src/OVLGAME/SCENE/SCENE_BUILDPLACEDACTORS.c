@@ -2,7 +2,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
-#include "n64c_guest_os.h"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -61,8 +60,6 @@ extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 extern void Cache_UnlockResource(void *, void *);
 
-extern void Geometry_UnlockMaterialResources(void *handle);
-
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
@@ -112,13 +109,11 @@ static void Scene_ReleasePlacedActorPins(PlacedActorBuild *build) {
     build->oldPinCount = 0;
 }
 
-/* Asks for the model resources of every actor. Returns 1 when the build has to wait: a resource was not resident, its read
-   was issued, and the run is parked until a read lands. Returns 0 when every resource is held and the build can go on. */
+/* Asks for the model resources of every actor and pins each one. Returns 0 once every resource is held and the build can
+   go on. */
 static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
     s32 i;
-    s32 restart;
     void **swap;
-    s32 previous;
 
     if (build->pins == 0) {
         build->pins = build->pinStore[0];
@@ -131,16 +126,10 @@ static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
     build->oldPinCount = build->pinCount;
     build->pins = swap;
     build->pinCount = 0;
-    previous = Sys_TaskAsync(1);
     for (i = 0; i < build->n && build->pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
         Gobjinst_PrefetchPlacedActor(&build->records[i], build->pins, &build->pinCount);
     }
-    Sys_TaskAsync(previous);
-    restart = Sys_TaskTakeMisses() != 0;
-    if (restart) {
-        Sys_TaskRestart();
-    }
-    return restart;
+    return 0;
 }
 
 void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView **handle) {
@@ -398,7 +387,6 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
                     Statinst_RegisterGeometryResources(a);
                     handle = Statinst_AcquireGeometry(a, a->type);
                     if (handle != 0) {
-                        Geometry_UnlockMaterialResources(handle);
                         Cache_UnlockResource(0, handle);
                     }
                 }
@@ -412,7 +400,6 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
                     Simpinst_RegisterModelVariantResources(b, 0);
                     handle = Simpinst_RequestModelVariant(b, b->type);
                     if (handle != 0) {
-                        Geometry_UnlockMaterialResources(handle);
                         Cache_UnlockResource(0, handle);
                     }
                 }

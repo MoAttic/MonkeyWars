@@ -1,0 +1,86 @@
+#ifndef PORT_GAME_AUDIO_H
+#define PORT_GAME_AUDIO_H
+/**
+ * @module Game side audio calls over audio/s_events.h. Cues and music tracks are the numeric ids of data/audio/cues.json.
+ * The module keeps the voice handles it hands out, so a gameplay owner can stop its own sounds.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "COMMON/VECTOR3.H"
+
+/**
+ * Plays a cue with no position.
+ * @param cue Cue id.
+ * @return The voice handle, 0 when the cue did not start.
+ */
+uint32_t G_SoundFlat(uint32_t cue);
+
+/**
+ * Plays a cue at a world position, owned by a gameplay object.
+ * @param cue Cue id.
+ * @param position World position of the source.
+ * @param owner Owner key for G_SoundStopOwner, -1 for none.
+ * @return The voice handle, 0 when the cue did not start.
+ */
+uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner);
+
+/**
+ * Plays a cue at a world position with a gain.
+ * @param cue Cue id.
+ * @param position World position of the source.
+ * @param owner Owner key for G_SoundStopOwner, -1 for none.
+ * @param gain Linear gain.
+ * @return The voice handle, 0 when the cue did not start.
+ */
+uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain);
+
+/**
+ * Stops one voice.
+ * @param voice Handle from G_SoundFlat or G_SoundAt, 0 is ignored.
+ */
+void G_SoundStop(uint32_t voice);
+
+/**
+ * Stops every voice an owner started.
+ * @param owner Owner key given to G_SoundAt.
+ */
+void G_SoundStopOwner(intptr_t owner);
+
+/**
+ * Stops every voice except those of one owner.
+ * @param owner Owner key whose voices keep playing.
+ */
+void G_SoundStopExcept(intptr_t owner);
+
+/**
+ * Stops every voice this module started.
+ */
+void G_SoundStopAll(void);
+
+/**
+ * Tells whether a cue has a voice playing.
+ * @param cue Cue id.
+ * @return True while one voice of the cue is active.
+ */
+bool G_SoundPlaying(uint32_t cue);
+
+/**
+ * Starts a looping music track, or stops the music for track 0.
+ * @param track Music track id, 0 for silence.
+ */
+void G_MusicPlay(uint32_t track);
+
+/**
+ * Reads the track G_MusicPlay last started.
+ * @return The track id, 0 for silence.
+ */
+uint32_t G_MusicCurrent(void);
+
+/**
+ * Scales the music gain, as the underwater and fade levels do.
+ * @param level Linear level from 0 to 1.
+ */
+void G_AudioLevel(float level);
+
+#endif

@@ -5,7 +5,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ENTRYRECAT18V3.H"
 #include "TYPES.H"
-#include "AUDIO/HASHTABLE.H"
+#include "ENGINE/CACHE_HASHTABLE.H"
 
 /* Creates the address hash table: rounds the requested capacity up to a power of two, allocates twice that many native slots from pool g_runtimeHeap (keeping the half size, slot count and both index masks in globals), and clears every slot, numbering each with its index. */
 

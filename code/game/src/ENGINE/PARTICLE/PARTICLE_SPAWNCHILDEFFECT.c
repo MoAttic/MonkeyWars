@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/VECTOR4F.H"
@@ -67,10 +68,10 @@ reset_state:
 #line 62
     if ((((struct ParticleFinishSoundView *)(((Owner *) owner)->track)))->firstSoundId != 0xFFFF) {
 #line 63
-        SoundElement_StopAudioBySecondaryValue(((s32)(actor)));
+        G_SoundStopOwner(((s32)(actor)));
     }
     if ((((struct ParticleFinishSoundView *)(((Owner *) owner)->track)))->secondSoundId != 0xFFFF) {
-        SoundElement_StopAudioBySecondaryValue(((s32)(actor)));
+        G_SoundStopOwner(((s32)(actor)));
 #line 67
     }
 }

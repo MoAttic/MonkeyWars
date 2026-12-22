@@ -3,7 +3,6 @@
 #ifndef COMMON_LISTNODE_H
 #define COMMON_LISTNODE_H
 #include "TYPES.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
@@ -40,8 +39,6 @@ struct Lists;
 
 struct AudioChannelVoiceNode;
 typedef struct AudioChannelVoiceNode AudioChannelVoiceNode;
-
-extern void Audio_ResolveInstrumentSectionOne(void *instrument, s16 index);
 
 struct AudioSpatialVoiceManagerView;
 typedef struct AudioSpatialVoiceManagerView AudioSpatialVoiceManagerView;
@@ -290,22 +287,6 @@ typedef struct NodeAudioWorldRecyclePendingSoundsExceptKey NodeAudioWorldRecycle
 struct AudioPriorityQueueManagerView;
 typedef struct AudioPriorityQueueManagerView AudioPriorityQueueManagerView;
 
-struct AudioChannelVoiceNode;
-struct AudioChannelVoiceNode {
-    ListLink link;
-    Voice header;
-};
-
-struct ChannelSet;
-struct ChannelSet {
-    void *owner;
-    ListLink free;
-    Voice freeHeader;
-    ListLink active;
-    Voice activeHeader;
-    AudioChannelVoiceNode voices[32];
-};
-
 
 
 struct AudioQueuedSoundNode;
@@ -360,9 +341,6 @@ typedef struct SoundContext SoundContext;
 struct LinkPair;
 
 struct AudioInstrumentPackView;
-
-struct ChannelSet;
-typedef struct ChannelSet ChannelSet;
 
 extern s16 SoundInfo_GetGroup(void *);
 extern s16 SoundInfo_GetSample(void *);

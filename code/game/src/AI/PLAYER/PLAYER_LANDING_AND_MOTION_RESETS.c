@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -16,7 +17,6 @@ extern const f32 g_playerImpactMinimumVerticalSpeed;
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPosition, s32 ownerId);
 
 /* Runs a player's landing state: sets state 0xD when the value at 0x6C8 is zero or 0xE otherwise,
    applies the movement tables g_playerFloatViewAngleParameters and g_playerFloatMovementParameters, picks animation 0x8A2 for the model
@@ -61,9 +61,9 @@ void Player_AbsorbImpact(void *player, LevelActor *actor) {
     TeamSelect_EmptyWeaponWheelHook();
 
     if (actor->motionState & 0x8000) {
-        SoundElement_PlaySoundAtPosition(730, actor->position0, 0, -1);
+        G_SoundAt(730, actor->position0, -1);
     } else {
-        SoundElement_PlaySoundAtPosition(732, actor->position0, 0, -1);
+        G_SoundAt(732, actor->position0, -1);
     }
 }
 

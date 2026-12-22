@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GRAPHICS_MATRIX_AND_VECTOR_MATH.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -5,7 +6,6 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/POOLED_FLOATS.H"
 
-extern f32 R_Sqrtf(f32);
 
 static __inline__ CVector3 project(CVector3 *vector, CVector3 *planeNormal) {
     CVector3 projected;
@@ -18,7 +18,6 @@ static __inline__ CVector3 project(CVector3 *vector, CVector3 *planeNormal) {
     return projected;
 }
 
-extern f32 R_Sqrtf(f32 value);
 
 CVector3 Graphu64_ProjectVectorPreservingLength(CVector3 *remaining, CVector3 *planeNormal) {
     CVector3 projected;
@@ -27,11 +26,11 @@ CVector3 Graphu64_ProjectVectorPreservingLength(CVector3 *remaining, CVector3 *p
 
     projected = project(remaining, planeNormal);
 
-    projectedMagnitude = R_Sqrtf((projected.x * projected.x) +
+    projectedMagnitude = sqrtf((projected.x * projected.x) +
                                        (projected.y * projected.y) +
                                        (projected.z * projected.z));
     if (projectedMagnitude != 0.0f) {
-        magnitudeRatio = R_Sqrtf((remaining->x * remaining->x) +
+        magnitudeRatio = sqrtf((remaining->x * remaining->x) +
                                        (remaining->y * remaining->y) +
                                        (remaining->z * remaining->z)) / projectedMagnitude;
 
@@ -50,7 +49,7 @@ s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength) {
 
     magSq = (vectorComponents[0] * vectorComponents[0]) + (vectorComponents[1] * vectorComponents[1]) + (vectorComponents[2] * vectorComponents[2]);
     if ((maximumLength * maximumLength) < magSq) {
-        mag = R_Sqrtf(magSq);
+        mag = sqrtf(magSq);
         if (mag == 0.0f) {
             return 0;
         }
@@ -85,7 +84,7 @@ f32 Graphu64_GetVerticalAngle(f32 *delta) {
     if (magnitude_squared == zero) {
         return zero;
     }
-    ratio = y / R_Sqrtf(magnitude_squared);
+    ratio = y / sqrtf(magnitude_squared);
     if (ratio < g_vectorVerticalAngleLowerConstants[1]) {
         return zero;
     }
@@ -109,7 +108,7 @@ f32 Graphu64_GetPointDistance(f32 *a, f32 *b) {
     f32 dx = a[0] - b[0];
     f32 dy = a[1] - b[1];
     f32 dz = a[2] - b[2];
-    return R_Sqrtf((dx * dx) + (dy * dy) + (dz * dz));
+    return sqrtf((dx * dx) + (dy * dy) + (dz * dz));
 }
 
 void Graphu64_ClampMotionLength(CVector3 *motion, f32 maximumLength) {
@@ -119,7 +118,7 @@ void Graphu64_ClampMotionLength(CVector3 *motion, f32 maximumLength) {
 
     magSq = (motion->x * motion->x) + (motion->y * motion->y) + (motion->z * motion->z);
     if ((maximumLength * maximumLength) < magSq) {
-        mag = R_Sqrtf(magSq);
+        mag = sqrtf(magSq);
         scale = maximumLength / mag;
         motion->x = motion->x * scale;
         motion->y = motion->y * scale;
@@ -329,8 +328,8 @@ void Graphu64_BuildAxisAngleMatrix(f32 (*mfThis)[4], f32 Theta, f32 X, f32 Y, f3
     f32 cosine;
     f32 ab, bc, ca, t, one;
 
-    sine = R_Sinf(Theta);
-    cosine = R_Cosf(Theta);
+    sine = sinf(Theta);
+    cosine = cosf(Theta);
 
     one = g_inverseAffineHomogeneousScale;
     t = one - cosine;
@@ -364,13 +363,13 @@ void Graphu64_BuildAxisAngleMatrix(f32 (*mfThis)[4], f32 Theta, f32 X, f32 Y, f3
 void Graphu64_MatrixFromEulerXYZ(f32 *m, f32 x, f32 y, f32 z)
 {
   f32 zero;
-  f32 ax = R_Sinf(x);
-  f32 bx = R_Cosf(x);
-  f32 ay = R_Sinf(y);
-  f32 by = R_Cosf(y);
+  f32 ax = sinf(x);
+  f32 bx = cosf(x);
+  f32 ay = sinf(y);
+  f32 by = cosf(y);
   int firstMatrixElement;
-  f32 az = R_Sinf(z);
-  f32 bz = R_Cosf(z);
+  f32 az = sinf(z);
+  f32 bz = cosf(z);
   firstMatrixElement = 0;
   m[firstMatrixElement] = by * bz;
   m[1] = by * az;

@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include "PORT/BOOT_SEQUENCE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -94,7 +96,7 @@ void Session_DrawMode6(void) {
 
 /** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
 void Session_SetMode7AudioState(void) {
-    SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_TITLE);
+    G_MusicPlay(MUSIC_TRACK_TITLE);
 }
 
 void Session_HandleMode7Transition(struct GameSession *session) {
@@ -105,22 +107,21 @@ void Session_HandleMode7Transition(struct GameSession *session) {
 #include "PORT/BOOT_MODES.H"
 
 void AdvanceBootOnPress(GameSession *session) {
-    extern int UI_BootTake(int step);
     extern u32 Defs_GetMemorySize(void);
     extern void Control_DisableAllControllerPaks(void);
     extern void SetTransitionTarget(GameSession *, s32);
     const s32 mode = session->mode;
     const s32 next = Boot_ModeAfter(mode, Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled);
     if (next < 0) {
-        UI_BootTake(-1);
+        (void)G_BootTake(-1);
         return;
     }
     /* The retrace callback can run before the Pak screen has opened. */
     if (mode == BOOT_MODE_PAK_PROBE && (!g_screenManager || g_screenManager->current < 0)) {
-        UI_BootTake(-1);
+        (void)G_BootTake(-1);
         return;
     }
-    if (!UI_BootTake(session->phase == 2 ? -1 : mode)) return;
+    if (!G_BootTake(session->phase == 2 ? -1 : mode)) return;
     if (mode == BOOT_MODE_PAK_PROBE) {
         SmXlate_SwitchScreen(2);
         Control_DisableAllControllerPaks();
@@ -136,12 +137,10 @@ void Session_InitializeMode8Scene(void *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
-    extern int UI_BootSkip(void);
-    extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
-    if (!UI_BootSkip()) UI_SequenceEnd();
+    if (!G_BootSkip()) G_SequenceEnd();
 #line 111
     SmXlate_SwitchScreen(24);
-    SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
+    G_MusicPlay(MUSIC_TRACK_MENU);
 }
 
 void Session_UpdateMode8(void) {

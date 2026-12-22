@@ -1,3 +1,4 @@
+#include <math.h>
 #include "include_asm.h"
 #include <stddef.h>
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -15,7 +16,6 @@
 #include "COMMON/TRIPLE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
 #include "SYSTEM/LIST.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
@@ -24,7 +24,7 @@ static inline f32 distanceToNode(RumbleSpatialEffectNode *node, CVector3 from) {
     f32 x = from.x - node->position.x;
     f32 y = from.y - node->position.y;
     f32 z = from.z - node->position.z;
-    return R_Sqrtf(x * x + y * y + z * z);
+    return sqrtf(x * x + y * y + z * z);
 }
 /* Sums the strength of every source in the pool at the given position (inverse-distance falloff scaled by each
  * source's two curves), clamped to 0..1; the pool is read with interrupts disabled. */
@@ -61,7 +61,6 @@ f32 Rumble_GetSpatialEffectLevel(RumbleSpatialPoolView *pool, CVector3 position)
     return limit < value ? limit : value;
 }
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
 
@@ -149,7 +148,7 @@ f32 Rumble_EvaluateSpatialEffectNode(f32 *effectNode, u32 positionXBits, u32 pos
     dx = *(f32 *)&positionXBits - effectNode[3];
     dy = *(f32 *)&positionYBits - effectNode[4];
     dz = *(f32 *)&positionZBits - effectNode[5];
-    magnitude = R_Sqrtf((dx * dx) + (dy * dy) + (dz * dz));
+    magnitude = sqrtf((dx * dx) + (dy * dy) + (dz * dz));
     if ((magnitude == 0.0f) || ((limit = effectNode[6]) == 0.0f)) {
         factor = g_spatialEffectCenterGain;
     } else {

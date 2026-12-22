@@ -3,7 +3,7 @@
 #include "COMMON/S1.H"
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/VECTOR4F.H"
 
 /* A node carries two links at byte offsets its list names: one to the node before it and one to the node after it.

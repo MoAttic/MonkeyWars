@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/AIPROFILE.H"
@@ -25,7 +27,6 @@ extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateFloatingStat
 
 extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, BodyPlayerUpdateFloatingState *, Tuning *);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 /* The body holds its x, y and z as three f32 bit words: the callee takes them as one CVector3 in XMM registers. */
 static CVector3 soundPositionFromWords(const s32 *words) {
     CVector3 position;
@@ -44,14 +45,14 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
         player->views5E8.view650_18.mode = 12;
     }
     Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters);
-    player->views5E8.view730_79.sway[0] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.017453294f;
-    player->views5E8.view730_79.sway[1] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.017453294f;
-    player->views5E8.view730_79.sway[2] = 2.0f * R_Sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.017453294f;
+    player->views5E8.view730_79.sway[0] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.017453294f;
+    player->views5E8.view730_79.sway[1] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.017453294f;
+    player->views5E8.view730_79.sway[2] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
     if (!(body->flags & 0x1000) && 2.0f < player->views5E8.view658_24.swimTime) {
         TeamSelect_EmptyWeaponWheelHook();
         body->stroke = 0;
-        SoundElement_PlaySoundAtPosition(734, soundPositionFromWords(&body->x), 0, -1);
+        G_SoundAt(734, soundPositionFromWords(&body->x), -1);
 #line 48
         player->views5E8.view840_118.surfaced = 0;
         if (body->flags & 3) {
@@ -78,8 +79,8 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
     player->views5E8.view11C4_144.soundTime += g_frameElapsedTime;
     if (5.12f < player->views5E8.view6C8_57.speed && 45.0f < player->views5E8.view11C4_144.soundTime) {
         player->views5E8.view11C4_144.soundTime = Graphu64_RandomFloat(15.0f);
-        SoundElement_PlaySoundAtPosition(g_playerSwimMovementParameters.strokeSound, soundPositionFromWords(&body->x), 0, -1);
-        SoundElement_PlaySoundAtPosition(736, soundPositionFromWords(&body->x), 0, -1);
+        G_SoundAt(g_playerSwimMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
+        G_SoundAt(736, soundPositionFromWords(&body->x), -1);
 #line 75
     }
 }

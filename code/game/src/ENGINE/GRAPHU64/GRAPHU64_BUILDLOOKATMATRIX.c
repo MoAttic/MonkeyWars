@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/PACKED.H"
 #include "COMMON/VECTOR4F.H"
@@ -10,7 +11,6 @@
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "TYPES.H"
-#include "n64c_guest_gu.h"
 extern u32 g_secondaryRandomSeed;
 extern f32 g_boundedIntegrationAndEaseConstants[2];
 
@@ -399,7 +399,7 @@ void Graphu64_NormalizeEdgeHorizontal(void *geometryEdge)
             (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
-        mag = R_Sqrtf(magSq);
+        mag = sqrtf(magSq);
         magSq = *(f32 *)&g_horizontalEdgeNormalizeScale / mag;
         o->unitDirectionX = o->directionX * magSq;
         o->unitDirectionY = o->directionY * magSq;
@@ -423,7 +423,7 @@ void Graphu64_NormalizeEdgeDirection(void *geometryEdge)
             (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
-        mag = R_Sqrtf(magSq);
+        mag = sqrtf(magSq);
         magSq = g_edgeDirectionNormalizeScale / mag;
         o->unitDirectionX = o->directionX * magSq;
         o->unitDirectionY = o->directionY * magSq;
@@ -475,13 +475,17 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
 {
     float one, len, xLook, yLook, zLook, xRight, yRight, zRight;
 
-    R_MtxIdentF(mf);
+    for (int row = 0; row < 4; row++) {
+        for (int column = 0; column < 4; column++) {
+            mf[row][column] = row == column ? 1.0f : 0.0f;
+        }
+    }
 
     xLook = xAt - xEye;
     yLook = yAt - yEye;
     zLook = zAt - zEye;
 
-    len = g_lookAtNormalizeAndFallbackConstants[0] / R_Sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
+    len = g_lookAtNormalizeAndFallbackConstants[0] / sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
     xLook *= len;
     yLook *= len;
     zLook *= len;
@@ -493,7 +497,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
         xRight = g_lookAtNormalizeAndFallbackConstants[1];
     }
     one = g_lookAtHomogeneousScale;
-    len = one / R_Sqrtf(xRight * xRight + yRight * yRight + zRight * zRight);
+    len = one / sqrtf(xRight * xRight + yRight * yRight + zRight * zRight);
     xRight *= len;
     yRight *= len;
     zRight *= len;
@@ -501,7 +505,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
     xUp = yLook * zRight - zLook * yRight;
     yUp = zLook * xRight - xLook * zRight;
     zUp = xLook * yRight - yLook * xRight;
-    len = one / R_Sqrtf(xUp * xUp + yUp * yUp + zUp * zUp);
+    len = one / sqrtf(xUp * xUp + yUp * yUp + zUp * zUp);
     xUp *= len;
     yUp *= len;
     zUp *= len;

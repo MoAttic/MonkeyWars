@@ -1,3 +1,4 @@
+#include <math.h>
 #include "TYPES.H"
 #include "ANIM/MEASUREDRECAT8V3.H"
 #include "COMMON/MEASURED_STORAGE.H"
@@ -152,7 +153,7 @@ f32 CCollision_GetContactYaw(f32 *contactRecord) {
     f32 result;
     f32 zero;
 
-    magnitude = R_Sqrtf((contactRecord[18] * contactRecord[18]) + (contactRecord[20] * contactRecord[20]));
+    magnitude = sqrtf((contactRecord[18] * contactRecord[18]) + (contactRecord[20] * contactRecord[20]));
     zero = 0.0f;
     if (magnitude == zero) {
         return zero;

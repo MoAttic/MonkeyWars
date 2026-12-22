@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -46,7 +47,6 @@ extern void Cache_DrainAndCompactResources(s32 a);
 
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPositionAddress, s32 ownerId);
 
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
@@ -122,11 +122,11 @@ void Playerai_UpdateSurfaceHeightEffect(void *surface, CVector3 *position) {
 #line 118
             position->x, position->z));
         if (amount < g_playerSurfaceAudioHeightThreshold) {
-            SoundElement_SetClampedAudioLevel(g_playerSurfaceAudioBaseLevel - (amount * g_playerSurfaceAudioHeightScale));
+            G_AudioLevel(g_playerSurfaceAudioBaseLevel - (amount * g_playerSurfaceAudioHeightScale));
             return;
         }
     }
-    SoundElement_SetClampedAudioLevel(0.0f);
+    G_AudioLevel(0.0f);
 }
 
 /** Perform no work for callers at VRAM 0x8022EAF4. */
@@ -327,21 +327,15 @@ void Playerai_RespawnFragTagPlayer(void *player) {
     mode = g_gameSettings.counters.m_nFragTagSkin;
     switch (mode) {
     case 0:
-        SoundElement_PlaySoundAtPosition(6305,
-                      ((Shared_ActorView *)player)->position.vector,
-                      ((((char *)player + 8))), -1);
+        G_SoundAt(6305, ((Shared_ActorView *)player)->position.vector, -1);
 #line 321
         break;
     case 1:
-        SoundElement_PlaySoundAtPosition(6505,
-                      ((Shared_ActorView *)player)->position.vector,
-                      ((((char *)player + 8))), -1);
+        G_SoundAt(6505, ((Shared_ActorView *)player)->position.vector, -1);
 #line 326
         break;
     case 2:
-        SoundElement_PlaySoundAtPosition(6405,
-                      ((Shared_ActorView *)player)->position.vector,
-                      ((((char *)player + 8))), -1);
+        G_SoundAt(6405, ((Shared_ActorView *)player)->position.vector, -1);
 #line 331
         break;
     }

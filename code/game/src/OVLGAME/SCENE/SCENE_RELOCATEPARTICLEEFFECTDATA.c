@@ -11,7 +11,6 @@
 #include "SYSTEM/LIST.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
-#include "PORT/PACK_TABLE.H"
 
 /* Spawns the pickups of a level: between Cinema_ClearPlaybackFlag and Cinema_SetPlaybackFlag it passes every item of both item tables whose kind is 1, 2, 4 or 10 to Scene_DispatchEnabledEntityTrigger. */
 
@@ -75,15 +74,6 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
 
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
         obj = ((void *)(*((void **)(*(void **)handle))));
-        /* The cartridge's weapon impact sounds sit on the wrong templates of five effects: repaired once, on the offsets. */
-#if __SIZEOF_POINTER__ > 4
-        {
-            unsigned int packTotal;
-            if (pack_pack_ram_total(obj, &packTotal)) pack_particle_sounds_repair_resident(obj, packTotal);
-        }
-#else
-        pack_particle_sounds_repair_resident(obj, (unsigned int)((s32 *)obj)[((s32 *)obj)[0] + 1]);
-#endif
         group = GetPackSection(obj, 2);
         count = group->count;
         piece = group->pieces;

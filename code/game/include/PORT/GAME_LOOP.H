@@ -4,8 +4,7 @@
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
  * G_Tick runs one cartridge frame on the simulation thread: the mode update, the frame timing and the frame build. The
- * build captures its draws into the renderer queue. G_Render takes that capture and submits it through R_FrameBegin,
- * R_FramePass and R_FrameEnd.
+ * build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -13,7 +12,6 @@
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GAME_SESSION.H"
 #include "renderer/r_framequeue.h"
-#include "renderer/r_queue.h"
 #include "TYPES.H"
 
 /**
@@ -47,13 +45,6 @@ extern void Game_FrameBuilt(Display *display, Frame *frame);
 extern void Game_FrameSkipped(void);
 
 /**
- * Takes the frame built by the last Game_Tick, if any.
- * @param scene Receives the captured scene of the frame.
- * @return True when a frame was built since the last call.
- */
-extern bool Game_TakeBuiltScene(R_Scene *scene);
-
-/**
  * Binds the clock the frame timing reads. Called once from G_Init.
  * @param clock Seconds from a monotonic clock.
  * @param user Argument passed to the clock.
@@ -65,16 +56,6 @@ extern void Game_ClockBind(double (*clock)(void *user), void *user);
  * @return Ticks since the clock was bound.
  */
 extern uint64_t Game_ClockTicks(void);
-
-/**
- * Walks the passes of a captured scene at an interpolation factor and hands each to emit. Defined by the renderer.
- * @param scene Captured scene of one built frame.
- * @param alpha Interpolation factor in [0, 1) between simulation ticks.
- * @param emit Called once per pass in draw order, stops at the first nonzero result.
- * @param user Argument passed to emit.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
- */
-extern int R_SceneEachPass(const R_Scene *scene, double alpha, int (*emit)(const R_Pass *pass, void *user), void *user);
 
 /**
  * Returns the frame queue the present path reads. Defined by the renderer.

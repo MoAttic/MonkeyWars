@@ -210,7 +210,7 @@ extern s32 Frontend_ReturnZeroCallback();
 /* Menu_KindNineEventHandlerAddress: Menu_DrawClippedWidgetSiblings */
 extern void Frontend_DrawChildListWithClip();
 /* Menu_KindElevenDrawHandlerAddress: Node_DispatchTypedWidgetEvent */
-extern s32 Node_DispatchTypedWidgetEvent();
+extern s32 Node_DispatchTypedWidgetEvent(void *element, s32 event, s32 source, s32 parameter, s32 value);
 /* Menu_KindElevenEventHandlerAddress: Node_DrawGridListCells */
 extern void Node_DrawGridListCells();
 /* g_SmpFrameAnim_DispatchEventAddress: SmpFrameAnim_DispatchEvent */

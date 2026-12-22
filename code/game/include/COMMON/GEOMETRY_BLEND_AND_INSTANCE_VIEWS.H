@@ -65,7 +65,6 @@ typedef struct GeometryModelInstanceEntry GeometryModelInstanceEntry;
 
 extern u32 g_geometryPreviousModePreset;
 
-extern void Geometry_SelectEffectModes(void);
 
 extern float g_geometryLightDirectionScale;
 

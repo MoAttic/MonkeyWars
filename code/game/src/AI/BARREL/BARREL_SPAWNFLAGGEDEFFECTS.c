@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
@@ -11,7 +12,6 @@
 #include "COMMON/FUNCPTR.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/OBJRECAT4V6.H"
-#include "COMMON/SOUNDVOICEPOOL.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
@@ -122,24 +122,14 @@ f32 Barrel_GetFlatDistanceSquared(LevelActor *actor, CVector3 point)
 void Barrel_IgnoreEffectCallback(void *unused0, void *unused1, BarrelWordPair unused2) {
 }
 
-extern void *SoundVoicePool_GetGlobalState(void);
-extern s32 SoundVoicePool_StopNode(void *, void *);
 
 void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
-    CLoopingSoundData *node;
     void *fallback;
     s32 kind;
 
-    node = ((CLoopingSoundData *)(((Dest *)stateController)->sound));
-#line 131
+    /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */
     fallback = (void *)-1;
-    if (node != 0) {
-        if (node->state == sixth) {
-            return;
-        }
-        SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(((Dest *)stateController)->sound)));
-#line 137
-    }
+    G_SoundStop((uint32_t)(uintptr_t)(((Dest *)stateController)->sound));
 
     kind = *(u8 *)actor;
     if (kind != 0) {
@@ -153,8 +143,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 #line 148
     }
 
-    ((((Dest *)stateController)->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), sixth, &((LevelActor *)actor)->position0,
-                      &((LevelActor *)actor)->position0, ((s32)(fallback)))));
+    ((((Dest *)stateController)->sound) = ((void *)(uintptr_t)G_SoundAt(sixth, *(&((LevelActor *)actor)->position0), ((s32)(fallback)))));
 #line 153
 }
 
@@ -176,11 +165,11 @@ void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
 
     if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 171
-        SoundElement_StopAudioBySecondaryValue(((s32)(owner)));
+        G_SoundStopOwner(((s32)(owner)));
 #line 172
         if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 173
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(((Dest *)soundState)->sound)));
+            G_SoundStop((uint32_t)(uintptr_t)(((Dest *)soundState)->sound));
 #line 174
             ((((Dest *)soundState)->sound) = (void *)(0));
 #line 175

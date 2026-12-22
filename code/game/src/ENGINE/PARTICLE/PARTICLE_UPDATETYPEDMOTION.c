@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -15,8 +17,6 @@
 #include "COMMON/APPROACHLOCATION.H"
 
 /* 8027A0F4.CPP */
-extern s32 *SoundVoicePool_GetGlobalState(void);
-extern s32 SoundVoicePool_StopNode(void *,void *);
 static inline void makeImpulse(CVector3 *input,f32 scale,CVector3 *out){Graphu64_ScaleVector(out,input,scale);}
 static inline void addImpulse(CVector3 *v,CVector3 *impulse){Graphu64_AddVec3(v,v,impulse);}
 void Particle_SteerSoundTrackingParticle(void *particle) {
@@ -55,7 +55,7 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
     if (steeringParticle->flags & 0x10000) {
         if (((uintptr_t)(steeringParticle->sound))!= 0) {
 #line 56
-            SoundVoicePool_StopNode(SoundVoicePool_GetGlobalState(), ((void *)(steeringParticle->sound)));
+            G_SoundStop((uint32_t)(uintptr_t)(((void *)(steeringParticle->sound))));
 #line 57
             ((steeringParticle->sound) = (void *)(0));
 #line 58
@@ -70,7 +70,7 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
             }
         } else {
 block_7:
-            ((steeringParticle->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 1840, &steeringParticle->position, &steeringParticle->position, -1)));
+            ((steeringParticle->sound) = ((void *)(uintptr_t)G_SoundAt(1840, *(&steeringParticle->position), -1)));
 #line 69
         }
         target = ((SteeringTarget *)(steeringParticle->target));
@@ -81,11 +81,11 @@ block_7:
             initialVelocityX = steeringParticle->velocity.x;
             initialVelocityY = steeringParticle->velocity.y;
             initialVelocityZ = steeringParticle->velocity.z;
-            initialSpeed = R_Sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
+            initialSpeed = sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
 
             targetPosition = target->position;
             Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->position);
-            amount = R_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
+            amount = sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             if (amount < g_particleAttractionMinimumDistance) {
                 steeredDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
                 MatrixFromQuaternion(&steeredDirectionQuaternion.x, steeringMatrix.m);
@@ -99,7 +99,7 @@ block_7:
             if (g_particleAttractionFarDistance < amount) {
                 targetPosition.y += g_particleAttractionMinimumDistance;
                 Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->position);
-                amount = R_Sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
+                amount = sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             }
             Graphu64_NormalizeVec3(&offsetToTarget.x);
             wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
@@ -137,7 +137,7 @@ block_21:
             acceleratedVelocityX = steeringParticle->velocity.x;
             acceleratedVelocityY = steeringParticle->velocity.y;
             acceleratedVelocityZ = steeringParticle->velocity.z;
-            acceleratedSpeed = R_Sqrtf((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY) + (acceleratedVelocityZ * acceleratedVelocityZ));
+            acceleratedSpeed = sqrtf((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY) + (acceleratedVelocityZ * acceleratedVelocityZ));
             speedLimit = Menu_ExpandFloatHighWord((s32) ((SteeringSettings *)(((SteeringDescriptor *)(steeringParticle->descriptor))->motion))->speed);
 #line 134
             if (scale > 0.0f) {if (!(speedLimit < acceleratedSpeed)) goto after_clamp;} else {if (!(acceleratedSpeed < speedLimit)) goto after_clamp;}
@@ -188,7 +188,7 @@ void Particle_SteerHoming(void *particle) {
     CVector3 *velocity;
     SteeringSound *sound;
     q78 = Graphu64_BuildDirectionQuaternion(&homingParticle->direction);
-    speed = R_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
+    speed = sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
                              homingParticle->velocity.z * homingParticle->velocity.z);
     owner = (*(void * *)((char *)((*(void * *)((char *)(homingParticle) + (300)))) + (472)));
 #line 184
@@ -202,7 +202,7 @@ void Particle_SteerHoming(void *particle) {
         }
     } else {
 create_sound:
-        ((homingParticle->sound) = (SoundVoicePool_PlaySpatialSound(SoundVoicePool_GetGlobalState(), 2220, &homingParticle->position, &homingParticle->position, -1)));
+        ((homingParticle->sound) = ((void *)(uintptr_t)G_SoundAt(2220, *(&homingParticle->position), -1)));
 #line 194
     }
     if ((*(void * *)((char *)(homingParticle) + (308))) != 0) {
@@ -217,7 +217,7 @@ create_sound:
         v58.z = g_homingParticleForwardZ;
         Player_TransformPointByViewOrOwnerMatrix(owner, &v58);
         Graphu64_SubtractVectors(&v68, &v58, &homingParticle->position);
-        distance = R_Sqrtf(v68.x * v68.x + v68.y * v68.y + v68.z * v68.z);
+        distance = sqrtf(v68.x * v68.x + v68.y * v68.y + v68.z * v68.z);
         if (distance < g_homingParticleNearTargetDistance && homingParticle->time > g_homingParticleNearTargetDelay) {
             Particle_DispatchActorContactEvents(homingParticle);
             Particle_Release(g_actorParticleEffectSystem, homingParticle);
@@ -266,7 +266,7 @@ create_sound:
         vF8 = homingParticle->direction;
         makeImpulse(&vF8, accel, &vE8);
         addImpulse(velocity, &vE8);
-        speed2 = R_Sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
+        speed2 = sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
                                   homingParticle->velocity.z * homingParticle->velocity.z);
         limit = Menu_ExpandFloatHighWord((s32)((SteeringSettings *)(((SteeringDescriptor *)(homingParticle->descriptor))->motion))->speed);
 #line 255
@@ -302,7 +302,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
     AccelSteeringVec *vel;
 
     Graphu64_SubtractVectors(&offset, goal, &particle->position);
-    distance = R_Sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    distance = sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
     if (distance <= 51.199997f) {
         particle->position = *goal;
         return;
@@ -310,7 +310,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
     Graphu64_NormalizeVec3(&offset.x);
     wanted = Graphu64_BuildDirectionQuaternion(&offset.x);
     current = Graphu64_BuildDirectionQuaternion(&particle->direction.x);
-    speed = R_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
+    speed = sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
     if (distance < 1024.0f) {
         blend = distance - 204.79999f;
         if (blend < 0.0f) {
@@ -336,7 +336,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
         heading = particle->direction;
         makeImpulse(&heading, acceleration, &impulse);
         addImpulse(vel, &impulse);
-        newSpeed = R_Sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
+        newSpeed = sqrtf((particle->velocity.x * particle->velocity.x) + (particle->velocity.y * particle->velocity.y) + (particle->velocity.z * particle->velocity.z));
         limit = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->limit);
 #line 322
         if (acceleration > 0.0f) {
@@ -412,7 +412,7 @@ void Particle_UpdateTargetedAcceleration(AccelSteeringObj *particle) {
             velocity = &particle->velocity;
             Graphu64_AddVec3(velocity, velocity, &delta);
         } while (0);
-        length = R_Sqrtf(particle->velocity.x * particle->velocity.x + particle->velocity.y * particle->velocity.y + particle->velocity.z * particle->velocity.z);
+        length = sqrtf(particle->velocity.x * particle->velocity.x + particle->velocity.y * particle->velocity.y + particle->velocity.z * particle->velocity.z);
         limit = Menu_ExpandFloatHighWord(((AccelSteeringParams *)(((AccelSteeringLink *)(particle->link))->params))->limit);
 #line 394
         if (accel > 0.0f) {
@@ -559,7 +559,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
       targetPosition.y += nearby_height;
       targetPosition.y += Gobjinst_GetActorHeight(nearbyActorCursor) * nearby_scale;
       Graphu64_SubtractVectors(&offsetToTarget, nearby_position, &particle->inst.pos);
-      neighborInfluence = R_Sqrtf(((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y)) + (offsetToTarget.z * offsetToTarget.z));
+      neighborInfluence = sqrtf(((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y)) + (offsetToTarget.z * offsetToTarget.z));
       if (neighborInfluence < g_particleNeighborInfluenceThreshold)
       {
         neighborInfluence = g_particleNeighborInfluenceBase - (neighborInfluence * g_particleNeighborInfluenceScale);
@@ -621,7 +621,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     specialVelocityX = particle->inst.velocity.x;
     specialVelocityY = particle->inst.velocity.y;
     specialVelocityZ = particle->inst.velocity.z;
-    specialSpeed = R_Sqrtf(((specialVelocityX * specialVelocityX) + (specialVelocityY * specialVelocityY)) + (specialVelocityZ * specialVelocityZ));
+    specialSpeed = sqrtf(((specialVelocityX * specialVelocityX) + (specialVelocityY * specialVelocityY)) + (specialVelocityZ * specialVelocityZ));
 #if defined(VERSION_EU)
     specialSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
 #else
@@ -671,7 +671,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     steeringVelocityX = particle->inst.velocity.x;
     steeringVelocityY = particle->inst.velocity.y;
     steeringVelocityZ = particle->inst.velocity.z;
-    steeringSpeed = R_Sqrtf(((steeringVelocityX * steeringVelocityX) + (steeringVelocityY * steeringVelocityY)) + (steeringVelocityZ * steeringVelocityZ));
+    steeringSpeed = sqrtf(((steeringVelocityX * steeringVelocityX) + (steeringVelocityY * steeringVelocityY)) + (steeringVelocityZ * steeringVelocityZ));
     steeringAngle = Graphu64_ArcCos(((currentDirection.x * directionToTarget.x) + (currentDirection.y * directionToTarget.y)) + (currentDirection.z * directionToTarget.z));
     steeringAngleLimit = ((f32) (((BallisticParamsHolder *)(particle->desc)))->steeringAngleLimit) * g_particleBallisticParameterScale;
 #line 644
@@ -707,7 +707,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
       acceleratedVelocityX = particle->inst.velocity.x;
       acceleratedVelocityY = particle->inst.velocity.y;
       acceleratedVelocityZ = particle->inst.velocity.z;
-      acceleratedSpeed = R_Sqrtf(((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY)) + (acceleratedVelocityZ * acceleratedVelocityZ));
+      acceleratedSpeed = sqrtf(((acceleratedVelocityX * acceleratedVelocityX) + (acceleratedVelocityY * acceleratedVelocityY)) + (acceleratedVelocityZ * acceleratedVelocityZ));
 #if defined(VERSION_EU)
       acceleratedSpeedLimit = Menu_ExpandFloatHighWord((s32) ((BallisticParamsHolder *)particle->desc)->parameters->speedLimitHi);
 #else

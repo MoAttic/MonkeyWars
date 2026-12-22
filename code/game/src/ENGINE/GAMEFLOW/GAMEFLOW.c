@@ -1,3 +1,6 @@
+#include <stddef.h>
+#include <stdint.h>
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -32,60 +35,93 @@ s32 GetPackSize(s32 *bitSet) {
     return packSize;
 }
 
+/**
+ * Checks a pack table and the index of one of its sections. A pack table is the word count N, N offsets from the table
+ * start and the total byte size. A table that is no pack stops the game.
+ * @param table Start of the pack table.
+ * @param index Section index.
+ * @return The table as words.
+ */
+static const uint32_t *pack_table(const void *table, int index) {
+    const uint32_t *words = table;
+
+    if (words == NULL || index < 0 || (uint32_t)index >= words[0]) {
+        G_Fatal("pack table %p has no section %d", table, index);
+    }
+    return words;
+}
+
+/**
+ * Reads the byte span of one section of a pack table.
+ * @param table Start of the pack table.
+ * @param index Section index.
+ * @param offset Receives the section offset from the table start.
+ * @param size Receives the section size in bytes.
+ */
+static void pack_span(const void *table, int index, unsigned int *offset, unsigned int *size) {
+    const uint32_t *words = pack_table(table, index);
+    const uint32_t end = (uint32_t)index + 1u < words[0] ? words[2 + index] : words[1 + words[0]];
+
+    if (end < words[1 + index]) {
+        G_Fatal("pack table %p has a backwards section %d", table, index);
+    }
+    *offset = words[1 + index];
+    *size = end - words[1 + index];
+}
+
 /* 8028FD2C_6.CPP */
 /** Return the byte address named by an indexed word offset from the base. */
 void *GetPackSection(void *table, s32 index) {
-    /* The table, its entry word and the section it names are checked against the arena (code/assets/pack_loader.c). */
-    return pack_pack_ram_section(table, index);
-#line 38
+    return (u8 *)table + pack_table(table, index)[1 + index];
 }
 
 void *GetSizedPackSection(void * packAddress, s32 sectionIndex, s32 *sectionSizeOut) {
 
     unsigned int offset, size;
-    pack_pack_ram_span_words(packAddress, sectionIndex, &offset, &size);
+    pack_span(packAddress, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return (u8 *)packAddress + offset;
-#line 46
 }
 
 s32 GetPackSectionSize(s32 *table, s32 index) {
-    /* Most callers discard the size and pass a table that is no pack, so an unreadable or backwards pair is 0, not a stop. */
-    return pack_pack_ram_section_size(table, index);
-#line 56
+    const uint32_t *words = (const uint32_t *)table;
+    unsigned int offset, size;
+
+    if (words == NULL || index < 0 || (uint32_t)index >= words[0]) {
+        return 0;
+    }
+    pack_span(table, index, &offset, &size);
+    return (s32)size;
 }
 
 /* 8028FD2C_7.CPP */
 /** Add an indexed word from the first argument to the second argument. */
 int GetDirectoryEntry(int *directory, int bankOffset, int level) {
-    unsigned int offset;
-    pack_pack_ram_offset(directory, level, &offset);
-    return bankOffset + (int)offset;
-#line 63
+    return bankOffset + (int)pack_table(directory, level)[1 + level];
 }
 
 s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut) {
     unsigned int offset, size;
-    pack_pack_ram_span_words(directory, sectionIndex, &offset, &size);
+    pack_span(directory, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return bankOffset + (s32)offset;
-#line 71
 }
 
 s32 GetPackSectionOffsetAndSize(s32 directoryAddress, s32 sectionIndex, s32 *sectionSizeOut) {
     unsigned int offset, size;
-    pack_pack_ram_span_words(((void *)(uintptr_t)((unsigned int)directoryAddress)), sectionIndex, &offset, &size);
+    pack_span((const void *)(uintptr_t)(unsigned int)directoryAddress, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return (s32)offset;
-#line 79
 }
 
 void GetPackBaseAndSize(int *directory, int **packBaseOut, int *packSizeOut) {
-    unsigned int total;
+    const uint32_t *words = (const uint32_t *)directory;
+
+    if (words == NULL) {
+        G_Fatal("the pack table is missing");
+    }
     *packBaseOut = directory;
-    pack_pack_ram_total(directory, &total);
-    *packSizeOut = (int)total;
-#line 86
+    *packSizeOut = (int)words[1 + words[0]];
 }
 
 /* 8028FD2C_9.CPP */

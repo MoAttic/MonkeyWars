@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -59,7 +60,7 @@ s32 CCollision_TestRayCylinder(RayCCollisionTestRayCylinder *ray, CVector3 *cent
     if (delta.x * ray->dir.x + delta.z * ray->dir.z < 0.0f) {
         return 0;
     }
-    len = R_Sqrtf(ray->dir.x * ray->dir.x + ray->dir.z * ray->dir.z);
+    len = sqrtf(ray->dir.x * ray->dir.x + ray->dir.z * ray->dir.z);
     if (len == 0.0f) {
         return 0;
     }
@@ -73,7 +74,7 @@ s32 CCollision_TestRayCylinder(RayCCollisionTestRayCylinder *ray, CVector3 *cent
     if (!(disc > 0.0f)) {
         return 0;
     }
-    poly->t = (along - R_Sqrtf(disc)) * inv;
+    poly->t = (along - sqrtf(disc)) * inv;
     if (accepts(ray, poly) != 0) {
         Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
         if (clip != 0 && (poly->hit.y > top || poly->hit.y < bottom)) {

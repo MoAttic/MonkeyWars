@@ -187,7 +187,7 @@ typedef struct OwnerStaticInstanceDrawDistanceFadedModel OwnerStaticInstanceDraw
 
 
 
-extern void Simpinst_BuildLitGeometryResource();
+extern void Simpinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
 extern char g_simpObjectIndexText[];
 extern char s_litVerticesText;
 

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
@@ -18,7 +19,6 @@
 
 
 extern f32 Gobjinst_GetActorHeight(ActorBarrelIsTargetInViewCone *);
-extern f32 R_Sqrtf(f32);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(ActorBarrelIsTargetInViewCone *);
 extern void MatrixFromQuaternion(f32 *, f32 *);
 
@@ -47,7 +47,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   to.y += target->eye;
   to.y += Gobjinst_GetActorHeight(target) * 0.9f;
   Graphu64_SubtractVectors(&dir, &to, &from);
-  distance = R_Sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
+  distance = sqrtf(((dir.x * dir.x) + (dir.y * dir.y)) + (dir.z * dir.z));
   if (range < distance)
   {
     return 0;
@@ -64,7 +64,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   flatDir.y = 0.0f;
   zero = *((volatile f32 *) (&flatDir.y));
   flatDir.z = dir.z;
-  dirLength = R_Sqrtf((flatDir.x * flatDir.x) + (flatDir.z * flatDir.z));
+  dirLength = sqrtf((flatDir.x * flatDir.x) + (flatDir.z * flatDir.z));
   if (dirLength != zero)
   {
     if (across)
@@ -81,7 +81,7 @@ s32 Cbarrel_IsTargetInViewCone(ActorBarrelIsTargetInViewCone *viewer, ActorBarre
   flatForward.x = forward.x;
   flatForward.y = zero;
   flatForward.z = forward.z;
-  forwardLength = R_Sqrtf((flatForward.x * flatForward.x) + (flatForward.z * flatForward.z));
+  forwardLength = sqrtf((flatForward.x * flatForward.x) + (flatForward.z * flatForward.z));
   if (forwardLength != zero)
   {
     flatForward.x /= forwardLength;

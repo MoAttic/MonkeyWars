@@ -46,20 +46,17 @@ extern s32 Cinema_IsSequenceIdle(void);
 extern s32 Cinema_IsSequenceActive(void);
 extern void Cinema_RequestSequenceFade(void);
 #include "PORT/BOOT_MODES.H"
-extern int UI_BootSkip(void);
-extern int UI_SequencePending(void);
-extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
+#include "PORT/BOOT_SEQUENCE.H"
 extern void Control_DisableAllControllerPaks(void);
 extern void Session_ResetMode4Effects(void);
 extern void SmXlate_SwitchScreen(s32 index);
-extern void UI_Options_BootGameSettings(void);
 
 static int SkipBootSequence(GameSession *session) {
     if (g_attractTimeoutEnabled || g_gameSettings.counters.transitionActive ||
         (!Boot_ModeIsIntro(session->mode) && session->mode != BOOT_MODE_TRANSITION))
         return 0;
-    const int skip_intro = UI_BootSkip();
-    if (!skip_intro && !UI_SequencePending()) return 0;
+    const int skip_intro = G_BootSkip();
+    if (!skip_intro && !G_SequencePending()) return 0;
     /* The skipped intro ran the init of mode 4, the last one before the title, and that init clears the texture
        effect the data section starts with (every CI palette drawn through the monochrome recolour). The skip runs
        the same init, so the title never draws in green noise. */
@@ -86,7 +83,7 @@ static void UpdateArenaSequence(s32 mode) {
     /* The scene can still be playing its opening track after it enters gameplay mode. */
     if (mode == 13) {
         if (!Cinema_IsSequenceIdle()) {
-            if (!UI_SequencePending()) return;
+            if (!G_SequencePending()) return;
             CCinema_ProcessPendingTrack();
             if (!Cinema_IsSequenceActive()) return;
             Cinema_RequestSequenceFade();
@@ -95,7 +92,7 @@ static void UpdateArenaSequence(s32 mode) {
             return;
         }
     }
-    UI_SequenceEnd();
+    G_SequenceEnd();
 }
 
 
@@ -113,7 +110,6 @@ void UpdateGameMode(void *session) {
     field = ((GameSession *)session)->mode;
     fn = ((SessionUpdateHandler)(g_sessionCallbacks[field].update));
 #line 54
-    UI_Options_BootGameSettings();
     if (SkipBootSequence(session)) {
         fn = 0;
     } else {

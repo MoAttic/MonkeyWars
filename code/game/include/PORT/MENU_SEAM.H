@@ -50,6 +50,12 @@ void G_MenuOpened(int owner);
  */
 void G_MenuClosed(int owner);
 
+/**
+ * Steps the menu state that advances with game time: the title whoosh, the pause tab and the results countdown.
+ * Called once per game tick.
+ */
+void G_MenuFrameTick(void);
+
 #ifdef __cplusplus
 }
 #endif

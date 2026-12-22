@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -112,7 +113,6 @@ extern unsigned char g_actorParticleEffectSystem[];
 
 
 
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 extern void Playerai_StartDamageTimer(void *, f32, f32, int, s32);
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 #line 109
@@ -151,8 +151,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
 
     XPlus_FillMemory(&scratch, 0, 12);
     if (((Shared_Particle *)particle)->inst.type == 1039) {
-        SoundElement_PlaySoundAtPosition(3290, ((Shared_ActorView *)player)->position.vector,
-                      ((&((Shared_ActorView *)player)->position.vector)), -1);
+        G_SoundAt(3290, ((Shared_ActorView *)player)->position.vector, -1);
 #line 145
         Playerai_StartDamageTimer(player, 30.0f, 3.0f,
                      ((uintptr_t)(((Shared_Particle *)particle)->owner)), 0);
@@ -190,7 +189,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         Particle_SpawnChildEffect(particle, model, ((Shared_Particle *)particle)->space, 1);
     }
     if (contactSoundId != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)contactSoundId, ((Shared_Particle *)particle)->inst.pos, 0, -1);
+        G_SoundAt((s16)contactSoundId, ((Shared_Particle *)particle)->inst.pos, -1);
     }
     Particle_Release(&g_actorParticleEffectSystem, particle);
     Particle_StopSound(particle);

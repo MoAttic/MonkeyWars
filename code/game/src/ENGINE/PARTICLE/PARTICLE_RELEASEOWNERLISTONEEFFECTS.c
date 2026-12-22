@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "include_asm.h"
@@ -14,7 +15,7 @@
 #include "stddef.h"
 #include "TYPES.H"
 #include "particle/PARTICLE_RELEASEOWNERLISTONEEFFECTS.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
@@ -60,7 +61,6 @@ void Fx_AttachActorRibbon(void *, void *, int);
 
 /* Adds acceleration along a direction and clamps the resulting speed to its configured limit. */
 
-f32 R_Sqrtf(f32);
 
 void Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
@@ -256,7 +256,6 @@ void Particle_ReleaseObjectAndSound(void *object) {
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 extern unsigned char g_particleSecondaryContactPosition[];
 #define g_particleSecondaryContactPosition STORAGE_VIEW(g_particleSecondaryContactPosition, Triple)
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
     CQuatern q;
     CVector3 pos;
@@ -358,7 +357,7 @@ void Particle_InitializeAttachmentsAndSound(ObjParticleInitializeAttachmentsAndS
         case 34: case 95: case 96:
             Particle_PlayAttachedSound(actor,soundId); break;
         default:
-            SoundElement_PlaySoundAtPosition(soundId, *(CVector3 *)&actor->positionX, 0, -1); break;
+            G_SoundAt(soundId, *(CVector3 *)&actor->positionX, -1); break;
         }
     }
 }
@@ -391,7 +390,7 @@ void Particle_ApplyDirectionalAcceleration(DirectionalAccelerationParticle *part
  Graphu64_ScaleVector(&delta,dir,accel);
  velocity=&particle->velocity;
  Graphu64_AddVec3(velocity,velocity,&delta);
- length=R_Sqrtf(particle->velocity.x*particle->velocity.x+particle->velocity.y*particle->velocity.y+particle->velocity.z*particle->velocity.z);
+ length=sqrtf(particle->velocity.x*particle->velocity.x+particle->velocity.y*particle->velocity.y+particle->velocity.z*particle->velocity.z);
  limit=RW_BITS_TO_FLOAT(((struct ParamsParticleApplyDirectionalAcceleration *)(((struct LinkParticleApplyDirectionalAcceleration *)(particle->link))->params))->limit);
 #line 354
  if(accel>0.0f) { if(!(limit<length)) goto done; } else { if(!(length<limit)) goto done; } Graphu64_ScaleVector(velocity,dir,limit); done:;
@@ -494,8 +493,7 @@ void Particle_DispatchActorContactEvents(void *actor) {
         Particle_SpawnChildEffect(actor, model, ((Shared_Particle *)actor)->space, 1);
     }
     if (soundId != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)soundId,
-                      ((Shared_Particle *)actor)->inst.pos, 0, -1);
+        G_SoundAt((s16)soundId, ((Shared_Particle *)actor)->inst.pos, -1);
     }
 }
 
@@ -536,9 +534,7 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
         Particle_SpawnChildEffect(particle, childParticleType, ((Shared_Particle *)particle)->space, 1);
     }
     if (soundId != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)soundId,
-                      ((Shared_Particle *)particle)->inst.pos,
-                      ((&((Shared_Particle *)particle)->inst.pos)), ((s32)(particle)));
+        G_SoundAt((s16)soundId, ((Shared_Particle *)particle)->inst.pos, ((s32)(particle)));
 #line 490
     }
 }
@@ -580,8 +576,7 @@ void Particle_DispatchParticleContactEvents(void *particle) {
         Particle_SpawnChildEffect(particle, childParticleType, ((Shared_Particle *)particle)->space, 1);
     }
     if (soundId != 0xFFFF) {
-        SoundElement_PlaySoundAtPosition((s16)soundId,
-                      ((Shared_Particle *)particle)->inst.pos, 0, -1);
+        G_SoundAt((s16)soundId, ((Shared_Particle *)particle)->inst.pos, -1);
     }
 }
 

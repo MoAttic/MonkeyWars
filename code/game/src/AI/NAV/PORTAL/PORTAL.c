@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
@@ -179,8 +180,8 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
                     end = motion->base;
                     end.y += definition->height;
                     if (definition->radial != 0) {
-                        end.x += definition->radius * R_Sinf(definition->heading);
-                        end.z += definition->radius * R_Cosf(definition->heading);
+                        end.x += definition->radius * sinf(definition->heading);
+                        end.z += definition->radius * cosf(definition->heading);
                     }
                     distance = Graphu64_GetPointDistance(point, &start);
                     if (distance < best || best == -1.0f) {

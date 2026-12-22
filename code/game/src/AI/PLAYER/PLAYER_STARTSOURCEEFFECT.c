@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -6,7 +7,6 @@
 #include "COMMON/INTEGERSTATE1250.H"
 #include "TYPES.H"
 #include "COMMON/HOST_LIBC.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/KILL_LINE.H"
 
@@ -63,7 +63,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
         return;
     }
 
-    SoundElement_PlayFlatSound(2885);
+    G_SoundFlat(2885);
     state->pending = g_playerSourceEffectDuration;
     ((state->parent) = (source));
 #line 68

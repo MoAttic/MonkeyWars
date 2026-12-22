@@ -1,6 +1,6 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 extern int Graphu64_NextRandom(void);
-extern int SoundElement_HasActiveOrPendingSound(int);
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -21,7 +21,6 @@ extern int SoundElement_HasActiveOrPendingSound(int);
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 /* Apply player transitions, regional control gates, and localized linked-actor notifications. */
 
@@ -49,7 +48,6 @@ s32 Player_SetPlayerState(void *, void *, s32);
 void *Gsky_PostScaledScreenMessage(void *, void *, void *, f32); CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 s32 Gobjinst_GetModelRenderMode(void *);
 void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, s32 *, s32, s32); /* extern */
-s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32); /* extern */
 void Control_SetProfileMode(void *, s32);
 void Link_DispatchActorLinks(void *, s32, void *);
 void Link_DispatchObjectLinks(void *, s32, void *);
@@ -370,7 +368,7 @@ case 7:
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->segment, 1);
                     ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->reset = 0;
                     laterFlow->reset = 0;
-                    SoundElement_PlayFlatSound(720);
+                    G_SoundFlat(720);
                     resetMessageActor = ((void *)(g_transientPlayerList.actorList));
 #line 355
                     if (resetMessageActor != 0) {
@@ -429,12 +427,12 @@ case 7:
             if (state != 31) {
                 deathSound = Playerai_SelectCharacterSound(player, 5015);
             }
-            SoundElement_PlaySoundAtPosition(deathSound, player->position.vector, ((&player->position.vector)), -1);
+            G_SoundAt(deathSound, player->position.vector, -1);
         } else {
-            SoundElement_PlaySoundAtPosition(2555, player->position.vector, ((&player->position.vector)), -1);
+            G_SoundAt(2555, player->position.vector, -1);
 #line 405
         }
-        SoundElement_PlayFlatSound(530);
+        G_SoundFlat(530);
         if ((((struct Shared_ActorView *)player)->special != 0) || (deathEffectActorKind = ((struct Shared_ActorView *)player)->kind, (deathEffectActorKind == g_playerDeathEffectModelIds[0])) || (deathEffectActorKind == g_playerDeathEffectModelIds[1])) {
             spawnVector.x = player->position.vector.x;
             spawnVector.y = player->position.vector.y + g_playerDeathHeightOffsets.projectile;
@@ -637,8 +635,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if ((roll % 2) == 1) {
         if (((Shared_ActorView *)player)->health > 0) {
             s32 id = Playerai_SelectCharacterSound((struct Shared_ActorView *)player, 5005);
-            if (SoundElement_HasActiveOrPendingSound(id) == 0) {
-                SoundElement_PlaySoundAtPosition((s16)id, FIELD(CVector3, player, 8), ((((char *)player + 8))), -1);
+            if (G_SoundPlaying(id) == 0) {
+                G_SoundAt((s16)id, FIELD(CVector3, player, 8), -1);
 #line 608
             }
         }

@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "COMMON/WORLD.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -10,7 +12,6 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "COMMON/RESULTS.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "SYSTEM/LIST.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -21,7 +22,6 @@ extern u8 g_playerModelLighting[];
 extern u8 g_savedPlayerModelLighting[];
 extern u8 g_savedSecondaryMenuByteOptions[];
 extern u8 g_sceneLightDirection[];
-extern f32 R_Sqrtf(f32);
 extern void Graphu64_ScaleVector(f32 *, f32 *, f32);
 void Scene_LoadSceneLight(Shared_World *scene) {
     s32 i;
@@ -48,7 +48,7 @@ void Scene_LoadSceneLight(Shared_World *scene) {
 #line 42
     v[2] = ((struct CROMLevel_t *)(scene->levelInfo))->m_Direction[2];
 #line 43
-    length = R_Sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    length = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (length != 0.0f) {
         Graphu64_ScaleVector(v, v, g_lightDirectionLength / length);
         scene->lightDirection[0] = v[0];
@@ -57,8 +57,6 @@ void Scene_LoadSceneLight(Shared_World *scene) {
     }
 }
 void *Playerai_GetFirstPlayer(void *);
-void SoundVoicePool_StopAll(void *);
-s32 * SoundVoicePool_GetGlobalState(void);
 void Scene_ReleaseCachedGeometry(void *);
 void Player_ReleaseObjectHandles(void *);
 /* Shut down the subsystem, free its owned resources, and unlink its list. */
@@ -77,9 +75,8 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
     unsigned i;
     firstPlayer = Playerai_GetFirstPlayer(&g_playerViewRenderContext);
     if (firstPlayer) Player_ReleaseObjectHandles(firstPlayer);
-    SoundVoicePool_StopAll(SoundVoicePool_GetGlobalState());
-    SoundElement_ClearVoiceFlags();
-    SoundElement_StopAudioByMask(0x1000);
+    G_SoundStopAll();
+    G_SoundStopAll();
     for (i = 0; i < sizeof(handles) / sizeof(handles[0]); ++i) {
         if (*handles[i]) Cache_ReleaseResource(NULL, *handles[i]);
         *handles[i] = NULL;

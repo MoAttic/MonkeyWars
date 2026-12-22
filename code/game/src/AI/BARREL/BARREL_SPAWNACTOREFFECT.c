@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -130,14 +131,13 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
 
 /* 80213ED4_9.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
-extern f32 R_Sqrtf(f32);
 
 void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, CAIMovementInfo *result) {
     Graphu64_SubtractVectors(&result->first, &player->pos,
                   &motionState->position);
     result->first_normalized = result->first;
     Graphu64_NormalizeVec3(&result->first_normalized.x);
-    result->first_length = R_Sqrtf(
+    result->first_length = sqrtf(
         result->first.x * result->first.x +
         result->first.y * result->first.y +
         result->first.z * result->first.z);
@@ -146,7 +146,7 @@ void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, C
     result->flat.z = result->first.z;
     result->flat_normalized = result->flat;
     Graphu64_NormalizeVec3(&result->flat_normalized.x);
-    result->flat_length = R_Sqrtf(
+    result->flat_length = sqrtf(
         result->flat.x * result->flat.x +
         result->flat.y * result->flat.y +
         result->flat.z * result->flat.z);

@@ -184,7 +184,6 @@ struct ActorMotionState;
 struct Player;
 extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct ActorMotionState *guard, struct Player *actor);
 
-extern void SoundElement_StopAudioBySecondaryValue(s32);
 extern CVector3 g_particleZeroVector;
 
 #endif

@@ -9,7 +9,6 @@ s32 g_campaignCompletionMenuEnabled;
 struct PakRecord g_controllerPakChannelRecords[4];
 int g_controllerPakChannelStates[4];
 int g_controllerPakChannelStatuses[4];
-OSPfs g_controllerPakFileSystems[4];
 
 float g_matchResult5027TextEu = 0.00350000011f;
 float g_matchResult5011TextEu = 12.0f;

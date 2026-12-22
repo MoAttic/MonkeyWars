@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/VECTOR4F.H"
@@ -10,7 +11,6 @@
 #include "TYPES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Starts a player's secondary action: sets the request type to 1, refreshes the idle state when the current
  * action is not allowed, and when the player is flagged 0x4000, may fire and holds a charge either releases
@@ -33,7 +33,6 @@ extern unsigned char g_playerViewRenderContext[];
 
 extern int Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 #line 32
 extern s32 Player_GetPlayerIndex(void *, void *);
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
@@ -53,7 +52,7 @@ static inline s32 can_fire(char *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 52
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
@@ -82,12 +81,12 @@ void Weaponai_TryEnterAmmoCostState(Shared_Actor *actor, WeaponFireState *fireSt
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
                 __builtin_memcpy(&soundPosition, ((SharedPlayer *)(player))->views0.positionBits.positionWords, sizeof(soundPosition));
-                SoundElement_PlaySoundAtPosition(1070, soundPosition, ((&((SharedPlayer *)player)->views0.view8_2.position)), -1);
+                G_SoundAt(1070, soundPosition, -1);
             }
 #line 74
             Actor_RequestActorState(actor, fireState, 11);
         } else if (((SharedPlayer *)(player))->views5E8.view6B0_46.actionFlags & 0x4000) {
-            SoundElement_PlayFlatSound(3405);
+            G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
 #line 78
                 Gsky_PostTargetedScreenMessage(&((Shared_MenuData *)g_playerViewRenderContext)->object, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),

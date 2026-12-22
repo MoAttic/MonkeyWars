@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/TRIPLE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
@@ -45,10 +46,10 @@ void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale) {
         referenceAxis.z = 0.0f;
         referenceAxis.y = g_particleSineMotionOffsetY;
         Graphu64_CrossVectors(&perpendicularAxis, &referenceAxis, (CVector3 *)&travelDirection);
-        Graphu64_ScaleVector(&previousSineOffset, &perpendicularAxis, R_Sinf(((Shared_Particle *)particle)->sineAngleX) * ((Shared_Particle *)particle)->sineAmplitudeX * motionAmplitude);
+        Graphu64_ScaleVector(&previousSineOffset, &perpendicularAxis, sinf(((Shared_Particle *)particle)->sineAngleX) * ((Shared_Particle *)particle)->sineAmplitudeX * motionAmplitude);
         nextSineAngleX = ((Shared_Particle *)particle)->sineAngleX + (((Shared_Particle *)particle)->sineAngleSpeedX * motionAmplitude * g_frameElapsedTime);
         ((Shared_Particle *)particle)->sineAngleX = nextSineAngleX;
-        Graphu64_ScaleVector(&nextSineOffset, &perpendicularAxis, R_Sinf(nextSineAngleX) * ((Shared_Particle *)particle)->sineAmplitudeX * motionAmplitude);
+        Graphu64_ScaleVector(&nextSineOffset, &perpendicularAxis, sinf(nextSineAngleX) * ((Shared_Particle *)particle)->sineAmplitudeX * motionAmplitude);
         velocity = &((Shared_Particle *)particle)->inst.velocity;
         Graphu64_SubtractVectors(velocity, velocity, &previousSineOffset);
         Graphu64_AddVec3((CVector3 *) velocity, (CVector3 *) velocity, (CVector3 *) &nextSineOffset);
@@ -61,10 +62,10 @@ void Particle_UpdateSineMotion(void *particle, f32 amplitudeScale) {
         referenceAxis.y = g_particleSineMotionTargetY;
         Graphu64_CrossVectors(&sideAxis, &referenceAxis, (CVector3 *)&travelDirection);
         Graphu64_CrossVectors(&perpendicularAxis, &sideAxis, (CVector3 *)&travelDirection);
-        Graphu64_ScaleVector(&previousSineOffset, &perpendicularAxis, R_Sinf(((Shared_Particle *)particle)->sineAngleY) * ((Shared_Particle *)particle)->sineAmplitudeY * motionAmplitude);
+        Graphu64_ScaleVector(&previousSineOffset, &perpendicularAxis, sinf(((Shared_Particle *)particle)->sineAngleY) * ((Shared_Particle *)particle)->sineAmplitudeY * motionAmplitude);
         nextSineAngleY = ((Shared_Particle *)particle)->sineAngleY + (((Shared_Particle *)particle)->sineAngleSpeedY * motionAmplitude * g_frameElapsedTime);
         ((Shared_Particle *)particle)->sineAngleY = nextSineAngleY;
-        Graphu64_ScaleVector(&nextSineOffset, &perpendicularAxis, R_Sinf(nextSineAngleY) * ((Shared_Particle *)particle)->sineAmplitudeY * motionAmplitude);
+        Graphu64_ScaleVector(&nextSineOffset, &perpendicularAxis, sinf(nextSineAngleY) * ((Shared_Particle *)particle)->sineAmplitudeY * motionAmplitude);
         Graphu64_SubtractVectors(&((Shared_Particle *)particle)->inst.velocity, &((Shared_Particle *)particle)->inst.velocity, &previousSineOffset);
         Graphu64_AddVec3(&((Shared_Particle *)particle)->inst.velocity, &((Shared_Particle *)particle)->inst.velocity, &nextSineOffset);
         return;

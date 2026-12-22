@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
@@ -67,7 +67,7 @@ CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
     axis.z = 0.0f;
     Graphu64_CrossVectors(&cross, &axis, (CVector3 *)&bx);
 
-    magnitude = R_Sqrtf((cross.x * cross.x) +
+    magnitude = sqrtf((cross.x * cross.x) +
                               (cross.y * cross.y) +
                               (cross.z * cross.z));
     if (magnitude == 0.0f) {
@@ -81,12 +81,12 @@ CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
                               (axis.y * *(f32 *)&by) +
                               (axis.z * *(f32 *)&bz));
         angle *= ((struct PaddedFloatView *) ((f32 *) (&g_effectUpQuaternionConstants)))->value;
-        trig = R_Sinf(angle);
+        trig = sinf(angle);
         result.x = cross.x * trig;
         result.y = cross.y * trig;
         result.z = cross.z * trig;
         g_turretAimSine = trig;
-        result.w = R_Cosf(angle);
+        result.w = cosf(angle);
     }
     *out = result;
     return out;

@@ -11,7 +11,7 @@ extern void *g_resourceAllocationCandidate;
 #include "COMMON/ENTRYRECAT18V3.H"
 #include "TYPES.H"
 #include "COMMON/EXTERNS.H"
-#include "AUDIO/HASHTABLE.H"
+#include "ENGINE/CACHE_HASHTABLE.H"
 #include "TYPES.H"
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 #include "SYSTEM/LIST.H"

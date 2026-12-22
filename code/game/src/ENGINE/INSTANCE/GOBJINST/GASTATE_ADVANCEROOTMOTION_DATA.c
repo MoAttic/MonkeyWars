@@ -4,7 +4,7 @@
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
@@ -291,38 +291,38 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
 #line 281
         if (weapon != 0) {
             angle = 1.5707964f;
-            g_turretAimSine = R_Sinf(angle);
+            g_turretAimSine = sinf(angle);
             yaw.x = 0.0f;
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
-            yaw.w = R_Cosf(angle);
+            yaw.w = cosf(angle);
             MultiplyQuaternions(&result, &yaw, &((PlayerCameraTargetView *)weapon)->orientation);
         } else {
             angle = 1.5707964f;
             Player_BuildPlayerOrientation(player, &own);
-            g_turretAimSine = R_Sinf(angle);
+            g_turretAimSine = sinf(angle);
             yaw.x = 0.0f;
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
-            yaw.w = R_Cosf(angle);
+            yaw.w = cosf(angle);
             MultiplyQuaternions(&result, &yaw, &own);
         }
     } else if (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind == 4) {
 #line 300
-        sine = R_Sinf(((LevelActor *)actor)->pitch * 0.5f);
+        sine = sinf(((LevelActor *)actor)->pitch * 0.5f);
         pitch.x = sine;
         pitch.y = 0.0f;
         pitch.z = 0.0f;
         angle = ((LevelActor *)actor)->pitch * 0.5f;
         g_turretAimSine = sine;
-        pitch.w = R_Cosf(angle);
-        sine = R_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        pitch.w = cosf(angle);
+        sine = sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
         angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
-        yaw.w = R_Cosf(angle);
+        yaw.w = cosf(angle);
         MultiplyQuaternions(&both, &pitch, &yaw);
         base.x = 0.0f;
         base.y = 0.0f;
@@ -332,13 +332,13 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {
-        sine = R_Sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        sine = sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
         angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
-        yaw.w = R_Cosf(angle);
+        yaw.w = cosf(angle);
         MultiplyQuaternions(&result, &yaw, &((LevelActor *)actor)->rotation);
     }
     return result;
@@ -378,7 +378,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     Graphu64_TransformPoint(matrix, &local, &aim);
     i = 0;
     target = 0;
-    bestDot = R_Cosf(cone * 0.008726647f);
+    bestDot = cosf(cone * 0.008726647f);
     count = g_world.registeredCount;
     for (; i < count; i++) {
         entity = ((char *)(g_playerAimCandidateActors[i]));
@@ -401,13 +401,13 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
         Graphu64_CrossVectors(&axis, &aim, &best);
         Graphu64_NormalizeVec3(&axis);
         angle = Graphu64_ArcCos(bestDot);
-        angle *= R_Sqrtf(R_Sqrtf(1.0f - angle / (cone * 0.008726647f)));
+        angle *= sqrtf(sqrtf(1.0f - angle / (cone * 0.008726647f)));
         angle *= 0.5f;
-        g_turretAimSine = R_Sinf(angle);
+        g_turretAimSine = sinf(angle);
         turn.x = axis.x * g_turretAimSine;
         turn.y = axis.y * g_turretAimSine;
         turn.z = axis.z * g_turretAimSine;
-        turn.w = R_Cosf(angle);
+        turn.w = cosf(angle);
         MultiplyQuaternions(&result, &base, &turn);
         if (assist != 0) {
             *assist = turn;

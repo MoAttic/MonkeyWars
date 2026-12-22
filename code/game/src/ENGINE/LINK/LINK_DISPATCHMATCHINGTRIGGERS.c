@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
@@ -10,7 +11,6 @@
 #include "TYPES.H"
 #include "LINK/LINK_DISPATCHMATCHINGTRIGGERS.H"
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 
 /* 80277444_8.CPP */
@@ -18,9 +18,7 @@
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
-#include "T2SOUNDELEMENT/T2SOUNDELEMENT.H"
 typedef void (*NavPrimaryFn)(NavigationPlatform *, void *, Trigger *);
 typedef void (*NavSecondaryFn)(Trigger *);
 typedef struct NavCallbackPair { void *primary; void *secondary; } NavCallbackPair;
@@ -62,7 +60,7 @@ void Link_DispatchTrigger(Trigger *trigger) {
 #endif
                                              g_gameLoopFrameCount, triggerSoundWeight());
                 callback = gameplaySoundHook(trigger->sound);
-                if (callback != 0) SoundElement_PlayDialogGroup(callback);
+                if (callback != 0) G_SoundFlat(callback);
             }
             if (trigger->action >= 2) Track_RequestTrackByKey(trigger->action);
         }
@@ -185,10 +183,10 @@ void Link_CaptureActorTransform(void *actor, void *transform) {
 
 void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {
     if (trigger->trackArgument >= 256) {
-        SoundElement_PlayDialogGroup(trigger->trackArgument);
+        G_SoundFlat(trigger->trackArgument);
         return;
     }
-    SoundElement_SetMusicPlaybackEnabled(trigger->trackArgument);
+    G_MusicPlay(trigger->trackArgument);
 }
 
 void Link_DeactivateActorState(struct Shared_Actor *actor, s32 *stateFlags) {
@@ -207,15 +205,15 @@ void Link_DeactivateActorState(struct Shared_Actor *actor, s32 *stateFlags) {
 
 void Link_PlayTriggerSoundCallback(int unused0, int unused1, void *trigger) {
     TriggerSoundIdView *triggerRecord = trigger;
-    SoundElement_PlayFlatSound(triggerRecord->soundId);
+    G_SoundFlat(triggerRecord->soundId);
 }
 
 void Link_SelectTriggerMusic(void *trigger) {
-    SoundElement_SetMusicPlaybackEnabled((s32) (((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
+    G_MusicPlay((s32) (((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
 }
 
 void Link_PlayTriggerSound(void *trigger) {
-    SoundElement_PlayFlatSound((((struct TriggerSoundIdView *) ((s8 *) trigger))->soundId));
+    G_SoundFlat((((struct TriggerSoundIdView *) ((s8 *) trigger))->soundId));
 }
 
 /* 80279208.CPP */
@@ -235,11 +233,11 @@ extern void Scene_ActivateTriggersOfKind(Shared_World *world, s32 id);
 
 void Link_SetTriggerTrackCallback(int unused0, int unused1, void *trigger) {
     ResourceShortIdView *triggerRecord = trigger;
-    SoundElement_SetTrackAndPeriodicPlayback(triggerRecord->resourceId);
+    G_MusicPlay(triggerRecord->resourceId);
 }
 
 void Link_SetTriggerTrack(void *trigger) {
-    SoundElement_SetTrackAndPeriodicPlayback((((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
+    G_MusicPlay((((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
 }
 
 void Link_ClearActorStateBit(struct Shared_Actor *actor) {

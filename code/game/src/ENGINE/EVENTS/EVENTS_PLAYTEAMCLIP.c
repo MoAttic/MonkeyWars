@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -133,7 +134,7 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
         break;
     }
 
-    SoundElement_PlayPositionedSoundWithScale(clipParams.value, soundPosition, 0, selected, scale);
+    G_SoundAtGain(clipParams.value, soundPosition, selected, scale);
 }
 
 void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {

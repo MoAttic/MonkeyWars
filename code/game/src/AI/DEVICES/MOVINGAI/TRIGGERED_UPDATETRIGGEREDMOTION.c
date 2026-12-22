@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/OBJ.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "include_asm.h"
@@ -272,7 +273,6 @@ void *Playerai_GetRouteCursorNextPoint(struct Cursor *);
 
 void Graphu64_SubtractVectors(void *, void *, void *);
 
-f32 R_Sqrtf(f32);
 
 f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 
@@ -319,21 +319,21 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     base = &rider->base;
     point.y += segment->rise;
     if (segment->moving != 0) {
-        point.x += segment->radius * R_Sinf(segment->angle);
-        point.z += segment->radius * R_Cosf(segment->angle);
+        point.x += segment->radius * sinf(segment->angle);
+        point.z += segment->radius * cosf(segment->angle);
     }
     Graphu64_InterpolateVector(&rider->pos, t, base, &point);
     switch (segment->bobMode) {
     case 0:
-        rider->pos.y += segment->bob * R_Sinf(rider->phase);
+        rider->pos.y += segment->bob * sinf(rider->phase);
         break;
     case 1:
         phase = rider->phase;
         amp = 0.25f;
-        rider->pos.y += segment->bob * (R_Sinf(phase) * amp);
-        rider->pos.y += segment->bob * (R_Sinf(phase * 1.1f) * amp);
-        rider->pos.y += segment->bob * (R_Sinf(phase * 1.2f) * amp);
-        rider->pos.y += segment->bob * (R_Sinf(phase * 1.3f) * amp);
+        rider->pos.y += segment->bob * (sinf(phase) * amp);
+        rider->pos.y += segment->bob * (sinf(phase * 1.1f) * amp);
+        rider->pos.y += segment->bob * (sinf(phase * 1.2f) * amp);
+        rider->pos.y += segment->bob * (sinf(phase * 1.3f) * amp);
         break;
     }
     rider->pos.x += rider->shake.x;
@@ -395,7 +395,7 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
     initial = targetNode->pos;
     Graphu64_SubtractVectors(&vec0, &initial, &actor->positionX);
     segmentNode = Playerai_GetRouteCursorNextPoint(pathCursor);
-    targetDistance = R_Sqrtf(vec0.x * vec0.x + vec0.y * vec0.y + vec0.z * vec0.z);
+    targetDistance = sqrtf(vec0.x * vec0.x + vec0.y * vec0.y + vec0.z * vec0.z);
     arrivalRadius = targetNode->arrivalRadius;
     blendRate = segmentNode->directionBlendRate;
     if (arrivalRadius < 3.0f) {
@@ -461,7 +461,7 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
     half = segmentNode->flags;
     if (half & 1) {
         if (pathState->movementSpeed > 0.0f && !(half & 0x8000)) {
-            movementSpeed = pathState->movementSpeed + (R_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * (-pathState->movementSpeed * 0.5f);
+            movementSpeed = pathState->movementSpeed + (cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * (-pathState->movementSpeed * 0.5f);
             if (movementSpeed <= 0.3f) {
                 pathState->pauseRemaining = (f32) (segmentNode->pauseDuration * 15.0f);
                 movementSpeed = 0.0f;
@@ -477,11 +477,11 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
                     pathState->pauseRemaining = 0.0f;
                 }
             } else if (pauseOrDirectionZ == 0.0f) {
-                movementSpeed = pathState->movementSpeed + (R_Cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
+                movementSpeed = pathState->movementSpeed + (cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
             }
         }
     } else {
-        movementSpeed = pathState->movementSpeed + (R_Cosf(2.670354f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
+        movementSpeed = pathState->movementSpeed + (cosf(2.670354f) + 1.0f) * ((segmentNode->targetSpeed - pathState->movementSpeed) * 0.5f);
     }
     if (actor->inputFlags & 8) {
         movementSpeed = 0.0f;

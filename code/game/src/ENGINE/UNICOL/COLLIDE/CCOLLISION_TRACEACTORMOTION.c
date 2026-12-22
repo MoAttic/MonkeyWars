@@ -1,3 +1,4 @@
+#include <math.h>
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/MOTION_STEP.H"
@@ -75,7 +76,7 @@ s32 CCollision_TraceActorMotion(ActorMotion *object) {
     Graphu64_SubtractVectors(&object->velocity,
                   &object->end,
                   &object->start);
-    magnitude = R_Sqrtf(
+    magnitude = sqrtf(
         (object->velocity.x * object->velocity.x) +
         (object->velocity.y * object->velocity.y) +
         (object->velocity.z * object->velocity.z));

@@ -61,7 +61,6 @@ struct PakRecord;
 struct PakRecord {
     u8 present;
     char pad[7];
-    OSPfs pak;
 };
 
 

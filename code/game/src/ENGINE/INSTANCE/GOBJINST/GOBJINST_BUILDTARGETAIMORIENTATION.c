@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/PROBE.H"
 #include "COMMON/OBJ.H"
@@ -93,12 +94,12 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
     Graphu64_CrossVectors(&axis, &forward, &dir);
     Graphu64_NormalizeVec3(&axis);
     angle = Graphu64_ArcCos(forward.x * dir.x + forward.y * dir.y + forward.z * dir.z) * 0.5f;
-    scale = R_Sinf(angle);
+    scale = sinf(angle);
     turn.x = axis.x * scale;
     turn.y = axis.y * scale;
     turn.z = axis.z * scale;
     g_turretAimSine = scale;
-    turn.w = R_Cosf(angle);
+    turn.w = cosf(angle);
     if (actor != 0 && *(u8 *)actor == 1) {
         MultiplyQuaternions(&result, &aim, &turn);
     } else {
@@ -145,12 +146,12 @@ source_ready:
                           (up.y * source.y) +
                           (up.z * source.z));
     angle *= g_actorBoneAimAngleScale;
-    scale = R_Sinf(angle);
+    scale = sinf(angle);
     result.x = axis.x * scale;
     result.y = axis.y * scale;
     result.z = axis.z * scale;
     g_turretAimSine = scale;
-    result.w = R_Cosf(angle);
+    result.w = cosf(angle);
 
     return result;
 }

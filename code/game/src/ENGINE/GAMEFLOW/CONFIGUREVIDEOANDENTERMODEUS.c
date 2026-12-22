@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "include_asm.h"
 #include "COMMON/OBJRECAT26DD8.H"
@@ -30,7 +31,7 @@ void ConfigureVideoAndEnterModeUs(char *state) {
         SCR_W(state, 0x26DB0) = 0;
         SCR_W(state, 0x26DB8) = mode;
         Cinema_EndSequence();
-        SoundElement_StopAudioExceptKey(SOUND_MODE_ENTRY_KEPT_KEY);
+        G_SoundStopExcept(SOUND_MODE_ENTRY_KEPT_KEY);
         Control_SetControllerMode(0);
         handler = (void (*)(char *))g_GameFlowConfigurevideoandentermodeusPointerWords1[SCR_W(state, 0x26DB8) * 3];
         if (handler != 0) {
@@ -54,7 +55,7 @@ void Session_EnterPendingSessionMode(void *gameSession) {
         ((struct GameSession *)gameSession)->transitionTime = 0;
         ((struct GameSession *)gameSession)->mode = index;
         Cinema_EndSequence();
-        SoundElement_StopAudioExceptKey(SOUND_MODE_ENTRY_KEPT_KEY);
+        G_SoundStopExcept(SOUND_MODE_ENTRY_KEPT_KEY);
         Control_SetControllerMode(0);
         callback = ((void (*)(void *))(g_sessionCallbacks[((struct GameSession *)gameSession)->mode].initialize));
 #line 71

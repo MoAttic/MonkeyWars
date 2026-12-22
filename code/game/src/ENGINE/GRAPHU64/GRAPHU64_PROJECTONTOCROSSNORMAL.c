@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/GRAPHICS_MATRIX_AND_VECTOR_MATH.H"
@@ -6,7 +7,7 @@
 static inline void normalizeProjectionNormal(CVector3 *normal) {
     f32 length;
     f32 inverse;
-    length = R_Sqrtf(normal->x * normal->x + normal->y * normal->y + normal->z * normal->z);
+    length = sqrtf(normal->x * normal->x + normal->y * normal->y + normal->z * normal->z);
     if (length != 0.0f) {
         inverse = g_vectorVerticalAngleLowerConstants[0] / length;
         normal->x *= inverse;

@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
@@ -9,7 +10,6 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 
@@ -119,7 +119,7 @@ void Playerai_ToggleForceMarker(Shared_ActorView *player, s32 attract) {
 #line 116
         if (player->marker.time > 0.0f) {
             player->marker.time = 0;
-            SoundElement_PlayFlatSound(1400);
+            G_SoundFlat(1400);
             screen = ((void *)(player->message));
 #line 120
             if (screen == 0) return;
@@ -129,7 +129,7 @@ void Playerai_ToggleForceMarker(Shared_ActorView *player, s32 attract) {
             player->attract = attract;
             player->marker.time = 150.0f;
             buildForceMarkerTransform(player, attract, &player->aimNormal);
-            SoundElement_PlayFlatSound(1400);
+            G_SoundFlat(1400);
             screen = ((void *)(player->message));
 #line 129
             if (screen == 0) return;

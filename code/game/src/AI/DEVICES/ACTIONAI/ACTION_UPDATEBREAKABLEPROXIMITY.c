@@ -1,6 +1,7 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
-extern int SoundElement_PlayFlatSound(int);
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJ.H"
 #include "include_asm.h"
@@ -68,7 +69,7 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
 #line 64
                     LV_FIELD(table, s32, 116) = 1;
                     LV_FIELD(hit, s32, 300) = 1;
-                    SoundElement_PlayFlatSound(3597);
+                    G_SoundFlat(3597);
                 }
             }
         }
@@ -88,7 +89,7 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
         d.x = LV_FIELD(player, f32, 8) - LV_FIELD(self, f32, 8);
         d.y = LV_FIELD(player, f32, 12) - LV_FIELD(self, f32, 12);
         d.z = LV_FIELD(player, f32, 16) - LV_FIELD(self, f32, 16);
-        distance = R_Sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
         if ((f32)(s32)distance < 122.88f) {
             LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
             LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 144) = 1;
@@ -101,19 +102,19 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             switch (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 146)) {
 #line 95
             case 0:
-                SoundElement_PlayFlatSound(742);
+                G_SoundFlat(742);
                 break;
             case 1:
-                SoundElement_PlayFlatSound(740);
+                G_SoundFlat(740);
                 break;
             case 2:
-                SoundElement_PlayFlatSound(744);
+                G_SoundFlat(744);
                 break;
             case 3:
-                SoundElement_PlayFlatSound(748);
+                G_SoundFlat(748);
                 break;
             case 4:
-                SoundElement_PlayFlatSound(746);
+                G_SoundFlat(746);
                 break;
             }
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -187,7 +188,7 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, ActorMotionStat
         Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, fallback, ((void *)(gameplaySoundValue(index))), ((int)(object)), gameplaySoundWeight());
         index = record->soundIndex;
         callback = gameplaySoundHook(index);
-        if (callback != 0) SoundElement_PlayDialogGroup(callback);
+        if (callback != 0) G_SoundFlat(callback);
     }
     return 0;
 out1:

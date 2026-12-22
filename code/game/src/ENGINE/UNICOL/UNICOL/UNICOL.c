@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/GROUP.H"
@@ -155,8 +156,8 @@ s32 Unicol_MoveActorWithCollision(UnicolActor *actor, UnicolPosition pos, u32 *m
         } else {
             frame.heading = 0.0f;
         }
-        headingSine = R_Sinf(frame.heading);
-        headingCosine = R_Cosf(frame.heading);
+        headingSine = sinf(frame.heading);
+        headingCosine = cosf(frame.heading);
         frame.motionFlags &= ~0x2000;
         settingsFlags = *motionSettings;
         if (settingsFlags & 4) {

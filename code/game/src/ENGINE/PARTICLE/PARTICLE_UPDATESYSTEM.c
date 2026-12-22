@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
@@ -10,7 +11,6 @@
 #include "ENGINE/PARTICLE.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 extern char g_actorParticleScene, g_dynamicLightPool;
@@ -123,7 +123,6 @@ extern const f32 g_particleLightColorFadeScale,g_particleLightMovementDistanceSq
 extern void Particle_Update(void *),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *,void *);
 extern void Particle_SpawnChildEffect(void *,s32,s32,s32);
-extern int SoundElement_PlaySoundAtPosition(s16,CVector3,void *trackedPosition,s32);
 extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
 /* Frees a particle: runs its end hook (and its swoosh teardown when it has swooshes), hands its dynamic light back to
  * g_dynamicLightPool, drops one owner count, unlinks it from its active list onto the free list and, when flagged, from the
@@ -234,7 +233,7 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
                 Particle_SpawnChildEffect(p, particleType, p->m_Alignment, 1);
             }
             if (soundType != 0xFFFF) {
-                SoundElement_PlaySoundAtPosition(soundType, p->m_vPos, 0, -1);
+                G_SoundAt(soundType, p->m_vPos, -1);
             }
             if (!(p->m_dwFlags & 0x100)) {
                 continue;
@@ -554,7 +553,7 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
       }
       if (sound != 0xFFFF)
       {
-        SoundElement_PlaySoundAtPosition((s16) sound, actor->position, 0, -1);
+        G_SoundAt((s16) sound, actor->position, -1);
       }
       actor->flags |= 0x100;
       if (actor->flags & 0x100)
@@ -594,8 +593,8 @@ void Particle_ReleaseOwnerEmitters(DraftWorld827C8 *world, s32 owner)
 
   if (count)
   {
-    SoundElement_PlayFlatSound(2330);
-    SoundElement_PlayFlatSound(2330);
+    G_SoundFlat(2330);
+    G_SoundFlat(2330);
   }
 }
 
@@ -650,7 +649,7 @@ void Particle_RetireOwnedActors(ParticleOwnedActorWorld *world, void *owner) {
             if (animation != 0xFFFF)
                 Particle_SpawnChildEffect(actor, animation, actor->channel, 1);
             if (sound != 0xFFFF)
-                SoundElement_PlaySoundAtPosition((s16)sound, actor->position, 0, -1);
+                G_SoundAt((s16)sound, actor->position, -1);
             if (actor->flags & 0x100) {
                 if (!(actor->flags & 0x800)) {
                     Particle_FinishActorEffects(actor);

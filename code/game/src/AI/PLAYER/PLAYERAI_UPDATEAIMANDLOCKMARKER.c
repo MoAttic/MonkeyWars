@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
@@ -36,7 +37,6 @@ s32 CCollision_SweepPoint(char *, CVector3, CVector3, void *);
 void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
-f32 R_Sqrtf(f32);
 void Player_BuildAimMarkerMatrices(struct SharedPlayer *, CVector3 *, CVector3 *);
 CQuatern Playerai_ComputeAimRotation(void *, AimActor **, void *);
 CQuatern Gobjinst_BuildActorAimQuaternion(char *);
@@ -95,7 +95,7 @@ void Playerai_UpdateAimAndLockMarker(AimPlayer *player) {
             if (rayHitActor->kind == 1) {
                 if (((LevelActor *)rayHitActor)->flags & 0x300000) {
                     Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->pos, &actor->position.vector);
-                    hitDistance = R_Sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
+                    hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
                     direction = localForward;
                     Graphu64_NormalizeVec3(&direction);
                     Graphu64_ScaleVector(&probeLow.xyz, &direction, hitDistance);

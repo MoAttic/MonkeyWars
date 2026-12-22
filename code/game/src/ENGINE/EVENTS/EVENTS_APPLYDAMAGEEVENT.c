@@ -1,3 +1,5 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
@@ -302,7 +304,7 @@ static inline void hitImpulse(Shared_ReactionActor *source, Shared_ReactionActor
 #endif
         target->category == 2) {
         Graphu64_SubtractVectors(&direction, &source->position, &target->position);
-        distance = R_Sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+        distance = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         Graphu64_NormalizeVec3(&direction);
         if (!(radius <= distance)) {
             Graphu64_ScaleVector(out, &direction, (f32)copied.impulse * (((radius - distance) / radius) * k_damageEventScaleConstants[7]));
@@ -615,13 +617,13 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
         }
     }
 
-    SoundElement_PlayPositionedSoundWithScale(clipParams.frames, soundPosition, 0, selected, scale);
+    G_SoundAtGain(clipParams.frames, soundPosition, selected, scale);
 }
 
 void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
-    SoundElement_PlayDialogGroup(params.first);
+    G_SoundFlat(params.first);
 }
 
 void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 input, ContactEffectStyle paramsBits) {
@@ -709,7 +711,7 @@ void Events_ComputeRadialImpulse(struct Player *actor, u8 *other, PushStrength s
     if (*other == 2) {
 #endif
         Graphu64_SubtractVectors(&offset, &actor->pos, &((struct Player *)other)->pos);
-        distance = R_Sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+        distance = sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         Graphu64_NormalizeVec3(&offset.x);
         if (!(radius <= distance)) {
             Graphu64_ScaleVector(out, &offset, (f32)scale.value * (((radius - distance) / radius) * k_damageEuropeanFalloffScale[0]));

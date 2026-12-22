@@ -3,7 +3,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #line 1
 #include "COMMON/GAMEPLAY_CAMERA.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/WORLD.H"
@@ -244,8 +244,15 @@ static inline void quatToMtx(PoseMatrix m, CQuatern *q, CVector3 *t) {
     m[3][3] = 1.0f;
 }
 
+/** Converts a float to a 32 bit word, truncating toward zero and saturating at the word limits. */
+static u32 R_F32ToU32(f32 value) {
+    if (isnan(value)) return 0x7FFFFFFFu;
+    if (value >= 4294967296.0f) return 0xFFFFFFFFu;
+    if (value <= -2147483648.0f) return 0x80000000u;
+    return value < 0.0f ? (u32)(s32)value : (u32)value;
+}
+
 static inline void packMtx(u32 *out, PoseMatrix m) {
-    extern u32 R_F32ToU32(f32);
     u32 *hi = out;
     u32 *lo = out + 8;
     u32 e1;

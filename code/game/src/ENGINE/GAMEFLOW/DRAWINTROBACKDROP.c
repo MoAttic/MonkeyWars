@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include <stddef.h>
@@ -70,7 +71,7 @@ void Session_DrawRoundTimeoutSession(GameSession *session) {
 
 void Session_ResetSceneForIntro(void *owner) {
     GameSession *session = owner;
-    SoundElement_SetMusicPlaybackEnabled(0);
+    G_MusicPlay(0);
     g_gameSettings.counters.transitionActive = 0;
     g_gameSettings.counters.first = 0;
     g_gameSettings.defaults.enabled = 1;

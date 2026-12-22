@@ -113,7 +113,6 @@ void InitFrameRing(RenderState *state) {
 
     } while (i < count);
     AdvanceDisplayFrame(&state->ring.display);
-    SoundElement_InitializeContext();
 }
 
 /**

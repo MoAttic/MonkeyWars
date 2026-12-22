@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
@@ -58,6 +59,6 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
 #endif
     }
     if (gameplaySoundHook(params.active) != 0) {
-        SoundElement_PlayDialogGroup(gameplaySoundHook(params.active));
+        G_SoundFlat(gameplaySoundHook(params.active));
     }
 }

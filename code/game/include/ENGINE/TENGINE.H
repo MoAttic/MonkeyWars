@@ -1,7 +1,8 @@
 #ifndef ENGINE_TENGINE_H
 #define ENGINE_TENGINE_H
 #include "TYPES.H"
-extern void Textload_PrepareTextureVariation();
+struct ResourceHandleView;
+extern void Textload_PrepareTextureVariation(s32 index, struct ResourceHandleView *resource);
 extern s32 g_artsendTextureFrameSelection;
 extern s32 g_artsendActionMappingSelection;
 extern s32 g_artsendTextureResetWordOne;

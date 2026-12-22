@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -8,7 +9,6 @@
 
 extern f32 CCollision_GetSurfaceHeight(struct Query *, f32, f32);
 
-extern f32 R_Sqrtf(f32);
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
@@ -84,7 +84,7 @@ void CCollision_ProjectSegmentOntoSurface(CollisionSegmentSurface *segment, stru
         segment->height = start;
         return;
     }
-    share = R_Sqrtf(flat / total);
+    share = sqrtf(flat / total);
     node = segment->node;
     nx = segment->x0 + (share * (segment->x1 - segment->x0));
     segment->height = start + (share * span);

@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -8,7 +9,6 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -135,7 +135,7 @@ s32 Weapon_CheckProfileFirePermission(WeaponPlayerPermissionView *pThis) {
     }
     result = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[pThis->character], pThis->weapon);
     if (result == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (pThis->hud != 0) {
             s32 player = Player_GetPlayerIndex(&g_playerViewRenderContext, pThis);
             Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, pThis->hud,
@@ -185,7 +185,7 @@ int Weapon_CheckSinglePlayerFirePermission(WeaponPlayerPermissionView *player) {
     }
     result = Player_GetProfileAchievementFlag((char *)&g_localPlayerProfiles[player->character], player->weapon);
     if (result == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(player->hud))!= 0) {
 #line 184
             Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), ((void *)(player->hud)), ((void *)(g_weaponLockedNoticeText)),
@@ -399,8 +399,7 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
         } else {
             switch (state->selectedAction) {
             case 8:
-                SoundElement_PlaySoundAtPosition(2622, state->pos,
-                              ((&state->pos)), -1);
+                G_SoundAt(2622, state->pos, -1);
 #line 379
             case 0:
             case 14:

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
@@ -81,7 +82,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawVi
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
     mount=((struct Mount *)(((Shared_ActorView *)player)->mount));
 #line 82
-    wave=R_Cosf(player->views5E8.view838_114.rideTime*g_playerRideWaveFrequency);
+    wave=cosf(player->views5E8.view838_114.rideTime*g_playerRideWaveFrequency);
     wave=(((wave+g_playerRideWaveInputOffset)*g_playerRideWaveInputScale+g_playerRideWaveOutputOffset)*g_playerRideWaveOutputScale);
     time=player->views5E8.view838_114.rideTime;
     sway=player->views5E8.view69C_40.stick; sway*=wave;

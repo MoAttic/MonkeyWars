@@ -1,9 +1,9 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Sets the resource transition state and sound, while its adjacent helper refreshes the controller-option bit. */
 
@@ -14,7 +14,7 @@ void Scene_SetSelection(void *storage, int selection, int mode) {
  state->frozen = 1;
  state->selectionState = mode;
  state->selectionValues[1] = selection;
- if(mode==2 && selection!=999)SoundElement_PlayFlatSound(540);
+ if(mode==2 && selection!=999)G_SoundFlat(540);
 }
 void Scene_LoadSelectionLighting(Shared_World *state) {
  Scene_LoadSceneLight((Shared_World *)state);

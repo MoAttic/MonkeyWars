@@ -20,25 +20,6 @@
 typedef void (*CacheDecodeFn)(uintptr_t argument, ResourceLoadRequest *request);
 
 /**
- * Reads bytes of the base asset image into memory. Defined by the pack plugin in code/assets.
- * @param source Offset of the first byte in the base asset image.
- * @param bytes Number of bytes to read.
- * @param destination Buffer of at least bytes bytes.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
- */
-extern int Pack_ReadSource(uint32_t source, uint32_t bytes, void *destination);
-
-/**
- * Locates one section of a pack in the base asset image. Defined by the pack plugin in code/assets.
- * @param directory Pack directory the section belongs to.
- * @param bankOffset Offset of the bank inside the pack.
- * @param sectionIndex Section number inside the pack.
- * @param sectionSizeOut Receives the section size in bytes.
- * @return Source offset of the section for Cache_RequestResource.
- */
-extern s32 Pack_LocateSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
-
-/**
  * Binds the load queue to the shared worker pool. Called once from G_Init.
  * @return MOTECH_OK on success or MOTECH_ERR_CONTRACT when the pool is absent.
  */

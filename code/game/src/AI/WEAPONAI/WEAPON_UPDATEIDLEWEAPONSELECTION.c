@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -21,7 +22,6 @@ extern unsigned char g_weaponActionRecords[];
 #define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
 
 extern int Weaponai_FindNextUsableWeapon(void *player);
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 position, void *trackedPosition, s32 ownerId);
 
 void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireState) {
     s32 state;
@@ -56,21 +56,15 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
             mode = audio->m_nFragTagSkin;
             switch (mode) {
             case 0:
-                SoundElement_PlaySoundAtPosition(6305,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              ((&((Player *)actor)->pos)), -1);
+                G_SoundAt(6305, ((Shared_ActorView *)actor)->position.vector, -1);
 #line 57
                 break;
             case 1:
-                SoundElement_PlaySoundAtPosition(6505,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              ((&((Player *)actor)->pos)), -1);
+                G_SoundAt(6505, ((Shared_ActorView *)actor)->position.vector, -1);
 #line 62
                 break;
             case 2:
-                SoundElement_PlaySoundAtPosition(6405,
-                              ((Shared_ActorView *)actor)->position.vector,
-                              ((&((Player *)actor)->pos)), -1);
+                G_SoundAt(6405, ((Shared_ActorView *)actor)->position.vector, -1);
 #line 67
                 break;
             }

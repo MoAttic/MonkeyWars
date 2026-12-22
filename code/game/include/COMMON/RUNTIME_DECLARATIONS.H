@@ -46,9 +46,7 @@ struct OSIoMesg {
 #include "COMMON/GROUP.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/MANAGER.H"
-#include "COMMON/AUDIO_CONTEXT.H"
 #include "COMMON/OBJRECAT4V6.H"
-#include "COMMON/SOUNDVOICEPOOL.H"
 #include "COMMON/LIGHTDATA.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/MTX.H"
@@ -66,7 +64,6 @@ struct OSIoMesg {
 #include "COMMON/OSTASK_T.H"
 #include "COMMON/OSVISCALE.H"
 #include "COMMON/CTX.H"
-#include "COMMON/AUDIO_LOADDECODEDSAMPLES.H"
 #include "COMMON/CHEATCODE.H"
 #include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/NODERECAT2A8.H"
@@ -972,7 +969,6 @@ extern s16 DEBUG_LINK_DATA_REGISTER;
 extern s32 g_creditsSkipRequested;
 
 
-extern char g_controllerAccessMessages[];
 
 extern char g_SelectPromptTextGroupTwoCase2Text[];
 

@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/TRIPLE.H"
@@ -7,7 +8,7 @@
 #include "COMMON/S1.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 #include "SYSTEM/DEFS.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "SYSTEM/LIST.H"
@@ -56,7 +57,6 @@ extern void Playerai_StartTransitionState(void *, int);
 extern void Fx_AttachActorRibbon(void *, ParticleEffect *, s32);
 extern void *Gdynlight_AllocateWorldLight(void *, s32);
 extern void Particle_PlayAttachedSound(ParticleEffect *, s32);
-extern int SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 extern void Gregion_ShiftColorHue(s8, u8, u8, u8, u8 *, u8 *, u8 *);
 
 extern void Gregion_DarkenColor(u8, u8, u8, u8, u8 *, u8 *, u8 *);
@@ -696,7 +696,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                             Particle_PlayAttachedSound(effect, sound);
                             break;
                         default:
-                            SoundElement_PlaySoundAtPosition(sound, effect->pos, 0, -1);
+                            G_SoundAt(sound, effect->pos, -1);
                             break;
                     }
                 }

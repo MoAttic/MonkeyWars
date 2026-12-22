@@ -4,7 +4,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "TYPES.H"
 #include "AI/NAV/COMBATINIT.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "ENGINE/GRAPHU64_MATH.H"
 
 /* 802106E0_15.CPP */
 #if !(defined(VERSION_DE))

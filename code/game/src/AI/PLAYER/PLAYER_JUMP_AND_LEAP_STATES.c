@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
@@ -135,21 +136,15 @@ void Player_BeginJump(Player *player, void *bodyActor) {
             mode = audio->m_nFragTagSkin;
             switch (mode) {
         case 0:
-            SoundElement_PlaySoundAtPosition(6305,
-                          player->pos,
-                          ((&player->pos)), -1);
+            G_SoundAt(6305, player->pos, -1);
 #line 134
             break;
         case 1:
-            SoundElement_PlaySoundAtPosition(6505,
-                          player->pos,
-                          ((&player->pos)), -1);
+            G_SoundAt(6505, player->pos, -1);
 #line 139
             break;
         case 2:
-            SoundElement_PlaySoundAtPosition(6405,
-                          player->pos,
-                          ((&player->pos)), -1);
+            G_SoundAt(6405, player->pos, -1);
 #line 144
             break;
             }

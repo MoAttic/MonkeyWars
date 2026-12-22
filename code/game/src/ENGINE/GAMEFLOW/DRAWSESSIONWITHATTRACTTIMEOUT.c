@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "PORT/BOOT_SEQUENCE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
 #include "COMMON/VECTOR4F.H"
@@ -17,10 +18,6 @@
 
 extern s32 Cinema_IsSequenceIdle(void);
 
-extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
-extern int UI_SequenceTake(void);
-extern int UI_SequenceEnterTake(void);
-extern void UI_BootStart(void);
 extern void BeginModeTransition(GameSession *session, s32 targetMode);
 #line 19
 void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target) {
@@ -29,7 +26,7 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
 
     if ((session->mode == 11 || session->mode == 12) &&
         !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive) {
-        if (UI_SequenceEnterTake()) {
+        if (G_SequenceEnterTake()) {
             BeginModeTransition(session, target);
             return;
         }
@@ -71,7 +68,7 @@ extern void Gsky_DrawPlayerListNoOp(void);
 extern void DrawSessionFade(struct GameSession *session);
 
 static void ReturnFromAttract(GameSession *session) {
-    UI_SequenceEnd();
+    G_SequenceEnd();
     stopRoundPlatform();
     SmXlate_SwitchScreen(2);
     BeginModeTransition(session, 8);
@@ -86,7 +83,7 @@ void DrawSessionWithAttractTimeout(void *session) {
     f32 value;
 
     state = session;
-    if (g_attractTimeoutEnabled == 1 && UI_SequenceTake()) {
+    if (g_attractTimeoutEnabled == 1 && G_SequenceTake()) {
         g_attractTimeoutEnabled = 0;
         ReturnFromAttract(state);
     }
@@ -96,7 +93,7 @@ void DrawSessionWithAttractTimeout(void *session) {
         if (g_attractTimeoutBegin < value) {
             if (g_attractTimeoutFinish < value) {
                 g_attractTimeoutEnabled = 0;
-                UI_BootStart();
+                G_BootStart();
 #line 72
 
 #if defined(VERSION_EU)
@@ -179,7 +176,7 @@ extern void DrawSessionFade(GameSession *);
 void Session_DrawSessionWithRoundTimeout(GameSession *session) {
     CGameStatus *counters = &g_gameSettings.counters;
     f32 time;
-    if (counters->transitionActive == 1 && UI_SequenceTake()) {
+    if (counters->transitionActive == 1 && G_SequenceTake()) {
         counters->transitionActive = 0;
         ReturnFromAttract(session);
     }
@@ -189,7 +186,7 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
         if (g_roundTimeoutBegin < time) {
             if (g_roundTimeoutFinish < time) {
                 counters->transitionActive = 0;
-                UI_BootStart();
+                G_BootStart();
 #line 158
                 stopRoundPlatform();
                 SmXlate_SwitchScreen(2);

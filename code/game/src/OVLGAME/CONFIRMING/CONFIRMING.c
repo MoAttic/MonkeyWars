@@ -125,7 +125,6 @@ s32 Confirming_SelectToggleRowText(ToggleRowTextView *row) {
 #endif
 
 /* note: Clears eight status bytes and selects the first available profile. */
-void SoundElement_DisableMusicGainOverride(void);
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 extern unsigned char g_controllerProfiles[];
 #define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, s32)
@@ -167,7 +166,6 @@ void Confirming_SelectConfirmingController(MenuControllerSelectionView *menuOwne
             break;
         }
     }
-    SoundElement_DisableMusicGainOverride();
 }
 
 /** Dispatches to Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog or Control_DisableControllerPakDe with a byte read from menuStorage->widget->controllerPort, chosen by enabled. */

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "MENU/TEAMMENU.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -57,7 +58,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
             if (menu->cursor == item->slot) {
-                red = R_Cosf(menu->spin) * 63.0f + 192.0f;
+                red = cosf(menu->spin) * 63.0f + 192.0f;
                 alpha = 1.0f;
                 green = red;
                 blue = red;

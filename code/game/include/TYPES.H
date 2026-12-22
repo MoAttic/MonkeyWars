@@ -105,18 +105,12 @@ extern void List_DropIntrusiveHead(IntrusiveList *list);
 
 struct RecordD90;
 
-extern s32 Audio_ReleaseMatchingExclusiveVoice(struct RecordD90 *record, s16 value, s16 id);
 
-extern void Audio_SetVoiceTrackId(void *voice, int newTrackId);
 
-extern void SoundElement_PlayDialogGroup(s32 callback);
 
-extern void SoundElement_StopAudioExceptKey(s32 retainedKey);
 
 #include "PORT/MUSIC_TRACKS.H"
-extern void SoundElement_SetMusicPlaybackEnabled(s32 a);
 
-extern void SoundElement_SetClampedAudioLevel(f32 level);
 
 extern int Control_IsLeftPressed(struct ControllerProfile *object);
 
@@ -234,9 +228,7 @@ extern void alCopy(unsigned char *source, unsigned char *destination, int count)
 
 
 
-extern float R_Cosf(float x);
 
-extern float R_Sinf(float x);
 
 extern unsigned int Control_StopMotorEu(void *motorContext);
 

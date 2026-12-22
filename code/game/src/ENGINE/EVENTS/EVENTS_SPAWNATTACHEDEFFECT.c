@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
@@ -10,7 +11,6 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-#include "T2SOUNDELEMENT/T2SOUNDELEMENT.H"
 
 /* Spawns an effect of the given kind for an object through Animpool_SpawnAnimationObject at the object's position with its velocity (none when the object is inactive) and a uniform scale; kind 0x40C instead starts at the camera with no velocity and, once spawned, follows the camera's target through Particle_GetEffectResource, and kinds 0x474 to 0x477 attach to the host's partner effect for active flagged hosts, otherwise the effect is started through Animpool_ReleaseSceneEffect. */
 
@@ -159,7 +159,7 @@ void Events_PlayTeamEffect(SoundActor *actor, SoundSource *source, s32 unused,
             }
             break;
         }
-        SoundElement_PlayPositionedSoundWithScale(params.value, position, 0, owner, gain);
+        G_SoundAtGain(params.value, position, owner, gain);
     }
 }
 #if defined(__has_include)

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/VECTOR4F.H"
@@ -186,7 +187,6 @@ void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 f32 Nav_SteerTowardPoint(PlayerAimBrainView *, CVector3 *, f32, f32);
 void Scaled_SetPitchFromAngle(PlayerAimBrainView *, f32);
 void Portal_DispatchActorBehavior(AiController *);
-float R_Sqrtf(float);
 NavigationPoint *Portal_GetGraphPoint(CNavData *,s32);
 void *Portal_GetStridedTableEntry(CNavData *,s32);
 extern NavigationSearchNode *Portal_FindSearchNode(void *, s32);
@@ -259,7 +259,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         if (controller->linkTraversalPhase == 0) {
                             start = Portal_GetGraphPoint(graph, controller->current);
                             Graphu64_SubtractVectors(&delta, pos, &start->position);
-                            if (!(R_Sqrtf(delta.x * delta.x + delta.z * delta.z) < g_jumpLinkStartDistance)) {
+                            if (!(sqrtf(delta.x * delta.x + delta.z * delta.z) < g_jumpLinkStartDistance)) {
                                 controller->destination = start->position;
                                 return;
                             }
@@ -339,7 +339,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             }
                             Graphu64_SubtractVectors(&delta, pos, &((struct NavigationPlatform *)(Portal_FindSearchNode(graph, controller->current)->platform))->pos);
 #line 328
-                            gap = R_Sqrtf(delta.x * delta.x + delta.z * delta.z);
+                            gap = sqrtf(delta.x * delta.x + delta.z * delta.z);
                             if (riding != 0 && gap < g_platformRiderHorizontalTolerance) {
                                 controller->linkTraversalPhase = 3;
                             } else {
@@ -454,7 +454,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
         position = &player->pos;
         falling = ((LevelActor *)player)->motionState & 0x1000;
         Graphu64_SubtractVectors(&delta, destination, position);
-        distance = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         graph = &g_navigationGraph;
         if (falling) {
             if (g_playerSteeringFallDistance < distance) {
@@ -464,7 +464,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
                 }
                 if ((jumping || falling) && controller->airPitchNode) {
                     value = delta.y;
-                    Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, R_Sqrtf(delta.x * delta.x + delta.z * delta.z)));
+                    Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
                     ((Shared_ActorView *)player)->forwardInput = g_playerSteeringFirstAirForward;
                 }
             }
@@ -472,13 +472,13 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
             angle = ((LevelActor *)controller->player)->yaw + g_playerSteeringHeadingOffset;
 #line 455
-            facing.x = R_Sinf(angle);
+            facing.x = sinf(angle);
             facing.y = 0.0f;
-            facing.z = R_Cosf(angle);
+            facing.z = cosf(angle);
             angle = XMath_EvaluateArcTangentTwo(controller->destination.z - position->z, controller->destination.x - position->x);
-            desired.x = R_Cosf(angle);
+            desired.x = cosf(angle);
             desired.y = 0.0f;
-            desired.z = R_Sinf(angle);
+            desired.z = sinf(angle);
             ((Shared_ActorView *)player)->forwardInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
             if (graph != 0 && controller->current != -1) {
                 angle = 0.0f;
@@ -488,8 +488,8 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             tangent.z -= controller->destination.z;
             navigationTurnLeft(&tangent);
             value = XMath_EvaluateArcTangentTwo(tangent.z, tangent.x);
-            tangent.x = R_Cosf(value);
-            tangent.z = R_Sinf(value);
+            tangent.x = cosf(value);
+            tangent.z = sinf(value);
             projection = desired.x * tangent.x + desired.y * tangent.y + desired.z * tangent.z;
             tangent.x *= projection;
             tangent.z *= projection;
@@ -499,7 +499,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
         }
         if ((jumping || falling) && controller->airPitchNode) {
             value = delta.y;
-            Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, R_Sqrtf(delta.x * delta.x + delta.z * delta.z)));
+            Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
             ((Shared_ActorView *)player)->forwardInput = g_playerSteeringAirForward;
         }
         if (((Shared_ActorView *)controller->player)->action == 15) {
@@ -565,7 +565,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
         position = &player->pos;
         falling = ((LevelActor *)player)->motionState & 0x1000;
         Graphu64_SubtractVectors(&delta, destination, position);
-        distance = R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         graph = &g_navigationGraph;
         if (falling) {
             if (g_targetSteeringFallDistance < distance) {
@@ -575,16 +575,16 @@ void Nav_UpdateTargetSteering(AiController *controller) {
                 }
                 if ((jumping || falling) && controller->airPitchNode) {
                     value = delta.y;
-                    Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, R_Sqrtf(delta.x * delta.x + delta.z * delta.z)));
+                    Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
                     ((Shared_ActorView *)player)->forwardInput = g_targetSteeringFirstAirForward;
                 }
             }
         } else {
             angle = ((LevelActor *)controller->player)->yaw + g_targetSteeringHeadingOffset;
 #line 559
-            facing.x = R_Sinf(angle);
+            facing.x = sinf(angle);
             facing.y = 0.0f;
-            facing.z = R_Cosf(angle);
+            facing.z = cosf(angle);
             desired.x = controller->destination.x - position->x;
             desired.z = controller->destination.z - position->z;
             desired.y = 0.0f;
@@ -596,8 +596,8 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             tangent.z -= controller->destination.z;
             navigationTurnLeft(&tangent);
             value = XMath_EvaluateArcTangentTwo(tangent.z, tangent.x);
-            tangent.x = R_Cosf(value);
-            tangent.z = R_Sinf(value);
+            tangent.x = cosf(value);
+            tangent.z = sinf(value);
             projection = desired.x * tangent.x + desired.y * tangent.y + desired.z * tangent.z;
             tangent.x *= projection;
             tangent.z *= projection;
@@ -611,7 +611,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
         }
         if ((jumping || falling) && controller->airPitchNode) {
             value = delta.y;
-            Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, R_Sqrtf(delta.x * delta.x + delta.z * delta.z)));
+            Scaled_SetPitchFromAngle(controller, XMath_EvaluateArcTangentTwo(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
             ((Shared_ActorView *)player)->forwardInput = g_targetSteeringAirForward;
         }
         if (((Shared_ActorView *)controller->player)->action == 15) {

@@ -1,5 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-extern _Bool pack_pack_ram_records(const void *, int, unsigned int *, unsigned int *, void **);
+#include "PORT/GAME_FAIL.H"
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
@@ -17,7 +18,6 @@ extern _Bool pack_pack_ram_records(const void *, int, unsigned int *, unsigned i
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
-#include "PORT/UI_OPTIONS.H"
 
 /* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
  * count through total (0 outside every sector). */
@@ -43,14 +43,19 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
     if (sector == 0) {
         *total = 0;
     } else {
-        /* The record block is read through its bounds. A count or stride past the section is a named stop in
-         * pack_pack_ram_records; only a run-on diagnostic boot goes on, with no volumes. */
-        unsigned int blockCount = 0, blockStride = 0;
-        void *records = 0;
+        /* The record block of section 2 is the stride, the count and count * stride bytes. A block that does not fit
+         * its section stops the game. */
+        void *pack = (void *)((WorldSectorModel *)(sector->resource))->pack;
+        const unsigned int *block = GetPackSection(pack, 2);
+        const unsigned int blockStride = block[0];
+        const unsigned int blockCount = block[1];
         (void)list;
-        volumeCount = pack_pack_ram_records(((void *)(((WorldSectorModel *)(sector->resource))->pack)), 2,
-                                            &blockCount, &blockStride, &records) ? (s32)blockCount : 0;
-        base = records;
+        if ((unsigned long long)blockCount * blockStride + 8u > (unsigned long long)GetPackSectionSize(pack, 2)) {
+            G_Fatal("the light volume block of a sector holds %u records of %u bytes past its section", blockCount,
+                    blockStride);
+        }
+        volumeCount = (s32)blockCount;
+        base = (void *)(block + 2);
 #line 45
         for (i = 0; i < volumeCount; i++) {
             Box *bounds;

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "include_asm.h"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -23,7 +24,7 @@ f32 Gobjinst_GetRootMeanSquareScale(void *target) {
     float scaleX = ((LevelActor *)target)->scale.x;
     float scaleY = ((LevelActor *)target)->scale.y;
     float scaleZ = ((LevelActor *)target)->scale.z;
-    return R_Sqrtf(((scaleX * scaleX) + (scaleY * scaleY) + (scaleZ * scaleZ)) * (0.3333333432674408f));
+    return sqrtf(((scaleX * scaleX) + (scaleY * scaleY) + (scaleZ * scaleZ)) * (0.3333333432674408f));
 }
 
 f32 Gobjinst_GetModelParticleScale(void *actor) {

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
 #include "COMMON/GAMEPLAY_ROUND_RULES.H"
@@ -273,7 +274,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
                 up.z = 0;
                 up.y = 1.0f;
                 Graphu64_CrossVectors(&side, &up, &travel);
-                Graphu64_ScaleVector(&offset, &side, R_Sinf(particle->sineAngleX) * -particle->sineAmplitudeX * wobbleFade);
+                Graphu64_ScaleVector(&offset, &side, sinf(particle->sineAngleX) * -particle->sineAmplitudeX * wobbleFade);
                 Graphu64_AddVec3(&position, &position, &offset);
             }
             if (particle->sineAmplitudeY < 0.0f) {
@@ -282,7 +283,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
                 up.y = 1.0f;
                 Graphu64_CrossVectors(&across, &up, &travel);
                 Graphu64_CrossVectors(&side, &across, &travel);
-                Graphu64_ScaleVector(&offset, &side, R_Sinf(particle->sineAngleY) * -particle->sineAmplitudeY * wobbleFade);
+                Graphu64_ScaleVector(&offset, &side, sinf(particle->sineAngleY) * -particle->sineAmplitudeY * wobbleFade);
                 Graphu64_AddVec3(&position, &position, &offset);
             }
         }
@@ -417,9 +418,9 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         strengthSq = strength * strength;
         swing = strengthSq * PARTICLE_QUIVER_SWING;
         Graphu64_BuildTranslationMatrix(quivering, 0.0f, 0.0f, -PARTICLE_QUIVER_PIVOT);
-        yawWave = R_Sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
+        yawWave = sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
         YawMatrix(quivering, swing * yawWave);
-        PitchMatrix(quivering, swing * R_Sinf(strengthSq * (14 * RW_PI_F6)));
+        PitchMatrix(quivering, swing * sinf(strengthSq * (14 * RW_PI_F6)));
         TranslateMatrix(quivering, 0.0f, 0.0f, PARTICLE_QUIVER_PIVOT);
         Graphu64_MultiplyAffineMatrices(orientation, quivering, world);
         Graphu64_ClampMatrixToFixedRange(orientation);

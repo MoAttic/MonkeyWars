@@ -15,7 +15,6 @@
 #include "COMMON/OBJRECAT4V7.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "include_asm.h"
-#include "RSP/GEOMETRY_DRAWBLENDPARTS.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 extern unsigned char g_tintedModelSharedMaterial[];

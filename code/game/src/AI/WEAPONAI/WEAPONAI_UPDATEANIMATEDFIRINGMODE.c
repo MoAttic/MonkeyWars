@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -19,7 +20,6 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -93,7 +93,7 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-        SoundElement_PlaySoundAtPosition(2424, *position, ((position)), -1);
+        G_SoundAt(2424, *position, -1);
 #line 89
         return;
     }
@@ -199,7 +199,7 @@ static inline s32 can_fire(Player *player) {
     }
     ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot * 400], player->selectedAction);
     if (ammo == 0) {
-        SoundElement_PlayFlatSound(3405);
+        G_SoundFlat(3405);
         if (((uintptr_t)(player->camera))!= 0) {
 #line 189
             Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
@@ -232,7 +232,7 @@ void Weaponai_UpdateAnimatedFiringMode(Shared_Actor *actor, WeaponFireState *fir
         if (fireState->mode == single) {
             fireState->mode = 2;
             if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
-                SoundElement_PlayFlatSound(3405);
+                G_SoundFlat(3405);
                 if (((uintptr_t)(player->camera))!= 0) {
 #line 219
                     Gsky_PostTargetedScreenMessage(&g_playerViewRenderContext.object, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_playerViewRenderContext.object.language))),

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/PROBE.H"
 #include "COMMON/OBJ.H"
@@ -99,14 +100,14 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 Graphu64_CrossVectors(&axis, &up, &normal);
                 Graphu64_NormalizeVec3(&axis);
                 slope = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
-                g_turretAimSine = R_Sinf(RW_MIN(slope, 0.43633235f) * 0.375f);
+                g_turretAimSine = sinf(RW_MIN(slope, 0.43633235f) * 0.375f);
                 tilt.x = axis.x * g_turretAimSine;
                 tilt.y = axis.y * g_turretAimSine;
                 tilt.z = axis.z * g_turretAimSine;
-                tilt.w = R_Cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
+                tilt.w = cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
                 tilt = Gobjinst_BuildActorDirectionTilt(obj);
-                sine = R_Sinf(((LevelActor *)(self))->yaw);
-                cosine = R_Cosf(((LevelActor *)(self))->yaw);
+                sine = sinf(((LevelActor *)(self))->yaw);
+                cosine = cosf(((LevelActor *)(self))->yaw);
                 probe.dir = ((LevelActor *)(self))->floorDirection;
                 probe.start.x = ((LevelActor *)(self))->position0.x;
                 probe.start.y = ((LevelActor *)(self))->floorHeight;
@@ -116,11 +117,11 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 slope = RW_MIN(slope, 25.0f) * 0.75f;
                 half = 0.5f;
                 angle = slope * half;
-                g_turretAimSine = R_Sinf(angle);
+                g_turretAimSine = sinf(angle);
                 lean.y = 0.0f;
                 lean.x = cosine * g_turretAimSine;
                 lean.z = -sine * g_turretAimSine;
-                lean.w = R_Cosf(angle);
+                lean.w = cosf(angle);
                 Graphu64_InterpolateQuaternionWithLinearFallback(&result, half, &lean, &tilt);
                 return result;
             }

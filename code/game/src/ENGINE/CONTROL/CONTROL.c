@@ -11,14 +11,13 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
-#include "n64c_guest_os.h"
 extern float g_controllerInputScale;
 extern unsigned UI_MenuInputSerial(void);
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "input/in_pfs.h"
 #include "input/in_plugin.h"
 #include "sys/sys_public.h"
+#include "sys/sys_thread.h"
 
 /* 80263760_6.CPP */
 extern void Rumble_FreeAllPoolNodes(void *);
@@ -205,21 +204,26 @@ void Control_CommitProfileInput(void *controllerProfile) {
     o->buttonState = t_28;
 }
 
+/** Takes the controller read lock if it is free and records the calling thread as its owner. The lock is not
+ * recursive and never waits, so the result tells whether the caller now holds it. */
 s32 Control_AcquireControllerLock(s32 block) {
 
+    bool expected = false;
     s32 result;
 
-    result = osRecvMesg(&g_controllerReadMessageQueue, 0, block) == 0;
+    (void)block;
+    result = atomic_compare_exchange_strong(&g_controllerReadLock, &expected, true);
     if (result != 0) {
-        g_controllerAudioThreadId = osGetThreadId(0);
+        g_controllerAudioThreadId = (s32)Sys_ThreadCurrent();
     }
     return result;
 }
 
+/** Frees the controller read lock and clears its owner. */
 void Control_ReleasePakLock(void) {
 
     g_controllerAudioThreadId = -1;
-    osSendMesg(&g_controllerReadMessageQueue, 0, 1);
+    atomic_store(&g_controllerReadLock, false);
 }
 
 /** Fetch-and-clear: return the old slot value, then zero it. */

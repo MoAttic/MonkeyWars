@@ -1,4 +1,7 @@
+#include "PORT/GAME_AUDIO.H"
+#include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "ui/hud.h"
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
@@ -44,7 +47,6 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/PLAYERPROFILES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "AI/PLAYER_DRAWTINTEDPLAYER.H"
-#include "ENGINE/AUDIO/T2SOUNDELEMENT/SOUND_CONTEXT_CONTROL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
@@ -605,9 +607,9 @@ void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeap
                 g_playerDebugThrowDistance += 4.096f;
             }
             angle = model->yaw + g_playerDebugThrowHeadingOffset;
-            x = body->x + g_playerDebugThrowDistance * R_Sinf(angle);
+            x = body->x + g_playerDebugThrowDistance * sinf(angle);
             Gsky_SetPlayerViewInputs(view, 1, angle, 0.0f, 0.0f, 0.0f, x, body->y + 81.92f,
-                          body->z + g_playerDebugThrowDistance * R_Cosf(angle), 0.0f, rotation, model->model,
+                          body->z + g_playerDebugThrowDistance * cosf(angle), 0.0f, rotation, model->model,
                           0.0f, 3.0f);
         }
         Camera_UpdateViewProjectionAndEffects(view);
@@ -682,7 +684,6 @@ extern s32 Gobjinst_RequestAnimationKind(void *, s32, s32);
 extern f32 InstHdr_GetActorReach(void *);
 extern s32 InstHdr_GetActorMotionState(void *);
 extern void *InstHdr_FindActorModelEntry(void *);
-extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
 
 extern f32 Graphu64_GetTrianglePlaneHeight(struct Shared_Model *, f32, f32);
 extern f32 Region_GetPolygonHeight(struct Shared_Model *, f32, f32);
@@ -819,7 +820,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   {
     enable = (game - 1)->flags == 0;
   }
-  SoundElement_SetMusicGainScalingEnabled(enable);
   if (g_frontendScreenStatus.settings.local == 0)
   {
     if ((!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).held & 0x20))) && ((*(Shared_Input *)((Shared_ActorView *)player)->profile).pressed & 0x800))
@@ -907,11 +907,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         amount = (f32) ((s32) (Graphu64_GetTrianglePlaneHeight(model, pos->x, pos->z) - Region_GetPolygonHeight(model, pos->x, pos->z)));
         if (amount < 1024.0f)
         {
-          SoundElement_SetClampedAudioLevel(1.0f - (amount * 0.0009765625f));
+          G_AudioLevel(1.0f - (amount * 0.0009765625f));
           goto rumbled;
         }
       }
-      SoundElement_SetClampedAudioLevel(0.0f);
+      G_AudioLevel(0.0f);
       rumbled:
       ;
 
@@ -920,7 +920,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     ((Shared_ActorView *)player)->movementTimeScale = g_frameElapsedTime * ((Shared_ActorView *)player)->speedFactor;
     Playerai_UpdateModelBlend(player, actor);
-    ((Shared_ActorView *)player)->moveSpeed = R_Sqrtf((((Shared_ActorView *)player)->forwardSpeed * ((Shared_ActorView *)player)->forwardSpeed) + (((Shared_ActorView *)player)->lateralSpeed * ((Shared_ActorView *)player)->lateralSpeed));
+    ((Shared_ActorView *)player)->moveSpeed = sqrtf((((Shared_ActorView *)player)->forwardSpeed * ((Shared_ActorView *)player)->forwardSpeed) + (((Shared_ActorView *)player)->lateralSpeed * ((Shared_ActorView *)player)->lateralSpeed));
     ((Shared_ActorView *)player)->bobSpeed += ((Shared_ActorView *)player)->moveSpeed * 0.021000001579523087f;
     ((Shared_ActorView *)player)->bobStrength += ((Shared_ActorView *)player)->moveSpeed * 0.00010000000474974513f;
     ((Shared_ActorView *)player)->movementPosition = actor->views0.view8_3.pos;
@@ -1205,7 +1205,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
           diff.x = player->views0.view8_3.pos.x - entry->pos.x;
           diff.y = player->views0.view8_3.pos.y - entry->pos.y;
           diff.z = player->views0.view8_3.pos.z - entry->pos.z;
-          if (((f32) ((s32) R_Sqrtf(((diff.x * diff.x) + (diff.y * diff.y)) + (diff.z * diff.z)))) < def->radius)
+          if (((f32) ((s32) sqrtf(((diff.x * diff.x) + (diff.y * diff.y)) + (diff.z * diff.z)))) < def->radius)
           {
             if (Scene_FindPlacedObjectsByKey(&g_world, -1, def->item, &found, 1) != 0)
             {
@@ -1217,7 +1217,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
             {
               world->offset = diff;
             }
-            SoundElement_PlaySoundAtPosition(560, player->views0.view8_3.pos, 0, -1);
+            G_SoundAt(560, player->views0.view8_3.pos, -1);
             Player_PlacePlayerAtSpawnPoint(player, def->item, 0, 0);
             break;
           }
@@ -1571,13 +1571,12 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 extern s32 Playerai_IsRoundEndState(void *player);
 
 extern s32 Cinema_IsSequenceActive(void);
-extern int UI_Options_FlyoverRun(void);
 
 /* Reports whether the arena intro flyover (Cinema_IsSequenceActive) holds the players idle. The legacy froze only their
    movement while the camera flew, so a held stick or a bot's walk still ran the walk animation in place. The option
-   g_flyoverRun (UI_Options_FlyoverRun) brings that back; by default the players stand. */
+   g_flyoverRun brings that back; by default the players stand. */
 s32 Player_FlyoverHoldsIdle(void) {
-    return Cinema_IsSequenceActive() != 0 && UI_Options_FlyoverRun() == 0;
+    return Cinema_IsSequenceActive() != 0 && !G_OptionToggle("g_flyoverRun");
 }
 
 s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
@@ -1923,11 +1922,11 @@ s32 Player_TryThrowSelectedActor(void *playerObject, void *positionObject, s32 *
     if (actor->state.active) {
         angle = position->angle;
         offset = g_playerThrowHeightOffset;
-        xSpeed = player->speed * R_Sinf(angle + offset);
+        xSpeed = player->speed * sinf(angle + offset);
         scale = g_playerThrowForwardScale;
         actor->vx = xSpeed * scale;
         actor->vy = player->speed * g_playerThrowVerticalSpeedScale;
-        actor->vz = player->speed * R_Cosf(position->angle + offset) * scale;
+        actor->vz = player->speed * cosf(position->angle + offset) * scale;
         if (((uintptr_t)(player->effect)))
 #line 1872
             Gsky_StartScaledShake(((char *)(player->effect)), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
@@ -2122,10 +2121,10 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, PlayerBodyPositionY
             } else {
                 ((Shared_ActorView *)player)->forwardSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardSpeed,movementProfile->speedDecay);
             }
-            forwardMotionX = ((Shared_ActorView *)player)->forwardSpeed * R_Sinf(body->yaw + 3.1415927f);
+            forwardMotionX = ((Shared_ActorView *)player)->forwardSpeed * sinf(body->yaw + 3.1415927f);
             motion.y = 0;
             motion.x = forwardMotionX;
-            motion.z = ((Shared_ActorView *)player)->forwardSpeed * R_Cosf(body->yaw + 3.1415927f);
+            motion.z = ((Shared_ActorView *)player)->forwardSpeed * cosf(body->yaw + 3.1415927f);
             strafeSpeed=((Shared_ActorView *)player)->lateralSpeed; strafeSpeedLimit=movementProfile->strafeLimitOrBoostDecay;
             if (strafeSpeed < 0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
                 ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f);
@@ -2134,8 +2133,8 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, PlayerBodyPositionY
             } else {
                 ((Shared_ActorView *)player)->lateralSpeed=Graphu64_DecayToZero(((Shared_ActorView *)player)->lateralSpeed,movementProfile->strafeDecayOrLiftAcceleration);
             }
-            motion.x += ((Shared_ActorView *)player)->lateralSpeed * R_Sinf(body->yaw - 1.5707964f);
-            motion.z += ((Shared_ActorView *)player)->lateralSpeed * R_Cosf(body->yaw - 1.5707964f);
+            motion.x += ((Shared_ActorView *)player)->lateralSpeed * sinf(body->yaw - 1.5707964f);
+            motion.z += ((Shared_ActorView *)player)->lateralSpeed * cosf(body->yaw - 1.5707964f);
             strafeSpeedMagnitude = ((Shared_ActorView *)player)->lateralSpeed;
             if (strafeSpeedMagnitude < 0.0f) {
                 strafeSpeedMagnitude = -strafeSpeedMagnitude;
@@ -2170,8 +2169,8 @@ block_42:
                 forwardBoostSpeed = Graphu64_DecayToZero(((Shared_ActorView *)player)->forwardBoostSpeed, movementProfile->boostDecayOrLiftImpulse);
             }
             ((Shared_ActorView *)player)->forwardBoostSpeed = forwardBoostSpeed;
-            motion.x += ((Shared_ActorView *)player)->forwardBoostSpeed * R_Sinf(body->yaw + 3.1415927f);
-            motion.z += ((Shared_ActorView *)player)->forwardBoostSpeed * R_Cosf(body->yaw + 3.1415927f);
+            motion.x += ((Shared_ActorView *)player)->forwardBoostSpeed * sinf(body->yaw + 3.1415927f);
+            motion.z += ((Shared_ActorView *)player)->forwardBoostSpeed * cosf(body->yaw + 3.1415927f);
             if (boostReady && (player->views5E8.view6B8_49.input & 1)) {
                 ((Shared_ActorView *)player)->boostStrength = movementProfile->boostSpeedOrLiftLimit;
                 ((Shared_ActorView *)player)->boostStrength *= 0.75f;
@@ -2182,14 +2181,14 @@ block_42:
             } else {
                 ((Shared_ActorView *)player)->boostStrength=Graphu64_DecayToZero(((Shared_ActorView *)player)->boostStrength,movementProfile->boostDecayOrLiftImpulse*0.75f);
             }
-            motion.x += ((Shared_ActorView *)player)->boostStrength * R_Sinf(body->yaw - 1.5707964f);
-            motion.z += ((Shared_ActorView *)player)->boostStrength * R_Cosf(body->yaw - 1.5707964f);
+            motion.x += ((Shared_ActorView *)player)->boostStrength * sinf(body->yaw - 1.5707964f);
+            motion.z += ((Shared_ActorView *)player)->boostStrength * cosf(body->yaw - 1.5707964f);
             Graphu64_ScaleVector(&motion, &motion, ((Shared_ActorView *)player)->movementTimeScale);
             movementOutput = &((Shared_ActorView *)player)->movementPosition.x;
             Graphu64_AddVec3(movementOutput, movementOutput, &motion);
             if (boostApplied != 0) {
                 ((Shared_ActorView *)player)->boostCooldown = (f32) (((Shared_ActorView *)player)->boostCooldown + 7.5f);
-                SoundElement_PlaySoundAtPosition(movementProfile->boostSoundId, body->position, 0, -1);
+                G_SoundAt(movementProfile->boostSoundId, body->position, -1);
             }
         }
     }
@@ -2303,13 +2302,13 @@ block_31:
     player->views5E8.view6F0_66.movementZ = (f32) (player->views5E8.view6F0_66.movementZ + ((v38.z + v48.z) * ((Shared_ActorView *)player)->movementTimeScale));
     if (body->verticalSpeed < 0.0f) {
         Graphu64_AddVec3(&v58, &v38, &v48);
-        body->verticalSpeed = (f32) (body->verticalSpeed - (((RibbonClockNode *)(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].flags))->time * (R_Sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((Shared_ActorView *)player)->movementTimeScale));
+        body->verticalSpeed = (f32) (body->verticalSpeed - (((RibbonClockNode *)(((struct ActionState *)((Shared_ActorView *)player)->animationStateTable)[((Shared_ActorView *)player)->action].flags))->time * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((Shared_ActorView *)player)->movementTimeScale));
 #line 2232
     }
     Graphu64_EaseValueToward(&((Shared_ActorView *)player)->unk_0x072C, ((((Shared_ActorView *)player)->lateralSpeed * 1.8f) + (player->views5E8.view69C_39.stick * 16.0f)) * 0.01745329424738884f, 0.04f);
     if (boostApplied != 0) {
         ((Shared_ActorView *)player)->boostCooldown = (f32) (((Shared_ActorView *)player)->boostCooldown + 7.5f);
-        SoundElement_PlaySoundAtPosition(movementProfile->boostSoundId, body->position, 0, -1);
+        G_SoundAt(movementProfile->boostSoundId, body->position, -1);
     }
 }
 
@@ -2355,10 +2354,10 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, ActorYawView *camera) {
             height = 82.94399261f;
         }
         rate = 0.5f;
-        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->baseHeight, height + ((Shared_ActorView *)player)->bobStrength * (R_Sinf(phase) * 10.24f), rate);
-        amount = ((Shared_ActorView *)player)->bobStrength * (R_Cosf(phase) * 8.192f);
-        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->sideOffset, -R_Sinf(camera->yaw + 3.1415927f) * amount, rate);
-        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->forwardOffset, -R_Cosf(camera->yaw + 3.1415927f) * amount, rate);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->baseHeight, height + ((Shared_ActorView *)player)->bobStrength * (sinf(phase) * 10.24f), rate);
+        amount = ((Shared_ActorView *)player)->bobStrength * (cosf(phase) * 8.192f);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->sideOffset, -sinf(camera->yaw + 3.1415927f) * amount, rate);
+        Graphu64_EaseValueToward(&((Shared_ActorView *)player)->forwardOffset, -cosf(camera->yaw + 3.1415927f) * amount, rate);
     }
 }
 

@@ -259,11 +259,9 @@ struct AudioVoiceFlagsPoolView {
 struct AudioVoiceSoundSlotView;
 typedef struct AudioVoiceSoundSlotView AudioVoiceSoundSlotView;
 
-extern void Audio_PlayVoiceSound(AudioVoiceSoundSlotView *base, s16 index);
 
 
 
-extern s32 Audio_GetVoiceSoundState(AudioVoiceSoundSlotView *voicePool, s16 slotIndex);
 
 
 

@@ -795,20 +795,6 @@ static int member_resident(InstPackMember *member) {
     return 0;
 }
 
-/* The member's bytes whole, for a writer: the resident copy, or a fresh one the caller frees. */
-static const uint8_t *member_bytes(const InstPackMember *member, uint8_t **owned) {
-    *owned = NULL;
-    if (member->data)
-        return member->data;
-    uint8_t *bytes = malloc(member->size);
-    if (!bytes || member_read_raw(member, 0, bytes, member->size)) {
-        free(bytes);
-        return NULL;
-    }
-    *owned = bytes;
-    return bytes;
-}
-
 /* The digest of a member, read through in chunks so the member never has to sit in memory whole. */
 static int member_digest(const InstPackMember *member, char digest[65]) {
     uint8_t *chunk = malloc(CHUNK);

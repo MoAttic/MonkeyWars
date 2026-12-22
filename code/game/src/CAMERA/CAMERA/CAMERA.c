@@ -49,6 +49,7 @@ extern int Geometry_SetModePreset(int);
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
 #include "CAMERA/CAMERA_VIEW.H"
+#include "CAMERA/CAMERA_LENS.H"
 #include "PORT/GAME_FAIL.H"
 #include <stdbool.h>
 #include <string.h>
@@ -406,9 +407,9 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
     direction.y *= 120.0f;
     direction.z *= 120.0f;
     {
-        g_playerModelLighting[0].direction[0] = R_F32ToU32(direction.x);
-        g_playerModelLighting[0].direction[1] = R_F32ToU32(direction.y);
-        g_playerModelLighting[0].direction[2] = R_F32ToU32(direction.z);
+        g_playerModelLighting[0].direction[0] = Game_F32ToU32(direction.x);
+        g_playerModelLighting[0].direction[1] = Game_F32ToU32(direction.y);
+        g_playerModelLighting[0].direction[2] = Game_F32ToU32(direction.z);
     }
     red = (sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
     redByte = (u32)red & 0xF8;
@@ -818,7 +819,7 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
            (Vert+). Cull for that full picture so no visible edge pops geometry early. */
         f32 x = pts[1].x;
         f32 y = pts[1].y;
-        if (R_Lens_cull_extents(camera->farPlane, camera->fovY, camera->aspect, &x, &y)) {
+        if (Camera_CullExtents(camera->farPlane, camera->fovY, camera->aspect, &x, &y)) {
             pts[1].x = pts[3].x = x;
             pts[2].x = pts[4].x = -x;
             pts[1].y = pts[2].y = y;
@@ -883,7 +884,6 @@ f32 Region_GetPolygonHeight(void *, f32, f32);
 int Tsmos_IsFrontendActive(void);
 int Tsmos_GetModeOneFlag(void);
 
-void R_PerspectiveF(float *, u16 *, float, float, float, float, float);
 extern s32 g_lightingBufferIndex;
 
 typedef struct CameraWeaponProjection {
@@ -909,10 +909,8 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
 
-f32 void Menu_UpdateDialogList(void *);
+void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
-               /* extern */
-s32 R_LookAtF(f32 *, f32, f32, f32, f32, f32, f32, f32, f32, f32); /* extern */
 
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
@@ -1020,7 +1018,7 @@ actor_found:
         }
     }
     frameLights = &camera->lights[g_lightingBufferIndex];
-    R_LookAtF(referenceViewMatrix, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f);
+    Camera_LookAt(referenceViewMatrix, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f);
     if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_fallbackScreenMessageEmitter)) {
         Cinema_UpdateSequenceTrack(camera);
     }
@@ -1068,7 +1066,7 @@ actor_found:
         camera->stretchY = (f32) (((f32) (kickStepOperand - previousKickStep) * 0.08f) + 1.0f);
         kickStepDelta = g_frameElapsedTime * 10.0f;
         {
-            kickStepOperand = (s32)R_F32ToU32(kickStepDelta);
+            kickStepOperand = (s32)Game_F32ToU32(kickStepDelta);
         }
         advancedKickStep = camera->kickStep + kickStepOperand;
         clampedKickStep = advancedKickStep;
@@ -1120,13 +1118,13 @@ actor_found:
     const int custom_fov = cameraOwner != 0 &&
                            (Tsmos_IsFrontendActive() == 0 || g_gameSession.clockPaused != 0) &&
                            Cinema_IsSequenceInWindow() == 0 && Cinema_IsSequenceActive() == 0 &&
-                           R_Lens_gameplay_fovy_for(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
+                           Camera_GameplayFovy(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
     CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
     if (weaponProjection != 0) {
         if (custom_fov) {
             /* Keep the cartridge's zoom, bob and kick on the held weapon. Both
              * lenses use the same depth terms, so they share perspNorm. */
-            R_PerspectiveF(right, 0, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
+            Camera_Perspective(right, 0, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
             Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
             Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, right);
             Graphu64_MultiplyMatrices(weaponProjection->matrix, composedViewMatrix, horizontalFlipMatrix);
@@ -1138,7 +1136,7 @@ actor_found:
         }
     }
     if (custom_fov) {
-        fovy = R_Lens_apply_camera_fov(custom_fovy, neutralVerticalSlope, &verticalSlope, &horizontalSlope);
+        fovy = Camera_ApplyFov(custom_fovy, neutralVerticalSlope, &verticalSlope, &horizontalSlope);
     }
     camera->aspect = aspect;
     camera->fovY = fovy;
@@ -1150,7 +1148,7 @@ actor_found:
             camera->farPlane = (f32) sequenceFarPlane;
         }
     }
-    R_PerspectiveF(right, &camera->perspNorm, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
+    Camera_Perspective(right, &camera->perspNorm, fovy, aspect, 16.0f, camera->farPlane, 1.0f - (zoomBlend * 0.95f));
     Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
     Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
     viewProjectionMatrix = (s8 *)camera->viewProjection;
@@ -1218,7 +1216,7 @@ actor_found:
     MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->roll);
     if (g_playerWeaponClassMode.alternateViewEnabled != 0) {
-        R_PerspectiveF(right, &camera->hudPerspNorm, 47.5f, (f32) ((s32) g_hudReferenceViewportWidth / g_hudReferenceViewportHeight), 16.0f, 7168.0f, 1.0f);
+        Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, (f32) ((s32) g_hudReferenceViewportWidth / g_hudReferenceViewportHeight), 16.0f, 7168.0f, 1.0f);
         Graphu64_IdentityMatrix(worldToViewMatrix);
         Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
         Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);

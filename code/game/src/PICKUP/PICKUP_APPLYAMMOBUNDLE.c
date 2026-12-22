@@ -122,8 +122,8 @@ s32 Pickup_ToggleEffectAndFlash(Shared_ActorView *actorView) {
 #line 113
         value = Graphu64_RandomFloat(input);
         {
-            extern u32 R_F32ToU32(f32);
-            converted = (s32)R_F32ToU32(value);
+            extern u32 Game_F32ToU32(f32);
+            converted = (s32)Game_F32ToU32(value);
         }
         Gsky_StartFade(((void *)(actorView->message)), 0xFF, 0xFF, 0xFF,
 #line 121

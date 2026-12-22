@@ -1,0 +1,107 @@
+#ifndef CAMERA_CAMERA_LENS_H
+#define CAMERA_CAMERA_LENS_H
+/**
+ * @module Native C23 camera projection, look-at, Hor+/Vert+ cull extents, FOV, and IEEE-754 float-to-u32 math.
+ */
+#include <stdint.h>
+
+/**
+ * Sets the horizontal frustum cull widening factor for widescreen viewports.
+ * @param widening Factor >= 1.0 applied to horizontal frustum half-extents.
+ */
+void Camera_SetCullWidening(float widening);
+
+/**
+ * Sets the vertical frustum cull heightening factor for narrow viewports.
+ * @param heightening Factor >= 1.0 applied to vertical frustum half-extents.
+ */
+void Camera_SetCullHeightening(float heightening);
+
+/**
+ * Updates Hor+/Vert+ cull widening and heightening from the render target dimensions.
+ * @param width Render target width in pixels.
+ * @param height Render target height in pixels.
+ */
+void Camera_SetCullWindow(unsigned width, unsigned height);
+
+/**
+ * Sets a shared custom gameplay vertical FOV in degrees for all players (0 disables).
+ * @param degrees Vertical FOV in degrees, or 0 for default.
+ */
+void Camera_SetFov(int degrees);
+
+/**
+ * Sets a custom gameplay vertical FOV in degrees for one player (0 disables).
+ * @param player Zero based player index (0..3).
+ * @param degrees Vertical FOV in degrees, or 0 for default.
+ */
+void Camera_SetPlayerFov(int player, int degrees);
+
+/**
+ * Resolves the custom gameplay FOV for a player blended with weapon zoom.
+ * @param player Zero based player index.
+ * @param zoom_blend Zoom blend factor in [0, 1].
+ * @param zoom_fov Target zoomed FOV in degrees.
+ * @param fovy Receives the clamped vertical FOV in degrees.
+ * @return 1 when a custom FOV is active, 0 otherwise.
+ */
+int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fovy);
+
+/**
+ * Applies a custom vertical FOV while scaling frustum cull slopes proportionally.
+ * @param custom_fovy Custom vertical FOV in degrees.
+ * @param neutral_slope Neutral vertical projection slope.
+ * @param vertical_slope In/out vertical slope.
+ * @param horizontal_slope In/out horizontal slope.
+ * @return Effective vertical FOV in degrees for projection.
+ */
+float Camera_ApplyFov(float custom_fovy, float neutral_slope, float *vertical_slope, float *horizontal_slope);
+
+/**
+ * Expands frustum half-extents for the projected lens and Hor+/Vert+ viewport ratio.
+ * @param far_plane Far clip distance.
+ * @param fovy Vertical FOV in degrees.
+ * @param aspect Viewport aspect ratio.
+ * @param half_x In/out far plane half-width.
+ * @param half_y In/out far plane half-height.
+ * @return 1 when either half-extent changed, 0 otherwise.
+ */
+int Camera_CullExtents(float far_plane, float fovy, float aspect, float *half_x, float *half_y);
+
+/**
+ * Builds a row-major right-handed look-at view matrix.
+ * @param mf Receives 16 floats.
+ * @param x_eye Eye X.
+ * @param y_eye Eye Y.
+ * @param z_eye Eye Z.
+ * @param x_at Target X.
+ * @param y_at Target Y.
+ * @param z_at Target Z.
+ * @param x_up Up X.
+ * @param y_up Up Y.
+ * @param z_up Up Z.
+ */
+void Camera_LookAt(float mf[16], float x_eye, float y_eye, float z_eye, float x_at, float y_at, float z_at,
+                   float x_up, float y_up, float z_up);
+
+/**
+ * Builds a row-major perspective projection matrix.
+ * @param mf Receives 16 floats.
+ * @param persp_norm Optional perspective normalization factor output.
+ * @param fovy Vertical FOV in degrees.
+ * @param aspect Viewport width / height.
+ * @param near_z Near clip distance.
+ * @param far_z Far clip distance.
+ * @param scale Uniform matrix scale factor.
+ */
+void Camera_Perspective(float mf[16], uint16_t *persp_norm, float fovy, float aspect, float near_z, float far_z,
+                        float scale);
+
+/**
+ * Converts an IEEE-754 float to uint32_t with saturating truncation toward zero without host FP traps.
+ * @param value Input float.
+ * @return Saturated truncated 32-bit unsigned result.
+ */
+uint32_t Game_F32ToU32(float value);
+
+#endif

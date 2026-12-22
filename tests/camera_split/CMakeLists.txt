@@ -7,7 +7,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(camera_unit "${root}/code/game/src/CAMERA/CAMERA/CAMERA.c")
+set(camera_unit "${root}/code/game/src/CAMERA/CAMERA/CAMERA.c" "${root}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c")
 set(world_units
     "${root}/code/game/src/ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.c"
     "${root}/code/game/src/ENGINE/GRAPHU64/GRAPHU64_GETANGLEDISTANCE.c"

@@ -85,8 +85,8 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
                   &owner->position);
     distanceSquared = cameraOffset.x * cameraOffset.x + cameraOffset.y * cameraOffset.y + cameraOffset.z * cameraOffset.z;
     {
-        extern u32 R_F32ToU32(f32);
-        unsignedDistanceSquared = (s32)R_F32ToU32(distanceSquared);
+        extern u32 Game_F32ToU32(f32);
+        unsignedDistanceSquared = (s32)Game_F32ToU32(distanceSquared);
     }
     descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 86

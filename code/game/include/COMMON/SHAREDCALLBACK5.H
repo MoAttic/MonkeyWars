@@ -12,21 +12,12 @@
 extern float g_difficultyAimAmountScale;
 
 
-struct PlayerAimActorView;
-typedef struct PlayerAimActorView PlayerAimActorView;
 
 
 
 
 
 
-struct PlayerAimActorView;
-struct PlayerAimActorView {
-    char pad0[0x594];
-    s32 gear;
-    char pad598[0x104];
-    f32 steer;
-};
 
 
 
@@ -37,7 +28,6 @@ struct PlayerAimBrainView;
 typedef struct PlayerAimBrainView PlayerAimBrainView;
 
 struct PlayerAimBrainView;
-struct PlayerAimActorView;
 struct PlayerAimBrainView {
     void *player;
 #line 41
@@ -58,7 +48,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;

@@ -9,13 +9,6 @@ struct PlayerPoolModeStateView {
     char pad74[0x84 - 0x74 - sizeof(s32)];
     s32 ctfMode;
 };
-struct PlayerSpawnActivationActor {
-    char pad[0x2E8];
-    char firstEffect[368]; /* 0x2E8 */
-    char secondEffect[384]; /* 0x458 */
-    void *part;
-#line 15
-};
 /* A 0x44-byte record: three leading words, two lists of 0x16DC/0x16E0-linked nodes, four trailing words. */
 struct MenuPlayerPoolRecord {
     s32 m_pmePlayers;

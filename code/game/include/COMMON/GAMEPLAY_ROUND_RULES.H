@@ -7,35 +7,6 @@
 #include "COMMON/VECTOR4F.H"
 
 
-typedef struct FragTagPlayerStateView FragTagPlayerStateView;
-struct FragTagPlayerStateView {
-    char pad0[0x8];
-    CVector3 position; /* +0x8: actor position, shared player provider and sound CVector3 argument. */
-    char pad14[0x4];
-    void *model;
-#line 14
-    char pad1C[0x158];
-    s32 restoredHealth; /* +0x174: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad178[0x170];
-    s8 bodyStateStorage; /* +0x2E8: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad2E9[0x16F];
-    s8 weaponStateStorage; /* +0x458: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad459[0x17B];
-    s32 playerIndex; /* +0x5D4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    void *profile;
-#line 23
-    void *view;
-#line 24
-    char pad5E0[0x4];
-    s32 health; /* +0x5E4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad5E8[0x4];
-    s32 spawnPoint; /* +0x5EC: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad5F0[0x348];
-    char animationState[2172]; /* +0x938: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    s32 reserved11B4; /* +0x11B4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad11B8[0x298];
-    s32 computerControlled; /* +0x1450: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-};
 
 
 typedef struct FragTagSelectionProfileView FragTagSelectionProfileView;
@@ -66,35 +37,6 @@ struct FragTagActorModelView {
 };
 
 
-typedef struct FragTagPlayerInputView FragTagPlayerInputView;
-struct FragTagPlayerInputView {
-    char pad0[0x8];
-    CVector3 position; /* +0x8: actor position, shared player provider and sound CVector3 argument. */
-    char pad14[0x4];
-    void *model;
-#line 86
-    char pad1C[0x158];
-    s32 restoredHealth; /* +0x174: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad178[0x170];
-    s8 bodyStateStorage; /* +0x2E8: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad2E9[0x16F];
-    s8 weaponStateStorage; /* +0x458: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad459[0x17B];
-    s32 playerIndex; /* +0x5D4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    void *profile;
-#line 95
-    void *view;
-#line 96
-    char pad5E0[0x4];
-    s32 health; /* +0x5E4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad5E8[0x4];
-    s32 spawnPoint; /* +0x5EC: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad5F0[0x348];
-    char animationState[2172]; /* +0x938: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    s32 reserved11B4; /* +0x11B4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad11B8[0x298];
-    s32 computerControlled; /* +0x1450: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-};
 
 
 typedef struct FragTagCameraStateView FragTagCameraStateView;

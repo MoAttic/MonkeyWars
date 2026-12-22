@@ -120,7 +120,6 @@ extern int Graphu64_NextRandom(void);
 
            /* const */
 
-typedef SpecialPickupRecipientView ObjRecV4;
 typedef SpecialPickupDefinition ObjRecV9;
 typedef CGameStatus ObjRecV12;
 typedef SpecialPickupPlayerOptions ObjRecV13;
@@ -143,7 +142,7 @@ typedef Shared_FullPlayerMenuGlobals FullPlayerMenuGlobals;
    (0x1398..0x13C1). A handled pickup then flashes the view, posts the row text, plays its sound and raises its
    event. Returns 1 when handled. */
 
-s32 Pickup_ApplySpecialPickup(ObjRecV4 *recipientActor, ObjRecV9 *pickupActor) {
+s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, ObjRecV9 *pickupActor) {
     f32 zeroReactionValue;
     f32 loopBonus;
     f32 old_unk11E4;
@@ -227,11 +226,11 @@ s32 Pickup_ApplySpecialPickup(ObjRecV4 *recipientActor, ObjRecV9 *pickupActor) {
             if (pickupId == 5057) goto case_13C1;
             goto command_done;
 case_BD6:
-                playerOptions = ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options));
+                playerOptions = ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->record));
                 previousFlagState = playerOptions->carryingFlag;
                 if ((previousFlagState == 1) && ((commandMenuData = &g_gameSettings.counters)->m_bFragTagOn != 0)) {
                     playerOptions->carryingFlag = 0U;
-                    ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->flagReturned = previousFlagState;
+                    ((struct SpecialPickupPlayerOptions *)(recipientActor->record))->flagReturned = previousFlagState;
                     commandMenuData->m_FragTagMode = 2;
                     g_pickupSavedMusicPlaybackEnabled = (s32)G_MusicCurrent();
                     if (G_MusicCurrent() != 0) {
@@ -249,7 +248,7 @@ case_BD7:
 #endif
                 listMenuData->m_CTFMode = 0;
                 listMenuData->m_CTFPlayerWithFlag = 1;
-                ((struct SpecialPickupPlayerOptions *)(recipientActor->options))->carryingFlag = 1U;
+                ((struct SpecialPickupPlayerOptions *)(recipientActor->record))->carryingFlag = 1U;
                 linkedPlayer = ((SharedPlayer *)(g_gameSession.menu[0].m_ActiveList.head));
                 handled = 1;
                 if (linkedPlayer != 0) {
@@ -274,31 +273,31 @@ case_BD7:
                 goto command_done;
             }
 case_BD8:
-                old_unk11E4 = recipientActor->pickupDelay;
-                recipientActor->tintAlpha = 0.0f;
-                zeroReactionValue = recipientActor->tintAlpha;
+                old_unk11E4 = recipientActor->pendingTime;
+                recipientActor->fxLevel = 0.0f;
+                zeroReactionValue = recipientActor->fxLevel;
                 handled = 1;
-                recipientActor->tintRed = 0;
-                recipientActor->tintGreen = 0;
-                recipientActor->tintBlue = 0;
+                recipientActor->fxColor[0] = 0;
+                recipientActor->fxColor[1] = 0;
+                recipientActor->fxColor[2] = 0;
                 if (old_unk11E4 != zeroReactionValue) {
-                    messageCamera2 = ((void *)(recipientActor->messageCamera));
-                    recipientActor->pickupDelay = zeroReactionValue;
-                    recipientActor->pickupExpiryKind = 0;
+                    messageCamera2 = ((void *)(recipientActor->view));
+                    recipientActor->pendingTime = zeroReactionValue;
+                    recipientActor->parent = 0;
                     if (messageCamera2 != 0) {
                         Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera2, PICKUP_TEXT(g_pickupEffectClearedText));
                     }
                 } else {
-                    preservedReactionFlags = recipientActor->reactionFlags & 0x6000;
+                    preservedReactionFlags = recipientActor->fxFlags & 0x6000;
                     selectedReaction = 1 << (Graphu64_NextRandom() % 13);
-                    recipientActor->reactionFlags = selectedReaction;
+                    recipientActor->fxFlags = selectedReaction;
                     if (selectedReaction & 0x20) {
-                        recipientActor->reactionTarget = -1;
-                        recipientActor->reactionDuration = zeroReactionValue;
+                        recipientActor->fxStage = -1;
+                        recipientActor->fxTime = zeroReactionValue;
                     } else {
-                        recipientActor->reactionDuration = 105.0f;
+                        recipientActor->fxTime = 105.0f;
                     }
-                    reactionFlags = recipientActor->reactionFlags;
+                    reactionFlags = recipientActor->fxFlags;
                     switch (reactionFlags) {            /* switch 3; irregular */
                     case 1:                       /* switch 3 */
                         G_SoundFlat(350);
@@ -309,7 +308,7 @@ case_BD8:
                             loopBonus = 195.0f;
                             do {
                                 linkedPlayer = &((ObjRecV3 *)(*(void **)loopEntries))[playerIndex];
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->record))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->options))->team))) {
+                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->record))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->record))->team))) {
                                     linkedPlayer->fxFlags = (s32) (linkedPlayer->fxFlags | 0x2000);
                                     linkedPlayer->timeScaleCountdown = (f32) (linkedPlayer->timeScaleCountdown + loopBonus);
                                 }
@@ -321,164 +320,164 @@ case_BD8:
                         }
                         break;
                     case 2:                       /* switch 3 */
-                        recipientActor->reactionDuration = 300.0f;
+                        recipientActor->fxTime = 300.0f;
                         G_SoundFlat(356);
-                        messageCamera4 = ((void *)(recipientActor->messageCamera));
+                        messageCamera4 = ((void *)(recipientActor->view));
                         if (messageCamera4 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera4, PICKUP_TEXT(g_pickupReactionTwoText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintRed = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[0] = 0xFF;
                         goto block_115;
                     case 4:                       /* switch 3 */
-                        recipientActor->reactionDuration = 225.0f;
+                        recipientActor->fxTime = 225.0f;
                         G_SoundFlat(351);
-                        messageCamera11 = ((void *)(recipientActor->messageCamera));
+                        messageCamera11 = ((void *)(recipientActor->view));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionFourText));
                         }
                         break;
                     case 8:                       /* switch 3 */
-                        recipientActor->reactionDuration = 150.0f;
+                        recipientActor->fxTime = 150.0f;
                         G_SoundFlat(357);
-                        messageCamera5 = ((void *)(recipientActor->messageCamera));
+                        messageCamera5 = ((void *)(recipientActor->view));
                         if (messageCamera5 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera5, PICKUP_TEXT(g_pickupReactionEightText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintRed = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[0] = 0xFF;
 block_114:
-                        recipientActor->tintGreen = 0xFF;
+                        recipientActor->fxColor[1] = 0xFF;
                         goto block_115;
                     case 16:                      /* switch 3 */
-                        recipientActor->reactionDuration = 150.0f;
+                        recipientActor->fxTime = 150.0f;
                         G_SoundFlat(352);
-                        messageCamera6 = ((void *)(recipientActor->messageCamera));
+                        messageCamera6 = ((void *)(recipientActor->view));
                         if (messageCamera6 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera6, PICKUP_TEXT(g_pickupReactionSixteenText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintRed = 0xFF;
-                        recipientActor->tintBlue = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[0] = 0xFF;
+                        recipientActor->fxColor[2] = 0xFF;
                         goto block_115;
                     case 32:                      /* switch 3 */
-                        recipientActor->reactionDuration = 180.0f;
+                        recipientActor->fxTime = 180.0f;
                         G_SoundFlat(358);
-                        messageCamera11 = ((void *)(recipientActor->messageCamera));
+                        messageCamera11 = ((void *)(recipientActor->view));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionThirtyTwoText));
                         }
                         break;
                     case 64:                      /* switch 3 */
-                        recipientActor->reactionDuration = 225.0f;
+                        recipientActor->fxTime = 225.0f;
                         G_SoundFlat(353);
-                        messageCamera11 = ((void *)(recipientActor->messageCamera));
+                        messageCamera11 = ((void *)(recipientActor->view));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionSixtyFourText));
                         }
                         break;
                     case 128:                      /* switch 3 */
-                        recipientActor->reactionDuration = 225.0f;
+                        recipientActor->fxTime = 225.0f;
                         G_SoundFlat(361);
-                        messageCamera11 = ((void *)(recipientActor->messageCamera));
+                        messageCamera11 = ((void *)(recipientActor->view));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionOneTwentyEightText));
                         }
                         break;
                     case 0x100:                     /* switch 3 */
-                        recipientActor->reactionDuration = 450.0f;
+                        recipientActor->fxTime = 450.0f;
                         G_SoundFlat(354);
-                        messageCamera11 = ((void *)(recipientActor->messageCamera));
+                        messageCamera11 = ((void *)(recipientActor->view));
                         if (messageCamera11 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionTwoFiftySixText));
                         }
                         break;
                     case 0x200:                     /* switch 3 */
-                        recipientActor->reactionDuration = 270.0f;
+                        recipientActor->fxTime = 270.0f;
                         G_SoundFlat(362);
-                        messageCamera7 = ((void *)(recipientActor->messageCamera));
+                        messageCamera7 = ((void *)(recipientActor->view));
                         if (messageCamera7 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera7, PICKUP_TEXT(g_pickupReactionFiveTwelveText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintAlpha = flashAlpha;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxLevel = flashAlpha;
                         goto block_116;
                     case 0x400:                     /* switch 3 */
-                        recipientActor->reactionDuration = 180.0f;
+                        recipientActor->fxTime = 180.0f;
                         G_SoundFlat(355);
-                        messageCamera8 = ((void *)(recipientActor->messageCamera));
+                        messageCamera8 = ((void *)(recipientActor->view));
                         if (messageCamera8 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera8, PICKUP_TEXT(g_pickupReactionOneThousandTwentyFourText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintRed = 0xFF;
-                        recipientActor->tintGreen = 0xFF;
-                        recipientActor->tintBlue = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[0] = 0xFF;
+                        recipientActor->fxColor[1] = 0xFF;
+                        recipientActor->fxColor[2] = 0xFF;
                         goto block_115;
                     case 0x800:                     /* switch 3 */
-                        recipientActor->reactionDuration = 300.0f;
+                        recipientActor->fxTime = 300.0f;
                         G_SoundFlat(360);
-                        messageCamera9 = ((void *)(recipientActor->messageCamera));
+                        messageCamera9 = ((void *)(recipientActor->view));
                         if (messageCamera9 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera9, PICKUP_TEXT(g_pickupReactionTwoThousandFortyEightText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintBlue = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[2] = 0xFF;
                         goto block_115;
                     case 0x1000:                    /* switch 3 */
-                        recipientActor->reactionDuration = 300.0f;
+                        recipientActor->fxTime = 300.0f;
                         G_SoundFlat(351);
-                        messageCamera10 = ((void *)(recipientActor->messageCamera));
+                        messageCamera10 = ((void *)(recipientActor->view));
                         if (messageCamera10 != 0) {
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera10, PICKUP_TEXT(g_pickupReactionFourThousandNinetySixText));
                         }
                         flashAlpha = 255.0f;
-                        flashDuration = recipientActor->reactionDuration;
-                        recipientActor->tintGreen = 0xFF;
+                        flashDuration = recipientActor->fxTime;
+                        recipientActor->fxColor[1] = 0xFF;
                         goto block_115;
                     default:                        /* switch 3 */
                         goto block_default;
                     }
                     goto block_after_alpha;
 block_115:
-                    recipientActor->tintAlpha = flashAlpha;
+                    recipientActor->fxLevel = flashAlpha;
 block_116:
                     recipientActor->rightAxisValue = (f32) (flashAlpha / flashDuration);
                     goto block_after_alpha;
 block_default:
-                    messageCamera11 = ((void *)(recipientActor->messageCamera));
+                    messageCamera11 = ((void *)(recipientActor->view));
                     if (messageCamera11 != 0) {
                         Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera11, PICKUP_TEXT(g_pickupReactionDefaultText));
                     }
 block_after_alpha:
-                    recipientActor->reactionFlags = (s32) (recipientActor->reactionFlags | preservedReactionFlags);
+                    recipientActor->fxFlags = (s32) (recipientActor->fxFlags | preservedReactionFlags);
                 }
                 goto command_done;
 case_1398:
                 unusedAmmoProfileOffset = recipientActor->playerIndex * 400;
                 handled = 1;
                 g_playerAmmoBonusProfileCounters[recipientActor->playerIndex].value += 10;
-                recipientActor->ammoBonusCount = (u16) (recipientActor->ammoBonusCount + 10);
+                recipientActor->ammo[2] = (u16) (recipientActor->ammo[2] + 10);
                 Track_RequestTrackByKey(501);
                 goto command_done;
 case_13A0:
             unusedFirstBonusProfileOffset = recipientActor->playerIndex * 400;
             handled = 1;
             g_playerFirstBonusProfileCounters[recipientActor->playerIndex].value += 50;
-            recipientActor->firstBonusCount = (u16) (recipientActor->firstBonusCount + 50);
+            recipientActor->ammo[0] = (u16) (recipientActor->ammo[0] + 50);
             Track_RequestTrackByKey(503);
             goto command_done;
 case_139F:
             handled = 1;
             unusedSecondBonusProfileOffset = recipientActor->playerIndex * 400;
             g_playerSecondBonusProfileCounters[recipientActor->playerIndex].value += 50;
-            recipientActor->secondBonusCount = (u16) (recipientActor->secondBonusCount + 50);
+            recipientActor->ammo[1] = (u16) (recipientActor->ammo[1] + 50);
             Track_RequestTrackByKey(502);
             goto command_done;
 case_13C1:
@@ -489,10 +488,10 @@ case_13C1:
             Track_RequestTrackByKey(504);
             goto command_done;
 case_1389:
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->definition))->levelProgressId);
+                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->actor.definition))->levelProgressId);
 block_126:
                 handled = 1;
-                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->definition))->levelProgressId);
+                Player_IncrementLevelProgress(&g_localPlayerProfiles[recipientActor->playerIndex], (s32) ((struct SpecialPickupActorDefinitionView *)(recipientActor->actor.definition))->levelProgressId);
                 Track_RequestTrackByKey(500);
                 goto command_done;
 case_13BD:
@@ -511,14 +510,14 @@ command_done:
         feedbackText = ((u8 **)(pickupActor->text));
         soundId = pickupActor->sound;
         feedbackDialogId = pickupActor->event;
-        if (((void *)(recipientActor->messageCamera)) != 0) {
-            Gsky_StartFade(((void *)(recipientActor->messageCamera)), 128, 50, 50, 75, 0, 0, 2);
+        if (((void *)(recipientActor->view)) != 0) {
+            Gsky_StartFade(((void *)(recipientActor->view)), 128, 50, 50, 75, 0, 0, 2);
             if (feedbackText != 0) {
-                Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(recipientActor->messageCamera)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
+                Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(recipientActor->view)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
             }
         }
         if (soundId != 0) {
-            G_SoundAt(soundId, recipientActor->position, -1);
+            G_SoundAt(soundId, recipientActor->actor.position0, -1);
         }
         if (feedbackDialogId != 0) {
             G_SoundFlat((s32) feedbackDialogId);
@@ -547,45 +546,45 @@ extern s32 g_playerSpecialModelIds[2];
 extern int Player_AddAmmo(void *, int, int);
 /* Pickup feedback: flash the player's view, post the entry's message in the current language,
    play its sound at the player and raise its event. */
-static inline void announcePowerup(struct Player *player, PowerupEntry *entry)
+static inline void announcePowerup(SharedPlayer *player, PowerupEntry *entry)
 {
     void **text = ((void **)(entry->text));
     s32 sound = entry->sound;
     s32 event = entry->event;
-    if (((uintptr_t)(player->camera))) {
+    if (((uintptr_t)(player->view))) {
 #line 644
-        Gsky_StartFade(((void *)(player->camera)), 128, 50, 50, 75, 0, 0, 2);
+        Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
 #line 645
-        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->camera)), ((u8 *)(text[MENU_LANGUAGE])));
+        if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct GameplayCamera *)(player->view)), ((u8 *)(text[MENU_LANGUAGE])));
 #line 646
     }
-    if (sound) G_SoundAt(sound, player->pos, -1);
+    if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);
 }
 /* Powerup pickup handler (g_pickupPowerupDefinitions rows). A powerup the player already holds, or any pickup in a tag match by a
    player not on one of the g_playerSpecialModelIds teams, only gives the pickup feedback. Otherwise the powerup takes weapon key
    3 or 7, whichever no action slot uses yet (none free: refused, returns 0); outside tag matches it becomes the
    pending weapon. Then the feedback plays and the entry's ammunition is added. Returns 1 when taken. */
-s32 Pickup_HandlePowerWeaponPickup(struct Player *player, PowerupEntry *entry)
+s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
 {
     s32 key3Free = 1, key7Free = 1, i;
     s32 skipAmmo = 0;
-    if (player->actions[entry->slot][1] != -1 &&
-        (!((AiProfile *)(player->profile))->bonus || !g_frontendScreenStatus.modes.tag || player->objectId == g_playerSpecialModelIds[0] ||
+    if (player->slots[entry->slot].category != -1 &&
+        (!((AiProfile *)(player->record))->bonus || !g_frontendScreenStatus.modes.tag || player->actor.type == g_playerSpecialModelIds[0] ||
 #line 660
-         player->objectId == g_playerSpecialModelIds[1])) {
+         player->actor.type == g_playerSpecialModelIds[1])) {
         announcePowerup(player, entry);
     } else {
         for (i = 0; i < 22; i++) {
-            if (player->actions[i][1] == 3) key3Free = 0;
-            else if (player->actions[i][1] == 7) key7Free = 0;
+            if (player->slots[i].category == 3) key3Free = 0;
+            else if (player->slots[i].category == 7) key7Free = 0;
         }
-        player->actions[entry->slot][0] = 1;
+        player->slots[entry->slot].kind = 1;
         if (key3Free || key7Free) {
-            if (!((AiProfile *)(player->profile))->bonus || !g_frontendScreenStatus.modes.tag) {
+            if (!((AiProfile *)(player->record))->bonus || !g_frontendScreenStatus.modes.tag) {
 #line 670
                 player->pendingWeapon = key3Free ? 3 : 7;
-                player->actions[entry->slot][1] = key3Free ? 3 : 7;
+                player->slots[entry->slot].category = key3Free ? 3 : 7;
             }
         } else {
             return 0;
@@ -605,7 +604,7 @@ extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRo
 extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
                               s32 imageResource, s32 imageFrame, f32 restoreValue,
                               s32 restoreExtra, s32 selectCallbackAddress, s32 updateCallbackAddress);
-s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pickup, LevelActor *obj) {
+s32 Pickup_ApplyEuropeanExtendedPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
     u8 **text;
     s32 sound;
     s32 event;
@@ -629,7 +628,7 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
         Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
         if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
-    if (sound) G_SoundAt(sound, player->pos, -1);
+    if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);
     return 1;
 }
@@ -644,7 +643,7 @@ extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRo
 extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
                               s32 imageResource, s32 imageFrame, f32 restoreValue,
                               s32 restoreExtra, s32 selectCallbackAddress, s32 updateCallbackAddress);
-s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, LevelActor *obj) {
+s32 Pickup_ApplyEuropeanPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
     u8 **text;
     s32 sound;
     s32 event;
@@ -668,7 +667,7 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
         Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
         if (text) Camera_PostScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
     }
-    if (sound) G_SoundAt(sound, player->pos, -1);
+    if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);
     return 1;
 }

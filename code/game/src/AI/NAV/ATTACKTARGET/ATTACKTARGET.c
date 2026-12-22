@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/MATH_HELPERS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 extern SharedPlayer *Playerai_GetPlayerByIndex(void *pool, u32 playerIndex);
 f32 Graphu64_GetPointDistance(void *firstPoint, void *secondPoint);
@@ -41,7 +42,7 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
 extern CNavData g_navigationGraph;
 extern f32 Scaled_GetScaledAttackRange(AiController *controller);
 extern f32 Scaled_GetScaledAggression(AiController *controller);
-extern f32 Barrel_GetSignedAngleToPoint(Player *actor, CVector3 point);
+extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *actor, CVector3 point);
 extern s32 Route_GetRouteRelation(void *table, s32 from, s32 to);
 
 /* Scores one attack candidate of a computer player. Its weighted distance (candidateDistances) is compared
@@ -62,7 +63,7 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
     nearLimit = speed * 1536.0f;
     middleLimit = speed * 921.6f;
     farLimit = speed * 512.0f;
-    angle = RW_ABS(Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), target->actor.position0));
+    angle = RW_ABS(Barrel_GetSignedAngleToPoint(((SharedPlayer *)(brain->player)), target->actor.position0));
 #line 101
     if (angle <= RW_PI_F6 / 4) {
         if (brain->candidateDistances[index] < nearLimit) accept = 1;
@@ -91,7 +92,7 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
         if (Route_GetRouteRelation(&g_navigationGraph, brain->current, ((struct AiController *)(target->aiController))->current)) return 1;
 #line 124
     }
-    if (((Player *)(brain->lastAttacker))!= target || brain->attackedTimer < 451) return 0;
+    if (((SharedPlayer *)(brain->lastAttacker))!= target || brain->attackedTimer < 451) return 0;
 #line 126
     if (brain->candidateDistances[index] < nearLimit * 2) {
         accept = 1;

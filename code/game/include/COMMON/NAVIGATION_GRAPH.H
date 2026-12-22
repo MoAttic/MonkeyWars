@@ -5,7 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 
-struct Player;
 struct NavigationPlatform;
 
 typedef struct NavigationBuffer { s32 stride; s32 reserved; u8 data[1]; } NavigationBuffer;

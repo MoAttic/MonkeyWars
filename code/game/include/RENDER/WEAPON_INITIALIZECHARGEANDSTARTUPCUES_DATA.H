@@ -9,27 +9,6 @@ struct PlayerEffectTimerSet {
     char pad[0x1248];
     Timer timers[5];
 };
-struct PlayerAlternateFireStateView {
-    unsigned char padding_0[1508];
-    s32 health;
-    unsigned char padding_5E8[3112];
-    s32 alternateFireMarker;
-    s32 alternateFireMarkerState;
-};
-struct PlayerWeaponDelayStateView {
-    char pad0[0x170];
-    char damageState;
-    char pad170[0x174 - 0x170 - sizeof(char)];
-    s32 delayedDamage;
-    char pad174[0x11E4 - 0x174 - sizeof(s32)];
-    f32 delayedDamageTimer;
-    char pad11E4[0x13E0 - 0x11E4 - sizeof(f32)];
-    s32 damageSource;
-};
-struct PlayerForceMarkerHandleView {
-    char pad0[0x120C];
-    s32 forceMarkerModelSelector;
-};
 struct PlayerWeaponTransitionParameterView {
     unsigned char padding_0[5840];
     s32 transitionParameter;
@@ -37,15 +16,6 @@ struct PlayerWeaponTransitionParameterView {
 struct PlayerForceMarkerMatrixView {
     char pad0[0x160];
     MatrixF viewMatrix;
-};
-struct PlayerForceMarkerOwnerView {
-    char pad0[0x5DC];
-    void *transformOwner;
-#line 52
-};
-struct PlayerLoopingSoundHandleView {
-    unsigned char padding_0[4540];
-    s32 primarySoundHandle;
 };
 struct PlayerForceMarkerStateView {
     unsigned char padding_0[4684];

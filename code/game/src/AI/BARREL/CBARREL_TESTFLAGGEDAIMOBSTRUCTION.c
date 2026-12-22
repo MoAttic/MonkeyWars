@@ -5,6 +5,7 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 typedef struct CollisionInfo CollisionInfo;
 
@@ -18,14 +19,14 @@ s32 Cbarrel_TestFlaggedAimObstruction(ActorInstanceHeader *probingActor, void *u
 
     saved = *probingActor;
     scale = g_barrelFlaggedAimProbeScale;
-    ((DraftAimPlayer *)probingActor)->position.y += Gobjinst_GetActorHeight(probingActor) * scale;
-    ((DraftAimPlayer *)probingActor)->position.y += ((DraftAimPlayer *)probingActor)->height;
+    ((LevelActor *)probingActor)->position0.y += Gobjinst_GetActorHeight(probingActor) * scale;
+    ((LevelActor *)probingActor)->position0.y += ((LevelActor *)probingActor)->eyeHeight;
 
     desired = ((LevelActor *)(target))->position0;
     desired.y += Gobjinst_GetActorHeight(target) * scale;
     desired.y += ((LevelActor *)(target))->eyeHeight;
 
-    CCollision_SweepPoint(probingActor, ((Player *)(probingActor))->pos, desired, &g_particleCollisionProbeResult);
+    CCollision_SweepPoint(probingActor, ((LevelActor *)(probingActor))->position0, desired, &g_particleCollisionProbeResult);
     *probingActor = saved;
 
     if (((StateFlags *)(g_collisionProbeActorOne)) != 0 && (((StateFlags *)(g_collisionProbeActorOne))->flags & 2)) {

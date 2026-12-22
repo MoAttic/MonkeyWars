@@ -77,13 +77,13 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
 void TeamSelect_DrawTeamWheelSprites(void *, void *, void *);
 void Playerai_DrawAnimatedSprite(Shared_Effect *, void *);
-void Playerai_DrawAimHud(Shared_HudPlayer *, Shared_HudView *);
-void Playerai_DrawAmmoCounters(Shared_HudPlayer *, Shared_HudView *);
-void Playerai_DrawHudSprite1FC(Shared_HudPlayer *, Shared_HudView *);
-void Playerai_DrawHudSprite201(Shared_HudPlayer *, Shared_HudView *);
-s32 Particle_CountOwnerListOneEffects(void *, Shared_HudPlayer *);
+void Playerai_DrawAimHud(SharedPlayer *, GameplayCamera *);
+void Playerai_DrawAmmoCounters(SharedPlayer *, GameplayCamera *);
+void Playerai_DrawHudSprite1FC(SharedPlayer *, GameplayCamera *);
+void Playerai_DrawHudSprite201(SharedPlayer *, GameplayCamera *);
+s32 Particle_CountOwnerListOneEffects(void *, SharedPlayer *);
 void *Scene_StartWorldEffect(void *, s32, s32, s32);
-void ItemMenu_DrawEntries(void *, Shared_HudPlayer *);
+void ItemMenu_DrawEntries(void *, SharedPlayer *);
 void OnScreen_UpdateMoverScript(void *);
 void Player_DrawFragTagAssignmentIcon(const void *);
 
@@ -91,7 +91,7 @@ f32 Menu_MeasureLine(char *, f32, f32);
 static inline CGameStatus *hudRules(void) {
     return &g_gameSettings.counters;
 }
-static void draw_flash(Shared_HudView *view, u32 tint) {
+static void draw_flash(GameplayCamera *view, u32 tint) {
     int k;
     for (k = 0; k < 4; ++k) {
         const float dx = g_hudSpriteVerticalOffsets[k + 4];
@@ -104,7 +104,7 @@ static void draw_flash(Shared_HudView *view, u32 tint) {
     }
 }
 
-void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
+void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     char text[16];
     f32 sx;
     f32 sy;
@@ -346,7 +346,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                 top = y + 4.0f;
                                 Onscrn_DrawTextF(text, left - width + 2, (top + 2) + scaleY * 16.0f,
                                               ((SharedPlayer *)player)->killHistoryTimers[i], 0, 0, scaleX * 0.5f, scaleY);
-                                if (((Shared_HudPlayer *)(((SharedPlayer *)player)->killHistory[i]))== player) {
+                                if (((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))== player) {
 #line 364
                                     OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
                                 } else {
@@ -577,14 +577,14 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
    Camera_UpdateViewProjectionAndEffects before the player is updated through Playerai_UpdateAimAndLockMarker. */
 extern void Gsky_SetPlayerViewInputs(void *, s32, f32, f32, f32, f32, f32, f32, f32, f32, Shared_Quad, void *, f32, f32);
 extern void Camera_UpdateViewProjectionAndEffects(void *);
-extern void Playerai_UpdateAimAndLockMarker(PlayerWeaponsUpdatePlayerCamera *);
+extern void Playerai_UpdateAimAndLockMarker(SharedPlayer *);
 
-void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeaponsUpdatePlayerCamera *body) {
+void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body) {
     void *view;
     f32 angle;
     f32 x;
     SharedPlayer *actor = (SharedPlayer *)player;
-    LevelActor *model = (LevelActor *)body;
+    LevelActor *model = body;
     Shared_Quad rotation;
     __builtin_memcpy(&rotation, &model->rotation, sizeof rotation);
     view = actor->view;
@@ -593,7 +593,7 @@ void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeap
         if (actor->controlKind == 1) {
             Gsky_SetPlayerViewInputs(view, 0, model->yaw, actor->pitch + actor->sway[0] - actor->viewPitch,
                           actor->kickPitch + actor->sway[1], actor->strideRoll + actor->sway[2],
-                          body->x + actor->weaponOffset.x, body->y, body->z + actor->weaponOffset.z,
+                          body->position0.x + actor->weaponOffset.x, body->position0.y, body->position0.z + actor->weaponOffset.z,
                           ((actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim) < (40.96f) ? (40.96f) : (actor->weaponOffset.y + actor->cameraHeightOffset - actor->crouch - actor->swim)), rotation, model->model, actor->zoomed,
                           3.0f);
         } else if (actor->controlKind == 2) {
@@ -607,9 +607,9 @@ void Player_UpdatePlayerCamera(PlayerWeaponsUpdatePlayerCamera *player, BodyWeap
                 g_playerDebugThrowDistance += 4.096f;
             }
             angle = model->yaw + g_playerDebugThrowHeadingOffset;
-            x = body->x + g_playerDebugThrowDistance * sinf(angle);
-            Gsky_SetPlayerViewInputs(view, 1, angle, 0.0f, 0.0f, 0.0f, x, body->y + 81.92f,
-                          body->z + g_playerDebugThrowDistance * cosf(angle), 0.0f, rotation, model->model,
+            x = body->position0.x + g_playerDebugThrowDistance * sinf(angle);
+            Gsky_SetPlayerViewInputs(view, 1, angle, 0.0f, 0.0f, 0.0f, x, body->position0.y + 81.92f,
+                          body->position0.z + g_playerDebugThrowDistance * cosf(angle), 0.0f, rotation, model->model,
                           0.0f, 3.0f);
         }
         Camera_UpdateViewProjectionAndEffects(view);
@@ -1098,7 +1098,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       scratch.to.z = actor->actor.position0.z;
       if (Unicol_SweepActorMotion(actor, actor->actor.position0, scratch.to, &g_playerCollisionProbe, f22, f21, f20, f0) != 0)
       {
-        floor = ((struct Shared_Floor *)(g_collisionCurrentActor))->y - actor->actor.position0.y;
+        floor = ((CollisionResult *)(g_collisionCurrentActor))->point.y - actor->actor.position0.y;
         ((SharedPlayer *)player)->movementPosition.y -= rise - floor;
         rise = floor;
       }
@@ -1671,7 +1671,7 @@ void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGr
 /* Check the ammo required by the selected primary or alternate weapon mode. */
 s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
 {
-    Player *player = object;
+    SharedPlayer *player = object;
     s32 weapon = weaponNumber;
     s32 slot;
     WeaponInfo *definition;
@@ -1900,39 +1900,39 @@ s32 Player_TryEnterHitReactionState(void *player, void *bodyActor) {
 }
 
 s32 Player_TryThrowSelectedActor(void *playerObject, void *positionObject, s32 *unused) {
-    ThrowPlayer *player = playerObject;
+    SharedPlayer *player = playerObject;
     ThrowPosition *position = positionObject;
-    ThrowActor *actor, *selected;
+    LevelActor *actor, *selected;
     s32 kind;
     f32 offset, scale, xSpeed, angle;
     { void *object = ((u8 *)(g_currentActorInstance.actor)); actor = object; }
-    if (!(player->flags & 0x8000)) goto invalid;
+    if (!(player->stateTimer & 0x8000)) goto invalid;
     if (!actor) return 0;
-    selected = ((ThrowActor *)(player->selected));
+    selected = ((LevelActor *)(player->mount));
 #line 1859
     if (actor == selected) goto invalid;
-    if (actor->category != 1) return 0;
+    if (actor->kind != 1) return 0;
     kind = ((struct ActorDefinitionFlagsView *)(actor->definition))->kind;
 #line 1862
     if (kind != 1 || !selected) return 0;
-    if (actor->state.active) {
+    if (actor->behavior.health) {
         angle = position->angle;
         offset = g_playerThrowHeightOffset;
-        xSpeed = player->speed * sinf(angle + offset);
+        xSpeed = player->movementSpeed * sinf(angle + offset);
         scale = g_playerThrowForwardScale;
-        actor->vx = xSpeed * scale;
-        actor->vy = player->speed * g_playerThrowVerticalSpeedScale;
-        actor->vz = player->speed * cosf(position->angle + offset) * scale;
-        if (((uintptr_t)(player->effect)))
+        actor->position1.x = xSpeed * scale;
+        actor->position1.y = player->movementSpeed * g_playerThrowVerticalSpeedScale;
+        actor->position1.z = player->movementSpeed * cosf(position->angle + offset) * scale;
+        if (((uintptr_t)(player->view)))
 #line 1872
-            Gsky_StartScaledShake(((char *)(player->effect)), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
+            Gsky_StartScaledShake(((char *)(player->view)), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->pos);
 #line 1873
-        if (selected->state.kind == 46) actor->state.flags |= 0x200;
-        actor->state.timer = -1;
-        Actor_RequestActorState(actor, &actor->state, 52);
-    } else if (((uintptr_t)(player->effect)))
+        if (selected->behavior.state == 46) actor->behavior.flags |= 0x200;
+        actor->behavior.old_state = -1;
+        Actor_RequestActorState(actor, &actor->behavior, 52);
+    } else if (((uintptr_t)(player->view)))
 #line 1877
-        Gsky_StartScaledShake(((char *)(player->effect)), g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->pos);
+        Gsky_StartScaledShake(((char *)(player->view)), g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->pos);
 #line 1878
     return 1;
 invalid:
@@ -2006,13 +2006,13 @@ f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
     return (f32)IN_TurnTrackUpdate(IN_TurnTracker(port), heading);
 }
 
-void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
+void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
     AiProfile *profile;
     SurfaceView *surface;
-    if (player->locked != 0 || 0.0f < player->cooldown) return;
-    decay = player->state7EC * 0.99f;
+    if (player->locked != 0 || 0.0f < player->jumpCooldown) return;
+    decay = player->smoothedZoom * 0.99f;
     profile = ((AiProfile *)(((SharedPlayer *)player)->record));
 #line 1950
     if (profile->controlMode == 2) {
@@ -2023,16 +2023,16 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             if (angles.x != 0.0 && tuning->yawScale != 0.0f) {
                 surface = ((SurfaceView *)(InstHdr_FindActorModelEntry(body)));
                 if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000)
-                    body->heading = (f32)(body->heading + angles.x);
+                    body->yaw = (f32)(body->yaw + angles.x);
             }
             /* Convert the arena's full-stick limits to radians. The device
                rates are angular deltas and do not use the legacy view gains. */
             const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
             const f32 low = full_pitch * tuning->downScale;
             const f32 high = full_pitch * tuning->upScale;
-            player->pitchOffset = IN_PitchClamp(player->pitchOffset, angles.y, low, high);
-            const f32 limit = player->pitchOffset < 0.0f ? -low : high;
-            player->pitch = limit > 0.0f ? -player->pitchOffset / limit : 0.0f;
+            player->pitch = IN_PitchClamp(player->pitch, angles.y, low, high);
+            const f32 limit = player->pitch < 0.0f ? -low : high;
+            player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
             return;
         }
     }
@@ -2053,18 +2053,18 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     surface = ((void *)(InstHdr_FindActorModelEntry(body)));
     if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000) {
         if (tuning->yawScale != 0.0f) {
-            yawDelta = player->steer;
+            yawDelta = player->stick;
             yawDelta *= 80.0f;
             yawDelta = yawDelta * tuning->yawScale;
             yawDelta = yawDelta * 0.017453294f;
-            Graphu64_EaseValueToward(&body->heading, body->heading + yawDelta, yawRate);
+            Graphu64_EaseValueToward(&body->yaw, body->yaw + yawDelta, yawRate);
         }
     }
-    input = -player->pitch * 80.0f;
+    input = -player->pitchInput * 80.0f;
     if (input < 0.0f) value = input * -0.71619713f * tuning->downScale;
     else value = input * 0.71619713f * tuning->upScale;
     value = value * 0.017453294f;
-    Graphu64_EaseValueToward(&player->pitchOffset, value, pitchRate);
+    Graphu64_EaseValueToward(&player->pitch, value, pitchRate);
 }
 
 /* 8021CD70_11.CPP */
@@ -2362,17 +2362,17 @@ void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, ActorYawView *camera) {
    level taken from the owner at offset 0x18 scaled by g_playerOwnerHeightEffectTuning[0], or g_playerOwnerHeightEffectTuning[1] without an
    owner. */
 
-void Player_EaseOwnerHeightEffect(struct EffectOwnerObject *object) {
+void Player_EaseOwnerHeightEffect(SharedPlayer *player) {
     f32 level;
 
-    if (((uintptr_t)(object->owner))!= 0) {
+    if (((uintptr_t)(player->actor.definition))!= 0) {
 #line 2296
-        level = ((struct ModelBlend *)(object->owner))->height * g_playerOwnerHeightEffectTuning[0];
+        level = ((struct ModelBlend *)(player->actor.definition))->height * g_playerOwnerHeightEffectTuning[0];
 #line 2297
     } else {
         level = g_playerOwnerHeightEffectTuning[1];
     }
-    Graphu64_EaseValueToward(&object->effect740, level, 0.5f);
+    Graphu64_EaseValueToward(&player->weaponOffset.y, level, 0.5f);
 }
 
 /* 800C78B4.CPP */

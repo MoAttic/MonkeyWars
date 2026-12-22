@@ -39,19 +39,16 @@
 
 extern void Playerai_EndRound(void *);
 s32 Player_CheckTotalScoreWin(Root *);
-s32 Player_CheckTeamPointWin(struct World *);
+s32 Player_CheckTeamPointWin(CPlayerPool *);
 
 /* 80225D10_4.CPP */
 
 /* Updates round state, player health and round-start presentation. */
 
-typedef struct FragTagPlayerStateView FragTagCandidatePlayerView;
 
 typedef struct FragTagSelectionProfileView FragTagCandidateProfileView;
 
-typedef struct FragTagPlayerInputView FragTagSelectedPlayerView;
 
-typedef struct FragTagCameraStateView FragTagCameraView;
 
 typedef struct FragTagTeamProfileView FragTagSelectedTeamProfileView;
 
@@ -187,14 +184,14 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s32 playerIndex;
     FragTagSelectedTeamProfileView *rotatingPlayerProfile;
     FragTagSelectedTeamProfileView *chosenPlayerProfile;
-    FragTagCameraView *allPlayersView;
-    FragTagCameraView *rotatingView;
-    FragTagCameraView *chosenView;
-    FragTagCameraView *flippedView;
-    FragTagSelectedPlayerView *flippedPlayer;
-    FragTagCandidatePlayerView *player;
-    FragTagSelectedPlayerView *rotatingPlayer;
-    FragTagSelectedPlayerView *chosenPlayer;
+    GameplayCamera *allPlayersView;
+    GameplayCamera *rotatingView;
+    GameplayCamera *chosenView;
+    GameplayCamera *flippedView;
+    SharedPlayer *flippedPlayer;
+    SharedPlayer *player;
+    SharedPlayer *rotatingPlayer;
+    SharedPlayer *chosenPlayer;
     FragTagCandidateProfileView *playerProfile;
     FragTagPreviousProfileView *priorFlipProfile;
     FragTagSelectedTeamProfileView *flippedProfile;
@@ -264,38 +261,38 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         player = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (player != 0) {
-                            playerProfile = ((FragTagCandidateProfileView *)(player->profile));
+                            playerProfile = ((FragTagCandidateProfileView *)(player->record));
 #line 212
                             if (playerProfile->assigned == 0) {
-                                allPlayersView = ((FragTagCameraView *)(player->view));
+                                allPlayersView = ((GameplayCamera *)(player->view));
 #line 214
                                 if ((allPlayersView != 0) && (allPlayersView->disabled == 0)) {
-                                    allPlayersViewWidth = allPlayersView->viewportWidth;
-                                    allPlayersViewHeight = allPlayersView->viewportHeight;
+                                    allPlayersViewWidth = allPlayersView->viewWidth;
+                                    allPlayersViewHeight = allPlayersView->viewHeight;
                                     scaled5x = allPlayersViewWidth * banner_half;
                                     scaled5y = allPlayersViewHeight * banner_half;
                                     allPlayersScaleX = allPlayersViewWidth / (f32) g_hudReferenceViewportWidth;
                                     allPlayersScaleY = allPlayersViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewportX + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewportY + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
+                                    FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewLeft + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewTop + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
                                 }
-                                ((struct FragTagActiveProfileView *)(player->profile))->fragTagEnabled = 1;
+                                ((struct FragTagActiveProfileView *)(player->record))->fragTagEnabled = 1;
 #line 225
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-                                    G_SoundAt(6305, player->position, -1);
+                                    G_SoundAt(6305, player->actor.position0, -1);
                                     break;
                                 case 1:
-                                    G_SoundAt(6505, player->position, -1);
+                                    G_SoundAt(6505, player->actor.position0, -1);
                                     break;
                                 case 2:
-                                    G_SoundAt(6405, player->position, -1);
+                                    G_SoundAt(6405, player->actor.position0, -1);
 #line 234
                                     break;
                                 }
                                 TeamSelect_EmptyWeaponWheelHook();
-                                player->reserved11B4 = 0;
-                                Actor_RequestActorState(&player->bodyStateStorage, &player->weaponStateStorage, 1);
-                                Player_PlacePlayerAtSpawnPoint(player, player->spawnPoint, 0, 1);
+                                player->locked = 0;
+                                Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 1);
+                                Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
                                 Playerai_InitializePlayerHealth(player);
                                 player->health = (s32) g_playerRespawnHealth;
                             } else {
@@ -310,18 +307,18 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (initialCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((struct FragTagActorModelView *)(player->model))->modelId << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health << 8;
 #line 255
                                     }
                                 } else {
-                                    restoredHealth = ((struct FragTagActorModelView *)(player->model))->modelId << 8;
+                                    restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health << 8;
 #line 258
                                 }
                                 if ((g_gameControllerMode == 1) && (player->computerControlled == 0)) {
                                     restoredHealth += g_characterHealthBonuses[player->playerIndex].value;
                                 }
                                 player->health = restoredHealth;
-                                player->restoredHealth = restoredHealth;
+                                player->actor.behavior.health = restoredHealth;
                             }
                         }
                         playerIndex += 1;
@@ -340,15 +337,15 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 case3_entry->m_FragTagFlipTimer = 0;
                 rotatingPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case3_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-                rotatingView = ((FragTagCameraView *)(rotatingPlayer->view));
+                rotatingView = ((GameplayCamera *)(rotatingPlayer->view));
 #line 283
                 if ((rotatingView != 0) && (rotatingView->disabled == 0)) {
-                    rotatingViewWidth = rotatingView->viewportWidth;
-                    rotatingViewHeight = rotatingView->viewportHeight;
+                    rotatingViewWidth = rotatingView->viewWidth;
+                    rotatingViewHeight = rotatingView->viewHeight;
                     scaled_x = rotatingViewWidth * g_fragTagRotatingViewCenterScale;
                     scaled_y = rotatingViewHeight * g_fragTagRotatingViewCenterScale;
                     rotatingScaleY = rotatingViewHeight / (f32) g_hudReferenceViewportHeight;
-                    FragTag_QueueAssignmentIcon(rotatingView, (s16) (s32) ((rotatingView->viewportX + scaled_x) - ((rotatingViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagRotatingViewIconOffset)), (s16) (s32) ((rotatingView->viewportY + scaled_y) - (rotatingScaleY * g_fragTagRotatingViewIconOffset)), (rotatingViewWidth / (f32) g_hudReferenceViewportWidth), rotatingScaleY);
+                    FragTag_QueueAssignmentIcon(rotatingView, (s16) (s32) ((rotatingView->viewLeft + scaled_x) - ((rotatingViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagRotatingViewIconOffset)), (s16) (s32) ((rotatingView->viewTop + scaled_y) - (rotatingScaleY * g_fragTagRotatingViewIconOffset)), (rotatingViewWidth / (f32) g_hudReferenceViewportWidth), rotatingScaleY);
                 }
                 rules = &g_gameSettings.counters;
                 nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
@@ -356,29 +353,29 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextRotatingPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((struct FragTagActiveProfileView *)(rotatingPlayer->profile))->fragTagEnabled = 1U;
+                    ((struct FragTagActiveProfileView *)(rotatingPlayer->record))->fragTagEnabled = 1U;
 #line 299
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-                        G_SoundAt(6305, rotatingPlayer->position, -1);
+                        G_SoundAt(6305, rotatingPlayer->actor.position0, -1);
                         break;
                     case 1:
-                        G_SoundAt(6505, rotatingPlayer->position, -1);
+                        G_SoundAt(6505, rotatingPlayer->actor.position0, -1);
                         break;
                     case 2:
-                        G_SoundAt(6405, rotatingPlayer->position, -1);
+                        G_SoundAt(6405, rotatingPlayer->actor.position0, -1);
 #line 308
                         break;
                     }
                     TeamSelect_EmptyWeaponWheelHook();
-                    rotatingPlayer->reserved11B4 = 0;
-                    Actor_RequestActorState(&rotatingPlayer->bodyStateStorage, &rotatingPlayer->weaponStateStorage, 1);
-                    Player_PlacePlayerAtSpawnPoint(rotatingPlayer, rotatingPlayer->spawnPoint, 0, 1);
+                    rotatingPlayer->locked = 0;
+                    Actor_RequestActorState(&rotatingPlayer->weapon, &rotatingPlayer->weapon.behavior, 1);
+                    Player_PlacePlayerAtSpawnPoint(rotatingPlayer, rotatingPlayer->currentItem, 0, 1);
                     Playerai_InitializePlayerHealth(rotatingPlayer);
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-                    rotatingPlayerProfile = ((FragTagSelectedTeamProfileView *)(rotatingPlayer->profile));
+                    rotatingPlayerProfile = ((FragTagSelectedTeamProfileView *)(rotatingPlayer->record));
 #line 319
                     case3_loop = &g_gameSettings.counters;
                     do {
@@ -397,11 +394,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((struct FragTagActorModelView *)(rotatingPlayer->model))->modelId << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health << 8;
 #line 337
                                     }
                             } else {
-                                restoredHealth = ((struct FragTagActorModelView *)(rotatingPlayer->model))->modelId << 8;
+                                restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health << 8;
 #line 340
                             }
                             ruleOrRandomValue = g_gameControllerMode;
@@ -409,7 +406,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 restoredHealth += g_characterHealthBonuses[rotatingPlayer->playerIndex].value;
                             }
                             rotatingPlayer->health = restoredHealth;
-                            rotatingPlayer->restoredHealth = restoredHealth;
+                            rotatingPlayer->actor.behavior.health = restoredHealth;
                         }
                         playerIndex += 1;
                     } while (eligiblePlayerCount >= playerIndex);
@@ -426,15 +423,15 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 case4_entry->m_FragTagFlipTimer = 0;
                 chosenPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case4_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-                chosenView = ((FragTagCameraView *)(chosenPlayer->view));
+                chosenView = ((GameplayCamera *)(chosenPlayer->view));
 #line 364
                 if ((chosenView != 0) && (chosenView->disabled == 0)) {
-                    chosenViewWidth = chosenView->viewportWidth;
-                    chosenViewHeight = chosenView->viewportHeight;
+                    chosenViewWidth = chosenView->viewWidth;
+                    chosenViewHeight = chosenView->viewHeight;
                     scaled_x4 = chosenViewWidth * g_fragTagChosenViewCenterScale;
                     scaled_y4 = chosenViewHeight * g_fragTagChosenViewCenterScale;
                     chosenScaleY = chosenViewHeight / (f32) g_hudReferenceViewportHeight;
-                    FragTag_QueueAssignmentIcon(chosenView, (s16) (s32) ((chosenView->viewportX + scaled_x4) - ((chosenViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagChosenViewIconOffset)), (s16) (s32) ((chosenView->viewportY + scaled_y4) - (chosenScaleY * g_fragTagChosenViewIconOffset)), (chosenViewWidth / (f32) g_hudReferenceViewportWidth), chosenScaleY);
+                    FragTag_QueueAssignmentIcon(chosenView, (s16) (s32) ((chosenView->viewLeft + scaled_x4) - ((chosenViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagChosenViewIconOffset)), (s16) (s32) ((chosenView->viewTop + scaled_y4) - (chosenScaleY * g_fragTagChosenViewIconOffset)), (chosenViewWidth / (f32) g_hudReferenceViewportWidth), chosenScaleY);
                 }
                 rules = &g_gameSettings.counters;
                 nextChosenPosition = rules->m_FragTagPlayerPos + 1;
@@ -442,29 +439,29 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextChosenPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((struct FragTagActiveProfileView *)(chosenPlayer->profile))->fragTagEnabled = 1U;
+                    ((struct FragTagActiveProfileView *)(chosenPlayer->record))->fragTagEnabled = 1U;
 #line 380
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
-                        G_SoundAt(6305, chosenPlayer->position, -1);
+                        G_SoundAt(6305, chosenPlayer->actor.position0, -1);
                         break;
                     case 1:
-                        G_SoundAt(6505, chosenPlayer->position, -1);
+                        G_SoundAt(6505, chosenPlayer->actor.position0, -1);
                         break;
                     case 2:
-                        G_SoundAt(6405, chosenPlayer->position, -1);
+                        G_SoundAt(6405, chosenPlayer->actor.position0, -1);
 #line 389
                         break;
                     }
                     TeamSelect_EmptyWeaponWheelHook();
-                    chosenPlayer->reserved11B4 = 0;
-                    Actor_RequestActorState(&chosenPlayer->bodyStateStorage, &chosenPlayer->weaponStateStorage, 1);
-                    Player_PlacePlayerAtSpawnPoint(chosenPlayer, chosenPlayer->spawnPoint, 0, 1);
+                    chosenPlayer->locked = 0;
+                    Actor_RequestActorState(&chosenPlayer->weapon, &chosenPlayer->weapon.behavior, 1);
+                    Player_PlacePlayerAtSpawnPoint(chosenPlayer, chosenPlayer->currentItem, 0, 1);
                     Playerai_InitializePlayerHealth(chosenPlayer);
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-                    chosenPlayerProfile = ((FragTagSelectedTeamProfileView *)(chosenPlayer->profile));
+                    chosenPlayerProfile = ((FragTagSelectedTeamProfileView *)(chosenPlayer->record));
 #line 400
                     case4_loop = &g_gameSettings.counters;
                     do {
@@ -483,11 +480,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (ruleOrRandomValue == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((struct FragTagActorModelView *)(chosenPlayer->model))->modelId << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health << 8;
 #line 418
                                     }
                             } else {
-                                restoredHealth = ((struct FragTagActorModelView *)(chosenPlayer->model))->modelId << 8;
+                                restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health << 8;
 #line 421
                             }
                             ruleOrRandomValue = g_gameControllerMode;
@@ -495,7 +492,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 restoredHealth += g_characterHealthBonuses[chosenPlayer->playerIndex].value;
                             }
                             chosenPlayer->health = restoredHealth;
-                            chosenPlayer->restoredHealth = restoredHealth;
+                            chosenPlayer->actor.behavior.health = restoredHealth;
                         }
                         playerIndex += 1;
                     } while (eligiblePlayerCount >= playerIndex);
@@ -517,51 +514,51 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         flippedPlayer = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (flippedPlayer != 0) {
-                            priorFlipProfile = ((FragTagPreviousProfileView *)(flippedPlayer->profile));
+                            priorFlipProfile = ((FragTagPreviousProfileView *)(flippedPlayer->record));
 #line 450
                             if (priorFlipProfile->fragTagEnabled == 0) {
-                                flippedView = ((FragTagCameraView *)(flippedPlayer->view));
+                                flippedView = ((GameplayCamera *)(flippedPlayer->view));
 #line 452
                                 if ((flippedView != 0) && (flippedView->disabled == 0)) {
-                                    flippedViewWidth = flippedView->viewportWidth;
-                                    flippedViewHeight = flippedView->viewportHeight;
+                                    flippedViewWidth = flippedView->viewWidth;
+                                    flippedViewHeight = flippedView->viewHeight;
                                     scaled6x = flippedViewWidth * banner_half;
                                     scaled6y = flippedViewHeight * banner_half;
                                     flippedScaleX = flippedViewWidth / (f32) g_hudReferenceViewportWidth;
                                     flippedScaleY = flippedViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewportX + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewportY + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
+                                    FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewLeft + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewTop + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
                                 }
-                                ((struct FragTagActiveProfileView *)(flippedPlayer->profile))->fragTagEnabled = 1U;
+                                ((struct FragTagActiveProfileView *)(flippedPlayer->record))->fragTagEnabled = 1U;
 #line 463
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
-                                    G_SoundAt(6305, flippedPlayer->position, -1);
+                                    G_SoundAt(6305, flippedPlayer->actor.position0, -1);
                                     break;
                                 case 1:
-                                    G_SoundAt(6505, flippedPlayer->position, -1);
+                                    G_SoundAt(6505, flippedPlayer->actor.position0, -1);
                                     break;
                                 case 2:
-                                    G_SoundAt(6405, flippedPlayer->position, -1);
+                                    G_SoundAt(6405, flippedPlayer->actor.position0, -1);
 #line 472
                                     break;
                                 }
                                 TeamSelect_EmptyWeaponWheelHook();
-                                flippedPlayer->reserved11B4 = 0;
-                                Actor_RequestActorState(&flippedPlayer->bodyStateStorage, &flippedPlayer->weaponStateStorage, 1);
-                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->spawnPoint, 0, 1);
+                                flippedPlayer->locked = 0;
+                                Actor_RequestActorState(&flippedPlayer->weapon, &flippedPlayer->weapon.behavior, 1);
+                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
                                 Playerai_InitializePlayerHealth(flippedPlayer);
                             } else {
                                 priorFlipProfile->assigned = 0;
-                                ((struct FragTagActiveProfileView *)(flippedPlayer->profile))->fragTagEnabled = 0U;
+                                ((struct FragTagActiveProfileView *)(flippedPlayer->record))->fragTagEnabled = 0U;
 #line 482
-                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->spawnPoint, 0, 1);
+                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
                             }
-                            flippedProfile = ((FragTagSelectedTeamProfileView *)(flippedPlayer->profile));
+                            flippedProfile = ((FragTagSelectedTeamProfileView *)(flippedPlayer->record));
 #line 485
                             if (flippedProfile->fragTagEnabled != 0) {
                                 case6_active_rules = &g_gameSettings.counters;
                                 flippedPlayer->health = (s32) case6_active_rules->mask;
-                                flippedPlayer->restoredHealth = (s32) case6_active_rules->mask;
+                                flippedPlayer->actor.behavior.health = (s32) case6_active_rules->mask;
                             } else {
                                 if ((g_selectedProfileHealthOptionEnabled != 0) && (flippedProfile->selected != 0)) {
                                     flippedCharacter = flippedProfile->team;
@@ -574,18 +571,18 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     } else if (flippedCharacter == 13) {
                                     restoredHealth = 76800;
                                     } else {
-                                        restoredHealth = ((struct FragTagActorModelView *)(flippedPlayer->model))->modelId << 8;
+                                        restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health << 8;
 #line 502
                                     }
                                 } else {
-                                    restoredHealth = ((struct FragTagActorModelView *)(flippedPlayer->model))->modelId << 8;
+                                    restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health << 8;
 #line 505
                                 }
                                 if ((g_gameControllerMode == 1) && (flippedPlayer->computerControlled == 0)) {
                                     restoredHealth += g_characterHealthBonuses[flippedPlayer->playerIndex].value;
                                 }
                                 flippedPlayer->health = restoredHealth;
-                                flippedPlayer->restoredHealth = restoredHealth;
+                                flippedPlayer->actor.behavior.health = restoredHealth;
                             }
                         }
                         playerIndex += 1;
@@ -607,22 +604,22 @@ static inline void Weapons_CountRelease(s16 *counter) {
     (*counter)++;
 }
 static inline s32 Weapons_CountPlayersIn(Round *round) {
-    ActorNode *node;
+    SharedPlayer *node;
     s32 count = 0;
-    for (node = ((ActorNode *)(round->players)); node != 0; node = ((ActorNode *)(node->next))) {
+    for (node = ((SharedPlayer *)(round->players)); node != 0; node = ((SharedPlayer *)(node->next))) {
 #line 535
-        if (((struct SubActor *)(node->scores))->waitState == 0) {
+        if (((struct SubActor *)(node->record))->waitState == 0) {
 #line 536
             count += 1;
         }
     }
     return count;
 }
-static inline ActorNode *Weapons_FindWaitingPlayer(Round *round) {
-    ActorNode *node;
-    for (node = ((ActorNode *)(round->players)); node != 0; node = ((ActorNode *)(node->next))) {
+static inline SharedPlayer *Weapons_FindWaitingPlayer(Round *round) {
+    SharedPlayer *node;
+    for (node = ((SharedPlayer *)(round->players)); node != 0; node = ((SharedPlayer *)(node->next))) {
 #line 544
-        if ((((struct SubActor *)(node->scores))->waitingRequest == 1) || (((struct SubActor *)(node->scores))->waitState == 1)) {
+        if ((((struct SubActor *)(node->record))->waitingRequest == 1) || (((struct SubActor *)(node->record))->waitState == 1)) {
 #line 545
             break;
         }
@@ -631,7 +628,7 @@ static inline ActorNode *Weapons_FindWaitingPlayer(Round *round) {
 }
 void Player_ReleaseWaitingPlayer(Round *round) {
     s32 count;
-    ActorNode *node;
+    SharedPlayer *node;
     CGameStatus *state;
     s32 waiting;
     if ((g_gameSettings.counters.m_bCTFOn != 0) && (Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0)) {
@@ -648,7 +645,7 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 if (count > 0) {
                     node = Weapons_FindWaitingPlayer(round);
                     if (node != 0) {
-                        ((struct SubActor *)(node->scores))->waitState = 0;
+                        ((struct SubActor *)(node->record))->waitState = 0;
 #line 570
                         g_gameSettings.counters.m_CTFMode = 3;
                     }
@@ -660,9 +657,9 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 state->m_CTFMode = 2;
                 node = Weapons_FindWaitingPlayer(round);
                 if (node != 0) {
-                    ((struct SubActor *)(node->scores))->waitState = 0;
+                    ((struct SubActor *)(node->record))->waitState = 0;
 #line 581
-                    Weapons_CountRelease(&((struct SubActor *)(node->scores))->score);
+                    Weapons_CountRelease(&((struct SubActor *)(node->record))->score);
 #line 582
                     g_ctfWaitingPlayerFlag = 0;
                 }
@@ -671,7 +668,7 @@ void Player_ReleaseWaitingPlayer(Round *round) {
             case 3:
                 break;
             }
-            if ((Player_CheckTeamPointWin(round) != 0) && (g_gameSettings.counters.elapsed == 0)) {
+            if ((Player_CheckTeamPointWin((CPlayerPool *)round) != 0) && (g_gameSettings.counters.elapsed == 0)) {
                 Playerai_EndRound(round);
             }
         }
@@ -690,7 +687,7 @@ static inline CGameStatus *gameStatus(void) {
    computer winner does not end the round. */
 s32 Player_CheckScoreLimit(Round *round) {
     Shared_Game *game;
-    ActorNode *player;
+    SharedPlayer *player;
     u32 team, i;
     u32 slot;
     u8 mode;
@@ -732,13 +729,13 @@ s32 Player_CheckScoreLimit(Round *round) {
             }
         }
     } else {
-        for (player = ((ActorNode *)(round->players)); player != 0; player = ((ActorNode *)(player->next))) {
+        for (player = ((SharedPlayer *)(round->players)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 654
-            if (gameStatus()->mode <= ((struct SubActor *)(player->scores))->score) {
+            if (gameStatus()->mode <= ((struct SubActor *)(player->record))->score) {
 #line 655
                 mode = currentGame()->controllerMode;
                 if (mode != 0) {
-                    if (player->kind < 4) {
+                    if (player->playerIndex < 4) {
                         gameStatus()->humanWon = 1;
                         return 1;
                     }
@@ -757,7 +754,7 @@ s32 Player_CheckScoreLimit(Round *round) {
 /* 80225D10_5.CPP */
 /* Checks accumulated opponent scores and updates the completion flag. */
 
-extern int Player_GetPlayerIndex(Root *,FragTagPlayerListNode *);
+extern int Player_GetPlayerIndex(Root *,SharedPlayer *);
 
 /* Reports whether a team's points reached the point target (none when it is 0); in a trial it records
    in humanWon whether that team is the human side's and, when it is not, keeps looking. */
@@ -831,18 +828,18 @@ extern s32 g_gameLoopFrameCount;
 
 s32 Player_CheckTotalScoreWin(Root *root) {
     GameRules *initial=g_gameSession.match.rules; GameRules *state;
- FragTagPlayerListNode *node; int i,sum,skip; unsigned char *settings;
+ SharedPlayer *node; int i,sum,skip; unsigned char *settings;
  if(initial->totalScoreTarget==0) return 0;
- node=((FragTagPlayerListNode *)(root->players)); state=initial;
+ node=((SharedPlayer *)(root->players)); state=initial;
 #line 755
  if(node) { settings=(unsigned char *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); }
- for(;node;node=((FragTagPlayerListNode *)(node->next))) {
+ for(;node;node=((SharedPlayer *)(node->next))) {
 #line 757
   skip=Player_GetPlayerIndex(root,node);
   sum=0;
   for(i=0;i<8;i++) {
    if(i!=skip) {
-    sum+=((struct Scores *)(node->scores))->score[i];
+    sum+=((struct Scores *)(node->record))->score[i];
 #line 762
     if(sum>=state->totalScoreTarget) {
      { unsigned char trialKind=settings[13]; if(trialKind) {
@@ -858,7 +855,7 @@ s32 Player_CheckTotalScoreWin(Root *root) {
  return 0;
 }
 
-s32 Player_CheckTeamPointWin(struct World *world) {
+s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     GameRules *target;
     GameRules *rules;
     Settings580 *settings;
@@ -974,7 +971,7 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
 }
 
 void Playerai_StopInactivePlayerSounds(char *game) {
-    char *actor;
+    SharedPlayer *actor;
 
     if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
         return;
@@ -982,15 +979,15 @@ void Playerai_StopInactivePlayerSounds(char *game) {
     actor = ((CPlayerPool *)game)->m_ActiveList.head;
 #line 889
     while (actor != 0) {
-        if (Cinema_IsSequenceInWindow() != 0 || ((ObjRecV5 *)(actor))->voiceActive == 0) {
-            G_SoundStop((uint32_t)(uintptr_t)(((void *)(((ObjRecV5 *)(actor))->firstResourceHandle.v0))));
+        if (Cinema_IsSequenceInWindow() != 0 || actor->runType == 0) {
+            G_SoundStop((uint32_t)(uintptr_t)(actor->firstHandle));
 #line 895
-            ((ObjRecV5 *)(actor))->firstResourceHandle.v1 = 0;
-            G_SoundStop((uint32_t)(uintptr_t)(((void *)(((ObjRecV5 *)(actor))->secondResourceHandle.v0))));
+            actor->firstHandle = 0;
+            G_SoundStop((uint32_t)(uintptr_t)(actor->startupSoundNode));
 #line 898
-            ((ObjRecV5 *)(actor))->secondResourceHandle.v1 = 0;
+            actor->startupSoundNode = 0;
         } else if (g_frontendScreenStatus.status[7] == 0) {
-            void *owner = ((void *)(((ObjRecV5 *)(actor))->view));
+            void *owner = ((void *)(actor->view));
 #line 901
             s32 blocked;
 
@@ -1000,34 +997,34 @@ void Playerai_StopInactivePlayerSounds(char *game) {
                 blocked = ((GameplayCamera *)(owner))->sceneEffects.entries != 0;
             }
             if (blocked == 0) {
-                Block *base;
+                LevelActor *base;
                 s32 old_value;
                 s32 new_value;
                 f32 saved_value;
 
-                base = &((ObjRecV5 *)(actor))->actorBlock;
-                old_value = ((FragTagSelectionActorView *)actor)->value86C;
+                base = &actor->weapon;
+                old_value = actor->animationId;
                 saved_value = g_frameElapsedTime;
-                ((FragTagSelectionActorView *)actor)->flags |= 0x200;
-                base->value = 16;
+                actor->weapon.flags |= 0x200;
+                base->renderFlags = 16;
                 base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
                 Gobjinst_UpdateActorController(base);
-                if (((ObjRecV5 *)(actor))->cooldown <= 0.0f) {
+                if (actor->jumpCooldown <= 0.0f) {
                     Gobjinst_UpdateActorRootDisplacement((char *)base);
                 }
-                new_value = ((ObjRecV5 *)(actor))->controllerState;
+                new_value = actor->animationId;
                 g_frameElapsedTime = saved_value;
                 if (old_value != new_value) {
-                    ((ObjRecV5 *)(actor))->stateChangeClear = 0;
+                    actor->actor.currentTrack.blending = 0;
                 }
-                ((ObjRecV6 *)(actor))->savedPosition = ((ObjRecV5 *)(actor))->currentPosition;
-                ((ObjRecV6 *)(actor))->savedYaw = ((ObjRecV5 *)(actor))->yaw;
-                ((ObjRecV6 *)(actor))->savedSourceHandle = ((ObjRecV5 *)(actor))->sourceHandle;
-                ((ObjRecV6 *)(actor))->savedResourceBlock = ((ObjRecV5 *)(actor))->resourceBlock;
-                ((ObjRecV6 *)(actor))->savedFlags &= ~0x200;
+                actor->weapon.position0 = actor->actor.position0;
+                actor->weapon.yaw = actor->actor.yaw;
+                actor->weapon.model = actor->actor.model;
+                actor->weapon.rotation = actor->actor.rotation;
+                actor->weapon.flags &= ~0x200;
             }
         }
-        actor = ((char *)(((ObjRecV5 *)(actor))->next));
+        actor = actor->next;
 #line 937
     }
 }
@@ -1041,13 +1038,13 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
         do {
             void *owner;
 
-            owner = ((void *)(((FragTagLinkedActorView *)(node))->owner));
+            owner = ((void *)(((SharedPlayer *)(node))->view));
 #line 949
             if (owner != 0) {
                 if (owner == view) {
                     void *actor;
 
-                    actor = &((FragTagLinkedActorView *)(node))->actorBlock;
+                    actor = &((SharedPlayer *)(node))->weapon;
                     if (((PlayerViewModeView *)(owner))->viewMode == 0) {
                         if (((LevelActor *)(actor))->flags & 0x40000) {
                             void *resource;
@@ -1065,7 +1062,7 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
 #line 968
                                 Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
 #line 969
-                                linkedOwner = ((void *)(((LinkedActorOwnerView *)(linked))->owner));
+                                linkedOwner = ((void *)(((SharedPlayer *)(linked))->view));
 #line 970
                                 if (linkedOwner != 0) {
                                     CVector3 delta;
@@ -1073,7 +1070,7 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                     delta.x = ((ViewPositionXView *)(linkedOwner))->positionX -
                                               ((LevelActor *)(actor))->position0.x;
                                     delta.y = 0.0f;
-                                    delta.z = (((ViewPositionZView *)((((LinkedActorOwnerView *)(linked))->owner))))->positionZ -
+                                    delta.z = (((ViewPositionZView *)((((SharedPlayer *)(linked))->view))))->positionZ -
 #line 977
                                               ((LevelActor *)(actor))->position0.z;
                                     GameObject_DrawBlobShadow(actor, &delta, 1);
@@ -1087,13 +1084,13 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                     }
                 } else if (owner != 0) {
 generic:
-                    if (((FragTagLinkedActorView *)(node))->flags & 0x40000) {
+                    if (((SharedPlayer *)(node))->actor.flags & 0x40000) {
                         void *resource;
 
                         resource = Cache_RequestResource(
-                            0, ((FragTagLinkedActorView *)(node))->resourceKey,
-                            ((FragTagLinkedActorView *)(node))->resourceKey,
-                            ((FragTagLinkedActorView *)(node))->resourceFlags,
+                            0, ((SharedPlayer *)(node))->actor.resource,
+                            ((SharedPlayer *)(node))->actor.resource,
+                            ((SharedPlayer *)(node))->actor.resourceFlags,
                             4, 0, 0, g_playerModelResourceTag, 1);
                         if (resource != 0) {
                             Gobjinst_UpdateModelBounds(node, GetPackSection(((void *)(*(void **)resource)), 0));
@@ -1103,14 +1100,14 @@ generic:
                     }
                 }
             }
-            node = ((void *)(((FragTagLinkedActorView *)(node))->next));
+            node = ((void *)(((SharedPlayer *)(node))->next));
 #line 1004
         } while (node != 0);
     }
 }
 
 void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
-    char *player;
+    SharedPlayer *player;
     GameRules *match;
     s32 team;
     s32 zoomed;
@@ -1119,18 +1116,18 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
     match = g_gameSession.match.rules;
     team = -1;
     if (match->teams != 0 || match->teamRule != 0) {
-        team = (((struct Record *)(((struct PlayerSettingsOwnerView *) Gsky_FindScreenMessage(view))->settings)))->team;
+        team = (((struct Record *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->team;
 #line 1019
     }
     Geometry_BeginModelBatch();
-    for (player = ((char *)(game->players)); player != 0; player = ((char *)(((FragTagPlayerListView *)(player))->nextPlayer))) {
+    for (player = ((SharedPlayer *)(game->players)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 1022
         zoomed = 0;
-        if (((FragTagPlayerListView *)(player))->zoomLevel > 0.0f) {
+        if (player->zoom > 0.0f) {
             zoomed = 1;
         }
         if (zoomed) {
-            if (((FragTagPlayerListView *)(player))->zoomModelVariant != 0) {
+            if (player->zoomMode != 0) {
                 model = Scene_FindModelIdIndex(&g_world, 3204);
             } else {
                 model = Scene_FindModelIdIndex(&g_world, 3205);
@@ -1139,11 +1136,11 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
                 Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
             }
         }
-        if (((FragTagPlayerListView *)(player))->weaponHandle != 0 && ((FragTagPlayerListView *)(player))->alternateFireState != 0 && ((FragTagPlayerListView *)(player))->weaponHandle == ((unsigned int)(view))) {
+        if (player->view != 0 && player->marker != 0 && player->view == view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
         if ((g_gameSession.match.rules->teams != 0 || g_gameSession.match.rules->teamRule != 0)
-            && (((struct Record *)(((FragTagPlayerListView *) player)->profile)))->team == team && Gsky_FindScreenMessage(view) != player) {
+            && (((struct Record *)(player->record)))->team == team && Gsky_FindScreenMessage(view) != player) {
 #line 1041
             Playerai_DrawAimMarker(player);
         }
@@ -1252,31 +1249,31 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
 #endif
 
 /* 80225D10_6.CPP */
-static inline s32 playerHasForce(ForcePlayer *player, f32 zero) { s32 value = 0; if (zero < player->strength) value = 1; return value; }
+static inline s32 playerHasForce(SharedPlayer *player, f32 zero) { s32 value = 0; if (zero < player->zoom) value = 1; return value; }
 void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
     ForcePlayerList *list = listObject;
     ForceBody *body = bodyObject;
-    ForcePlayer *player;
+    SharedPlayer *player;
     s32 changed;
     CVector3 delta, direction;
     f32 distance, force, dot;
     f32 one, zero;
-    player = ((ForcePlayer *)(list->head));
+    player = ((SharedPlayer *)(list->head));
 #line 1160
     changed = 0;
     if (player != 0) {
         zero = 0.0f;
         one = g_playerForceMarkerUnit;
     do {
-        if (player->active != 0 && playerHasForce(player, zero)) {
-            Graphu64_SubtractVectors(&delta, &player->origin, &body->position);
+        if (player->controlKind != 0 && playerHasForce(player, zero)) {
+            Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->position);
             distance = (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
             Graphu64_NormalizeVec3(&delta);
             changed = 1;
             if (g_playerForceMarkerMaximumDistance < distance) {
                 force = g_playerForceMarkerStrength / distance;
                 if (g_frameElapsedTime < one) force *= g_frameElapsedTime;
-                if (player->attract == 0) force = -force;
+                if (player->zoomMode == 0) force = -force;
                 direction = body->velocity;
                 Graphu64_NormalizeVec3(&direction);
                 dot = delta.x * direction.x + delta.y * direction.y;
@@ -1289,7 +1286,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
             }
             Graphu64_AddVec3(&body->velocity, &body->velocity, &delta);
         }
-        player = ((ForcePlayer *)(player->next));
+        player = ((SharedPlayer *)(player->next));
 #line 1187
     } while (player != 0);
     }

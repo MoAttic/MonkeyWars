@@ -13,7 +13,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;

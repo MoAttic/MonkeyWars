@@ -50,7 +50,7 @@ extern void TeamSelect_EmptyWeaponWheelHook(void);
 
 extern void Playerai_InitializePlayerHealth(void *player);
 
-void Playerai_ToggleActionFlagMode(Player *player) {
+void Playerai_ToggleActionFlagMode(SharedPlayer *player) {
     u8 *ptr;
 
     ptr = &g_frontendScreenStatus.settings.local;
@@ -65,14 +65,14 @@ void Playerai_ToggleActionFlagMode(Player *player) {
     if (!(player->actionFlags & 0x800)) {
         return;
     }
-    if (player->toggle != 0) {
-        player->toggle = 0;
+    if (player->toggleState != 0) {
+        player->toggleState = 0;
         return;
     }
-    player->toggle = 1;
+    player->toggleState = 1;
 }
 
-void Playerai_SelectAlternateWeapon(Player *player) {
+void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
     u8 *ptr;
     WeaponInfo *weaponDefinition;
     s16 alternate;
@@ -83,7 +83,7 @@ void Playerai_SelectAlternateWeapon(Player *player) {
         return;
     }
     if (player->weaponLocked != 0) {
-        if (player->weaponBusy != 0) {
+        if (player->weaponWheel.m_Mode != 0) {
             return;
         }
     }
@@ -95,14 +95,14 @@ void Playerai_SelectAlternateWeapon(Player *player) {
     if (!(player->actionFlags & 0x200)) {
         return;
     }
-    weaponDefinition = ((void *)(g_weaponInfoByType[player->weapon]));
+    weaponDefinition = ((void *)(g_weaponInfoByType[player->requestedWeapon]));
     alternate = weaponDefinition->alternate;
     alternateWeaponBits = (u16)weaponDefinition->alternate;
     if (alternate == -1) {
         return;
     }
-    if (player->actions[alternate][0] != 0) {
-        player->weapon = (s16)alternateWeaponBits;
+    if (player->slots[alternate].kind != 0) {
+        player->requestedWeapon = (s16)alternateWeaponBits;
     }
 }
 
@@ -261,11 +261,11 @@ void Playerai_EmptyMovementAnimationHook(void) {
 }
 
 void Playerai_AdvanceCurrentRunEndState(void) {
-    if (((PlayerRespawnHealthView *)(g_playerSequenceActor))->health == 1) {
-        Player_UpdateRunEndPlayer(((void *)(((uintptr_t)(((PlayerRespawnHealthView *)(g_playerSequenceActor)))))));
+    if (((SharedPlayer *)(g_playerSequenceActor))->health == 1) {
+        Player_UpdateRunEndPlayer(((void *)(((uintptr_t)(((SharedPlayer *)(g_playerSequenceActor)))))));
 #line 262
     } else {
-        Player_SetPlayerState(((PlayerRespawnHealthView *)(g_playerSequenceActor)), ((PlayerRespawnHealthView *)(g_playerSequenceActor)), 34);
+        Player_SetPlayerState(((SharedPlayer *)(g_playerSequenceActor)), ((SharedPlayer *)(g_playerSequenceActor)), 34);
     }
     g_playerSequenceWindowEnabled = 1;
     g_playerSequenceCompletionPending = 0;

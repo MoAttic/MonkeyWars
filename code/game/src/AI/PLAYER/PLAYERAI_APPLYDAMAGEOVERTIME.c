@@ -45,8 +45,8 @@ extern void Playerai_ApplyPeriodicHazardDamage(s32 player, s32 unused);
 
 /** Report whether the nested pointer's word at 0x564 is nonzero. */
 int Playerai_HasActiveView(void *object) {
-    LinkedActorOwnerView *object_record = object;
-    GameplayCamera *nested = ((GameplayCamera *)(object_record->owner));
+    SharedPlayer *object_record = object;
+    GameplayCamera *nested = ((GameplayCamera *)(object_record->view));
 #line 48
     if (nested != 0) {
         return nested->disabled != 0;
@@ -107,7 +107,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);
 }
 
-void Playerai_UpdateHeldWeaponModel(Player *actor) {
+void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     s32 modelOffset;
 
     if (((SharedPlayer *)actor)->computerControlled != 0) {
@@ -155,7 +155,7 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
 }
 
 void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
-    PlayerDamageOverTimeView *object = player;
+    SharedPlayer *object = player;
     ActorFlagsWordView *argument = source;
     s32 flags;
     s32 flag_1000;
@@ -168,7 +168,7 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
         flag_8000 = flags & 0x8000;
         flag_10000 = flags & 0x10000;
         if (flag_1000 == 0) {
-            object->effectTimer = 0;
+            object->surfaced = 0;
         } else {
             Playerai_ApplyDamageOverTime(player, source);
         }

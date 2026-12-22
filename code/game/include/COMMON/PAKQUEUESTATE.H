@@ -25,15 +25,13 @@ typedef struct ControllerInputByteStateView ControllerInputByteStateView;
 
 
 
-extern void Control_RefreshControllerConnection(void *controllerProfile);
+struct ControllerProfile;
+extern void Control_RefreshControllerConnection(struct ControllerProfile *controllerProfile);
 
 extern int Control_IsStartButtonSet(struct ControllerProfile *effect);
 
 
 
-
-struct ControllerInputRenderView;
-typedef struct ControllerInputRenderView ControllerInputRenderView;
 
 extern int Control_CountConnectedControllers(void);
 
@@ -74,49 +72,6 @@ extern void Control_ResetControllerPak(struct ControllerProfile *pakProfile);
 
 extern int Control_IsControllerPakPresent(int controllerPort);
 
-
-struct ControllerInputRenderView;
-struct ControllerInputRenderView {
-    s32 connected;
-    char pad0[0x4 - 0x0 - sizeof(s32)];
-    s8 port;
-    char pad4[0x8 - 0x4 - sizeof(s8)];
-    s32 connectResetWord1;
-    char pad8[0xC - 0x8 - sizeof(s32)];
-    s32 connectResetWord2;
-    char padC[0x10 - 0xC - sizeof(s32)];
-    s32 connectResetWord3;
-    char pad10[0x14 - 0x10 - sizeof(s32)];
-    s32 inputPreviousButtons;
-    char pad14[0x18 - 0x14 - sizeof(s32)];
-    s32 inputButtons;
-    char pad18[0x1C - 0x18 - sizeof(s32)];
-    s32 inputPressedButtons;
-    char pad1C[0x20 - 0x1C - sizeof(s32)];
-    s32 inputHistory1;
-    char pad20[0x24 - 0x20 - sizeof(s32)];
-    s32 inputHistory2;
-    char pad24[0x28 - 0x24 - sizeof(s32)];
-    s32 inputHistory3;
-    char pad28[0xC4 - 0x28 - sizeof(s32)];
-    s8 stickX;
-    char padC4[0xC5 - 0xC4 - sizeof(s8)];
-    s8 stickY;
-    char padC5[0xC6 - 0xC5 - sizeof(s8)];
-    s8 previousStickX;
-    char padC6[0xC7 - 0xC6 - sizeof(s8)];
-    s8 previousStickY;
-    char padC7[0xC8 - 0xC7 - sizeof(s8)];
-    s32 pakActive;
-    char padC8[0xCC - 0xC8 - sizeof(s32)];
-    s32 mode;
-    char padCC[0xD0 - 0xCC - sizeof(s32)];
-    s32 pakAmount;
-    char padD0[0xD4 - 0xD0 - sizeof(s32)];
-    s32 pakTimer;
-    char padD4[0x220 - 0xD4 - sizeof(s32)];
-    s32 reset;
-};
 
 extern void Control_CommitControllerInputs(void);
 

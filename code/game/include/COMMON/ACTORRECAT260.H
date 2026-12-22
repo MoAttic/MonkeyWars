@@ -7,24 +7,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 
-struct ControllerPakMenuActorView;
-typedef struct ControllerPakMenuActorView ControllerPakMenuActorView;
 
-struct ControllerPakMenuActorView;
-struct ControllerPakMenuActorView {
-    char pad[0x58];
-    int flags58;
-    char pad5c[0xC4];
-    int flags120;
-    char pad124[0x9C];
-    int flags1c0;
-    char pad1c4[0x4C];
-    int flags210;
-    char pad214[0x24];
-    int flags238;
-    char pad23c[0x24];
-    int flags260;
-};
 
 struct ControllerPakMenuContext;
 struct ControllerPakMenuContext {
@@ -40,15 +23,7 @@ struct ControllerPakMenuContext;
 typedef struct ControllerPakMenuContext ControllerPakMenuContext;
 
 
-struct PlayerRespawnMenuActor;
-struct PlayerRespawnMenuActor {
-    char pad0[4928];
-    s32 respawnDelayFrames;
-    char pad1344[268];
-    s32 computerControlled;
-};
 
-struct PlayerRespawnMenuActor;
 struct PlayerRespawnMenuContext;
 struct PlayerRespawnMenuContext {
     char pad0[28];
@@ -67,13 +42,6 @@ struct Leaf {
     u8 flag;
 };
 struct Leaf;
-struct Middle;
-struct Middle {
-    char pad[0x5D8];
-    void *leaf;
-#line 70
-};
-struct Middle;
 struct NestedPlayerMenuFlagContext;
 struct NestedPlayerMenuFlagContext {
     char pad[0x1C];
@@ -81,10 +49,7 @@ struct NestedPlayerMenuFlagContext {
 #line 76
 };
 
-struct PlayerStateDirtyOwnerView;
-typedef struct PlayerStateDirtyOwnerView PlayerStateDirtyOwnerView;
 
-struct ControllerPakMenuActorView;
 struct PlayerMenuFlagContext;
 struct PlayerMenuFlagContext {
     char pad[0xC];
@@ -96,15 +61,6 @@ struct PlayerMenuFlagContext {
 };
 
 
-struct PlayerMenuResumeActor;
-struct PlayerMenuResumeActor {
-    char pad[0x5D0];
-    int waiting;
-    char pad5D4[4];
-    void *info;
-#line 97
-};
-struct PlayerMenuResumeActor;
 struct PlayerMenuResumeContext;
 struct PlayerMenuResumeContext {
     char pad[0x1C];
@@ -120,8 +76,6 @@ struct MenuPromptKindView;
 
 
 
-struct PlayerRespawnMenuActor;
-typedef struct PlayerRespawnMenuActor PlayerRespawnMenuActor;
 
 struct NestedPlayerMenuFlagContext;
 

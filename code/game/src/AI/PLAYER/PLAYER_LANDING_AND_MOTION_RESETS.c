@@ -40,7 +40,7 @@ extern void Graphu64_ScaleVector(void *, void *, f32);
 
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
-extern void Player_ReleaseObjectHandles(struct ItemsHandleOwner *object);
+extern void Player_ReleaseObjectHandles(SharedPlayer *player);
 
 void Player_AbsorbImpact(void *player, LevelActor *actor) {
     f32 value;
@@ -85,35 +85,35 @@ void Player_DampMotion(void *actorState, void *levelActor) {
 }
 
 void Player_UpdateFloatPose(void *playerState, LevelActor *actor) {
-    Player *player;
+    SharedPlayer *player;
     s32 busy;
     f32 x;
 
     player = playerState;
-    if (player->landing == 0.0f) {
-        player->pose = 13;
+    if (player->verticalSpeed == 0.0f) {
+        player->actionState = 13;
     } else {
-        player->pose = 14;
+        player->actionState = 14;
     }
     Player_UpdateViewAngles(player, actor, &g_playerFloatViewAngleParameters);
     Player_UpdateFlyingThrustAndBoost(player, actor, &g_playerFloatMovementParameters);
     busy = 0;
-    if (player->animation == 4420) {
-        busy = player->animationDone == 0;
+    if (player->animationId == 4420) {
+        busy = player->actor.currentTrack.blending == 0;
     }
-    if (player->objectId == g_fragTagModelId) {
-        player->animation = 2210;
+    if (player->actor.type == g_fragTagModelId) {
+        player->animationId = 2210;
     } else if (!busy) {
-        x = player->stick;
+        x = player->movementSpeed;
         if (g_playerFloatForwardAnimationThreshold <= x) {
-            player->animation = 2210;
+            player->animationId = 2210;
         } else if (x <= g_playerFloatReverseAnimationThreshold) {
-            player->animation = 2215;
+            player->animationId = 2215;
         } else {
-            player->animation = 20;
+            player->animationId = 20;
         }
     }
-    if (!(actor->motionState & 0x20000) && player->poseTimer > g_playerFloatPoseMinimumDuration) {
+    if (!(actor->motionState & 0x20000) && player->stateTime > g_playerFloatPoseMinimumDuration) {
         Player_SetPlayerState(player, actor, 3);
     }
 }
@@ -122,12 +122,12 @@ void Player_ResetMovementInput(void *motionPlayerState, LevelActor *actor)
 {
   f32 roundEndMovementScale;
   f32 *movementScale;
-  s8 *playerStateBytes;
-  playerStateBytes = (s8 *) motionPlayerState;
+  SharedPlayer *player;
+  player = (SharedPlayer *) motionPlayerState;
   roundEndMovementScale = (f32) g_playerRoundEndWaitConstants;
-  ((Player *)playerStateBytes)->stick = 0;
-  movementScale = &((Player *)motionPlayerState)->movementScale;
-  ((Player *)motionPlayerState)->state6C4 = 0;
+  player->movementSpeed = 0;
+  movementScale = &player->strideSign;
+  player->sideSpeed = 0;
   *movementScale = roundEndMovementScale;
   actor->position1.x = 0;
   actor->position1.y = 0;
@@ -157,7 +157,7 @@ void Player_AimPreviousPositionAtReset(void *aimPlayerState) {
     Graphu64_SubtractVectors(&vector, &((SharedPlayer *)aimPlayerState)->resetPosition, weaponAimPositionPtr);
     Graphu64_NormalizeVec3(&vector);
     Graphu64_ScaleVector(&vector, &vector, 30.0f);
-    Graphu64_AddVec3(&((Player *)aimPlayerState)->previousPosition, weaponAimPositionPtr, &vector);
+    Graphu64_AddVec3(&((SharedPlayer *)aimPlayerState)->movementPosition, weaponAimPositionPtr, &vector);
 }
 
 void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(void) {
@@ -170,7 +170,7 @@ void Player_ResetStunAndReleaseHandles(void *widget) {
     player->jumpCooldown = 0;
     player->zoom = 0.0f;
     actor->flags |= 0x01000000;
-    Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(((uintptr_t)(widget)))));
+    Player_ReleaseObjectHandles(player);
 #line 173
 }
 

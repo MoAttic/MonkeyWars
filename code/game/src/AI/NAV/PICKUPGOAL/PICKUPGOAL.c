@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/NAV/NAV_SETPICKUPGOALWEIGHTS.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 
 /* 8020EAE0.CPP */
 /* Commits a pending selection to the controller g_navigationGraph: returns at once when nothing is
@@ -94,11 +95,11 @@ void Nav_SetPickupGoalWeights(void *arg) {
         return;
     }
     for (i = 0; i < 3; i++) {
-        for (node = ((u8 *)(((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head)); node != 0; node = ((u8 *)(((struct ParticleEffect *)node)->next))) {
+        for (node = ((u8 *)(((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head)); node != 0; node = ((u8 *)(((Shared_Particle *)node)->next))) {
 #line 98
-            switch (*(u16 *)(node + 4)) {
+            switch (((Shared_Particle *)node)->inst.type) {
             case 1054:
-                link = ((u8 *)(((struct ParticleEffect *)node)->owner));
+                link = ((u8 *)(((Shared_Particle *)node)->owner));
 #line 101
                 if (link == 0 || *link != 1 || !(((LevelActor *)link)->flags & 0x300000) || link == ((u8 *)(*(void **)arg))) {
                     break;
@@ -107,7 +108,7 @@ void Nav_SetPickupGoalWeights(void *arg) {
             case 1028:
             case 1035:
             case 1039:
-                navigationSetGoalWeight(ctrl, node + 8, 51200.0f);
+                navigationSetGoalWeight(ctrl, &((Shared_Particle *)node)->inst.pos, 51200.0f);
                 break;
             default:
                 break;

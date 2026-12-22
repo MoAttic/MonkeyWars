@@ -217,16 +217,16 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
 
     actor = ((void *)(((WeaponMarkerActorContext *)(actorStorage))->owner));
 #line 210
-    index = ((WeaponMarkerActorView *)(actor))->pose;
+    index = ((SharedPlayer *)(actor))->actionState;
     value = g_weaponActionRecords[index].action;
 
-    if (0.0f < ((WeaponMarkerActorView *)(actor))->cooldown) {
+    if (0.0f < ((SharedPlayer *)(actor))->jumpCooldown) {
         return;
     }
 
     old_delta = g_frameElapsedTime;
     scaled_delta = old_delta * g_weaponMarkerDeltaScale;
-    if (actor != 0 && (((WeaponMarkerActorView *)(actor))->reactionFlags & 0x2000)) {
+    if (actor != 0 && (((SharedPlayer *)(actor))->fxFlags & 0x2000)) {
         g_frameElapsedTime = scaled_delta;
     } else {
         g_frameElapsedTime = old_delta;
@@ -248,8 +248,8 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
     if (value == 1) {
         Actor_RequestActorState(actorStorage, stateController, 1);
     }
-    if (((WeaponMarkerActorView *)(actor))->weapon != ((WeaponMarkerActorView *)(actor))->selectedAction) {
-        ((WeaponMarkerActorView *)(actor))->state7E8 = 0;
+    if (((SharedPlayer *)(actor))->requestedWeapon != ((SharedPlayer *)(actor))->selectedWeapon) {
+        ((SharedPlayer *)(actor))->zoomed = 0;
         Actor_RequestActorState(actorStorage, stateController, 1);
     }
 
@@ -263,7 +263,7 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         }
     }
 
-    callback = ((void (*)(void *, void *))(((WeaponInfo *)(g_weaponInfoByType[((WeaponMarkerActorView *) actor)->selectedAction]))->callback));
+    callback = ((void (*)(void *, void *))(((WeaponInfo *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]))->callback));
 #line 255
     if (callback != 0) {
         callback(actorStorage, stateController);

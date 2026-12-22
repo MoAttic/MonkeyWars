@@ -44,15 +44,6 @@ struct RayEntryBlock;
 typedef struct RayEntryBlock RayEntryBlock;
 
 
-struct PlatformCollisionEntryOwner;
-typedef struct PlatformCollisionEntryOwner PlatformCollisionEntryOwner;
-
-struct PlatformCollisionEntryOwner;
-struct PlatformCollisionEntryOwner {
-    u8 pad0[0x18];
-    void *entries;
-#line 72
-};
 
 
 struct InputCPlatformCollisionLiftActorToSurface;
@@ -234,7 +225,6 @@ struct ContextB0 {
 
 
 struct CollisionProbe;
-struct PlatformCollisionEntryOwner;
 struct CollisionProbe {
     u8 kind;
     u8 pad01[7];

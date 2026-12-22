@@ -43,33 +43,18 @@ struct Lights {
 };
 
 
-typedef struct SharedCameraOwnerView SharedCameraOwnerView;
-struct SharedCameraOwnerView {
-    char pad0[0x5DC];
-    s32 camera; /* +0x5DC: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad5E0[0x84];
-    s32 movementFlags; /* +0x664: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad668[0x60];
-    f32 bobSpeed; /* +0x6C8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad6CC[0x1014];
-    void *nextActor;
-#line 53
-};
 
 
 typedef struct GameplayCamera GameplayCamera;
 struct GameplayCamera {
-    char pad0[4];
     void *next;
 #line 60
     s32 index; /* 0x08: which of the split-screen views this is (CCamera_t m_Index) */
     f32 pixelXScale; /* 0x0C */
     f32 pixelYScale; /* 0x10 */
     s16 mode; /* +0x14: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad16[0x2];
     f32 elapsed; /* +0x18: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s16 state; /* 0x1C */
-    u8 pad1E[2];
     s32 stateCounter; /* 0x20 */
     s32 bobSuppressed; /* +0x24: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 lensFlareInputOne;
@@ -87,7 +72,6 @@ struct GameplayCamera {
     f32 zoomFov; /* +0x60: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s32 floorSurface; /* +0x64: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     u16 perspNorm; /* +0x68: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad6A[0x2];
     f32 fovY; /* +0x6C: vertical field of view in degrees, the angle the projection is built with */
     f32 aspect; /* +0x70: projection aspect ratio (width over height) */
     f32 farHalfWidth; /* +0x74: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
@@ -101,7 +85,6 @@ struct GameplayCamera {
     f32 bobPhaseY; /* +0x94: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 bobRateX; /* +0x98: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 bobRateY; /* +0x9C: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char padA0[0x18];
     char shakeAxisX[20]; /* +0xB8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     char shakeAxisY[20]; /* +0xCC: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     char shakeAxisZ[20]; /* 0xE0: third CShakeAxis */
@@ -115,17 +98,13 @@ struct GameplayCamera {
     f32 fadeScalarOne;
     f32 fadeScalarTwo;
     s32 fadeParameterFour;
-    char pad11C[4];
     s32 monochrome; /* 0x120: ribbons draw grey while set */
     u16 kickStep; /* +0x124: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     u16 effectArg;
     CVector3 position; /* +0x128: camera position */
-    char pad134[0x4];
     f32 roll; /* +0x138: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad13C[4];
     CQuatern orientation;
     f32 billboardQuaternion; /* +0x150: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad154[0xC];
     f32 viewOrient[16]; /* 0x160: view-to-world rotation (CCamera_t m_mfViewOrient) */
     f32 inverseViewOrient[16]; /* 0x1A0: world-to-view rotation (m_mfInverseViewOrient) */
     f32 viewProjection[16]; /* 0x1E0: float projection the fixed one at 0x380 is packed from (m_mfProjection) */
@@ -135,7 +114,6 @@ struct GameplayCamera {
     f32 viewHeight; /* +0x2A0: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     f32 viewLeft;
     f32 viewTop;
-    char pad2AC[4];
     UnitVp viewports[2];
     CQuatern clipPlanes[6];
     CVector3 clipBounds[2];
@@ -143,9 +121,7 @@ struct GameplayCamera {
     char projection[2][64]; /* +0x380: double-buffered projection matrices */
     Lights lights[2]; /* +0x400: double-buffered lights */
     u16 hudPerspNorm; /* +0x440: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad442[0x6];
     char hudProjection[3][64]; /* +0x448: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad508[0x10];
     s32 lastKey;
     f32 blendTime;
     u8 color[4], secondaryColor[4];
@@ -162,7 +138,6 @@ struct GameplayCamera {
     s8 fadeMode; /* 0x54A */
     s8 fadeRed, fadeGreen, fadeBlue;
     s8 fadeStart, fadeEnd, fadeStep, fadeState;
-    u8 pad552[2];
     MessageList messageList; /* 0x554 */
     s32 disabled;
     struct Scene sceneEffects;

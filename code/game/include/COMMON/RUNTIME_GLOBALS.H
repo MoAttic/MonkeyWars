@@ -138,7 +138,7 @@ extern const char g_binariesIndexText[15];
 extern const char g_bloodlustWeaponData[22];
 extern const char g_cartridgeIndex[16];
 extern const char g_cinemasIndexText[14];
-extern void *g_collisionCurrentActor;
+extern CollisionResult *g_collisionCurrentActor;
 extern struct ControllerProfile g_combinedControllerProfile;
 extern s32 g_combineRenderSwitches[5];
 extern const char g_constructBlLevelDataIndex[37];

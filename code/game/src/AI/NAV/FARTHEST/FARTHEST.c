@@ -31,7 +31,7 @@ void Nav_SelectFarthestReachableNeighbor(AiController *object)
     s32 links[64];
     s32 *linkCursor;
     CVector3 position;
-    Player *actor;
+    SharedPlayer *actor;
     f32 *point;
     f32 distance;
     f32 farthest;
@@ -46,7 +46,7 @@ void Nav_SelectFarthestReachableNeighbor(AiController *object)
 #line 43
     actor_node = ((AiController *)((SharedPlayer *)actor)->aiController)->current;
 #line 44
-    position = actor->pos;
+    position = actor->actor.position0;
     for (i = 0; i < 64; i++) {
         neighbors[i] = -1;
         links[i] = -1;
@@ -249,7 +249,7 @@ void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
     Nav_RunBehaviorHandler(state);
     Nav_SteerAlongRoute(state);
     Nav_UpdatePlayerSteering(state);
-    flags = (((Player *)(state->player))->movementFlags & 0x3000) != 0;
+    flags = (((SharedPlayer *)(state->player))->actor.motionState & 0x3000) != 0;
 #line 232
     if (state->current == state->mode &&
         !flags) {
@@ -271,10 +271,10 @@ void Nav_SeekUnclaimedMarker(void *actorStorage) {
     void *v0;
 
     LevelActor *object = actorStorage;
-    NavigationActorWordBrainView *actor = ((NavigationActorWordBrainView *)(object->behavior.animation));
+    SharedPlayer *actor = ((SharedPlayer *)(object->behavior.animation));
 #line 252
 
-    rec = ((s32 *)(actor->brainWords));
+    rec = ((s32 *)(actor->aiController));
 #line 254
     v0 = Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]);
     if (v0 == ((void *)(*rec))) {

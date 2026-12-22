@@ -5,7 +5,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
 /* Published implementations use these concrete actor and tuning records. */
-void Player_EaseOwnerHeightEffect(struct EffectOwnerObject *object);
+void Player_EaseOwnerHeightEffect(SharedPlayer *object);
 void Player_UpdateGroundThrustAndBoost(SharedPlayer *player,
                      PlayerBodyPositionYawView *body, SharedMovement *tuning);
 s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);

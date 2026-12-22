@@ -3,6 +3,7 @@
 #ifndef FRONTEND_FRONTEND_DRAWMODELPREVIEW_H
 #define FRONTEND_FRONTEND_DRAWMODELPREVIEW_H
 #include "COMMON/LABEL.H"
+#include "COMMON/LEVEL_ACTOR.H"
 extern void Preview_SetPreviewFacing(PreviewFacingView *preview, CVector3 v);
 struct ModelPreview;
 extern void Preview_SelectPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
@@ -22,93 +23,11 @@ typedef struct PreviewActorDefinition {
     s32 reservedWordLow;
     s32 reservedWord;
 } PreviewActorDefinition;
-typedef struct ModelPreviewActor {
-    u8 kind;
-    s8 team;
-    s8 reserved2;
-    s8 actorStateByte;
-    u16 modelIndex; /* 0x4: LevelActor modelIndex */
-    char pad6[0x8 - 0x6];
-    CVector3 position;
-    s32 modelRecord;
-    void *definition;
-#line 33
-    s32 velocityXBits;
-    s32 velocityYBits;
-    s32 velocityZBits;
-    s32 motionAngleXBits;
-    s32 motionAngleYBits;
-    s32 motionAngleZBits;
-    s32 attachedObjectAddress;
-    s32 motionState;
-    s32 motionIndex;
-    f32 floorHeight;
-    s32 floorDirectionXBits;
-    f32 floorDirectionY;
-    s32 floorDirectionZBits;
-    CVector3 scale;
-    s32 rotationXBits;
-    s32 rotationYBits;
-    s32 rotationZBits;
-    s32 rotationWBits;
-    f32 yaw;
-    s32 eyeHeightBits;
-    Matrix transform;
-    s32 animationMatrixBufferAddress;
-    s32 previousAnimationMatrixBufferAddress;
-    s32 shadowAddress;
-    char padC0[0xC4 - 0xC0];
-    s32 resource;
-    s32 resourceKey;
-    s32 animationKey;
-    s32 resourceFlags;
-    s32 resourceAlignment;
-    s32 resourceHandle;
-    s32 resourceState;
-    s32 resourceWindow;
-    u16 type; /* 0xE4: LevelActor type */
-    s8 actorStateE6;
-    s8 actorStateE7;
-    char padE8[0x100 - 0xE8];
-    s32 flags;
-    f32 animationTime;
-    s16 animation;
-    s16 nextAnimation;
-    char pad10C[0x10E - 0x10C];
-    s8 animationPending;
-    s8 animationChanged;
-    char pad110[0x138 - 0x110];
-    s8 actorState138;
-    s8 actorState139;
-    char pad13A[0x13B - 0x13A];
-    s8 actorState13B;
-    char pad13C[0x140 - 0x13C];
-    Box lightingZero;
-    Box lightingOne;
-    char pad170[0x1A0 - 0x170];
-    s32 collisionEnabled;
-    char pad1A4[0x1A5 - 0x1A4];
-    s8 animationState;
-    char pad1A6[0x1C4 - 0x1A6];
-    CVector3 referencePosition;
-    char pad1D0[0x1D8 - 0x1D0];
-    s32 controllerAddress;
-    char pad1DC[0x23A - 0x1DC];
-    s8 lean;
-    u8 updateCount;
-    char pad23C[0x27C - 0x23C];
-    s32 actorUpdateAddress;
-    char pad280[0x28C - 0x280];
-    s32 controllerUpdateAddress;
-    char pad290[0x2E0 - 0x290];
-    s32 renderFlags;
-    s32 reservedWord1;
-} ModelPreviewActor;
 typedef struct ModelPreview {
     s32 actorKind;
     PreviewActorDefinition copy4;
     char pad18C[0x190 - 0x18C];
-    ModelPreviewActor sub190;
+    LevelActor sub190;
     s32 modelLoaded;
     char pad47C[0x480 - 0x47C];
     CVector3 position;

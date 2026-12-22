@@ -46,7 +46,7 @@ u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
     return 1;
 }
 
-void Playerai_UpdateOffsetMarker(Player *actor, Marker **slot, s32 kind, f32 distance) {
+void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, s32 kind, f32 distance) {
     Marker *marker;
     CVector3 offset;
     CVector3 pos;
@@ -64,7 +64,7 @@ void Playerai_UpdateOffsetMarker(Player *actor, Marker **slot, s32 kind, f32 dis
     offset.y = 0.0f;
     offset.z = distance;
     Gobjinst_TransformVectorByActorAim(&pos, actor, offset);
-    Graphu64_AddVec3(&pos, &pos, &actor->pos);
+    Graphu64_AddVec3(&pos, &pos, &actor->actor.position0);
     marker->active = 1;
     marker->x = pos.x;
     marker->y = pos.y + Gobjinst_GetActorHeight(actor) * g_playerOutOfBoundsAndMarkerHeightConstants[1];

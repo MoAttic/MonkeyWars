@@ -89,9 +89,9 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             world->spin = 0;
         }
         rules = &g_gameSettings.counters;
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 86
-            ContPad_BuildControllerState((struct ControllerInput *)((SharedPlayer *)player)->tuning, (Player *)player);
+            ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
             g_frameElapsedTime = frameTime;
             if (rules->teams != 0 || rules->teamRule != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
@@ -101,16 +101,16 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
             }
             Player_UpdatePlayerCamera(player, player);
         }
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
+        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 97
             if (Cinema_IsSequenceActive() != 0 && (player->actionFlags & 0x8000)) {
                 Cinema_RequestSequenceFade();
-            } else if (Control_IsStartPressed(((struct ControllerProfile *)(((SharedPlayer *)player)->controller))) != 0) {
+            } else if (Control_IsStartPressed(((struct ControllerProfile *)(player->controller))) != 0) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && ((SharedPlayer *)player)->health != 0
-                           && ((uintptr_t)(((SharedPlayer *)player)->view))!= 0 && ((struct GameplayCamera *)(((SharedPlayer *)player)->view))->sceneEffects.entries == 0
+                } else if (!G_FrontendActive() && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
+                           && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->sceneEffects.entries == 0
 #line 104
                            && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
                     g_gameSettings.gameplayMenuOpen = 1;
@@ -130,7 +130,7 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
 
 extern void MultiplyQuaternions(CQuatern *out, CQuatern *a, CQuatern *b);
 
-void Player_BuildPlayerOrientation(Player *player, CQuatern *output)
+void Player_BuildPlayerOrientation(SharedPlayer *player, CQuatern *output)
 {
     CQuatern pitchRotation;
     CQuatern yawRotation;
@@ -140,13 +140,13 @@ void Player_BuildPlayerOrientation(Player *player, CQuatern *output)
     CQuatern oriented;
     f32 pitch, yaw, roll, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    pitch = ((SharedPlayer *)player)->pitch + ((SharedPlayer *)player)->sway[0] - ((SharedPlayer *)player)->viewPitch;
-    yaw = ((SharedPlayer *)player)->kickPitch + ((SharedPlayer *)player)->sway[1];
-    roll = ((SharedPlayer *)player)->strideRoll + ((SharedPlayer *)player)->sway[2];
-    heading = ((LevelActor *)player)->yaw;
+    pitch = player->pitch + player->sway[0] - player->viewPitch;
+    yaw = player->kickPitch + player->sway[1];
+    roll = player->strideRoll + player->sway[2];
+    heading = player->actor.yaw;
     scale = 0.5f;
     rollAngle = roll * scale;
-    orientation = ((LevelActor *)player)->rotation;
+    orientation = player->actor.rotation;
     g_turretAimSine = sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;
@@ -177,7 +177,7 @@ extern void Graphu64_MultiplyAffineMatrices(f32 out[4][4], f32 a[4][4], f32 b[4]
    head bob) become one half-angle quaternion per axis, combined roll * (pitch * yaw), then the
    matrix is rotation * eye-height lift * body orientation * translation to the player position plus
    its side and forward weapon offsets. */
-void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
+void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4])
 {
     CQuatern pitchRotation;
     CQuatern yawRotation;
@@ -193,18 +193,18 @@ void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4])
     f32 oriented[4][4];
     f32 eyeHeight, height, pitch, yaw, roll, x, y, z, scale, heading;
     f32 rollAngle, pitchAngle, yawAngle;
-    eyeHeight = ((SharedPlayer *)player)->weaponOffset.y + ((SharedPlayer *)player)->cameraHeightOffset - ((SharedPlayer *)player)->crouch;
-    pitch = ((SharedPlayer *)player)->pitch + ((SharedPlayer *)player)->sway[0] - ((SharedPlayer *)player)->viewPitch;
-    yaw = ((SharedPlayer *)player)->kickPitch + ((SharedPlayer *)player)->sway[1];
-    roll = ((SharedPlayer *)player)->strideRoll + ((SharedPlayer *)player)->sway[2];
-    x = player->pos.x + ((SharedPlayer *)player)->weaponOffset.x;
-    z = player->pos.z + ((SharedPlayer *)player)->weaponOffset.z;
-    heading = ((LevelActor *)player)->yaw;
-    y = player->pos.y;
+    eyeHeight = player->weaponOffset.y + player->cameraHeightOffset - player->crouch;
+    pitch = player->pitch + player->sway[0] - player->viewPitch;
+    yaw = player->kickPitch + player->sway[1];
+    roll = player->strideRoll + player->sway[2];
+    x = player->actor.position0.x + player->weaponOffset.x;
+    z = player->actor.position0.z + player->weaponOffset.z;
+    heading = player->actor.yaw;
+    y = player->actor.position0.y;
     height = (eyeHeight < 40.96f) ? 40.96f : eyeHeight;
     scale = 0.5f;
     rollAngle = roll * scale;
-    orientation = ((LevelActor *)player)->rotation;
+    orientation = player->actor.rotation;
     g_turretAimSine = sinf(rollAngle);
     rollRotation.x = 0.0f;
     rollRotation.y = 0.0f;

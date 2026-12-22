@@ -115,41 +115,24 @@ void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
     }
 }
 /* k_forceMarkerLockedNoticeScale and k_heldFireLockedNoticeScale are the two message-duration floats of this unit's literal pool. */
-typedef struct HeldPlayerState {
-    u8 pad0[8];
-    CVector3 position;
-    u8 pad14[0x594 - 0x14];
-    s32 mode594;
-    u8 pad598[0x5F4 - 0x598];
-    s16 window5F4;
-    s16 window5F6;
-    s16 charge5F8;
-    u8 pad5FA[0x62E - 0x5FA];
-    s16 mode;
-    u8 pad630[0x6AC - 0x630];
-    s32 buttons;
-    u8 pad6B0[0x788 - 0x6B0];
-    s32 handled788;
-    s32 handled78C;
-} HeldPlayerState;
 
 void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
-    HeldPlayerState *state;
+    SharedPlayer *state;
     s32 finished;
-    state = ((HeldPlayerState *)(actor->behavior.animation));
+    state = ((SharedPlayer *)(actor->behavior.animation));
 #line 135
     if (attack->busy != 0) {
-        if (state->mode == 4 || state->mode == 14 || state->mode == 15) {
+        if (state->selectedWeapon == 4 || state->selectedWeapon == 14 || state->selectedWeapon == 15) {
             goto no;
         }
-        if (state->mode == 10) {
-            if (!(state->buttons & 0x4000)) goto no;
-            if (state->charge5F8 == 0) goto no;
+        if (state->selectedWeapon == 10) {
+            if (!(state->inputFlags & 0x4000)) goto no;
+            if (state->ammo[2] == 0) goto no;
             goto yes;
-        } else if (state->mode == 3) {
-            if ((state->buttons & 0x6000) != 0x6000) goto no;
-            if (state->window5F4 == 0) goto no;
-            if (state->window5F6 != 0) goto yes;
+        } else if (state->selectedWeapon == 3) {
+            if ((state->inputFlags & 0x6000) != 0x6000) goto no;
+            if (state->ammo[0] == 0) goto no;
+            if (state->ammo[1] != 0) goto yes;
         no:
             finished = 0;
             goto done;
@@ -163,19 +146,19 @@ void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
             attack->busy = 0;
             attack->old_state = -1;
         } else {
-            if (state->mode == 5) {
+            if (state->selectedWeapon == 5) {
                 Playerai_StopSecondaryAttachedSound(state);
-                G_SoundAt(1120, state->position, -1);
+                G_SoundAt(1120, state->actor.position0, -1);
             }
-            if (state->mode == 3 && can_fire((char *)state, &k_heldFireLockedNoticeScale) != 0 && state->mode594 == 2) {
+            if (state->selectedWeapon == 3 && can_fire((char *)state, &k_heldFireLockedNoticeScale) != 0 && state->weapon.behavior.fireMode == 2) {
                 Actor_RequestActorState(actor, attack, 11);
                 Playerai_BeginHeldAlternateFire(state);
             } else {
                 Actor_RequestActorState(actor, attack, 2);
             }
         }
-        state->handled788 = 1;
-        state->handled78C = 0;
+        state->icons = 1;
+        state->controllerTimer = 0;
     }
 }
 #if defined(__has_include)

@@ -40,8 +40,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct PlayerCharacterKindView;
-
 struct MenuCMenuProfileUpdatePlayerAnimationChoice;
 struct MenuCMenuProfileUpdatePlayerAnimationChoice {
     char pad[0x1C];
@@ -57,7 +55,6 @@ typedef struct PlayerProfileMenuContext PlayerProfileMenuContext;
 
 
 struct PlayerProfileMenuContext;
-struct PlayerStateDirtyOwnerView;
 struct PlayerProfileMenuContext {
     char pad0[0x1C];
     void *owner;
@@ -73,21 +70,7 @@ struct GameSpeedMenuValue {
     int controllerIndex;
 };
 
-struct Obj1C;
-struct Obj1C {
-    char pad0[0x5D4];
-    s32 dialogParameter;
-    void *characterKindView;
-#line 77
-    s32 dialogParentBase;
-    char pad5E0[0x698 - 0x5E0];
-    s32 dialogController;
-    char pad69C[0x858 - 0x69C];
-    s32 alternateDialogFlag;
-};
-
 struct PlayerDialogMenuContext;
-struct Obj1C;
 struct PlayerDialogMenuContext {
     char pad0[0x1C];
     void *selectionPlayer;
@@ -120,14 +103,7 @@ struct ProfileOptions {
     s8 profileMode;
 };
 
-struct ProfileModeSelectionPlayer;
 struct ProfileOptions;
-struct ProfileModeSelectionPlayer {
-    u8 pad0[0x5D8];
-    void *characterKindView;
-#line 122
-};
-struct ProfileModeSelectionPlayer;
 struct ProfileModeMenuContext;
 struct ProfileModeMenuContext {
     u8 pad0[0x1C];
@@ -142,9 +118,6 @@ struct StatusStep;
 struct StatusStep {
     char pad[150];
 };
-
-struct Obj1C;
-typedef struct Obj1C Obj1C;
 
 struct FlaggedRosterView;
 struct FlaggedRosterView {

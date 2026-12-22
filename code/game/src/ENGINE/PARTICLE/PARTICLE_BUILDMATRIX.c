@@ -13,6 +13,7 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "GREGION/GREGION.H"
 #include "renderer/r_interp.h"
 
@@ -95,7 +96,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
     CVector3 position;
     CVector3 direction;
     f32 viewTransform[4][4];
-    Shared_ParticleTarget *target;
+    LevelActor *target;
     Shared_ParticleOwner *owner;
     f32 *transform;
     PackedMatrixWords *drawMatrices;
@@ -103,7 +104,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
     position = particle->inst.pos;
     direction = particle->inst.velocity;
     if (particle->flags & 0x10000) {
-        target = ((Shared_ParticleTarget *)(particle->target));
+        target = ((LevelActor *)(particle->target));
 #line 105
         switch (particle->inst.type) {
             case 2:
@@ -116,7 +117,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
             case 298:
             case 306:
             case 1054:
-                drawMatrices = ((PackedMatrixWords *)(target->drawMatrices));
+                drawMatrices = ((PackedMatrixWords *)(target->animationMatrices));
 #line 117
                 if (drawMatrices != 0) {
                     Graphu64_ConvertMatrixToFloat(matrix, &drawMatrices[particle->collisionNode]);
@@ -125,7 +126,7 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
                     particle->inst.pos = position;
                     particle->direction = direction;
                 } else {
-                    position = target->position;
+                    position = target->position0;
                     particle->inst.pos = position;
                 }
                 break;

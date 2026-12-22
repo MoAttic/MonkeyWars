@@ -65,53 +65,11 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
-/* Views of the SN debug records this pass reads, with their original member names: CParticle_t (0x1F8 bytes),
- * CParticleSystem_t (0xFC70), CROMParticleEffect_t (0x3C), CROMParticleImpact_t (0xC4) and CDLight_t (0x18). */
+/* Views of the SN debug records this pass reads, with their original member names: CParticleSystem_t (0xFC70)
+ * and CDLight_t (0x18). */
 typedef struct CDLight_t CDLight_t;
-typedef struct CROMParticleImpact_t {
-    struct IntPair m_ImpactEventValue[14];
-    u16 m_ImpactParticleType[14];
-    u16 m_ImpactEventType[14];
-    u16 m_ImpactSoundType[14];
-} CROMParticleImpact_t;
-typedef struct CROMParticleEffect_t {
-    u32 m_dwFlags;
-    char pad4[0x18 - 0x4];
-    void *m_pImpact;
-    char pad1C[0x3C - 0x1C];
-} CROMParticleEffect_t;
-typedef struct CParticle_t {
-    char pad0[0x4];
-    u16 m_nObjType; /* ah.ih.m_nObjType */
-    char pad6[0x2];
-    CVector3 m_vPos; /* ah.ih.m_vPos */
-    char pad14[0x5C - 0x14];
-    u32 m_dwFlags;
-    char pad60[0x118 - 0x60];
-    void *m_pEffect;
-    char pad11C[0x130 - 0x11C];
-    void *m_pOwnerCount;
-    char pad134[0x4];
-    void *m_pDLight;
-    char pad13C[0x4];
-    f32 m_cFrame;
-    char pad144[0x14C - 0x144];
-    s16 m_nFrames;
-    char pad14E[0x198 - 0x14E];
-    f32 m_Alpha;
-    char pad19C[0x1D0 - 0x19C];
-    s8 m_Alignment;
-    char pad1D1[0x1D9 - 0x1D1];
-    u8 m_ActiveSwooshes;
-    char pad1DA[0x1E4 - 0x1DA];
-    void *m_pActiveList;
-    void *m_pLast;
-    void *m_pNext;
-    void *m_pDrawLast;
-    void *m_pDrawNext;
-} CParticle_t;
 typedef struct CParticleSystem_t {
-    CParticle_t m_ParticleVars[128];
+    Shared_Particle m_ParticleVars[128];
     IntrusiveList m_FreeList;
     IntrusiveList m_DrawList;
     IntrusiveList m_ActiveList[3];
@@ -126,25 +84,25 @@ extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
 /* Frees a particle: runs its end hook (and its swoosh teardown when it has swooshes), hands its dynamic light back to
  * g_dynamicLightPool, drops one owner count, unlinks it from its active list onto the free list and, when flagged, from the
  * draw list. */
-static __inline__ void Particle_Free(CParticleSystem_t *world, CParticle_t *p) {
+static __inline__ void Particle_Free(CParticleSystem_t *world, Shared_Particle *p) {
     Particle_FinishActorEffects(p);
-    if (p->m_ActiveSwooshes) {
+    if (p->activeSwooshes) {
         Particle_UpdateMatrix(p);
         Fx_DetachParticleSwooshes(&g_actorParticleScene, p);
     }
-    if (((CDLight_t *)(p->m_pDLight))) {
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)(((CDLight_t *)(p->m_pDLight)))))));
+    if (((CDLight_t *)(uintptr_t)(p->handle))) {
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)(((CDLight_t *)(uintptr_t)(p->handle)))))));
 #line 139
-        ((p->m_pDLight) = (0));
+        p->handle = 0;
     }
-    if (((s32 *)(p->m_pOwnerCount))) {
-        --*((s32 *)(p->m_pOwnerCount));
+    if (((s32 *)(uintptr_t)(p->ownerId))) {
+        --*((s32 *)(uintptr_t)(p->ownerId));
     }
-    p->m_dwFlags &= 0xFDFFFEFF;
-    List_RemoveIntrusive(((IntrusiveList *)(p->m_pActiveList)), p);
-    ((p->m_pActiveList) = (0));
+    p->flags &= 0xFDFFFEFF;
+    List_RemoveIntrusive(((IntrusiveList *)(p->list)), p);
+    p->list = NULL;
     List_PrependIntrusive(&world->m_FreeList, p);
-    if (p->m_dwFlags & 0x01000000) {
+    if (p->flags & 0x01000000) {
         List_RemoveIntrusive(&world->m_DrawList, p);
     }
 }
@@ -152,15 +110,15 @@ static __inline__ void Particle_Free(CParticleSystem_t *world, CParticle_t *p) {
  * ones in the play box (or of type 0x41E), fires the impact events of the expired ones and frees them, and lets each
  * collected type 34 particle react to the others and each type 87 particle expire the non-87 ones within range. */
 void Particle_UpdateSystem(CParticleSystem_t *world) {
-    CParticle_t *colliders[128];
-    CParticle_t *stepped[128];
+    Shared_Particle *colliders[128];
+    Shared_Particle *stepped[128];
     struct IntPair value;
     CVector3 delta;
-    CParticle_t *p;
-    CParticle_t *node;
-    CParticle_t *focus;
-    CParticle_t **begin;
-    CROMParticleEffect_t *effect;
+    Shared_Particle *p;
+    Shared_Particle *node;
+    Shared_Particle *focus;
+    Shared_Particle **begin;
+    struct Shared_ParticleDesc *effect;
     CDLight_t *light;
     s32 count;
     s32 idx;
@@ -175,9 +133,9 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
     count = 0;
     savedStep = g_frameElapsedTime;
     for (idx = 0; idx < 3; idx++) {
-        for (node = ((CParticle_t *)((world->m_ActiveList + idx)->head)); node != 0; node = ((struct CParticle_t *)(node->m_pNext))) {
+        for (node = ((Shared_Particle *)((world->m_ActiveList + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
 #line 180
-            node->m_dwFlags = (node->m_dwFlags & 0xFFEFFFFF) | 0x02000000;
+            node->flags = (node->flags & 0xFFEFFFFF) | 0x02000000;
             stepped[count++] = node;
         }
     }
@@ -189,60 +147,60 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
     pairCount = 0;
     for (idx = 0; idx < count; idx++) {
         p = stepped[idx];
-        if ((p->m_dwFlags & 0x02000100) != 0x02000100) {
+        if ((p->flags & 0x02000100) != 0x02000100) {
             continue;
         }
-        p->m_dwFlags &= 0xFFEFFF87;
-        if (((CDLight_t *)(p->m_pDLight))) {
-            ((CDLight_t *)(p->m_pDLight))->m_bEnabled = 0;
+        p->flags &= 0xFFEFFF87;
+        if (((CDLight_t *)(uintptr_t)(p->handle))) {
+            ((CDLight_t *)(uintptr_t)(p->handle))->m_bEnabled = 0;
         }
-        if (p->m_cFrame < (f32)p->m_nFrames && p->m_nFrames != 1 && !(p->m_dwFlags & 0x1000)) {
-            if ((g_cameraVolumeBounds.max.x > p->m_vPos.x && g_cameraVolumeBounds.max.y > p->m_vPos.y && g_cameraVolumeBounds.max.z > p->m_vPos.z &&
-                 g_cameraVolumeBounds.min.x <= p->m_vPos.x && g_cameraVolumeBounds.min.y <= p->m_vPos.y && g_cameraVolumeBounds.min.z <= p->m_vPos.z) ||
-                p->m_nObjType == 1054) {
+        if (p->time < (f32)p->life && p->life != 1 && !(p->flags & 0x1000)) {
+            if ((g_cameraVolumeBounds.max.x > p->inst.pos.x && g_cameraVolumeBounds.max.y > p->inst.pos.y && g_cameraVolumeBounds.max.z > p->inst.pos.z &&
+                 g_cameraVolumeBounds.min.x <= p->inst.pos.x && g_cameraVolumeBounds.min.y <= p->inst.pos.y && g_cameraVolumeBounds.min.z <= p->inst.pos.z) ||
+                p->inst.type == 1054) {
                 Particle_Update(p);
-                light = ((CDLight_t *)(p->m_pDLight));
+                light = ((CDLight_t *)(uintptr_t)(p->handle));
                 if (light) {
                     light->m_bEnabled = 1;
-                    light->x = p->m_vPos.x;
-                    light->y = p->m_vPos.y;
-                    light->z = p->m_vPos.z;
-                    light->m_ColorFade = p->m_Alpha * g_particleLightColorFadeScale;
+                    light->x = p->inst.pos.x;
+                    light->y = p->inst.pos.y;
+                    light->z = p->inst.pos.z;
+                    light->m_ColorFade = p->alpha * g_particleLightColorFadeScale;
                 }
-                p->m_cFrame += g_frameElapsedTime;
+                p->time += g_frameElapsedTime;
             } else {
-                if (!(p->m_dwFlags & 0x100)) {
+                if (!(p->flags & 0x100)) {
                     continue;
                 }
-                if (!(p->m_dwFlags & 0x800)) {
+                if (!(p->flags & 0x800)) {
                     Particle_Free(world, p);
                 }
             }
         } else {
-            effect = ((CROMParticleEffect_t *)(p->m_pEffect));
+            effect = ((struct Shared_ParticleDesc *)(p->desc));
             event = Particle_HasSurfaceFlag(p) ? 12 : 10;
-            particleType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactParticleType[event];
-            eventType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactEventType[event];
-            value = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactEventValue[event];
-            soundType = ((CROMParticleImpact_t *)(effect->m_pImpact))->m_ImpactSoundType[event];
+            particleType = ((struct Shared_ParticleEvents *)(effect->events))->particles[event];
+            eventType = ((struct Shared_ParticleEvents *)(effect->events))->effects[event];
+            value = ((struct Shared_ParticleEvents *)(effect->events))->parameters[event];
+            soundType = ((struct Shared_ParticleEvents *)(effect->events))->sounds[event];
             if (eventType != 0xFFFF) {
-                Events_DeliverContactEffect(p, p, eventType, -1, p->m_vPos, VALUE_BITS(ContactEffectStyle, value));
+                Events_DeliverContactEffect(p, p, eventType, -1, p->inst.pos, VALUE_BITS(ContactEffectStyle, value));
             }
             if (particleType != 0xFFFF) {
-                Particle_SpawnChildEffect(p, particleType, p->m_Alignment, 1);
+                Particle_SpawnChildEffect(p, particleType, p->space, 1);
             }
             if (soundType != 0xFFFF) {
-                G_SoundAt(soundType, p->m_vPos, -1);
+                G_SoundAt(soundType, p->inst.pos, -1);
             }
-            if (!(p->m_dwFlags & 0x100)) {
+            if (!(p->flags & 0x100)) {
                 continue;
             }
-            if (!(p->m_dwFlags & 0x800)) {
+            if (!(p->flags & 0x800)) {
                 Particle_Free(world, p);
             }
         }
-        if (p->m_dwFlags & 0x100) {
-            switch (p->m_nObjType) {
+        if (p->flags & 0x100) {
+            switch (p->inst.type) {
             case 12:
             case 34:
             case 87:
@@ -255,7 +213,7 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
         begin = colliders;
         for (i = 0; i < pairCount; i++) {
             focus = begin[i];
-            switch (focus->m_nObjType) {
+            switch (focus->inst.type) {
             case 34:
                 Particle_MarkCrowdedActor(((s32)(world)), focus, begin, pairCount);
 #line 261
@@ -263,10 +221,10 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
             case 87:
                 for (j = 0; j < pairCount; j++) {
                     p = begin[j];
-                    if (p->m_nObjType != 87) {
-                        Graphu64_SubtractVectors(&delta, &p->m_vPos, &focus->m_vPos);
+                    if (p->inst.type != 87) {
+                        Graphu64_SubtractVectors(&delta, &p->inst.pos, &focus->inst.pos);
                         if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= g_particleLightMovementDistanceSquared) {
-                            p->m_nFrames = 1;
+                            p->life = 1;
                         }
                     }
                 }

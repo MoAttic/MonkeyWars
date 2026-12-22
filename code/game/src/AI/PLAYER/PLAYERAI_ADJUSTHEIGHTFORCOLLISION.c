@@ -69,16 +69,16 @@ f32 Playerai_EvaluateCubicComplement(f32 curveInput) {
     return g_playerCubicComplementUnit - (inputComplement * inputComplement * inputComplement);
 }
 
-void Playerai_InitializeStateBlendTarget(Player *player) {
-    float initialBlendValue = player->state708;
+void Playerai_InitializeStateBlendTarget(SharedPlayer *player) {
+    float initialBlendValue = player->viewPitch;
     float k = g_playerStateBlendTarget;
     player->state714 = 0;
     player->state70C = initialBlendValue;
     player->state710 = k;
 }
 
-void Playerai_InitializeStateBlendToZero(Player *player) {
-    float initialBlendValue = player->state708;
+void Playerai_InitializeStateBlendToZero(SharedPlayer *player) {
+    float initialBlendValue = player->viewPitch;
     player->state710 = 0;
     player->state714 = 0;
     player->state70C = initialBlendValue;
@@ -107,7 +107,7 @@ s32 Playerai_IsSpeedAboveThreshold(SharedPlayer *actor) {
     return result;
 }
 
-void Playerai_UpdateCrouchClearance(Player *player, LevelActor *actor, s32 unused, s32 *flags) {
+void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32 unused, s32 *flags) {
     s32 held;
     s32 crouch;
     f32 target;
@@ -121,7 +121,7 @@ void Playerai_UpdateCrouchClearance(Player *player, LevelActor *actor, s32 unuse
     crouch = held != 0;
     if (player->forceCrouch != 0) {
         crouch = 1;
-        if (player->pose != 4) {
+        if (player->actionState != 4) {
             Player_SetPlayerState(player, actor, 4);
         }
     }
@@ -129,10 +129,10 @@ void Playerai_UpdateCrouchClearance(Player *player, LevelActor *actor, s32 unuse
     if (crouch) {
         target = g_playerCrouchDepthAndMinimumFall[0];
     }
-    depth = player->crouchDepth;
+    depth = player->crouch;
     Graphu64_EaseValueToward(&depth, target, 0.25f);
     do {
-        step = depth - player->crouchDepth;
+        step = depth - player->crouch;
         if (step < 0.0f) {
             if (-step < g_playerCrouchDepthAndMinimumFall[1]) {
                 goto still;
@@ -141,11 +141,11 @@ void Playerai_UpdateCrouchClearance(Player *player, LevelActor *actor, s32 unuse
         still:
             step = 0.0f;
         }
-        moved = player->crouchDepth + step;
+        moved = player->crouch + step;
         clearance = g_playerCrouchMinimumRiseAndBaseClearance[1] - moved;
         lo = g_playerCrouchClearanceBounds[0];
     } while (0);
-    player->crouchDepth = moved;
+    player->crouch = moved;
     if (lo <= clearance && clearance <= g_playerCrouchClearanceBounds[1]) {
         *flags |= 0x80;
     } else {
@@ -176,7 +176,7 @@ clamp:
     actor->swim = actor->swim + blendStep;
 }
 
-void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
+void Playerai_AdjustHeightForCollision(SharedPlayer *player, LevelActor *actor) {
     CVector3 next;
     f32 actorBaseOffset;
     f32 collisionHeight;
@@ -185,10 +185,10 @@ void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
     f32 actorReach;
     f32 heightAdjustment;
 
-    heightAdjustment = ((((((ModelBlend *)(player->definition))->height -
-                    player->cameraOffset) -
-                   player->crouchDepth) -
-                  player->eyeOffset) -
+    heightAdjustment = ((((((ModelBlend *)(player->actor.definition))->height -
+                    player->cameraHeightOffset) -
+                   player->crouch) -
+                  player->swim) -
                  player->heightDelta);
 #line 192
     if (heightAdjustment > 0.0f) {
@@ -204,41 +204,41 @@ void Playerai_AdjustHeightForCollision(Player *player, LevelActor *actor) {
                            actorBaseOffset) != 0) {
             collisionHeight = ((Shared_Floor *)(*(void **)g_collisionCurrentActor))->y -
                       actor->position0.y;
-            player->previousPosition.y -= heightAdjustment - collisionHeight;
+            player->movementPosition.y -= heightAdjustment - collisionHeight;
             heightAdjustment = collisionHeight;
         }
     }
     player->heightDelta += heightAdjustment;
 }
 
-void Playerai_UpdateWeaponEffectBlend(void *player) {
+void Playerai_UpdateWeaponEffectBlend(SharedPlayer *player) {
     f32 target;
-    char *effect;
+    Shared_Effect *effect;
     s32 state;
 
     target = 0.0f;
-    effect = &((PlayerWeaponChargeEffectView *)(player))->effect;
-    if (((struct WeaponChargeAmmunitionView *)(((void *)(g_weaponInfoByType[((PlayerWeaponChargeEffectView *)(player))->weaponType]))))->ammunition <= 0
-        || ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled == 0
-        || (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((PlayerWeaponChargeEffectView *) player)->profile)))->fragTagEnabled != 0)) {
+    effect = &player->effect;
+    if (((struct WeaponChargeAmmunitionView *)(((void *)(g_weaponInfoByType[player->selectedWeapon]))))->ammunition <= 0
+        || player->zoomed == 0
+        || (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(player->record)))->fragTagEnabled != 0)) {
 #line 222
         do {
-            ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled = 0;
-            state = ((Shared_Effect *)(effect))->state;
+            player->zoomed = 0;
+            state = effect->state;
         } while (0);
         if (state != 0 && state != 3) {
-            ((Shared_Effect *)(effect))->state = 3;
+            effect->state = 3;
         }
     }
-    if (((PlayerWeaponChargeEffectView *)(player))->chargeRequested != 0 && ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled != 0) {
+    if (player->health != 0 && player->zoomed != 0) {
         target = g_playerWeaponChargeBlendTarget;
-        ((PlayerWeaponChargeEffectView *)(player))->chargeEnabled = 1;
+        player->zoomed = 1;
     }
-    ((PlayerWeaponChargeEffectView *)(player))->chargeBlendTarget = target;
-    Playerai_EmptyWeaponEffectHook(&((PlayerWeaponChargeEffectView *)(player))->effect, player);
-    Graphu64_EaseValueToward(&((PlayerWeaponChargeEffectView *)(player))->chargeBlend, target, 0.5f);
-    if (target == 0.0f && ((PlayerWeaponChargeEffectView *)(player))->chargeBlend < g_playerWeaponChargeBlendCutoff) {
-        ((PlayerWeaponChargeEffectView *)(player))->chargeBlend = 0.0f;
+    player->targetZoom = target;
+    Playerai_EmptyWeaponEffectHook(&player->effect, player);
+    Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f);
+    if (target == 0.0f && player->smoothedZoom < g_playerWeaponChargeBlendCutoff) {
+        player->smoothedZoom = 0.0f;
     }
 }
 
@@ -288,7 +288,7 @@ s32 Playerai_HasLinkedWorldFlagSix(struct LinkedWorldFlagsView *object) {
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 
-void Playerai_UpdateTeamScore(TargetSelectionObj *a, TargetSelectionObj *b, s32 mode) {
+void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
     CGameStatus *c = &g_gameSettings.counters;
     s32 teamA;
     s32 teamB;
@@ -299,9 +299,9 @@ void Playerai_UpdateTeamScore(TargetSelectionObj *a, TargetSelectionObj *b, s32 
     s32 *losses;
 
     if (c->teams != 0) {
-        teamA = ((Record *)(a->slot))->team;
+        teamA = ((Record *)(a->record))->team;
 #line 296
-        teamB = ((Record *)(b->slot))->team;
+        teamB = ((Record *)(b->record))->team;
 #line 297
         if (teamA >= 0) {
           if (teamA < 5) {

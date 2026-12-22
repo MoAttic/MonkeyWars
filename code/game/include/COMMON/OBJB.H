@@ -155,14 +155,6 @@ struct Floats {
 
 
 
-struct ItemsHandleOwner;
-struct ItemsHandleOwner {
-    char pad[0x11BC];
-    s32 first;
-    s32 second;
-};
-typedef struct ItemsHandleOwner ResourceHandleOwner;
-
 struct SceneVisibilityGeometryView;
 typedef struct SceneVisibilityGeometryView SceneVisibilityGeometryView;
 

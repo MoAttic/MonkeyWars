@@ -21,14 +21,6 @@ struct EffectColorContribution {
     f32 blue;
 };
 
-struct ToggleMenuPlayerInputView {
-    char pad0[0x5DC];
-    void *view;
-#line 36
-    char pad5E0[0x6AC - 0x5E0];
-    s32 held;
-    s32 pressed;
-};
 struct Sprite {
     s32 format;
     void *data;

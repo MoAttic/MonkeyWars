@@ -26,7 +26,6 @@ struct PakSelectedPromptView;
 
 struct PakSelectedPromptView;
 
-struct PlayerSavedProfileOwner;
 
 struct Shared_PakMenu;
 

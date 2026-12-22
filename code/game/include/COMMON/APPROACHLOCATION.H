@@ -1,5 +1,6 @@
 #ifndef COMMON_APPROACHLOCATION_H
 #define COMMON_APPROACHLOCATION_H
+struct LevelActor;
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -10,7 +11,7 @@
 typedef struct { CVector3 pos; s32 room; } ApproachLocation;
 extern f32 k_barrelTargetAimOffsets[],g_actorApproachRadiusMargin;
 extern f32 Barrel_GetSignedAngleToPoint(TrackerAimActorView *,CVector3);
-extern f32 Gobjinst_GetActorRadius(Actor_u1 *);
+extern f32 Gobjinst_GetActorRadius(LevelActor *);
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 struct Cursor;
 extern ApproachLocation *Playerai_GetRouteCursorPoint(struct Cursor *);

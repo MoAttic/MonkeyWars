@@ -44,24 +44,6 @@ struct Box70 {
     s32 mask;
 };
 
-struct ActorModelResourceView;
-struct ActorModelResourceView {
-    char pad0[0x8];
-    CVector3 position0;
-    char pad8[0x14 - 0x8 - sizeof(CVector3)];
-    u32 model;
-    char pad14[0];
-    u32 definition;
-    char pad18[0x100 - 0x1C];
-    s32 flags;
-    char pad100[0x1A0 - 0x104];
-    u32 collisionResource;
-    char pad1A0[0x1F4 - 0x1A4];
-    u32 previousModel;
-    char pad1F4[0x238 - 0x1F8];
-    u16 typeId;
-#line 72
-};
 
 
 struct ActorModelLoadState;
@@ -132,8 +114,6 @@ struct LevelPlacedActorRecord;
 
 
 
-struct ActorLightingBlockView;
-typedef struct ActorLightingBlockView ActorLightingBlockView;
 
 struct BlendPartBlockView;
 typedef struct BlendPartBlockView BlendPartBlockView;
@@ -144,11 +124,6 @@ struct CollisionInfo;
 
 
 
-struct ActorLightingBlockView;
-struct ActorLightingBlockView {
-    char pad[0x140];
-    Block24 blocks[2];
-};
 
 struct ActorCollisionDataView;
 typedef struct ActorCollisionDataView ActorCollisionDataView;
@@ -174,8 +149,6 @@ struct ActorCollisionResourceView {
 };
 
 
-struct ActorModelResourceView;
-typedef struct ActorModelResourceView ActorModelResourceView;
 
 struct ActorCollisionDataView;
 struct ActorCollisionDataView {

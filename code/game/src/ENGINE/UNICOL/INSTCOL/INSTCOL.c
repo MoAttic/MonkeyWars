@@ -91,7 +91,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     contact.count = 0;
     contact.flags = 0;
     contact.valid = 1;
-    ((contact.actor) = ((BoxContactActor *)entity));
+    contact.actor = entity;
 #line 89
     contact.index = -1;
     bottom = entity->position0.y + InstHdr_GetActorBaseOffset(entity);

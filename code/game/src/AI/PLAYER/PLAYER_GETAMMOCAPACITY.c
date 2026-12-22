@@ -54,7 +54,7 @@ extern void Gobjinst_UpdateActorRootDisplacement(char *);
 
 
 
-extern f32 Gobjinst_GetActorHeight(Actor_u1 *actor);
+extern f32 Gobjinst_GetActorHeight(void *actor);
 
 
 void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
@@ -279,7 +279,7 @@ void Playerai_ResetPlayerControllers(struct Context *object) {
         do {
             Rumble_FreeAllPoolNodes(&(((ControllerProfile *)(record->controller)))->effectPool);
 #line 271
-            (((struct IntegerStateD4 *)(record->controller)))->clearedWord = 0;
+            (((ControllerProfile *)(record->controller)))->pakAmount = 0.0f;
 #line 272
             record = ((SharedPlayer *)(record->next));
 #line 273
@@ -356,12 +356,12 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     ((SharedPlayer *)player)->weapon.rotation = ((LevelActor *)player)->rotation;
 }
 
-f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState) {
+f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
     f32 value;
     f32 scaled;
     f32 initial;
-    initial = rampState->value - 285.0f;
-    if (rampState->override != 0) {
+    initial = rampState->surfaced - 285.0f;
+    if (rampState->collisionState != 0) {
         value = 1.0f;
     } else {
         scaled = initial * 0.06666667f;
@@ -382,12 +382,12 @@ void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
     return p->alternateClass;
 }
 
-s16 Playerai_GetWeaponClassId(Player *player, s32 weaponId) {
+s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
     s16 *selectedClassEntry;
     WeaponInfo *weaponDefinition;
 
     weaponDefinition = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
+    if (player->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weaponDefinition->weaponClass));
 #line 375
     } else {
@@ -409,7 +409,7 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
         return -1;
     }
     weapon = ((void *)(g_weaponInfoByType[weaponId]));
-    if (((Player *)actor)->gear == 1) {
+    if (((SharedPlayer *)actor)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->weaponClass));
 #line 395
     } else {
@@ -433,7 +433,7 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
     WeaponInfo *weapon;
 
     weapon = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
-    if (((Player *)player)->gear == 1) {
+    if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->weaponClass));
 #line 417
     } else {
@@ -482,24 +482,24 @@ s32 Player_GetMaxHealth(void *player) {
     return value;
 }
 
-int Player_GetAmmoCapacity(PlayerWeaponsGetAmmoCapacity *player, int slot) {
+int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
     int value;
 
     if (slot == -1) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {
-        value = ((struct Loadout *)(player->loadout))->capacity[slot];
+        value = ((struct Loadout *)(player->actor.definition))->capacity[slot];
 #line 466
     } else {
         value = g_baseAmmoCapacities[slot];
-        if (player->isBot == 0) {
+        if (player->computerControlled == 0) {
             if (slot == 0) {
-                value += g_localPlayerProfiles[player->character].bonus0;
+                value += g_localPlayerProfiles[player->playerIndex].bonus0;
             } else if (slot == 1) {
-                value += g_localPlayerProfiles[player->character].bonus1;
+                value += g_localPlayerProfiles[player->playerIndex].bonus1;
             } else if (slot == 2) {
-                value += g_localPlayerProfiles[player->character].bonus2;
+                value += g_localPlayerProfiles[player->playerIndex].bonus2;
             }
         }
     }
@@ -511,11 +511,10 @@ int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1) {
     return object->health < 25600;
 }
 
-f32 Playerai_GetObjectOwnerHeight(void *actorObject) {
-    struct EffectOwnerObject *object = actorObject;
+f32 Playerai_GetObjectOwnerHeight(SharedPlayer *player) {
     struct ModelBlend *owner;
 
-    owner = ((struct ModelBlend *)(object->owner));
+    owner = ((struct ModelBlend *)(player->actor.definition));
 #line 491
     if (owner != 0) {
         return owner->height * g_playerOwnerHeightScale;
@@ -526,7 +525,7 @@ f32 Playerai_GetObjectOwnerHeight(void *actorObject) {
 f32 Playerai_GetDefinedActorHeight(LevelActor *actor) {
     if (((uintptr_t)(actor->definition))!= 0) {
 #line 499
-        return Gobjinst_GetActorHeight((Actor_u1 *)actor);
+        return Gobjinst_GetActorHeight(actor);
     } else {
         return g_playerUndefinedActorHeight;
     }

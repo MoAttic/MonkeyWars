@@ -5,20 +5,8 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct SnapshotActorView;
-struct SnapshotActorView {
-    char pad0[8];
-    Triple position;
-    void *id;
-    char pad18[0x6C - 0x18];
-    f32 yaw;
-    char pad70[0x5E0 - 0x70];
-    Block70 block;
-    char pad650[0x16E8 - 0x650];
-};
 
 struct ActorList;
-struct SnapshotActorView;
 
 struct Snapshot;
 struct Snapshot {
@@ -73,8 +61,6 @@ extern void Control_RestoreActorSnapshot(void);
 
 extern void Control_TickSnapshotCountdown(void);
 
-struct SnapshotActorView;
-typedef struct SnapshotActorView SnapshotActorView;
 
 extern void Control_ClearMenuControlFlag(void);
 

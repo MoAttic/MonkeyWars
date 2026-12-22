@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/ACTORRECAT260.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "stddef.h"
@@ -78,7 +79,7 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 s32 Player_SetNestedItemFlag(void *unused, struct NestedPlayerMenuFlagContext *root) {
-    ((struct Leaf *)(((struct Middle *)(root->middle))->leaf))->flag = 1;
+    ((struct Leaf *)(((SharedPlayer *)(root->middle))->record))->flag = 1;
 #line 62
     return 1;
 }
@@ -169,7 +170,7 @@ int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
     int team;
 
     if (sync->m_bFragTagOn != 0) {
-        team = ((FragTagProfileFlagView *)(((struct PlayerMenuResumeActor *)(player->actor))->info))->fragTagEnabled;
+        team = ((FragTagProfileFlagView *)(((SharedPlayer *)(player->actor))->record))->fragTagEnabled;
 #line 100
         if (team == 1) {
             sync->m_FragTagMode = team;
@@ -178,7 +179,7 @@ int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-        ((struct PlayerMenuResumeActor *)(player->actor))->waiting = 0;
+        ((SharedPlayer *)(player->actor))->controlKind = 0;
 #line 108
     }
     return 1;
@@ -188,12 +189,12 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
     CGameStatus *state;
     s32 respawnFrames;
     s32 roundFinished;
-    PlayerRespawnMenuActor *player;
-    player = ((PlayerRespawnMenuActor *)(menuState->actor));
+    SharedPlayer *player;
+    player = ((SharedPlayer *)(menuState->actor));
 #line 118
     if ((player->computerControlled == 0) && (Playerai_IsPlayerInactive(player) != 0)) {
-        respawnFrames = player->respawnDelayFrames + 1;
-        player->respawnDelayFrames = respawnFrames;
+        respawnFrames = player->lapTimer + 1;
+        player->lapTimer = respawnFrames;
         if (respawnFrames >= 76) {
             Player_PlacePlayerForRound(((void *)(menuState->actor)));
 #line 123

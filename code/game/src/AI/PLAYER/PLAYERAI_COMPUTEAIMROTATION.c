@@ -27,12 +27,12 @@ static inline s32 Weapons_TargetShielded(TargetLockTargetView *target) {
     return view->disabled != 0;
 }
 /* Checks whether the player's current weapon can lock onto the target. Kind 0 and 7 targets never lock. */
-s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetView *target) {
+s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target) {
     s16 weapon;
     s8 mode;
     s32 canLock;
 
-    weapon = attacker->weaponId;
+    weapon = attacker->selectedWeapon;
     if (weapon == 18) {
         if (target->renderFlags & 0x300000) {
             if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20)) {
@@ -44,7 +44,7 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
                 return 0;
             }
             if (!Weapons_TargetShielded(target)) {
-                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->targetProbeState, target) == 0;
+                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
             }
             return 0;
         }
@@ -59,7 +59,7 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
                 return 0;
             }
             if (target->health != 0) {
-                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->targetProbeState, target) == 0;
+                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
             }
             return 0;
         }
@@ -68,7 +68,7 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
 #line 63
     case 4:
         if (target->health != 0) {
-            return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->targetProbeState, target) == 0;
+            return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
         }
         return 0;
     case 0:
@@ -87,14 +87,13 @@ s32 Playerai_CanLockTarget(TargetLockAttackerView *attacker, TargetLockTargetVie
 
 /* These contiguous globals place the actor-list pointer 0x1285 bytes before the enable flag. */
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
-struct TargetLockAttackerView;
 struct TargetLockTargetView;
-extern s32 Playerai_CanLockTarget(TargetLockAttackerView *, TargetLockTargetView *);
+extern s32 Playerai_CanLockTarget(SharedPlayer *, TargetLockTargetView *);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 extern void MultiplyQuaternions(void *, void *, void *);
 
-CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **target,
+CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target,
                             CVector3 *targetPosition)
 {
     CVector3 candidate, direction, origin;
@@ -103,7 +102,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
     CVector3 bestDirection;
     CVector3 axis;
     CQuatern correction, facing, result;
-    DraftAimPlayer *other, *best;
+    SharedPlayer *other, *best;
     AimGlobals *globals;
     u8 *enable;
     f32 angle, dot, threshold, half, amount, scale;
@@ -118,7 +117,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
     result.x = result.y = result.z = bestPosition.x;
     result.w = g_playerAimDefaultRotationW;
     best = 0;
-    if (player->weapon != -1) angle = ((DraftAimWeapon *)((void *)(g_weaponInfoByType[player->weapon])))->angle;
+    if (player->selectedWeapon != -1) angle = ((DraftAimWeapon *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->angle;
     else angle = bestPosition.x;
     threshold = cosf(angle * g_playerAimConeAngleScale);
     if (angle != 0.0f) {
@@ -126,21 +125,21 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
         unit.y = 0.0f;
         unit.z = g_playerAimForwardDistance;
         Gobjinst_TransformVectorByActorAim(&forward, player, unit);
-        origin = player->position;
+        origin = player->actor.position0;
         origin.y += Playerai_GetObjectOwnerHeight(player);
         enable = &g_frontendScreenStatus.settings.local;
         if (*enable) {
-            other = ((DraftAimPlayer *)(((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head));
+            other = ((SharedPlayer *)(((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head));
 #line 128
             if (other) {
                 firstSpecial = 18;
                 scale = g_playerAimPrimaryTurnScale;
                 do {
-                if (Playerai_CanLockTarget((void *)player, (void *)other) && other != player) {
-                    if (player->weapon == firstSpecial) candidate = other->specialAim;
+                if (Playerai_CanLockTarget(player, other) && other != player) {
+                    if (player->selectedWeapon == firstSpecial) candidate = ((DraftAimPlayer *)other)->specialAim;
                     else {
-                        candidate = other->position;
-                        candidate.y += other->height;
+                        candidate = other->actor.position0;
+                        candidate.y += other->actor.eyeHeight;
                         candidate.y += Gobjinst_GetActorHeight(other) * scale;
                     }
                     Graphu64_SubtractVectors(&direction, &candidate, &origin);
@@ -153,7 +152,7 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
                         best = other;
                     }
                 }
-                            } while ((other = ((DraftAimPlayer *)(other->next))) != 0);
+                            } while ((other = ((SharedPlayer *)(other->next))) != 0);
 #line 150
             }
         }
@@ -163,12 +162,12 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
             secondSpecial = 18;
             scale = g_playerAimSecondaryTurnScale;
             do {
-            other = (void *)((char *)(g_playerAimCandidateActors[i]));
-            if (Playerai_CanLockTarget((void *)player, (void *)other)) {
-                if (player->weapon == secondSpecial) candidate = other->specialAim;
+            other = (SharedPlayer *)(g_playerAimCandidateActors[i]);
+            if (Playerai_CanLockTarget(player, other)) {
+                if (player->selectedWeapon == secondSpecial) candidate = ((DraftAimPlayer *)other)->specialAim;
                 else {
-                    candidate = other->position;
-                    candidate.y += other->height;
+                    candidate = other->actor.position0;
+                    candidate.y += other->actor.eyeHeight;
                     candidate.y += Gobjinst_GetActorHeight(other) * scale;
                 }
                 Graphu64_SubtractVectors(&direction, &candidate, &origin);

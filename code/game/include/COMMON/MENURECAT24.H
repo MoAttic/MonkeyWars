@@ -102,7 +102,6 @@ extern s32 g_pakProbeRequested;
 
 
 
-struct PlayerSavedProfileOwner;
 
 struct PakStatusPakSaveMenu;
 struct PakNotesMenu;

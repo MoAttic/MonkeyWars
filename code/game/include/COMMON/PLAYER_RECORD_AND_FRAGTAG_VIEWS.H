@@ -2,7 +2,7 @@
 #line 1
 #ifndef COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H
 #define COMMON_PLAYER_RECORD_AND_FRAGTAG_VIEWS_H
-struct ScreenRectangle;
+struct GameplayCamera;
 #ifndef PLAYERAI_RECORD_AND_HUD_DECLARATIONS_H
 #define PLAYERAI_RECORD_AND_HUD_DECLARATIONS_H
 #include "TYPES.H"
@@ -31,7 +31,7 @@ extern void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePl
 
 extern void Playerai_UpdateCountdown(void *player);
 
-extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct ScreenRectangle *viewport);
+extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera *viewport);
 
 
 struct FragTagMatchRulesView;
@@ -42,18 +42,11 @@ struct FragTagMatchRulesView {
     unsigned char started;
 };
 
-struct PlayerDamageOverTimeView;
-typedef struct PlayerDamageOverTimeView PlayerDamageOverTimeView;
 
 
 
 
 
-struct PlayerTimedPowerupView;
-struct PlayerTimedPowerupView {
-    unsigned char padding_0[1656];
-    f32 countdownSeconds;
-};
 
 extern float g_playerJumpInputDelayLimit;
 
@@ -70,44 +63,19 @@ extern float g_playerHudSprite201Offset;
 
 
 
-struct PlayerTimedPowerupView;
-typedef struct PlayerTimedPowerupView PlayerTimedPowerupView;
 
-struct PlayerDamageOverTimeView;
-struct PlayerDamageOverTimeView {
-    char pad0[0x840];
-    s32 effectTimer;
-};
 
 extern float g_playerHudSprite201HeightScale;
 
-struct PlayerFragTagSelectionView;
-typedef struct PlayerFragTagSelectionView PlayerFragTagSelectionView;
-
-
-struct PlayerFragTagSelectionView;
-struct PlayerFragTagSelectionView {
-    char pad0[0x5D4];
-    int character;
-    void *info;
-#line 91
-    char pad5DC[0x5EA - 0x5DC];
-    short state;
-    char pad5EC[0x133C - 0x5EC];
-    int lives;
-    char pad1340[0x13C8 - 0x1340];
-    int timer;
-    char pad13CC[0x1450 - 0x13CC];
-    int isBot;
-};
-
-
-struct Player;
-extern void Playerai_UpdateHeldWeaponModel(struct Player *actor);
 
 
 
-extern void Playerai_InitializeLivesAndRespawn(PlayerFragTagSelectionView *player);
+
+extern void Playerai_UpdateHeldWeaponModel(struct SharedPlayer *actor);
+
+
+
+extern void Playerai_InitializeLivesAndRespawn(SharedPlayer *player);
 
 
 

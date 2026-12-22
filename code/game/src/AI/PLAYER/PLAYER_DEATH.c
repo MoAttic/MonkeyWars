@@ -519,9 +519,6 @@ case 7:
     }
 }
 
-#ifndef FIELD
-#define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
-#endif
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
 extern unsigned char * g_playerHealthDropMessage;
 extern s32 Playerai_IsRoundEndState(void *);
@@ -547,25 +544,25 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     s32 delay;
     s32 roll;
     s32 shifted;
-    char *state;
+    CGameStatus *state;
     s32 remaining;
     if (Cinema_IsSequenceActive() != 0 || Playerai_IsRoundEndState(player) != 0 || g_world.frozen != 0) {
         return;
     }
-    if ((FIELD(u32, &g_gameSettings, 0) & 1) && kind != 32) {
+    if ((g_gameSettings.flags & 1) && kind != 32) {
         return;
     }
-    if (FIELD(u16, player, 1616) < 2) {
+    if (((SharedPlayer *)player)->actionState < 2) {
         return;
     }
-    if (FIELD(s32, player, 2060) != 0) {
+    if (((SharedPlayer *)player)->mount != 0) {
         amount = amount / 5;
     }
-    if (0.0f < FIELD(f32, player, 1648) && kind != 32) {
+    if (0.0f < ((SharedPlayer *)player)->shield && kind != 32) {
         return;
     }
     wasDead = ((SharedPlayer *)player)->health == 0;
-    if (FIELD(u32, player, 4652) & 0x100) {
+    if (((SharedPlayer *)player)->fxFlags & 0x100) {
         health = ((SharedPlayer *)player)->health - amount;
         if (health < 0) {
             health = 0;
@@ -584,29 +581,29 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         }
     }
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-    if (FIELD(s32, player, 5200) != 0 && FIELD(s32, state = (char *)&g_matchRoundCounters, 152) != 0 &&
+    if (((SharedPlayer *)player)->computerControlled != 0 && (state = &g_gameSettings.counters)->enabled != 0 &&
 #else
-    state = (char *)&g_matchRoundCounters;
-    if (FIELD(s32, state, 152) != 0 &&
+    state = &g_gameSettings.counters;
+    if (state->enabled != 0 &&
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-        FIELD(u8, ((SharedPlayer *)player)->record, 148) != 0 &&
+        ((struct Record *)(((SharedPlayer *)player)->record))->display != 0 &&
 #endif
-        FIELD(s8, ((SharedPlayer *)player)->record, 128) == 11 && FIELD(s32, state, 160) > 0) {
+        ((struct Record *)(((SharedPlayer *)player)->record))->characterId == 11 && state->m_nBastilleShield > 0) {
 #line 576
-        FIELD(s32, state, 160) -= amount >> 8;
-        if (FIELD(s32, state, 160) <= 0) {
-            FIELD(s32, state, 160) = 0;
-            switch (FIELD(u8, ((SharedPlayer *)player)->record, 147)) {
+        state->m_nBastilleShield -= amount >> 8;
+        if (state->m_nBastilleShield <= 0) {
+            state->m_nBastilleShield = 0;
+            switch (((struct Record *)(((SharedPlayer *)player)->record))->difficulty) {
 #line 580
             case 0:
-                FIELD(s32, state, 164) = 75;
+                state->m_nBastilleTimer = 75;
                 break;
             case 1:
-                FIELD(s32, state, 164) = 60;
+                state->m_nBastilleTimer = 60;
                 break;
             case 2:
-                FIELD(s32, state, 164) = 60;
+                state->m_nBastilleTimer = 60;
                 break;
             }
             Player_SetPlayerState(player, player, 45);
@@ -626,7 +623,7 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         if (((SharedPlayer *)player)->health > 0) {
             s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
             if (G_SoundPlaying(id) == 0) {
-                G_SoundAt((s16)id, FIELD(CVector3, player, 8), -1);
+                G_SoundAt((s16)id, ((SharedPlayer *)player)->actor.position0, -1);
 #line 608
             }
         }
@@ -663,14 +660,14 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             zero.x = 0;
             zero.y = 0;
             zero.z = 0;
-            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(*(void * *)((char *)(player) + (1688))))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
+            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(((SharedPlayer *)player)->controller))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
 #line 643
         }
     }
-    if (dead == 0 && FIELD(s16, player, 1616) != 18 && ((SharedPlayer *)player)->view != 0) {
+    if (dead == 0 && ((SharedPlayer *)player)->actionState != 18 && ((SharedPlayer *)player)->view != 0) {
 #line 646
         s32 hit;
-        if (FIELD(s32, player, 5844) == 0) {
+        if (((SharedPlayer *)player)->score == 0) {
             Gsky_SetDamageEffect(((SharedPlayer *)player)->view, intensity & 0xFF, delay);
 #line 649
         }
@@ -698,7 +695,7 @@ extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
 extern void Player_StartSourceEffect(void *actor, void *effectSource);
 
 void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unused2, void *projectileEvent) {
-    Player *actor = playerObject;
+    SharedPlayer *actor = playerObject;
     Shared_Particle *event = projectileEvent;
     CGameStatus *audio;
     u16 type;
@@ -709,20 +706,20 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
     if (Playerai_IsRoundEndState(actor) != 0) {
         return;
     }
-    if (actor->damageCooldown > 0.0f) {
+    if (actor->shield > 0.0f) {
         return;
     }
     audio = &g_gameSettings.counters;
     if (audio->enabled != 0 &&
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-        actor->profile->enabled != 0 &&
+        ((AiProfile *)(actor->record))->enabled != 0 &&
 #endif
-        ((AiProfile *)(actor->profile))->character == 11 &&
+        ((AiProfile *)(actor->record))->character == 11 &&
 #line 692
         audio->m_nBastilleShield > 0) {
         return;
     }
-    if (actor->reactionFlags & 0x8000) {
+    if (actor->fxFlags & 0x8000) {
         return;
     }
 
@@ -759,12 +756,12 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
 #line 724
         return;
     case 297:
-        actor->cooldown = 0;
-        actor->pending = 0;
-        if (!(actor->reactionFlags & 0x8000)) {
-            if (((uintptr_t)(actor->reactionOwner))== 0) {
+        actor->jumpCooldown = 0;
+        actor->pendingTime = 0;
+        if (!(actor->fxFlags & 0x8000)) {
+            if (((uintptr_t)(actor->held))== 0) {
 #line 730
-                actor->reactionOwner = event->owner;
+                actor->held = event->owner;
             }
             Player_SetPlayerState(actor, actor, 38);
         }

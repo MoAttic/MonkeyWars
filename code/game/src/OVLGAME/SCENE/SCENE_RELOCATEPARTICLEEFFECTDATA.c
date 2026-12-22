@@ -47,19 +47,19 @@ void Scene_DispatchSelectedEntityKinds(Level *level) {
     Cinema_SetPlaybackFlag();
 }
 
-void Scene_DispatchAndRecycleQueuedTriggers(SceneTriggerQueueOwner *scene) {
-    EntryOvlSceneDispatchAndRecycleQueuedTriggers *entry;
-    EntryOvlSceneDispatchAndRecycleQueuedTriggers *next;
+void Scene_DispatchAndRecycleQueuedTriggers(Shared_World *scene) {
+    CActiveLink *entry;
+    CActiveLink *next;
 
-    entry = ((EntryOvlSceneDispatchAndRecycleQueuedTriggers *)(scene->active));
+    entry = ((CActiveLink *)(scene->activeLinks.head));
 #line 52
     while (entry != 0) {
-        next = ((EntryOvlSceneDispatchAndRecycleQueuedTriggers *)(entry->next));
+        next = ((CActiveLink *)(entry->next));
 #line 54
-        Link_DispatchTrigger(((struct Trigger *)(entry->handle)));
+        Link_DispatchTrigger(((struct Trigger *)(entry->object)));
 #line 55
-        List_RemoveIntrusive(&scene->active, entry);
-        List_PrependIntrusive(&scene->spare, entry);
+        List_RemoveIntrusive(&scene->activeLinks, entry);
+        List_PrependIntrusive(&scene->freeLinks, entry);
         entry = next;
     }
 }

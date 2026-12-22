@@ -20,8 +20,6 @@ typedef struct s_CTargetInfo CTargetInfo;
 
 extern float k_barrelPrimarySoundRandomMaximum;
 
-struct BarrelAnchorActorView;
-typedef struct BarrelAnchorActorView BarrelAnchorActorView;
 
 
 
@@ -41,7 +39,6 @@ struct SourceBarrelUpdateActorController {
 };
 
 
-struct BarrelAnchorActorView;
 struct s_CTargetInfo;
 struct s_CTargetInfo {
     s32 kind;
@@ -77,17 +74,6 @@ struct BarrelWordPair;
 typedef struct BarrelWordPair BarrelWordPair;
 
 
-struct ActorProfileImpulseFlagsView;
-struct ActorProfileImpulseFlagsView {
-    char pad0[0x100];
-    u32 profileFlags;
-    char pad100[0x5D8 - 0x100 - sizeof(u32)];
-    void *characterProfile;
-#line 84
-    char pad5D8[0x122C - 0x5D8 - sizeof(void *)];
-#line 85
-    u32 impulseFlags;
-};
 
 struct CTeamSelectTeam_t;
 struct CTeamSelectTeam_t {
@@ -177,7 +163,6 @@ struct CTeamSelectTeam_t;
 typedef struct CTeamSelectTeam_t CTeamSelectTeam;
 
 
-struct BarrelAnchorActorView;
 struct Tracker;
 struct Tracker {
     s32 flags;
@@ -241,8 +226,6 @@ struct DestBarrelUpdateActorController {
 
 
 
-struct ActorProfileImpulseFlagsView;
-typedef struct ActorProfileImpulseFlagsView ActorProfileImpulseFlagsView;
 
 struct CAIMovementInfo;
 typedef struct CAIMovementInfo CAIMovementInfo;

@@ -27,7 +27,6 @@ struct Triple;
 extern float k_damageSpecialScale;
 
 struct ActorEventsComputeDamageScale;
-struct PlayerDamageFlagsView;
 struct ActorEventsComputeDamageScale {
     char pad0[8];
     CVector3 position;
@@ -46,7 +45,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;

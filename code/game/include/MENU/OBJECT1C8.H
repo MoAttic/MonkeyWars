@@ -128,14 +128,7 @@ struct MenuResourceItemView {
 
 struct MenuItemCountView;
 
-struct MenuItemControllerView;
-struct MenuItemControllerView {
-    char pad[0x698];
-    s32 value;
-};
-
 struct MenuItemOwnerLinkView;
-struct MenuItemControllerView;
 struct MenuItemOwnerLinkView {
     char pad[0x1C];
     void *owner;

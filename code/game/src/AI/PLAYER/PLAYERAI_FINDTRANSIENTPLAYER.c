@@ -219,19 +219,19 @@ s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) 
     return baseSoundId + offset;
 }
 
-void Playerai_DrawAimMarker(Player16C0 *player) {
+void Playerai_DrawAimMarker(SharedPlayer *player) {
     s32 green;
     s32 alpha;
 
-    if (player->alive != 0) {
+    if (player->health != 0) {
         {
             const s32 marker_idx = G_FrontendActive() ? 0 : g_lightingBufferIndex;
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 4, 0,
-                                            (uintptr_t)&player->markers[marker_idx], &player->markers[marker_idx],
+                                            (uintptr_t)&player->aimMarkerViews[marker_idx], &player->aimMarkerViews[marker_idx],
                                             R_INTERP_FLAG_NONE);
             Effect_Begin();
             Effect_SetOwner((uint64_t)(uintptr_t)player);
-            Effect_SetModelview(&player->markers[marker_idx]);
+            Effect_SetModelview(&player->aimMarkerViews[marker_idx]);
         }
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
@@ -294,38 +294,38 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
     }
 }
 
-void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
+void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
     f32 damageScale;
     f32 scaledDamage;
     u8 sourceKind;
     u8 difficulty;
-    TransientDamagePlayerView *damageSource;
-    TransientDamagePlayerView *projectileOwner;
-    TransientDamagePlayerView *creditedPlayer;
+    SharedPlayer *damageSource;
+    SharedPlayer *projectileOwner;
+    SharedPlayer *creditedPlayer;
 
-    damageSource = ((TransientDamagePlayerView *)(damagePacket->source));
+    damageSource = ((SharedPlayer *)(damagePacket->source));
 #line 309
     creditedPlayer = 0;
     if (damageSource != 0) {
-        sourceKind = damageSource->actorKind;
+        sourceKind = damageSource->actor.kind;
         if (sourceKind != 1) {
             if (sourceKind == 2) {
-                projectileOwner = ((TransientDamagePlayerView *)(damageSource->projectileOwner));
+                projectileOwner = ((SharedPlayer *)(damageSource->actor.owner));
 #line 315
-                if ((projectileOwner != 0) && (projectileOwner->actorKind == 1)) {
-                    if (projectileOwner->flags & 0x300000) {
+                if ((projectileOwner != 0) && (projectileOwner->actor.kind == 1)) {
+                    if (projectileOwner->actor.flags & 0x300000) {
                         creditedPlayer = projectileOwner;
                         if (creditedPlayer == damagedPlayer) {
                             damagePacket->amount = (s32) ((f32) damagePacket->amount * g_playerDamageFixedPointScale * g_playerDamageBaseScale * g_playerDamageDifficultyScale);
                         }
-                    } else if (projectileOwner->objectId == 1036) {
-                        creditedPlayer = ((TransientDamagePlayerView *)(projectileOwner->player));
+                    } else if (projectileOwner->actor.type == 1036) {
+                        creditedPlayer = ((SharedPlayer *)(projectileOwner->actor.behavior.animation));
 #line 323
                     }
                 }
             }
-        } else if (damageSource->flags & 0x300000) {
-            creditedPlayer = ((TransientDamagePlayerView *)(damageSource->player));
+        } else if (damageSource->actor.flags & 0x300000) {
+            creditedPlayer = ((SharedPlayer *)(damageSource->actor.behavior.animation));
 #line 328
         }
     } else {
@@ -333,13 +333,13 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
     }
     if (creditedPlayer != 0) {
         if (creditedPlayer->computerControlled != 0) {
-            difficulty = ((struct PlayerProfileView *)(creditedPlayer->profile))->difficulty;
+            difficulty = ((struct PlayerProfileView *)(creditedPlayer->record))->difficulty;
 #line 335
             switch (difficulty) { /* irregular */
             case 2:
                 break;
             default:
-                ((struct PlayerProfileView *)(creditedPlayer->profile))->difficulty = 0U;
+                ((struct PlayerProfileView *)(creditedPlayer->record))->difficulty = 0U;
 #line 340
                 /* fallthrough */
             case 0:
@@ -355,7 +355,7 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
             }
         }
         { CGameStatus *state=(&g_gameSettings.counters);
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((struct PlayerProfileView *)(damagedPlayer->profile))->reservedByte == ((struct PlayerProfileView *)(creditedPlayer->profile))->reservedByte)) {
+        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((struct PlayerProfileView *)(damagedPlayer->record))->reservedByte == ((struct PlayerProfileView *)(creditedPlayer->record))->reservedByte)) {
 #line 355
             damagePacket->amount = 0;
         }}
@@ -404,22 +404,22 @@ void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
 void Playerai_DrawPlayersForView(void *world, void *view) {
     WorldPlayerHeadView *object;
     PlayerViewModeView *argument;
-    PlayerViewListNode *cur;
+    SharedPlayer *cur;
 
     Geometry_BeginModelBatch();
     object = world;
-    cur = ((PlayerViewListNode *)(((CPlayerPool *)object)->m_ActiveList.head));
+    cur = ((SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 426
     if (cur != 0) {
         do {
             argument = view;
-            if (((void *)(((SharedPlayer *)cur)->view))!= view ||
+            if (((void *)(cur->view))!= view ||
 #line 430
                 argument->viewMode == 1 ||
                 Cinema_IsSequenceFlagTwoSet() != 0) {
                 Player_DrawPlayerModel(cur, view);
             }
-            cur = ((PlayerViewListNode *)(((SharedPlayer *)cur)->next));
+            cur = ((SharedPlayer *)(cur->next));
 #line 435
         } while (cur != 0);
     }

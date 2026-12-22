@@ -63,7 +63,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
         break;
     }
 
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor, 0, eventValue, kind,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (LevelActor *)actor, (LevelActor *)actor, 0, eventValue, kind,
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
     if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {
@@ -130,8 +130,8 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
 /* 80213ED4_9.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
 
-void Barrel_ComputeTargetOffset(Player *player, Dest *motionState, CAIMovementInfo *result) {
-    Graphu64_SubtractVectors(&result->first, &player->pos,
+void Barrel_ComputeTargetOffset(SharedPlayer *player, Dest *motionState, CAIMovementInfo *result) {
+    Graphu64_SubtractVectors(&result->first, &player->actor.position0,
                   &motionState->initialPosition);
     result->first_normalized = result->first;
     Graphu64_NormalizeVec3(&result->first_normalized.x);
@@ -148,6 +148,6 @@ void Barrel_ComputeTargetOffset(Player *player, Dest *motionState, CAIMovementIn
         result->flat.x * result->flat.x +
         result->flat.y * result->flat.y +
         result->flat.z * result->flat.z);
-    result->height = player->heading -
+    result->height = player->actor.yaw -
                      motionState->initialHeight;
 }

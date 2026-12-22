@@ -3,6 +3,7 @@
 #include "AI/SOURCE.H"
 #include "TYPES.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 typedef struct CollisionInfo CollisionInfo;
 

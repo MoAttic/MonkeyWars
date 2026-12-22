@@ -703,30 +703,30 @@ extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
 void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Draw *context)
 {
-    PlayerControllerView *player;
+    SharedPlayer *player;
     void **resource;
     s32 temporaryFlag, model;
 
-    player = ((PlayerControllerView *)(actor->behavior.animation));
+    player = ((SharedPlayer *)(actor->behavior.animation));
 #line 666
-    if (0.0f < player->ghost) {
+    if (0.0f < player->jumpCooldown) {
         temporaryFlag = 1;
-        if (player->flags & 0x8000) temporaryFlag = 0;
-        else player->flags |= 0x8000;
+        if (player->fxFlags & 0x8000) temporaryFlag = 0;
+        else player->fxFlags |= 0x8000;
         g_menuModelFillColor[0] = 0.0f;
         g_menuModelFillEnabled = 3;
-        if (player->flags & 0x4000) {
+        if (player->fxFlags & 0x4000) {
             g_menuModelFillColor[2] = 0.0f;
             g_menuModelFillColor[1] = 150.0f;
         } else {
             g_menuModelFillColor[1] = 0.0f;
             g_menuModelFillColor[2] = 150.0f;
         }
-        if (player->fixedAlpha) g_menuModelFillColor[3] = 70.0f;
-        else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->camera))->fadeState;
+        if (player->computerControlled) g_menuModelFillColor[3] = 70.0f;
+        else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-        if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+        if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 683
         else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
@@ -734,49 +734,49 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Dra
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
         g_menuModelFillEnabled = 0;
-        if (temporaryFlag) player->flags &= ~0x8000;
-        if ((u32)(player->state - 17) < 2) return;
-    if (player->state == 15) return;
-    if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
+        if (temporaryFlag) player->fxFlags &= ~0x8000;
+        if ((u32)(player->slot - 17) < 2) return;
+    if (player->slot == 15) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
 #line 691
     if (player->health == 0) return;
-    if (player->kind == g_fragTagModelId) return;
-    if (player->flags & 0x20) return;
+    if (player->actor.type == g_fragTagModelId) return;
+    if (player->fxFlags & 0x20) return;
     { s32 weaponModel = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
     model = weaponModel - 1203;
     if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
         goto weapon;
     } else {
         if (g_frontendScreenStatus.settings.local) {
-            if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
+            if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag && player->health == 0) return;
 #line 701
-            if (g_frontendScreenStatus.settings.local && (player->hidden || player->kind == g_playerDeathEffectModelIds[0]) &&
+            if (g_frontendScreenStatus.settings.local && (player->roundResetWordB || player->actor.type == g_playerDeathEffectModelIds[0]) &&
                 player->health == 0) return;
         }
-        if (player->flags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
+        if (player->fxFlags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-            if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+            if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 707
             else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
             Geometry_DrawActorModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709
                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-            if (0.0f < player->opacity) {
+            if (0.0f < player->fxLevel) {
                 Geometry_DrawTintedModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712
-                    &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->red,
-                    player->green, player->blue, (s32)player->opacity & 255);
+                    &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->fxColor[0],
+                    player->fxColor[1], player->fxColor[2], (s32)player->fxLevel & 255);
             }
         }
     }
-    if ((u32)(player->state - 17) < 2) return;
-    if (player->state == 15) return;
-    if (((FragTagProfileFlagView *)(player->controls))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
+    if ((u32)(player->slot - 17) < 2) return;
+    if (player->slot == 15) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_frontendScreenStatus.modes.tag) return;
 #line 720
     if (player->health == 0) return;
-    if (player->kind == g_fragTagModelId) return;
-    if (player->flags & 0x20) return;
+    if (player->actor.type == g_fragTagModelId) return;
+    if (player->fxFlags & 0x20) return;
     model = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
     model -= 1203;
     if (player->selectedWeapon >= 16) model -= 2;
@@ -794,107 +794,103 @@ weapon:
 
 /* 802192C0_3.CPP */
 void Playerai_InitializeMovementAndAim(void *playerObject) {
-    char *object = playerObject;
+    SharedPlayer *player = playerObject;
     void *attributes;
-    void *state = ((SharedPlayer *)object)->tuning;
+    void *state = player->tuning;
     f32 zero;
     f32 default_value;
     f32 tail_value;
-    CVector3 *tail_vector;
     s32 type;
-    if (((SharedPlayer *)object)->computerControlled != 0) {
+    if (player->computerControlled != 0) {
         attributes = g_botControllerProfile;
     } else {
-        s32 index = ((SharedPlayer *)object)->playerIndex;
+        s32 index = player->playerIndex;
         attributes = g_controllerProfiles + index * sizeof(ControllerProfile);
 #line 758
     }
     ContPad_InitControllerInput(state, attributes);
 #line 760
-    ((PlayerControllerReleaseView *)(object))->forwardSpeed = 0;
-    ((PlayerControllerReleaseView *)(object))->lateralSpeed = 0;
-    ((PlayerControllerReleaseView *)(object))->landing = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord6CC = 0;
-    ((PlayerControllerReleaseView *)(object))->active = 1;
-    ((PlayerControllerReleaseView *)(object))->reservedWord6D4 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord6D8 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord6DC = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord6E4 = 0;
-    ((PlayerControllerReleaseView *)(object))->bobStrength = 0;
-    ((PlayerControllerReleaseView *)(object))->bobSpeed = 0;
-    ((PlayerControllerReleaseView *)(object))->locked = 0;
-    ((PlayerControllerReleaseView *)(object))->lockState = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord708 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord70C = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord710 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord714 = 0;
-    ((PlayerControllerReleaseView *)(object))->pitchOffset = 0;
-    ((PlayerControllerReleaseView *)(object))->kickYaw = 0;
-    ((PlayerControllerReleaseView *)(object))->kickRoll = 0;
-    ((PlayerControllerReleaseView *)(object))->swayPitch = 0;
-    ((PlayerControllerReleaseView *)(object))->swayYaw = 0;
-    ((PlayerControllerReleaseView *)(object))->swayRoll = 0;
-    ((PlayerControllerReleaseView *)(object))->sideOffset = 0;
-    ((PlayerControllerReleaseView *)(object))->weaponHeight = Playerai_GetObjectOwnerHeight(object);
+    player->movementSpeed = 0;
+    player->sideSpeed = 0;
+    player->verticalSpeed = 0;
+    player->lastVerticalSpeed = 0;
+    player->onGround = 1;
+    player->forwardBoostSpeed = 0;
+    player->boostStrength = 0;
+    player->boostCooldown = 0;
+    player->jumpDelay = 0;
+    player->bobStrength = 0;
+    player->bobSpeed = 0;
+    player->locked = 0;
+    player->frozen = 0;
+    player->viewPitch = 0;
+    player->slot70C = 0;
+    player->slot710 = 0;
+    player->slot714 = 0;
+    player->pitch = 0;
+    player->kickPitch = 0;
+    player->strideRoll = 0;
+    player->sway[0] = 0;
+    player->sway[1] = 0;
+    player->sway[2] = 0;
+    player->weaponOffset.x = 0;
+    player->weaponOffset.y = Playerai_GetObjectOwnerHeight(player);
     default_value = g_playerInitialMotionScale;
-    ((PlayerControllerReleaseView *)(object))->forwardOffset = 0;
-    (&((PlayerControllerReleaseView *)(object))->velocity)->x = (&((PlayerControllerReleaseView *)(object))->velocity)->y = (&((PlayerControllerReleaseView *)(object))->velocity)->z = 0;
-    ((PlayerControllerReleaseView *)(object))->velocityScale = default_value;
-    ((PlayerControllerReleaseView *)(object))->cameraOffset = 0;
-    ((PlayerControllerReleaseView *)(object))->cameraScale = default_value;
-    ((PlayerControllerReleaseView *)(object))->previousPosition = ((PlayerControllerReleaseView *)(object))->position;
-    ((PlayerControllerReleaseView *)(object))->previousTarget = ((PlayerControllerReleaseView *)(object))->position;
-    ((PlayerControllerReleaseView *)(object))->stride = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord668 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord66C = 0;
-    if (((uintptr_t)(((PlayerControllerReleaseView *)(object))->model.v0))!= 0) {
+    player->weaponOffset.z = 0;
+    player->velocity.x = player->velocity.y = player->velocity.z = 0;
+    player->velocityScale = default_value;
+    player->cameraHeightOffset = 0;
+    player->movementRate = default_value;
+    player->movementPosition = player->actor.position0;
+    player->previousTargetPosition = player->actor.position0;
+    player->slotTime = 0;
+    player->movementTimeScale = 0;
+    if (((uintptr_t)(player->actor.definition))!= 0) {
 #line 797
-        ((PlayerControllerReleaseView *)(object))->heightDelta.v0 = (((struct ModelBlend *)(((PlayerControllerReleaseView *) object)->model.v1)))->height;
+        player->heightDelta = (((struct ModelBlend *)(player->actor.definition)))->height;
 #line 798
     } else {
-        ((PlayerControllerReleaseView *)(object))->heightDelta.v1 = 0;
+        player->heightDelta = 0;
     }
-    tail_vector = &((PlayerControllerReleaseView *)(object))->reservedVector7D8;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7B0.v0 = 0;
-    zero = ((PlayerControllerReleaseView *)(object))->reservedWord7B0.v1;
+    player->carriedVelocity.z = 0;
+    zero = player->carriedVelocity.z;
     tail_value = g_playerInitialAimScale;
     type = 2;
-    ((PlayerControllerReleaseView *)(object))->crouchDepth = 0;
-    ((PlayerControllerReleaseView *)(object))->forceCrouch = 0;
-    ((PlayerControllerReleaseView *)(object))->eyeOffset = 0;
-    ((PlayerControllerReleaseView *)(object))->weaponChargeBlend = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7F0 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7E8 = 0;
-    ((PlayerControllerReleaseView *)(object))->controllerMode = 0;
-    ((PlayerControllerReleaseView *)(object))->controllerTimer = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord790 = 0;
-    ((PlayerControllerReleaseView *)(object))->controllerOwner = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord798 = -1;
-    ((PlayerControllerReleaseView *)(object))->reservedWord79C = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7A0 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7A4 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7A8 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7AC = 0;
-    tail_vector->x = tail_vector->y = tail_vector->z = zero;
-    ((PlayerControllerReleaseView *)(object))->aimScale = tail_value;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7B4 = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedWord7B8 = -1;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7C0 = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7C4 = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7C8 = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7CC = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7D0 = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat7D4 = zero;
-    Player_SetPlayerState(object, object, type);
-    ((PlayerControllerReleaseView *)(object))->controllerEnabled = 0;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat838 = zero;
-    ((PlayerControllerReleaseView *)(object))->reservedFloat83C = zero;
-    ((PlayerControllerReleaseView *)(object))->recoveryTime = zero;
-    ((PlayerControllerReleaseView *)(object))->collisionState = 0;
-    (((struct PlayerControllerResetStateView *)(((SharedPlayer *)object)->record)))->state = 0;
+    player->crouch = 0;
+    player->forceCrouch = 0;
+    player->swim = 0;
+    player->smoothedZoom = 0;
+    player->targetZoom = 0;
+    player->zoomed = 0;
+    player->icons = 0;
+    player->controllerTimer = 0;
+    player->controllerOwner = 0;
+    player->carried = -1;
+    player->carriedPosition.x = 0;
+    player->carriedPosition.y = 0;
+    player->carriedPosition.z = 0;
+    player->carriedVelocity.x = 0;
+    player->carriedVelocity.y = 0;
+    player->rotation.x = player->rotation.y = player->rotation.z = zero;
+    player->rotation.w = tail_value;
+    player->candidateTarget = 0;
+    player->target = -1;
+    player->targetPosition.x = zero;
+    player->targetPosition.y = zero;
+    player->smoothVelocity.x = zero;
+    player->smoothVelocity.y = zero;
+    player->smoothVelocity.z = zero;
+    player->aimRotation.x = player->aimRotation.y = player->aimRotation.z = player->aimRotation.w = zero;
+    Player_SetPlayerState(player, player, type);
+    player->mount = 0;
+    player->rideTime = zero;
+    player->bump = zero;
+    player->surfaced = zero;
+    player->collisionState = 0;
+    (((struct PlayerControllerResetStateView *)(player->record)))->state = 0;
 #line 839
-    ((PlayerControllerReleaseView *)(object))->reservedFloat704 = zero;
-    ((PlayerControllerReleaseView *)(object))->score = 0;
+    player->lift = zero;
+    player->score = 0;
 }
 
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -902,7 +898,7 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
 void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
-s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
+s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
 static __inline__ s32 containsFire(void **entries, s32 effect) {
  s32 i=0; void **p=entries;
@@ -916,7 +912,7 @@ static __inline__ s32 containsFire(void **entries, s32 effect) {
 #line 864
 void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
 
-    AimView *weapon;
+    GameplayCamera *weapon;
     s16 *mode;
     s16 **entries;
     CVector3 direction;
@@ -925,7 +921,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     s32 value; void *extra; f32 timer;
     f32 amount;
     s16 *ammo;
-    weapon = ((AimView *)(aimPlayer->view));
+    weapon = ((GameplayCamera *)(aimPlayer->view));
 #line 870
     if (aimPlayer->actionState < 2 || (s16)aimPlayer->actionState == 16 || (s16)aimPlayer->actionState == 17) return;
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
@@ -1000,7 +996,7 @@ consume:
 clear:
     aimPlayer->actor.currentTrack.blending = 0;
 spawn:
-    if (weapon && weapon->mode != 1) direction = weapon->origin;
+    if (weapon && weapon->bobSuppressed != 1) direction = weapon->position;
     else Player_GetPlayerViewTranslation(aimPlayer, &direction.x);
     position = aimPlayer->actor.position1;
     extra = 0;
@@ -1027,8 +1023,8 @@ extern int Weapon_HoldPinned(void *player);
 extern void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *);
 extern void Achieve_EnableLevelWeapons(SharedPlayer *);
 
-void Player_ResetPlayerWeapons(struct Player *player) {
-    SharedPlayer *actor = (SharedPlayer *)player;
+void Player_ResetPlayerWeapons(SharedPlayer *player) {
+    SharedPlayer *actor = player;
     Shared_Game *game;
     s32 i;
     s32 j;
@@ -1144,7 +1140,7 @@ extern void Player_InitActorHudState(void *);
  * point is available, then update the controller's current cell. The single-player arm opens with a dead
  * conditional store: its join label ends cse's path, so the mismatch call keeps passing world (s1) instead
  * of being cross-jumped into the fallback's &g_world_AchieveUpdateresultsscreen call; flow and jump2 remove it. */
-void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale, s32 reset) {
+void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, s32 reset) {
     Shared_World *world;
     Shared_Placed single;
     Shared_Placed points[32];

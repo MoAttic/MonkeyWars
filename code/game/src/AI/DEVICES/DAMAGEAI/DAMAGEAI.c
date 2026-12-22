@@ -307,8 +307,8 @@ block_10:
 }
 
 /** Clear two flags when the controlling byte and nested flag are set. */
-void DamageAI_ClearCollisionFlagsOnHit(BreakableHitContext *breakableHitContext, BreakableHitStateView *hitState) {
-    char *nested = ((char *)(breakableHitContext->descriptor));
+void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, BreakableHitStateView *hitState) {
+    char *nested = ((char *)(breakableHitContext->definition));
 #line 300
     if (hitState->active != 0 &&
         (((struct Descriptor *)nested)->damage.flags & 0x4) != 0) {

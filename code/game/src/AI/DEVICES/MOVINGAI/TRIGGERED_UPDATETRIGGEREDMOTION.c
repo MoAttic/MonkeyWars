@@ -289,7 +289,7 @@ struct TriggeredMotionSoundOption {
 
 extern char g_triggeredMotionDispatchTable;
 
-extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, Dest *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider);
 
 extern void Device_BuildPlayerMatrix(void *object, void *state);
 
@@ -562,7 +562,7 @@ void Triggered_TestActorStateCallback(int actorHandle) {
 
 void Triggered_InitializeMotionState(void *object, void *state)
 {
-    Player *actor = object;
+    SharedPlayer *actor = object;
     Dest *motionState = state;
     f32 k;
     f32 value;
@@ -570,7 +570,7 @@ void Triggered_InitializeMotionState(void *object, void *state)
     ActorMotionResource *motionResource;
     ActorMotionDefinition *motionDefinition;
 
-    motionResource = ((ActorMotionResource *)(actor->definition));
+    motionResource = ((ActorMotionResource *)(actor->actor.definition));
 #line 560
     k = k_triggeredInitialMotionScale;
     ((motionState->table) = (&g_triggeredMotionDispatchTable));
@@ -594,12 +594,12 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->openTimer = 0;
     motionState->fireMode = scaled;
     if (motionResource->motion.flags & 4) {
-        actor->weaponFlags = actor->weaponFlags & ~0x2000;
+        actor->actor.flags = actor->actor.flags & ~0x2000;
     }
 }
 
 void Triggered_ResetMotionState(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     motionState->state = 0;
     Actor_RequestActorState(player, motionState, 0);
@@ -608,7 +608,7 @@ void Triggered_ResetMotionState(void *object, void *state) {
         Actor_RequestActorState(player, motionState, 4);
     }
     if (Rumble_TestActorStateBit(&g_world, player) == 0) {
-        player->weaponFlags &= ~0x100;
+        player->actor.flags &= ~0x100;
     }
 }
 

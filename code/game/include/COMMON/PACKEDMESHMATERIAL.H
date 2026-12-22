@@ -31,7 +31,6 @@ typedef struct MeshMaterial {
 struct ObjParticleMarkNearbyObjects;
 
 
-struct ParticleEffect;
 
 
 struct RncCompressedResourceHeaderView;

@@ -116,9 +116,8 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
     CVector3 point;
     CVector3 moved;
     f32 matrix[16];
-    char scratch[264];
+    CollisionResult scratch;
     void *parent;
-    u32 scratch_pin;
 
     if (((ActorDefinitionFlagsView *)(actor->def))->kind & 0x10) {
 #line 114
@@ -147,13 +146,11 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
             carried = turned;
         }
         Graphu64_AddVec3(&moved, &carried, &actor->position);
-        scratch_pin = ((uintptr_t)(scratch));
-        ((g_collisionCurrentActor) = (void *)(scratch_pin));
+        g_collisionCurrentActor = &scratch;
         point = moved;
-        ((g_collisionCurrentActor) = (&g_currentActorInstance));
-        ((void)(scratch_pin));
+        g_collisionCurrentActor = &g_currentActorInstance;
     }
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, ((struct EffectActor *)(actor->owner)), ((s32 *)(actor->effectEntries)), actor->effectEntryCount, model,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, actor, ((actor->owner)), ((s32 *)(actor->effectEntries)), actor->effectEntryCount, model,
 #line 139
                   direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
 }

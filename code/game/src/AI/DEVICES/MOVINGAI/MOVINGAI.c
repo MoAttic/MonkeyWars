@@ -202,7 +202,7 @@ void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple e
                    s32 unused5, s32 effectKind) {
     s32 result;
 
-    result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor,
+    result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (LevelActor *)actor, (LevelActor *)actor,
                            (s32 *)&spawnState->actionTimer, 0, effectKind,
                            ((LevelActor *)actor)->position1,
                            ((LevelActor *)actor)->rotation,

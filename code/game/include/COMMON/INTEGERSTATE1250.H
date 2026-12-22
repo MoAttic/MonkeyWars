@@ -15,8 +15,6 @@ typedef struct PlayerForceMarkerStateView PlayerForceMarkerStateView;
 extern int Playerai_HasForceMarker(char *object);
 
 
-struct ScoredPlayerRecord;
-typedef struct ScoredPlayerRecord ScoredPlayerRecord;
 
 
 extern int Playerai_GetPlayerCount(void);
@@ -33,17 +31,7 @@ struct ScoreTable {
     u8 pad00[0x3C];
     short value[8];
 };
-struct ScoredPlayerRecord;
 struct ScoreTable;
-struct ScoredPlayerRecord {
-    u8 pad0000[0x5D8];
-    void *scores;
-#line 42
-    u8 pad05DC[0x16E0 - 0x5DC];
-    void *next;
-#line 44
-    u8 pad16E4[4];
-};
 
 
 struct PlayerForceMarkerHandleView;
@@ -87,7 +75,6 @@ struct PlayerForceMarkerMatrixView;
 struct PlayerForceMarkerOwnerView;
 
 struct Context;
-struct ScoredPlayerRecord;
 struct Context {
     u8 pad00[4];
     void *base;

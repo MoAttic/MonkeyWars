@@ -43,8 +43,6 @@ extern int Playerai_IsStateFifteen(struct SharedPlayer *player);
 
 extern float Playerai_SumActivePlayerDistances(void * roundContext, float * point);
 
-struct PlayerRangedPitchStateView;
-typedef struct PlayerRangedPitchStateView PlayerRangedPitchStateView;
 
 extern float g_playerStateFifteenPitchOffset;
 
@@ -55,8 +53,6 @@ extern float g_playerWeaponChargeBlendCutoff;
 
 extern u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 actorType);
 
-struct Actor126;
-typedef struct Actor126 Actor126;
 
 extern float g_playerForceMarkerBasisScale;
 
@@ -73,18 +69,10 @@ extern void Playerai_ResetPlayerWeaponLock(void *lockedPlayerState);
 
 extern float g_playerOffsetMarkerScale;
 
-struct PlayerRangedPitchStateView;
-struct PlayerRangedPitchStateView {
-    char pad0[0x650];
-    s16 action;
-    char pad650[0x724 - 0x650 - sizeof(s16)];
-    f32 rangedPitch;
-};
 
 
 
-struct Player;
-extern void Playerai_InitializeStateBlendToZero(struct Player *player);
+extern void Playerai_InitializeStateBlendToZero(struct SharedPlayer *player);
 
 
 struct PlayerRangedPitchLimits;
@@ -125,7 +113,7 @@ extern float g_playerCrouchClearanceBounds[2];
 
 extern void Playerai_ClearPlayerWeaponLock(void *lockedPlayerState);
 
-extern void Playerai_InitializeStateBlendTarget(struct Player *player);
+extern void Playerai_InitializeStateBlendTarget(struct SharedPlayer *player);
 
 
 struct Marker;
@@ -138,44 +126,12 @@ struct Marker {
     s16 active;
 };
 
-struct Actor126;
-struct Actor126 {
-    u8 pad0[0x100];
-    s32 flags;
-    u8 pad104[0xD0];
-    f32 value1D4;
-    u8 pad1D8[0x47A];
-    s16 state652;
-    u8 pad654[0xD4];
-    f32 offset728;
-};
 
 
-struct PlayerWeaponChargeEffectView;
-typedef struct PlayerWeaponChargeEffectView PlayerWeaponChargeEffectView;
 
 
 extern float g_playerActionBlendMinimumRise;
 
-struct PlayerWeaponChargeEffectView;
-struct PlayerWeaponChargeEffectView {
-    char pad0[0x5D8];
-    void *profile;
-#line 160
-    char pad5D8[0x5E4 - 0x5D8 - sizeof(void *)];
-#line 161
-    s32 chargeRequested;
-    char pad5E4[0x62E - 0x5E4 - sizeof(s32)];
-    s16 weaponType;
-    char pad62E[0x7E8 - 0x62E - sizeof(s16)];
-    s32 chargeEnabled;
-    char pad7E8[0x7EC - 0x7E8 - sizeof(s32)];
-    f32 chargeBlend;
-    char pad7EC[0x7F0 - 0x7EC - sizeof(f32)];
-    f32 chargeBlendTarget;
-    char pad7F0[0x878 - 0x7F0 - sizeof(f32)];
-    char effect;
-};
 
 
 
@@ -196,7 +152,7 @@ struct Object126 {
     f32 angle;
 };
 
-extern void Playerai_OffsetActorForState15(Actor126 *actor, Object126 *positionedObject);
+extern void Playerai_OffsetActorForState15(SharedPlayer *actor, Object126 *positionedObject);
 
 
 

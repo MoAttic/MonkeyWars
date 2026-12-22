@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_LOADOUT_H
 #define COMMON_LOADOUT_H
+struct SharedPlayer;
 #include "TYPES.H"
 #include "COMMON/ACTIVE.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -12,16 +13,6 @@ struct Loadout {
     int capacity[1];
 };
 struct Loadout;
-struct PlayerWeaponsGetAmmoCapacity;
-struct PlayerWeaponsGetAmmoCapacity {
-    char pad0[0x18];
-    void *loadout;
-#line 17
-    char pad1C[0x5D4 - 0x1C];
-    int character;
-    char pad5D8[0x1450 - 0x5D8];
-    int isBot;
-};
 
 
 
@@ -43,29 +34,10 @@ typedef struct Entry190 Entry190;
 struct CacheResourceBlockView;
 
 
-struct PlayerSequenceFadeView;
-typedef struct PlayerSequenceFadeView PlayerSequenceFadeView;
 
-struct PlayerSequenceFadeView;
-struct PlayerSequenceFadeView {
-    char pad0[0x840];
-    f32 value;
-    char pad844[4];
-    s32 override;
-};
 
-extern f32 Playerai_GetSequenceFade(PlayerSequenceFadeView *rampState);
+extern f32 Playerai_GetSequenceFade(SharedPlayer *rampState);
 
-struct PlayerViewListNode;
-struct PlayerViewListNode {
-    char pad0[0x5DC];
-    void *view;
-#line 80
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
-#line 81
-    void *next;
-#line 82
-};
 
 
 struct IntegerStateD4;
@@ -75,8 +47,6 @@ typedef struct IntegerStateD4 IntegerStateD4;
 
 extern float g_playerOwnerHeightScale;
 
-struct PlayerWeaponsGetAmmoCapacity;
-typedef struct PlayerWeaponsGetAmmoCapacity PlayerWeaponsGetAmmoCapacity;
 
 
 
@@ -136,8 +106,6 @@ struct TrackedRecordValueView {
 
 
 
-struct PlayerViewListNode;
-typedef struct PlayerViewListNode PlayerViewListNode;
 
 extern float g_playerDefaultOwnerHeight;
 #if defined(__has_include)

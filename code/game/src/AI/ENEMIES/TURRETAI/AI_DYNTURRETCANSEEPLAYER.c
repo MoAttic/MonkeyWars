@@ -2,6 +2,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
@@ -54,12 +55,11 @@ extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
 
 
-extern void *g_collisionCurrentActor;
 
 
-extern f32 Gobjinst_GetActorHeight(Player *);
+extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
 
-extern s32 CCollision_SweepPoint(Player *, CVector3, CVector3, char *);
+extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 void Turret_LinkEffect_Activate(void *actor, struct Dest *state, s32 unusedArg) {
     if ((Rumble_TestActorStateBit(&g_world, actor) == 0) &&
@@ -127,33 +127,33 @@ void Turret_DecreaseHealth(void *actor, Dest *state, CDamageInfo *damage) {
     }
 }
 
-int AI_DynTurretOpposingPlayer(TurretPlayerRelation *self, int unused, TurretPlayerRelation *target) {
-    TurretPlayerRelation *linked = ((TurretPlayerRelation *)(self->linked));
+int AI_DynTurretOpposingPlayer(SharedPlayer *self, int unused, SharedPlayer *target) {
+    SharedPlayer *linked = ((SharedPlayer *)(self->actor.behavior.animation));
 #line 130
-    if (linked == target || target->active == 0) {
+    if (linked == target || target->health == 0) {
         return 0;
     }
-    if (g_gameSettings.counters.teams != 0) { if (((Record *)(linked->info))->team == ((Record *)(target->info))->team) { return 0; } } return 1;
+    if (g_gameSettings.counters.teams != 0) { if (((Record *)(linked->record))->team == ((Record *)(target->record))->team) { return 0; } } return 1;
 #line 134
 }
 
-s32 AI_DynTurretCanSeePlayer(Player *player, TurretTargetVisibilityView *rider, Player *other) {
+s32 AI_DynTurretCanSeePlayer(SharedPlayer *player, TurretTargetVisibilityView *rider, SharedPlayer *other) {
     CVector3 from;
     CVector3 to;
     f32 lift;
     s32 blocked;
 
-    Graphu64_SubtractVectors(&to, &other->pos, &player->pos);
+    Graphu64_SubtractVectors(&to, &other->actor.position0, &player->actor.position0);
     lift = 0.5f;
     from.x = rider->aim.x;
     from.y = rider->aim.y;
     from.z = rider->aim.z;
-    from = player->pos;
+    from = player->actor.position0;
     from.y += Gobjinst_GetActorHeight(player) * lift;
-    to = other->pos;
+    to = other->actor.position0;
     to.y += Gobjinst_GetActorHeight(other) * lift;
     blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
-    if (blocked != 0 && ((Player *)(*(void **)((void *)(g_collisionCurrentActor)))) != other) {
+    if (blocked != 0 && ((SharedPlayer *)(g_collisionCurrentActor->actor)) != other) {
         return 0;
     }
     return 1;

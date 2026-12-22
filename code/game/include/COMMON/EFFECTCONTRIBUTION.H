@@ -59,23 +59,7 @@ struct Shade;
 typedef struct Shade Shade;
 
 struct EffectBoneNode;
-struct ParticleSwooshAttachment;
-struct ParticleSwooshAttachment {
-    u8 pad0[4];
-    void *next;
-#line 63
-    void *node;
-#line 64
-    u8 padC[0x10];
-    void *object;
-#line 66
-    u8 pad20[4];
-    f32 value;
-    u8 pad28[0x14];
-    u32 flags;
-};
 struct SwooshAttachmentOwnerView;
-struct ParticleSwooshAttachment;
 
 struct ParticleActorListView;
 typedef struct ParticleActorListView ParticleActorListView;
@@ -117,8 +101,6 @@ struct Entity1DC {
 struct Entity1DC;
 typedef struct Entity1DC Entity1DC;
 
-struct Particle;
-typedef struct Particle Particle;
 
 struct DefC;
 typedef struct DefC DefC;
@@ -238,15 +220,6 @@ struct CROMSwoosh_t;
 struct Transform;
 typedef struct Transform Transform;
 
-struct Particle;
-struct Particle {
-    void *previous;
-    void *next;
-#line 233
-    Transform transform;
-    u8 padTransform[0x48 - 8 - sizeof(Transform)];
-    s32 owner; /* 0x48: actor whose projected effect this is */
-};
 
 struct Blend;
 typedef struct Blend Blend;
@@ -273,9 +246,7 @@ struct Nodes {
 
 
 
-struct Particle;
 
-struct Particle;
 
 
 

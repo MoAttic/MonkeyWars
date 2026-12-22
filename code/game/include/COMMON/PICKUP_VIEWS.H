@@ -1,36 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #pragma once
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-typedef struct SpecialPickupRecipientView SpecialPickupRecipientView;
-struct SpecialPickupRecipientView {
-    char pad0[0x8];
-    CVector3 position; /* +0x8: passed by value to SoundElement_PlaySoundAtPosition */
-    char pad14[0x4];
-    void *definition; /* +0x18: src/Pickup_ApplySpecialPickup.c */
-    char pad1C[0x5B8];
-    s32 playerIndex; void *options; void *messageCamera; /* +0x5DC: src/Pickup_ApplySpecialPickup.c */
-    char pad5E0[0x4];
-    s32 health; /* +0x5E4: src/Pickup_ApplySpecialPickup.c */
-    char pad5E8[0xC];
-    u16 firstBonusCount; /* +0x5F4: src/Pickup_ApplySpecialPickup.c */
-    u16 secondBonusCount; /* +0x5F6: src/Pickup_ApplySpecialPickup.c */
-    u16 ammoBonusCount; /* +0x5F8: src/Pickup_ApplySpecialPickup.c */
-    char pad5FA[0xBEA];
-    f32 pickupDelay; /* +0x11E4: src/Pickup_ApplySpecialPickup.c */
-    char pad11E8[0x44];
-    s32 reactionFlags; /* +0x122C: src/Pickup_ApplySpecialPickup.c */
-    f32 reactionDuration; /* +0x1230: src/Pickup_ApplySpecialPickup.c */
-    char pad1234[0x4];
-    s32 reactionTarget; /* +0x1238: src/Pickup_ApplySpecialPickup.c */
-    u8 tintRed; /* +0x123C: src/Pickup_ApplySpecialPickup.c */
-    u8 tintGreen; /* +0x123D: src/Pickup_ApplySpecialPickup.c */
-    u8 tintBlue; /* +0x123E: src/Pickup_ApplySpecialPickup.c */
-    char pad123F[0x1];
-    f32 tintAlpha; /* +0x1240: src/Pickup_ApplySpecialPickup.c */
-    f32 rightAxisValue; /* +0x1244: src/Pickup_ApplySpecialPickup.c */
-    char pad1248[0x198];
-    s32 pickupExpiryKind; /* +0x13E0: src/Pickup_ApplySpecialPickup.c */
-};
 
 typedef struct SpecialPickupDefinition SpecialPickupDefinition;
 struct SpecialPickupDefinition {

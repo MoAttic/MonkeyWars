@@ -9,6 +9,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 #include "stddef.h"
+#include "COMMON/LEVEL_ACTOR.H"
 s32 Scaled_SetBehaviourState(void *, s32);
 s32 Scaled_MatchesBehaviorStateFilter(void *);
 s32 Scaled_IsBehaviorStateEight(void *);
@@ -36,7 +37,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     s32 ammo0;
     s32 ammo1;
     s32 ammo2;
-    Player *carrier;
+    SharedPlayer *carrier;
     CGameStatus *gameStatus;
 
     health = ((SharedPlayer *)controller->player)->health >> 8;
@@ -63,7 +64,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
 #line 54
     carrier = Playerai_FindPlayerWithMarker((char *)g_gameSession.menu);
     if (carrier != 0 && g_gameSettings.counters.m_bCTFOn != 0) {
-        if (carrier == ((Player *)(controller->player))) {
+        if (carrier == ((SharedPlayer *)(controller->player))) {
 #line 57
             nextState = 10;
             Scaled_SetBehaviourState(controller, nextState);

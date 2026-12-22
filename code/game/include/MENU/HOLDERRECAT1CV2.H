@@ -19,7 +19,6 @@ struct PlayerOptions {
     u8 flag82;
 };
 struct PlayerSettingsTextHolder;
-struct PlayerSettingsOwnerView;
 struct PlayerSettingsTextHolder {
     char pad[0x1C];
     void *owner;

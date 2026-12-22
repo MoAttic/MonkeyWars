@@ -101,7 +101,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, void *bodyActor) 
     }
 }
 
-void Player_BeginJump(Player *player, void *bodyActor) {
+void Player_BeginJump(SharedPlayer *player, void *bodyActor) {
     CVector3 vector;
     f32 scale;
     u8 *result;
@@ -123,7 +123,7 @@ void Player_BeginJump(Player *player, void *bodyActor) {
                       &((LevelActor *)bodyActor)->position1, &vector);
     }
 
-    state = (((Shared_ControlView *)(player->profile)))->transientFlag;
+    state = (((Shared_ControlView *)(player->record)))->transientFlag;
 #line 125
     if (state == 1) {
         audio = &g_gameSettings.counters;
@@ -131,15 +131,15 @@ void Player_BeginJump(Player *player, void *bodyActor) {
             mode = audio->m_nFragTagSkin;
             switch (mode) {
         case 0:
-            G_SoundAt(6305, player->pos, -1);
+            G_SoundAt(6305, player->actor.position0, -1);
 #line 134
             break;
         case 1:
-            G_SoundAt(6505, player->pos, -1);
+            G_SoundAt(6505, player->actor.position0, -1);
 #line 139
             break;
         case 2:
-            G_SoundAt(6405, player->pos, -1);
+            G_SoundAt(6405, player->actor.position0, -1);
 #line 144
             break;
             }
@@ -154,21 +154,21 @@ void Player_UpdateJumpAscent(void *player, LevelActor *actor) {
     if (g_activeActorKind == 7601) {
         scale = g_playerJumpAscentSpeedScaleSpecial;
     }
-    if (((Player *)player)->computer != 0) {
+    if (((SharedPlayer *)player)->computerControlled != 0) {
         f32 current;
 
-        current = ((Player *)player)->poseTimer;
+        current = ((SharedPlayer *)player)->stateTime;
         if (g_playerBotJumpAscentLimit <= current) {
             goto transition;
         }
         goto scale_value;
     }
-    if (!(((Player *)player)->inputFlags & 0x10)) {
+    if (!(((SharedPlayer *)player)->inputFlags & 0x10)) {
         goto transition;
     } else {
         f32 current;
 
-        current = ((Player *)player)->poseTimer;
+        current = ((SharedPlayer *)player)->stateTime;
         if (!(g_playerHumanJumpAscentLimit <= current)) {
             goto scale_value;
         }
@@ -187,9 +187,9 @@ finish:
 void Player_UpdateJumpAirMotion(void *player, void *body) {
     s32 value;
 
-    Graphu64_EaseValueToward(&((Player *)player)->lean, 0.0f, 0.25f);
+    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    if (!(((Player *)player)->flags660 & 0x8000)) {
+    if (!(((SharedPlayer *)player)->previousTimer & 0x8000)) {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters);
     }
     if (((LevelActor *)body)->position1.y <= 0.0f) {
@@ -204,21 +204,21 @@ void Player_UpdateJumpAirMotion(void *player, void *body) {
             }
         } else if (InstHdr_GetShadowGroundHeight(body, 0) < g_playerJumpLandingHeightLimits[1]) {
 set_value:
-            if (((s32 *)(((Player *)player)->animationTable))== &g_playerSpecialAnimationTable) {
+            if (((s32 *)(((SharedPlayer *)player)->character))== &g_playerSpecialAnimationTable) {
 #line 207
-                ((Player *)player)->animation = 24110;
+                ((SharedPlayer *)player)->animationId = 24110;
             } else {
-                ((Player *)player)->animation = 2040;
+                ((SharedPlayer *)player)->animationId = 2040;
             }
         }
     }
 }
 
 void Player_BeginLateralLeap(void *movementState, void *actorMotion) {
-    if ((((struct PlayerStrafeVelocityView *) ((s8 *) movementState))->strafe) < 0.0f) {
-        (((struct PlayerStrafeVelocityView *) ((s8 *) movementState))->lateralLeapSpeed) = (f32) g_playerLateralLeapNegativeInputSpeed;
+    if ((((SharedPlayer *) movementState)->strafe) < 0.0f) {
+        (((SharedPlayer *) movementState)->sideSpeed) = (f32) g_playerLateralLeapNegativeInputSpeed;
     } else {
-        (((struct PlayerStrafeVelocityView *) ((s8 *) movementState))->lateralLeapSpeed) = (f32) g_playerLateralLeapPositiveInputSpeed;
+        (((SharedPlayer *) movementState)->sideSpeed) = (f32) g_playerLateralLeapPositiveInputSpeed;
     }
     (((struct PlayerMovementScalarView *) ((s8 *) actorMotion))->scalar) = (f32) g_playerLateralLeapInitialVerticalSpeed;
 }
@@ -234,18 +234,18 @@ void Player_UpdateLateralLeap(void *player, LevelActor *actor) {
     } else {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;
     }
-    Player_UpdateLeapMotion(((s32)(player)), ((s32)(actor)));
+    Player_UpdateLeapMotion(player, actor);
 #line 236
 }
 
-void Player_UpdateLeapMotion(s32 player, s32 body) {
-    Graphu64_EaseValueToward(((f32 *)(player + 1836)), 0.0f, 0.25f);
+void Player_UpdateLeapMotion(void *player, void *body) {
+    Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
 #line 240
-    Player_UpdateViewAngles(((void *)(player)), ((void *)(body)), &g_playerAirViewAngleParameters);
-    Player_UpdateGroundThrustAndBoost(((void *)(player)), ((void *)(body)), &g_playerLeapMovementParameters);
+    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
+    Player_UpdateGroundThrustAndBoost(player, body, &g_playerLeapMovementParameters);
     if ((((LevelActor *)(body)))->position1.y <= 0.0f) {
-        if (InstHdr_GetActorMotionState(((void *)(body))) != 0) {
-            Player_SetPlayerState(((void *)(player)), ((void *)(body)), 2);
+        if (InstHdr_GetActorMotionState(body) != 0) {
+            Player_SetPlayerState(player, body, 2);
 #line 245
         }
     }

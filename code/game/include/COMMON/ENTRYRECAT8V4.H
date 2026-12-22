@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_ENTRYRECAT8V4_H
 #define COMMON_ENTRYRECAT8V4_H
+struct GameplayCamera;
 #include "TYPES.H"
 #include "COMMON/KEYRECAT1C.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -27,8 +28,7 @@ struct TrackOverlayIdEntry;
 typedef struct TrackOverlayIdEntry TrackOverlayIdEntry;
 
 
-struct ScreenRectangle;
-extern void Track_DrawTrackOverlay(struct ScreenRectangle *rectangle);
+extern void Track_DrawTrackOverlay(struct GameplayCamera *rectangle);
 
 struct TriggerStateBitDescriptor;
 typedef struct TriggerStateBitDescriptor TriggerStateBitDescriptor;
@@ -127,7 +127,6 @@ extern s32 Menu_GetTrackClipCount(void);
 extern f32 g_trackSplineOutputBounds[];
 
 
-typedef struct ScreenRectangle { char pad0[0x29c]; f32 x,y,width,height; } ScreenRectangle;
 
 typedef struct SplineSource { s32 stride,count; union { char data[0]; CVector3 points[0]; f32 weights[0]; }; } SplineSource;
 typedef struct SplineTable { s32 count; } SplineTable;

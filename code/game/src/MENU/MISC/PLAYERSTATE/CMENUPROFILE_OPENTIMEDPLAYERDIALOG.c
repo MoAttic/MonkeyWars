@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include <stdint.h>
 #include "MENU/PLAYERSETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -52,7 +53,7 @@ void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t 
 s32 CMenuProfile_ToggleProfileMode(void *menuItem, ProfileModeMenuContext *menuContext) {
     ProfileOptions *profileOptions;
 
-    profileOptions = ((ProfileOptions *)(((struct Obj1C *)(menuContext->selectionPlayer))->characterKindView));
+    profileOptions = ((ProfileOptions *)(((SharedPlayer *)(menuContext->selectionPlayer))->record));
 #line 56
     profileOptions->profileMode = Menu_AdjustValue(menuContext, profileOptions->profileMode, 1, 0, 1, 1);
     return 0;
@@ -77,7 +78,7 @@ s32 CMenuProfile_OpenSecondaryProfileMenu(void *unused0, void *menuOwner, void *
 }
 
 s32 CMenuProfile_UpdateProfileModeLabel(MenuLabelPointerView *modeLabel, MenuCMenuProfileUpdateProfileModeLabel *menu) {
-    switch (((struct RecordCMenuProfileUpdateProfileModeLabel *)(((struct OwnerCMenuProfileUpdateProfileModeLabel *)(menu->owner))->record))->mode) {
+    switch (((struct RecordCMenuProfileUpdateProfileModeLabel *)(((SharedPlayer *)(menu->owner))->record))->mode) {
 #line 79
     case 0:
         ((modeLabel->label) = (&g_profileModeZeroLabel));

@@ -71,28 +71,11 @@ struct ObjectWeaponsNextAvailableWeapon {
 
 
 
-struct WeaponMarkerActorView;
-typedef struct WeaponMarkerActorView WeaponMarkerActorView;
 
 struct WeaponMarkerControllerView;
 typedef struct WeaponMarkerControllerView WeaponMarkerControllerView;
 
 
-struct WeaponMarkerActorView;
-struct WeaponMarkerActorView {
-    char pad0[0x62E];
-    s16 selectedAction;
-    char pad62E[0x650 - 0x62E - sizeof(s16)];
-    s16 pose;
-    char pad650[0x770 - 0x650 - sizeof(s16)];
-    s16 weapon;
-    char pad770[0x7E8 - 0x770 - sizeof(s16)];
-    s32 state7E8;
-    char pad7E8[0x11D8 - 0x7E8 - sizeof(s32)];
-    f32 cooldown;
-    char pad11D8[0x122C - 0x11D8 - sizeof(f32)];
-    s32 reactionFlags;
-};
 
 extern float g_ammoCostSecondMessageDuration;
 

@@ -32,6 +32,8 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 extern void TeamSelect_CloseTeamWheel(TeamMenu *);
 extern void Cteamselect_InitTeamChoices(TeamMenu *);
 extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);

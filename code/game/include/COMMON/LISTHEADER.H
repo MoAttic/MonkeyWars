@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_LISTHEADER_H
 #define COMMON_LISTHEADER_H
+struct SharedPlayer;
 struct LevelActor;
 #ifndef COMMON_LISTHEADER_BODY_H
 #define COMMON_LISTHEADER_BODY_H
@@ -78,28 +79,7 @@ struct WeightedTable {
     s16 reserved; /* Complete 0x68-byte caller storage. */
 };
 
-struct ParticleOwnerActorView;
-typedef struct ParticleOwnerActorView ParticleOwnerActorView;
 
-struct ParticleOwnerActorView;
-struct ParticleOwnerActorView {
-    char pad0[0x4];
-    u16 kindId;
-    char pad4[0x118 - 0x4 - sizeof(u16)];
-    void *def;
-#line 84
-    char pad118[0x12C - 0x118 - sizeof(void *)];
-#line 85
-    void *owner;
-#line 86
-    char pad12C[0x1B8 - 0x12C - sizeof(void *)];
-#line 87
-    s8 stateByte2;
-    char pad1B8[0x1B9 - 0x1B8 - sizeof(s8)];
-    s8 stateByte0;
-    char pad1B9[0x1BA - 0x1B9 - sizeof(s8)];
-    s8 stateByte1;
-};
 
 struct ParticleFinishSoundView;
 typedef struct ParticleFinishSoundView ParticleFinishSoundView;
@@ -180,9 +160,8 @@ struct ParticleAmmoRewardView {
 };
 
 
-struct Player;
 struct Dest;
-extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct Dest *guard, struct Player *actor);
+extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct Dest *guard, struct SharedPlayer *actor);
 
 extern CVector3 g_particleZeroVector;
 

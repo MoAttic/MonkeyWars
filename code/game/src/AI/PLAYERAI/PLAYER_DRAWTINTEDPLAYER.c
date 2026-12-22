@@ -42,51 +42,51 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
    yellow starting at alpha 128, and mode 3 draws through Gobjinst_DrawActorPartsWithViewEffects with an alpha rising with the
    time; the override is switched off afterwards. */
 extern s32 g_lightingBufferIndex;
-extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, PlayerControllerView *, s32, Draw *);
+extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, s32, Draw *);
 
 void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw) {
-    PlayerControllerView *player;
+    SharedPlayer *player;
 
     if (actor != 0) {
-        player = ((PlayerControllerView *)(actor->behavior.animation));
+        player = ((SharedPlayer *)(actor->behavior.animation));
 #line 56
         if (player != 0) {
-            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled != 0) {
+            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled != 0) {
 #line 60
                 actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
             } else {
                 actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 63
             }
-            if (player->tintMode == 0) {
+            if (player->fxStage == 0) {
                 CQuatern *colour;
 
                 g_menuModelFillEnabled = 1;
                 colour = (CQuatern *)g_menuModelFillColor;
-                colour->x = ((255.0f - player->tintTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 17.0f));
-                colour->y = ((255.0f - player->tintTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 17.0f));
+                colour->x = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
+                colour->y = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
                 colour->z = 0.0f;
-                colour->w = ((255.0f - player->tintTime * 8.533334f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 8.533334f));
+                colour->w = ((255.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 8.533334f));
                 Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
                 colour->w = ((255.0f - colour->w * 2.0f) < 0.0f ? 0.0f : (255.0f - colour->w * 2.0f));
                 Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 76
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
-            } else if (player->tintMode == 1) {
+            } else if (player->fxStage == 1) {
                 CQuatern *colour;
 
                 g_menuModelFillEnabled = 1;
                 colour = (CQuatern *)g_menuModelFillColor;
-                colour->x = ((255.0f - player->tintTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 17.0f));
-                colour->y = ((255.0f - player->tintTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->tintTime * 17.0f));
+                colour->x = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
+                colour->y = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
                 colour->z = 0.0f;
-                colour->w = ((128.0f - player->tintTime * 8.533334f) < 0.0f ? 0.0f : (128.0f - player->tintTime * 8.533334f));
+                colour->w = ((128.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (128.0f - player->fxTime * 8.533334f));
                 Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
 #line 87
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
-            } else if (player->tintMode == 3) {
+            } else if (player->fxStage == 3) {
                 g_menuModelFillEnabled = 1;
-                g_menuModelFillColor[3] = ((player->tintTime * 0.425f) < 0.0f ? 0.0f : (player->tintTime * 0.425f));
+                g_menuModelFillColor[3] = ((player->fxTime * 0.425f) < 0.0f ? 0.0f : (player->fxTime * 0.425f));
                 Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
             }
             g_menuModelFillEnabled = 0;
@@ -134,21 +134,21 @@ void Playerai_UpdateDamageTimers(void *actor) {
             damageSource = ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource));
 #line 137
             if (damageSource != 0 && *(u8 *)damageSource == 1 &&
-                (((DamageSourceFlagsView *)(damageSource))->flags & 0x300000) &&
-                (((DamageSourceFlagsView *)(damageSource))->statusFlags & 0x200)) {
+                (((SharedPlayer *)(damageSource))->actor.flags & 0x300000) &&
+                (((SharedPlayer *)(damageSource))->fxFlags & 0x200)) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (((CPlayerDamageOverTime *)(damageEffect))->m_bIsInflator != 0) {
                 Playerai_AddReactionReserve(actor, 0.0933333337f, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)));
 #line 144
-                if ((f32)((PlayerDamageVisualState *)(actor))->health <= frameDamage) {
+                if ((f32)((SharedPlayer *)(actor))->health <= frameDamage) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;
                 }
             }
             Barrel_FillDamagePacket((void *)&damage, ((void *)(((CPlayerDamageOverTime *)(damageEffect))->m_pDamageSource)),
 #line 149
                           (s32)frameDamage, 25.599998f, 0x100080, 0);
-            Playerai_ApplyDamagePacket(actor, &((PlayerDamageVisualState *)(actor))->damageState, (void *)&damage);
+            Playerai_ApplyDamagePacket(actor, &((SharedPlayer *)(actor))->actor.behavior, (void *)&damage);
         }
         i++;
         damageEffectOffset += 24;

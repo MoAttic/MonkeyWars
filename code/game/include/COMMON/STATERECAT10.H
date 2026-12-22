@@ -19,8 +19,6 @@ extern float g_weaponReleaseSpinTarget;
 
 extern float g_weaponStateEightDelay;
 
-struct WeaponSpecialFirePlayerView;
-typedef struct WeaponSpecialFirePlayerView WeaponSpecialFirePlayerView;
 
 struct CShakeAxis_t;
 struct CShakeAxis_t {
@@ -51,23 +49,6 @@ extern float g_weaponShakeIdleDecay;
 
 extern float g_weaponActionFiveNegativeFeedbackScale;
 
-struct WeaponSpecialFirePlayerView;
-struct WeaponSpecialFirePlayerView {
-    char pad0[0x5D8];
-    void *controller;
-#line 56
-    char pad5D8[0x62E - 0x5D8 - sizeof(void *)];
-#line 57
-    s16 ammoMode;
-    char pad62E[0x650 - 0x62E - sizeof(s16)];
-    s16 weaponActionIndex;
-    char pad650[0x6AC - 0x650 - sizeof(s16)];
-    s32 actionFlags;
-    char pad6AC[0x770 - 0x6AC - sizeof(s32)];
-    s16 nextUsableWeapon;
-    char pad770[0x11D8 - 0x770 - sizeof(s16)];
-    f32 delay;
-};
 #if defined(__has_include)
 #endif
 #endif

@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include <stdint.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "MENU/OBJECT1C8.H"
@@ -14,14 +15,14 @@
 
 
 
-extern void Player_GetPlayerIndex(void *, struct MenuItemControllerView *);
+extern void Player_GetPlayerIndex(void *, SharedPlayer *);
 extern void Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 
 s32 Player_OpenPlayerDialog(void *unused, struct MenuItemOwnerLinkView *holder) {
-    struct MenuItemControllerView *owner = ((struct MenuItemControllerView *)(holder->owner));
+    SharedPlayer *owner = ((SharedPlayer *)(holder->owner));
 #line 22
 
     Player_GetPlayerIndex(&g_gameSession.menu[0], owner);
-    Menu_OpenDialog(&g_gameSession.match.messages, g_playerMenuDialogRomResource, ((intptr_t)(owner)), owner->value, 0);
+    Menu_OpenDialog(&g_gameSession.match.messages, g_playerMenuDialogRomResource, ((intptr_t)(owner)), ((intptr_t)(owner->controller)), 0);
     return 1;
 }

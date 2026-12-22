@@ -116,28 +116,28 @@ s32 Weapon_IsSpecialSwitchGroup(s32 weaponType) {
 extern void *g_weaponLockedNoticeTextEu[];
 extern void *g_weaponLockedNoticeTextEuX[];
 extern s32 Player_GetProfileAchievementFlag(Profile *, s32);
-extern s32 Player_GetPlayerIndex(Shared_MenuData *, WeaponPlayerPermissionView *);
+extern s32 Player_GetPlayerIndex(Shared_MenuData *, SharedPlayer *);
 extern void Gsky_PostTargetedScreenMessage(Shared_MenuObject *, void *, char *, s32, f32);
 
-s32 Weapon_CheckProfileFirePermission(WeaponPlayerPermissionView *pThis) {
+s32 Weapon_CheckProfileFirePermission(SharedPlayer *pThis) {
     s32 result;
     Shared_Game *settings;
-    if (pThis->shield > 0.0f) {
+    if (pThis->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (pThis->isBot != 0) {
+    if (pThis->computerControlled != 0) {
         return 1;
     }
     settings = &g_gameSettings;
     if (settings->controllerMode != 1) {
         return 1;
     }
-    result = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[pThis->character], pThis->weapon);
+    result = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[pThis->playerIndex], pThis->selectedWeapon);
     if (result == 0) {
         G_SoundFlat(3405);
-        if (pThis->hud != 0) {
+        if (pThis->view != 0) {
             s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], pThis);
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, pThis->hud,
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, pThis->view,
 
 #if defined(VERSION_EU_X)
                             ((char *)(g_weaponLockedNoticeTextEuX[settings->language])),
@@ -164,29 +164,29 @@ void Weapon_ApplySwitchAndRequestIdle(void *actor, void *fireState) {
 /** Check whether a human player in mode 1 may select a weapon; when refused play the refusal sound and post a notice. */
 
 extern int Player_GetProfileAchievementFlag(char *, int);
-extern int Player_GetPlayerIndex(void *, WeaponPlayerPermissionView *);
+extern int Player_GetPlayerIndex(void *, SharedPlayer *);
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, float);
 
-int Weapon_CheckSinglePlayerFirePermission(WeaponPlayerPermissionView *player) {
+int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
     SettingsE *rules;
     int result;
 
-    if (player->shield > 0.0f) {
+    if (player->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (player->isBot != 0) {
+    if (player->computerControlled != 0) {
         return 1;
     }
     rules = &g_gameSettings;
     if (rules->players != 1) {
         return 1;
     }
-    result = Player_GetProfileAchievementFlag((char *)&g_localPlayerProfiles[player->character], player->weapon);
+    result = Player_GetProfileAchievementFlag((char *)&g_localPlayerProfiles[player->playerIndex], player->selectedWeapon);
     if (result == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(player->hud))!= 0) {
+        if (((uintptr_t)(player->view))!= 0) {
 #line 184
-            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), ((void *)(player->hud)), ((void *)(g_weaponLockedNoticeText)),
+            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), ((void *)(player->view)), ((void *)(g_weaponLockedNoticeText)),
 #line 185
                           Player_GetPlayerIndex((char *)rules - ((char *)&((Shared_MenuData *)0)->game - (char *)0), player), g_weaponPermissionNoticeDuration);
         }
@@ -315,10 +315,10 @@ s32 Weapon_PickRandomArmedWeapon(void *player) {
 
 /* 80231F5C_9.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-void Weapon_ApplySwitchAndSetSingleRound(void *part, WeaponSwitchActionView *body) {
+void Weapon_ApplySwitchAndSetSingleRound(void *part, struct Dest *body) {
     Weaponai_ApplyWeaponSwitch(part, body);
-    body->singleRoundFlag = 1;
-    body->singleRoundFlagSecondary = 1;
+    body->fireMode = 1;
+    body->fireEnabled = 1;
 }
 #endif
 
@@ -333,7 +333,7 @@ void Weapon_ResetControllerAndSpin(LevelActor *actor, struct Dest *fireState) {
     ((SharedPlayer *)controller)->icons = 1;
     ((((SharedPlayer *)controller)->controllerOwner) = (void *)(0));
 #line 317
-    ((Player *)controller)->controllerTimer = 0;
+    ((SharedPlayer *)controller)->controllerTimer = 0;
     fireState->pitch = 0;
     fireState->charge = 0;
     if ((fireState->busy != 0) && (Weaponai_TryRequestFiringState(actor, fireState) == 0)) {
@@ -386,18 +386,18 @@ void Weapon_InitializeChargeForWeaponEight(SharedPlayer *actorView, struct Dest 
 }
 
 void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
-    Player *state;
+    SharedPlayer *state;
 
-    state = ((Player *)(((LevelActor *)actor)->behavior.animation));
+    state = ((SharedPlayer *)(((LevelActor *)actor)->behavior.animation));
 #line 370
     if (((struct Dest *)attack)->busy != 0) {
         if (Weaponai_TryRequestFiringState(actor, attack) != 0) {
             ((struct Dest *)attack)->busy = 0;
             ((struct Dest *)attack)->old_state = -1;
         } else {
-            switch (state->selectedAction) {
+            switch (state->selectedWeapon) {
             case 8:
-                G_SoundAt(2622, state->pos, -1);
+                G_SoundAt(2622, state->actor.position0, -1);
 #line 379
             case 0:
             case 14:
@@ -409,9 +409,9 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
                 break;
             }
         }
-        state->controllerMode = 1;
+        state->icons = 1;
         state->controllerTimer = 0;
-    } else if ((state->selectedAction == 12) &&
+    } else if ((state->selectedWeapon == 12) &&
                ((state->inputFlags & 0x4000) != 0)) {
         Player_ReleasePlayerParticleEmitters(((s32)(state)));
 #line 394
@@ -661,22 +661,22 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
 
     actor = ((void *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 625
-    idx = ((WeaponSpecialFirePlayerView *)(actor))->weaponActionIndex;
+    idx = ((SharedPlayer *)(actor))->actionState;
     value = g_weaponActionRecords[idx].action;
 
-    if (((WeaponSpecialFirePlayerView *)(actor))->delay <= 0.0f) {
-        if ((((struct Ctrl *)(((WeaponSpecialFirePlayerView *) actor)->controller))->flag == 0 ||
+    if (((SharedPlayer *)(actor))->jumpCooldown <= 0.0f) {
+        if ((((struct Ctrl *)(((SharedPlayer *)actor)->record))->flag == 0 ||
 #line 630
              g_gameSettings.counters.m_bFragTagOn == 0) &&
-            (((WeaponSpecialFirePlayerView *)(actor))->actionFlags & 0x4000)) {
+            (((SharedPlayer *)(actor))->inputFlags & 0x4000)) {
             Player_ReleasePlayerParticleEmitters(((s32)(actor)));
 #line 633
         }
     }
 
-    if (Player_HasAmmoForMode(actor, ((WeaponSpecialFirePlayerView *)(actor))->ammoMode) == 0) {
+    if (Player_HasAmmoForMode(actor, ((SharedPlayer *)(actor))->selectedWeapon) == 0) {
         if (Particle_CountOwnerListOneEffects(&g_actorParticleEffectSystem, actor) == 0) {
-            ((WeaponSpecialFirePlayerView *)(actor))->nextUsableWeapon = Weaponai_FindNextUsableWeapon(actor);
+            ((SharedPlayer *)(actor))->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
         }
     } else if (Weaponai_TryRequestFiringState(weaponActor, attack) == 0 &&
                !(((LevelActor *)weaponActor)->flags & 0x400)) {

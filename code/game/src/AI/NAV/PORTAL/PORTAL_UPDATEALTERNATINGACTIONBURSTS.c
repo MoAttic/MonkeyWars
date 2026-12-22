@@ -13,7 +13,7 @@
 
 AiConfig g_actorBehaviorActionConfigs[22];
 
-extern f32 Barrel_GetSignedAngleToPoint(Player *, CVector3);
+extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *, CVector3);
 
 /* Runs a computer player's engagement timer: while the countdown at 0x2E4 is positive it rerolls the
    wait at 0x2E8 as the config's base at 8 plus a random share (scale g_timedActionWaitRandomScale) of its spread at 0xC
@@ -45,7 +45,7 @@ extern f32 Portal_GetEngagementDistance(void *controller);
 
 AiConfig g_actorBehaviorActionConfigs[22];
 
-extern f32 Barrel_GetSignedAngleToPoint(Player *actor, CVector3 point);
+extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *actor, CVector3 point);
 
 void Portal_DispatchActorBehavior(void *controller)
 {
@@ -182,11 +182,11 @@ void Portal_UpdateAlternatingActionBursts(AiController *controller, AiConfig *ai
     {
         LevelActor *p = ((LevelActor *)(controller->target));
 #line 179
-        Player *q = ((Player *)(p->behavior.animation));
+        SharedPlayer *q = ((SharedPlayer *)(p->behavior.animation));
 #line 180
-        if (!(f20 < Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
+        if (!(f20 < Barrel_GetSignedAngleToPoint(((SharedPlayer *)(controller->player)),
 #line 181
-                                    q->pos))) {
+                                    q->actor.position0))) {
             controller->fireRequested = 1;
             controller->actionDelay = s1;
         }
@@ -232,8 +232,8 @@ void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, Coun
     Particle_AverageOwnerEffectPositions(&g_actorParticleEffectSystem, ((s32)(((void *)(*(void **)controller)))), &pos);
 #line 224
     range = g_alternatingActionTargetRange;
-    pos.y = ((Player *)target)->pos.y;
-    if (Graphu64_GetSquaredDistance(&pos, &((Player *)(target))->pos) < range) {
+    pos.y = ((SharedPlayer *)target)->actor.position0.y;
+    if (Graphu64_GetSquaredDistance(&pos, &((SharedPlayer *)(target))->actor.position0) < range) {
         controller->waitTimer = 0;
     }
     if (controller->waitTimer == 0) {
@@ -247,7 +247,7 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
     AiConfig *aiConfig = settings;
     s32 timer;
     s32 minus_one;
-    Player *record;
+    SharedPlayer *record;
     f32 distance;
 
     if (controller == 0) {
@@ -289,11 +289,11 @@ void Portal_UpdateMeterGatedActionBurst(void *object, void *settings) {
         controller->fireRequested = 1;
         controller->actionDuration += minus_one;
     } else {
-        record = ((Player *)(((LevelActor *)(controller->target))->behavior.animation));
+        record = ((SharedPlayer *)(((LevelActor *)(controller->target))->behavior.animation));
 #line 282
-        distance = Barrel_GetSignedAngleToPoint(((Player *)(controller->player)),
+        distance = Barrel_GetSignedAngleToPoint(((SharedPlayer *)(controller->player)),
 #line 283
-                                 record->pos);
+                                 record->actor.position0);
         if (Portal_GetEngagementDistance(controller) < distance) {
             return;
         }
@@ -320,7 +320,7 @@ void Portal_LoadCollisionTable(void *resourcePack) {
 void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
     s32 timer;
     s32 minus_one;
-    Player *record;
+    SharedPlayer *record;
     f32 distance;
 
     if (controller == 0) {
@@ -337,9 +337,9 @@ void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
         ((AiController *)controller)->fireRequested = 1;
         ((AiController *)controller)->actionDuration += minus_one;
     } else {
-        record = ((Player *)(((LevelActor *)(((AiController *)controller)->target))->behavior.animation));
+        record = ((SharedPlayer *)(((LevelActor *)(((AiController *)controller)->target))->behavior.animation));
 #line 346
-        distance = Barrel_GetSignedAngleToPoint(((Player *)(((AiController *)controller)->player)), record->pos);
+        distance = Barrel_GetSignedAngleToPoint(((SharedPlayer *)(((AiController *)controller)->player)), record->actor.position0);
 #line 347
         if (Portal_GetEngagementDistance(controller) < distance) {
             return;
@@ -356,7 +356,7 @@ void Portal_UpdateTimedActionBurst(void *controller, void *settings) {
 void Portal_UpdateHeldActionBurst(void *controller, void *settings) {
     AiController *brain = controller;
     s32 timer;
-    Player *record;
+    SharedPlayer *record;
     f32 distance;
 
     if (controller == 0) {
@@ -376,9 +376,9 @@ void Portal_UpdateHeldActionBurst(void *controller, void *settings) {
         return;
     }
     brain->actionDelay = -1;
-    record = ((Player *)(((LevelActor *)(brain->target))->behavior.animation));
+    record = ((SharedPlayer *)(((LevelActor *)(brain->target))->behavior.animation));
 #line 383
-    distance = Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), record->pos);
+    distance = Barrel_GetSignedAngleToPoint(((SharedPlayer *)(brain->player)), record->actor.position0);
 #line 384
     if (Portal_GetEngagementDistance(controller) < distance) {
         brain->fireRequested = 1;

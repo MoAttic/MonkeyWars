@@ -4,6 +4,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 
 
@@ -26,14 +27,14 @@ s32 Cbarrel_TestTargetEyeObstruction(ActorInstanceHeader *attacker, void *unused
     s32 collisions;
 
     saved = *attacker;
-    ((struct BarrelAnchorActorView *)attacker)->pos.y += Gobjinst_GetActorHeight(attacker);
-    ((struct BarrelAnchorActorView *)attacker)->pos.y += ((LevelActor *)(target))->eyeHeight;
+    ((LevelActor *)attacker)->position0.y += Gobjinst_GetActorHeight(attacker);
+    ((LevelActor *)attacker)->position0.y += ((LevelActor *)(target))->eyeHeight;
 
     desired = ((LevelActor *)(target))->position0;
     desired.y += Gobjinst_GetActorHeight(target);
     desired.y += ((LevelActor *)(target))->eyeHeight;
 
-    collisions = CCollision_SweepPoint(attacker, ((struct BarrelAnchorActorView *)attacker)->pos, desired, &g_defaultProbeMotionSettings);
+    collisions = CCollision_SweepPoint(attacker, ((LevelActor *)attacker)->position0, desired, &g_defaultProbeMotionSettings);
     if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == target)
         collisions = 0;
 

@@ -13,21 +13,21 @@ extern float g_frameElapsedTime;
 
 
 
-void Playerai_UpdateDelayedDamage(void *player) {
+void Playerai_UpdateDelayedDamage(SharedPlayer *player) {
     DamagePacketWords damage;
     f32 remainingDelay;
     f32 previousDelay;
 
-    previousDelay = ((PlayerWeaponDelayStateView *)(player))->delayedDamageTimer;
+    previousDelay = player->pendingTime;
     if (previousDelay > 0.0f) {
         remainingDelay = previousDelay - g_frameElapsedTime;
-        ((PlayerWeaponDelayStateView *)(player))->delayedDamageTimer = remainingDelay;
+        player->pendingTime = remainingDelay;
         if ((remainingDelay <= 0.0f) && !(g_gameSettings.flags & 1)) {
             Barrel_FillDamagePacket(&damage,
-                          ((void *)(((PlayerWeaponDelayStateView *)(player))->damageSource)),
-                          ((PlayerWeaponDelayStateView *)(player))->delayedDamage + 6400,
+                          ((void *)(player->parent)),
+                          player->actor.behavior.health + 6400,
                           25.599998f, 0x4000, 0);
-            Playerai_ApplyDamagePacket(player, &((PlayerWeaponDelayStateView *)(player))->damageState, &damage);
+            Playerai_ApplyDamagePacket(player, &player->actor.behavior, &damage);
         }
     }
 }

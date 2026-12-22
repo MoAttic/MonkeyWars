@@ -36,16 +36,16 @@ extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 extern SharedPlayer *Playerai_GetPlayerByIndex(char *, s32);
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 
-void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView *body) {
+void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     SharedPlayer *other;
     SharedPlayer *leader;
     s32 i;
     s32 active;
     s32 out;
 
-    body->motion[0] = 0;
-    body->motion[1] = 0;
-    body->motion[2] = 0;
+    body->position1.x = 0.0f;
+    body->position1.y = 0.0f;
+    body->position1.z = 0.0f;
     Player_ReleaseObjectHandles(player);
     if (g_gameSettings.local != 0) {
         if (player->computerControlled == 0) {
@@ -132,7 +132,7 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 
 
 
-void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void *bodyActor, s32 sequenceType)
+void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor, s32 sequenceType)
 {
     s32 enabled;
     u32 resource_flags;
@@ -143,9 +143,9 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
     enabled = 1;
     resource_flags = 0;
 
-    if (((uintptr_t)(playerActor->modelRecordIndexPointer))!= 0) {
+    if (((uintptr_t)(playerActor->actor.model))!= 0) {
 #line 133
-        modelRecord = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(playerActor->modelRecordIndexPointer)));
+        modelRecord = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(playerActor->actor.model)));
 #line 134
         if (modelRecord != 0) {
             resource_flags = modelRecord->flags;
@@ -155,7 +155,7 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
     if (g_world.visibilityEnabled != 0) {
         enabled = 0;
     }
-    if (playerActor->stateFlags & 0x8000) {
+    if (playerActor->stateTimer & 0x8000) {
         enabled = 0;
     }
     if (g_world.visibilityEnabled != 0) {
@@ -167,7 +167,7 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
     if (sequenceType == 12) {
         enabled = 0;
     }
-    if (playerActor->stateFlags & 0x8000) {
+    if (playerActor->stateTimer & 0x8000) {
         enabled = 0;
     }
     if (resource_flags & 0x1000000) {
@@ -178,7 +178,7 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
         enabled = 0;
     }
 
-    playerActor->sequenceEnabled = enabled;
+    playerActor->sequenceBusy = enabled;
     if (enabled != 0) {
         if (sequenceType == 50) {
             void *data;
@@ -200,8 +200,8 @@ void Playerai_TryStartPlayerSequence(PlayerSequenceActorView *playerActor, void 
 
     resource = Scene_FindActorDefinition(&g_world, -1, 3141);
     if (resource != 0) {
-        playerActor->scaleX = ((PlayerSequenceResourceView *)(resource))->scaleX;
-        playerActor->scaleY = ((PlayerSequenceResourceView *)(resource))->scaleY;
-        playerActor->scaleZ = ((PlayerSequenceResourceView *)(resource))->scaleZ;
+        playerActor->actor.scale.x = ((PlayerSequenceResourceView *)(resource))->scaleX;
+        playerActor->actor.scale.y = ((PlayerSequenceResourceView *)(resource))->scaleY;
+        playerActor->actor.scale.z = ((PlayerSequenceResourceView *)(resource))->scaleZ;
     }
 }

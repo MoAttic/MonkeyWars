@@ -92,11 +92,11 @@ s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel
 #line 91
             break;
         }
-        sel->dirs[stage].x = node->x - ((Player *)(sel->objects[i]))->pos.x;
+        sel->dirs[stage].x = node->x - ((SharedPlayer *)(sel->objects[i]))->actor.position0.x;
 #line 94
-        sel->dirs[stage].y = node->y - ((Player *)(sel->objects[i]))->pos.y;
+        sel->dirs[stage].y = node->y - ((SharedPlayer *)(sel->objects[i]))->actor.position0.y;
 #line 95
-        sel->dirs[stage].z = node->z - ((Player *)(sel->objects[i]))->pos.z;
+        sel->dirs[stage].z = node->z - ((SharedPlayer *)(sel->objects[i]))->actor.position0.z;
 #line 96
         Graphu64_NormalizeVec3(&sel->dirs[stage]);
         facing.x *= sel->dirs[stage].x;

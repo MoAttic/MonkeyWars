@@ -26,7 +26,6 @@ extern const f32 g_playerAimProbeRadius;
 extern const f32 g_playerAimTargetSpringScale;
 extern const f32 g_playerAimTargetHeightScale;
 extern float g_frameElapsedTime;
-extern void *g_collisionCurrentActor;
 extern void *g_weaponInfoByType[];
 extern void CopyMatrix(void *, void *);
 void Player_BuildPlayerViewTransform(void *, f32 *);
@@ -38,9 +37,8 @@ void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 void Player_BuildAimMarkerMatrices(struct SharedPlayer *, CVector3 *, CVector3 *);
 CQuatern Playerai_ComputeAimRotation(void *, LevelActor **, void *);
 CQuatern Gobjinst_BuildActorAimQuaternion(char *);
-typedef struct TargetLockAttackerView TargetLockAttackerView;
 typedef struct TargetLockTargetView TargetLockTargetView;
-s32 Playerai_CanLockTarget(TargetLockAttackerView *, TargetLockTargetView *);
+s32 Playerai_CanLockTarget(SharedPlayer *, TargetLockTargetView *);
 f32 Gobjinst_GetActorHeight(void *);
 void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     AimOutput aimResult;
@@ -75,9 +73,9 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     Graphu64_TransformPoint(matrix, &localForward, &desired);
     if (CCollision_SweepPoint((char *)player, current, desired, &g_particleCollisionProbeResult) != 0) {
 #line 72
-        actor->aimPoint = ((AimHit *)(g_collisionCurrentActor))->point;
-        actor->aimNormal = ((AimHit *)(g_collisionCurrentActor))->normal;
-        actor->aimTarget = ((AimHit *)(g_collisionCurrentActor))->actor;
+        actor->aimPoint = ((CollisionResult *)(g_collisionCurrentActor))->point;
+        actor->aimNormal = ((CollisionResult *)(g_collisionCurrentActor))->normal;
+        actor->aimTarget = ((CollisionResult *)(g_collisionCurrentActor))->actor;
     } else {
         actor->aimPoint = desired;
         ((actor->aimTarget) = (void *)(0));
@@ -88,7 +86,7 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     localForward.z = g_playerAimLockProbeDistance;
     Graphu64_TransformPoint(matrix, &localForward, &desired);
     if (actor->marker != 0) {
-        if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((LevelActor *)(((AimHit *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
+        if ((CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) && (rayHitActor = ((LevelActor *)(((CollisionResult *)(g_collisionCurrentActor))->actor)), (rayHitActor != NULL))) {
 #line 85
             if (rayHitActor->kind == 1) {
                 if (((LevelActor *)rayHitActor)->flags & 0x300000) {
@@ -99,7 +97,7 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
                     Graphu64_ScaleVector(&probeLow.xyz, &direction, hitDistance);
                     Graphu64_TransformPoint(matrix, &probeLow.xyz, (CVector3 *)&probeHigh);
                     actor->aim = (*(CVector3 *)&probeHigh);
-                    Player_BuildAimMarkerMatrices((void *)player, (CVector3 *)&probeHigh, &((AimHit *)(g_collisionCurrentActor))->normal);
+                    Player_BuildAimMarkerMatrices((void *)player, (CVector3 *)&probeHigh, &((CollisionResult *)(g_collisionCurrentActor))->normal);
                 } else {
                     goto block_14;
                 }
@@ -110,7 +108,7 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
 block_14:
 block_15:
             actor->aim = actor->aimPoint;
-            Player_BuildAimMarkerMatrices((void *)player, &actor->aimPoint, &((AimHit *)(g_collisionCurrentActor))->normal);
+            Player_BuildAimMarkerMatrices((void *)player, &actor->aimPoint, &((CollisionResult *)(g_collisionCurrentActor))->normal);
         }
     } else {
         actor->aim = desired;
@@ -240,7 +238,7 @@ block_15:
 #line 224
             lockedTarget = target;
             if (target != NULL) {
-                if (Playerai_CanLockTarget((void *)player, (void *)target) == 0) {
+                if (Playerai_CanLockTarget(player, (void *)target) == 0) {
                     actor->icons = 1;
                     actor->controllerTimer = 0.0f;
                 }

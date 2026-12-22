@@ -6,6 +6,7 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/ACCESS_S8_10F.H"
 #include "COMMON/ENTRYRECAT8V4.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/TRIPLE.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
@@ -28,16 +29,16 @@ static inline u32 toUnsigned(f32 v,f32 limit) {
 }
 static inline f32 unsignedWidth(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayWidthUnsignedBias; return (f32)d; }
 static inline f32 unsignedHeight(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayHeightUnsignedBias; return (f32)d; }
-void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
+void Track_DrawTrackOverlay(GameplayCamera *camera) {
     CVector3 color,baseColor;
     u8 rgba[4];
     u32 width,height,right,bottom;
     f32 alpha,scale,value;
     if(((Shared_MenuContext *)(g_cinemaSequenceState))->active) {
-        width = toUnsigned(rectangle->width, 0.0f);
-        height = toUnsigned(rectangle->height, 0.0f);
-        right = toUnsigned(unsignedWidth(width) + rectangle->x, 0.0f);
-        bottom = toUnsigned(unsignedHeight(height) + rectangle->y, 0.0f);
+        width = toUnsigned(camera->viewLeft, 0.0f);
+        height = toUnsigned(camera->viewTop, 0.0f);
+        right = toUnsigned(unsignedWidth(width) + camera->viewWidth, 0.0f);
+        bottom = toUnsigned(unsignedHeight(height) + camera->viewHeight, 0.0f);
         baseColor=Track_EvaluateTrackColor(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
         alpha=Track_EvaluateTrackOpacity(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
         color=baseColor;

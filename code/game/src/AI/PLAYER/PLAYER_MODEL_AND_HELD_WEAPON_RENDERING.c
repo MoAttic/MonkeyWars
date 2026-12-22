@@ -70,9 +70,8 @@ void Player_DrawPlayerModel(void *player, void *camera) {
     }
 }
 
-void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
+void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
     WeaponInfo *entry;
-    f32 *rect;
     f32 x;
     f32 y;
     f32 left;
@@ -85,15 +84,14 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         Geometry_InvalidateMaterialKeys();
 
         entry = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
-        rect = camera->viewport;
-        x = rect[0];
-        y = rect[1];
-        left = entry->scopeBounds[0] * x + rect[2];
-        right = entry->scopeBounds[2] * x + rect[2];
-        top = entry->scopeBounds[1] * y + rect[3];
-        bottom = entry->scopeBounds[3] * y + rect[3];
+        x = camera->viewWidth;
+        y = camera->viewHeight;
+        left = entry->scopeBounds[0] * x + camera->viewLeft;
+        right = entry->scopeBounds[2] * x + camera->viewLeft;
+        top = entry->scopeBounds[1] * y + camera->viewTop;
+        bottom = entry->scopeBounds[3] * y + camera->viewTop;
         ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
-                      (s32)bottom, camera->clipMode);
+                      (s32)bottom, camera->monochrome);
 
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(&((SharedPlayer *)player)->weapon, camera);

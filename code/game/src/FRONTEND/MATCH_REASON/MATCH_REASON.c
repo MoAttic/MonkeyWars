@@ -48,11 +48,11 @@ extern void Stage_StartConfiguredMatch(void);
 
 
 
-extern s32 Player_CheckScoreLimit(World *world);
+extern s32 Player_CheckScoreLimit(GameSession *session);
 
-extern s32 Player_CheckTotalScoreWin(World *world);
+extern s32 Player_CheckTotalScoreWin(GameSession *session);
 
-extern s32 Player_CheckTeamPointWin(World *world);
+extern s32 Player_CheckTeamPointWin(GameSession *session);
 
 /* For each of the 8 occupied slots without the pending-remove flag, runs its two release callbacks. */
 
@@ -155,17 +155,17 @@ s32 Frontend_GetMatchEndReason(void) {
     if (g_gameSettings.laps > 0 && g_gameSettings.counters.timeLimit == 0.0f) {
         return MATCH_END_TIME_UP;
     }
-    if (Player_CheckScoreLimit((World *)&g_gameSession.menu[0]) != 0) {
+    if (Player_CheckScoreLimit(&g_gameSession) != 0) {
         return MATCH_END_SCORE_LIMIT;
     }
     switch (g_currentResultMode.kind) {
     case 0:
-        if (Player_CheckTeamPointWin((World *)&g_gameSession.menu[0]) != 0) {
+        if (Player_CheckTeamPointWin(&g_gameSession) != 0) {
             return MATCH_END_POINT_TARGET;
         }
         break;
     case 1:
-        if (Player_CheckTotalScoreWin((World *)&g_gameSession.menu[0]) != 0) {
+        if (Player_CheckTotalScoreWin(&g_gameSession) != 0) {
             return MATCH_END_TAG_LIMIT;
         }
         break;

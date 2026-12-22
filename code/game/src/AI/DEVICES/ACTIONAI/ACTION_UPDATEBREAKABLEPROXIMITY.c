@@ -44,28 +44,30 @@ extern void Playerai_UpdateTeamScore(void *, void *, s32);
 typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
-void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
-    u8 *state = (u8 *)&((ActorDefinitionHeader *)(*(u8 * *)((char *)(self) + (24))))->flags;
+void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
+    u8 *state = (u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
 #line 45
-    u16 kind = LV_FIELD(self, u16, 228);
-    u8 *player;
+    u16 kind = self->type;
+    SharedPlayer *player;
+    u8 *profile;
     u8 *table;
     u8 *table2;
     u8 *record;
-    u8 *node;
+    SharedPlayer *node;
     LvDelta d;
     u8 *settings, *status, *list;
     f32 distance;
     u32 t1;
     switch (kind) {
     case 1614:
-        player = Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player != 0 && LV_FIELD(player, s32, 1508) != 0 && LV_FIELD(hit, s8, 54) != LV_FIELD(hit, s8, 52)) {
+        player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+        if (player != 0 && player->health != 0 && LV_FIELD(hit, s8, 54) != LV_FIELD(hit, s8, 52)) {
             table = (u8 *)&g_gameSettings.counters;
+            profile = (u8 *)player->record;
             if (LV_FIELD(table, s32, 104) == 0 && LV_FIELD(hit, s32, 300) == 0) {
-                if (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 1) {
-                    LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
-                    LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 144) = 1;
+                if (LV_FIELD(profile, u8, 143) == 1) {
+                    LV_FIELD(profile, u8, 143) = 0;
+                    LV_FIELD(profile, u8, 144) = 1;
 #line 64
                     LV_FIELD(table, s32, 116) = 1;
                     LV_FIELD(hit, s32, 300) = 1;
@@ -81,25 +83,26 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
         if (LV_FIELD(hit, s8, 54) == LV_FIELD(hit, s8, 52)) {
             return;
         }
-        player = Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player == 0 || LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) == 0) {
+        player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+        if (player == 0 || LV_FIELD((u8 *)player->record, u8, 143) == 0) {
 #line 80
             return;
         }
-        d.x = LV_FIELD(player, f32, 8) - LV_FIELD(self, f32, 8);
-        d.y = LV_FIELD(player, f32, 12) - LV_FIELD(self, f32, 12);
-        d.z = LV_FIELD(player, f32, 16) - LV_FIELD(self, f32, 16);
+        profile = (u8 *)player->record;
+        d.x = player->actor.position0.x - self->position0.x;
+        d.y = player->actor.position0.y - self->position0.y;
+        d.z = player->actor.position0.z - self->position0.z;
         distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
         if ((f32)(s32)distance < 122.88f) {
-            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 143) = 0;
-            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 144) = 1;
-            LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u16, 8) += 1;
+            LV_FIELD(profile, u8, 143) = 0;
+            LV_FIELD(profile, u8, 144) = 1;
+            LV_FIELD(profile, u16, 8) += 1;
 #line 90
             Playerai_UpdateTeamScore(player, player, 3);
             table2 = (u8 *)&g_gameSettings.counters;
             LV_FIELD(table2, s32, 132) = 0;
             LV_FIELD(table2, s32, 128) = 0;
-            switch (LV_FIELD((*(u8 * *)((char *)(player) + (1496))), u8, 146)) {
+            switch (LV_FIELD(profile, u8, 146)) {
 #line 95
             case 0:
                 G_SoundFlat(742);
@@ -119,20 +122,20 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             }
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
             list = (u8 *)&g_transientPlayerList;
-            node = ((u8 *)(*(void **)list));
+            node = ((SharedPlayer *)(*(void **)list));
             if (node != 0) {
                 status = list + (((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
                 settings = list + (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
-                for (; node != 0; node = LV_FIELD(node, u8 *, 5856)) {
-                    if (LV_FIELD(node, void *, 1500) != 0) {
-                        Camera_PostScreenMessage(status, LV_FIELD(node, void *, 1500), g_breakableNotificationText[LV_FIELD(settings, u8, 1409)]);
+                for (; node != 0; node = (SharedPlayer *)node->next) {
+                    if (node->view != 0) {
+                        Camera_PostScreenMessage(status, node->view, g_breakableNotificationText[LV_FIELD(settings, u8, 1409)]);
                     }
                 }
             }
 #else
-            for (node = ((u8 *)(*(void **)&g_transientPlayerList)); node != 0; node = ((u8 *)(*(void **)(node + 5856)))) {
-                if ((*(void * *)((char *)(node) + (1500))) != 0) {
-                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, (*(void * *)((char *)(node) + (1500))), ((void *)(g_breakableNotificationText)));
+            for (node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0; node = (SharedPlayer *)node->next) {
+                if (node->view != 0) {
+                    Camera_PostScreenMessage((u8 *)&g_frontendScreenStatus, node->view, ((void *)(g_breakableNotificationText)));
                 }
             }
 #line 129
@@ -144,27 +147,23 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
     }
     if (LV_FIELD(hit, s8, 203) != 0) {
         if (LV_FIELD(state, u32, 0) & 2) {
-            t1 = LV_FIELD(self, u32, 0x100) & ~0x2000;
-            LV_FIELD(self, u32, 0x100) = t1 & ~0x100;
+            t1 = self->flags & ~0x2000;
+            self->flags = t1 & ~0x100;
         }
         if (LV_FIELD(hit, s32, 296) != 0) {
             Actor_RequestActorState(self, hit, 0);
         }
-        if (LV_FIELD(self, u16, 228) == 1612) {
+        if (self->type == 1612) {
             Actor_RequestActorState(self, hit, 2);
         }
     }
 }
 
 typedef struct SoundParent { char pad0[0x5DC]; void *emitter; } SoundParent;
-typedef struct SoundActor {
-    u8 kind; char pad1[0xFF]; s32 flags;
-    char pad104[0x1D8 - 0x104]; void *parent;
-} SoundActor;
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
-s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, struct Player *player) {
+s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, SharedPlayer *player) {
     ActorMotionDefinition *record;
     SoundParent *parent;
     void *emitter, *fallback;
@@ -174,10 +173,10 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, st
 #line 165
     if (record->soundEnabled == 0) goto out1;
     if (guard->state != 0) goto out1;
-    if (((SoundActor *)player)->kind != 1) goto out1;
-    if ((((SoundActor *)player)->flags & 0x300000) == 0) goto out1;
+    if (((SharedPlayer *)player)->actor.kind != 1) goto out1;
+    if ((((SharedPlayer *)player)->actor.flags & 0x300000) == 0) goto out1;
     index = record->soundIndex;
-    parent = ((SoundParent *)(((SoundActor *)player)->parent));
+    parent = ((SoundParent *)(((SharedPlayer *)player)->actor.behavior.animation));
     if (index != 0) {
         emitter = ((void *)(parent->emitter));
         fallback = &g_fallbackScreenMessageEmitter;

@@ -37,19 +37,19 @@ extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
 #define Gsky_StartEmitter(obj, ax, ay, az, scale, value, pos) \
     Gsky_StartEmitter(obj, ax, ay, az, scale, value, *(CVector3 *)&(pos))
 #line 36
-extern void Barrel_FillDamagePacket(Slot *, Held *, s32, f32, s32, void *);
+extern void Barrel_FillDamagePacket(Slot *, SharedPlayer *, s32, f32, s32, void *);
 extern void Playerai_ApplyDamagePacket(SharedPlayer *, char *, Slot *);
 
 void Playerai_UpdateHazardDamage(SharedPlayer *player) {
     Slot hit;
-    FadeEmitterView *view;
-    Held *owner;
+    GameplayCamera *view;
+    SharedPlayer *owner;
     f32 alpha;
     s32 level;
 
     if (((uintptr_t)(player->view))!= 0 && 80.0f < Graphu64_RandomFloat(100.0f)) {
 #line 47
-        view = ((FadeEmitterView *)(player->view));
+        view = ((GameplayCamera *)(player->view));
 #line 48
         alpha = Graphu64_RandomFloat(7.5f);
         level = (u32) alpha;
@@ -59,18 +59,18 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player) {
     player->actor.behavior.cueTimer -= g_frameElapsedTime;
     if (player->actor.behavior.cueTimer <= 0.0f || player->health == 0) {
         owner = 0;
-        if (((struct Held *)(player->held))->type == 1 && (((struct Held *)(player->held))->flags & 0x300000)) {
+        if (((SharedPlayer *)(player->held))->actor.kind == 1 && (((SharedPlayer *)(player->held))->actor.flags & 0x300000)) {
 #line 57
-            owner = ((Held *)(player->held));
+            owner = ((SharedPlayer *)(player->held));
 #line 58
         }
         player->actor.flags &= ~0x800000;
         Player_SetPlayerState(player, player, 2);
-        if (owner->options & 0x200) {
-            Barrel_FillDamagePacket(&hit, ((Held *)(player->held)), 0x30200, 25.599998f, 128, 0);
+        if (owner->fxFlags & 0x200) {
+            Barrel_FillDamagePacket(&hit, ((SharedPlayer *)(player->held)), 0x30200, 25.599998f, 128, 0);
 #line 63
         } else {
-            Barrel_FillDamagePacket(&hit, ((Held *)(player->held)), 17920, 25.599998f, 128, 0);
+            Barrel_FillDamagePacket(&hit, ((SharedPlayer *)(player->held)), 17920, 25.599998f, 128, 0);
 #line 65
         }
         ((player->held) = (void *)(0));
@@ -85,7 +85,6 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player) {
 
 
 
-extern void *g_collisionCurrentActor;
 
 
 extern void Player_UpdateViewAngles(void *, void *, void *);
@@ -123,7 +122,7 @@ void Playerai_UpdateTargetFacing(void *player, void *body) {
                 if (CCollision_SweepPoint(player, ((SharedPlayer *)player)->actor.position0,
                                      ((SharedPlayer *)aimTarget)->actor.position0,
                                      &g_particleCollisionProbeResult) == 0 ||
-                    ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == aimTarget) {
+                    ((CollisionResult *)(g_collisionCurrentActor))->actor == aimTarget) {
                     Graphu64_SubtractVectors(&toTarget, &((SharedPlayer *)aimTarget)->actor.position0, (CVector3 *)position);
                     targetAngle = Graphu64_GetHorizontalAngle(&toTarget);
                     Graphu64_WrapPeriodicValue(&targetAngle);
@@ -155,12 +154,6 @@ positive:
 
 typedef struct { u8 pad0[0x18]; s32 health; u8 pad1C[0xE0]; f32 x, y, z; } ActorTemplate;
 typedef struct { u8 pad0[0x80]; s8 kind; u8 pad81[0xE]; u8 special; u8 pad90[4]; u8 boosted; } PlayerInfo;
-typedef struct {
-    u8 pad0[3]; s8 alpha; u8 pad4[0x14]; void *model;
-    u8 pad1C[0x34]; f32 x, y, z; u8 pad5C[0x118]; s32 health;
-    u8 pad178[0x45C]; s32 slot; void *info; s32 pad5DC;
-    s32 modelId; s32 maxHealth; u8 pad5E8[0xE68]; s32 bot;
-} BonusPlayer;
 typedef struct { s32 value; u8 pad4[0x18C]; } PlayerBonus;
 struct Shared_World;
 extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
@@ -173,42 +166,42 @@ static inline s32 optionEnabled(GameOption *option) {
 static inline ActorTemplate *findModel(s32 kind, s32 id) {
     return Scene_FindActorDefinition(&g_world, kind, id);
 }
-static inline s32 startHealth(BonusPlayer *player) {
+static inline s32 startHealth(SharedPlayer *player) {
     s32 health;
     s8 kind;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.enabled) && ((PlayerInfo *)(player->info))->boosted != 0) {
-        kind = ((PlayerInfo *)(player->info))->kind;
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.enabled) && ((PlayerInfo *)(player->record))->boosted != 0) {
+        kind = ((PlayerInfo *)(player->record))->kind;
         if (kind == 11) health = 0x19000;
         else if (kind == 12) health = 0x19000;
         else if (kind == 14) health = 76800;
         else if (kind == 13) health = 76800;
-        else health = ((ActorTemplate *)(player->model))->health << 8;
+        else health = ((ActorTemplate *)(player->actor.definition))->health << 8;
     } else {
-        health = ((ActorTemplate *)(player->model))->health << 8;
+        health = ((ActorTemplate *)(player->actor.definition))->health << 8;
     }
-    if (g_gameSettings.controllerMode == 1 && player->bot == 0) health += ((PlayerBonus *)g_characterHealthBonuses)[player->slot].value;
+    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += ((PlayerBonus *)g_characterHealthBonuses)[player->playerIndex].value;
     return health;
 }
-void Playerai_InitializePlayerHealth(BonusPlayer *player) {
+void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     ActorTemplate *model;
     s32 id;
-    id = player->modelId;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->info))->special == 1) id = 19;
+    id = player->slot;
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->record))->special == 1) id = 19;
     model = findModel(11, id);
     if (model == 0) {
         model = findModel(11, -1);
         if (model == 0) model = findModel(-1, -1);
     }
-    ((player->model) = (model));
-    player->x = model->x; player->y = model->y; player->z = model->z;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->info))->special != 0) {
-        player->maxHealth = 2560;
+    ((player->actor.definition) = (model));
+    player->actor.scale.x = model->x; player->actor.scale.y = model->y; player->actor.scale.z = model->z;
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->record))->special != 0) {
         player->health = 2560;
+        player->actor.behavior.health = 2560;
         return;
     }
-    player->maxHealth = startHealth(player);
     player->health = startHealth(player);
-    player->alpha = 0xFF;
+    player->actor.behavior.health = startHealth(player);
+    player->actor.renderPass = 0xFF;
 }
 #if defined(__has_include)
 #endif

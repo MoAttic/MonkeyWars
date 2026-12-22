@@ -10,6 +10,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/TRIPLE.H"
 #include "particle/PARTICLE_UPDATETYPEDMOTION.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
@@ -149,9 +150,6 @@ block_21:
     }
 }
 
-#ifndef FIELD
-#define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
-#endif
 extern void Player_TransformPointByViewOrOwnerMatrix(void *, CVector3 *);
 extern void Particle_DispatchActorContactEvents(void *);
 extern void Particle_Release(void *, void *);
@@ -162,6 +160,7 @@ extern void Particle_Release(void *, void *);
  * top speed). */
 void Particle_SteerHoming(void *particle) {
     SteeringParticle *homingParticle = particle;
+    Shared_Particle *homing = particle;
     CVector3 v18;
     CVector3 v28;
     CVector3 v38;
@@ -189,7 +188,7 @@ void Particle_SteerHoming(void *particle) {
     q78 = Graphu64_BuildDirectionQuaternion(&homingParticle->direction);
     speed = sqrtf(homingParticle->velocity.x * homingParticle->velocity.x + homingParticle->velocity.y * homingParticle->velocity.y +
                              homingParticle->velocity.z * homingParticle->velocity.z);
-    owner = (*(void * *)((char *)((*(void * *)((char *)(homingParticle) + (300)))) + (472)));
+    owner = ((LevelActor *)(homing->owner))->behavior.animation;
 #line 184
     id = 2220;
     sound = ((SteeringSound *)(homingParticle->sound));
@@ -204,12 +203,12 @@ create_sound:
         ((homingParticle->sound) = ((void *)(uintptr_t)G_SoundAt(2220, *(&homingParticle->position), -1)));
 #line 194
     }
-    if ((*(void * *)((char *)(homingParticle) + (308))) != 0) {
+    if (homing->target != 0) {
         if (homingParticle->time >= g_homingParticleSteeringStartTime) {
-            (*(void **)((char *)(homingParticle) + (308)) = (void *)(0));
+            homing->target = NULL;
         }
     }
-    if ((*(void * *)((char *)(homingParticle) + (308))) == 0) {
+    if (homing->target == 0) {
 #line 201
         v58.x = 0;
         v58.y = 0;
@@ -224,8 +223,8 @@ create_sound:
             return;
         }
     } else {
-        v18 = FIELD(CVector3, (*(void * *)((char *)(homingParticle) + (308))), 8);
-        v18.y += Gobjinst_GetActorHeight((*(void * *)((char *)(homingParticle) + (308)))) * g_homingParticleTargetHeightScale;
+        v18 = ((LevelActor *)(homing->target))->position0;
+        v18.y += Gobjinst_GetActorHeight(homing->target) * g_homingParticleTargetHeightScale;
 #line 216
         Graphu64_SubtractVectors(&v68, &v18, &homingParticle->position);
     }
@@ -241,7 +240,7 @@ create_sound:
     rate = 0.0f;
     if (!(homingParticle->time < g_homingParticleTrackingDelay)) {
         rate = g_homingParticleAcquiredTurnRate;
-        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homingParticle->time) || (*(void * *)((char *)(homingParticle) + (308))) != 0) {
+        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homingParticle->time) || homing->target != 0) {
 #line 231
             rate = g_homingParticleDefaultTurnRate;
         }
@@ -256,8 +255,8 @@ create_sound:
     velocity = &homingParticle->velocity;
     Graphu64_ScaleVector(velocity, direction, speed);
     if (homingParticle->time >= g_homingParticleMotionStartTime) {
-        FIELD(s8, homingParticle, 441) = 0;
-        FIELD(s8, homingParticle, 442) = 0;
+        homing->mode1 = 0;
+        homing->mode2 = 0;
     }
     accel = Menu_ExpandFloatHighWord((s32)((SteeringSettings *)(((SteeringDescriptor *)(homingParticle->descriptor))->motion))->acceleration);
 #line 248
@@ -472,13 +471,13 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   f32 steeringBlend;
   s32 particleType;
   void *particleDescriptor;
-  ParticleAttractionTargetView *attractionTarget;
+  LevelActor *attractionTarget;
   void *motionVector;
-  ParticleAttractionTargetView *targetValue;
+  LevelActor *targetValue;
   void *unusedPointer2;
   void *velocity;
   void *nearbyActorCursor;
-  ParticleNearbyActorView *nearbyActor;
+  SharedPlayer *nearbyActor;
   particleType = particle->inst.type;
   if (particleType == 295)
   {
@@ -552,8 +551,8 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     nearbyActor = nearbyActorCursor;
     do
     {
-      nearby_height = nearbyActor->baseHeightOffset;
-      targetPosition = nearbyActor->pos;
+      nearby_height = nearbyActor->actor.eyeHeight;
+      targetPosition = nearbyActor->actor.position0;
       targetPosition.y += nearby_height;
       targetPosition.y += Gobjinst_GetActorHeight(nearbyActorCursor) * nearby_scale;
       Graphu64_SubtractVectors(&offsetToTarget, nearby_position, &particle->inst.pos);
@@ -572,10 +571,10 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
     }
     while (nearbyActorCursor != ((void *) 0));
   }
-  attractionTarget = ((ParticleAttractionTargetView *)(particle->target));
+  attractionTarget = ((LevelActor *)(particle->target));
 #line 552
   attractionTargetHeight = InstHdr_GetActorBaseOffset(attractionTarget);
-  targetPosition = attractionTarget->pos;
+  targetPosition = attractionTarget->position0;
   targetPosition.y += attractionTargetHeight;
   Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &particle->inst.pos);
   tracking_min = g_particleTrackingMinimum;
@@ -647,7 +646,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
   Particle_UpdateSineMotion(particle, 1.0f);
   return;
   block_common:
-  targetValue = ((ParticleAttractionTargetView *)(particle->target));
+  targetValue = ((LevelActor *)(particle->target));
 #line 623
 
   particleDescriptor = ((void *)(particle->desc));
@@ -656,7 +655,7 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 #line 626
   {
     targetBaseOffset = InstHdr_GetActorBaseOffset(targetValue);
-    targetPosition = targetValue->pos;
+    targetPosition = targetValue->position0;
     targetPosition.y += targetBaseOffset;
     targetPosition.y += Gobjinst_GetActorHeight(targetValue) * g_particleTrackingTargetHeightScale;
     Graphu64_SubtractVectors(&directionToTarget, &targetPosition, &particle->inst.pos);

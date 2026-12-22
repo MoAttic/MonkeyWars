@@ -18,7 +18,7 @@ typedef struct {
 } StunProtectionRules;
 
 
-extern void Gsky_StartFade(PlayerFlashView *, s32, s32, s32, s32, s32, s32, s32);
+extern void Gsky_StartFade(GameplayCamera *, s32, s32, s32, s32, s32, s32, s32);
 
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;
@@ -47,15 +47,15 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
         player->actor.flags &= ~0x01000000;
         if (((uintptr_t)(player->view))!= 0) {
 #line 48
-            if ((((PlayerFlashView *)(player->view)))->flash == 0) {
+            if ((((GameplayCamera *)(player->view)))->fadeEnabled == 0) {
 #line 49
-                Gsky_StartFade(((PlayerFlashView *)(player->view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
+                Gsky_StartFade(((GameplayCamera *)(player->view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
                               (u8) (u32) ((player->jumpCooldown * 0.06666667f - 1.5f) * 15.0f));
 #line 51
             } else {
-                (((PlayerFlashView *)(player->view)))->flash = 3;
+                (((GameplayCamera *)(player->view)))->fadeEnabled = 3;
 #line 53
-                (((PlayerFlashView *)(player->view)))->level = (u32) player->jumpCooldown;
+                (((GameplayCamera *)(player->view)))->fadeBlue = (u32) player->jumpCooldown;
 #line 54
             }
         }

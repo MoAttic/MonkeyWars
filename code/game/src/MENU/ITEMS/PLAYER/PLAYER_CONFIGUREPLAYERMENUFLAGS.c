@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 extern int Menu_CountLineChars(void *);
 #include "COMMON/ACTORRECAT260.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -61,7 +62,7 @@ void Player_SetFragTagItemFlag(struct MenuPromptKindView *record) {
 }
 
 void Player_ConfigurePlayerMenuFlags(PlayerMenuFlagContext *object) {
- if(((uintptr_t)(object->parent))) ((PlayerStateDirtyOwnerView *)(object->parent))->playerStateDirty=1;
+ if(((uintptr_t)(object->parent))) ((SharedPlayer *)(object->parent))->roundResetWordA=1;
 #line 53
  ((ControllerPakMenuActorView *)(object->actor))->flags1c0 |= 0x01800000;
 #line 54

@@ -31,9 +31,9 @@ void Playerai_StartPrimaryAttachedSound(SharedPlayer *actor, s32 soundId) {
 }
 
 void Playerai_StopPrimaryAttachedSound(void *player) {
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)((((struct PlayerLoopingSoundHandleView *) ((s8 *) player))->primarySoundHandle)))));
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)((((SharedPlayer *) player)->firstHandle)))));
 #line 34
-    (((struct PlayerLoopingSoundHandleView *) ((s8 *) player))->primarySoundHandle) = 0;
+    (((SharedPlayer *) player)->firstHandle) = 0;
 }
 
 void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId) {
@@ -61,6 +61,5 @@ void Playerai_StopSecondaryAttachedSound(void *player) {
 }
 
 void Playerai_StartTransitionState(void *player, s32 transitionParameter) {
-    (((struct PlayerWeaponTransitionParameterView *) ((s8 *) player))->transitionParameter) = transitionParameter;
     Player_SetPlayerState(player, player, 16);
 }

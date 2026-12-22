@@ -191,8 +191,7 @@ extern void DrawColorRectangle(void *, u8 *, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern s32 IsModeThirteen(void);
 extern void Playerai_UpdateViewPlayerProjection(void *, GameplayCamera *);
-struct ScreenRectangle;
-extern void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view);
+extern void Cinema_DrawSequenceOverlay(GameplayCamera *view);
 
 static inline SharedPlayer *find_owner(GameplayCamera *entity) {
     SharedPlayer *player;
@@ -341,7 +340,7 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         Playerai_UpdateViewPlayerProjection((void *)g_gameSession.menu, entity);
     }
-    Cinema_DrawSequenceOverlay((struct ScreenRectangle *)entity);
+    Cinema_DrawSequenceOverlay(entity);
 }
 
 #if defined(VERSION_US)
@@ -909,7 +908,6 @@ void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
 extern s32 g_hudReferenceViewportWidth;
-typedef struct SharedCameraOwnerView CameraOwnerView;
 typedef struct CameraRuntimeMode CameraRuntimeModeView;
 typedef struct Lights CameraFrameLights;
 typedef struct CameraFloorSurfaceView CameraFloorPolygonView;
@@ -979,17 +977,17 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     u16 clampedKickStep;
 
     CameraFrameLights *frameLights;
-    CameraOwnerView *cameraOwner;
-    CameraOwnerView *actorCursor;
+    SharedPlayer *cameraOwner;
+    SharedPlayer *actorCursor;
 
-    actorCursor = ((CameraOwnerView *)(g_transientPlayerList));
+    actorCursor = g_transientPlayerList;
 #line 826
     while (actorCursor != 0) {
-        if (((GameplayCamera *)(actorCursor->camera)) == camera) {
+        if (((GameplayCamera *)(actorCursor->view)) == camera) {
             cameraOwner = actorCursor;
             goto actor_found;
         }
-        actorCursor = ((CameraOwnerView *)(actorCursor->nextActor));
+        actorCursor = actorCursor->next;
 #line 832
     }
     cameraOwner = 0;
@@ -1025,7 +1023,7 @@ actor_found:
     Graphu64_InvertAffineMatrix(inverseRotatedView, composedViewMatrix);
     Graphu64_MultiplyAffineMatrices(worldToViewMatrix, inverseRotatedView, referenceViewMatrix);
     CopyMatrix(camera->worldToView, worldToViewMatrix);
-    if ((cameraOwner != 0) && (cameraOwner->movementFlags & 0x40) && (camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
+    if ((cameraOwner != 0) && (cameraOwner->stateTimer & 0x40) && (camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
         f32 inverseBobRateBlend;
         horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
         camera->stretchX = horizontalStretch;
@@ -1033,7 +1031,7 @@ actor_found:
         camera->stretchY = verticalStretch;
         camera->bobPhaseX = (f32) (camera->bobPhaseX + (g_frameElapsedTime * camera->bobRateX));
         camera->bobPhaseY = (f32) (camera->bobPhaseY + (g_frameElapsedTime * camera->bobRateY));
-        bobRateBlend = cameraOwner->bobSpeed * 2.5f;
+        bobRateBlend = cameraOwner->verticalSpeed * 2.5f;
         bobBlendLimit = 0.0f;
         if ((bobRateBlend < 0.0f) || (bobBlendLimit = 1.0f, (bobRateBlend > 1.0f))) {
             bobRateBlend = bobBlendLimit;

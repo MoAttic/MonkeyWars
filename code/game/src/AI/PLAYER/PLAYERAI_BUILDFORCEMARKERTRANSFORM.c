@@ -77,10 +77,10 @@ int Playerai_HasForceMarker(char *object) {
 }
 
 void Playerai_DrawForceMarker(char *player) {
-    PlayerForceMarkerHandleView *object = player;
+    SharedPlayer *object = (SharedPlayer *)player;
     s32 index;
 
-    if (object->forceMarkerModelSelector != 0) {
+    if (object->zoomMode != 0) {
         index = Scene_FindModelIdIndex(&g_world, 3204);
     } else {
         index = Scene_FindModelIdIndex(&g_world, 3205);

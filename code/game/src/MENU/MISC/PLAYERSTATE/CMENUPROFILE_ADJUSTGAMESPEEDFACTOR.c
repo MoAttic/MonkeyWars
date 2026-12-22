@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include <stdint.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -31,7 +32,7 @@ s32 CMenuProfile_HasDialogRoundProgress(void) {
     return result;
 }
 
-/* Clears menuContext->selectionPlayer's alternateDialogFlag flag and its characterKindView's characterKind, then forwards to Menu_OpenDialog. */
+/* Clears the characterKind of menuContext->selectionPlayer's record, then forwards to Menu_OpenDialog. */
 
 extern void Menu_OpenDialog(void *parent, void *list, intptr_t player, intptr_t controller, intptr_t dialogParameter);
 extern s32 g_playerMenuDialogTable;
@@ -43,19 +44,18 @@ extern s32 g_playerMenuDialogTable;
 
 
 s32 CMenuProfile_OpenPrimaryPlayerDialog(void *unused0, PlayerDialogMenuContext *menuContext) {
-    Obj1C *selectionPlayer;
+    SharedPlayer *selectionPlayer;
 
-    selectionPlayer = ((Obj1C *)(menuContext->selectionPlayer));
+    selectionPlayer = ((SharedPlayer *)(menuContext->selectionPlayer));
 #line 48
-    selectionPlayer->alternateDialogFlag = 0;
-    ((PlayerCharacterKindView *)(selectionPlayer->characterKindView))->characterKind = 0;
+    ((PlayerCharacterKindView *)(selectionPlayer->record))->characterKind = 0;
 #line 50
-    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->dialogParentBase)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
+    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->view)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->controller, selectionPlayer->playerIndex);
 #line 51
     return 1;
 }
 
-/* Sets menuContext->selectionPlayer's alternateDialogFlag flag and clears its characterKindView's characterKind, then forwards to Menu_OpenDialog. */
+/* Clears the characterKind of menuContext->selectionPlayer's record, then forwards to Menu_OpenDialog. */
 
 
 
@@ -65,14 +65,13 @@ s32 CMenuProfile_OpenPrimaryPlayerDialog(void *unused0, PlayerDialogMenuContext 
 
 
 s32 CMenuProfile_OpenAlternatePlayerDialog(void *unused0, PlayerDialogMenuContext *menuContext) {
-    Obj1C *selectionPlayer;
+    SharedPlayer *selectionPlayer;
 
-    selectionPlayer = ((Obj1C *)(menuContext->selectionPlayer));
+    selectionPlayer = ((SharedPlayer *)(menuContext->selectionPlayer));
 #line 67
-    selectionPlayer->alternateDialogFlag = 1;
-    ((PlayerCharacterKindView *)(selectionPlayer->characterKindView))->characterKind = 0;
+    ((PlayerCharacterKindView *)(selectionPlayer->record))->characterKind = 0;
 #line 69
-    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->dialogParentBase)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->dialogController, selectionPlayer->dialogParameter);
+    Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->view)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->controller, selectionPlayer->playerIndex);
 #line 70
     return 1;
 }

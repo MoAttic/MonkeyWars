@@ -30,9 +30,10 @@ struct ParticleTrailEmitterView {
     char pad28[0x100];
     CVector3 position128;
 };
-extern float Particle_GetConditionalFirstValue(struct ParticleEffect *effect);
+struct Shared_Particle;
+extern float Particle_GetConditionalFirstValue(struct Shared_Particle *effect);
 extern s32 Particle_RandomInclusiveCount(s32 maximumCount);
-extern f32 Particle_GetConditionalSecondValue(struct ParticleEffect *effect);
+extern f32 Particle_GetConditionalSecondValue(struct Shared_Particle *effect);
 extern void Particle_AdvanceRandomWhenNonzero(f32 value);
 #if defined(__has_include)
 #endif

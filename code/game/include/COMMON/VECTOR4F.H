@@ -43,7 +43,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -190,6 +189,7 @@ struct SharedPlayer {
     f32 timeScaleCountdown;
     f32 timeScale;
     f32 pendingTime;
+    void *attachedEffect; /* the effect attached to the player, cleared on respawn */
     f32 glowDuration;
     f32 spin;
     s32 spinFrame;
@@ -241,6 +241,7 @@ struct SharedPlayer {
     Matrix lasers[2];
     Matrix dots[2];
     f32 markerTransform[16];
+    Matrix aimMarkerViews[2];
     f32 turnAccumulator;
     CVector3 resetPosition;
     s32 score;

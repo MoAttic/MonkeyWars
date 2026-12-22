@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/ACTORRECAT260.H"
@@ -33,7 +34,7 @@ s32 Menu_HandleSessionOptionPage(void *unused, struct Holder *holder) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-        ((struct MusicPreviewOwnerView *)(holder->owner))->value = 0;
+        ((SharedPlayer *)(holder->owner))->controlKind = 0;
 #line 36
     }
     return 1;

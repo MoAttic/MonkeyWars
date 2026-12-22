@@ -62,8 +62,6 @@ void Geometry_QueueReset(void);
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights);
 
-struct Player;
-
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.
  * @param resource Cache handle of the model resource.

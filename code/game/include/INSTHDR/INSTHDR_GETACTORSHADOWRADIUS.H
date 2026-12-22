@@ -3,8 +3,8 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PROBE.H"
 extern const unsigned int k_InsthdrGetactorshadowradiusTrailingBytes[1];
-extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
-extern f32 InstHdr_GetInactiveActorHeight(Actor_u1 *actor);
+extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
+extern f32 InstHdr_GetInactiveActorHeight(LevelActor *actor);
 extern float InstHdr_GetTypeOneResourceValue50(void *object);
 extern void InstHdr_ProjectPositionToActorGround(void *actor, void *, void *);
 extern int InstHdr_GetTypeOneItemValue(void *actorStorage);

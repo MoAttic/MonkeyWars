@@ -28,7 +28,7 @@ extern char g_sceneCollisionStorage[];
 extern int Control_IsSnapshotActive(void);
 
 extern void Scene_SetSelection(ItemsPreviewStateB *,int,int);
-void Scene_LoadPreviewBufferB(struct SceneLoadResourcesView *state) {
+void Scene_LoadPreviewBufferB(Shared_World *state) {
  void **resource;
  int id;
  if(Control_IsSnapshotActive()==0) {

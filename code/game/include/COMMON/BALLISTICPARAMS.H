@@ -10,16 +10,6 @@
 #include "COMMON/APPROACHLOCATION.H"
 
 /* Complete records from origin/legacy shared headers and source; historical gaps retained. */
-typedef struct ParticleAttractionActorView ParticleAttractionActorView;
-struct ParticleAttractionActorView {
-    char pad0[0x8];
-    CVector3 pos; /* +0x8: src/Particle_UpdateTypedMotion_Ballisticparams.c */
-    char pad14[0x5C];
-    f32 baseHeightOffset; /* +0x70: src/Particle_UpdateTypedMotion_Ballisticparams.c */
-    char pad74[0x166C];
-    void *next;
-#line 19
-};
 
 typedef struct ParticleAttractionPositionView ParticleAttractionPositionView;
 struct ParticleAttractionPositionView {
@@ -35,7 +25,6 @@ struct BallisticParamsHolder { u32 flags; char pad4[0xA]; s16 steeringAngleLimit
 #line 32
 
 /* Phase-1 candidate; target/descriptor layouts and helper ABI remain unresolved. */
-typedef struct ParticleAttractionActorView ParticleNearbyActorView;
 typedef struct ParticleAttractionPositionView ParticleAttractionTargetView;
 extern f32 g_particleNeighborScale;
 

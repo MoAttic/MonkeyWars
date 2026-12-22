@@ -210,16 +210,16 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
 }
 
 typedef struct NavigationCollisionQuery { s32 flags, word4, word8, wordC, word10, word14, word18; } NavigationCollisionQuery;
-s32 InstHdr_GetActorMotionState(Player *);
-s32 Insthdr_GetModelCollisionFlag1(Player *);
-s32 Insthdr_IsInactiveOrCollisionOption4(Player *);
-s32 Insthdr_GetModelCollisionFlag8(Player *);
-s32 Unicol_MoveActorWithCollision(Player *, CVector3, NavigationCollisionQuery *);
+s32 InstHdr_GetActorMotionState(SharedPlayer *);
+s32 Insthdr_GetModelCollisionFlag1(SharedPlayer *);
+s32 Insthdr_IsInactiveOrCollisionOption4(SharedPlayer *);
+s32 Insthdr_GetModelCollisionFlag8(SharedPlayer *);
+s32 Unicol_MoveActorWithCollision(SharedPlayer *, CVector3, NavigationCollisionQuery *);
 void Graphu64_SubtractVectors(CVector3 *, void *, CVector3 *);
 
 /* Collisions the actor would meet moving to a point (61.44 above it), without committing the move: the actor's 0x50-byte header is saved and
  * restored around the trial move. */
-static __inline__ s32 navigationBlocked(Player *actor, CNavData *graph, s32 index) {
+static __inline__ s32 navigationBlocked(SharedPlayer *actor, CNavData *graph, s32 index) {
     CVector3 position;
     NavigationCollisionQuery query;
     u8 saved[80];
@@ -227,7 +227,7 @@ static __inline__ s32 navigationBlocked(Player *actor, CNavData *graph, s32 inde
     position = ((NavigationPoint *)navigationRecord(((NavigationBuffer *)(graph->points)), index))->position;
 #line 287
     position.y += 61.44f;
-    if (actor->kind == 1 && (actor->weaponFlags & 0x300000)) {
+    if (actor->actor.kind == 1 && (actor->actor.flags & 0x300000)) {
         query = *(NavigationCollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         mode = Insthdr_GetModelCollisionFlag1(actor);
@@ -266,7 +266,7 @@ static __inline__ s32 navigationNeighbours(CNavData *graph, s32 current, s32 *ta
 }
 /* Picks the controller's next point: follows a queued point when the actor may take it, otherwise the nearest reachable neighbour
  * (special portals and drops first while within the starting height). */
-void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
+void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor) {
     s32 targets[64];
     s32 portalIds[64];
     CVector3 delta;
@@ -284,9 +284,9 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
         portalIds[i] = -1;
     }
     found = 0;
-    climbing = actor->movementFlags & 0x2000;
-    swimming = actor->movementFlags & 0x1000;
-    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current), &actor->pos);
+    climbing = actor->actor.motionState & 0x2000;
+    swimming = actor->actor.motionState & 0x1000;
+    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current), &actor->actor.position0);
 #line 347
     if (climbing || swimming) {
         dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
@@ -303,8 +303,8 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
     if (((SharedPlayer *)actor)->computerControlled != 0 && ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0] != -1) {
 #line 359
         busy = InstHdr_GetActorMotionState(actor);
-        hanging = actor->pose == 15;
-        release = busy && !actor->active;
+        hanging = actor->actionState == 15;
+        release = busy && !actor->onGround;
         if (busy || hanging || climbing) {
             if (!release) {
                 target = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0];
@@ -315,7 +315,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
                 }
                 point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
 #line 369
-                Graphu64_SubtractVectors(&delta, &point->position, &actor->pos);
+                Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
                 if (climbing || swimming || (navigation_point_flags(point) & 0x200)) {
                     dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
                 } else {
@@ -345,7 +345,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
         portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portalIds[i]);
 #line 392
         if (!(navigation_attributes(point) & 0x300000) || swimming || climbing) {
-            Graphu64_SubtractVectors(&delta, &point->position, &actor->pos);
+            Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
             if (climbing || swimming) {
                 dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
             } else {

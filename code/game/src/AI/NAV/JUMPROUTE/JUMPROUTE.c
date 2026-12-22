@@ -14,7 +14,7 @@
 void Nav_InitTimedJumpRoute(JumpRouteActorView *actor) {
     JumpRouteControllerView *inner;
 
-    inner = ((JumpRouteControllerView *)(((struct JumpRoutePlayerView *)(actor->player))->controller));
+    inner = ((JumpRouteControllerView *)(((SharedPlayer *)(actor->player))->aiController));
 #line 18
     inner->behaviorState = 0;
     Scaled_ResetBehaviorState(inner);
@@ -35,7 +35,7 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
     s32 actor_state;
     u32 flags;
 
-    state = ((void *)(((struct JumpRoutePlayerView *)(actor->player))->controller));
+    state = ((void *)(((SharedPlayer *)(actor->player))->aiController));
 #line 38
     if ((((Shared_ControlView *)(((SharedPlayer *)(((NavigationBrainView *)state)->player))->record)))->transientFlag == 0) {
 #line 39

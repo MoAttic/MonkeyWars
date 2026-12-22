@@ -11,7 +11,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/OBJB.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
-extern void Player_ReleaseObjectHandles(ResourceHandleOwner *object);
+extern void Player_ReleaseObjectHandles(SharedPlayer *object);
 
 
 /* Resets an actor's motion state, advances its wait timer, and fires action 0x13 or 0x14 once the timer passes its limit or the game mode allows it. */
@@ -39,7 +39,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget) {
     s32 clearedActorFlags;
 
     widget->roundEndWait = 0;
-    Player_ReleaseObjectHandles(((ResourceHandleOwner *)(((uintptr_t)(widget)))));
+    Player_ReleaseObjectHandles(widget);
 #line 43
     clearedActorFlags = widget->actor.flags & 0xFF7FFFFF;
     widget->actor.flags = clearedActorFlags;

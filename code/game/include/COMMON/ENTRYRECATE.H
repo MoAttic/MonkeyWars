@@ -10,16 +10,6 @@ struct PowerupIdEntry;
 typedef struct PowerupIdEntry PowerupIdEntry;
 
 
-struct Other;
-struct Other {
-    char pad0[0x5E4];
-    s32 enabled;
-    char pad5E8[0x1224 - 0x5E8];
-    s32 lockOn[2];
-    char pad122C[0x16E0 - 0x122C];
-    void *next;
-#line 19
-};
 
 
 
@@ -31,8 +21,6 @@ struct Other {
 
 
 
-struct Other;
-typedef struct Other Other;
 
 
 

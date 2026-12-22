@@ -6,32 +6,17 @@
 #include "COMMON/BRAIN.H"
 
 #include "COMMON/VECTOR3.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 struct Brain;
 
-typedef struct Actor {
-    char pad0[8];
-    CVector3 pos;
-    char pad14[0x24];
-    s32 flags;
-    char pad3C[0x30];
-    f32 yaw;
-    char pad70[0x168];
-    void *self;
-    char pad1DC[0x3F8];
-    s32 slot;
-    char pad5D8[0xCC];
-    f32 strafe;
-    f32 forward; s32 w6AC,buttons; char pad6B4[0xDA0];
-    void *brain;
-} Actor;
 
 
 
 extern s32 g_lightingBufferIndex;
 
 extern void Nav_RunBehaviorHandler(Brain *aiController);
-extern s32 Scaled_HasLineOfSight(Brain *, Actor *);
+extern s32 Scaled_HasLineOfSight(Brain *, SharedPlayer *);
 extern void Scaled_SetBehaviourState(Brain *, s32);
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 extern f32 Scaled_ScaleCharacterSettingByDifficulty(Brain *controller);
@@ -39,41 +24,41 @@ extern s32 Graphu64_NextRandom(void);
 extern f32 Scaled_UpdateDifficultyAimJitter(Brain *aiController);
 extern f32 Nav_SteerTowardPoint(Brain *, CVector3 *, f32, f32);
 extern s32 Wheel_GetDirectionSector(f32);
-extern void Wheel_MeasureWheelClearance(Actor *, s32);
+extern void Wheel_MeasureWheelClearance(SharedPlayer *, s32);
 extern void Portal_DispatchActorBehavior(Brain *controller);
 extern s32 Route_GetRouteRelation(char *, s32, s32);
 
 
 extern void Nav_SteerAlongRoute(Brain *controller), Nav_UpdatePlayerSteering(Brain *controller);
-void Nav_UpdatePursuitStrafe(Actor *actor) {
+void Nav_UpdatePursuitStrafe(SharedPlayer *actor) {
     s32 mine, theirs, dir, route;
-    Actor *player;
-    Actor *target;
+    SharedPlayer *player;
+    SharedPlayer *target;
     Brain *brain;
     f32 speed;
     s32 pattern;
 
-    brain = ((struct Brain *)(((struct Actor *)(actor->self))->brain));
+    brain = ((struct Brain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
     Nav_RunBehaviorHandler(brain);
-    player = ((Actor *)(brain->target));
+    player = ((SharedPlayer *)(brain->target));
 #line 59
     if (player != 0) {
         if (!(brain->frames & 3)) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
         }
         brain->frames += 1;
-        target = ((struct Actor *)(((Actor *)(brain->target))->self));
+        target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 65
-        mine = (((Actor *)(brain->player)))->flags & 0x3000;
+        mine = (((SharedPlayer *)(brain->player)))->actor.motionState & 0x3000;
 #line 66
-        theirs = (target->flags & 0x3000) != 0;
+        theirs = (target->actor.motionState & 0x3000) != 0;
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
-        route = ((struct Brain *)(target->brain))->start;
+        route = ((struct Brain *)(target->aiController))->start;
         if (brain->visible != 0) {
-            if (Graphu64_GetSquaredDistance(&target->pos, &(((Actor *)(brain->player)))->pos) < 360000.0f) {
+            if (Graphu64_GetSquaredDistance(&target->actor.position0, &(((SharedPlayer *)(brain->player)))->actor.position0) < 360000.0f) {
 #line 74
                 brain->combat = 3;
                 Scaled_SetBehaviourState(brain, 7);
@@ -87,41 +72,41 @@ void Nav_UpdatePursuitStrafe(Actor *actor) {
                     brain->pattern = 2;
                 }
             }
-            Nav_SteerTowardPoint(brain, &target->pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
+            Nav_SteerTowardPoint(brain, &target->actor.position0, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
             pattern = brain->pattern;
             if (pattern == 0) {
-                dir = Wheel_GetDirectionSector(((((Actor *)(brain->player)))->yaw - 3.1415927f) - 1.5707964f);
+                dir = Wheel_GetDirectionSector(((((SharedPlayer *)(brain->player)))->actor.yaw - 3.1415927f) - 1.5707964f);
 #line 90
-                player = (((Actor *)(brain->player)));
+                player = (((SharedPlayer *)(brain->player)));
 #line 91
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-                    (((Actor *)(brain->player)))->strafe = -speed;
+                    (((SharedPlayer *)(brain->player)))->strafe = -speed;
 #line 96
                 } else {
                     goto halt;
                 }
             } else if (pattern == 1) {
-                dir = Wheel_GetDirectionSector(((((Actor *)(brain->player)))->yaw - 3.1415927f) + 1.5707964f);
+                dir = Wheel_GetDirectionSector(((((SharedPlayer *)(brain->player)))->actor.yaw - 3.1415927f) + 1.5707964f);
 #line 101
-                player = (((Actor *)(brain->player)));
+                player = (((SharedPlayer *)(brain->player)));
 #line 102
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (brain->clearance[dir] < 100.0f) {
 halt:
-                    (((Actor *)(brain->player)))->strafe = 0.0f;
+                    (((SharedPlayer *)(brain->player)))->strafe = 0.0f;
 #line 108
                     brain->pattern = 2;
                 } else {
-                    (((Actor *)(brain->player)))->strafe = speed;
+                    (((SharedPlayer *)(brain->player)))->strafe = speed;
 #line 111
                 }
             } else {
-                (((Actor *)(brain->player)))->strafe = 0.0f;
+                (((SharedPlayer *)(brain->player)))->strafe = 0.0f;
 #line 114
             }
             brain->w14 = -1;

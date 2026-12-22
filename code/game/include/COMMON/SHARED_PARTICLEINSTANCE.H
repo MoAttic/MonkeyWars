@@ -13,16 +13,11 @@ typedef struct ActorParticleMarkCrowdedActor ActorParticleMarkCrowdedActor;
 
 struct Shared_ParticleInstance;
 struct Shared_ParticleInstance {
-    char pad0[0x4];
     u16 type;
-    char pad6[0x2];
     CVector3 pos;
     s32 region;
-    char pad18[0x4];
     CVector3 velocity;
-    char pad28[0x10];
     s32 instanceFlags;
-    char pad3C[0x14];
 };
 
 
@@ -88,32 +83,6 @@ struct Shared_ParticleInstance;
 
 struct Shared_Particle;
 
-struct Shared_ParticleTarget;
-struct Shared_ParticleTarget {
-    u8 kind;
-    char reserved1[0x7];
-    CVector3 position; /* 0x08 */
-    char reserved14[0x4];
-    void *category;
-#line 92
-    char reserved1C[0x98];
-    void *drawMatrices;
-#line 94
-    void *bones;
-#line 95
-    char padBC[0x44];
-    s32 flags;
-    char pad104[0x6C];
-    s32 stateFlags;
-    s32 health;
-    char pad178[0x2C];
-    s8 typeCode;
-    char reserved1A5[0xE3];
-    void *callback;
-#line 104
-    char reserved28C[0x1158];
-    s32 extraUses;
-};
 
 
 extern float g_particleOwnerImpactDuration[2];
@@ -142,11 +111,8 @@ typedef struct Shared_Particle Shared_Particle;
 struct Shared_ParticleOwner;
 struct Shared_ParticleOwner {
     u8 kind;
-    char pad1[0x73];
     f32 orient[16]; /* 0x74: the owner's orientation (CGameObjectInstance_t m_mfOrient) */
-    char padB4[0x4C];
     s32 flags; /* 0x100: 0x300000 = a player */
-    char pad104[0xD4];
     void *player;
 #line 151
 };
@@ -194,23 +160,16 @@ struct Shared_ParticleEvents {
 };
 struct Shared_ParticleDesc {
     s32 flags;
-    char pad4[0x4];
     s8 playback; /* 0x08: CROMParticleEffect_t m_Playback */
-    char pad9;
     s8 wallBehavior; /* 0x0A: m_WallBehavior; the floor and ceiling alignments clamp to their surface when set */
-    char padB[5];
     s16 playerContactRadius;
-    char pad12[2];
     s32 renderModel;
     void *events;
 #line 205
-    char pad1C[8];
     void *scaling;
 #line 207
-    char pad28[4];
     void *sineWave;
 #line 209
-    char pad30[0x4];
     void *colors;
 #line 211
     void *fade;
@@ -219,7 +178,6 @@ struct Shared_ParticleDesc {
 struct Shared_Particle;
 struct Shared_ParticleDesc;
 struct Shared_ParticleOwner;
-struct Shared_ParticleTarget;
 struct Shared_Particle {
     Shared_ParticleInstance inst;
     CVector3 attachmentPosition;
@@ -231,14 +189,12 @@ struct Shared_Particle {
     void *desc;
 #line 226
     s32 model;
-    char pad120[0xC];
     void *owner;
 #line 229
     s32 ownerId;
     void *target;
 #line 231
     s32 handle;
-    char pad13C[4];
     f32 time;
     f32 frame;
     f32 lifetime;
@@ -263,11 +219,8 @@ struct Shared_Particle {
     s8 mode0;
     s8 mode1;
     s8 mode2;
-    char pad1BB;
     f32 restGate;
-    char pad1C0[4];
     f32 rotationScale;
-    char pad1C8[8];
     s8 space; /* reference frame the particle is placed in (-8..2): Particle_ParentTransform_SharedParticleinstance picks its parent transform, Particle_BuildMatrix_SharedParticleinstance its ground clamp */
     union {
         s8 collisionNode; /* 0x1D1: skeleton node of the target a riding particle (flags 0x10000) follows */
@@ -278,6 +231,14 @@ struct Shared_Particle {
     u8 opacity;
     u8 drawWhenHidden;
     u8 reserved1DA[2];
+    u8 activeSwooshes; /* CParticle_t m_ActiveSwooshes */
+    u8 releaseRequested; /* an effect asked to be released */
+    void *ownerTag; /* identifies the owner an effect belongs to */
+    void *list; /* the list the particle is queued on (m_pActiveList) */
+    void *last; /* previous particle in that list */
+    void *next; /* next particle in that list */
+    void *drawLast; /* previous particle in the draw list */
+    void *groupNext; /* next particle in the draw list */
 };
 /* Shared_Particle flags (CParticle_t m_dwFlags). */
 #define PARTICLE_FLAG_RIDING 0x10000 /* follows a skeleton node of its target */
@@ -312,8 +273,6 @@ enum ParticleAlignment {
 
 
 
-struct Shared_ParticleTarget;
-typedef struct Shared_ParticleTarget Shared_ParticleTarget;
 
 
 struct ParticleKindEntrySets;

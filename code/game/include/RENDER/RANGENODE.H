@@ -21,16 +21,7 @@ typedef struct Blast Blast;
 
 extern float k_teamClipFlagFortyScale;
 
-struct EventCounterPlayerView;
-struct EventCounterPlayerView {
-    char pad0[8];
-    CVector3 pos;
-    char pad14[0x16D4 - 0x14];
-    s32 alive;
-};
-
 struct EventCounterActorView;
-struct EventCounterPlayerView;
 struct EventCounterActorView {
     u8 kind;
     char pad1[0x100 - 1];
@@ -71,8 +62,6 @@ struct ParamsEventsStartActorEmitter {
 struct EventMaskActorView;
 typedef struct EventMaskActorView EventMaskActorView;
 
-struct EventCounterPlayerView;
-typedef struct EventCounterPlayerView EventCounterPlayerView;
 
 extern float k_eventUpperHeightRange;
 

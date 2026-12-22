@@ -191,7 +191,7 @@ extern NavigationSearchNode *Portal_FindSearchNode(void *, s32);
 s32 Portal_FindLinkIndex(CNavData *,s32,s32);
 s32 Scaled_AdvanceNodeQueue(AiController *);
 typedef struct GroundObject { char pad[0x18]; void *resource; } GroundObject;
-GroundObject *InstHdr_GetEnabledItemValue(Player *);
+GroundObject *InstHdr_GetEnabledItemValue(SharedPlayer *);
 extern f32 g_jumpLinkStartDistance;
 extern f32 g_jumpLinkNegativeAimTolerance;
 extern f32 g_jumpLinkPositiveAimTolerance;
@@ -204,7 +204,7 @@ extern f32 g_routeFinalNodeReach;
 void Nav_SteerAlongRoute(AiController *controller) {
     CNavData *graph = &g_navigationGraph;
     CVector3 delta;
-    Player *player;
+    SharedPlayer *player;
     NavigationPoint *point;
     NavigationPoint *goal;
     NavigationPoint *start;
@@ -222,7 +222,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
     s32 riding;
     s32 moving;
 
-    player = ((Player *)(controller->player));
+    player = ((SharedPlayer *)(controller->player));
 #line 221
     if (controller->mode != -1) {
         controller->routeComplete = 0;
@@ -232,7 +232,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
         controller->kindFourLinkActive = 0;
         if (controller->queue[0] != -1) {
                 point = Portal_GetGraphPoint(graph, controller->queue[0]);
-                pos = &((Player *)(controller->player))->pos;
+                pos = &((SharedPlayer *)(controller->player))->actor.position0;
 #line 230
                 distance = Graphu64_GetPointDistance(pos, point);
                 controller->airPitchNode = (navigation_attributes(point) & 0x300000) != 0;
@@ -330,7 +330,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 2) {
                             riding = 0;
-                            ground = InstHdr_GetEnabledItemValue(((Player *)(controller->player)));
+                            ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
 #line 324
                             if (ground != 0) {
                                 riding = ((ActorMotionResource *)(ground->resource))->kind == 2;
@@ -348,7 +348,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 3) {
                             riding = 0;
-                            ground = InstHdr_GetEnabledItemValue(((Player *)(controller->player)));
+                            ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
 #line 339
                             if (ground != 0) {
                                 riding = ((ActorMotionResource *)(ground->resource))->kind == 2;
@@ -435,7 +435,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
     CVector3 tangent;
     CVector3 *destination;
     CVector3 *position;
-    Player *player;
+    SharedPlayer *player;
     f32 value;
     f32 angle;
     f32 distance;
@@ -447,9 +447,9 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
         destination = &controller->destination;
         jumping = ((LevelActor *)controller->player)->motionState & 0x2000;
 #line 434
-        player = ((Player *)(controller->player));
+        player = ((SharedPlayer *)(controller->player));
 #line 435
-        position = &player->pos;
+        position = &player->actor.position0;
         falling = ((LevelActor *)player)->motionState & 0x1000;
         Graphu64_SubtractVectors(&delta, destination, position);
         distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
@@ -537,7 +537,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
     CVector3 steer;
     CVector3 *destination;
     CVector3 *position;
-    Player *player;
+    SharedPlayer *player;
     f32 value;
     f32 angle;
     f32 distance;
@@ -558,9 +558,9 @@ void Nav_UpdateTargetSteering(AiController *controller) {
         destination = &controller->destination;
         jumping = ((LevelActor *)controller->player)->motionState & 0x2000;
 #line 539
-        player = ((Player *)(controller->player));
+        player = ((SharedPlayer *)(controller->player));
 #line 540
-        position = &player->pos;
+        position = &player->actor.position0;
         falling = ((LevelActor *)player)->motionState & 0x1000;
         Graphu64_SubtractVectors(&delta, destination, position);
         distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
@@ -630,7 +630,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
 /* 80208000_3.CPP */
 /* Steers a computer player toward a point: measures the heading error to the point through Barrel_GetSignedAngleToPoint plus an offset, wrapped to -pi..pi, and when it exceeds the turn rate in degrees sets the player's steering at 0x69C to full lock beyond 60 degrees or to a half, quarter, eighth or tenth of lock beyond 30, 10 and 4 degrees, in the error's direction; then passes the brain's speed sum (by the player's gear at 0x594) in radians and the turn rate to Scaled_SetPitchFromAngle_Player and returns the heading error. */
 
-extern f32 Barrel_GetSignedAngleToPoint(PlayerAimActorView *, CVector3);
+extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *, CVector3);
 extern void Scaled_SetPitchFromAngle(PlayerAimBrainView *, f32);
 
 const float g_Nav_SteerAlongRouteConstantWords[9] = {
@@ -672,7 +672,7 @@ f32 Nav_SteerTowardPoint(PlayerAimBrainView *brain, CVector3 *target, f32 rate, 
     f32 limit;
     f32 scale;
 
-    angle = Barrel_GetSignedAngleToPoint(((PlayerAimActorView *)(brain->player)), *target) + offset;
+    angle = Barrel_GetSignedAngleToPoint(((SharedPlayer *)(brain->player)), *target) + offset;
 #line 651
     if (angle > 3.141593f) {
         angle -= 6.283186f;

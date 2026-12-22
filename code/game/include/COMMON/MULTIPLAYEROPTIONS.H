@@ -40,27 +40,6 @@ struct BodyPlayerUpdateStandingState {
     f32 heading;
 };
 
-struct PlayerSequenceActorView;
-struct PlayerSequenceActorView {
-    char pad0[0x14];
-    void *modelRecordIndexPointer;
-#line 44
-    char pad14[0x50 - 0x14 - sizeof(void *)];
-#line 45
-    f32 scaleX;
-    char pad50[0x54 - 0x50 - sizeof(f32)];
-    f32 scaleY;
-    char pad54[0x58 - 0x54 - sizeof(f32)];
-    f32 scaleZ;
-    char pad58[0x5DC - 0x58 - sizeof(f32)];
-    void *view;
-#line 52
-    char pad5DC[0x664 - 0x5DC - sizeof(void *)];
-#line 53
-    u32 stateFlags;
-    char pad664[0x850 - 0x664 - sizeof(u32)];
-    s32 sequenceEnabled;
-};
 
 struct BodyPlayerUpdateWadingState;
 struct BodyPlayerUpdateWadingState {
@@ -82,7 +61,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -104,7 +82,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -133,7 +110,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -150,13 +126,6 @@ struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
-struct TargetLockAttackerView;
-struct TargetLockAttackerView {
-    char pad0[0x170];
-    s8 targetProbeState;
-    char pad170[0x4BD];
-    s16 weaponId;
-};
 
 
 struct MovementDescriptor;
@@ -167,7 +136,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -203,7 +171,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -239,8 +206,6 @@ struct Tuning {
     s16 strokeSound;
 };
 
-struct PlayerWeaponsUpdatePlayerCamera;
-typedef struct PlayerWeaponsUpdatePlayerCamera PlayerWeaponsUpdatePlayerCamera;
 
 extern float g_playerFlyNegativeYawPeriod;
 
@@ -264,29 +229,6 @@ struct MovementDescriptor {
     u8 level;
 };
 
-struct PlayerWeaponsUpdatePlayerCamera;
-struct PlayerWeaponsUpdatePlayerCamera {
-    char pad0[0x5D0];
-    s32 cameraMode;
-    char pad5D4[0x5DC - 0x5D4];
-    void *view;
-#line 269
-    char pad5E0[0x6AC - 0x5E0];
-    s32 input;
-    char pad6B0[0x708 - 0x6B0];
-    f32 pitchBase;
-    char pad70C[0x718 - 0x70C];
-    f32 crouch;
-    char pad71C[0x720 - 0x71C];
-    f32 duck;
-    f32 angles[3];
-    f32 sway[3];
-    f32 eye[3];
-    char pad748[0x780 - 0x748];
-    f32 eyeOffset;
-    char pad784[0x7EC - 0x784];
-    f32 zoom;
-};
 
 struct BodyWeaponsUpdatePlayerCamera;
 struct BodyWeaponsUpdatePlayerCamera {
@@ -321,8 +263,6 @@ typedef struct Tuning Tuning;
 
 extern float g_playerFlyStrafeSpeedDecay;
 
-struct Shared_HudPlayer;
-typedef struct Shared_HudPlayer Shared_HudPlayer;
 
 struct PlayerViewSavedBytes;
 struct PlayerViewSavedBytes {
@@ -350,8 +290,6 @@ struct PlayerSequenceResourceView {
 struct PlayerSequenceResourceView;
 typedef struct PlayerSequenceResourceView PlayerSequenceResourceView;
 
-struct TargetLockAttackerView;
-typedef struct TargetLockAttackerView TargetLockAttackerView;
 
 struct PlayerGroundContactView;
 typedef struct PlayerGroundContactView PlayerGroundContactView;
@@ -377,7 +315,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -406,111 +343,7 @@ struct Shared_HudOwner {
     u8 team;
 };
 struct Shared_HudOwner;
-struct Shared_HudPlayer;
-struct Shared_HudPlayer {
-    char pad0[0xE4];
-    u16 kind;
-    char padE6[0x4F2];
-    void *owner;
-#line 413
-    char pad5DC[0x8];
-    s32 health;
-    char pad5E8[0x2];
-    s16 lives;
-    char pad5EC[0xC];
-    s16 ammo;
-    char pad5FA[0x34];
-    s16 weapon;
-    char pad630[0x248];
-    char effect[192];
-    char strokes[916];
-    char trails[116];
-    char marks[236];
-    char anim0[60];
-    char anim1[60];
-    char anim2[60];
-    char anim3[16];
-    f32 healthX;
-    f32 healthY;
-    char padEF8[0x24];
-    s32 livesAnim;
-    char padF20[0x4];
-    s32 livesShown;
-    char padF28[0x4];
-    f32 livesX;
-    f32 livesY;
-    char padF34[0x20];
-    s32 livesLast;
-    char anim5[240];
-    s32 scoreAnim;
-    char pad104C[0x4];
-    u32 scoreState;
-    char pad1054[0x4];
-    f32 scoreX;
-    f32 scoreY;
-    char pad1060[0x1C];
-    f32 alpha;
-    s32 scoreLast;
-    s32 countAnim;
-    char pad1088[0x4];
-    u32 countState;
-    char pad1090[0x4];
-    f32 countX;
-    f32 countY;
-    char pad109C[0x20];
-    s32 countLast;
-    s32 squadAnim;
-    char pad10C4[0x4];
-    u32 squadState;
-    char pad10CC[0x4];
-    f32 squadX;
-    f32 squadY;
-    char pad10D8[0x20];
-    s32 squadLast;
-    char pad10FC[0x8];
-    s32 flashState;
-    char pad1108[0x28];
-    f32 flashAlpha;
-    s32 flashHealth;
-    char pad1138[0x8];
-    s32 iconState;
-    char pad1144[0x28];
-    f32 iconAlpha;
-    s32 iconLast;
-    char pad1174[0x8];
-    s32 statusState;
-    char pad1180[0x28];
-    f32 statusAlpha;
-    s32 statusLast;
-    char pad11B0[0x1C];
-    s32 scoreFrame;
-    s32 squadFrame;
-    s32 countFrame;
-    f32 hurt;
-    char pad11DC[0x8];
-    f32 boost;
-    char pad11E8[0x44];
-    s32 fxFlags;
-    f32 fxTime;
-    char pad1234[0x4];
-    s32 fxStage;
-    char pad123C[0x84];
-    f32 zoom;
-    char pad12C4[0x8];
-    void *names[8];
-#line 498
-    char pad12EC[0x8];
-    s32 nameFades[8];
-    f32 nameWidths[8];
-    s32 nameTail;
-    s32 nameHead;
-    s32 lifeCount;
-    char pad1340[0x110];
-    s32 hideLives;
-};
 
-struct PlayerSequenceActorView;
-typedef struct PlayerSequenceActorView PlayerSequenceActorView;
 
 extern float g_playerFlyPitchInputScale[2];
 
@@ -520,7 +353,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -569,7 +401,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct ModelBlend;
 struct Mount;
@@ -593,7 +424,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -682,15 +512,6 @@ extern float g_playerFlyFallAcceleration;
 extern const f32 g_playerAimSpringAcceleration;
 extern const f32 g_playerAimSpringDamping;
 
-typedef struct DraftAimPlayer {
-    char pad0[8]; CVector3 position;
-    char pad14[0x5C]; f32 height;
-    char pad74[0x1D4]; CVector3 specialAim;
-    char pad254[0x3DA]; s16 weapon;
-    char pad630[0x10B0];
-    void *next;
-#line 712
-} DraftAimPlayer;
 typedef struct DraftAimWeapon { char pad0[0x1C]; f32 angle; } DraftAimWeapon;
 typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlobals;
 #line 715
@@ -705,16 +526,6 @@ typedef struct ThrowActor {
 #line 721
     f32 vx, vy, vz; char pad28[0x148]; ThrowState state;
 } ThrowActor;
-typedef struct ThrowPlayer {
-    char pad00[0x5DC];
-    void *effect;
-#line 725
-    char pad5E0[0x84]; u32 flags;
-    char pad668[0x58]; f32 speed;
-    char pad6C4[0x148];
-    void *selected;
-#line 728
-} ThrowPlayer;
 typedef struct ThrowPosition {
     char pad00[8]; CVector3 pos; char pad14[0x58]; f32 angle;
 } ThrowPosition;

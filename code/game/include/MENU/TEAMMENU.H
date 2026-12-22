@@ -24,37 +24,10 @@ typedef struct TeamMenuSlotView TeamMenuSlotView;
 struct Entry;
 typedef struct Entry Entry;
 
-struct TeamMenuPlayerControllerView;
-typedef struct TeamMenuPlayerControllerView TeamMenuPlayerControllerView;
-
 struct MenuCteamselectDrawTeamWheel;
 typedef struct MenuCteamselectDrawTeamWheel MenuCteamselectDrawTeamWheel;
 
 struct ControllerAxesView;
-struct TeamMenuPlayerControllerView;
-struct TeamMenuPlayerControllerView {
-    char pad0[0x698];
-    void *controller;
-#line 65
-};
-
-struct TeamWeaponRuntimePlayerView;
-struct TeamWeaponRuntimePlayerView {
-    char pad0[0x5D8];
-    void *options;
-#line 71
-    char pad5D8[0x670 - 0x5D8 - sizeof(void *)];
-#line 72
-    f32 shieldDuration;
-    char pad670[0x698 - 0x670 - sizeof(f32)];
-    void *controller;
-#line 75
-    char pad698[0x11B4 - 0x698 - sizeof(void *)];
-#line 76
-    s32 locked;
-    char pad11B4[0x11B8 - 0x11B4 - sizeof(s32)];
-    s32 lockState;
-};
 
 struct TeamMenuIconView;
 typedef struct TeamMenuIconView TeamMenuIconView;
@@ -69,9 +42,6 @@ struct Item {
     f32 width;
     f32 height;
 };
-
-struct TeamWeaponRuntimePlayerView;
-typedef struct TeamWeaponRuntimePlayerView TeamWeaponRuntimePlayerView;
 
 struct TeamMenuSelectionPairView;
 struct TeamMenuSelectionPairView {
@@ -98,9 +68,6 @@ struct TeamMenuSelectionPairView;
 typedef struct TeamMenuSelectionPairView TeamMenuSelectionPairView;
 
 
-struct TeamMenuPlayerLinksView;
-typedef struct TeamMenuPlayerLinksView TeamMenuPlayerLinksView;
-
 struct Entry;
 struct Entry {
     char pad0[0x1E];
@@ -119,16 +86,6 @@ struct TeamMenuIconView {
     s32 icon;
     f32 width;
     f32 height;
-};
-
-struct TeamMenuPlayerLinksView;
-struct TeamMenuPlayerLinksView {
-    unsigned char padding_0[1496];
-    void *options;
-#line 171
-    unsigned char padding_5DC[188];
-    void *controller;
-#line 173
 };
 
 extern float g_barrelEffectSoundMaximumPitch;
@@ -180,9 +137,7 @@ typedef struct StickPlayer { char pad00[0x698]; void *input; } StickPlayer;
 
 extern char s_selectTeamText[];
 
-struct TeamWeaponPlayer;
-typedef struct TeamWeaponPlayer TeamWeaponPlayer;
-extern void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponPlayer *player);
+extern void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, SharedPlayer *player);
 
 #if defined(__has_include)
 #endif

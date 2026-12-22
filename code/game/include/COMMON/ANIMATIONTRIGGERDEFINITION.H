@@ -240,21 +240,11 @@ typedef union {
     CVector3 v;
     Triple t;
 } Pos5324;
-typedef struct {
-    char pad0[0x8];
-    Pos5324 pos;
-    char pad14[0x4];
-    void *holder;
-#line 264
-    char pad1C[0xE4];
-    s32 flags;
-} Obj5324;
 struct Shared_World;
 extern void Rumble_SetActorStateBit(struct Shared_World *, void *, s32);
 extern void Link_DispatchActorLinks(struct LevelActor *actor, s32 eventFlags, void *eventActor);
 extern void Barrel_SpawnActorEffect(void *, s32, Triple, s32);
-struct Player;
-extern void Barrel_SpawnFlaggedEffects(struct Player *, s32 *, s32, s32, s32);
+extern void Barrel_SpawnFlaggedEffects(struct SharedPlayer *, s32 *, s32, s32, s32);
 struct RibbonWorld;
 extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, s32);
 

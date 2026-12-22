@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include <stddef.h>
 extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -23,11 +24,12 @@ typedef struct FrontendModelHeader {
     u8 prefix[28];
     u16 definitionIndex;
 } FrontendModelHeader;
+_Static_assert(sizeof(FrontendModelHeader) == 30, "the model header is 28 prefix bytes and a halfword");
 /* Scans the world's preview model id table for entries equal to id. For each one it loads the model's index and info
  * resources; when the model's actor definition has the expected character and the preview's kind, it binds model i to
  * the preview (Gobjinst_LoadModel with extra) and stops. */
 void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
-    ModelPreviewActor *previewState = &preview->sub190;
+    LevelActor *previewState = &preview->sub190;
     Shared_World *scene = &g_world;
     struct SceneModelIdTable *list = ((struct SceneModelIdTable *)(scene->modelIds));
 #line 28
@@ -119,7 +121,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     CVector3 local10;
     CVector3 local20;
     GameplayCamera *view;
-    ModelPreviewActor *draw;
+    LevelActor *draw;
     s32 saved;
     view = &g_fallbackScreenMessageEmitter;
     draw = &self->sub190;
@@ -137,12 +139,12 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         }
         Combine_ConfigurePrimitiveRenderFlags(0x33335);
         Geometry_InitializeModelRenderState();
-        draw->position = local20;
-        draw->referencePosition = local20;
+        draw->position0 = local20;
+        draw->behavior.previousPosition = local20;
         Gobjinst_RotatePoseMatrixBuffers(draw);
-        draw->position = local20;
-        draw->referencePosition = local20;
-        if (self->updatePose != 0 || draw->animationPending == 0) {
+        draw->position0 = local20;
+        draw->behavior.previousPosition = local20;
+        if (self->updatePose != 0 || draw->currentTrack.blending == 0) {
             /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
              * give the preview its own step (ui/preview_idle.h) for this one update and put the game's back. */
             const float savedStep = g_frameElapsedTime;
@@ -155,12 +157,12 @@ void Preview_DrawModelPreview(ModelPreview *self) {
             }
         }
         draw->yaw = self->angleDegrees * 0.017453294f;
-        draw->position = local20;
-        draw->referencePosition = local20;
+        draw->position0 = local20;
+        draw->behavior.previousPosition = local20;
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
-        draw->lightingZero = g_menuModelPreviewLighting;
-        draw->lightingOne = g_menuModelPreviewLighting;
+        __builtin_memcpy(&draw->lighting[0], &g_menuModelPreviewLighting, sizeof(draw->lighting[0]));
+        __builtin_memcpy(&draw->lighting[1], &g_menuModelPreviewLighting, sizeof(draw->lighting[1]));
         Geometry_FlushModelBatch();
         g_geometryFogEffectEnabled = saved;
     }
@@ -180,7 +182,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     CVector3 local70;
     CVector3 local80;
     GameplayCamera *view;
-    ModelPreviewActor *draw;
+    LevelActor *draw;
     f32 ratio;
     PreviewActorDefinition *source;
     memset(&local60, 0, sizeof(local60));

@@ -1,4 +1,5 @@
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORRECAT5E0.H"
 #include "COMMON/OWNERRECAT8V2.H"
@@ -36,7 +37,7 @@ void *g_pagerLruTail;
 ControllerInitStatusBytes g_pagerTlbSlots[6];
 Region g_pagerFirstRegion;
 u16 g_pagerPageCounters[44];
-void *g_collisionCurrentActor;
+CollisionResult *g_collisionCurrentActor;
 Shape g_collisionSurfaceExcludedFromTrace;
 u32 g_collisionNoDetachSettingsSecond[8];
 u64 g_defaultActorCollisionInfo[4];

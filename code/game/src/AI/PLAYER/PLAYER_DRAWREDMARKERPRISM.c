@@ -24,18 +24,18 @@ extern s32 g_lightingBufferIndex;
 
 extern void Fx_DrawRedParticleQuad(const void *);
 
-void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
+void Player_DrawRedMarkerPrism(SharedPlayer *player) {
     s32 red;
     s32 low;
     s32 high;
 
-    if (player->marker != 0) {
+    if (player->markerState != 0) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 0, 0,
-                                        (uintptr_t)&player->views[g_lightingBufferIndex],
-                                        &player->views[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+                                        (uintptr_t)&player->lasers[g_lightingBufferIndex],
+                                        &player->lasers[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
         Effect_Begin();
         Effect_SetOwner((uint64_t)(uintptr_t)player);
-        Effect_SetModelview(&player->views[g_lightingBufferIndex]);
+        Effect_SetModelview(&player->lasers[g_lightingBufferIndex]);
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
         Effect_SetVertexColor(true);
@@ -125,11 +125,11 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
         g_playerDeathEffectVertices[7].a = low;
         static const uint16_t indices[] = {0, 1, 4, 1, 4, 5, 1, 2, 5, 2, 5, 6, 2, 3, 6, 3, 6, 7, 3, 0, 7, 0, 7, 4};
         Effect_Check(Effect_DrawTriangles(g_playerDeathEffectVertices, 8, indices, 24));
-        if (player->second != 0) {
+        if (player->aimTarget != 0) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 1, 0,
-                                            (uintptr_t)&player->markers[g_lightingBufferIndex],
-                                            &player->markers[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-            Fx_DrawRedParticleQuad(((const void *)(&player->markers[g_lightingBufferIndex])));
+                                            (uintptr_t)&player->dots[g_lightingBufferIndex],
+                                            &player->dots[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+            Fx_DrawRedParticleQuad(((const void *)(&player->dots[g_lightingBufferIndex])));
         }
     }
 }

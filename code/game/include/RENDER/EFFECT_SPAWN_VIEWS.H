@@ -2,10 +2,6 @@
 #define RENDER_EFFECT_SPAWN_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-struct Field_s32_2E0 {
-    char pad[0x2E0];
-    s32 value;
-};
 struct TripleEventsFireWithinHeightRange {
     s32 x;
     f32 y;

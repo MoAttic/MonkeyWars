@@ -29,7 +29,7 @@ void Barrel_AddActorYaw(ActorYawView *actor, f32 yawDelta) {
 }
 
 /* 80213ED4_20.CPP */
-void Barrel_SpawnFlaggedEffects(Player *actor, s32 *emittedFlags, s32 emissionFlag, s32 primaryEffectMask, s32 secondaryEffectMask) {
+void Barrel_SpawnFlaggedEffects(SharedPlayer *actor, s32 *emittedFlags, s32 emissionFlag, s32 primaryEffectMask, s32 secondaryEffectMask) {
     s32 *entry;
 
     if ((emittedFlags[0] & emissionFlag) != 0) {
@@ -42,7 +42,7 @@ void Barrel_SpawnFlaggedEffects(Player *actor, s32 *emittedFlags, s32 emissionFl
         do {
             if ((primaryEffectMask & entry[0]) != 0) {
                 Insthdr_PlayActorGraphSound(actor,
-                              actor->pos,
+                              actor->actor.position0,
                               entry[1],
                               Graphu64_RandomBetween(g_barrelFlaggedEffectRandomRanges[0], k_barrelPrimarySoundRandomMaximum));
             }
@@ -55,7 +55,7 @@ void Barrel_SpawnFlaggedEffects(Player *actor, s32 *emittedFlags, s32 emissionFl
         do {
             if ((secondaryEffectMask & entry[0]) != 0) {
                 Insthdr_PlayActorGraphSound(actor,
-                              actor->pos,
+                              actor->actor.position0,
                               entry[1],
                               Graphu64_RandomBetween(k_barrelSecondarySoundRandomMinimum, k_barrelSecondarySoundRandomMaximum));
             }
@@ -187,15 +187,15 @@ extern void InstHdr_CopyActorPositionAndModel(void *levelActor, struct Triple va
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(value), c, d, e, f)
 #line 184
 
-void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, Player *player,
+void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, SharedPlayer *player,
                    void *positionOut, s32 *modelFlagsOut) {
     CVector3 offset;
     CVector3 position;
     f32 distance;
 
     if (player != 0) {
-        Graphu64_SubtractVectors(&offset, &((Player *)(target))->pos,
-                       &player->pos);
+        Graphu64_SubtractVectors(&offset, &((SharedPlayer *)(target))->actor.position0,
+                       &player->actor.position0);
         offset.y = 0.0f;
         Graphu64_NormalizeVec3(&offset.x);
     } else {
@@ -206,7 +206,7 @@ void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, Pl
 
     distance = Gobjinst_GetActorRadius(target) + Gobjinst_GetActorRadius(actor) + g_barrelApproachClearance;
     Graphu64_ScaleVector(&offset, &offset, distance);
-    Graphu64_AddVec3(&position, &((Player *)(target))->pos, &offset);
+    Graphu64_AddVec3(&position, &((SharedPlayer *)(target))->actor.position0, &offset);
     InstHdr_CopyActorPositionAndModel(target, position, positionOut, modelFlagsOut, 0, 0);
 }
 
@@ -231,12 +231,12 @@ void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, BarrelTarget
     targetInfo->reservedWordD = 0;
 }
 
-void Barrel_SpawnEffectsFromMask(Player *actor, s32 unused1, s32 effectMask, s32 *entry) {
+void Barrel_SpawnEffectsFromMask(SharedPlayer *actor, s32 unused1, s32 effectMask, s32 *entry) {
     if (entry[0] != 0) {
         do {
             if ((effectMask & entry[0]) != 0) {
                 Insthdr_PlayActorGraphSound(actor,
-                              actor->pos,
+                              actor->actor.position0,
                               entry[1],
                               Graphu64_RandomBetween(g_barrelEffectSoundMinimumPitch, g_barrelEffectSoundMaximumPitch));
             }

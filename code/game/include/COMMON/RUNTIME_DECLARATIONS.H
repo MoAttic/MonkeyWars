@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_RUNTIME_DECLARATIONS_H
 #define COMMON_RUNTIME_DECLARATIONS_H
+struct SharedPlayer;
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 struct Dest;
@@ -10,7 +11,6 @@ struct Shared_CallbackOwner;
 struct FadedActorRenderView;
 struct ActionFadeInput;
 struct ResourceHandle;
-struct Player;
 struct Damageable;
 struct Health;
 struct Hit;
@@ -44,6 +44,7 @@ struct OSIoMesg {
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/OWNERRECAT8V2.H"
 #include "COMMON/GROUP.H"
@@ -304,7 +305,7 @@ extern char g_geometryInitialScaleMatrix;
 
 extern int g_profileRank4LocalizedTitles[];
 
-extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct Dest *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(struct SharedPlayer *mover, struct Dest *rider);
 
 extern char g_staticDataRegionStart;
 
@@ -2405,8 +2406,6 @@ typedef struct Dest Dest;
 struct Digits;
 typedef struct Digits Digits;
 
-struct EffectActor;
-typedef struct EffectActor EffectActor;
 
 struct EffectActorModel;
 typedef struct EffectActorModel EffectActorModel;
@@ -2431,11 +2430,7 @@ typedef struct EffectParams EffectParams;
 struct EffectSystem;
 typedef struct EffectSystem EffectSystem;
 
-struct EffectEventsSpawnAttachedEffect;
-typedef struct EffectEventsSpawnAttachedEffect EffectEventsSpawnAttachedEffect;
 
-struct ParticleEffect;
-typedef struct ParticleEffect ParticleEffect;
 
 struct Ent;
 typedef struct Ent Ent;
@@ -2482,8 +2477,6 @@ typedef struct TrackOpacityKey TrackOpacityKey;
 struct SceneLoadResourcesView;
 typedef struct SceneLoadResourcesView SceneLoadResourcesView;
 
-struct LinkParticleApplyDirectionalAcceleration;
-typedef struct LinkParticleApplyDirectionalAcceleration LinkParticleApplyDirectionalAcceleration;
 
 struct ListScreenModel;
 typedef struct ListScreenModel ListScreenModel;
@@ -2497,8 +2490,6 @@ typedef struct MatchRewardsRecord MatchRewardsRecord;
 struct TypedMenuVariableView;
 typedef struct TypedMenuVariableView TypedMenuVariableView;
 
-struct JumpRoutePlayerView;
-typedef struct JumpRoutePlayerView JumpRoutePlayerView;
 
 union ModelPreviewScreen;
 typedef union ModelPreviewScreen ModelPreviewScreen;
@@ -2541,8 +2532,6 @@ typedef struct PatrolActor PatrolActor;
 struct PatrolBot;
 typedef struct PatrolBot PatrolBot;
 
-struct PatrolPlayer;
-typedef struct PatrolPlayer PatrolPlayer;
 
 struct PatrolRouteSet;
 typedef struct PatrolRouteSet PatrolRouteSet;
@@ -2625,8 +2614,6 @@ typedef struct Shared_PosePartEntry Shared_PosePartEntry;
 struct Shared_PosePartTable;
 typedef struct Shared_PosePartTable Shared_PosePartTable;
 
-struct Shared_PoseWorld;
-typedef struct Shared_PoseWorld Shared_PoseWorld;
 
 struct PolytrakScalarSampleMetadata;
 typedef struct PolytrakScalarSampleMetadata PolytrakScalarSampleMetadata;
@@ -2664,8 +2651,6 @@ typedef struct SceneActorMatchDescriptor SceneActorMatchDescriptor;
 struct JumpRouteControllerView;
 typedef struct JumpRouteControllerView JumpRouteControllerView;
 
-struct TargetSelectionObj;
-typedef struct TargetSelectionObj TargetSelectionObj;
 
 struct TextBoundsData;
 typedef struct TextBoundsData TextBoundsData;
@@ -2685,8 +2670,6 @@ typedef struct TextBoundsText TextBoundsText;
 struct TimerFrontendUpdateImageReleaseTimers;
 typedef struct TimerFrontendUpdateImageReleaseTimers TimerFrontendUpdateImageReleaseTimers;
 
-struct TrailNode;
-typedef struct TrailNode TrailNode;
 
 struct TrailState;
 typedef struct TrailState TrailState;
@@ -2694,8 +2677,6 @@ typedef struct TrailState TrailState;
 struct Variable;
 typedef struct Variable Variable;
 
-struct PlayerFlashView;
-typedef struct PlayerFlashView PlayerFlashView;
 
 struct ChannelPitchMotionView;
 typedef struct ChannelPitchMotionView ChannelPitchMotionView;
@@ -2903,7 +2884,6 @@ union ALSndpEventhandleEvent {
     } fx;
 };
 struct Access_s8_E6;
-struct NavigationBrainView;
 struct TargetFollowingActorView;
 struct TargetFollowingActorView {
     char pad0[0x1D8];
@@ -3050,40 +3030,7 @@ struct EffectActorModel {
     char pad4[0x10];
     s32 scaleModeFlag;
 };
-struct EffectActor;
 struct EffectActorModel;
-struct EffectActor {
-    u8 type;
-    char pad1[7];
-    CVector3 pos;
-    char pad14[0x48];
-    u32 flags;
-    union {
-        PackedMatrixWords matrices[2];
-        struct {
-            char pad[0x54];
-            void *matrixArray;
-#line 3718
-            char padB8[0x18];
-            void *owner;
-#line 3720
-        } link;
-    } u60;
-    char padE0[0x20];
-    u32 actorFlags;
-    char pad104[0x14];
-    void *model;
-#line 3726
-    char pad11C[0x38];
-    f32 offsetBase;
-    f32 offsetScale;
-    char pad15C[0x18];
-    CVector3 followDirection;
-    char pad180[0x50];
-    s8 effectMode;
-    char pad1D1[7];
-    s32 player;
-};
 struct CROMParticleColor_t;
 struct CROMParticleColor_t {
     u8 m_WhiteColor[3];
@@ -3170,91 +3117,16 @@ struct EffectBlock {
 _Static_assert(sizeof(EffectBlock) == 68, "pack particle effect block");
 _Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block");
 #include "COMMON/CCOLLISIONINFO2_T.H"
-struct EffectActor;
 struct EffectEntry;
-struct ParticleEffect;
-struct ParticleEffect {
-    char pad0[4];
-    u16 kind;
-    char pad6[2];
-    CVector3 pos;
-    s32 reserved14;
-    char pad18[4];
-    CVector3 velocity;
-    char pad28[0x28];
-    CVector3 startPosition;
-    u32 flags;
-    char pad60[0xB0];
-    s32 reserved110;
-    s32 reserved114;
-    void *entry;
-#line 3830
-    u32 textureAndLayer;
-    char pad120[4];
-    void *ownerId;
-#line 3833
-    void *source;
-#line 3834
-    void *owner;
-#line 3835
-    void *refCount;
-#line 3836
-    s32 followedActor;
-    s32 lightHandle;
-    s32 reserved13C;
-    f32 spreadAngle;
-    f32 initialLifeOffset;
-    f32 animationParameter;
-    s16 life;
-    u8 reserved14E;
-    s8 reserved14F;
-    f32 sampledRangesA[6];
-    CVector3 previousPosition;
-    CVector3 direction;
-    f32 sampledRangesB[6];
-    f32 alpha;
-    f32 sampledAngularRates[6];
-    CCollisionInfo2_t render;
-    s8 mode;
-    u8 boundMatrixIndex;
-    u8 rgb0[3];
-    u8 rgb1[3];
-    u8 alphaByte;
-    u8 releaseRequested;
-    char pad1DA[6];
-    f32 initialMotion;
-    void *list;
-#line 3861
-    char pad1E8[4];
-    void *next;
-#line 3863
-    s32 reserved1F0;
-    void *groupNext;
-#line 3865
-};
 struct EffectSystem;
-struct ParticleEffect;
 struct EffectSystem {
-    ParticleEffect effects[128];
+    Shared_Particle effects[128];
     IntrusiveList free;
     IntrusiveList groups;
     IntrusiveList lists[3];
     s32 resource;
     void *last;
 #line 3875
-};
-struct EffectActor;
-struct EffectEventsSpawnAttachedEffect;
-struct EffectEventsSpawnAttachedEffect {
-    char pad0[0x6C];
-    f32 scale;
-    char pad70[0x1D8 - 0x70];
-    s32 target;
-    char pad1DC[0x2A0 - 0x1DC];
-    CVector3 offset;
-    char pad2AC[0x11E8 - 0x2AC];
-    void *child;
-#line 3897
 };
 struct Ent;
 struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
@@ -3305,7 +3177,6 @@ struct Piece {
 };
 struct PieceGroup;
 struct PakMenuSlot;
-struct EffectEventsSpawnAttachedEffect;
 struct Init;
 struct Init {
     s32 id;
@@ -3333,13 +3204,7 @@ struct ParamsParticleApplyDirectionalAcceleration {
     u16 accel;
     u16 limit;
 };
-struct LinkParticleApplyDirectionalAcceleration;
 struct ParamsParticleApplyDirectionalAcceleration;
-struct LinkParticleApplyDirectionalAcceleration {
-    char pad[48];
-    void *params;
-#line 3989
-};
 struct ListScreenModel;
 struct ListScreenModel {
     char data[192];
@@ -3377,13 +3242,7 @@ struct JumpRouteControllerView {
     u8 pad300[0x320 - 0x300];
     s32 jumpTimer;
 };
-struct JumpRoutePlayerView;
 struct JumpRouteControllerView;
-struct JumpRoutePlayerView {
-    u8 pad0[0x1454];
-    void *controller;
-#line 4073
-};
 union ModelPreviewScreen;
 typedef struct ModelPreviewRow { s32 model; s32 state; s32 fade; s32 holdTicks; s32 image; } ModelPreviewRow;
 union ModelPreviewScreen {
@@ -3410,7 +3269,6 @@ struct PickupGoalAvailabilityNode {
 };
 struct OSTimer_s;
 
-struct LinkParticleApplyDirectionalAcceleration;
 struct DirectionalAccelerationParticle;
 struct DirectionalAccelerationParticle {
     char pad[28];
@@ -3458,12 +3316,6 @@ struct PatrolBot {
     u8 pad10[0x214];
     s32 route;
     s32 routePos;
-};
-struct PatrolPlayer;
-struct PatrolPlayer {
-    u8 pad0[0x1454];
-    void *bot;
-#line 4200
 };
 struct PatrolActor;
 struct PatrolActor {
@@ -3535,14 +3387,6 @@ struct PlayerRankInner {
     void *text;
 #line 4269
 };
-struct PlayerFlashView;
-struct PlayerFlashView {
-    char pad0[0x544];
-    s32 flash;
-    char pad548[0x54D - 0x548];
-    u8 level;
-};
-struct PlayerFlashView;
 struct AudioSoundPlayerOwnerView;
 struct SlotCC;
 struct SlotCC {
@@ -3590,7 +3434,6 @@ struct ResultsHeadingCharacter {
 #line 4338
     char pad4[0x70 - 4];
 };
-struct JumpRoutePlayerView;
 struct JumpRouteActorView;
 struct JumpRouteActorView {
     u8 pad0[0x1D8];
@@ -3618,7 +3461,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3638,7 +3480,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3659,7 +3500,6 @@ struct Body;
 struct Character;
 struct Controller;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3745,13 +3585,6 @@ struct Shared_PosePart {
     CVector3 twistAxis;
     char pad24[0x44];
 };
-struct Shared_PoseWorld;
-struct Shared_PoseWorld {
-    char pad0[0x1218];
-    s32 impactTwistPending;
-    char pad121C[0xA4];
-    f32 scale;
-};
 
 struct Shared_PoseContext;
 struct Shared_PoseContext {
@@ -3811,23 +3644,6 @@ struct StyleNextState {
     void *label;
 #line 4610
     char text[1];
-};
-struct TargetSelectionObj;
-struct TargetSelectionObj {
-    char pad0[8];
-    CVector3 pos;
-    char pad14[0x100 - 0x14];
-    s32 flags;
-    char pad104[0x1D8 - 0x104];
-    void *owner;
-#line 4620
-    char pad1DC[0x5D8 - 0x1DC];
-    void *slot;
-#line 4622
-    char pad5DC[0x5E4 - 0x5DC];
-    s32 active;
-    char pad5E8[0x122C - 0x5E8];
-    s32 status;
 };
 struct TextBoundsData;
 struct TextBoundsDescriptor;
@@ -3933,8 +3749,6 @@ struct ScreenMenuFinishTabOptionsTransition;
 struct LevelActor;
 struct ToggleRowTextView;
 
-struct PlayerMenuResumeActor;
-typedef struct PlayerMenuResumeActor PlayerMenuResumeActor;
 struct ActorPakEnterPlayerOptions;
 typedef struct ActorPakEnterPlayerOptions ActorPakEnterPlayerOptions;
 struct Behaviour;
@@ -3974,8 +3788,6 @@ struct ProfileModeSelectionPlayer;
 typedef struct ProfileModeSelectionPlayer ProfileModeSelectionPlayer;
 struct OwnerPakBeginProfileLoad;
 typedef struct OwnerPakBeginProfileLoad OwnerPakBeginProfileLoad;
-struct OwnerCMenuProfileUpdateProfileModeLabel;
-typedef struct OwnerCMenuProfileUpdateProfileModeLabel OwnerCMenuProfileUpdateProfileModeLabel;
 struct PlayerProfileView;
 typedef struct PlayerProfileView PlayerProfileView;
 struct AudioScene;
@@ -3992,8 +3804,6 @@ struct Shared_ParticleFade;
 typedef struct Shared_ParticleFade Shared_ParticleFade;
 struct SourceWeaponApplyScaledSideYaw;
 typedef struct SourceWeaponApplyScaledSideYaw SourceWeaponApplyScaledSideYaw;
-struct ParticleSwooshAttachment;
-typedef struct ParticleSwooshAttachment ParticleSwooshAttachment;
 struct StateInfo;
 typedef struct StateInfo StateInfo;
 struct TablePakUpdateDialogList;

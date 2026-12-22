@@ -255,32 +255,6 @@ struct MenuPlayerScissorRect {
 struct AttachmentEventTableView;
 typedef struct AttachmentEventTableView AttachmentEventTableView;
 
-struct NavigationBrainView;
-struct NavigationBrainView {
-    void *player;
-#line 260
-    s32 node;
-    char pad8[4];
-    s32 nextNode;
-    char pad10[0x3C - 0x10];
-    void *candidates[10], *target, *routeObject;
-    char pad6C[0x214 - 0x6C];
-    void *table, *behaviour;
-    s32 behaviourId;
-    s32 state;
-    char pad224[8];
-    s32 goal;
-    char pad230[0xC];
-    s32 triggerLatch; /* 0x23C */
-    char pad240[0x28C - 0x240];
-    void *preferred;
-    char pad290[0x2FC - 0x290];
-    s32 postRouteInitReset;
-    char pad300[0x14];
-    s32 busy;
-    char pad318[8];
-    s32 jumpTimer;
-};
 
 struct BarrelTargetInfo;
 struct BarrelTargetInfo {
@@ -429,11 +403,6 @@ typedef struct ControllerPortOwnerView ControllerPortOwnerView;
 struct MapBlockAllocatorView;
 typedef struct MapBlockAllocatorView MapBlockAllocatorView;
 
-struct PlayerStateDirtyOwnerView;
-struct PlayerStateDirtyOwnerView {
-    char pad0[0x85C];
-    s32 playerStateDirty;
-};
 
 
 struct UnitMtx;
@@ -681,13 +650,7 @@ struct Desc {
     s32 caps[4];
 };
 
-struct PlayerSettingsOwnerView;
 struct PlayerOptions;
-struct PlayerSettingsOwnerView {
-    char pad[0x5D8];
-    void *settings;
-#line 699
-};
 
 
 
@@ -807,7 +770,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -858,14 +820,8 @@ struct MenuStyle {
     s32 panelDisablesShadow;
 };
 
-struct MusicPreviewOwnerView;
-struct MusicPreviewOwnerView {
-    char pad[0x5D0];
-    s32 value;
-};
 
 struct Holder;
-struct MusicPreviewOwnerView;
 struct Holder {
     char pad[0x1C];
     void *owner;
@@ -991,15 +947,8 @@ struct RecordCMenuProfileUpdateProfileModeLabel {
     s8 mode;
 };
 
-struct OwnerCMenuProfileUpdateProfileModeLabel;
 struct RecordCMenuProfileUpdateProfileModeLabel;
-struct OwnerCMenuProfileUpdateProfileModeLabel {
-    char pad[0x5D8];
-    void *record;
-#line 1049
-};
 struct MenuCMenuProfileUpdateProfileModeLabel;
-struct OwnerCMenuProfileUpdateProfileModeLabel;
 
 
 
@@ -1249,16 +1198,6 @@ typedef struct TripleEventsFireWithinHeightRange TripleEventsFireWithinHeightRan
 struct PlayerRecord;
 typedef struct PlayerRecord PlayerRecord;
 
-struct Shared_HudView;
-struct Shared_HudView {
-    char pad0[0x24];
-    s32 flags;
-    char pad28[0x274];
-    f32 width;
-    f32 height;
-    f32 x;
-    f32 y;
-};
 
 struct ALEventListItem;
 typedef struct ALEventListItem ALEventListItem;
@@ -1476,12 +1415,6 @@ struct SequencePromptRequestView;
 
 extern int g_resourceLoadBusyPriority;
 
-struct NavigationActorWordBrainView;
-struct NavigationActorWordBrainView {
-    char pad0[0x1454];
-    void *brainWords;
-#line 1571
-};
 
 
 struct TripleEventsFireWithinHeightRange;
@@ -1743,8 +1676,6 @@ struct ListPreviousLinkView;
 typedef struct ListPreviousLinkView ListPreviousLinkView;
 
 
-struct NavigationBrainView;
-typedef struct NavigationBrainView NavigationBrainView;
 
 
 struct TrackRequestIds;
@@ -1926,8 +1857,6 @@ struct ResourceShortIdView {
 
 
 
-struct Shared_HudView;
-typedef struct Shared_HudView Shared_HudView;
 
 
 struct MenuOptionLabelView;
@@ -1978,8 +1907,6 @@ struct OSPifRam;
 typedef struct OSPifRam OSPifRam;
 
 
-struct NavigationActorWordBrainView;
-typedef struct NavigationActorWordBrainView NavigationActorWordBrainView;
 
 
 
@@ -2048,10 +1975,9 @@ struct ControllerProfile;
 struct ControllerProfile {
     s32 connected; /* 0x00 */
     s8 port; /* 0x04 */
-    u8 padding005[3];
-    s32 reservedWordA;
-    s32 reservedWordB;
-    s32 reservedWordC;
+    s32 connectResetWord1; /* 0x08 */
+    s32 connectResetWord2; /* 0x0C */
+    s32 connectResetWord3; /* 0x10 */
     s32 inputPreviousButtons;
     s32 inputButtons; /* 0x18 */
     u32 inputPressedButtons; /* 0x1C */
@@ -2070,7 +1996,6 @@ struct ControllerProfile {
     s32 mode; /* 0xCC */
     f32 pakAmount; /* 0xD0 */
     f32 pakTimer; /* 0xD4 */
-    u8 reservedD8[0x68]; /* 0xD8 */
     struct RumbleNodePoolView effectPool; /* 0x140 */
     struct RumbleEffectNode effectNodes[3]; /* 0x16C */
     s32 reset; /* 0x220 */

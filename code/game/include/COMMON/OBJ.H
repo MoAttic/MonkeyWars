@@ -64,8 +64,6 @@ typedef struct Result Result;
 
 extern float k_turretVerticalAimUpperLimit;
 
-struct TurretPlayerRelation;
-typedef struct TurretPlayerRelation TurretPlayerRelation;
 
 struct Hook;
 struct Obj;
@@ -82,17 +80,6 @@ struct Obj {
 struct TurretRiderTargetView;
 typedef struct TurretRiderTargetView TurretRiderTargetView;
 
-struct TurretPlayerRelation;
-struct TurretPlayerRelation {
-    char pad[0x1D8];
-    void *linked;
-#line 81
-    char pad1DC[0x5D8 - 0x1DC];
-    void *info;
-#line 83
-    char pad5DC[0x5E4 - 0x5DC];
-    int active;
-};
 
 
 struct Segment;

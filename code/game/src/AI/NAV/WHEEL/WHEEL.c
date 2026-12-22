@@ -7,31 +7,31 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "TYPES.H"
 #include "AI/NAV/WHEEL.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 /* Probes one of a vehicle's eight wheel rays: casts from the vehicle position to its scaled wheel offset
  * through Unicol_SweepActorMotion and stores the wheel's reach as the XZ distance to whatever was hit (diagonals
  * scaled by 1/sqrt 2, components tested against the zeroed y), or the full ray length on a miss. */
 extern CVector3 g_actorRadialDirections[8];
-extern void *g_collisionCurrentActor;
-extern f32 InstHdr_GetActorReach(Player *);
-extern f32 Gobjinst_GetActorRadius(Player *);
-extern f32 Gobjinst_GetActorHeight(Player *);
-extern f32 InstHdr_GetActorBaseOffset(Player *);
-extern s32 Unicol_SweepActorMotion(Player *, CVector3, CVector3, CCollisionInfo2_t *, f32, f32, f32, f32);
-void Wheel_MeasureWheelReach(Player *player, s32 wheel) {
+extern f32 InstHdr_GetActorReach(SharedPlayer *);
+extern f32 Gobjinst_GetActorRadius(SharedPlayer *);
+extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
+extern f32 InstHdr_GetActorBaseOffset(SharedPlayer *);
+extern s32 Unicol_SweepActorMotion(SharedPlayer *, CVector3, CVector3, CCollisionInfo2_t *, f32, f32, f32, f32);
+void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel) {
     CVector3 from;
     CVector3 to;
     CVector3 delta;
     f32 a;
     f32 b;
     f32 c;
-    from = player->pos;
+    from = player->actor.position0;
     to = g_actorRadialDirections[wheel];
-    to.x *= ((struct AiController *)(player->controller))->length;
+    to.x *= ((struct AiController *)(player->aiController))->length;
 #line 31
-    to.y *= ((struct AiController *)(player->controller))->length;
+    to.y *= ((struct AiController *)(player->aiController))->length;
 #line 32
-    to.z *= ((struct AiController *)(player->controller))->length;
+    to.z *= ((struct AiController *)(player->aiController))->length;
 #line 33
     to.x += from.x;
     to.y += from.y;
@@ -41,38 +41,38 @@ void Wheel_MeasureWheelReach(Player *player, s32 wheel) {
     b = Gobjinst_GetActorRadius(player);
     c = Gobjinst_GetActorHeight(player);
     if (Unicol_SweepActorMotion(player, from, to, &g_particleCollisionProbeResult, a, b, c, InstHdr_GetActorBaseOffset(player))) {
-        delta = ((SweepHit *)(g_collisionCurrentActor))->pos;
+        delta = g_collisionCurrentActor->point;
         delta.x -= from.x;
         delta.y = 0.0f;
         delta.z -= from.z;
         if (delta.x != delta.y) {
             if (delta.z == delta.y) {
-                ((struct AiController *)(player->controller))->reach[wheel] = ((delta.x) < (delta.y) ? -(delta.x) : (delta.x));
+                ((struct AiController *)(player->aiController))->reach[wheel] = ((delta.x) < (delta.y) ? -(delta.x) : (delta.x));
 #line 48
             } else {
-                ((struct AiController *)(player->controller))->reach[wheel] = (((delta.x) < (delta.y) ? -(delta.x) : (delta.x)) + ((delta.z) < (delta.y) ? -(delta.z) : (delta.z))) * 0.70710677f;
+                ((struct AiController *)(player->aiController))->reach[wheel] = (((delta.x) < (delta.y) ? -(delta.x) : (delta.x)) + ((delta.z) < (delta.y) ? -(delta.z) : (delta.z))) * 0.70710677f;
 #line 50
             }
         } else if (delta.z != delta.y) {
-            ((struct AiController *)(player->controller))->reach[wheel] = ((delta.z) < (delta.y) ? -(delta.z) : (delta.z));
+            ((struct AiController *)(player->aiController))->reach[wheel] = ((delta.z) < (delta.y) ? -(delta.z) : (delta.z));
 #line 53
         }
     } else {
-        ((struct AiController *)(player->controller))->reach[wheel] = ((struct AiController *)(player->controller))->length;
+        ((struct AiController *)(player->aiController))->reach[wheel] = ((struct AiController *)(player->aiController))->length;
 #line 56
     }
 }
 
 /* Stores the clearance reached before step I: (I - 1) x REACH, never below 0. */
-static inline void storeClearance(Player *player, s32 wheel, s32 i, f32 reach) {
-    ((struct AiController *)(player->controller))->clearance[wheel] = (i - 1 >= 0 ? i - 1 : 0) * reach;
+static inline void storeClearance(SharedPlayer *player, s32 wheel, s32 i, f32 reach) {
+    ((struct AiController *)(player->aiController))->clearance[wheel] = (i - 1 >= 0 ? i - 1 : 0) * reach;
 #line 62
 }
 /* Walks wheel ray WHEEL outward from the vehicle in steps of 2.25 x its reach, probing the ground under
  * each step (Unicol_SweepActorMotion), and stores in the clearance table the distance covered before a probe
  * misses, lands on a kind 5/6 surface or drops more than 100; it stays 100 when the ray is shorter
  * than the reach. */
-void Wheel_MeasureWheelClearance(Player *player, s32 wheel) {
+void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel) {
     CVector3 position;
     CVector3 below;
     CVector3 step;
@@ -84,10 +84,10 @@ void Wheel_MeasureWheelClearance(Player *player, s32 wheel) {
     f32 base;
     s32 steps;
     s32 i;
-    ((struct AiController *)(player->controller))->clearance[wheel] = 100.0f;
+    ((struct AiController *)(player->aiController))->clearance[wheel] = 100.0f;
 #line 80
     reach = InstHdr_GetActorReach(player);
-    length = ((struct AiController *)(player->controller))->clearance[wheel];
+    length = ((struct AiController *)(player->aiController))->clearance[wheel];
 #line 82
     if (length < reach) {
         return;
@@ -100,7 +100,7 @@ void Wheel_MeasureWheelClearance(Player *player, s32 wheel) {
     radius = Gobjinst_GetActorRadius(player);
     height = Gobjinst_GetActorHeight(player);
     base = InstHdr_GetActorBaseOffset(player);
-    position = player->pos;
+    position = player->actor.position0;
     surface.dwFlags = 0xC008;
     surface.InstanceBehavior = 1;
     surface.WallBehavior = 1;
@@ -120,11 +120,11 @@ void Wheel_MeasureWheelClearance(Player *player, s32 wheel) {
             storeClearance(player, wheel, i, reach);
             return;
         }
-        if (((SweepHit *)(g_collisionCurrentActor))->kind == 5 || ((SweepHit *)(g_collisionCurrentActor))->kind == 6) {
+        if (g_collisionCurrentActor->kind == 5 || g_collisionCurrentActor->kind == 6) {
             storeClearance(player, wheel, i, reach);
             return;
         }
-        if (((SweepHit *)(g_collisionCurrentActor))->pos.y <= below.y - 100.0f) {
+        if (g_collisionCurrentActor->point.y <= below.y - 100.0f) {
             storeClearance(player, wheel, i, reach);
             return;
         }
@@ -139,7 +139,7 @@ void Wheel_PrepareProbeSegments(AiController *controller) {
     CVector3 a, b;
     f32 angle, zero, yA, yB;
     s32 i;
-    angle = ((Player *)(controller->player))->heading;
+    angle = ((SharedPlayer *)(controller->player))->actor.yaw;
 #line 133
     angle -= 3.1415927f;
     angle += 0.3926991f;
@@ -176,8 +176,8 @@ void Wheel_PrepareProbeSegments(AiController *controller) {
    Wheel_MeasureWheelClearance, advances the frame at 0x1CC and returns 0. */
 
 
-void Wheel_MeasureWheelReach(Player *player, s32 wheel);
-void Wheel_MeasureWheelClearance(Player *player, s32 wheel);
+void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel);
+void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
 
 int Wheel_AdvanceWheelProbe(WheelProbeClipState *p) {
     if (p == 0) {
@@ -188,9 +188,9 @@ int Wheel_AdvanceWheelProbe(WheelProbeClipState *p) {
         return 1;
     }
     if (p->frame < 8) {
-        Wheel_MeasureWheelReach(((Player *)(p->clip)), p->frame);
+        Wheel_MeasureWheelReach(((SharedPlayer *)(p->clip)), p->frame);
 #line 180
-        Wheel_MeasureWheelClearance(((Player *)(p->clip)), p->frame);
+        Wheel_MeasureWheelClearance(((SharedPlayer *)(p->clip)), p->frame);
 #line 181
         p->frame++;
         return 0;

@@ -31,8 +31,8 @@ void Particle_RecycleReleasedEffects(void *recycleSystem) {
     s32 active_mask;
     s32 flagged_offset;
     s32 head_offset;
-    ParticleEffect *effect;
-    ParticleEffect *next;
+    Shared_Particle *effect;
+    Shared_Particle *next;
     u8 *head_cursor;
 
     i = 0;
@@ -45,23 +45,23 @@ void Particle_RecycleReleasedEffects(void *recycleSystem) {
         if (next != 0) {
             do {
                 effect = next;
-                next = ((ParticleEffect *)(next->next));
+                next = ((Shared_Particle *)(next->next));
 #line 49
                 flags = effect->flags;
                 if (flags & 0x100) {
                   if (!(flags & 0x800)) {
                     Particle_FinishActorEffects(effect);
-                    if (effect->releaseRequested != 0) {
+                    if (effect->activeSwooshes != 0) {
                         Particle_UpdateMatrix(effect);
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, effect);
                     }
-                    lightHandle = effect->lightHandle;
+                    lightHandle = effect->handle;
                     if (lightHandle != 0) {
                         Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(lightHandle)));
 #line 60
-                        effect->lightHandle = 0;
+                        effect->handle = 0;
                     }
-                    referenceCount = ((s32 *)(effect->refCount));
+                    referenceCount = ((s32 *)(uintptr_t)(effect->ownerId));
 #line 63
                     if (referenceCount != 0) {
                         *referenceCount -= 1;

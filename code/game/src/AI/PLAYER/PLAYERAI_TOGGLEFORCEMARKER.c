@@ -35,12 +35,12 @@ void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) {
     CVector3 *input_ptr;
     MatrixF *matrix_ptr;
 
-    PlayerForceMarkerOwnerView *object = player;
+    SharedPlayer *object = player;
     PlayerForceMarkerMatrixView *owner;
 
     input = *point;
     input_ptr = &input;
-    matrix_ptr = ((MatrixF *)(object->transformOwner));
+    matrix_ptr = ((MatrixF *)(object->view));
 #line 44
 
     if (matrix_ptr != 0) {

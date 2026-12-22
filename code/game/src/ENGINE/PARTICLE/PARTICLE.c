@@ -12,7 +12,8 @@
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "FX/PARTICLE_ATTACHMENT.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 
 /* Updates a particle for one frame: halves the frame step for particles owned by a slowed object, measures its bounding
@@ -22,8 +23,6 @@
  * surface it hit and runs the collision responses its descriptor allows. g_frameElapsedTime (the frame step) is restored on
  * every exit after the early time check. */
 extern float g_frameElapsedTime;
-
-extern void *g_collisionCurrentActor;
 
 
 
@@ -107,7 +106,7 @@ extern unsigned char Region_GetModelBlendByte58(s32);
 void Particle_Update(Shared_Particle *particle) {
     Box bounds;
     Shared_ParticleOwner *owner;
-    Shared_ParticleTarget *target;
+    LevelActor *target;
     SharedPlayer *player;
     f32 savedStep;
     f32 extent;
@@ -158,7 +157,7 @@ void Particle_Update(Shared_Particle *particle) {
         particle->quiver = newShake;
     }
     if (particle->flags & 0x10000) {
-        target = ((Shared_ParticleTarget *)(particle->target));
+        target = ((LevelActor *)(particle->target));
 #line 161
         switch (particle->inst.type) {
             default:
@@ -181,7 +180,7 @@ void Particle_Update(Shared_Particle *particle) {
 #if defined(VERSION_DE)
                 bounce = 1;
 #elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-                if (target->health == 0) {
+                if (target->behavior.health == 0) {
                     bounce = 1;
                 }
 #endif
@@ -212,22 +211,22 @@ void Particle_Update(Shared_Particle *particle) {
                 } else if (!(target->flags & 0x100)) {
                     die = 1;
                 } else if (target->flags & 0x300000) {
-                    die = (f32)target->health <= 0.0f;
+                    die = (f32)target->behavior.health <= 0.0f;
                 } else {
-                    die = target->stateFlags & 0x20;
+                    die = target->behavior.flags & 0x20;
                 }
 #endif
                 bounce = 0;
                 break;
             case 11:
                 die = 0;
-                if (target->typeCode != 33 || !(target->flags & 0x100)) {
+                if (target->behavior.state != 33 || !(target->flags & 0x100)) {
                     bounce = 1;
                 }
                 break;
             case 4:
                 die = 0;
-                if (target->typeCode != 32 || !(target->flags & 0x100)) {
+                if (target->behavior.state != 32 || !(target->flags & 0x100)) {
                     bounce = 1;
                 }
                 break;
@@ -308,7 +307,7 @@ void Particle_Update(Shared_Particle *particle) {
     particle->rot.x += particle->rotSpeed.x * g_frameElapsedTime;
     particle->rot.y += particle->rotSpeed.y * g_frameElapsedTime;
     particle->rot.z += particle->rotSpeed.z * g_frameElapsedTime;
-    ((ParticleAttachmentState *)(g_collisionCurrentActor))->direction = particle->inst.velocity;
+    g_collisionCurrentActor->direction = particle->inst.velocity;
     Particle_DispatchSpatialContactEvents(particle);
     influenceRange = ((struct Shared_ParticleDesc *)(particle->desc))->playerContactRadius;
 #line 311
@@ -387,7 +386,7 @@ void Particle_Update(Shared_Particle *particle) {
             if (particle->flags & 0x100) {
                 if (((void *)(g_currentActorInstance.actor))!= NULL) {
 #line 379
-                    if ((particle->collisionFlags & 0x4000) && ((Shared_ParticleTarget *)(g_currentActorInstance.actor))->kind == 0) {
+                    if ((particle->collisionFlags & 0x4000) && ((LevelActor *)(g_currentActorInstance.actor))->kind == 0) {
 #line 380
                         Particle_ApplyImpactResponse(particle);
                     } else {
@@ -461,8 +460,8 @@ void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
                 position = particle->inst.velocity;
             }
             rotation = Graphu64_BuildDirectionQuaternion(&position);
-            Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)particle,
-                          ((struct EffectActor *)(particle->owner)),
+            Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, particle,
+                          ((particle->owner)),
 #line 447
                           ((s32 *)(particle->ownerId)),
                           ((s32)((uintptr_t)(particle->target))), kind,
@@ -532,8 +531,8 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
             position = particle->inst.velocity;
         }
         rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)particle,
-                      ((struct EffectActor *)(particle->owner)),
+        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, particle,
+                      ((particle->owner)),
 #line 512
                       ((s32 *)(particle->ownerId)),
                       ((s32)((uintptr_t)(particle->target))), kind,
@@ -596,8 +595,8 @@ void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
             position = particle->inst.velocity;
         }
         rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)particle,
-                      ((struct EffectActor *)(particle->owner)),
+        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, particle,
+                      ((particle->owner)),
 #line 569
                       ((s32 *)(particle->ownerId)),
                       ((s32)((uintptr_t)(particle->target))), kind,
@@ -657,8 +656,8 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
             position = particle->inst.velocity;
         }
         rotation = Graphu64_BuildDirectionQuaternion(&position);
-        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)particle,
-                      ((struct EffectActor *)(particle->owner)),
+        Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, particle,
+                      ((particle->owner)),
 #line 624
                       ((s32 *)(particle->ownerId)),
                       ((s32)((uintptr_t)(particle->target))), kind,
@@ -708,13 +707,13 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     f32 localTransform[16];
     f32 inverse[16];
     CVector3 direction;
-    Shared_ParticleTarget *attached;
-    ParticleAttachmentState *scene;
-    attached=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
+    LevelActor *attached;
+    CollisionResult *scene;
+    attached=((LevelActor *)(g_currentActorInstance.actor));
 #line 675
     if (transform) Graphu64_InvertAffineMatrix(inverse, transform);
     else {
-        Graphu64_ConvertMatrixToFloat(localTransform, &((PackedMatrixWords *)(attached->drawMatrices))[g_currentActorInstance.matrixIndex]);
+        Graphu64_ConvertMatrixToFloat(localTransform, &((PackedMatrixWords *)(attached->animationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 678
         Graphu64_InvertAffineMatrix(inverse, localTransform);
     }
@@ -753,14 +752,14 @@ void Particle_HitTarget(void *particle) {
     f32 boneMatrix[16];
     s32 handle, mode, enabled, hasMatrix, action, special;
     s32 model, effect, sound, extraEffect; u16 type;
-    Shared_ParticleTarget *source, *owner, *hit;
+    LevelActor *source, *owner, *hit;
     void *other;
     struct Shared_ParticleEvents *actions;
     struct Shared_ParticleEvents *extraActions;
     struct Shared_ParticleDesc *definition;
     s32 draw;
     owner=0;
-    source=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
+    source=((LevelActor *)(g_currentActorInstance.actor));
 #line 722
     enabled=1;
     special=0;
@@ -775,28 +774,28 @@ void Particle_HitTarget(void *particle) {
         if (action!=9) {
             action=g_currentActorInstance.bounds.effectKind;
             if (actor->particle.inst.type==13) action=4;
-            owner=((Shared_ParticleTarget *)(g_currentActorInstance.actor));
+            owner=((LevelActor *)(g_currentActorInstance.actor));
 #line 735
             if (owner->flags&0x3000000) {
-                Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
+                Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 737
                 hasMatrix=1;
                 if (owner->flags&0x1000000) {
-                    Gobjinst_ApplyImpactBoneTwist(owner, &owner->stateFlags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.matrixIndex);
+                    Gobjinst_ApplyImpactBoneTwist(owner, &owner->behavior.flags, boneMatrix, g_currentActorInstance.origin, g_currentActorInstance.direction, g_currentActorInstance.matrixIndex);
                 }
                 if (owner->flags&0x2000000) {
                     type=actor->particle.inst.type;
                     if (type==298 || type==306) {
-                        if (*((s32 *)(owner->category))==11) {
+                        if (*((s32 *)(owner->definition))==11) {
 #line 745
-                            special=owner->extraUses<1;
-                            if (special) owner->extraUses++;
+                            special=((SharedPlayer *)(owner))->extraUses<1;
+                            if (special) ((SharedPlayer *)(owner))->extraUses++;
                         }
                     }
                     if (actor->particle.inst.type==86 || actor->particle.inst.type==2 || actor->particle.inst.type==294 || actor->particle.inst.type==15 ||
                         special || (actor->particle.inst.type==11 && (g_particleAttachmentModeFlags&3)==1)) {
                         attachParticle(&actor->particle, boneMatrix, action);
-                        if (actor->particle.drawWhenHidden) {
+                        if (actor->particle.activeSwooshes) {
                             Particle_UpdateMatrix(actor);
                             Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                         }
@@ -818,10 +817,10 @@ void Particle_HitTarget(void *particle) {
 #line 769
     if (source->kind==1) {
         owner=source;
-        if (((uintptr_t)(owner->callback))) ((void (*)(void *, void *, void *))(owner->callback))(owner, &owner->stateFlags, actor);
+        if (((uintptr_t)(owner->behavior.updateStatus))) ((void (*)(void *, void *, void *))(owner->behavior.updateStatus))(owner, &owner->behavior.flags, actor);
 #line 772
         if (InstHdr_ReturnUnusedActorStatus()) enabled=0;
-        if (owner->stateFlags&2) enabled=0;
+        if (owner->behavior.flags&2) enabled=0;
     }
     if (effect!=0xffff) {
         if (g_effectCallbackFlags[effect].flags&4) {
@@ -834,7 +833,7 @@ void Particle_HitTarget(void *particle) {
     if (action!=4) {
         draw=1;
         if (g_gameSettings.local) {
-            draw=*((s32 *)(source->category))!=11;
+            draw=*((s32 *)(source->definition))!=11;
 #line 787
             if (mode==actor->particle.mode1) draw=0;
         }
@@ -864,19 +863,19 @@ void Particle_HitTarget(void *particle) {
 #endif
     }
     if (!(actor->particle.flags&0x30000)) {
-        if (actor->particle.inst.type==1007 && ((LiveParticle *)(g_particleLinkedAttachmentEffect)) && ((uintptr_t)(owner->bones)) && ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.inst.type==1054 && action!=9) {
+        if (actor->particle.inst.type==1007 && ((LiveParticle *)(g_particleLinkedAttachmentEffect)) && ((uintptr_t)(owner->alternateAnimationMatrices)) && ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.inst.type==1054 && action!=9) {
 #line 814
-            ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.rot=((ParticleAttachmentState *)(g_collisionCurrentActor))->point;
-            if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
+            ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.rot=g_collisionCurrentActor->point;
+            if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 816
             PitchMatrixLocal(boneMatrix, 3.141593f);
-            if (((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current))->kind==1) {
+            if (((LevelActor *)(g_collisionCurrentActor->actor))->kind==1) {
 #line 818
-                if (*((s32 *)(((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current))->category))==2) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->bones))[g_currentActorInstance.matrixIndex]);
+                if (*((s32 *)(((LevelActor *)(g_collisionCurrentActor->actor))->definition))==2) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 819
-                hit=((Shared_ParticleTarget *)(((ParticleAttachmentState *)(g_collisionCurrentActor))->current));
+                hit=((LevelActor *)(g_collisionCurrentActor->actor));
 #line 820
-                if (hit->kind==1 && (hit->flags&0x300000 || *((s32 *)(hit->category))==2)) {
+                if (hit->kind==1 && (hit->flags&0x300000 || *((s32 *)(hit->definition))==2)) {
 #line 821
                     attachParticle(&((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle, boneMatrix, action);
                 }
@@ -903,7 +902,7 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
  * the target, the event source). The particle is removed when its response byte is 1 and flags 0x30000 are clear. */
 void Particle_ApplyImpactResponse(Shared_Particle *particle) {
     struct Shared_ParticleDesc *desc, *controlledDesc;
-    Shared_ParticleTarget *target;
+    LevelActor *target;
     void *eventSource;
     s32 hit;
     s32 event;
@@ -914,7 +913,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
     struct IntPair controlledParams;
     Shared_ParticleOwner *owner;
 
-    target = ((Shared_ParticleTarget *)(g_currentActorInstance.actor));
+    target = ((LevelActor *)(g_currentActorInstance.actor));
 #line 858
     desc = ((struct Shared_ParticleDesc *)(particle->desc));
 #line 859
@@ -971,7 +970,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             particle->flags |= 0x20000;
             particle->inst.pos = g_currentActorInstance.origin;
             particle->inst.velocity = g_particleZeroVector;
-            if (particle->drawWhenHidden) {
+            if (particle->activeSwooshes) {
                 Particle_UpdateMatrix(particle);
                 Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
             }

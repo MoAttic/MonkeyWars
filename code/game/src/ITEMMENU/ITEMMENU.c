@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 extern char g_sceneCollisionStorage[];
 #include <stddef.h>
 #include "COMMON/OBJRECAT18V6.H"
@@ -38,7 +39,7 @@ static inline void toggle(ToggleMenu *menu, MenuItem *item) {
     }
 }
 
-void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, ToggleMenuPlayerInputView *input) {
+void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input) {
     s16 bounce;
     s32 i;
     menu->frame++;
@@ -46,10 +47,10 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, ToggleMenuPlayerInputView *inpu
         return;
     }
     if (menu->state < 2) {
-        if ((input->held & 0x20) && menu->state != 1) {
+        if ((input->inputFlags & 0x20) && menu->state != 1) {
             menu->state = 1;
         }
-    } else if (!(input->held & 0x20) && menu->state != 3) {
+    } else if (!(input->inputFlags & 0x20) && menu->state != 3) {
         menu->state = 3;
         if (menu->items[menu->selected].active != 0) {
             if (((uintptr_t)(menu->items[menu->selected].select))!= 0) {
@@ -93,9 +94,9 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, ToggleMenuPlayerInputView *inpu
         if (--menu->timer == 0) {
             menu->state = 0;
         }
-    } else if (input->pressed & 0x100) {
+    } else if (input->actionFlags & 0x100) {
         ItemMenu_AdvanceSelection((ItemMenuCursorState *)menu, 0);
-    } else if (input->pressed & 0x200) {
+    } else if (input->actionFlags & 0x200) {
         ItemMenu_AdvanceSelection((ItemMenuCursorState *)menu, 1);
     }
 }
@@ -115,7 +116,7 @@ static inline void clear_entry(CItem *e) {
 
 /* Draw active toggle-menu items in activation order, then draw the open menu
 * with a pulsing highlight on its selected item. */
-void ItemMenu_DrawEntries(ToggleMenu *panel, ToggleMenuPlayerInputView *player) {
+void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
     MenuItem *sorted[4];
     s32 width;
     s32 height;

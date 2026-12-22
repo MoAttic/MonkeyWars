@@ -23,6 +23,7 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -52,15 +53,15 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 
 
-static inline s32 released(void *actor, Player *player) {
+static inline s32 released(void *actor, SharedPlayer *player) {
     AiController *control;
     s32 latch;
 
-    if (player->cooldown > g_weaponChargeCooldownLimit) {
+    if (player->jumpCooldown > g_weaponChargeCooldownLimit) {
         return 1;
     }
-    if ((((LevelActor *)actor)->flags & 0x300000) && player->computer != 0) {
-        control = ((AiController *)(player->controller));
+    if ((((LevelActor *)actor)->flags & 0x300000) && player->computerControlled != 0) {
+        control = ((AiController *)(player->aiController));
 #line 59
         latch = control->fireRequested;
         control->fireRequested = 0;
@@ -72,22 +73,22 @@ static inline s32 released(void *actor, Player *player) {
     if (player->locked != 0) {
         return 1;
     }
-    return Player_HasAmmoForMode(player, player->selectedAction) == 0;
+    return Player_HasAmmoForMode(player, player->selectedWeapon) == 0;
 }
 
 void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
-    Player *player;
+    SharedPlayer *player;
     CVector3 *position;
     GameplayCamera *target;
 
-    player = ((Player *)(actor->behavior.animation));
+    player = ((SharedPlayer *)(actor->behavior.animation));
 #line 78
-    target = ((GameplayCamera *)(player->camera));
+    target = ((GameplayCamera *)(player->view));
 #line 79
     if (target != 0) {
         position = &target->position;
     } else {
-        position = &player->pos;
+        position = &player->actor.position0;
     }
     if (released(actor, player)) {
         Actor_RequestActorState(actor, attack, 2);
@@ -101,7 +102,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
-        if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(player->computerControlled != 0, g_playerWeaponClassMode.classMode)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {
@@ -117,10 +118,10 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
     f32 spin;
     f32 remainingSpin;
     f32 animationSpin;
-    Player *entity;
+    SharedPlayer *entity;
     void *weaponAnimation;
 
-    entity = ((Player *)(actor->behavior.animation));
+    entity = ((SharedPlayer *)(actor->behavior.animation));
 #line 113
     if (fireState->state != 4) {
         spin = fireState->charge;
@@ -150,7 +151,7 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
     }
     fireState->pitch += (fireState->charge * g_frameElapsedTime) * 2.0f;
     remainingSpin = fireState->charge;
-    weaponAnimation = ((void *)(entity->weaponAnimation));
+    weaponAnimation = ((void *)(entity->controller));
 #line 142
     if (!(remainingSpin < 0.0f
               ? g_weaponNegativeSpinSpeedLimit < (-remainingSpin * g_weaponNegativeSpinSpeedScale)
@@ -182,23 +183,23 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 #elif defined(VERSION_EU)
 #elif defined(VERSION_EU_X)
 #endif
-static inline s32 can_fire(Player *player) {
+static inline s32 can_fire(SharedPlayer *player) {
     s32 ammo;
-    if (player->cooldown > 0.0f) {
+    if (player->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (player->computer != 0) {
+    if (player->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot * 400], player->selectedAction);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->playerIndex * 400], player->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(player->camera))!= 0) {
+        if (((uintptr_t)(player->view))!= 0) {
 #line 189
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 190
                           1.0f);
         }
@@ -206,20 +207,20 @@ static inline s32 can_fire(Player *player) {
     return ammo;
 }
 void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
-    Player *player;
+    SharedPlayer *player;
     s32 action;
     s32 single;
-    player = ((Player *)(actor->behavior.animation));
+    player = ((SharedPlayer *)(actor->behavior.animation));
 #line 200
-    action = g_weaponActionRecords[player->pose].action;
-    if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
+    action = g_weaponActionRecords[player->actionState].action;
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
         if (fireState->fireMode != 2) {
             goto idle;
         }
         fireState->fireMode = 1;
-        if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
+        if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
         idle:
-            player->weapon = Weaponai_FindNextUsableWeapon(player);
+            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
@@ -227,11 +228,11 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
         single = 1;
         if (fireState->fireMode == single) {
             fireState->fireMode = 2;
-            if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
+            if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
                 G_SoundFlat(3405);
-                if (((uintptr_t)(player->camera))!= 0) {
+                if (((uintptr_t)(player->view))!= 0) {
 #line 219
-                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_frontendScreenStatus.settings.language))),
+                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_frontendScreenStatus.settings.language))),
 #line 220
                                   Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
@@ -245,21 +246,21 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
     }
 spin:
     if (fireState->fireMode == 1) {
-        if (player->fireSpin > 1.0f) {
-            player->fireSpin -= 0.5f;
+        if (player->spin > 1.0f) {
+            player->spin -= 0.5f;
         }
-        if (player->fireSpin < 1.0f) {
-            player->fireSpin = 1.0f;
+        if (player->spin < 1.0f) {
+            player->spin = 1.0f;
         }
     } else if (fireState->fireMode == 2) {
-        if (player->fireSpin < 2.0f) {
-            player->fireSpin += 0.05f;
+        if (player->spin < 2.0f) {
+            player->spin += 0.05f;
         }
-        if (player->fireSpin > 2.0f) {
-            player->fireSpin = 2.0f;
+        if (player->spin > 2.0f) {
+            player->spin = 2.0f;
         }
     }
-    player->fireFrame = (player->fireFrame + (s32)player->fireSpin) % 8;
+    player->spinFrame = (player->spinFrame + (s32)player->spin) % 8;
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->flags & 0x400)) {
         Actor_RequestActorState(actor, fireState, action);
     }

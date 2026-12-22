@@ -69,9 +69,9 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
    0x1B444, sets the word at 0x1B448 to 0x15 and copies g_menuOptionAvailabilityFlags into the word at 0x1B44C. */
 
 
-extern void Scene_LoadPreviewBufferA(SceneLoadResourcesView *);
+extern void Scene_LoadPreviewBufferA(Shared_World *);
 
-extern void Scene_LoadPreviewBufferB(SceneLoadResourcesView *);
+extern void Scene_LoadPreviewBufferB(Shared_World *);
 
 /* The state of the placed actor build between its runs. One level load builds at a time. The pins are the handles of the
    model resources of the actors, held so none is evicted before the build uses it. The old pins are the ones of the run
@@ -410,8 +410,8 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
 }
 
 void Scene_InitPreview(Shared_World *world, s32 level) {
-    Scene_LoadPreviewBufferA((SceneLoadResourcesView *)world);
-    Scene_LoadPreviewBufferB((SceneLoadResourcesView *)world);
+    Scene_LoadPreviewBufferA(world);
+    Scene_LoadPreviewBufferB(world);
     world->previewState = 0;
     world->previewTimer = 21;
     world->previewStart = g_menuOptionAvailabilityFlags;
@@ -430,7 +430,7 @@ extern s32 Control_IsSnapshotActive(void); /* extern */
 extern void CResource_UnpackRequest();
 
 
-void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
+void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {
     void **persistentDataResource;
     s32 bufferSize;
 

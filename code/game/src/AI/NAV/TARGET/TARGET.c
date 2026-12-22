@@ -6,6 +6,7 @@
 #include "FX/TARGET.H"
 #include "TYPES.H"
 #include "stddef.h"
+#include "COMMON/LEVEL_ACTOR.H"
 
 extern CVector3 *Scaled_GetControllerPosition(AiController *controller);
 extern s32 Scaled_MatchesBehaviorStateFilter(AiController *controller);

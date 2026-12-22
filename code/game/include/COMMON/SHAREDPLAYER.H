@@ -45,14 +45,6 @@ struct Settings {
     s32 flag80;
 };
 
-struct Held;
-struct Held {
-    u8 type;
-    char pad1[0x100 - 0x1];
-    s32 flags;
-    char pad104[0x122C - 0x104];
-    s32 options;
-};
 
 struct Model;
 struct Model {
@@ -219,32 +211,7 @@ struct Body {
     u8 pad[0x24];
     f32 speed;
 };
-struct BarrelAnchorActorView;
 struct Controller;
-struct BarrelAnchorActorView {
-    u8 type;
-    u8 pad1[7];
-    CVector3 pos;
-    s32 room;
-    void *kind;
-#line 263
-    u8 pad1C[0x50];
-    f32 heading; /* 0x6C */
-    f32 height;
-    u8 pad74[0x70];
-    u16 id;
-    u8 padE6[0x1A];
-    s32 flags100;
-    u8 pad104[0x1A4 - 0x104];
-    s8 aiMode; /* 0x1A4: CAI_t m_Mode */
-    u8 pad1A5[0x1D8 - 0x1A5];
-    void *controller;
-#line 274
-    u8 pad1DC[0x238 - 0x1DC];
-    s16 animType; /* 0x238: CAI_t m_AnimType */
-    u8 pad23A[0x2E0 - 0x23A];
-    s32 flags2E0;
-};
 
 struct Controller {
     u8 pad0[0xB0];
@@ -305,7 +272,6 @@ struct Character {
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -321,15 +287,8 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct ActorOwnerView;
-typedef struct ActorOwnerView ActorOwnerView;
 
 
-struct PlayerDamageFlagsView;
-struct PlayerDamageFlagsView {
-    char pad0[0x122C];
-    s32 flags;
-};
 
 
 struct ParticleKindListView;
@@ -382,17 +341,6 @@ struct PakMenuSlot {
     s32 inputFlags; /* controller input flags used by Controller Pak selection */
 };
 
-struct ActorOwnerView;
-struct ActorOwnerView {
-    char pad0[0x5D8];
-    void *profile;
-#line 424
-    void *owner;
-#line 425
-    char pad5E0[0x698 - 0x5E0];
-    void *controller;
-#line 427
-};
 
 struct PakMenuSlot;
 typedef struct PakMenuSlot PakMenuSlot;
@@ -419,15 +367,7 @@ typedef struct ParticleKindListView ParticleKindListView;
 
 struct AttackBehaviorDefinitionView;
 
-struct LinkedActorOwnerView;
-typedef struct LinkedActorOwnerView LinkedActorOwnerView;
 
-struct LinkedActorOwnerView;
-struct LinkedActorOwnerView {
-    char pad0[0x5DC];
-    void *owner;
-#line 461
-};
 
 
 struct Saved;
@@ -439,16 +379,8 @@ struct Saved {
     u32 checksum; /* 0x14: checksum over the preceding 20 bytes. */
 };
 
-struct PlayerDamageFlagsView;
-typedef struct PlayerDamageFlagsView PlayerDamageFlagsView;
 
 
-struct PlayerSavedProfileOwner;
-struct PlayerSavedProfileOwner {
-    char pad[0x5D8];
-    void *settings;
-#line 482
-};
 
 
 struct AnimationEventMaskView;

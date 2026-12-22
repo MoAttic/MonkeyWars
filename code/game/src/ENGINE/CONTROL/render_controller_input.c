@@ -189,49 +189,48 @@ extern s32 Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCou
 
 
 
-void Control_RefreshControllerConnection(void *profile) {
-    char *o = (char *) profile;
+void Control_RefreshControllerConnection(ControllerProfile *profile) {
     s32 type;
     s32 bit;
     s32 bit2;
     s32 i;
 
-    type = ((ControllerInputRenderView *)(o))->port;
+    type = profile->port;
     bit = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
-    if (bit != 0 && ((ControllerInputRenderView *)(o))->connected == 0) {
+    if (bit != 0 && profile->connected == 0) {
         i = 0;
-        ((ControllerInputRenderView *)(o))->port = type;
-        ((ControllerInputRenderView *)(o))->connected = 0;
-        ((ControllerInputRenderView *)(o))->pakActive = 0;
-        ((ControllerInputRenderView *)(o))->mode = 0;
-        ((ControllerInputRenderView *)(o))->reset = 0;
-        ((ControllerInputRenderView *)(o))->connectResetWord1 = 0;
-        ((ControllerInputRenderView *)(o))->connectResetWord2 = 0;
-        ((ControllerInputRenderView *)(o))->connectResetWord3 = 0;
-        ((ControllerInputRenderView *)(o))->stickX = 0;
-        ((ControllerInputRenderView *)(o))->stickY = 0;
-        ((ControllerInputRenderView *)(o))->previousStickX = 0;
-        ((ControllerInputRenderView *)(o))->previousStickY = 0;
-        ((ControllerInputRenderView *)(o))->inputPreviousButtons = 0;
-        ((ControllerInputRenderView *)(o))->inputButtons = 0;
-        ((ControllerInputRenderView *)(o))->inputPressedButtons = 0;
-        ((ControllerInputRenderView *)(o))->inputHistory1 = 0;
-        ((ControllerInputRenderView *)(o))->inputHistory2 = 0;
-        ((ControllerInputRenderView *)(o))->inputHistory3 = 0;
+        profile->port = type;
+        profile->connected = 0;
+        profile->pakActive = 0;
+        profile->mode = 0;
+        profile->reset = 0;
+        profile->connectResetWord1 = 0;
+        profile->connectResetWord2 = 0;
+        profile->connectResetWord3 = 0;
+        profile->stickX = 0;
+        profile->stickY = 0;
+        profile->previousStickX = 0;
+        profile->previousStickY = 0;
+        profile->inputPreviousButtons = 0;
+        profile->inputButtons = 0;
+        profile->inputPressedButtons = 0;
+        profile->inputHistory[0] = 0;
+        profile->inputHistory[1] = 0;
+        profile->inputHistory[2] = 0;
         do {
-            ((struct ControllerInputByteStateView *) (o + (i * 4)))->taps = 0;
-            ((struct ControllerInputByteStateView *) (o + (i * 4)))->age = 0;
-            ((struct ControllerInputByteStateView *) (o + (i * 4)))->repeat = 48;
-            ((struct ControllerInputByteStateView *) (o + (i * 4)))->held = 0;
+            profile->buttonHistory[i].taps = 0;
+            profile->buttonHistory[i].age = 0;
+            profile->buttonHistory[i].repeat = 48;
+            profile->buttonHistory[i].held = 0;
             i += 1;
         } while (i < 32);
         bit2 = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
-        ((ControllerInputRenderView *)(o))->pakAmount = 0;
-        ((ControllerInputRenderView *)(o))->pakTimer = 0;
-        ((ControllerInputRenderView *)(o))->connected = bit2;
-        Rumble_InitPoolNodes(&((ControllerProfile *)o)->effectPool, &((ControllerProfile *)o)->effectNodes, 3);
+        profile->pakAmount = 0;
+        profile->pakTimer = 0;
+        profile->connected = bit2;
+        Rumble_InitPoolNodes(&profile->effectPool, &profile->effectNodes, 3);
     }
-    ((ControllerInputRenderView *)(o))->connected = bit;
+    profile->connected = bit;
 }
 
 void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 buttons) {

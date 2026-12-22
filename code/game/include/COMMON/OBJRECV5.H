@@ -9,8 +9,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
-struct ObjRecV5;
-typedef struct ObjRecV5 ObjRecV5;
 
 extern float g_playerTargetFacingTurnThreshold;
 
@@ -26,19 +24,8 @@ struct Scores {
     char pad[0x1c];
     short score[8];
 };
-struct FragTagPlayerListNode;
 struct Scores;
-struct FragTagPlayerListNode {
-    char pad[0x5d4];
-    int playerIndex;
-    void *scores;
-#line 33
-    char pad5dc[0x1104];
-    void *next;
-#line 35
-};
 
-struct FragTagPlayerListNode;
 struct Root;
 struct Root {
     char pad[0x20];
@@ -50,18 +37,6 @@ struct Stats;
 typedef struct Stats Stats;
 
 struct CacheResourceBlockView;
-struct ObjRecV6;
-struct ObjRecV6 {
-    char pad0[0x2F0];
-    Triple savedPosition;
-    char pad2F0[0x2FC - 0x2F0 - sizeof(Triple)];
-    s32 savedSourceHandle;
-    char pad2FC[0x344 - 0x2FC - sizeof(s32)];
-    struct CacheResourceBlockView savedResourceBlock;
-    f32 savedYaw;
-    char pad354[0x3E8 - 0x354 - sizeof(f32)];
-    s32 savedFlags;
-};
 
 extern float g_playerMatchCountdownDigitLimit;
 
@@ -74,8 +49,6 @@ struct HudGlobals {
     u8 state;
 };
 
-struct ObjRecV6;
-typedef struct ObjRecV6 ObjRecV6;
 
 struct SubActor;
 struct SubActor {
@@ -86,8 +59,6 @@ struct SubActor {
     u8 waitState;
 };
 
-struct FragTagLinkedActorView;
-typedef struct FragTagLinkedActorView FragTagLinkedActorView;
 
 struct PlayerProfileView;
 struct PlayerProfileView {
@@ -95,29 +66,8 @@ struct PlayerProfileView {
     u8 reservedByte;
     u8 difficulty;
 };
-struct TransientDamagePlayerView;
 struct PlayerProfileView;
-struct TransientDamagePlayerView {
-    u8 actorKind;
-    char pad1[227];
-    unsigned short objectId;
-    char pade6[26];
-    int flags;
-    char pad104[40];
-    void *projectileOwner;
-#line 104
-    char pad130[168];
-    void *player;
-#line 106
-    char pad1dc[1020];
-    void *profile;
-#line 108
-    char pad5dc[3700];
-    int computerControlled;
-};
 
-struct Held;
-typedef struct Held Held;
 
 struct Rules;
 
@@ -128,13 +78,6 @@ typedef struct Round Round;
 extern float g_playerTargetFacingBodyYawThreshold;
 
 
-struct PlayerDamageVisualState;
-struct PlayerDamageVisualState {
-    char pad0[0x170];
-    char damageState;
-    char pad170[0x5E4 - 0x170 - sizeof(char)];
-    s32 health;
-};
 
 
 extern float g_playerTargetFacingYawPeriod;
@@ -148,8 +91,6 @@ struct WorldWeaponsUpdateWorldPlayers {
     s32 spin;
 };
 
-struct ActorNode;
-typedef struct ActorNode ActorNode;
 
 struct Receiver;
 struct Receiver {
@@ -185,7 +126,6 @@ struct Body;
 struct Character;
 struct Controller;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -220,8 +160,6 @@ struct ViewState {
     f32 height;
 };
 
-struct PlayerControllerView;
-typedef struct PlayerControllerView PlayerControllerView;
 
 
 
@@ -241,75 +179,24 @@ struct Game {
 struct FadeEmitterView;
 typedef struct FadeEmitterView FadeEmitterView;
 
-struct ActorNode;
 struct SubActor;
-struct ActorNode {
-    char pad0[0x5D4];
-    s32 kind; /* +0x5D4: below 4 for the human players */
-    void *scores;
-#line 257
-    char pad1[0x16E0 - 0x5D8 - 4];
-    void *next;
-#line 259
-};
 
 struct Receiver;
 typedef struct Receiver Receiver;
 
-struct FragTagSelectionActorView;
-typedef struct FragTagSelectionActorView FragTagSelectionActorView;
 
-struct FragTagLinkedActorView;
-struct FragTagLinkedActorView {
-    char pad0[0xC4];
-    s32 resourceKey;
-    char padC4[0xD0 - 0xC4 - sizeof(s32)];
-    s32 resourceFlags;
-    char padD0[0x100 - 0xD0 - sizeof(s32)];
-    s32 flags;
-    char pad100[0x2E8 - 0x100 - sizeof(s32)];
-    char actorBlock;
-    char pad2E8[0x5DC - 0x2E8 - sizeof(char)];
-    void *owner;
-#line 279
-    char pad5DC[0x16E0 - 0x5DC - sizeof(void *)];
-#line 280
-    void *next;
-#line 281
-};
 
 extern float g_playerTargetFacingNegativeWrapThreshold;
 
-struct DamageSourceFlagsView;
-typedef struct DamageSourceFlagsView DamageSourceFlagsView;
 
 
 
 
 extern float g_playerMatchCountdownCenterXScale;
 
-struct FragTagPlayerListView;
-typedef struct FragTagPlayerListView FragTagPlayerListView;
 
 
 
-struct FragTagPlayerListView;
-struct FragTagPlayerListView {
-    char pad0[0x5D8];
-    void *profile;
-#line 313
-#line 314
-    s32 weaponHandle;
-    char pad5DC[0x11FC - 0x5DC - sizeof(s32)];
-    f32 zoomLevel;
-    char pad11FC[0x120C - 0x11FC - sizeof(f32)];
-    s32 zoomModelVariant;
-    char pad120C[0x1210 - 0x120C - sizeof(s32)];
-    s32 alternateFireState;
-    char pad1210[0x16E0 - 0x1210 - sizeof(s32)];
-    void *nextPlayer;
-#line 323
-};
 
 struct HudGlobals;
 typedef struct HudGlobals HudGlobals;
@@ -325,7 +212,6 @@ struct Character;
 struct Controller;
 struct Controls;
 struct Ctrl;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -348,7 +234,6 @@ typedef struct Game Game;
 
 
 struct TransientPlayerDamagePacket;
-struct TransientDamagePlayerView;
 struct TransientPlayerDamagePacket {
     void *source;
 #line 374
@@ -366,18 +251,9 @@ struct Stats {
 
 
 
-struct Player16C0;
-typedef struct Player16C0 Player16C0;
 
 extern float g_playerMatchCountdownSpriteScale;
 
-struct Player16C0;
-struct Player16C0 {
-    char pad0[0x5E4];
-    s32 alive;
-    char pad5E8[0x1640 - 0x5E8];
-    UnitMtx markers[2];
-};
 
 
 struct Body;
@@ -385,7 +261,6 @@ struct Controller;
 struct Controls;
 struct Ctrl;
 struct Desc;
-struct Held;
 struct Mode;
 struct Model;
 struct Mount;
@@ -403,14 +278,7 @@ struct StateInfo;
 struct TeamInfo;
 
 
-struct Inventory;
-struct Inventory {
-    char pad[0x5F4];
-    s16 items[3];
-};
 
-struct Inventory;
-typedef struct Inventory Inventory;
 
 
 
@@ -425,8 +293,6 @@ struct Root;
 typedef struct Root Root;
 
 
-struct TransientDamagePlayerView;
-typedef struct TransientDamagePlayerView TransientDamagePlayerView;
 
 struct CPlayerPool_t;
 extern s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game);
@@ -446,94 +312,18 @@ union PlayerResourceHandle {
 };
 
 struct CacheResourceBlockView;
-struct ObjRecV5;
-struct ObjRecV5 {
-    char pad0[0x8];
-    Triple currentPosition;
-    char pad8[0x14 - 0x8 - sizeof(Triple)];
-    s32 sourceHandle;
-    char pad14[0x5C - 0x14 - sizeof(s32)];
-    struct CacheResourceBlockView resourceBlock;
-    f32 yaw;
-    char pad6C[0x10E - 0x6C - sizeof(f32)];
-    u8 stateChangeClear;
-    char pad10E[0x2E8 - 0x10E - sizeof(u8)];
-    Block actorBlock;
-    char pad2E8[0x5DC - 0x2E8 - sizeof(Block)];
-    void *view;
-#line 505
-    char pad5DC[0x5EA - 0x5DC - sizeof(void *)];
-#line 506
-    s16 voiceActive;
-    char pad5EA[0x86C - 0x5EA - sizeof(s16)];
-    s32 controllerState;
-    char pad86C[0x11BC - 0x86C - sizeof(s32)];
-    PlayerResourceHandle firstResourceHandle;
-    PlayerResourceHandle secondResourceHandle;
-    char pad11C0[0x11D8 - 0x11C0 - sizeof(PlayerResourceHandle)];
-    f32 cooldown;
-    char pad11D8[0x16E0 - 0x11D8 - sizeof(f32)];
-    void *next;
-#line 517
-};
 
 struct PlayerWorldActorTables;
 typedef struct PlayerWorldActorTables PlayerWorldActorTables;
 
-struct PlayerControllerView;
-struct PlayerControllerView {
-    char pad0[0xE4];
-    u16 kind;
-    char padE6[0x5D8 - 0xE6];
-    void *controls;
-#line 528
-    void *camera;
-#line 529
-    s32 state;
-    s32 health;
-    char pad5E8[0x62E - 0x5E8];
-    s16 selectedWeapon;
-    char pad630[0x11D8 - 0x630];
-    f32 ghost;
-    char pad11DC[0x122C - 0x11DC];
-    u32 flags;
-    f32 tintTime;
-    char pad1234[4];
-    s32 tintMode;
-    u8 red, green, blue, reserved123F;
-    f32 opacity;
-    char pad1244[0x13C8 - 0x1244];
-    s32 hidden;
-    char pad13CC[0x1450 - 0x13CC];
-    s32 fixedAlpha;
-};
 
-struct FragTagPlayerListNode;
-typedef struct FragTagPlayerListNode FragTagPlayerListNode;
 
-struct DamageSourceFlagsView;
-struct DamageSourceFlagsView {
-    char pad0[0x100];
-    s32 flags;
-    char pad100[0x122C - 0x100 - sizeof(s32)];
-    s32 statusFlags;
-};
 
 extern float g_playerMatchCountdownFractionLimit;
 
 
-struct PlayerDamageVisualState;
-typedef struct PlayerDamageVisualState PlayerDamageVisualState;
 
-struct FragTagSelectionActorView;
-struct FragTagSelectionActorView {
-    u8 pad000[0x3E8];
-    s32 flags;
-    u8 pad3EC[0x480];
-    s32 value86C;
-};
 
-struct ActorNode;
 struct Round;
 struct Round {
     char pad0[0x20];
@@ -541,13 +331,10 @@ struct Round {
 #line 578
 };
 
-struct PlayerControllerView;
 
 
 struct SharedPlayer;
 
-typedef struct ForcePlayer ForcePlayer;
-struct ForcePlayer { u8 pad0[0x5D0]; s32 active; u8 pad5D4[0xC28]; f32 strength; CVector3 origin; s32 attract; u8 pad1210[0x4D0]; void *next; };
 #line 587
 typedef struct { u8 pad0[0x20]; void *head; } ForcePlayerList;
 #line 588

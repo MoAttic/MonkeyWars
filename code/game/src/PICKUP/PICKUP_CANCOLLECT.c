@@ -110,12 +110,12 @@ static inline Handler *find_handler(char *table, s32 count, s32 size, s32 id) {
     } while (i != -1);
     return 0;
 }
-s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
+s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id) {
     Handler *entry;
-    Other *other;
+    SharedPlayer *other;
     s32 result;
     result = 0;
-    if (actor->enabled != 0) {
+    if (actor->health != 0) {
         entry = find_handler((char *)&g_pickupPowerupDefinitions, 3, 24, id);
         if (entry != 0) {
             result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
@@ -153,12 +153,12 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
             result = ((s32 (*)(void *actor, struct Handler *entry))(((struct PickupAmmoRecord *)entry)->w2))(actor, entry);
 #line 147
         }
-        for (other = ((Other *)(g_transientPlayerList)); other != 0; other = ((Other *)(other->next))) {
+        for (other = g_transientPlayerList; other != 0; other = other->next) {
 #line 149
-            if (other->lockOn[0] == target) {
-                other->lockOn[0] = 0;
-            } else if (other->lockOn[1] == target) {
-                other->lockOn[1] = 0;
+            if (other->projectiles[0] == (void *)(intptr_t)target) {
+                other->projectiles[0] = 0;
+            } else if (other->projectiles[1] == (void *)(intptr_t)target) {
+                other->projectiles[1] = 0;
             }
         }
         if (result != 0) {
@@ -185,50 +185,43 @@ s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id) {
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 typedef struct DraftConfigAB97C { u8 pad[0x8F]; u8 mode; } DraftConfigAB97C;
-typedef struct DraftChoiceAB97C { s8 enabled, kind; } DraftChoiceAB97C;
 typedef struct DraftWeaponAB97C { u8 pad[0x14]; u32 flags; } DraftWeaponAB97C;
-typedef struct DraftPlayerAB97C {
-    u8 pad[8]; CVector3 position; u8 pad14[0x24]; u32 flags;
-    u8 pad3C[0x59C]; void *config; void *ui;
-    u8 pad5E0[0x22]; DraftChoiceAB97C choices[22]; s16 current;
-    u8 pad630[0x140]; s16 next;
-} DraftPlayerAB97C;
 typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
 extern void *g_weaponInfoByType[];
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 extern void *Camera_PostScreenMessage(void *, void *, u8 *);
 extern s32 Player_AddAmmo(void *, s32, s32);
 
-s32 Pickup_ApplyWeaponPickup(DraftPlayerAB97C *player, DraftPickupAB97C *pickup)
+s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
 {
     s32 changed = 0;
     s32 owned;
     DraftWeaponAB97C *weapon;
     u8 **label;
     s32 sound, event;
-    if (pickup->ammoType != -1 && player->choices[pickup->index].enabled) {
+    if (pickup->ammoType != -1 && player->slots[pickup->index].kind) {
         changed = Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
         if (!changed) {
             Shared_Game *game = &g_gameSettings;
-            if (!(game->local && ((DraftConfigAB97C *)(player->config))->mode && game->fragTagEnabled)) return 0;
+            if (!(game->local && ((DraftConfigAB97C *)(player->record))->mode && game->fragTagEnabled)) return 0;
         }
     }
     if (g_frontendScreenStatus.settings.local) { if (!(((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8)) return 0; }
     else if (((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8) return 0;
-    owned = player->choices[pickup->index].enabled;
-    player->choices[pickup->index].enabled = 1;
+    owned = player->slots[pickup->index].kind;
+    player->slots[pickup->index].kind = 1;
     weapon = ((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]));
-    if (player->current < pickup->index) {
-        if (player->flags & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
-            if (!g_frontendScreenStatus.settings.local && !owned) player->next = pickup->index;
+    if (player->selectedWeapon < pickup->index) {
+        if (player->actor.motionState & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
+            if (!g_frontendScreenStatus.settings.local && !owned) player->requestedWeapon = pickup->index;
         }
     }
     label = ((u8 **)(pickup->label)); sound = pickup->sound; event = pickup->event;
-    if (((void *)(player->ui))) {
-        Gsky_StartFade(((void *)(player->ui)), 128, 50, 50, 75, 0, 0, 2);
-        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(player->ui)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
+    if (((void *)(player->view))) {
+        Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
+        if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
     }
-    if (sound) G_SoundAt(sound, player->position, -1);
+    if (sound) G_SoundAt(sound, player->actor.position0, -1);
     if (event) G_SoundFlat(event);
     if (!changed) Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
     return 1;

@@ -35,7 +35,7 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 
 
-extern void *g_collisionCurrentActor;
+#include "COMMON/RUNTIME_GLOBALS.H"
 
 
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
@@ -162,7 +162,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                     blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
                     valid = 1;
                     if (blocked != 0) {
-                        valid = ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == other;
+                        valid = g_collisionCurrentActor->actor == other;
                     }
                     if (valid && (best == 0 || distance < nearest)) {
                         best = other;

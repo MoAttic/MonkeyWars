@@ -27,7 +27,8 @@ extern void *Portal_GetGraphPoint(void *, s32);
 extern CNavData g_navigationGraph;
 
 
-extern void *g_collisionCurrentActor;
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 extern s32 CCollision_SweepPoint(void *actorStorage, CVector3 startPosition, CVector3 desired, void *motionSettings);
 
@@ -129,7 +130,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     AiBehaviourTable *node;
     AiBehaviourEntry *entry;
     AiBehaviourEntry *found;
-    void (*callback)(Player *, s32);
+    void (*callback)(SharedPlayer *, s32);
 
     node = ((AiBehaviourTable *)(controller->table));
 #line 125
@@ -153,9 +154,9 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     if (found == 0) return 0;
     ((controller->behaviour) = (found));
 #line 143
-    callback = ((void (*)(Player *, s32))(found->enter));
+    callback = ((void (*)(SharedPlayer *, s32))(found->enter));
 #line 144
-    if (callback != 0) callback(((Player *)(controller->player)), 0);
+    if (callback != 0) callback(((SharedPlayer *)(controller->player)), 0);
 #line 145
     return 1;
 }
@@ -195,7 +196,7 @@ void Scaled_ClearAuxiliaryBehaviorState(AiController *controller) {
     controller->holdMovement = 0;
 }
 
-s32 Scaled_HasLineOfSight(Player **fromRef, Player *target) {
+s32 Scaled_HasLineOfSight(SharedPlayer **fromRef, SharedPlayer *target) {
     CVector3 first;
     CVector3 second;
 
@@ -204,13 +205,13 @@ s32 Scaled_HasLineOfSight(Player **fromRef, Player *target) {
     }
 
     {
-        Player *from = ((Player *)(*(void **)fromRef));
-        first = from->pos;
-        second = target->pos;
+        SharedPlayer *from = ((SharedPlayer *)(*(void **)fromRef));
+        first = from->actor.position0;
+        second = target->actor.position0;
         first.y += g_difficultyAimHeightOffset;
         second.y += g_difficultyAimHeightOffset;
         if (CCollision_SweepPoint(from, first, second, &g_particleCollisionProbeResult) != 0) {
-            return ((void *)(*(void **)((void *)(g_collisionCurrentActor)))) == target;
+            return g_collisionCurrentActor->actor == target;
         }
         return 1;
     }
@@ -247,12 +248,12 @@ int Scaled_IsBehaviorStateEight(AiController *object) {
 
 f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
 {
-  Player *object;
+  SharedPlayer *object;
     AiCharacterDefinition *definition;
   u8 state;
   f32 difficultyMultiplier;
   f32 engagementAdjustment;
-  object = ((Player *)(controller->player));
+  object = ((SharedPlayer *)(controller->player));
 #line 235
     definition = ((AiCharacterDefinition *)(((LevelActor *)object)->definition));
 #line 236
@@ -288,10 +289,10 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
 f32 Scaled_GetScaledAggression(AiController *controller) {
     f32 value;
     u8 difficulty;
-    Player *player;
+    SharedPlayer *player;
     AiCharacterDefinition *definition;
 
-    player = ((Player *)(controller->player));
+    player = ((SharedPlayer *)(controller->player));
 #line 270
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 271
@@ -319,10 +320,10 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     f32 difficultyScale;
     f32 value;
     u8 difficulty;
-    Player *player;
+    SharedPlayer *player;
     AiCharacterDefinition *definition;
 
-    player = ((Player *)(controller->player));
+    player = ((SharedPlayer *)(controller->player));
 #line 297
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 298
@@ -352,10 +353,10 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     f32 difficultyScale;
     f32 value;
     u8 difficulty;
-    Player *player;
+    SharedPlayer *player;
     AiCharacterDefinition *definition;
 
-    player = ((Player *)(controller->player));
+    player = ((SharedPlayer *)(controller->player));
 #line 326
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 327

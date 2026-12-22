@@ -81,7 +81,7 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
                 if (hasTrailSegments) {
                         divisor = (f32) count + g_particleAveragePositionConstants[1];
                         do {
-    do { Graphu64_ScaleVector(&step, &delta, (f32) i / divisor); Graphu64_AddVec3(&step, &step, &actor->prevPos); actor_2 = actor->inst.type; Particle_SpawnEffectGroup((struct EffectSystem *)system, (struct EffectActor *)actor, ((struct EffectActor *)(actor->owner)), ((s32 *)(actor->ownerId)), actor->target, actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
+    do { Graphu64_ScaleVector(&step, &delta, (f32) i / divisor); Graphu64_AddVec3(&step, &step, &actor->prevPos); actor_2 = actor->inst.type; Particle_SpawnEffectGroup((struct EffectSystem *)system, actor, ((actor->owner)), ((s32 *)(actor->ownerId)), actor->target, actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
 #line 76
                         } while (count >= i);
                 }
@@ -135,7 +135,7 @@ typedef struct PoolNode84478 {
     s32 counter;
     s32 flags;
 } PoolNode84478;
-void Particle_Release(EffectSystem *, ParticleEffect *);
+void Particle_Release(EffectSystem *, Shared_Particle *);
 
 PoolNode84478 *Particle_AllocPoolNode(PoolOwner84478 *owner, s32 index) {
     PoolNode84478 *node;
@@ -146,7 +146,7 @@ PoolNode84478 *Particle_AllocPoolNode(PoolOwner84478 *owner, s32 index) {
         for (i = 0; i <= (index & 0xFF); i++) {
             tail = ((struct PoolNode84478 *)((&owner->slots[i])->tail));
             if (tail != 0) {
-                Particle_Release((EffectSystem *)owner, (ParticleEffect *)tail);
+                Particle_Release((EffectSystem *)owner, (Shared_Particle *)tail);
                 break;
             }
         }
@@ -169,7 +169,7 @@ PoolNode84478 *Particle_AllocPoolNode(PoolOwner84478 *owner, s32 index) {
 extern void Particle_FinishActorEffects(void *actor);
 extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
 
-void Particle_Release(EffectSystem *owner, ParticleEffect *releasedEffect) {
+void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
     s32 *releaseReferenceCount;
     s32 releasedLight;
     s32 flags;
@@ -178,17 +178,17 @@ void Particle_Release(EffectSystem *owner, ParticleEffect *releasedEffect) {
     if (flags & 0x100) {
         if (!(flags & 0x800)) {
             Particle_FinishActorEffects(releasedEffect);
-            if (releasedEffect->releaseRequested != 0) {
+            if (releasedEffect->activeSwooshes != 0) {
                 Particle_UpdateMatrix(releasedEffect);
                 Fx_DetachParticleSwooshes(&g_actorParticleScene, releasedEffect);
             }
-            releasedLight = releasedEffect->lightHandle;
+            releasedLight = releasedEffect->handle;
             if (releasedLight != 0) {
                 Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(releasedLight)));
 #line 175
-                releasedEffect->lightHandle = 0;
+                releasedEffect->handle = 0;
             }
-            releaseReferenceCount = ((s32 *)(releasedEffect->refCount));
+            releaseReferenceCount = ((s32 *)(uintptr_t)(releasedEffect->ownerId));
 #line 178
             if (releaseReferenceCount != 0) {
                 *releaseReferenceCount -= 1;
@@ -218,7 +218,7 @@ void Particle_ReleaseFirstHandle(char *obj, unsigned char count) {
         ParticleResourceHandleEntry *e = (ParticleResourceHandleEntry *)((obj + i * sizeof(ParticleResourceHandleEntry) + ((char *)&((struct EffectSystem *)0)->lists - (char *)0)));
         if (((uintptr_t)(e->handle))!= 0) {
 #line 203
-            Particle_Release(obj, ((ParticleEffect *)(e->handle)));
+            Particle_Release(obj, ((Shared_Particle *)(e->handle)));
 #line 204
             return;
         }
@@ -234,24 +234,24 @@ void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEnt
     if (effectEntry != 0) {
         if (record != 0) {
             do {
-                if (((uintptr_t)(((ParticleEffect *)record)->ownerId))== ownerId) {
+                if (((uintptr_t)(((Shared_Particle *)record)->effectOwnerId))== ownerId) {
 #line 218
-                    if (((EffectEntry *)(((ParticleEffect *)record)->entry))== effectEntry) {
+                    if (((EffectEntry *)(((Shared_Particle *)record)->desc))== effectEntry) {
 #line 219
                         return record;
                     }
                 }
-                record = ((void *)(((ParticleEffect *)record)->next));
+                record = ((void *)(((Shared_Particle *)record)->next));
 #line 223
             } while (record != 0);
         }
     } else if (record != 0) {
         do {
-            if (((uintptr_t)(((ParticleEffect *)record)->ownerId))== ownerId) {
+            if (((uintptr_t)(((Shared_Particle *)record)->effectOwnerId))== ownerId) {
 #line 228
                 return record;
             }
-            record = ((void *)(((ParticleEffect *)record)->next));
+            record = ((void *)(((Shared_Particle *)record)->next));
 #line 231
         } while (record != 0);
     }
@@ -259,7 +259,7 @@ void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEnt
 }
 
 
-void Particle_InsertEntryGroup(EffectSystem *effectSystem, ParticleEffect *particleEffect)
+void Particle_InsertEntryGroup(EffectSystem *effectSystem, Shared_Particle *particleEffect)
 {
     void *current;
     s32 key;
@@ -267,12 +267,12 @@ void Particle_InsertEntryGroup(EffectSystem *effectSystem, ParticleEffect *parti
     current = ((void *)(effectSystem->groups.head));
 #line 244
     if (current != 0) {
-        key = ((s32)((uintptr_t)(particleEffect->entry)));
+        key = ((s32)((uintptr_t)(particleEffect->desc)));
 #line 246
 loop:
-        if (((uintptr_t)(((ParticleEffect *)current)->entry))!= key) {
+        if (((uintptr_t)(((Shared_Particle *)current)->desc))!= key) {
 #line 248
-            current = ((void *)(((ParticleEffect *)current)->groupNext));
+            current = ((void *)(((Shared_Particle *)current)->drawNext));
 #line 249
             if (current != 0) {
                 goto loop;
@@ -283,7 +283,7 @@ loop:
     if (current != 0) {
         List_InsertBeforeIntrusive(&effectSystem->groups, current, particleEffect);
 #line 257
-    } else if (((EffectEntry *)(particleEffect->entry))->flags & 0x2000) {
+    } else if (((EffectEntry *)(particleEffect->desc))->flags & 0x2000) {
 #line 258
         List_PrependIntrusive(&effectSystem->groups, particleEffect);
     } else {
@@ -307,30 +307,30 @@ void Particle_AdvanceRandomWhenNonzero(f32 advanceCondition) {
 }
 
 /** Return offset 0x180 only when the nested state word is zero. */
-float Particle_GetConditionalFirstValue(ParticleEffect *effect) {
-    void *inner = ((void *)(effect->entry));
+float Particle_GetConditionalFirstValue(Shared_Particle *effect) {
+    void *inner = ((void *)(effect->desc));
 #line 282
     if (((EffectEntry *)inner)->rangeModeFlag != 0) {
         return 0.0f;
     }
-    return effect->sampledRangesB[0];
+    return effect->rot.x;
 }
 
-f32 Particle_GetConditionalSecondValue(ParticleEffect *effect) {
+f32 Particle_GetConditionalSecondValue(Shared_Particle *effect) {
     f32 result;
     result = 0.0f;
-    if ((((struct EffectEntry *)(effect->entry))->rangeModeFlag) == 0) {
+    if ((((struct EffectEntry *)(effect->desc))->rangeModeFlag) == 0) {
 #line 292
-        result = (effect->sampledRangesB[1]);
+        result = (effect->rot.y);
     }
     return result;
 }
 
-s32 Particle_IsKind2Or86Or273Or294(ParticleEffect *effect) {
+s32 Particle_IsKind2Or86Or273Or294(Shared_Particle *effect) {
     u16 kind;
     s32 val;
 
-    kind = effect->kind;
+    kind = effect->inst.type;
     val = kind;
     if (val == 86) {
         goto ret1;
@@ -355,11 +355,11 @@ ret0:
     return 0;
 }
 
-s32 Particle_IsKind5To7Or9Or17Or19Or26Or257Or272(ParticleEffect *effect) {
+s32 Particle_IsKind5To7Or9Or17Or19Or26Or257Or272(Shared_Particle *effect) {
     u16 kind;
     s32 val;
 
-    kind = effect->kind;
+    kind = effect->inst.type;
     val = kind;
     if (val == 17) {
         goto ret1;
@@ -401,11 +401,11 @@ ret0:
     return 0;
 }
 
-s32 Particle_IsKind8Or13Or18(ParticleEffect *effect) {
+s32 Particle_IsKind8Or13Or18(Shared_Particle *effect) {
     u16 kind;
     s32 val;
 
-    kind = effect->kind;
+    kind = effect->inst.type;
     val = kind;
     if (val == 13) {
         goto ret1;
@@ -427,7 +427,7 @@ ret0:
     return 0;
 }
 
-void Particle_UpdateForcesAndMotion(ParticleEffect *effect)
+void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
 {
     CVector3 delta;
     CVector3 direction;
@@ -438,18 +438,18 @@ void Particle_UpdateForcesAndMotion(ParticleEffect *effect)
     CVector3 *velocity;
 
     Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect);
-    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->entry))->physicsRef)))->acceleration);
+    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
 #line 410
     if (acceleration != 0.0f) {
         direction = effect->direction;
         Graphu64_ScaleVector(&delta, &direction, acceleration);
-        Graphu64_AddVec3(&effect->velocity, &effect->velocity, &delta);
-        velocity = &effect->velocity;
-        x = effect->velocity.x;
-        y = effect->velocity.y;
-        z = effect->velocity.z;
+        Graphu64_AddVec3(&effect->inst.velocity, &effect->inst.velocity, &delta);
+        velocity = &effect->inst.velocity;
+        x = effect->inst.velocity.x;
+        y = effect->inst.velocity.y;
+        z = effect->inst.velocity.z;
         speed = sqrtf(x * x + y * y + z * z);
-        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->entry))->physicsRef)))->speedLimit);
+        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_actorParticleEffectSystem.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->speedLimit);
 #line 420
         if (acceleration > 0.0f) {
             if (!(limit < speed)) goto finished;
@@ -594,17 +594,17 @@ void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, s32 ownerI
     count = 0;
     if (record != 0) {
         do {
-            v = ((ParticleEffect *)record)->kind;
+            v = ((Shared_Particle *)record)->inst.type;
             if (((v == 1054) || (v == 1007)) &&
-                (((uintptr_t)(((ParticleEffect *)record)->owner))== ownerId) &&
+                (((uintptr_t)(((Shared_Particle *)record)->owner))== ownerId) &&
 #line 564
-                (((ParticleEffect *)record)->flags & 0x100)) {
-                averagePositionOut->x += ((ParticleEffect *)record)->pos.x;
-                averagePositionOut->y += ((ParticleEffect *)record)->pos.y;
+                (((Shared_Particle *)record)->flags & 0x100)) {
+                averagePositionOut->x += ((Shared_Particle *)record)->inst.pos.x;
+                averagePositionOut->y += ((Shared_Particle *)record)->inst.pos.y;
                 count += 1;
-                averagePositionOut->z += ((ParticleEffect *)record)->pos.z;
+                averagePositionOut->z += ((Shared_Particle *)record)->inst.pos.z;
             }
-            record = ((s8 *)(((ParticleEffect *)record)->next));
+            record = ((s8 *)(((Shared_Particle *)record)->next));
 #line 571
         } while (record != 0);
     }
@@ -625,14 +625,14 @@ void Particle_FindNearestForeignEffectDistance(EffectSystem *effectSystem, Level
 #line 587
     if (node != 0) {
         do {
-            if (((LevelActor *)(((ParticleEffect *)node)->owner))!= actor && (((ParticleEffect *)node)->flags & 0x100)) {
+            if (((LevelActor *)(((Shared_Particle *)node)->owner))!= actor && (((Shared_Particle *)node)->flags & 0x100)) {
 #line 590
-                distanceSquared = Graphu64_GetSquaredDistance(&((ParticleEffect *)node)->pos.x, &actor->position0.x);
+                distanceSquared = Graphu64_GetSquaredDistance(&((Shared_Particle *)node)->inst.pos.x, &actor->position0.x);
                 if (distanceSquared < *distanceOut) {
                     *distanceOut = distanceSquared;
                 }
             }
-            node = ((void *)(((ParticleEffect *)node)->groupNext));
+            node = ((void *)(((Shared_Particle *)node)->drawNext));
 #line 596
         } while (node != 0);
     }

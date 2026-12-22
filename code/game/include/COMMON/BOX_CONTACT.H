@@ -5,35 +5,9 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MOTION_STEP.H"
-struct ItemsHandleOwner;
 /* The bone matrices are the words Graphu64_PackFixedMatrix stores (upper: integer halves of two elements per word, the
  * even element high), so a reader takes an element's integer half from its word, never a halfword by address. */
 struct PackedMatrixWords;
-typedef struct BoxContactActor {
-    u8 reserved0;
-    s8 animation;
-    u8 reserved2[0x16];
-    void *kind;
-#line 14
-    u8 reserved1C[0x34];
-    CVector3 scale;
-    u8 reserved5C[0x18];
-    f32 transform[4][4];
-    u8 reservedB4[4];
-    void *bones;
-#line 20
-    u8 reservedBC[8];
-    s32 shapeId;
-    u8 reservedC8[8];
-    s32 shapeBank;
-    u8 reservedD4[0x14];
-    Box box;
-    u8 reserved100[0x7C];
-    u32 partMask;
-    u8 reserved180[0x58];
-    void *widget;
-#line 30
-} BoxContactActor;
 typedef struct ContactProjectile {
     u8 type;
     u8 reserved1[3];

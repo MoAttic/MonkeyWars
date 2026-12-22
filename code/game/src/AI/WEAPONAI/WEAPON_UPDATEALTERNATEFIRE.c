@@ -47,32 +47,8 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
 
 
 
-typedef struct AttackTriggerPlayer AttackTriggerPlayer;
-typedef struct AttackTriggerActor AttackTriggerActor;
 typedef struct AttackTriggerControl AttackTriggerControl;
 typedef struct AttackTriggerAction AttackTriggerAction;
-struct AttackTriggerPlayer {
-    char pad0[0x5D4];
-    s32 playerIndex;
-    char pad5D4[0x5DC - 0x5D4 - sizeof(s32)];
-    void *camera;
-    char pad5DC[0x62E - 0x5DC - 4];
-    s16 weaponMode;
-    char pad62E[0x6AC - 0x62E - sizeof(s16)];
-    s32 inputFlags;
-    char pad6AC[0x11D8 - 0x6AC - sizeof(s32)];
-    f32 cooldown;
-    char pad11D8[0x1450 - 0x11D8 - sizeof(f32)];
-    s32 computerControlled;
-    char pad1450[0x1454 - 0x1450 - sizeof(s32)];
-    void *control;
-};
-struct AttackTriggerActor {
-    char pad0[0x100];
-    s32 flags;
-    char pad100[0x1D8 - 0x100 - sizeof(s32)];
-    void *player;
-};
 struct AttackTriggerControl {
     char pad0[0x23C];
     s32 fireRequested;
@@ -88,20 +64,20 @@ struct AttackTriggerAction {
 static inline s32 can_fire(char *player) {
     s32 ammo;
 
-    if (((AttackTriggerPlayer *)(player))->cooldown > 0.0f) {
+    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((AttackTriggerPlayer *)(player))->computerControlled != 0) {
+    if (((SharedPlayer *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((AttackTriggerPlayer *)(player))->playerIndex], ((AttackTriggerPlayer *)(player))->weaponMode);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex], ((SharedPlayer *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((void *)(((AttackTriggerPlayer *)(player))->camera)) != 0) {
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((AttackTriggerPlayer *)(player))->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+        if (((void *)(((SharedPlayer *)(player))->view)) != 0) {
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
                           Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_alternateFireMessageDuration);
         }
     }
@@ -113,16 +89,16 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     s32 trigger;
     char *control;
 
-    player = ((char *)(((AttackTriggerActor *)(actor))->player));
-    if (((AttackTriggerPlayer *)(player))->cooldown > g_weaponTriggerCooldownLimit) {
+    player = ((char *)(((LevelActor *)(actor))->behavior.animation));
+    if (((SharedPlayer *)(player))->jumpCooldown > g_weaponTriggerCooldownLimit) {
         return 0;
     }
-    if ((((AttackTriggerActor *)(actor))->flags & 0x300000) && ((AttackTriggerPlayer *)(player))->computerControlled != 0) {
-        control = ((char *)(((AttackTriggerPlayer *)(player))->control));
+    if ((((LevelActor *)(actor))->flags & 0x300000) && ((SharedPlayer *)(player))->computerControlled != 0) {
+        control = ((char *)(((SharedPlayer *)(player))->aiController));
         trigger = ((AttackTriggerControl *)(control))->fireRequested;
         ((AttackTriggerControl *)(control))->fireRequested = 0;
     } else {
-        trigger = ((AttackTriggerPlayer *)(player))->inputFlags & 0x2000;
+        trigger = ((SharedPlayer *)(player))->inputFlags & 0x2000;
     }
     if (trigger != 0 && Weaponai_CanStartFiring(actor, attack) != 0) {
         if (((AttackTriggerAction *)(attack))->fireMode == 2 && can_fire(player)) {
@@ -145,17 +121,17 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
 typedef struct AlternateModeInfo { u8 pad0[0x14]; u32 flags; } AlternateModeInfo;
 /* The adjacent exact can_fire supplies the same readiness check; this call site
  * owns its distinct message-duration literal and localized European strings. */
-static inline s32 can_toggle_mode(Player *player) {
+static inline s32 can_toggle_mode(SharedPlayer *player) {
     s32 allowed;
-    if (player->cooldown > 0.0f) return 0;
-    if (player->computer != 0) return 1;
+    if (player->jumpCooldown > 0.0f) return 0;
+    if (player->computerControlled != 0) return 1;
     if (g_gameSettings.controllerMode != 1) return 1;
-    allowed = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->slot], player->selectedAction);
+    allowed = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->playerIndex], player->selectedWeapon);
     if (allowed == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(player->camera))) {
+        if (((uintptr_t)(player->view))) {
 #line 153
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
 #line 154
                                              Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
         }
@@ -163,43 +139,43 @@ static inline s32 can_toggle_mode(Player *player) {
     return allowed;
 }
 void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
-    Player *player = (Player *)((char *)(((AttackTriggerActor *)actor)->player));
-    s32 action = g_weaponActionRecords[player->pose].action;
-    AlternateModeInfo *info = (AlternateModeInfo *)((void *)(g_weaponInfoByType[player->selectedAction]));
-    if (!Player_HasAmmoForMode(player, player->selectedAction)) {
+    SharedPlayer *player = (SharedPlayer *)((char *)(((LevelActor *)actor)->behavior.animation));
+    s32 action = g_weaponActionRecords[player->actionState].action;
+    AlternateModeInfo *info = (AlternateModeInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon]));
+    if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
         if (((AttackTriggerAction *)attack)->fireMode != 2) {
-            player->weapon = Weaponai_FindNextUsableWeapon(player);
+            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
             return;
         }
         ((AttackTriggerAction *)attack)->fireMode = 1;
-        if (info->flags & 0x20) player->state7E8 = 0;
-        if (!Player_HasAmmoForMode(player, player->selectedAction)) {
-            player->weapon = Weaponai_FindNextUsableWeapon(player);
+        if (info->flags & 0x20) player->zoomed = 0;
+        if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
+            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
-    if ((player->actionFlags & 0x4000) && player->selectedAction < 18 && can_toggle_mode(player)) {
+    if ((player->actionFlags & 0x4000) && player->selectedWeapon < 18 && can_toggle_mode(player)) {
         if (((AttackTriggerAction *)attack)->fireMode == 1) {
             ((AttackTriggerAction *)attack)->fireMode = 2;
-            if (!Player_HasAmmoForMode(player, player->selectedAction)) {
+            if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
                 G_SoundFlat(3405);
-                if (((uintptr_t)(player->camera))) {
+                if (((uintptr_t)(player->view))) {
 #line 181
-                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->camera)),
+                    Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(player->view)),
 #line 182
                                                      ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
                                                      Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
                 ((AttackTriggerAction *)attack)->fireMode = 1;
             } else if (info->flags & 0x20) {
-                player->state7E8 = 1;
+                player->zoomed = 1;
             }
         } else {
             ((AttackTriggerAction *)attack)->fireMode = 1;
-            if (info->flags & 0x20) player->state7E8 = 0;
+            if (info->flags & 0x20) player->zoomed = 0;
         }
     }
-    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((AttackTriggerActor *)actor)->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((LevelActor *)actor)->flags & 0x400)) {
         Actor_RequestActorState(actor, attack, action);
     }
 }

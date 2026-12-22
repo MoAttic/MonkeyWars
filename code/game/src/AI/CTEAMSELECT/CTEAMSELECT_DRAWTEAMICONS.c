@@ -9,6 +9,8 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/ONSCRN.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 
 
 
@@ -22,7 +24,7 @@ extern s32 g_hudReferenceViewportWidth;
 
 extern void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32);
 
-void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s32 count, WeaponMenuPlayer *player) {
+void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s32 count, SharedPlayer *player) {
     s32 width;
     s32 height;
     f32 fade;
@@ -35,23 +37,23 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
     s32 red;
     s32 green;
     s32 blue;
-    WeaponMenuView *view;
-    WeaponMenuView *titleView;
+    GameplayCamera *view;
+    GameplayCamera *titleView;
     f32 *viewport;
     TeamMenuIconView *item;
 
-    titleView = ((WeaponMenuView *)(player->view));
+    titleView = ((GameplayCamera *)(player->view));
 #line 44
-    viewport = titleView->viewport;
+    viewport = &titleView->viewWidth;
     level = g_gameSettings.hudFade + 64;
     fade = menu->open * (level < 256 ? level : 255.0f);
     item = items;
     while (--count != -1) {
-        view = ((WeaponMenuView *)(player->view));
+        view = ((GameplayCamera *)(player->view));
 #line 49
-        scaleX = view->viewport[0] * (1.0f / 320.0f);
-        scaleY = view->viewport[1] * (1.0f / 240.0f);
-        viewport = view->viewport;
+        scaleX = view->viewWidth * (1.0f / 320.0f);
+        scaleY = view->viewHeight * (1.0f / 240.0f);
+        viewport = &view->viewWidth;
         x = viewport[2] + viewport[0] * 0.5f + item->position.x * 0.5f * viewport[0];
         y = viewport[3] + viewport[1] * 0.5f + item->position.y * 0.5f * viewport[1];
         alpha = item->width;
@@ -76,8 +78,8 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
         }
         item++;
     }
-    scaleY = titleView->viewport[1] / g_hudReferenceViewportHeight;
-    scaleX = titleView->viewport[0] / g_hudReferenceViewportWidth;
+    scaleY = titleView->viewHeight / g_hudReferenceViewportHeight;
+    scaleX = titleView->viewWidth / g_hudReferenceViewportWidth;
     scaleX = scaleY = SplitText_Uniform(scaleX, scaleY);
     OnScreen_SetupTextRendering();
     OnScreen_SetTextScale(0.6f, 0.6f);

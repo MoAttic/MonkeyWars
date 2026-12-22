@@ -15,12 +15,12 @@
 
 
 
-void Player_ReleaseObjectHandles(struct ItemsHandleOwner *object) {
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)(object->first))));
-    object->first = 0;
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)(object->second))));
+void Player_ReleaseObjectHandles(SharedPlayer *player) {
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)(player->firstHandle))));
+    player->firstHandle = 0;
+    G_SoundStop((uint32_t)(uintptr_t)(((void *)(player->startupSoundNode))));
 #line 22
-    object->second = 0;
+    player->startupSoundNode = 0;
 }
 
 /* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by the options g_motionVisibilitySettings and g_resultExitPending.

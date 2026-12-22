@@ -169,7 +169,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
         effectPosition.y += k_damageEffectHeightOffset;
         zero.x = 0.0f; zero.y = 0.0f; zero.z = 0.0f;
         Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem,
-                         (struct EffectActor *)target, (struct EffectActor *)target,
+                         target, target,
                          0, 0, 233, zero, rotation, effectPosition, 0, -1,
                          effectKind == 5 ? 3 : 1);
         effectPosition.x = 0.0f; effectPosition.y = 0.0f; effectPosition.z = 0.0f;

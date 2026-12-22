@@ -34,7 +34,7 @@ void Control_UpdateControllerRumble(ControllerProfile *profile) {
     } else {
         CVector3 at;
         CVector3 origin = {0.0f, 0.0f, 0.0f};
-        __builtin_memcpy(&at, &profile->reservedWordA, sizeof(at));
+        __builtin_memcpy(&at, &profile->connectResetWord1, sizeof(at));
         Rumble_RecycleFinishedEffectNodes(&profile->effectPool);
         profile->pakAmount = Rumble_GetSpatialEffectLevel(&g_controllerRumblePool, at)
                            + Rumble_GetSpatialEffectLevel(&profile->effectPool, origin);

@@ -9,8 +9,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "FX/PARTICLE_ATTACHMENT.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "stddef.h"
 #include "TYPES.H"
 #include "particle/PARTICLE_RELEASEOWNERLISTONEEFFECTS.H"
@@ -86,32 +86,32 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
     s32 light;
     s32 flags;
     u16 kind;
-    ParticleEffect *next;
-    ParticleEffect *effect;
+    Shared_Particle *next;
+    Shared_Particle *effect;
 
-    effect = ((ParticleEffect *)(effectSystem->lists[1].head));
+    effect = ((Shared_Particle *)(effectSystem->lists[1].head));
 #line 93
     if (effect != 0) {
         do {
-            kind = effect->kind;
-            next = ((ParticleEffect *)(effect->next));
+            kind = effect->inst.type;
+            next = ((Shared_Particle *)(effect->next));
 #line 97
             if ((kind == 1054) || (kind == 1007)) {
                 flags = effect->flags;
                 if ((flags & 0x100) && (((void *)(effect->owner))== ((void *)(ownerAddress))) && !(flags & 0x800)) {
 #line 100
                     Particle_FinishActorEffects(effect);
-                    if (effect->releaseRequested != 0) {
+                    if (effect->activeSwooshes != 0) {
                         Particle_UpdateMatrix(effect);
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, effect);
                     }
-                    light = effect->lightHandle;
+                    light = effect->handle;
                     if (light != 0) {
                         Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
 #line 108
-                        effect->lightHandle = 0;
+                        effect->handle = 0;
                     }
-                    referenceCount = ((s32 *)(effect->refCount));
+                    referenceCount = ((s32 *)(uintptr_t)(effect->ownerId));
 #line 111
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
@@ -133,21 +133,21 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, s32 
 }
 
 s32 Particle_CountOwnerListOneEffects(struct EffectSystem *effectSystem, void *ownerAddress) {
-    ParticleEffect *record;
+    Shared_Particle *record;
     s32 count;
     u16 v;
 
-    record = ((ParticleEffect *)(effectSystem->lists[1].head));
+    record = ((Shared_Particle *)(effectSystem->lists[1].head));
 #line 134
     count = 0;
     if (record != 0) {
         do {
-            v = record->kind;
+            v = record->inst.type;
             if (((v == 1007) || (v == 1054)) && (((void *)(record->owner)) == ownerAddress)) {
 #line 139
                 count += 1;
             }
-            record = ((ParticleEffect *)(record->next));
+            record = ((Shared_Particle *)(record->next));
 #line 142
         } while (record != 0);
     }
@@ -159,15 +159,15 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
     s32 light;
     s32 flags;
     u16 kind;
-    ParticleEffect *next;
-    ParticleEffect *effect;
+    Shared_Particle *next;
+    Shared_Particle *effect;
 
-    effect = ((ParticleEffect *)(effectSystem->lists[2].head));
+    effect = ((Shared_Particle *)(effectSystem->lists[2].head));
 #line 156
     if (effect != 0) {
         do {
-            kind = effect->kind;
-            next = ((ParticleEffect *)(effect->next));
+            kind = effect->inst.type;
+            next = ((Shared_Particle *)(effect->next));
 #line 160
             if (((kind == 1044) || (kind == 1069)) &&
                 (((void *)(effect->owner))== ((void *)(ownerAddress)))) {
@@ -176,17 +176,17 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, s32 
                 if (flags & 0x100) {
                   if (!(flags & 0x800)) {
                     Particle_FinishActorEffects(effect);
-                    if (effect->releaseRequested != 0) {
+                    if (effect->activeSwooshes != 0) {
                         Particle_UpdateMatrix(effect);
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, effect);
                     }
-                    light = effect->lightHandle;
+                    light = effect->handle;
                     if (light != 0) {
                         Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(light)));
 #line 173
-                        effect->lightHandle = 0;
+                        effect->handle = 0;
                     }
-                    referenceCount = ((s32 *)(effect->refCount));
+                    referenceCount = ((s32 *)(uintptr_t)(effect->ownerId));
 #line 176
                     if (referenceCount != 0) {
                         *referenceCount -= 1;
@@ -258,10 +258,10 @@ void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
         pos = source->inst.velocity;
     }
     q = Graphu64_BuildDirectionQuaternion(&pos);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->owner)),
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
+                  ((source->owner)),
 #line 244
-                  ((s32 *)(source->ownerId)),
+                  ((s32 *)(uintptr_t)(source->ownerId)),
 #line 245
                   ((s32)((uintptr_t)(source->target))), kind,
                   pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
@@ -279,10 +279,10 @@ void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->owner)),
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
+                  ((source->owner)),
 #line 262
-                  ((s32 *)(source->ownerId)),
+                  ((s32 *)(uintptr_t)(source->ownerId)),
 #line 263
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -3,
@@ -300,10 +300,10 @@ void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->owner)),
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
+                  ((source->owner)),
 #line 280
-                  ((s32 *)(source->ownerId)),
+                  ((s32 *)(uintptr_t)(source->ownerId)),
 #line 281
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -2,
@@ -321,10 +321,10 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
         position = source->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&position);
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)source,
-                  ((struct EffectActor *)(source->owner)),
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, source,
+                  ((source->owner)),
 #line 298
-                  ((s32 *)(source->ownerId)),
+                  ((s32 *)(uintptr_t)(source->ownerId)),
 #line 299
                   ((s32)((uintptr_t)(source->target))), kind,
                   position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
@@ -356,7 +356,7 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, ParamsPartic
 void Particle_ReleaseAttachments(void *particle) {
     s32 attachmentLightHandle;
 
-    if (((Shared_Particle *)particle)->drawWhenHidden != 0) {
+    if (((Shared_Particle *)particle)->activeSwooshes != 0) {
         Particle_UpdateMatrix(particle);
         Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
     }
@@ -406,19 +406,19 @@ void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 a
     CVector3 direction;
     void *actor;
     s32 mode;
-    Shared_ParticleTarget *current;
+    LevelActor *current;
     f32 *matrix_ptr;
     CVector3 *direction_ptr;
 
     actor = particle;
     mode = attachmentMode;
-    current = ((Shared_ParticleTarget *)(g_currentActorInstance.actor));
+    current = ((LevelActor *)(g_currentActorInstance.actor));
 #line 384
     if (attachmentMatrix != 0) {
         Graphu64_InvertAffineMatrix(matrix, attachmentMatrix);
     } else {
         Graphu64_ConvertMatrixToFloat(source,
-            &((PackedMatrixWords *)(current->drawMatrices))[g_currentActorInstance.matrixIndex]);
+            &((PackedMatrixWords *)(current->animationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 389
         Graphu64_InvertAffineMatrix(matrix, source);
     }

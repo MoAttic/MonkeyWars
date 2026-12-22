@@ -26,11 +26,12 @@ extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/TRIPLE.H"
 #include "MENU/TEAM/TEAM_VIEW_UPDATE_CALLBACK.H"
 #include "MENU/TEAM/WEAPON_WHEEL_RESET_AND_ANGLE_STEP.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *, s32);
 
 /* 80217388_4.CPP */
-void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, Player *player) {
+void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPlayer *player) {
     s32 width;
     s32 height;
     f32 fade;
@@ -51,7 +52,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, Player *p
     fade = menu->m_Alpha * (level < 256 ? level : 255.0f);
     item = items;
     while (--count != -1) {
-        view = ((GameplayCamera *)(player->camera));
+        view = ((GameplayCamera *)(player->view));
 #line 53
         scaleX = view->viewWidth * (1.0f / 320.0f);
         scaleY = view->viewHeight * (1.0f / 240.0f);
@@ -150,7 +151,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                 item->icon = item->width = 0;
             }
         }
-        TeamSelect_DrawWeaponIcons(menu, items, count, (Player *)viewPlayer);
+        TeamSelect_DrawWeaponIcons(menu, items, count, (SharedPlayer *)viewPlayer);
 #line 149
     }
 }
@@ -159,11 +160,11 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
    60, a diagonal (1, 3, 5 or 7) when both axes are non-zero and their magnitudes differ by less than 46,
    otherwise 2 or 6 when the horizontal axis dominates and 0 or 4 when the vertical one does, reading
    the stick bytes at 0xC6 and 0xC7 of the controller at 0x698. */
-s32 TeamSelect_GetEightWayStickSlot(TeamMenuPlayerControllerView *player) {
+s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
     ControllerAxesView *controller;
     s8 x;
     s8 y;
-    controller = ((ControllerAxesView *)((Player *)player)->weaponAnimation);
+    controller = ((ControllerAxesView *)((SharedPlayer *)player)->controller);
 #line 161
     x = controller->x;
     y = controller->y;
@@ -209,14 +210,13 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     Entry34 *entry;
     s16 weapon;
     s16 alternate;
-    char *ammo;
 
-    held = (((struct ControllerButtonFlagsView *)(((Player *)player)->weaponAnimation)))->buttons & 0x8000;
+    held = (((struct ControllerButtonFlagsView *)(((SharedPlayer *)player)->controller)))->buttons & 0x8000;
 #line 208
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((Player *)player)->profile)))->fragTagEnabled == 1) {
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((SharedPlayer *)player)->record)))->fragTagEnabled == 1) {
 #line 212
         held = 0;
         menu[0] = 3;
@@ -264,9 +264,9 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
             return;
         }
         ((SharedPlayer *)player)->requestedWeapon = weapon;
-        if (!(((Player *)player)->movementFlags & 0x1000)) {
+        if (!(((SharedPlayer *)player)->actor.motionState & 0x1000)) {
             alternate = ((WeaponInfo *)(((void *)(g_weaponInfoByType[weapon]))))->alternate;
-            if (alternate != category && (ammo = (char *) player + alternate * 2)[((ptrdiff_t)offsetof(SharedPlayer, slots))] != 0) {
+            if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
                 entry->weapon = alternate;
             }
         }
@@ -276,46 +276,35 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
 
 typedef struct DraftConfig17F4C { u8 pad[0x82]; u8 mode; } DraftConfig17F4C;
 typedef struct DraftInput17F4C { u8 pad[0xB0]; u32 pressed; u8 padB4[4]; u32 held; } DraftInput17F4C;
-typedef struct DraftPlayer17F4C {
-    u8 pad[0x48C]; s8 enabled; u8 pad48D[0x5D8 - 0x48D];
-    void *config; void *ui; s32 type;
-    u8 pad5E4[0x62E - 0x5E4]; s16 oldChoice; u8 pad630[0x698 - 0x630];
-    void *input; u8 pad69C[0x770 - 0x69C]; s16 choice;
-    u8 pad772[0xCC0 - 0x772]; s32 selection; u8 padCC4[8]; s32 blocked;
-    u8 padCD0[0x11B0 - 0xCD0]; void *effect; s32 active;
-    u8 pad11B8[0x20]; f32 delay; u8 pad11DC[0x14]; s32 word11F0;
-    u8 pad11F4[4]; s32 word11F8;
-} DraftPlayer17F4C;
 
 
 int Weaponai_NextAvailableWeapon(void *);
 s32 Rumble_SetEffectOwnerSlot(void *, s32);
 extern int ContPad_NativeWeaponWheelHeld(const void *);
-void TeamSelect_UpdateDraftPanel(CBarrel *state, DraftPlayer17F4C *player, s32 unused2)
+void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unused2)
 {
-    if ((u32)(((Player *)player)->state - 17) < 2) return;
-    if (player->blocked) return;
+    if ((u32)(((SharedPlayer *)player)->slot - 17) < 2) return;
+    if (player->teamWheel.state) return;
     if (((SharedPlayer *)player)->jumpCooldown > 0.0f) return;
     if (Cinema_IsSequenceActive()) return;
-    state->m_QuickSelect = ((DraftConfig17F4C *)(((Player *)player)->profile))->mode == 1;
+    state->m_QuickSelect = ((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode == 1;
     const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
     if (!nativeHeld) {
-    if (((Player *)player)->state == 14) {
-        if (!player->enabled) return;
-        if (((DraftInput17F4C *)(((Player *)player)->weaponAnimation))->pressed & 0x8000) ((SharedPlayer *)player)->requestedWeapon = Weapon_PickRandomArmedWeapon(player);
-    } else if ((((DraftInput17F4C *)(((Player *)player)->weaponAnimation))->held & 0x8000) && ((DraftConfig17F4C *)(((Player *)player)->profile))->mode) {
+    if (((SharedPlayer *)player)->slot == 14) {
+        if (!player->weapon.behavior.state) return;
+        if (((DraftInput17F4C *)(((SharedPlayer *)player)->controller))->pressed & 0x8000) ((SharedPlayer *)player)->requestedWeapon = Weapon_PickRandomArmedWeapon(player);
+    } else if ((((DraftInput17F4C *)(((SharedPlayer *)player)->controller))->held & 0x8000) && ((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode) {
         ((SharedPlayer *)player)->requestedWeapon = Weaponai_NextAvailableWeapon(player);
-    } else if (((DraftConfig17F4C *)(((Player *)player)->profile))->mode != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
+    } else if (((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
         TeamSelect_UpdateWeaponWheelInput(&state->m_Mode, player, unused2);
     }
     }
     if (((SharedPlayer *)player)->requestedWeapon != ((SharedPlayer *)player)->selectedWeapon) {
-        if (((void *)(player->effect))) {
-            Rumble_SetEffectOwnerSlot(((void *)(player->effect)), 0);
-#line 305
-            ((player->effect) = (0));
+        if (player->rumbleEffect) {
+            Rumble_SetEffectOwnerSlot(player->rumbleEffect, 0);
+            player->rumbleEffect = 0;
         }
-        player->word11F0 = 0; ((SharedPlayer *)player)->spinFrame = -1;
+        player->spinFrame = -1;
     }
     switch (state->m_Mode) {
     case 1:
@@ -340,23 +329,12 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, DraftPlayer17F4C *player, s32 u
     else ((SharedPlayer *)player)->locked = 0;
 }
 
-/* CPlayer_t as the weapon barrel reads it (debug catalog): m_Data (CPlayerLoadSaveData_t at 0x5E0) holds per weapon
-   index whether the player holds it and its barrel slot (m_WeaponList, CWeapon_t at 0x602), then m_CurrentWeapon. */
-typedef struct CWeapon_t {
-    s8 m_bHolding;
-    s8 m_nWeaponSlot;
-} CWeapon;
-struct TeamWeaponPlayer {
-    u8 pad0[__builtin_offsetof(SharedPlayer, slots)];
-    CWeapon m_WeaponList[22];
-    s16 m_CurrentWeapon;
-};
 extern f32 g_weaponWheelInitialSlotScale;
 /* Fills the first eight weapons of the barrel: a slot shows the weapon the player put in it when m_DisplaySlot
    allows that slot (-1 every slot, 3, 7 or 4 only that slot, else that slot and the next), with its g_weaponInfoByType
    record, whether the player has ammo for it and a rotation of 45 degrees per slot, and m_Selected lands on the
    current weapon; any other slot is empty (-1). */
-void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponPlayer *player) {
+void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, SharedPlayer *player) {
     s32 choice;
     s32 weapon;
     s32 displaySlot;
@@ -367,7 +345,7 @@ void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponP
     choice = 0;
     do {
         for (weapon = 0; weapon < 22; weapon++) {
-            if (choice == player->m_WeaponList[weapon].m_nWeaponSlot) break;
+            if (choice == player->slots[weapon].category) break;
         }
         if (weapon >= 22) {
             barrel->m_WeaponList[choice].m_Weapon = -1;
@@ -386,7 +364,7 @@ void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, TeamWeaponP
                 barrel->m_WeaponList[choice].m_bEnabled = 0;
             } else {
                 barrel->m_WeaponList[choice].m_Weapon = weapon;
-                if (player->m_CurrentWeapon == weapon) barrel->m_Selected = choice;
+                if (player->selectedWeapon == weapon) barrel->m_Selected = choice;
                 ((barrel->m_WeaponList[choice].m_pInfo) = (((void *)(g_weaponInfoByType[weapon]))));
 #line 379
                 if (Playerai_PlayerHasAmmoForWeapon(player, weapon) != 0) barrel->m_WeaponList[choice].m_bEnabled = 1;
@@ -424,7 +402,7 @@ void TeamSelect_ResetWeaponWheel(CBarrel *menu) {
     }
 }
 
-void TeamSelect_DrawWeaponWheelSprites(CBarrel *menu, void *unusedView, Player *player) {
+void TeamSelect_DrawWeaponWheelSprites(CBarrel *menu, void *unusedView, SharedPlayer *player) {
     TeamSelect_DrawWeaponWheel(menu, unusedView, player);
 #line 420
 }

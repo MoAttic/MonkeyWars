@@ -7,10 +7,6 @@ typedef struct ResourceLoadState {
     s32 state4;
     s32 state8;
 } ResourceLoadState;
-struct PlayerRespawnHealthView {
-    char pad0[0x5EA];
-    s16 health;
-};
 struct PlayerProfileStorage {
     char pad[8];
     s32 state; /* 0x08 */
@@ -36,8 +32,7 @@ extern void Playerai_ResetMotionAndSelectIdleAnimation(struct SharedPlayer *acto
 extern void Playerai_SelectMovementAnimation(struct SharedPlayer *object);
 extern void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState);
 extern void Playerai_EmptyMovementAnimationHook(void);
-struct Player;
-extern void Playerai_ToggleActionFlagMode(struct Player *player);
+extern void Playerai_ToggleActionFlagMode(struct SharedPlayer *player);
 extern void Playerai_AdvanceCurrentRunEndState(void);
 extern void Playerai_EmptyPlayerResourceHook(void);
 extern void Playerai_EmptySurfaceHeightEffectHook(void);

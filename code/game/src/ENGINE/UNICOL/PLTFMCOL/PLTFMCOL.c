@@ -154,24 +154,22 @@ extern s32 CCollision_TestSegmentDisk(void *, void *, void *, f32, s32);
 extern s32 CCollision_TestSegmentPolygon(void *, void *, s32);
 extern s32 CCollision_TestRayCylinder(void *, void *, f32, f32, f32, s32, void *, s32);
 void CPlatformCollision_PushActorFromBox(ActorMotion *actor, PlatformCollisionEntryOwner *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
-    u8 collision[264];
+    CollisionResult collision;
     CVector3 next;
     f32 hit_y;
     f32 extent0;
     f32 extent1;
     f32 extent2;
     f32 extent3;
-    void *saved_collision;
+    CollisionResult *saved_collision;
     s32 hit;
-    u32 collision_pin;
 
     if (actor->velocity.y > 0.0f) {
         query->word0 = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentPolygon(actor, query, 0)) {
-            saved_collision = ((void *)(g_collisionCurrentActor));
-            collision_pin = ((uintptr_t)(collision));
-            ((g_collisionCurrentActor) = (void *)(collision_pin));
+            saved_collision = g_collisionCurrentActor;
+            g_collisionCurrentActor = &collision;
             hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
             ((input->owner) = (owner));
 #line 172
@@ -198,8 +196,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, PlatformCollisionEn
                 }
                 input->flags38 = (input->flags38 & ~3) | 2;
             }
-            ((g_collisionCurrentActor) = (saved_collision));
-            ((void)(collision_pin));
+            g_collisionCurrentActor = saved_collision;
         }
     }
     if (actor->velocity.y < 0.0f) {
@@ -230,7 +227,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, PlatformCollisionEn
 }
 
 void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollisionEntryOwner *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input) {
-    u8 collision[264];
+    CollisionResult collision;
     CVector3 next;
     f32 hit_y;
     f32 extent0;
@@ -238,10 +235,9 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollis
     f32 extent2;
     f32 extent3;
     f32 height;
-    void *saved_collision;
+    CollisionResult *saved_collision;
     void *entry;
     void *owner_data;
-    u32 collision_pin;
 
     owner_data = &((LevelActor *)owner)->position0;
     entry = &(((ActorDefinitionHeader *)(owner->entries)))->flags;
@@ -251,9 +247,8 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollis
         query->word0 = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentDisk(actor, query, owner_data, height, 0)) {
-            saved_collision = ((void *)(g_collisionCurrentActor));
-            collision_pin = ((uintptr_t)(collision));
-            ((g_collisionCurrentActor) = (void *)(collision_pin));
+            saved_collision = g_collisionCurrentActor;
+            g_collisionCurrentActor = &collision;
             hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
             ((input->owner) = (owner));
 #line 249
@@ -280,8 +275,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, PlatformCollis
                 }
                 input->flags38 = (input->flags38 & ~3) | 2;
             }
-            ((g_collisionCurrentActor) = (saved_collision));
-            ((void)(collision_pin));
+            g_collisionCurrentActor = saved_collision;
         }
     }
     if (actor->velocity.y < 0.0f) {
@@ -435,19 +429,17 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, SourceBarrelUpdat
 struct CCollisionInfo2_t;
 
 void CPlatformCollision_LiftActorToSurface(ActorMotion *actor, void *owner, InputCPlatformCollisionLiftActorToSurface *input, SurfaceHit *query) {
-    u8 collision[264];
+    CollisionResult collision;
     CVector3 next;
     f32 hit_y;
     f32 extent0;
     f32 extent1;
     f32 extent2;
     f32 extent3;
-    void *saved_collision;
-    u32 collision_pin;
+    CollisionResult *saved_collision;
 
-    saved_collision = ((void *)(g_collisionCurrentActor));
-    collision_pin = ((uintptr_t)(collision));
-    ((g_collisionCurrentActor) = (void *)(collision_pin));
+    saved_collision = g_collisionCurrentActor;
+    g_collisionCurrentActor = &collision;
     hit_y = CCollision_GetSurfaceHeight(query, input->x, input->z);
     ((input->owner) = (owner));
 #line 432
@@ -474,6 +466,5 @@ void CPlatformCollision_LiftActorToSurface(ActorMotion *actor, void *owner, Inpu
         }
         input->flags38 = (input->flags38 & ~3) | 2;
     }
-    ((g_collisionCurrentActor) = (saved_collision));
-    ((void)(collision_pin));
+    g_collisionCurrentActor = saved_collision;
 }

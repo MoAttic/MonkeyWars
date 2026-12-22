@@ -177,7 +177,7 @@ s32 Player_EffectLightKind(const void *pattern) {
 extern void *Gdynlight_AllocateLightNode(void *, void *);
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 /* Position one effect light, reading its scale and radius at their use sites. */
-static inline void placePlayerLight(struct Player *player, struct PlayerEffectLight *light,
+static inline void placePlayerLight(SharedPlayer *player, struct PlayerEffectLight *light,
                                     f32 offsetZ, const f32 *heightScale, const f32 *radius) {
     CVector3 offset;
     CVector3 position;
@@ -185,7 +185,7 @@ static inline void placePlayerLight(struct Player *player, struct PlayerEffectLi
     offset.y = 0.0f;
     offset.z = offsetZ;
     Gobjinst_TransformVectorByActorAim(&position, player, offset);
-    Graphu64_AddVec3(&position, &position, &player->pos);
+    Graphu64_AddVec3(&position, &position, &player->actor.position0);
     light->active = 1;
     light->x = (s16)position.x;
     light->y = (s16)(position.y + Gobjinst_GetActorHeight(player) * *heightScale);
@@ -193,89 +193,89 @@ static inline void placePlayerLight(struct Player *player, struct PlayerEffectLi
     light->radius = *radius;
 }
 /* Keep the timer lights and the special-mode light in step with player state. */
-void Player_UpdatePlayerEffectLights(struct Player *player) {
+void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
     struct PlayerEffectLight *light;
     s32 flicker;
     if (g_gameSettings.flags & 0x4000) {
-        ((SharedPlayer *)player)->powerupCountdown = 0.0f;
-    } else if (((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))!= 0) {
+        player->powerupCountdown = 0.0f;
+    } else if (((uintptr_t)(player->effectLights[2]))!= 0) {
 #line 186
-        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))))));
+        Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[2]))))));
 #line 187
-        ((((SharedPlayer *)player)->effectLights[2]) = (void *)(0));
+        ((player->effectLights[2]) = (void *)(0));
 #line 188
     }
-    if (((SharedPlayer *)player)->powerupCountdown != 0.0f) {
-        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[0]));
+    if (player->powerupCountdown != 0.0f) {
+        light = ((struct PlayerEffectLight *)(player->effectLights[0]));
 #line 191
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
         }
         if (light != 0) {
-            ((((SharedPlayer *)player)->effectLights[0]) = ((struct RangeNode *)light));
+            ((player->effectLights[0]) = ((struct RangeNode *)light));
 #line 196
             placePlayerLight(player, light, g_playerFirstLightForwardOffset, &g_playerFirstLightHeight, &g_playerFirstLightRadius);
         }
-        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[1]));
+        light = ((struct PlayerEffectLight *)(player->effectLights[1]));
 #line 199
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, g_playerSecondaryLightPattern);
         }
         if (light != 0) {
-            ((((SharedPlayer *)player)->effectLights[1]) = ((struct RangeNode *)light));
+            ((player->effectLights[1]) = ((struct RangeNode *)light));
 #line 204
             placePlayerLight(player, light, g_playerSecondLightForwardOffset, &g_playerSecondLightHeight, &PLAYER_SECOND_LIGHT_RADIUS);
         }
-        if (((SharedPlayer *)player)->powerupCountdown < g_playerRangeLightFirstInterval) {
+        if (player->powerupCountdown < g_playerRangeLightFirstInterval) {
             flicker = 1;
-            if (((SharedPlayer *)player)->powerupCountdown < g_playerRangeLightSecondInterval) {
+            if (player->powerupCountdown < g_playerRangeLightSecondInterval) {
                 flicker ^= (Graphu64_NextRandom() % 100) < 50;
             } else {
                 if ((Graphu64_NextRandom() % 100) < 15) {
                     flicker = 0;
                 }
             }
-            if (((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))!= 0) {
+            if (((uintptr_t)(player->effectLights[0]))!= 0) {
 #line 216
-                (((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[0])))->active = flicker;
+                (((struct PlayerEffectLight *)(player->effectLights[0])))->active = flicker;
 #line 217
             }
-            if (((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))!= 0) {
+            if (((uintptr_t)(player->effectLights[1]))!= 0) {
 #line 219
-                (((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[1])))->active = flicker;
+                (((struct PlayerEffectLight *)(player->effectLights[1])))->active = flicker;
 #line 220
             }
         }
     } else {
-        if (((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))!= 0) {
+        if (((uintptr_t)(player->effectLights[0]))!= 0) {
 #line 224
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[0]))))));
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[0]))))));
 #line 225
-            ((((SharedPlayer *)player)->effectLights[0]) = (void *)(0));
+            ((player->effectLights[0]) = (void *)(0));
 #line 226
         }
-        if (((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))!= 0) {
+        if (((uintptr_t)(player->effectLights[1]))!= 0) {
 #line 228
-            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(((SharedPlayer *)player)->effectLights[1]))))));
+            Gdynlight_ReleaseLight(&g_dynamicLightPool, ((struct RangeNode *)(((uintptr_t)((uintptr_t)(player->effectLights[1]))))));
 #line 229
-            ((((SharedPlayer *)player)->effectLights[1]) = (void *)(0));
+            ((player->effectLights[1]) = (void *)(0));
 #line 230
         }
     }
     if (g_gameSettings.flags & 0x4000) {
-        light = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[2]));
+        light = ((struct PlayerEffectLight *)(player->effectLights[2]));
 #line 234
         if (light == 0) {
             light = Gdynlight_AllocateLightNode(&g_dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
         }
         if (light != 0) {
-            ((((SharedPlayer *)player)->effectLights[2]) = ((struct RangeNode *)light));
+            ((player->effectLights[2]) = ((struct RangeNode *)light));
 #line 239
             placePlayerLight(player, light, 0.0f, &g_playerRangeLightHeight, &g_playerRangeLightRadius);
         }
-        if ((((SharedPlayer *)player)->inputFlags & 0x20) && ((uintptr_t)(((SharedPlayer *)player)->effectLights[2]))!= 0) {
+        if ((player->inputFlags & 0x20) && ((uintptr_t)(player->effectLights[2]))!= 0) {
 #line 242
-            struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(((SharedPlayer *)player)->effectLights[2]));
+            struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(player->effectLights[2]));
 #line 243
             if (((void *)(entry->pattern)) == PLAYER_MODE_LIGHT_PATTERN) {
                 ((entry->pattern) = (g_playerAlternateModeLightPattern));

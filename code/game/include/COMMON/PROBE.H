@@ -90,23 +90,6 @@ typedef struct CollisionShapeResource {
     u8 pad24[4];
     f32 depth; /* 0x28 */
 } CollisionShapeResource;
-typedef struct {
-    u8 kind;
-    u8 pad1[7];
-    CVector3 position;
-    u32 reservedWord;
-    void *resource;
-#line 111
-    u8 pad1C[0x50];
-    f32 yaw;
-    u8 pad70[0x90];
-    u32 flags;
-    u8 pad104[0x174 - 0x104];
-    s32 active; /* 0x174 */
-    u8 pad178[0x1D8 - 0x178];
-    void *state;
-#line 119
-} Actor_u1;
 extern f32 g_activePlayerActorRadius;
 extern f32 g_collisionShapeRadiusScale;
 #if defined(__has_include)

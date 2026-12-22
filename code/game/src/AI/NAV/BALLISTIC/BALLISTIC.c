@@ -3,6 +3,7 @@
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
@@ -12,6 +13,7 @@
 #include "SYSTEM/DEFS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "MATH/DOUBLEBITS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 
 
@@ -20,7 +22,6 @@ f32 Rumble_SamplePackedFloatRange(s32 packedRange);
 s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral);
 
 
-extern void *g_collisionCurrentActor;
 
 extern s32 CCollision_SweepPoint(InstanceHdr *actorStorage, CVector3 current, CVector3 desired,
                           void *collisionInfo);
@@ -374,7 +375,7 @@ s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
 
     if (CCollision_SweepPoint(actor->player, current, desired, &g_particleCollisionProbeResult) != 0 &&
 #line 366
-        (unsigned)(((World *)(g_collisionCurrentActor))->state - 7) >= 2) {
+        (unsigned)(g_collisionCurrentActor->kind - 7) >= 2) {
         return 1;
     }
 
@@ -392,7 +393,7 @@ s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
 
         if (CCollision_SweepPoint(actor->player, current, desired, &g_particleCollisionProbeResult) != 0 &&
 #line 383
-            (unsigned)(((World *)(g_collisionCurrentActor))->state - 7) >= 2) {
+            (unsigned)(g_collisionCurrentActor->kind - 7) >= 2) {
             return 1;
         }
 

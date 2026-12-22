@@ -32,7 +32,7 @@ const float k_BarrelGetfacingsideEncodedWordsBlock1[1] = {
 extern void *Cbarrel_SelectCombatTarget(void *,void *,s32,s32), *Playerai_GetRouteCursorPoint(void *);
 extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Tracker *ctx, BarrelAnchorActorView *target) {
+static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Tracker *ctx, LevelActor *target) {
     if (ctx->active == 0) {
         return 6;
     }
@@ -42,56 +42,56 @@ static inline s32 Barrel_ClassifyAnchorTarget(BarrelAnchorActorView *self, Track
         }
         return 3;
     }
-    if (target == ((BarrelAnchorActorView *)(ctx->self))) {
+    if (target == ((LevelActor *)(ctx->self))) {
 #line 44
         return 2;
     }
-    if (*((s32 *)(target->kind)) == 5) {
+    if (*((s32 *)(target->definition)) == 5) {
 #line 47
         return 5;
     }
-    if (target->id == 1615) {
+    if (target->type == 1615) {
         return 7;
     }
     if (g_world.visibilityEnabled == 0) {
-        if ((target->flags100 & 0x300000) && ((BarrelAnchorActorView *)(((struct Controller *)(target->controller))->owner))== self
+        if ((target->flags & 0x300000) && ((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== self
 #line 54
-            && ((struct Controller *)(target->controller))->state == 2) {
+            && ((SharedPlayer *)(target->behavior.animation))->icons == 2) {
 #line 55
             return 1;
         }
-        if ((self->flags2E0 & 2) && self->id != 202) {
+        if ((self->renderFlags & 2) && self->type != 202) {
             return 1;
         }
     }
     return 0;
 }
-void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker, s32 unused, CTargetInfo *targetInfo) {
+void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, s32 unused, CTargetInfo *targetInfo) {
     CVector3 pos;
     CVector3 delta;
     f32 height;
     s32 kind;
-    BarrelAnchorActorView *target;
+    LevelActor *target;
     Location *point;
-    if ((tracker->team == g_world.kind1Cursor) && !(((s32 *)(actor->kind))[1] & 0x400) && (!(tracker->flags & 0x80000) || (((uintptr_t)(tracker->lockedTarget))!= 0))) {
+    if ((tracker->team == g_world.kind1Cursor) && !(((s32 *)(actor->definition))[1] & 0x400) && (!(tracker->flags & 0x80000) || (((uintptr_t)(tracker->lockedTarget))!= 0))) {
 #line 71
         ((tracker->anchor) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
 #line 72
     }
-    if ((*((s32 *)(actor->kind)) == 1) && (tracker->mode == 11)
+    if ((*((s32 *)(actor->definition)) == 1) && (tracker->mode == 11)
 #line 74
-        && Barrel_ClassifyAnchorTarget(actor, tracker, ((BarrelAnchorActorView *)(tracker->target))) == 4) {
+        && Barrel_ClassifyAnchorTarget(actor, tracker, ((LevelActor *)(tracker->target))) == 4) {
 #line 75
-        target = ((BarrelAnchorActorView *)(tracker->target));
+        target = ((LevelActor *)(tracker->target));
 #line 76
         kind = 4;
     } else {
-        target = ((BarrelAnchorActorView *)(tracker->anchor));
+        target = ((LevelActor *)(tracker->anchor));
 #line 79
         kind = Barrel_ClassifyAnchorTarget(actor, tracker, target);
     }
     if (target != NULL) {
-        pos = target->pos;
+        pos = target->position0;
         height = Barrel_GetSignedAngleToPoint(actor, pos);
     } else {
         switch (kind) {
@@ -99,23 +99,23 @@ void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker,
                 point = Playerai_GetRouteCursorPoint(&tracker->slot);
                 pos = point->pos;
                 if (point->flags & 1) {
-                    height = point->heading * 0.0174532942f - actor->heading;
+                    height = point->heading * 0.0174532942f - actor->yaw;
                 } else {
                     height = Barrel_GetSignedAngleToPoint(actor, pos);
                 }
                 break;
             case 3:
                 pos = tracker->homePos;
-                height = tracker->homeYaw - actor->heading;
+                height = tracker->homeYaw - actor->yaw;
                 break;
             case 6:
-                pos = actor->pos;
+                pos = actor->position0;
                 height = 0.0f;
                 break;
         }
     }
     Graphu64_WrapPeriodicValue(&height);
-    Graphu64_SubtractVectors(&delta, &pos, &actor->pos);
+    Graphu64_SubtractVectors(&delta, &pos, &actor->position0);
     targetInfo->m_DeltaAngle = height;
     targetInfo->kind = kind;
     ((targetInfo->target) = (target));
@@ -203,7 +203,7 @@ extern void Graphu64_NormalizeVec3(CVector3 *);
 extern f32 Gobjinst_GetActorHeight(void *);
 
 /* Barrel_GetSignedAngleToPoint's body: the signed angle between the actor's facing and the direction to the point. */
-static inline f32 angleTo(BarrelAnchorActorView *actor, CVector3 point) {
+static inline f32 angleTo(LevelActor *actor, CVector3 point) {
     f32 dx;
     f32 dz;
     f32 dist;
@@ -212,16 +212,16 @@ static inline f32 angleTo(BarrelAnchorActorView *actor, CVector3 point) {
     f32 dot;
     f32 angle;
 
-    dx = point.x - actor->pos.x;
-    dz = point.z - actor->pos.z;
+    dx = point.x - actor->position0.x;
+    dz = point.z - actor->position0.z;
     dist = sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = sinf(actor->heading);
+        s = sinf(actor->yaw);
     } while (0);
-    c = -cosf(actor->heading);
+    c = -cosf(actor->yaw);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f)) < ((-1.0f)) ? ((-1.0f)) : (RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);
@@ -238,13 +238,13 @@ static inline f32 angleTo(BarrelAnchorActorView *actor, CVector3 point) {
  * (kind 4). Targets 70 to 110 degrees off the actor's heading are skipped. The line from the actor (its height
  * clamped to the target's aim point) to the target is compared with the target's forward vector: 0 when the angle
  * between them is not under half the cone, else -1 or 1 for the side. */
-s32 Barrel_GetFacingSide(BarrelAnchorActorView *self, void *unused, BarrelAnchorActorView *target, f32 cone) {
+s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32 cone) {
     CVector3 dir;
     CVector3 facing;
     CVector3 forward;
     CVector3 from;
     CVector3 to;
-    struct Controller *controller;
+    SharedPlayer *controller;
     f32 low;
     f32 high;
     f32 angle;
@@ -252,25 +252,25 @@ s32 Barrel_GetFacingSide(BarrelAnchorActorView *self, void *unused, BarrelAnchor
     if (target == NULL) {
         return 0;
     }
-    if (target->flags100 & 0x300000) {
-        controller = ((struct Controller *)(target->controller));
+    if (target->flags & 0x300000) {
+        controller = ((SharedPlayer *)(target->behavior.animation));
 #line 244
-        if (Player_HasAmmoForMode(controller, controller->currentWeapon) <= 0) {
+        if (Player_HasAmmoForMode(controller, controller->selectedWeapon) <= 0) {
             return 0;
         }
-        if (!(controller->buttons & 0x2000)) {
+        if (!(controller->inputFlags & 0x2000)) {
             return 0;
         }
     } else {
-        switch (*((s32 *)(target->kind))) {
+        switch (*((s32 *)(target->definition))) {
 #line 252
         case 1:
-            if (target->animType < 4300) {
+            if (target->behavior.result < 4300) {
                 return 0;
             }
             break;
         case 4:
-            if (target->aiMode != 63) {
+            if (target->behavior.state != 63) {
                 return 0;
             }
             break;
@@ -278,13 +278,13 @@ s32 Barrel_GetFacingSide(BarrelAnchorActorView *self, void *unused, BarrelAnchor
             return 0;
         }
     }
-    low = self->pos.y + self->height;
+    low = self->position0.y + self->eyeHeight;
     high = low + Gobjinst_GetActorHeight(self);
-    to.x = target->pos.x;
-    to.y = target->pos.y + target->height + Gobjinst_GetActorHeight(target) * 0.9f;
-    to.z = target->pos.z;
-    from.x = self->pos.x;
-    from.z = self->pos.z;
+    to.x = target->position0.x;
+    to.y = target->position0.y + target->eyeHeight + Gobjinst_GetActorHeight(target) * 0.9f;
+    to.z = target->position0.z;
+    from.x = self->position0.x;
+    from.z = self->position0.z;
     if (high < to.y) {
         from.y = high;
     } else if (to.y < low) {

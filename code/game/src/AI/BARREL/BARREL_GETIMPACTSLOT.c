@@ -3,6 +3,7 @@
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 
@@ -39,13 +40,13 @@ s32 Barrel_GetImpactSlot(void *actorObject)
     case 1123:
     case 1126:
         if (*(u8 *)actor == 1) {
-            if ((((ActorProfileImpulseFlagsView *)(actor))->profileFlags & 0x300000) != 0) {
-                if ((((ActorProfileImpulseFlagsView *)(actor))->impulseFlags & 0x18400) != 0) {
+            if ((((SharedPlayer *)(actor))->actor.flags & 0x300000) != 0) {
+                if ((((SharedPlayer *)(actor))->fxFlags & 0x18400) != 0) {
                     return 9;
                 }
                 audio = &g_gameSettings.counters;
                 if (audio->enabled != 0 &&
-                    (((struct PlayerCharacterKindView *)(((ActorProfileImpulseFlagsView *) actor)->characterProfile)))->characterKind == 11 &&
+                    (((struct PlayerCharacterKindView *)(((SharedPlayer *)actor)->record)))->characterKind == 11 &&
 #line 49
                     audio->m_nBastilleShield > 0) {
                     return 9;

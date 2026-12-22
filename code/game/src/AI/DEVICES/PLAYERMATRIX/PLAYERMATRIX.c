@@ -32,38 +32,38 @@ extern void SwapMatrixUpForward(void *);
 
 s32 Rumble_TestActorStateBit(void *, void *);
 
-void Triggered_UpdateTriggeredMotion(Player *mover, Dest *rider);
+void Triggered_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider);
 
 void Triggered_PositionPlatformRider(MovingPlatformActorView *, MovingPlatformMotionStateView *);
 
 void Device_BuildPlayerMatrix(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     f32 orientationMatrix[16];
     f32 *matrix;
 
     BuildRollMatrix(orientationMatrix, motionState->fireCounter);
     PitchMatrix(orientationMatrix, motionState->restPitch);
-    YawMatrix(orientationMatrix, player->heading);
-    matrix = player->matrix;
+    YawMatrix(orientationMatrix, player->actor.yaw);
+    matrix = player->actor.transform;
     CopyMatrix(matrix, orientationMatrix);
-    ScaleMatrixLocal(matrix, player->scale.x, player->scale.y, player->scale.z);
-    Graphu64_LimitVectorLength(&player->pos.x, 20000.0f);
-    TranslateMatrix(matrix, player->pos.x, player->pos.y, player->pos.z);
+    ScaleMatrixLocal(matrix, player->actor.scale.x, player->actor.scale.y, player->actor.scale.z);
+    Graphu64_LimitVectorLength(&player->actor.position0.x, 20000.0f);
+    TranslateMatrix(matrix, player->actor.position0.x, player->actor.position0.y, player->actor.position0.z);
     SwapMatrixUpForward(matrix);
 }
 
-void PlayerMatrix_UpdateTriggeredMotion(Player *mover, Dest *rider) {
-    ActorMotionResource *resource = ((ActorMotionResource *)(mover->definition));
+void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider) {
+    ActorMotionResource *resource = ((ActorMotionResource *)(mover->actor.definition));
 #line 58
     ActorMotionDefinition *body = &resource->motion;
 
     if (Rumble_TestActorStateBit(&g_world, mover) == 0) {
-        mover->weaponFlags &= ~0x10000;
-        mover->weaponFlags &= ~0x100;
+        mover->actor.flags &= ~0x10000;
+        mover->actor.flags &= ~0x100;
         return;
     }
-    mover->weaponFlags |= 0x10000;
+    mover->actor.flags |= 0x10000;
     if (((uintptr_t)(rider->entry))!= 0 && ((uintptr_t)(((ActorMotionHooks *)(rider->entry))->onStep))!= 0) {
 #line 67
         ((void (*)(void *, void *))(((ActorMotionHooks *)(rider->entry))->onStep))(mover, rider);
@@ -91,7 +91,7 @@ extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     s32 transitionFlags;
     ActorMotionResource *resource;
@@ -99,7 +99,7 @@ void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
     s32 transitionAllowed;
     s32 requiredStateFlag;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 99
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
@@ -108,10 +108,10 @@ void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
         requiredStateFlag = motionState->flags & 0x10000;
         transitionAllowed = (u32)0 < (u32)requiredStateFlag;
     }
-    if ((transitionFlags & 0x100) && !(player->movementFlags & 0x40)) {
+    if ((transitionFlags & 0x100) && !(player->actor.motionState & 0x40)) {
         transitionAllowed = 0;
     }
-    if ((motionDefinition->transitionFlags & 0x400) && (player->movementFlags & 0x40)) {
+    if ((motionDefinition->transitionFlags & 0x400) && (player->actor.motionState & 0x40)) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
@@ -124,11 +124,11 @@ void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
 }
 
 void PlayerMatrix_DispatchOpenLinks(void *object, u32 *stateFlags) {
-    Player *player = object;
+    SharedPlayer *player = object;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 127
     motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x10000, player);
@@ -138,25 +138,25 @@ void PlayerMatrix_DispatchOpenLinks(void *object, u32 *stateFlags) {
 }
 
 void PlayerMatrix_AdvanceOpening(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
     s32 transitionFlags;
     s32 progressAllowed;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 143
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
     progressAllowed = 1;
     if (transitionFlags & 0x10000) {
-        progressAllowed = (u32)(player->movementFlags & 0x40) < (u32)progressAllowed;
+        progressAllowed = (u32)(player->actor.motionState & 0x40) < (u32)progressAllowed;
     }
-    if ((transitionFlags & 0x4000) && !(player->movementFlags & 0x40)) {
+    if ((transitionFlags & 0x4000) && !(player->actor.motionState & 0x40)) {
         progressAllowed = 0;
     }
-    if (player->movementFlags & 8) {
+    if (player->actor.motionState & 8) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
@@ -175,7 +175,7 @@ void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags) {
 }
 
 void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     s32 transitionFlags;
     ActorMotionResource *resource;
@@ -183,7 +183,7 @@ void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
     s32 transitionAllowed;
     s32 requiredCloseFlag;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 179
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
@@ -192,10 +192,10 @@ void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
         requiredCloseFlag = motionState->flags & 0x20000;
         transitionAllowed = (u32)0 < (u32)requiredCloseFlag;
     }
-    if ((transitionFlags & 0x200) && !(player->movementFlags & 0x40)) {
+    if ((transitionFlags & 0x200) && !(player->actor.motionState & 0x40)) {
         transitionAllowed = 0;
     }
-    if ((motionDefinition->transitionFlags & 0x800) && (player->movementFlags & 0x40)) {
+    if ((motionDefinition->transitionFlags & 0x800) && (player->actor.motionState & 0x40)) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
@@ -208,11 +208,11 @@ void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
 }
 
 void PlayerMatrix_DispatchCloseLinks(void *object, u32 *stateFlags) {
-    Player *player = object;
+    SharedPlayer *player = object;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 207
     motionDefinition = &resource->motion;
     Link_DispatchActorLinks(player, 0x20000, player);
@@ -222,25 +222,25 @@ void PlayerMatrix_DispatchCloseLinks(void *object, u32 *stateFlags) {
 }
 
 void PlayerMatrix_AdvanceClosing(void *object, void *state) {
-    Player *player = object;
+    SharedPlayer *player = object;
     Dest *motionState = state;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
     s32 transitionFlags;
     s32 progressAllowed;
 
-    resource = ((ActorMotionResource *)(player->definition));
+    resource = ((ActorMotionResource *)(player->actor.definition));
 #line 223
     motionDefinition = &resource->motion;
     transitionFlags = motionDefinition->transitionFlags;
     progressAllowed = 1;
     if (transitionFlags & 0x20000) {
-        progressAllowed = (u32)(player->movementFlags & 0x40) < (u32)progressAllowed;
+        progressAllowed = (u32)(player->actor.motionState & 0x40) < (u32)progressAllowed;
     }
-    if ((transitionFlags & 0x8000) && !(player->movementFlags & 0x40)) {
+    if ((transitionFlags & 0x8000) && !(player->actor.motionState & 0x40)) {
         progressAllowed = 0;
     }
-    if (player->movementFlags & 8) {
+    if (player->actor.motionState & 8) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
@@ -285,8 +285,8 @@ void PlayerMatrix_DisableEventActor(void *event) {
 
 /** Set flags 0x2100 in the word at offset 0x100. */
 void PlayerMatrix_EnableCollisionFlags(void *object) {
-    Player *player = object;
-    player->weaponFlags |= 0x2100;
+    SharedPlayer *player = object;
+    player->actor.flags |= 0x2100;
 }
 
 void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState) {
@@ -297,19 +297,19 @@ void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState) {
 
 /** Set the fixed flags on the supplied object and word. */
 void PlayerMatrix_MarkCloseRequested(char *object, unsigned int *flags) {
-    Player *actor = (void *)object;
+    SharedPlayer *actor = (void *)object;
     *flags |= 0x20000;
-    actor->weaponFlags |= 0x2100;
+    actor->actor.flags |= 0x2100;
 }
 
               /* size 0x0 */
 
 s32 PlayerMatrix_ClearCollisionBit(void *player) {
-    Player *actor = player;
+    SharedPlayer *actor = player;
     s32 updatedFlags;
 
-    updatedFlags = actor->weaponFlags & ~0x2000;
-    actor->weaponFlags = updatedFlags;
+    updatedFlags = actor->actor.flags & ~0x2000;
+    actor->actor.flags = updatedFlags;
     return updatedFlags;
 }
 

@@ -1,3 +1,4 @@
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/PLAYERSETTINGS.H"
@@ -190,7 +191,7 @@ s32 CMenuProfile_ResetPlayerControllerProfile(s32 unused0, PlayerProfileMenuCont
         Control_SetProfileMode(w, 1);
     }
 #line 196
-    ((struct PlayerStateDirtyOwnerView *)(menu->owner))->playerStateDirty = 0;
+    ((SharedPlayer *)(menu->owner))->roundResetWordA = 0;
 #line 197
     return 1;
 }

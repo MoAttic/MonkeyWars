@@ -6,5 +6,6 @@ extern void Timer_SetSaveTrailerValue(s32 offset, s32 value);
 extern void Timer_AllocateSaveBlock(void ***handle, void **data, s32 units);
 extern s32 Timer_GetSaveBlockByteCount(s32 block);
 extern s32 Timer_GetSaveTrailerValue(s32 *block);
-extern void Timer_CapturePlayerProfile(struct PlayerSavedProfileOwner *owner);
+struct SharedPlayer;
+extern void Timer_CapturePlayerProfile(struct SharedPlayer *owner);
 #endif

@@ -24,7 +24,7 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 
 
-extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
+extern f32 Gobjinst_GetActorHeight(void *);
 
 
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
@@ -35,57 +35,57 @@ void Playerai_ApplyLinkedProjectileStatus(void *unused1, s32 unused2, s32 projec
 }
 
 void Playerai_ResetControllerMotion(void *player) {
-    Player *object = player;
+    SharedPlayer *object = player;
     void *attributes;
     void *state = object->tuning;
     f32 zero;
 
-    if (object->computer != 0) {
+    if (object->computerControlled != 0) {
         attributes = g_botControllerProfile;
     } else {
-        s32 index = object->slot;
+        s32 index = object->playerIndex;
         attributes = g_controllerProfiles + index * 548;
 #line 52
     }
     ContPad_InitControllerInput(state, attributes);
 #line 54
 
-    object->stick = 0;
-    object->state6C4 = 0;
-    object->landing = 0;
-    object->state6CC = 0;
-    object->active = 1;
-    object->state6D4 = 0;
-    object->state6D8 = 0;
-    object->state6DC = 0;
-    object->state6E4 = 0;
-    object->state758 = 0;
-    object->state75C = 0;
+    object->movementSpeed = 0;
+    object->sideSpeed = 0;
+    object->verticalSpeed = 0;
+    object->lastVerticalSpeed = 0;
+    object->onGround = 1;
+    object->forwardBoostSpeed = 0;
+    object->boostStrength = 0;
+    object->boostCooldown = 0;
+    object->jumpDelay = 0;
+    object->bobStrength = 0;
+    object->bobSpeed = 0;
     object->locked = 0;
-    object->lockState = 0;
-    object->state708 = 0;
+    object->frozen = 0;
+    object->viewPitch = 0;
     object->state70C = 0;
     object->state710 = 0;
     object->state714 = 0;
-    object->pitchOffset = 0;
-    object->kickYaw = 0;
-    object->lean = 0;
+    object->pitch = 0;
+    object->kickPitch = 0;
+    object->strideRoll = 0;
     object->sway[0] = 0;
     object->sway[1] = 0;
     object->sway[2] = 0;
-    object->sideOffset = 0;
-    object->baseHeight = Playerai_GetObjectOwnerHeight(object);
-    object->forwardOffset = 0;
-    zero = object->forwardOffset;
+    object->weaponOffset.x = 0;
+    object->weaponOffset.y = Playerai_GetObjectOwnerHeight(object);
+    object->weaponOffset.z = 0;
+    zero = object->weaponOffset.z;
     (&object->velocity)->x = (&object->velocity)->y = (&object->velocity)->z = zero;
     object->velocityScale = g_playerMotionResetAndProbeScales[0];
-    object->cameraOffset = zero;
-    object->cameraScale = g_playerMotionResetAndProbeScales[0];
-    object->previousPosition = object->pos;
-    object->previousTarget = object->pos;
+    object->cameraHeightOffset = zero;
+    object->movementRate = g_playerMotionResetAndProbeScales[0];
+    object->movementPosition = object->actor.position0;
+    object->previousTargetPosition = object->actor.position0;
 }
 
-s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
+s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classType) {
     s16 **entry;
     s16 **scan;
     WeaponInfo *resource;
@@ -96,8 +96,8 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
     {
         void **gentry;
         void **gscan;
-        if (player->computer != 0) {
-            if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode.classMode)) gentry = &resource->weaponClass;
+        if (player->computerControlled != 0) {
+            if (use_hd_actor_weapon_models(player->computerControlled, g_playerWeaponClassMode.classMode)) gentry = &resource->weaponClass;
             else gentry = resource->computerClasses;
         } else if (g_playerWeaponClassMode.classMode != 1) {
             gentry = resource->computerClasses;
@@ -118,19 +118,19 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
 #line 129
 }
 
-s32 Playerai_ProbeCollisionAdjustedPosition(ActorInstanceHeader *actor, CVector3 *position) {
-    ActorInstanceHeader saved;
+s32 Playerai_ProbeCollisionAdjustedPosition(LevelActor *actor, CVector3 *position) {
+    LevelActor saved;
     s32 moved;
 
     saved = *actor;
-    ((struct BarrelAnchorActorView *)actor)->pos.y += Gobjinst_GetActorHeight(actor) * g_playerMotionResetAndProbeScales[1];
-    ((struct BarrelAnchorActorView *)actor)->pos.y += ((struct BarrelAnchorActorView *)actor)->height;
-    Unicol_MoveActorWithCollision((LevelActor *)actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings);
+    actor->position0.y += Gobjinst_GetActorHeight(actor) * g_playerMotionResetAndProbeScales[1];
+    actor->position0.y += actor->eyeHeight;
+    Unicol_MoveActorWithCollision(actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings);
 
-    moved = (position->x != ((struct BarrelAnchorActorView *)actor)->pos.x) ||
-            (position->y != ((struct BarrelAnchorActorView *)actor)->pos.y) ||
-            (position->z != ((struct BarrelAnchorActorView *)actor)->pos.z);
-    *position = ((struct BarrelAnchorActorView *)actor)->pos;
+    moved = (position->x != actor->position0.x) ||
+            (position->y != actor->position0.y) ||
+            (position->z != actor->position0.z);
+    *position = actor->position0;
     *actor = saved;
 
     return moved;

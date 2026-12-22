@@ -135,7 +135,7 @@ void *Pickup_FindSpecialEntry(s32 pickupId) {
 }
 
 extern int InstHdr_GetActorType(void *prop);
-extern s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id);
+extern s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id);
 extern void RecycleGlobalEffectNode(void *node);
 extern void Scene_SetLevelRecordStateBit(void *world, void *levelBitRecord, s32 recordIndex);
 extern void Link_DispatchObjectLinks(void *triggerKey, s32 triggerFlags, void *actor);
@@ -338,7 +338,6 @@ extern void Pickup_HandleItemUpdate(void);
 typedef struct PickupPowerupDefinitionView PickupPowerupDefinitionView;
 typedef struct PickupPowerupPayloadView PickupPowerupPayloadView;
 typedef struct ActivationSlot ActivationSlot;
-typedef struct ActivationActor ActivationActor;
 struct PickupPowerupDefinitionView {
     char pad0[0x18];
     void *payloadRecord;
@@ -353,27 +352,9 @@ struct ActivationSlot {
     char pad6[0x8 - 0x6 - sizeof(s16)];
     s16 dialogGroupId;
 };
-struct ActivationActor {
-    char pad0[0x8];
-    s32 positionX;
-    char pad8[0xC - 0x8 - sizeof(s32)];
-    s32 positionY;
-    char padC[0x10 - 0xC - sizeof(s32)];
-    s32 positionZ;
-    char pad10[0x5DC - 0x10 - sizeof(s32)];
-    void *messageCamera;
-    char pad5DC[0x670 - 0x5DC - 4];
-    f32 powerupTimerOne;
-    char pad670[0x674 - 0x670 - sizeof(f32)];
-    f32 powerupTimerTwo;
-    char pad674[0x678 - 0x674 - sizeof(f32)];
-    f32 powerupAmount;
-    char pad678[0xD40 - 0x678 - sizeof(f32)];
-    char itemMenu;
-};
 
 /** Apply a scripted effect command and its optional sound callbacks. */
-s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupPowerupDefinitionView *effectDefinition) {
+s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowerupDefinitionView *effectDefinition) {
     void **resource;
     EffectAmount *state_value;
     s32 sound;
@@ -384,17 +365,17 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
     command = pickup->pickupId - 1800;
     switch (command) {
     case 0:
-        player->powerupTimerOne = 120.0f;
+        player->shield = 120.0f;
         break;
     case 1:
-        player->powerupTimerTwo = 120.0f;
+        player->secondEffectTime = 120.0f;
         break;
     case 2:
     case 3:
-        player->powerupAmount += state_value->amount;
+        player->powerupCountdown += state_value->amount;
         break;
     case 7:
-        ItemMenu_SetEntry(&player->itemMenu, 1, 0, 2045,
+        ItemMenu_SetEntry((char *)&player->toggleMenu, 1, 0, 2045,
                        0, 0, 0, ((int)(Pickup_ToggleEffectAndFlash)), ((int)(Pickup_HandleItemUpdate)));
         break;
 
@@ -404,18 +385,18 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
     resource = ((void **)(pickup->resource));
     sound = pickup->soundId;
     callback = pickup->dialogGroupId;
-    if (((void *)(player->messageCamera)) != 0) {
-        Gsky_StartFade(((void *)(player->messageCamera)),
+    if (((void *)(player->view)) != 0) {
+        Gsky_StartFade(((void *)(player->view)),
                       128, 50, 50, 75, 0, 0, 2);
         if (resource != 0) {
             Camera_PostScreenMessage(&g_frontendScreenStatus,
-                          ((void *)(player->messageCamera)),
+                          ((void *)(player->view)),
                           ((void *)(*(void **)resource)));
         }
     }
     if (sound != 0) {
         G_SoundAt(sound,
-                      *(CVector3 *)&player->positionX, -1);
+                      player->actor.position0, -1);
     }
     if (callback != 0) {
         G_SoundFlat(callback);

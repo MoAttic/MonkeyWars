@@ -44,6 +44,7 @@ struct Dest {
     void *animation;
     s32 animationCount[3];
     void *lockOn;
+    u32 previousModel;
     f32 height8C;
     f32 height90;
     struct RouteCursorState routeCursor;
@@ -144,6 +145,8 @@ struct LevelActor {
     s32 frameValue;
     void *owner; /* the actor that launched this one */
     CVector3 focus;
+    f32 effectOffsetBase; /* effect actors: base of the spawn offset */
+    f32 effectOffsetScale; /* effect actors: scale of the spawn offset */
 };
 /* SharedPlayer embeds two LevelActor records, so its header follows the complete type. */
 #include "COMMON/VECTOR4F.H"

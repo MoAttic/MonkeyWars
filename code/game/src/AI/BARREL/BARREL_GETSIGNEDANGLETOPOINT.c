@@ -3,6 +3,7 @@
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
 #include "COMMON/MATH_HELPERS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 /* 80213ED4_18.CPP */
 /* Returns the signed angle between an actor's facing and the direction to a point on the ground plane:
@@ -19,16 +20,16 @@ f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point) {
     f32 c;
     f32 dot;
     f32 angle;
-    dx = point.x - ((struct BarrelAnchorActorView *)actor)->pos.x;
-    dz = point.z - ((struct BarrelAnchorActorView *)actor)->pos.z;
+    dx = point.x - ((LevelActor *)actor)->position0.x;
+    dz = point.z - ((LevelActor *)actor)->position0.z;
     dist = sqrtf(dx * dx + dz * dz);
     if (dist == 0.0f) {
         return 0.0f;
     }
     do {
-        s = sinf(((struct BarrelAnchorActorView *)actor)->heading);
+        s = sinf(((LevelActor *)actor)->yaw);
     } while (0);
-    c = -cosf(((struct BarrelAnchorActorView *)actor)->heading);
+    c = -cosf(((LevelActor *)actor)->yaw);
     dot = (dx * -s + dz * c) / dist;
     dot = ((RW_MIN(dot, 1.0f))<((-1.0f))?((-1.0f)):(RW_MIN(dot, 1.0f)));
     angle = Graphu64_ArcCos(dot);

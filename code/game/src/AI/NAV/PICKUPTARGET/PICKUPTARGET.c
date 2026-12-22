@@ -88,7 +88,7 @@ extern void Route_ReconstructSearchPath(void *, s32 *, s32);
 
 
 
-extern short Playerai_GetWeaponClassId(Player *, s32);
+extern short Playerai_GetWeaponClassId(SharedPlayer *, s32);
 
 s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
     s32 data[30];
@@ -192,7 +192,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
             result = Portal_GetGraphPoint(scanbase, node->key);
             if ((navigation_point_flags(result) & 1) &&
                 navigation_point_object_id(result) == type &&
-                ((Dest *)((struct Player *)(node->object))->motion)->state == 0) {
+                ((Dest *)((SharedPlayer *)(node->object))->actor.behavior)->state == 0) {
 #line 188
                 Nav_AddGoalNode(scanbase, node->key);
                 count += 1;

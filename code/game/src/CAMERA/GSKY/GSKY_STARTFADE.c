@@ -4,7 +4,7 @@
 
 /* The native ABI receives full words. Narrowing happens at the byte stores,
  * so callers may pass values such as 0x80 and 0xFF without sign extension. */
-void Gsky_StartFade(void *camera, s32 requestedFadeMode, s32 startValue, s32 endValue, s32 stepAmount, s32 redChannel, s32 greenChannel, s32 blueChannel)
+void Gsky_StartFade(GameplayCamera *camera, s32 requestedFadeMode, s32 startValue, s32 endValue, s32 stepAmount, s32 redChannel, s32 greenChannel, s32 blueChannel)
 {
- do { if (camera != 0) { ((GameplayCamera *)camera)->fadeStep = (s8) stepAmount; ((GameplayCamera *)camera)->fadeMode = requestedFadeMode; ((GameplayCamera *)camera)->fadeStart = startValue; ((GameplayCamera *)camera)->fadeEnd = endValue; ((GameplayCamera *)camera)->fadeState = 0; ((GameplayCamera *)camera)->fadeRed = (s8) redChannel; ((GameplayCamera *)camera)->fadeGreen = (s8) greenChannel; ((GameplayCamera *)camera)->fadeBlue = (s8) blueChannel; ((GameplayCamera *)camera)->fadeCounter = 0; ((GameplayCamera *)camera)->fadeEnabled = 1; } } while (0);
+ do { if (camera != 0) { camera->fadeStep = (s8) stepAmount; camera->fadeMode = requestedFadeMode; camera->fadeStart = startValue; camera->fadeEnd = endValue; camera->fadeState = 0; camera->fadeRed = (s8) redChannel; camera->fadeGreen = (s8) greenChannel; camera->fadeBlue = (s8) blueChannel; camera->fadeCounter = 0; camera->fadeEnabled = 1; } } while (0);
 }

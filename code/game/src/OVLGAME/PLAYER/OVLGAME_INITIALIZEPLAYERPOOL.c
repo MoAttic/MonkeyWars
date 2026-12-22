@@ -347,10 +347,10 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
     ItemMenu_ResetEntries(&((SharedPlayer *)player)->toggleMenu);
 }
 
-void Player_ActivatePlayerAtSpawn(struct PlayerSpawnActivationActor *actor, s32 character) {
-    ((struct Part *)(actor->part))->active = 1;
+void Player_ActivatePlayerAtSpawn(SharedPlayer *actor, s32 character) {
+    ((struct Part *)(actor->record))->active = 1;
 #line 335
     Player_ResetPlayerForRound(actor, character);
-    Actor_RequestActorState(&actor->firstEffect, &actor->secondEffect, 2);
+    Actor_RequestActorState(&actor->weapon, &actor->weapon.behavior, 2);
     Player_PlacePlayerAtSpawnPoint(actor, g_gameSession.selector, 0, 1);
 }

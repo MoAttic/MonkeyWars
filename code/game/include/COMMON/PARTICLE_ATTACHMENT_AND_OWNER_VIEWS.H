@@ -70,14 +70,7 @@ struct TrailState {
     char pad0[0xC];
     s8 count;
 };
-struct TrailNode;
 struct TrailState;
-struct TrailNode {
-    char pad0[0x38];
-    void *state;
-#line 109
-};
-struct TrailNode;
 
 extern float g_particleAveragePositionConstants[2];
 

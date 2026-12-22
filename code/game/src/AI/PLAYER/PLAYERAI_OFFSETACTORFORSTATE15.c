@@ -133,7 +133,7 @@ void Playerai_InitializeActorModelEffect(void *effectPlayerState, void *sourceAc
 }
 
 void Playerai_ClearPlayerWeaponLock(void *lockedPlayerState) {
-    struct Player *player = lockedPlayerState;
+    SharedPlayer *player = lockedPlayerState;
     TeamSelect_EmptyWeaponWheelHook();
     player->locked = 0;
 }
@@ -149,7 +149,7 @@ void Playerai_EnterMovingSequenceState(void *player, void *body) {
 }
 
 void Playerai_ResetPlayerWeaponLock(void *lockedPlayerState) {
-    struct Player *player = lockedPlayerState;
+    SharedPlayer *player = lockedPlayerState;
     TeamSelect_EmptyWeaponWheelHook();
     player->locked = 0;
 }
@@ -164,16 +164,16 @@ void Playerai_EnterStoppedSequenceState(void *player, void *body) {
     }
 }
 
-void Playerai_OffsetActorForState15(Actor126 *actor, Object126 *positionedObject) {
+void Playerai_OffsetActorForState15(SharedPlayer *player, Object126 *positionedObject) {
     Object126 *object;
     f32 angle;
     f32 object_angle;
     f32 sine;
     f32 cosine;
 
-    actor->flags |= 0x800000;
-    actor->value1D4 = k_playerState15EffectValue;
-    if (actor->state652 == 15) {
+    player->actor.flags |= 0x800000;
+    player->actor.behavior.cueTimer = k_playerState15EffectValue;
+    if (player->previousActionState == 15) {
         object = positionedObject;
         object_angle = object->angle;
         angle = g_playerForceMarkerTilt;
@@ -183,7 +183,7 @@ void Playerai_OffsetActorForState15(Actor126 *actor, Object126 *positionedObject
         cosine *= g_playerForceMarkerBasisScale;
         object->x += sine;
         object->y += cosine;
-        object->angle += actor->offset728;
-        actor->offset728 = 0.0f;
+        object->angle += player->kickPitch;
+        player->kickPitch = 0.0f;
     }
 }

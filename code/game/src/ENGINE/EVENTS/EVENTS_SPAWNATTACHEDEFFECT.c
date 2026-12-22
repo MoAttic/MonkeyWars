@@ -13,7 +13,7 @@
 
 /* Spawns an effect of the given kind for an object through Animpool_SpawnAnimationObject at the object's position with its velocity (none when the object is inactive) and a uniform scale; kind 0x40C instead starts at the camera with no velocity and, once spawned, follows the camera's target through Particle_GetEffectResource, and kinds 0x474 to 0x477 attach to the host's partner effect for active flagged hosts, otherwise the effect is started through Animpool_ReleaseSceneEffect. */
 
-extern void *g_collisionCurrentActor;
+#include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 
 extern s32 Particle_GetEffectResource(void *host);
 
@@ -47,7 +47,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     Vec3f velocity;
     EffectEventsSpawnAttachedEffect *effect;
     void *storage;
-    EffectEventsSpawnAttachedEffect *partner;
+    SharedPlayer *partner;
 
     spawn.position = position;
     spawn.kind = spawnParams.id;
@@ -70,7 +70,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     scale.y = spawn.size;
     scale.z = spawn.size;
     if (spawn.kind == 1036) {
-        spawn.position = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->position;
+        spawn.position = g_collisionCurrentActor->point;
         velocity.x = 0;
         velocity.y = 0;
         velocity.z = 0;
@@ -82,17 +82,17 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     }
     if (spawn.kind == 1036) {
         effect->target = Particle_GetEffectResource(host);
-        effect->offset.x = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.x;
-        effect->offset.y = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.y;
-        effect->offset.z = ((CameraEventsSpawnAttachedEffect *)(g_collisionCurrentActor))->offset.z;
+        effect->offset.x = g_collisionCurrentActor->normal.x;
+        effect->offset.y = g_collisionCurrentActor->normal.y;
+        effect->offset.z = g_collisionCurrentActor->normal.z;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {
         if (host->kind == 1 && (host->flags & 0x300000)) {
-            partner = ((EffectEventsSpawnAttachedEffect *)(host->player));
+            partner = ((SharedPlayer *)(host->player));
 #line 83
             if (partner != 0) {
-                ((partner->child) = (effect));
+                partner->attachedEffect = effect;
 #line 85
-                effect->scale = partner->scale;
+                effect->scale = partner->actor.yaw;
             }
         } else {
             Animpool_ReleaseSceneEffect(effect);

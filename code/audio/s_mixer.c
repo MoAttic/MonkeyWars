@@ -14,6 +14,8 @@ constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
 constexpr uint64_t MAX_FRAMES = 1ull << 30;
 constexpr size_t CHUNK_FRAMES = 512;
+constexpr size_t RECENT_STARTS = 16;
+constexpr uint32_t RESTART_GUARD_MS = 60; /* a one shot is not started again within this time of its last start */
 
 typedef enum CommandKind : uint32_t {
     CMD_PLAY = 1,
@@ -65,6 +67,12 @@ typedef struct Voice {
     uint64_t step;      /* source frames per output frame, 32.32 */
 } Voice;
 
+/* One accepted one shot start, kept so the same sound is not restarted every game frame. */
+typedef struct RecentStart {
+    const MoTechPcm *pcm;
+    uint64_t at; /* the mixer clock at the start */
+} RecentStart;
+
 struct S_Mixer {
     uint32_t rate;
     const MoTechCvar *volume;
@@ -78,6 +86,9 @@ struct S_Mixer {
     float music_level;  /* audio side, linear */
     float music_target; /* audio side, linear */
     float music_step;   /* audio side, linear change per output frame */
+    uint64_t clock;     /* audio side, output frames mixed so far */
+    RecentStart recent[RECENT_STARTS]; /* audio side, the latest accepted one shot starts */
+    size_t recent_next;
 };
 
 /**
@@ -441,6 +452,32 @@ static void retire_song(S_Mixer *m)
 }
 
 /**
+ * Tells whether a one shot start repeats the same sound inside the restart guard, and records the start when it does
+ * not. A game that asks for a click every frame while a key is held would otherwise stack sixty copies of a 30 ms sound
+ * each second into a loud sustained buzz.
+ *
+ * @param m The mixer.
+ * @param pcm The sound.
+ * @return True when the start is refused.
+ */
+static bool restart_refused(S_Mixer *m, const MoTechPcm *pcm)
+{
+    const uint64_t guard = (uint64_t)m->rate * RESTART_GUARD_MS / 1000u;
+    for (size_t i = 0; i < RECENT_STARTS; i++)
+        if (m->recent[i].pcm == pcm && m->clock - m->recent[i].at < guard)
+            return true;
+    for (size_t i = 0; i < RECENT_STARTS; i++) {
+        if (m->recent[i].pcm == pcm) {
+            m->recent[i].at = m->clock;
+            return false;
+        }
+    }
+    m->recent[m->recent_next] = (RecentStart){.pcm = pcm, .at = m->clock};
+    m->recent_next = (m->recent_next + 1) % RECENT_STARTS;
+    return false;
+}
+
+/**
  * Applies one command on the audio side.
  *
  * @param m The mixer.
@@ -453,6 +490,12 @@ static void apply(S_Mixer *m, const S_Command *command)
         CmdPlay play;
         memcpy(&play, command->payload, sizeof play);
         Voice *v = &m->voices[play.slot];
+        if (!play.loop && restart_refused(m, play.pcm)) {
+            int expected = play.id;
+            atomic_compare_exchange_strong_explicit(&m->slot_id[play.slot], &expected, 0, memory_order_acq_rel,
+                                                    memory_order_acquire);
+            break;
+        }
         const float pan = play.pan < -1.0f ? -1.0f : (play.pan > 1.0f ? 1.0f : play.pan);
         *v = (Voice){.id = play.id,
                      .pcm = play.pcm,
@@ -623,6 +666,7 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         for (size_t i = 0; i < n * 2u; i++)
             out[done * 2u + i] = limit16(acc[i]);
         advance_music_gain(mixer, n);
+        mixer->clock += n;
         done += n;
     }
     return (int)frames;

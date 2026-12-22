@@ -178,6 +178,46 @@ static void check_limiter(const MoTechCvar *volume, const MoTechCvar *music)
 }
 
 /**
+ * A short click asked for every game frame is not stacked into a sustained buzz: starts of the same one shot sound
+ * inside the restart guard are dropped, a start after the guard plays, and a looped voice is never dropped.
+ *
+ * @param volume The master volume cvar.
+ * @param music The music volume cvar.
+ */
+static void check_restart_guard(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    static int16_t click[624];
+    for (size_t i = 0; i < 624; i++)
+        click[i] = (int16_t)lrint(20000.0 * sin(2.0 * 3.14159265358979323846 * 1300.0 * (double)i / 22050.0));
+    const MoTechPcm pcm = {click, 624, 1, 22050};
+    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    constexpr size_t FRAME = 800; /* one game frame at 60 Hz, 48000 Hz output */
+    constexpr size_t SECOND = 48000;
+    static int16_t out[SECOND * 2];
+    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    CHECK(m != nullptr);
+    for (size_t f = 0; f < 60; f++) {
+        CHECK(S_MixerPlay(m, &desc) > 0);
+        CHECK(S_MixerMix(m, out + f * FRAME * 2u, FRAME) == (int)FRAME);
+    }
+    /* a second of per frame requests holds at most one start per 60 ms, so the click train stays under 17 per second */
+    double energy = 0.0;
+    for (size_t i = 0; i < SECOND; i++)
+        energy += (double)out[i * 2u] * (double)out[i * 2u];
+    const double rms = sqrt(energy / (double)SECOND);
+    /* a full amplitude click is 14142 rms and lasts 1357 output frames. Starts every 3200 frames fill 42 percent of the
+     * second for about 9200 rms. A start every frame overlaps the clicks and sums well above 14142. */
+    CHECK(rms < 14142.0 * 0.75);
+    CHECK(rms > 14142.0 * 0.5);
+    const MoTechPlayDesc loop_desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    CHECK(S_MixerPlay(m, &loop_desc) > 0);
+    CHECK(S_MixerPlay(m, &loop_desc) > 0);
+    CHECK(S_MixerMix(m, out, 64) == 64);
+    CHECK(S_MixerActiveVoices(m) >= 2);
+    S_MixerDestroy(m);
+}
+
+/**
  * Runs the mixer checks.
  *
  * @return 0 when every check passes.
@@ -213,6 +253,7 @@ int main(void)
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
     check_resample_images(volume, music);
     check_limiter(volume, music);
+    check_restart_guard(volume, music);
 
     /* music is silent at music volume 0 and heard at 1 */
     S_Mixer *songs = S_MixerCreate(48000, volume, music);

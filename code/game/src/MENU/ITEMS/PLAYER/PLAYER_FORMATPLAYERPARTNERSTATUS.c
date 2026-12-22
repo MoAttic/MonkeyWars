@@ -6,7 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SOUNDINFO.H"
 #include "COMMON/ACTORRECAT5E0.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/HOST_LIBC.H"
 #include "../../SELECTION/SELECT_EVENTS.H"
 
@@ -52,12 +52,12 @@ s32 Player_PartnerStatusZeroHookSeven(void) {
     return 0;
 }
 
-/* Restores full music gain through S_MusicFade; then, when g_controllerReturnPending
+/* Restores full music gain through G_AudioLevel; then, when g_controllerReturnPending
    is set, calls Menu_TryCreateMenu with the three arguments, otherwise Control_RestoreControllerSetup_FrontendDestroypausemenu. Returns one. */
 extern void Menu_TryCreateMenu(void *, void *, void *);
 
 s32 Player_RestoreControlsOrCreateMenu(void *first, void *second, void *third) {
-    S_MusicFade(1.0f, 0);
+    G_AudioLevel(1.0f);
     if (g_controllerReturnPending == 0) {
         Control_RestoreControllerSetup();
         return 1;

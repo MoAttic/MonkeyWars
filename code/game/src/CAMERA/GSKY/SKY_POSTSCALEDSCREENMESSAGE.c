@@ -36,7 +36,7 @@ static inline void set_emitter(CShake *node, f32 a, f32 b, f32 c, f32 scale, s32
 
 extern s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
 
-extern f32 R_Sqrtf(f32);
+#include <math.h>
 
 /* Posts a text as on-screen messages, one per line: the text (or g_screenMessageSubstitutionReplacement when given g_screenMessageSubstitutionSource) is split
  * at newlines and for each non-empty line the oldest message node of the owner's list at 0xF24 is recycled
@@ -183,7 +183,7 @@ f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
     if (node != 0) {
         do {
             Graphu64_SubtractVectors(&position, &((GameplayCamera *)node)->position, targetPosition);
-            sum += R_Sqrtf(
+            sum += sqrtf(
                 (position.x * position.x) +
                 (position.y * position.y) +
                 (position.z * position.z));

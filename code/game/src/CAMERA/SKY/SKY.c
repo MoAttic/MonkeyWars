@@ -29,6 +29,7 @@
 #include "renderer/r_model.h"
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { SKY_FAN_MAX_TRIANGLES = 4, SKY_TEXTURE_SLOTS = 32 };

@@ -49,7 +49,7 @@ static inline void setTimes(f32 *a,f32 *b,f32 *c,f32 *t) {
     *c=*t;
 }
 
-void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView **handle) {
+static void track_build_resource_splines(s32 unused, struct CacheResourceBlockView **handle) {
     struct CacheResourceBlockView *output;
     void *source, *a, *b, *c, *part, *extra;
     Pack *pack, *dest;
@@ -146,7 +146,7 @@ s32 Track_LoadTrackSequence(s32 index) {
         if(((Shared_MenuContext *)(g_cinemaSequenceState))->active!=0)Cinema_ReleaseSequenceContext();
         loaded=LocatePackSection(((void *)(resources->trackBundle)),resources->trackLookup,index+1,&size);
 #line 144
-        owner=Cache_RequestResource(0,loaded,loaded,size,51,0,Track_BuildTrackResourceSplines,s_cinemaText,1);
+        owner=Cache_RequestResource(0,loaded,loaded,size,51,0,track_build_resource_splines,s_cinemaText,1);
         if(owner==0)goto failed;
         ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (owner));
 #line 147

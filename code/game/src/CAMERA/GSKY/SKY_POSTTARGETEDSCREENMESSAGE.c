@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCREEN_SUBSTITUTION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -205,7 +206,7 @@ void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int waveMod
 f32 Gsky_SampleShakeWave(struct Wave *wave) {
     switch (wave->kind) {
     case 1:
-        return R_Sinf(wave->phase * k_screenMessageWavePhaseScale) * wave->amplitude;
+        return sinf(wave->phase * k_screenMessageWavePhaseScale) * wave->amplitude;
     case 0:
         return Graphu64_RandomBetween(-wave->amplitude, wave->amplitude);
     }

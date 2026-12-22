@@ -1,4 +1,5 @@
 #include "TYPES.H"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/PLAYERRECAT64E.H"
 #include "MULTI/INITIAL.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
@@ -97,11 +98,10 @@ s32 Multi_IsPlayerItemAvailable(struct MultiplayerItemAvailabilityView *item, st
     return result;
 }
 
-/* Calls SoundElement_DisableMusicGainOverride and then returns what Menu_TryCreateMenu gives for the same three arguments. */
-extern void SoundElement_DisableMusicGainOverride(void);
+/* Calls G_AudioLevel with 1 and then returns what Menu_TryCreateMenu gives for the same three arguments. */
 extern s32 Menu_TryCreateMenu(void *, void *, void *);
 
 s32 Multi_CreateMenuWithDefaultMusicGain(void *first, void *second, void *third) {
-    SoundElement_DisableMusicGainOverride();
+    G_AudioLevel(1.0f);
     return Menu_TryCreateMenu(first, second, third);
 }

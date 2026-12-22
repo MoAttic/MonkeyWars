@@ -146,7 +146,7 @@ void G_PauseTabStep(unsigned milliseconds) {
         }
     }
     if (UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_TAB) {
-        UI_SceneSetOpen(s_slide, 1.0f);
+        UI_SceneSetOpen(UI_LAYER_MENU, s_slide, 1.0f);
     }
 }
 

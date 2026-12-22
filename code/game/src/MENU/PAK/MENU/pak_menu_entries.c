@@ -2,6 +2,7 @@ extern unsigned int Control_IsAButtonPressed(void *);
 extern int Control_IsNavDown(void *);
 extern int Control_IsNavUp(void *);
 extern void Menu_StepSpriteFrame(void *);
+#include <math.h>
 #include "include_asm.h"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
@@ -69,7 +70,9 @@ extern const f32 g_pakMenuAnimationLimits[4];
 extern f32 g_menuPanelOpenRate, g_menuPanelOpenLimit, g_menuPanelCloseRate;
 typedef struct PakMenu PakMenu;
 typedef struct PakEntry PakEntry;
-typedef s32 (*PakEntryCallback)();
+typedef s32 (*PakMenuHold)(PakMenu *menu, void *context);
+typedef void (*PakEntryUpdate)(PakEntry *entry, PakMenu *menu, void *context);
+typedef s32 (*PakEntryConfirm)(PakEntry *entry, PakMenu *menu, void *context);
 /* The class tables are guest data. Their callback words are 4 bytes wide and hold callback tokens, so a 64 bit host reads them
  * as words and resolves each one. Read as host pointers they were 8 bytes wide: update took the update word and the confirm
  * word together, and a call through the junk ended the game (pc 0x2). */
@@ -118,17 +121,19 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     s32 allowRepeat;
     s32 buttons;
     s32 state;
-    PakEntryCallback callback;
-    callback = ((PakEntryCallback)(((PakMenuClass *)(menu->cls))->hold));
-    if (callback != 0) {
-        closeRequested = callback(menu, context);
+    PakMenuHold hold;
+    PakEntryUpdate update;
+    PakEntryConfirm confirm;
+    hold = ((PakMenuHold)(((PakMenuClass *)(menu->cls))->hold));
+    if (hold != 0) {
+        closeRequested = hold(menu, context);
     }
     i = menu->count;
     entry = ((PakEntry *)(menu->entries));
     while (--i != -1) {
-        callback = ((PakEntryCallback)(((PakEntryClass *)(entry->cls))->update));
-        if (callback != 0) {
-            callback(entry, menu, context);
+        update = ((PakEntryUpdate)(((PakEntryClass *)(entry->cls))->update));
+        if (update != 0) {
+            update(entry, menu, context);
         }
         entry++;
     }
@@ -220,8 +225,8 @@ s32 Menu_UpdateMenuEntries(PakMenu *menu, void *context) {
     if (Control_IsAButtonPressed(((PakInput *)(menu->input))) != 0 ||
         (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0) ||
         (Control_IsRightPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0)) {
-        callback = ((PakEntryCallback)(((PakEntryClass *)(entry->cls))->confirm));
-        if (callback != 0 && callback(entry, menu, context) == 0) {
+        confirm = ((PakEntryConfirm)(((PakEntryClass *)(entry->cls))->confirm));
+        if (confirm != 0 && confirm(entry, menu, context) == 0) {
             return 0;
         }
         menu->state = 3;
@@ -338,7 +343,7 @@ void Menu_DrawMenuEntries(struct MenuStyle *menu, s8 *member) {
                     bottom = top + (bottom - top);
                     OnScreen_SetupFillMode();
                     alpha = menu->alpha * menu->fade *
-                        ((R_Sinf((f32)(g_gameLoopFrameCount * 10) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
+                        ((sinf((f32)(g_gameLoopFrameCount * 10) * 0.017453294f) + 1.0f) * 50.0f + 50.0f);
                     if (entry->flags & 0x10) {
                         OnScreen_DrawBevelBox(placed.left - 4, top, placed.right + 4, bottom, 0, 0, 255, 0, 10, (u8)alpha);
                     } else {

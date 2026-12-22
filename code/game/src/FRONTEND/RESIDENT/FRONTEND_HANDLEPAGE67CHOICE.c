@@ -32,6 +32,8 @@ extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern s32 ScenarioSetup_IsCupSelected(void);
 extern s32 Frontend_FinishPage67Exit(void);
 extern void SmXlate_SwitchScreen(s32);
+extern int Menu_IsQuickmatchMatch(void);
+extern int Frontend_ShuffleQuickmatch(void);
 
 #if defined(VERSION_DE)
 enum { MENU_PAGE67_START_RANDOM_CUP_STAGE = 978, MENU_PAGE67_SWITCH_SCREEN = 979 };

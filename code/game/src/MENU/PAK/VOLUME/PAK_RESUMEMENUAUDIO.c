@@ -5,16 +5,15 @@ extern void *Menu_AllocateMenu(void *, void *, void *);
 #include "TYPES.H"
 #include "COMMON/SOUNDINFO.H"
 #include "MENU/PAK/PAK_RESUMEMENUAUDIO.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VOLUME_MENU_RESOURCES.H"
 
 /* 80444EC0_6.CPP */
-/* Fades the music back in through S_MusicFade and returns one. */
-#include "audio/s_events.h"
+/* Restores the music level through G_AudioLevel and returns one. */
 
 s32 Pak_ResumeMenuAudio(void) {
-    S_MusicFade(1.0f, 0u);
+    G_AudioLevel(1.0f);
     return 1;
 }
 

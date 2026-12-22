@@ -6,6 +6,7 @@
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "COMMON/ANIMATION.H"
 #include "include_asm.h"
+#include <math.h>
 #include "MENU/CHARACTER_SELECTION_IDS.H"
 #include "COMMON/WIDGETRECAT1A.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -567,7 +568,7 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
                 if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1) {
                     if (((uintptr_t)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight))!= 0) {
 #line 570
-                        highlightAlpha = (R_Cosf((f32) i + ((f32) ((SelectionScreenState *)(g_characterSelectionMenu))->clock * 0.0033333334f)) * 70.0f) + 170.0f;
+                        highlightAlpha = (cosf((f32) i + ((f32) ((SelectionScreenState *)(g_characterSelectionMenu))->clock * 0.0033333334f)) * 70.0f) + 170.0f;
                         highlight = ((MenuWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight));
 #line 572
                         highlight->alpha=(unsigned int)highlightAlpha;

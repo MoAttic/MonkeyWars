@@ -1,3 +1,4 @@
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/ENTRYRECATE.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -51,11 +52,11 @@ s32 Pickup_ApplyAmmoBundle(ActorPickupCanCollect *player, MultiChannelItemEffect
         }
     }
     if (sound != 0) {
-        SoundElement_PlaySoundAtPosition(sound,
-                      player->position, 0, -1);
+        G_SoundAt(sound,
+                      player->position, -1);
     }
     if (callback != 0) {
-        SoundElement_PlayDialogGroup(callback);
+        G_SoundFlat(callback);
     }
     return 1;
 }
@@ -98,11 +99,11 @@ void Pickup_ShowFeedback(void *recipientActor, void *resource, s32 sound, s32 ca
         }
     }
     if (sound != 0) {
-        SoundElement_PlaySoundAtPosition((s16)sound,
-                      ((LevelActor *)recipientActor)->position0, 0, -1);
+        G_SoundAt((s16)sound,
+                      ((LevelActor *)recipientActor)->position0, -1);
     }
     if (callback != 0) {
-        SoundElement_PlayDialogGroup(callback);
+        G_SoundFlat(callback);
     }
 }
 

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "include_asm.h"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -215,7 +216,7 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
         Gobjinst_DispatchActorTypeUpdate(draw);
         entry->flags |= 0x2000000;
     }
-    wobble = R_Sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
+    wobble = sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
     opacity = context->fade * context->alpha;
     g_menuTintAlpha = (s32)(opacity * (wobble * 50.0f + 50.0f));
     if (context->selection == cursor->selection) {

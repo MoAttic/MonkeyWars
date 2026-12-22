@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "../../MENU/SELECTION/SELECT_EVENTS.H"
 #define FromTabBotOptions(owner) Select_IsTabBotParent(owner)
@@ -182,7 +183,7 @@ s32 Join_PulseJoinSelectionHighlight(void *unused0, void *unused1, s32 delta) {
 #elif defined(VERSION_EU_X)
     node = Node_FindWidgetByResourceId(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection], 918);
 #endif
-    node->alpha = (u32)(R_Cosf(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer * 0.0033333334f) * 100.0f + 150.0f);
+    node->alpha = (u32)(cosf(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer * 0.0033333334f) * 100.0f + 150.0f);
     return 0;
 }
 

@@ -1,5 +1,6 @@
 extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, int, int);
 #include "include_asm.h"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -172,7 +173,6 @@ block_4:
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #endif
 extern int Player_AddAmmo(void *, int, int);
-extern s32 SoundElement_PlaySoundAtPosition(s16 track, CVector3 soundPosition, void *trackedPosition, s32 ownerId);
 
 
 /** Apply an effect descriptor's optional setup, resource, sound, and callback. */
@@ -206,11 +206,11 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
         }
     }
     if (sound != 0) {
-        SoundElement_PlaySoundAtPosition(sound,
-                      ((ActorPickupCanCollect *)player)->position, 0, -1);
+        G_SoundAt(sound,
+                      ((ActorPickupCanCollect *)player)->position, -1);
     }
     if (callback != 0) {
-        SoundElement_PlayDialogGroup(callback);
+        G_SoundFlat(callback);
     }
     return 1;
 }
@@ -264,11 +264,11 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
             }
         }
         if (sound != 0) {
-            SoundElement_PlaySoundAtPosition(sound,
-                          ((ActorPickupCanCollect *)player)->position, 0, -1);
+            G_SoundAt(sound,
+                          ((ActorPickupCanCollect *)player)->position, -1);
         }
         if (callback != 0) {
-            SoundElement_PlayDialogGroup(callback);
+            G_SoundFlat(callback);
         }
     }
     return result;
@@ -319,11 +319,11 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
         }
     }
     if (sound != 0) {
-        SoundElement_PlaySoundAtPosition(sound,
-                      ((ActorPickupCanCollect *)player)->position, 0, -1);
+        G_SoundAt(sound,
+                      ((ActorPickupCanCollect *)player)->position, -1);
     }
     if (callback != 0) {
-        SoundElement_PlayDialogGroup(callback);
+        G_SoundFlat(callback);
     }
     return 1;
 }
@@ -414,11 +414,11 @@ s32 Pickup_ApplyPowerup(ActivationActor *player, ActivationSlot *pickup, PickupP
         }
     }
     if (sound != 0) {
-        SoundElement_PlaySoundAtPosition(sound,
-                      *(CVector3 *)&player->positionX, 0, -1);
+        G_SoundAt(sound,
+                      *(CVector3 *)&player->positionX, -1);
     }
     if (callback != 0) {
-        SoundElement_PlayDialogGroup(callback);
+        G_SoundFlat(callback);
     }
     return 1;
 }

@@ -10,7 +10,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/SOUNDINFO.H"
 #include "MENU/PAK/MODEL.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
+#include "PORT/GAME_AUDIO.H"
 
 #if defined(VERSION_US_REV1)
 /* Edits a byte, integer, or float option and propagates it to the active resource records. */
@@ -97,14 +97,13 @@ s32 Pak_AdjustModelField(OptionEditState *label, OptionEditState *menu, s32 thir
 }
 #endif
 
-/* Fades the music out through S_MusicFade, resets the match controller state on g_gameSession and returns one. */
+/* Mutes the music through G_AudioLevel, resets the match controller state on g_gameSession and returns one. */
 #include "COMMON/GAME_SESSION.H"
-#include "audio/s_events.h"
 
 extern void Match_ResetMatchControllerState(void *);
 
 s32 Pak_StopMusicAndResetMatch(void) {
-    S_MusicFade(0.0f, 0u);
+    G_AudioLevel(0.0f);
     Match_ResetMatchControllerState(&g_gameSession);
     return 1;
 }

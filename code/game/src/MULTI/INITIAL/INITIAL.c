@@ -9,7 +9,7 @@
 #include "TYPES.H"
 #include "MULTI/INITIAL.H"
 #include "COMMON/AIPROFILE.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
+#include "PORT/GAME_AUDIO.H"
 
 struct MenuCreationOwnerView;
 struct ParamsPakAllocateMenu;
@@ -39,7 +39,7 @@ extern void Control_EnableControllerPak(int controllerPort);
 /* Restarts a round for the player passed in dialog: clears the world timer flag g_pakPlayerMessagePending via
    Timer_ClearTimerFlag, then reallocates a fresh scoreboard entry via Menu_OpenDialog using dialog's fields
    at 0x1C and 0x20 against the g_controllerPakReadyDialogResource_PakClosepromptbykind list, and always reports success. Sibling of
-   CMenuProfile_OpenTimedPlayerDialog, which also fires SoundElement_StopAudioExceptKey(-1) and uses the g_profileDialogFixedLabel list instead. */
+   CMenuProfile_OpenTimedPlayerDialog, which also fires G_SoundStopExcept(-1) and uses the g_profileDialogFixedLabel list instead. */
 
 
 
@@ -152,7 +152,7 @@ const unsigned int k_InitialEncodedWords[8] = {
 };
 #endif
 
-/* Starts a match from the menu: clears byte 0x1D and sets byte 0x1E of g_gameSettings, clears the active byte 0x78 of its eight 150-byte status records, then gives the menu at 0x20 the first of the four 0x224-byte controller profiles of g_controllerProfiles that Control_IsAButtonPressed_Character reports active, marking the settings g_playerPartnerNameFallback at 0x78 and recording its index in g_gameSettings.defaults.slot, before calling SoundElement_DisableMusicGainOverride, resetting g_gameSession through Match_StartMatchTransition_Initial and setting g_initialMatchStartPending. */
+/* Starts a match from the menu: clears byte 0x1D and sets byte 0x1E of g_gameSettings, clears the active byte 0x78 of its eight 150-byte status records, then gives the menu at 0x20 the first of the four 0x224-byte controller profiles of g_controllerProfiles that Control_IsAButtonPressed_Character reports active, marking the settings g_playerPartnerNameFallback at 0x78 and recording its index in g_gameSettings.defaults.slot, before calling G_AudioLevel with 1, resetting g_gameSession through Match_StartMatchTransition_Initial and setting g_initialMatchStartPending. */
 
 extern unsigned char g_playerPartnerNameFallback[];
 #define g_playerPartnerNameFallback STORAGE_VIEW(g_playerPartnerNameFallback, struct Part)
@@ -188,8 +188,8 @@ struct Dialog;
 /* Calls Menu_AllocateMenu with the third argument, the second argument and the resource g_initialDialogRowTwoResource,
    and returns one. */
 
-/* Restarts sound: calls SoundElement_StopAudioExceptKey with -1, records what SoundElement_GetMusicPlaybackEnabled returns in g_menuSavedAudioSelection,
-   passes g_menuMusicPreviewSelection to SoundElement_SetMusicPlaybackEnabled, calls SoundElement_SetVoiceMixValue with 1, clears g_musicPreviewMenuActive, calls
+/* Restarts sound: calls G_SoundStopExcept with -1, records what G_MusicCurrent returns in g_menuSavedAudioSelection,
+   passes g_menuMusicPreviewSelection to G_MusicPlay, calls G_AudioLevel with 1, clears g_musicPreviewMenuActive, calls
    Control_ClearMenuControlFlag and then Menu_AllocateMenu with the third argument, the second and g_musicPreviewMenuResource_PakOpenmusicpreviewmenu.
    Returns one. */
 
@@ -225,7 +225,7 @@ void Initial_SelectInitialController(void *unused0, struct GamePlayerListView *m
             break;
         }
     }
-    SoundElement_DisableMusicGainOverride();
+    G_AudioLevel(1.0f);
     Match_StartMatchTransition(&g_gameSession, -1);
     g_initialMatchStartPending = 1;
 }
@@ -274,10 +274,10 @@ s32 Initial_OpenDialog44F798(void *first, void *second, void *third) {
 }
 
 s32 Initial_OpenTrackPreviewMenu(void *first, void *second, void *third) {
-    SoundElement_StopAudioExceptKey(-1);
-    g_menuSavedAudioSelection = SoundElement_GetMusicPlaybackEnabled();
-    SoundElement_SetMusicPlaybackEnabled(g_menuMusicPreviewSelection);
-    SoundElement_SetVoiceMixValue(1);
+    G_SoundStopExcept(-1);
+    g_menuSavedAudioSelection = (s32)G_MusicCurrent();
+    G_MusicPlay((uint32_t)g_menuMusicPreviewSelection);
+    G_AudioLevel(1.0f);
     g_musicPreviewMenuActive = 0;
     Control_ClearMenuControlFlag();
     Menu_AllocateMenu(third, second, g_musicPreviewMenuResource);

@@ -3,12 +3,20 @@
  * @module Routes declarative UI menu actions by screen owner ID to the owning slice handler.
  */
 #include "PORT/MENU_SEAM.H"
-#include "ROUTER.h"
 #include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
 
+#include <stdint.h>
+
 #include "motech/status.h"
+#include "sys/sys_thread.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
+
+/** Nanoseconds in a millisecond. */
+static constexpr uint64_t ROUTER_NS_PER_MS = 1000000;
+
+/** Monotonic clock reading of the previous menu tick, 0 before the first. */
+static uint64_t s_last_tick_ns;
 
 /** Screen owner of the main menu, whose opening clears the previous match. */
 static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
@@ -103,10 +111,14 @@ void G_MenuOpened(int owner) {
 }
 
 /**
- * Steps every menu slice that runs on time. The game frame tick calls it once a frame.
- * @param elapsed_ms Milliseconds the frame lasted.
+ * Steps every menu slice that runs on time. The game tick calls it once a tick. The first call steps the timed slices
+ * by zero milliseconds, every later call by the monotonic time since the call before.
  */
-void G_MenuFrameTick(uint32_t elapsed_ms) {
+void G_MenuFrameTick(void) {
+    const uint64_t now_ns = Sys_ThreadClock();
+    const uint32_t elapsed_ms = s_last_tick_ns == 0 ? 0 : (uint32_t)((now_ns - s_last_tick_ns) / ROUTER_NS_PER_MS);
+
+    s_last_tick_ns = now_ns;
     G_MenuTitleTick();
     G_PauseTabStep(elapsed_ms);
     (void)G_ResultsCountdownTick(elapsed_ms);

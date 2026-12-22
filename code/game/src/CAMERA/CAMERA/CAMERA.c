@@ -44,7 +44,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
-#include "PORT/RENDER_SPAN.H"
+#include <math.h>
 /* The view the native part draws use: the projection goes to R_ViewSet and the viewport state to Camera_ViewState. */
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
@@ -70,7 +70,6 @@ extern int Geometry_SetModePreset(int);
 
 /* 80233920.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-extern f32 R_Sqrtf(f32);
 
 
 
@@ -81,7 +80,7 @@ void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVec
     AxisWave *wave;
 
     Graphu64_SubtractVectors(&position, &position, &shake->m_vPos);
-    distance = R_Sqrtf((position.x * position.x) +
+    distance = sqrtf((position.x * position.x) +
                              (position.y * position.y) +
                              (position.z * position.z));
     if (distance < shake->m_Radius) {
@@ -90,7 +89,7 @@ void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVec
         wave = &shake->x;
         if (wave->mode == 0) goto x_sine;
         if (wave->mode != 1) goto x_zero;
-        value = R_Sinf(wave->m_Angle * g_cameraShakeXAngleScale) * wave->m_Amp;
+        value = sinf(wave->m_Angle * g_cameraShakeXAngleScale) * wave->m_Amp;
         goto x_done;
 x_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -103,7 +102,7 @@ x_done:
         wave = &shake->y;
         if (wave->mode == 0) goto y_sine;
         if (wave->mode != 1) goto y_zero;
-        value = R_Sinf(wave->m_Angle * g_cameraShakeYAngleScale) * wave->m_Amp;
+        value = sinf(wave->m_Angle * g_cameraShakeYAngleScale) * wave->m_Amp;
         goto y_done;
 y_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -116,7 +115,7 @@ y_done:
         wave = &shake->z;
         if (wave->mode == 0) goto z_sine;
         if (wave->mode != 1) goto z_zero;
-        value = R_Sinf(wave->m_Angle * g_cameraShakeZAngleScale) * wave->m_Amp;
+        value = sinf(wave->m_Angle * g_cameraShakeZAngleScale) * wave->m_Amp;
         goto z_done;
 z_sine:
         value = Graphu64_RandomBetween(-wave->m_Amp, wave->m_Amp);
@@ -389,19 +388,19 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
     channel = 0;
     ambientScale = phaseScale;
     do {
-        ambient = (ambientScale * (R_Sinf(
+        ambient = (ambientScale * (sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 16.0f)) + 16.0f + 48.0f;
         g_playerModelLighting[0].ambientCopy[channel] = g_playerModelLighting[0].ambient[channel] = (u32)ambient;
-        diffuse = (((R_Sinf(
+        diffuse = (((sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 64.0f) + 255.0f) - 64.0f) - 1.0f;
         g_playerModelLighting[0].diffuseCopy[channel] = g_playerModelLighting[0].diffuse[channel] = (u32)diffuse;
         channel += 1;
     } while (channel < 3);
-    direction.x = R_Sinf((f32) (g_gameLoopFrameCount * 6) * 0.01745329424738884f);
-    direction.y = R_Sinf((f32) (g_gameLoopFrameCount * 8) * 0.01745329424738884f);
-    direction.z = R_Cosf((f32) (g_gameLoopFrameCount * 10) * 0.01745329424738884f);
+    direction.x = sinf((f32) (g_gameLoopFrameCount * 6) * 0.01745329424738884f);
+    direction.y = sinf((f32) (g_gameLoopFrameCount * 8) * 0.01745329424738884f);
+    direction.z = cosf((f32) (g_gameLoopFrameCount * 10) * 0.01745329424738884f);
     Graphu64_NormalizeVec3(&direction);
     direction.x *= 120.0f;
     direction.y *= 120.0f;
@@ -411,15 +410,15 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
         g_playerModelLighting[0].direction[1] = R_F32ToU32(direction.y);
         g_playerModelLighting[0].direction[2] = R_F32ToU32(direction.z);
     }
-    red = (R_Sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
+    red = (sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
     redByte = (u32)red & 0xF8;
     actor->color[0] = redByte;
     actor->secondaryColor[0] = redByte;
-    green = (R_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
+    green = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
     greenByte = (u32)green & 0xF8;
     actor->color[1] = greenByte;
     actor->secondaryColor[1] = greenByte;
-    blue = (R_Sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
+    blue = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
     blueByte = (u32)blue & 0xF8;
     actor->color[2] = blueByte;
     actor->secondaryColor[2] = blueByte;
@@ -636,28 +635,28 @@ void Camera_BuildShakenViewTransform(void *cameraTransform) {
             gameplayAngleScale = g_cameraGameplayAngleScale;
             rollHalfAngle = adjustedRoll * gameplayAngleScale;
             adjustedPitch += viewMotionOffsets.x;
-            rollHalfSine = R_Sinf(rollHalfAngle);
+            rollHalfSine = sinf(rollHalfAngle);
             pitchHalfAngle = adjustedPitch * gameplayAngleScale;
             g_turretAimSine = rollHalfSine;
             q38.word[0] = 0;
             q38.word[1] = 0;
             q38.f[2] = rollHalfSine;
-            q38.f[3] = R_Cosf(rollHalfAngle);
-            pitchHalfSine = R_Sinf(pitchHalfAngle);
+            q38.f[3] = cosf(rollHalfAngle);
+            pitchHalfSine = sinf(pitchHalfAngle);
             g_turretAimSine = pitchHalfSine;
             q18.f[0] = pitchHalfSine;
             q18.word[1] = 0;
             q18.word[2] = 0;
-            q18.f[3] = R_Cosf(pitchHalfAngle);
+            q18.f[3] = cosf(pitchHalfAngle);
             combinedQuaternion = actor->combined.f;
-            yawHalfSine = R_Sinf((actor->yaw + actor->extraYaw) * gameplayAngleScale);
+            yawHalfSine = sinf((actor->yaw + actor->extraYaw) * gameplayAngleScale);
             q28.word[0] = 0;
             q28.f[1] = yawHalfSine;
             q28.word[2] = 0;
             cosineInput = ((actor->yaw + actor->extraYaw) * gameplayAngleScale);
             g_turretAimSine = yawHalfSine;
             baseQuaternion = actor->base.f;
-            q28.f[3] = R_Cosf(cosineInput);
+            q28.f[3] = cosf(cosineInput);
             MultiplyQuaternions(q48.f, q18.f, q28.f);
             MultiplyQuaternions(combinedQuaternion, q48.f, baseQuaternion);
             MultiplyQuaternions(actor->rotation.f, q38.f, combinedQuaternion);
@@ -697,27 +696,27 @@ void Camera_BuildShakenViewTransform(void *cameraTransform) {
         } else {
             cosineInput = actor->roll;
             sequenceAngleScale = g_cameraSequenceAngleScale;
-            sequenceRollHalfSine = R_Sinf(cosineInput * sequenceAngleScale);
+            sequenceRollHalfSine = sinf(cosineInput * sequenceAngleScale);
             q38.word[0] = 0;
             q38.word[1] = 0;
             q38.f[2] = sequenceRollHalfSine;
             cosineInput = (actor->roll * sequenceAngleScale);
             g_turretAimSine = sequenceRollHalfSine;
-            q38.f[3] = R_Cosf(cosineInput);
-            sequencePitchHalfSine = R_Sinf(actor->pitch * sequenceAngleScale);
+            q38.f[3] = cosf(cosineInput);
+            sequencePitchHalfSine = sinf(actor->pitch * sequenceAngleScale);
             q18.f[0] = sequencePitchHalfSine;
             q18.word[1] = 0;
             q18.word[2] = 0;
             cosineInput = (actor->pitch * sequenceAngleScale);
             g_turretAimSine = sequencePitchHalfSine;
-            q18.f[3] = R_Cosf(cosineInput);
-            sequenceYawHalfSine = R_Sinf((actor->yaw + actor->extraYaw) * sequenceAngleScale);
+            q18.f[3] = cosf(cosineInput);
+            sequenceYawHalfSine = sinf((actor->yaw + actor->extraYaw) * sequenceAngleScale);
             q28.word[0] = 0;
             q28.f[1] = sequenceYawHalfSine;
             q28.word[2] = 0;
             cosineInput = ((actor->yaw + actor->extraYaw) * sequenceAngleScale);
             g_turretAimSine = sequenceYawHalfSine;
-            q28.f[3] = R_Cosf(cosineInput);
+            q28.f[3] = cosf(cosineInput);
             MultiplyQuaternions(q48.f, q18.f, q28.f);
             actor->combined=q48;
             MultiplyQuaternions(actor->rotation.f, q38.f, actor->combined.f);
@@ -758,7 +757,6 @@ const float k_CameraEncodedWordsBlock7[2] = {
 
 
 
-extern f32 R_Sqrtf(f32);
 extern void Graphu64_TransformPoints(void *, CVector3 *, CVector3 *, s32);
 extern void Visdata_BuildFrustumPlanes(void *, CVector3 *, CVector3 *, CVector3 *, CVector3 *, CVector3 *);
 extern void Region_ComputePointBounds(void *, s32, CVector3 *);
@@ -780,11 +778,11 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
     }
     if (g_gameSettings.local == 0 && !custom_fov) {
         radius = camera->farPlane /
-                 R_Cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+                 cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
         pts[0].x = 0.0f;
         pts[0].y = 0.0f;
         pts[0].z = 0.0f;
-        pts[1].x = radius * R_Sinf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+        pts[1].x = radius * sinf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
         pts[1].y = pts[1].x / camera->aspect;
         pts[1].z = -camera->farPlane;
         pts[2].x = -pts[1].x;
@@ -813,7 +811,7 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
         pts[4].x = -pts[1].x;
         pts[4].y = -pts[1].y;
         pts[4].z = pts[1].z;
-        radius = R_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
+        radius = sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
     }
     {
         /* A window wider than 4:3 shows more world at its sides (Hor+); a narrower window shows more above and below
@@ -825,7 +823,7 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
             pts[2].x = pts[4].x = -x;
             pts[1].y = pts[2].y = y;
             pts[3].y = pts[4].y = -y;
-            radius = R_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
+            radius = sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
         }
     }
     out = &camera->corners[0];
@@ -911,8 +909,7 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
 
-f32 R_Sqrtf(f32);
-void Menu_UpdateDialogList(void *);
+f32 void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
                /* extern */
 s32 R_LookAtF(f32 *, f32, f32, f32, f32, f32, f32, f32, f32, f32); /* extern */
@@ -1045,9 +1042,9 @@ actor_found:
     CopyMatrix(camera->worldToView, worldToViewMatrix);
     if ((cameraOwner != 0) && (cameraOwner->movementFlags & 0x40) && (camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
         f32 inverseBobRateBlend;
-        horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (R_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (R_Sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
+        horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
         camera->stretchX = horizontalStretch;
-        verticalStretch = (((camera->bobAmplitudeY * 0.5f * (R_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeY * 0.5f * (R_Sinf(camera->bobPhaseY) + 1.0f)) + 0.9f);
+        verticalStretch = (((camera->bobAmplitudeY * 0.5f * (sinf(camera->bobPhaseY) + 1.0f)) + 0.9f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeY * 0.5f * (sinf(camera->bobPhaseY) + 1.0f)) + 0.9f);
         camera->stretchY = verticalStretch;
         camera->bobPhaseX = (f32) (camera->bobPhaseX + (g_frameElapsedTime * camera->bobRateX));
         camera->bobPhaseY = (f32) (camera->bobPhaseY + (g_frameElapsedTime * camera->bobRateY));
@@ -1104,15 +1101,15 @@ actor_found:
         aspect = 1.333333f;
     }
     fovy = fovy * 0.017453294f;
-    fovSine = R_Sinf(fovy);
-    verticalSlope = fovSine / R_Cosf(fovy);
+    fovSine = sinf(fovy);
+    verticalSlope = fovSine / cosf(fovy);
     baseHorizontalSlope = verticalSlope * 1.2792794f;
     verticalSlope = baseHorizontalSlope / aspect;
     neutralVerticalSlope = verticalSlope;
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
-    fovy = Graphu64_ArcCos(R_Sqrtf(projectionOrFloorScale / ((verticalSlope * verticalSlope) + 1.0f)));
+    fovy = Graphu64_ArcCos(sqrtf(projectionOrFloorScale / ((verticalSlope * verticalSlope) + 1.0f)));
     fovy = fovy * 57.295776f;
     farPlaneDistance = camera->farPlane;
     aspect = horizontalSlope / verticalSlope;
@@ -2120,7 +2117,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
             node = msg;
             switch (msg->kind) {
             case 2:
-                msg->m_nAlpha = (s32)(R_Sinf(msg->m_ModeTime * 1.5707964f) * 255.0f);
+                msg->m_nAlpha = (s32)(sinf(msg->m_ModeTime * 1.5707964f) * 255.0f);
                 msg->m_ModeTime += fade;
                 if (msg->m_ModeTime > 1.0f) {
                     msg->kind = 3;
@@ -2134,7 +2131,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 msg->m_nAlpha = 255;
                 break;
             case 4:
-                msg->m_nAlpha = (s32)(R_Cosf(msg->m_ModeTime * 1.5707964f) * 255.0f);
+                msg->m_nAlpha = (s32)(cosf(msg->m_ModeTime * 1.5707964f) * 255.0f);
                 msg->m_ModeTime += fade;
                 if (msg->m_ModeTime > 1.0f) {
                     for (waiting = ((CCameraText *)(pool->freeMessages.head)); waiting != 0; waiting = ((CCameraText *)(waiting->next))) {
@@ -2247,7 +2244,7 @@ void Camera_DrawAndAdvanceMessages(void *owner, RacerViewport *racer) {
                     message->kind = 3;
                     message->m_Time = message->m_DisplayTime;
                 }
-                message->alpha = R_Sinf((f32)message->m_nAlpha * g_cameraMessageFadeInAngleScale);
+                message->alpha = sinf((f32)message->m_nAlpha * g_cameraMessageFadeInAngleScale);
                 break;
             case 3:
                 message->m_Time -= g_frameElapsedTime;
@@ -2260,7 +2257,7 @@ void Camera_DrawAndAdvanceMessages(void *owner, RacerViewport *racer) {
                 }
                 break;
             case 4:
-                message->alpha -= R_Sinf(g_cameraMessageFadeOutPhase - (f32)message->m_nAlpha * g_cameraMessageFadeOutAngleScale) * g_cameraMessageFadeOutAmplitude;
+                message->alpha -= sinf(g_cameraMessageFadeOutPhase - (f32)message->m_nAlpha * g_cameraMessageFadeOutAngleScale) * g_cameraMessageFadeOutAmplitude;
                 if (message->alpha < 0.0f) {
                     message->alpha = 0.0f;
                 }

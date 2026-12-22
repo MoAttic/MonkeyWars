@@ -87,43 +87,32 @@ bool Hud_FrameIsOpen(void) {
 }
 
 /**
- * Takes the next packet of the live frame queue and ends the recording into it.
- * @param queue Receives the queue the packet belongs to.
- * @return The finished packet.
+ * Closes the open pass of the recording and checks that a frame is open.
  */
-static R_FramePacket *frameEnd(R_FrameQueue **queue) {
-    R_FramePacket *packet;
+static void frameSeal(void) {
     if (!s_frameOpen) {
         G_Fatal("a frame is finished that was never opened");
     }
     if (s_passOpen) {
         passClose();
     }
-    *queue = R_LiveFrameQueue();
-    packet = R_FrameQueueBeginWrite(*queue);
-    if (packet == NULL) {
-        G_Fatal("the live frame queue has no free packet for the finished frame");
-    }
-    s_frameOpen = false;
-    if (R_FrameEnd(packet) != MOTECH_OK) {
-        R_FrameQueueCancelWrite(*queue, packet);
-        G_Fatal("R_FrameEnd failed");
-    }
-    return packet;
 }
 
 void Hud_FramePublish(uint64_t tick, double alpha) {
-    R_FrameQueue *queue;
-    R_FramePacket *packet = frameEnd(&queue);
-    packet->tick = tick;
-    packet->alpha = alpha;
-    R_FrameQueuePublish(queue, packet);
+    (void)tick;
+    (void)alpha;
+    frameSeal();
+    s_frameOpen = false;
+    /* The renderer draws the finished frame and presents it, on its own render thread when r_smp is on. */
+    check(R_RendererApi()->end_frame(nullptr), "end_frame");
 }
 
 void Hud_FrameDiscard(void) {
-    R_FrameQueue *queue;
-    R_FramePacket *packet = frameEnd(&queue);
-    R_FrameQueueCancelWrite(queue, packet);
+    R_FramePacket packet = {0};
+    frameSeal();
+    s_frameOpen = false;
+    check(R_FrameEnd(&packet), "R_FrameEnd");
+    R_FramePacketFree(&packet);
 }
 
 void Hud_PanelBegin(int views, int player, float left, float width) {

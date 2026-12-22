@@ -4,6 +4,7 @@
  *         choice, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
  *         G_MenuTitleTick steps the whoosh once a game tick.
  */
+#include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/MENU_SEAM.H"
 
 #include <stdint.h>
@@ -101,6 +102,7 @@ static int title_press(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
+    G_BootPress();
     int status = UI_ScreenClose(TITLE_OWNER_PRESS);
     if (status != MOTECH_OK) {
         return status;

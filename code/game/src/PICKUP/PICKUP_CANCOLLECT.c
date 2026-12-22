@@ -1,5 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
+#include "PORT/GAME_AUDIO.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -196,7 +197,7 @@ typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, ind
 extern void *g_weaponInfoByType[];
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 extern void *Camera_PostScreenMessage(void *, void *, u8 *);
-extern s32 Player_AddAmmo(void *, s32, s32), SoundElement_PlaySoundAtPosition(s16, CVector3, void *trackedPosition, s32);
+extern s32 Player_AddAmmo(void *, s32, s32);
 
 s32 Pickup_ApplyWeaponPickup(DraftPlayerAB97C *player, DraftPickupAB97C *pickup)
 {
@@ -227,8 +228,8 @@ s32 Pickup_ApplyWeaponPickup(DraftPlayerAB97C *player, DraftPickupAB97C *pickup)
         Gsky_StartFade(((void *)(player->ui)), 128, 50, 50, 75, 0, 0, 2);
         if (label != 0) Camera_PostScreenMessage(&g_frontendScreenStatus, ((void *)(player->ui)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
     }
-    if (sound) SoundElement_PlaySoundAtPosition(sound, player->position, 0, -1);
-    if (event) SoundElement_PlayDialogGroup(event);
+    if (sound) G_SoundAt(sound, player->position, -1);
+    if (event) G_SoundFlat(event);
     if (!changed) Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
     return 1;
 }

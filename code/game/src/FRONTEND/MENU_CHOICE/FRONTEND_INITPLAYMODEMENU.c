@@ -251,7 +251,7 @@ int Frontend_RunRunnerRequest(int owner) {
         Runner_NoteCheats(i, flags);
     }
     /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
-    if (!Runner_TakeMatch(owner, &match) && !CL_Console_TakeMatch(owner, &match)) {
+    if (!Runner_TakeMatch(owner, &match)) {
         return 0;
     }
     if (match.start == RUNNER_ATTRACT) {

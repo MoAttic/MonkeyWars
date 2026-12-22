@@ -91,7 +91,7 @@ s32 Multi_AdjustTypedMenuVariable(TypedMenuVariableView *widget, Shared_MenuInpu
     }
     writeDescriptor = ((struct Variable *)(widget->variable));
 #line 88
-    writeValue = ((void * (*)())(writeDescriptor->accessor))(widget);
+    writeValue = ((void * (*)(void))(writeDescriptor->accessor))();
 #line 89
     writeValueType = writeDescriptor->valueType;
     switch (writeValueType) {

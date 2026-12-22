@@ -1,3 +1,4 @@
+#include <math.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -167,7 +168,7 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
         ((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->clock = clock;
         if (g_selectionMessageReply[0] == -1) {
             /* A gentle lift over the classic pulse that keeps the selected node above the resting map. */
-            ((struct MenuMarker *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->pulse))->alpha = (u32)(R_Cosf(clock * 0.005f) * 65.0f + 185.0f);
+            ((struct MenuMarker *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->pulse))->alpha = (u32)(cosf(clock * 0.005f) * 65.0f + 185.0f);
         }
     }
     return 0;

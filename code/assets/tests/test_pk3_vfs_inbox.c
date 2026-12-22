@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <ftw.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,8 +65,37 @@ static int write_bytes(const char *path, const void *data, size_t size) {
     return (wrote == size && rc == 0) ? 0 : -1;
 }
 
+#define PNG_HEADER_LEN 33
+#define FIXTURE_CAP 256
+
+/* A valid 1x1 RGBA PNG signature plus IHDR block, 33 bytes, that MoTech accepts as an image. */
+static const uint8_t k_png_header[PNG_HEADER_LEN] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0,
+                                                     13,   'I', 'H', 'D', 'R',  0,    0,    0,    1, 0, 0,
+                                                     0,    1,   8,   6,   0,    0,    0,    0,    0, 0, 0};
+
+static int has_png_ext(const char *name) {
+    const size_t n = strlen(name);
+    return n > 4 && strcmp(name + n - 4, ".png") == 0;
+}
+
+/* Bytes of a fixture file: .png names carry the 33 byte PNG header then the tag, others are the tag alone. */
+static size_t fixture_bytes(const char *name, const char *tag, uint8_t *out, size_t cap) {
+    const size_t head = has_png_ext(name) ? PNG_HEADER_LEN : 0;
+    const size_t tag_len = strlen(tag);
+    if (head + tag_len > cap) {
+        fprintf(stderr, "fixture too large for %s\n", name);
+        abort();
+    }
+    if (head)
+        memcpy(out, k_png_header, head);
+    memcpy(out + head, tag, tag_len);
+    return head + tag_len;
+}
+
 static int write_text(const char *path, const char *text) {
-    return write_bytes(path, text, strlen(text));
+    uint8_t buf[FIXTURE_CAP];
+    const size_t n = fixture_bytes(path, text, buf, sizeof buf);
+    return write_bytes(path, buf, n);
 }
 
 static int build_archive(const char *path, const char *const *names, const char *const *bodies, size_t count) {
@@ -76,7 +106,9 @@ static int build_archive(const char *path, const char *const *names, const char 
         return -1;
     }
     for (size_t i = 0; i < count; ++i) {
-        if (inst_zip_writer_add(w, names[i], bodies[i], strlen(bodies[i])) != 0) {
+        uint8_t buf[FIXTURE_CAP];
+        const size_t n = fixture_bytes(names[i], bodies[i], buf, sizeof buf);
+        if (inst_zip_writer_add(w, names[i], buf, n) != 0) {
             fprintf(stderr, "writer add failed for %s\n", names[i]);
             inst_zip_writer_abort(w);
             return -1;
@@ -95,7 +127,9 @@ static void check_vfs_text(MoTechVfs *vfs, const char *path, const char *want, c
     const int rc = motech_vfs_read(vfs, path, &buf, &len);
     expect(rc == MOTECH_OK && buf != NULL, label);
     if (rc == MOTECH_OK && buf) {
-        expect(len == strlen(want) && memcmp(buf, want, len) == 0, label);
+        uint8_t expected[FIXTURE_CAP];
+        const size_t expected_len = fixture_bytes(path, want, expected, sizeof expected);
+        expect(len == expected_len && memcmp(buf, expected, len) == 0, label);
     }
     motech_vfs_free(buf);
 }
@@ -140,7 +174,9 @@ static void test_store_archive(const char *root) {
     void *got = NULL;
     size_t got_len = 0;
     expect(Pack_Pk3Read(mapped, "fonts/font.png", 1024 * 1024, &got, &got_len) == MOTECH_OK, "read font via mmap");
-    expect(got_len == strlen(bodies[1]) && memcmp(got, bodies[1], got_len) == 0, "mmap payload matches");
+    uint8_t want[FIXTURE_CAP];
+    size_t want_len = fixture_bytes(names[1], bodies[1], want, sizeof want);
+    expect(got_len == want_len && memcmp(got, want, got_len) == 0, "mmap payload matches");
     free(got);
 
     size_t child_count = 0;
@@ -155,7 +191,8 @@ static void test_store_archive(const char *root) {
     got_len = 0;
     expect(Pack_Pk3Read(pread_pk3, "textures/world/rock.png", 1024 * 1024, &got, &got_len) == MOTECH_OK,
            "read rock via pread");
-    expect(got_len == strlen(bodies[3]) && memcmp(got, bodies[3], got_len) == 0, "pread payload matches");
+    want_len = fixture_bytes(names[3], bodies[3], want, sizeof want);
+    expect(got_len == want_len && memcmp(got, want, got_len) == 0, "pread payload matches");
     free(got);
     Pack_Pk3Close(pread_pk3);
 

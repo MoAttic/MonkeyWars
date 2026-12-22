@@ -3,6 +3,9 @@
  * through Pack_LevelOpen on a Sys_Jobs pool, the resource address space that serves the cache, the slack of the word
  * counted reads, a closed level that leaves no mapping, and the stops for a missing section. Pack_LevelOpen is a faked
  * seam, the virtual file system is the real one over a generated tree. */
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdint.h>

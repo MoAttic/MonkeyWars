@@ -124,7 +124,7 @@ extern void *g_playerSequenceActor;
 extern u8 g_playerSequenceSavedViewBytes[];
 
 
-extern void Playerai_AdvanceCurrentRunEndState();
+extern void Playerai_AdvanceCurrentRunEndState(void);
 
 extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 extern s32 CCinema_RequestTrackWithCallbacks(s32 requestId, void *requestContextCallback, VoidCallback completionCallback);

@@ -289,9 +289,9 @@ struct TriggeredMotionSoundOption {
 
 extern char g_triggeredMotionDispatchTable;
 
-extern void PlayerMatrix_UpdateTriggeredMotion();
+extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct ActorMotionState *rider);
 
-extern void Device_BuildPlayerMatrix();
+extern void Device_BuildPlayerMatrix(void *object, void *state);
 
 extern f32 k_triggeredInitialMotionScale;
 

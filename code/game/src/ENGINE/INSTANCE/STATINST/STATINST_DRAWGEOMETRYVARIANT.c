@@ -22,7 +22,7 @@ extern void Cache_UnlockResource(void *cache, void *resource);
 
 extern s32 g_litGeometryResourceKeyFlags;
 
-extern void Statinst_BuildLitGeometryResource();
+extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
 
 extern char s_staticLitGeometryResourceTag[];
 

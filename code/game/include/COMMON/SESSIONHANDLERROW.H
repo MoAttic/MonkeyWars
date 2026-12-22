@@ -86,7 +86,7 @@ extern void CommitSessionInputs(void *);
 extern int Control_IsSnapshotActive(void);
 
 extern unsigned int native_fpu_get_control(void);
-extern char g_buildVersionTextBuffer[];
+extern char g_buildVersionTextBuffer[32];
 extern char g_buildVersionFormat[];
 extern char g_buildDateTimeTextRev1[];
 extern char g_buildVersionSuffix[];

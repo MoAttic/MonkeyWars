@@ -1,5 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/GAME_FAIL.H"
+#include "TYPES.H"
+#include "client/cl_quick_match.h"
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"

@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/WORLDRECAT1B6A4.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -190,6 +191,14 @@ s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s
         }
     }
     return count;
+}
+
+/** Converts a float to a 32 bit word, truncating toward zero and saturating at the word limits. */
+static u32 R_F32ToU32(f32 value) {
+    if (isnan(value)) return 0x7FFFFFFFu;
+    if (value >= 4294967296.0f) return 0xFFFFFFFFu;
+    if (value <= -2147483648.0f) return 0x80000000u;
+    return value < 0.0f ? (u32)(s32)value : (u32)value;
 }
 
 void Scene_DrawTransitionColorOverlay(Shared_World *world) {

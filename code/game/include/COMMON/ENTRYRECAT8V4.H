@@ -144,7 +144,8 @@ extern void Polytrak2_InitializeOutputPack(void *,s32);
 extern char *Polytrak2_AppendOutputPackSection(Pack *,const void *,s32);
 typedef union SplineSourceCursor { SplineSource *header; CVector3 *points; f32 *weights; } SplineSourceCursor;
 
-extern void Track_BuildTrackResourceSplines();
+struct CacheResourceBlockView;
+extern void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView **handle);
 extern const char s_cinemaText[];
 extern void *Menu_GetTrackClip(s32);
 #if defined(__has_include)

@@ -5,6 +5,7 @@ extern void *g_resourceAllocationCandidate;
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
+#include "UTIL/HEAP.H"
 #include "include_asm.h"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/MANAGER.H"

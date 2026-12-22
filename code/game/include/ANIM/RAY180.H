@@ -420,8 +420,8 @@ typedef struct CollisionVertex {
 
 extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
 
-extern void CPolyCollision_SwapHits();
-extern s32 CPolyCollision_CompareHitFractions();
+extern void CPolyCollision_SwapHits(Hit8 *leftHit, Hit8 *rightHit);
+extern s32 CPolyCollision_CompareHitFractions(Hit8 *a, Hit8 *b);
 extern void Graphu64_ComputeViewMatrix(MatrixF *, CVector3 *, CVector3 *, CVector3 *);
 #if defined(__has_include)
 #endif

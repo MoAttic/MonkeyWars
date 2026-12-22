@@ -602,9 +602,7 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
-extern void Bitarray_ExpandCurveSamples();
-extern void Polytrak2_DecodeScalarSamples();
-extern void Bitarray_ReadStridedFloatSamples();
+extern void Bitarray_ExpandCurveSamples(char **stream, f32 *out, s32 frames);
 typedef struct {
     s32 count;
     s32 offsets[1];

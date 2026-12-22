@@ -208,7 +208,7 @@ s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
     }
     if (node != 0) {
         Cache_DetachResourceRequest(0, node);
-        result = pack_scene_node_release_word((uintptr_t)node->resource) ? 0 : Heap_FreeAllocation(&g_runtimeHeap, node->resource);
+        result = Heap_FreeAllocation(&g_runtimeHeap, node->resource);
 #line 272
         List_RemoveIntrusive(&g_resourceRecencyList, node);
         if (node->flags & 0x1000) {

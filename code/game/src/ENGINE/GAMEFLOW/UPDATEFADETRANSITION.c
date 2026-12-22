@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "include_asm.h"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -92,7 +93,7 @@ int IsModeThirteen(void) {
  * Writes the build version text shown on the debug overlay.
  */
 void Game_FormatVersion(void) {
-    Libc_FormatString(g_buildVersionTextBuffer, g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
+    snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
 }
 
 /** Reset three large-offset fields and mark the record active. */

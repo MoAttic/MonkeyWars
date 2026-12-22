@@ -14,6 +14,20 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "COMMON/SESSION_STATE.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+struct Dest;
+struct Lookup;
+struct Shared_CallbackOwner;
+struct FadedActorRenderView;
+struct ActionFadeInput;
+struct ResourceHandle;
+struct Player;
+struct ActorMotionState;
+struct Damageable;
+struct Health;
+struct Hit;
+struct ActorLinkCallbackEvent;
+struct Shared_World;
+struct Rec;
 struct Opaque_OSMesgQueue;
 typedef struct Opaque_OSMesgQueue Opaque_OSMesgQueue;
 typedef struct OSIoMesgHdr OSIoMesgHdr;
@@ -165,7 +179,7 @@ extern void *g_peripheralHandleList;
 
 extern void *g_cameraGameplayModeCallbacks[][2];
 
-extern void Weapon_DrawWeaponLookupModel();
+extern void Weapon_DrawWeaponLookupModel(void *actorStorage, struct Dest *weaponState, struct Lookup *lookup);
 
 extern ScalarFloatView k_floorShakeVerticalBlend;
 
@@ -234,7 +248,7 @@ extern s32 g_playerSettingsSecondaryListLabels[];
 
 extern char g_menuOptionBit5EnabledText[];
 
-extern void MovingAI_InvokeOwnerCallback();
+extern void MovingAI_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
 
 extern SessionInitializeHandler g_sessionInitializeHandlers[];
 
@@ -246,7 +260,7 @@ extern u32 g_sourceBlueMask;
 
 extern char alLoadParam_Address;
 
-extern void Actionai_DrawFadedActor();
+extern void Actionai_DrawFadedActor(struct FadedActorRenderView *actor, struct ActionFadeInput *input, struct Lookup *lookup);
 
 extern u8 g_gameSettingsVolumeBytes[];
 
@@ -275,7 +289,7 @@ extern char g_pakOperationFiveStateTwoLabel[];
 
 extern MenuChoiceEventHandler g_settingsColumnEventHandlers;
 
-extern void XStdio_CloseMemoryStream();
+extern void XStdio_CloseMemoryStream(void);
 
 extern s32 g_team1SelectedNotice;
 
@@ -302,7 +316,7 @@ extern void *g_audioHeap;
 
 
 
-extern int XStdio_WriteMemoryStreamNoop();
+extern int XStdio_WriteMemoryStreamNoop(void);
 
 extern OSMesgQueue g_resourcePagerCompletionQueue;
 
@@ -321,7 +335,7 @@ extern s32 g_toggleListSetLabel[];
 
 extern char g_SelectModalPromptLabelCase1Text[];
 
-extern void Polytrak2_RebuildExpandedAnimationResource();
+extern void Polytrak2_RebuildExpandedAnimationResource(s32 unused, struct ResourceHandle **handle);
 
 extern char g_SelectPromptTextGroupTwoCase1Text[];
 
@@ -329,7 +343,7 @@ extern char g_geometryInitialScaleMatrix;
 
 extern int g_profileRank4LocalizedTitles[];
 
-extern void PlayerMatrix_UpdateTriggeredMotion();
+extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct ActorMotionState *rider);
 
 extern char g_staticDataRegionStart;
 
@@ -579,7 +593,7 @@ extern char g_scenarioCatalogueFirstWidgetIds;
 extern const f32 g_playerImpactVerticalDamping;
 
 
-extern int XStdio_IsMemoryStreamAtEnd();
+extern int XStdio_IsMemoryStreamAtEnd(void);
 
 extern char g_SelectPromptTextGroupThreeCase11Text[];
 
@@ -639,7 +653,7 @@ extern char g_damageDispatchTable;
 
 extern const double g_sineInversePi;
 
-extern void DamageAI_ApplyHitEuropeanExtended();
+extern void DamageAI_ApplyHitEuropeanExtended(struct Damageable *obj, struct Health *health, struct Hit *hit);
 
 extern f32 g_playerDamageTimerConstants[2];
 
@@ -798,14 +812,14 @@ extern void *g_pakSaveMenuProfileChannelLabels[];
 
 extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 
-extern s32 XStdio_SeekMemoryStream();
+extern s32 XStdio_SeekMemoryStream(s32 handle, s32 offset, s32 origin);
 
 extern char g_cameraViewDisplayListSecond_de;
 
 
 extern s32 g_team2SelectedNoticesEuX[];
 
-extern s32 XStdio_OpenMemoryStream();
+extern s32 XStdio_OpenMemoryStream(const void *name, const void *mode);
 
 extern char g_pakOperationThreeStateThreeLabel[];
 
@@ -961,7 +975,7 @@ extern f32 g_weaponChargeEntryCueAndRate[2];
 
 extern u32 g_sourceGreenMask;
 
-extern void Action_InvokeOwnerCallback();
+extern void Action_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
 
 extern s16 DEBUG_LINK_DATA_REGISTER;
 
@@ -978,9 +992,9 @@ extern const char s_flyModeOffText[13];
 #define s_flyModeOffText STORAGE_VIEW(s_flyModeOffText, char)
 
 
-extern void Device_DrawSpawnedModel();
+extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
 
-extern void SpawnAI_InvokeActiveActorCallback();
+extern void SpawnAI_InvokeActiveActorCallback(void *actor, struct ActorLinkCallbackEvent *callbackRecord);
 
 extern s32 g_pakDefaultPreviewNameText;
 
@@ -997,7 +1011,7 @@ extern void *g_profileRank2LocalizedTitles[];
 
 extern void *g_matchResult5010TextEu[];
 
-extern void Statinst_BuildLitGeometryResource();
+extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
 
 extern s32 g_frontendCurrentVideoModeIndex;
 
@@ -1018,7 +1032,7 @@ extern WidgetEventHandler g_sliderWidgetEventHandlers;
 
 extern char g_pakStatusDefaultLabel[];
 
-extern void Scene_BuildPlacedInstances();
+extern void Scene_BuildPlacedInstances(struct Shared_World *world, void ***handle);
 
 extern int g_profileRank5LocalizedTitles[];
 
@@ -1181,7 +1195,7 @@ extern WidgetEventHandler g_frameAnimationEventHandlers;
 
 extern char g_playerDeathDialogSlotFourth;
 
-extern void Playerai_UpdateStoredRunEndPlayer();
+extern void Playerai_UpdateStoredRunEndPlayer(void);
 
 
 extern struct
@@ -1278,7 +1292,7 @@ extern FieldRow g_settingsColumnEventKinds[];
 
 extern s32 g_pakRecheckRequested;
 
-extern void DamageAI_InvokeOwnerCallback();
+extern void DamageAI_InvokeOwnerCallback(void *callbackContext, struct Shared_CallbackOwner *callbackOwner);
 
 
 extern char g_nearestPlacedObjectResult;
@@ -1300,7 +1314,7 @@ extern struct EmacRecord g_emacText;
 extern char g_pakOperationTwoStateFourLabel[];
 
 
-extern void Actionai_CopyTrackBytes();
+extern void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord);
 
 extern f32 k_xmathVectorAngleWrapConstants[2];
 
@@ -1376,7 +1390,7 @@ extern char g_SelectPromptTextGroupThreeCase1Text[];
 
 extern void *g_matchResult5027TextDe;
 
-extern void Triggered_DrawAnimatedVariants();
+extern void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, struct Rec *info);
 
 extern s32 g_multiplayerItemRenderState;
 
@@ -1545,7 +1559,7 @@ extern const f64 g_sinePolynomialCoefficients[5];
 
 extern void *g_matchResult5053TextDe;
 
-extern void Weaponai_UpdateCallbacksAndTimers();
+extern void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController);
 
 extern s32 g_modelBatchResourceCount;
 
@@ -1872,8 +1886,6 @@ extern int g_profileRank10LocalizedTitles[];
 
 extern char g_simpPartModelsIndexText;
 
-extern QueueRec g_dialogDecodeStreamRecord;
-
 extern s32 g_barrelSecondaryFlagSoundTable[];
 
 struct ScalarPair;
@@ -1943,7 +1955,7 @@ extern char s_ammoPickupPluralSuffix[];
 
 extern s32 g_resourceHashBucketCount;
 
-extern void Device_BuildPlayerMatrix();
+extern void Device_BuildPlayerMatrix(void *object, void *state);
 
 
 extern char g_pakAlternateOperationDescriptionLabel[];
@@ -2311,7 +2323,7 @@ extern char g_SelectPromptTextGroupOneCase6Text[];
 extern void *g_matchResult5002PlayedTextEu[];
 
 
-extern s32 XStdio_ReadMemoryStream();
+extern s32 XStdio_ReadMemoryStream(s32 handle, void *destination, s32 bytes);
 
 extern float g_geometryInitialScale;
 
@@ -2429,7 +2441,7 @@ extern char g_SelectPromptTextGroupFourCase8Text[];
 
 extern s32 g_controllerPakSelectedNoteIndex;
 
-extern unsigned int XStdio_TellMemoryStream();
+extern unsigned int XStdio_TellMemoryStream(void);
 
 extern char g_sessionUpdateHandlers[];
 
@@ -2568,7 +2580,7 @@ extern char g_frontendVideoModeRenderConfigsFirstY;
 
 extern char g_particleQuadRenderRestoreList;
 
-extern void Playerai_AdvanceCurrentRunEndState();
+extern void Playerai_AdvanceCurrentRunEndState(void);
 
 extern f32 k_collisionSurfaceOffsetScales[];
 

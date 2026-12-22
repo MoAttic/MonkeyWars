@@ -121,9 +121,9 @@ struct Scene;
 
 
 
-extern void Sky_SwapEntries();
-extern int Sky_CompareRotorSpeedsDescending();
-extern int Sky_CompareRotorSpeeds();
+extern void Sky_SwapEntries(void *leftRecord, void *rightRecord);
+extern s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord);
+extern int Sky_CompareRotorSpeeds(void *first, void *second);
 
 
 extern void Gsky_ClearScreenMessage(void *owner);

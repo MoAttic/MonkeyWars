@@ -515,7 +515,7 @@ void CollectVisibleEffectNodes(VisibleEffectPoolView *effectPool, Results *resul
     s32 limit;
     NodeGameFlowCollectVisibleEffectNodes *node;
 
-    node = ((NodeCollectVisibleEffectNodes *)(effectPool->head));
+    node = ((NodeGameFlowCollectVisibleEffectNodes *)(effectPool->head));
 #line 438
     if (node != 0) {
         limit = 512;
@@ -539,7 +539,7 @@ void CollectVisibleEffectNodes(VisibleEffectPoolView *effectPool, Results *resul
                     results->count = count + 1;
                 }
             }
-            node = ((NodeCollectVisibleEffectNodes *)(node->next));
+            node = ((NodeGameFlowCollectVisibleEffectNodes *)(node->next));
 #line 461
         } while (node != 0);
     }

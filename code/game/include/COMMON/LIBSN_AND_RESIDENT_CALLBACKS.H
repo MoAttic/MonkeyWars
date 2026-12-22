@@ -4,10 +4,17 @@
 
 extern void Libsn_WritePortByte(s32 address, s32 value);
 
-extern void Turret_Advance();
-extern void Turret_DecreaseHealth();
-extern void Turret_CalcOrientMtx();
-extern void Turret_SpecialEffects();
+struct Obj;
+struct Dest;
+struct CDamageInfo_t;
+struct Owner;
+struct TurretRiderTargetView;
+struct ActorEffectEventView;
+
+extern void Turret_Advance(char *actor, struct Obj *state);
+extern void Turret_DecreaseHealth(void *actor, struct Dest *state, struct CDamageInfo_t *damage);
+extern void Turret_CalcOrientMtx(struct Owner *owner, struct TurretRiderTargetView *rider);
+extern void Turret_SpecialEffects(void *actor, struct ActorEffectEventView *event);
 
 extern void PitchMatrix(void *matrixStorage, f32 pitchAngle);
 #endif

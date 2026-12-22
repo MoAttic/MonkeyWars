@@ -1,7 +1,7 @@
-#include <math.h>
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <math.h>
 #include <link.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"

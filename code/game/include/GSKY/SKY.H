@@ -8,6 +8,6 @@ extern s32 Sky_UpdateRotor(Rotor *rotor, s32 mask, f32 fallback, s32 boosting, f
 extern void *Sky_AllocateEffectNode(Scene *sceneOwner);
 extern void Sky_ReleaseEffectNode(Scene *scene, void *effectNode);
 extern void Sky_SwapEntries(void *leftRecord, void *rightRecord);
-extern s32 Sky_CompareRotorSpeedsDescending(void *, void *);
+extern s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord);
 extern int Sky_CompareRotorSpeeds(void *first, void *second);
 #endif

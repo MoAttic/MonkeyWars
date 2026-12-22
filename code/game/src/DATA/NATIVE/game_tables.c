@@ -1,3 +1,4 @@
+#include "TYPES.H"
 extern int Action_ActivateActorAndClearMotion();
 extern int Action_ActivateBreakableState();
 extern int Action_ClearBreakableState();

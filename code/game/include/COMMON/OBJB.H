@@ -179,8 +179,8 @@ struct ObjB {
 
 struct Shared_World;
 extern void **Cache_RequestWordCountedResource(s32,void **,s32,void *,s32);
-extern void Scene_RelocateParticleEffectData();
-extern void Scene_ScaleDefinitionFields();
+extern void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle);
+extern void Scene_ScaleDefinitionFields(s32 unused0, void ***handle);
 extern const char g_cartridgeIndex[16];
 #define g_cartridgeIndex STORAGE_VIEW(g_cartridgeIndex, char)
 extern char g_sceneDirectoryResourceTag;

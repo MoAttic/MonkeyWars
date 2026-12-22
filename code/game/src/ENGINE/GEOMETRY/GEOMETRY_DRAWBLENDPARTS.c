@@ -19,7 +19,6 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 extern unsigned char g_tintedModelSharedMaterial[];
 #define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, SharedModelTintMaterial)
-extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 
 /** Part filter of the tint and blend draws: only the parts whose mode bits are all set. */
 static bool blend_parts(uint32_t flags, uint32_t part, void *context) {
@@ -40,7 +39,7 @@ void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, 
     tint[1] = g;
     tint[2] = b;
     tint[3] = a;
-    Cache_MarkResourceInUse(0, resource);
+    Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, prim, 0, blend_parts, 0);
     g_menuModelFillEnabled = 0;
 }
@@ -118,7 +117,7 @@ void Geometry_FlushModelBatch(void) {
  * Draws every part of a model resource at once.
  */
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    Cache_MarkResourceInUse(0, resource);
+    Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, 0, 0, 0, 0);
 }
 
@@ -133,7 +132,7 @@ void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32
  * Draws the blend parts of a model resource, the parts whose mode bits are all set.
  */
 void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    Cache_MarkResourceInUse(0, resource);
+    Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, 0, 0, blend_parts, 0);
 }
 extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass, s32 direct);

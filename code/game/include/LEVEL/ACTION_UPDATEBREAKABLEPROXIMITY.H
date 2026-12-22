@@ -17,6 +17,9 @@ extern s32 Actionai_UpdateHealthFlag(struct LevelActor *actor);
 extern void Actionai_ClearMotionFlags(struct LevelActor *object);
 extern void Actionai_EnableTrigger(struct Trigger *trigger);
 extern s32 Actionai_UpdateTriggerFlag(struct LevelActor *actor);
+struct FadedActorRenderView;
+struct ActionFadeInput;
+struct Lookup;
 void Actionai_DrawFadedActor(struct FadedActorRenderView *actor, struct ActionFadeInput *input, struct Lookup *lookup);
 #if defined(__has_include)
 #endif

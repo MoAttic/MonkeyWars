@@ -195,7 +195,7 @@ extern char s_litVerticesText;
 #line 192
 extern char s_statModelsIndexText[];
 extern char s_statModelText[];
-extern void Geometry_ExpandBasicModel();
+extern void Geometry_ExpandBasicModel(uintptr_t unused, void *modelResource);
 
 extern char s_staticObjectResourceTag[];
 

@@ -111,6 +111,106 @@ static void setting(void) {
                "no field, no spec, no value");
 }
 
+/** The camera count of a demo: any 1 to bots, defaulting to the bots, refused outside. */
+static void cameras(void) {
+    Com_MatchSpec spec, before;
+    char err[128];
+    Com_MatchSpecDefault(&spec);
+    Test_Check(Com_MatchCameras(&spec) == 3, "a spec with no cameras set renders one per bot");
+    spec.bots = 0;
+    Test_Check(Com_MatchCameras(&spec) == 1, "and 1 when it has no bots");
+    spec.viewports = 2;
+    Test_Check(Com_MatchCameras(&spec) == 2, "a set camera count is kept");
+
+    /* Every players and cameras pair of the demo range plans and validates, with no branch of its own. */
+    for (int players = COM_MATCH_BOTS_MIN; players <= COM_MATCH_BOTS_MAX; ++players)
+        for (int views = 1; views <= COM_MATCH_BOTS_MAX; ++views) {
+            char a[8], b[8];
+            const char *argv[] = {a, b};
+            snprintf(a, sizeof a, "%d", players);
+            snprintf(b, sizeof b, "%d", views);
+            Com_MatchSpecDefault(&spec);
+            before = spec;
+            err[0] = '\0';
+            if (views <= players) {
+                Test_Check(Com_MatchSpecDemoArgs(&spec, 2, argv, err, sizeof err) && spec.players == 0 &&
+                               spec.bots == players && spec.viewports == views && Com_MatchCameras(&spec) == views &&
+                               Com_MatchSpecValidate(&spec, err, sizeof err),
+                           "every players and cameras pair with cameras up to players is a valid demo");
+            } else {
+                Test_Check(!Com_MatchSpecDemoArgs(&spec, 2, argv, err, sizeof err) && strstr(err, "cameras take") &&
+                               same(&spec, &before),
+                           "more cameras than bots is refused and changes nothing");
+            }
+        }
+
+    /* A demo spec is refused when it asks for more cameras than it has bots. */
+    Com_MatchSpecDefault(&spec);
+    spec.players = 0;
+    spec.bots = 2;
+    spec.viewports = 3;
+    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "3 cameras need 3 bots, a demo has 2"),
+               "validation refuses a camera for no bot");
+    spec.viewports = 2;
+    Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "and takes one per bot");
+
+    /* Argument forms. */
+    const char *full[] = {"4", "3", "hopeless", "bloodlust"};
+    Com_MatchSpecDefault(&spec);
+    spec.players = 2;
+    spec.bots = 2;
+    spec.weapons[1] = 6;
+    spec.difficulty = 4;
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 4, full, err, sizeof err) && spec.players == 0 && spec.bots == 4 &&
+                   spec.viewports == 3 && spec.map == 27 && spec.mode == COM_MATCH_MODE_INDIVIDUAL &&
+                   spec.weapons[1] == 6 && spec.difficulty == 4,
+               "four arguments set players, cameras, arena and mode and keep the rest of the pending spec");
+    const char *one[] = {"3"};
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 1, one, err, sizeof err) && spec.bots == 3 && spec.viewports == 3 &&
+                   spec.map == 27,
+               "players alone gives one camera per bot and keeps the arena");
+    Com_MatchSpecDefault(&spec);
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 0, NULL, err, sizeof err) && spec.players == 0 && spec.bots == 3 &&
+                   spec.viewports == 3,
+               "no arguments run the pending bots as a demo with a camera each");
+    spec.players = 3;
+    spec.bots = 1;
+    spec.viewports = 0;
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 0, NULL, err, sizeof err) && spec.bots == COM_MATCH_BOTS_MAX &&
+                   spec.viewports == COM_MATCH_BOTS_MAX,
+               "a spec with too few bots seats four");
+    const char *by_name[] = {"2", "2", "The Pit", "frag-tag"};
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 4, by_name, err, sizeof err) && spec.map == 18 &&
+                   spec.mode == COM_MATCH_MODE_FRAG_TAG,
+               "arena and mode take the names the map and mode commands take");
+
+    /* Refusals leave the spec alone and name the word. */
+    Com_MatchSpecDefault(&spec);
+    before = spec;
+    static const struct {
+        const char *words[5];
+        int count;
+        const char *why;
+    } bad[] = {
+        {{"1"}, 1, "players take 2 to 4: \"1\""},       {{"5"}, 1, "players take 2 to 4: \"5\""},
+        {{""}, 1, "players take 2 to 4: \"\""},         {{"2x"}, 1, "players take"},
+        {{"-3"}, 1, "players take"},                     {{"3", "4"}, 2, "cameras take 1 to 3: \"4\""},
+        {{"3", "0"}, 2, "cameras take 1 to 3: \"0\""}, {{"3", "-1"}, 2, "cameras take 1 to 3"},
+        {{"3", "two"}, 2, "cameras take 1 to 3: \"two\""}, {{"3", "3", "36"}, 3, "no such arena: \"36\""},
+        {{"3", "3", "0", "3"}, 4, "no such mode: \"3\""}, {{"3", "3", "0", ""}, 4, "no such mode"},
+        {{"2", "2", "0", "1", "1"}, 5, "usage: demo [players [cameras [arena [mode]]]]"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        err[0] = '\0';
+        Test_Check(!Com_MatchSpecDemoArgs(&spec, bad[i].count, bad[i].words, err, sizeof err) && strstr(err, bad[i].why) &&
+                       same(&spec, &before),
+                   "a bad demo argument is refused with its reason and changes nothing");
+    }
+    Test_Check(!Com_MatchSpecDemoArgs(NULL, 0, NULL, err, sizeof err) && !Com_MatchSpecDemoArgs(&spec, 1, NULL, err, sizeof err) &&
+                   !Com_MatchSpecDemoArgs(&spec, -1, NULL, NULL, 0),
+               "no spec, missing words and a negative count are refused");
+}
+
 static void validating(void) {
     Com_MatchSpec spec;
     char err[128];
@@ -286,6 +386,10 @@ static void console(void) {
                    motech_console_has_command(common.console, "map") &&
                    strstr(motech_console_help(common.console, "demo"), "demo"),
                "its commands register and carry help");
+    Test_Check(strstr(motech_console_help(common.console, "demo"), "demo [players [cameras [arena [mode]]]]") &&
+                   strstr(motech_console_help(common.console, "demo"), "cameras 1 to players") &&
+                   strstr(motech_console_help(common.console, "views"), "camera count"),
+               "the demo help names its arguments and the camera range");
     Com_MatchConsole second;
     Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr) &&
                    motech_console_command_count(common.console) == builtin + 13,
@@ -322,8 +426,10 @@ static void console(void) {
         snprintf(text, sizeof text, "views %d", views);
         line(&common, text);
         Test_Check(console.spec.viewports == views, "views sets one to four demo views");
-        line(&common, "demo 1");
-        Test_Check(starts.last.players == 0 && starts.last.viewports == 0, "a numbered demo is the cartridge's own draw");
+        line(&common, "demo 4");
+        Test_Check(starts.last.players == 0 && starts.last.bots == 4 && starts.last.viewports == 4 &&
+                       console.spec.viewports == views,
+                   "a demo with players and no cameras has one camera per bot and leaves the pending spec alone");
         line(&common, "demo");
         Test_Check(starts.last.players == 0 && starts.last.viewports == views, "a pending demo carries the views");
     }
@@ -339,11 +445,35 @@ static void console(void) {
     Test_Check(strstr(last_line(&common), "skill:") && console.spec.difficulty == 4, "a bad skill changes nothing");
     line(&common, "views 0");
     starts.starts = 2;
-    line(&common, "demo 5");
-    Test_Check(starts.starts == 3 && starts.last.map == 3 && starts.last.bots == 3 && starts.last.players == 0,
-               "demo 5 is the cartridge's 3 bot Grim Retreat demo");
+    line(&common, "demo 3");
+    Test_Check(starts.starts == 3 && starts.last.map == 27 && starts.last.bots == 3 && starts.last.players == 0 &&
+                   starts.last.viewports == 3 && console.spec.players == 3,
+               "demo 3 is a 3 bot demo with 3 cameras on the pending arena");
+    line(&common, "demo 4 2 the-pit bloodlust");
+    Test_Check(starts.starts == 4 && starts.last.bots == 4 && starts.last.viewports == 2 && starts.last.map == 18 &&
+                   starts.last.mode == COM_MATCH_MODE_INDIVIDUAL && starts.last.players == 0,
+               "demo takes players, cameras, arena and mode");
+    line(&common, "demo 2 1 5 fragtag");
+    Test_Check(starts.starts == 5 && starts.last.bots == 2 && starts.last.viewports == 1 && starts.last.map == 5 &&
+                   starts.last.mode == COM_MATCH_MODE_FRAG_TAG,
+               "one camera follows one bot of two");
+    static const struct {
+        const char *text, *why;
+    } refused[] = {
+        {"demo 1", "players take 2 to 4"},          {"demo 5", "players take 2 to 4"},
+        {"demo x", "players take 2 to 4"},          {"demo 3 4", "cameras take 1 to 3"},
+        {"demo 4 0", "cameras take 1 to 4"},        {"demo 4 x", "cameras take 1 to 4"},
+        {"demo 4 4 nowhere", "no such arena"},      {"demo 4 4 hopeless nothing", "no such mode"},
+        {"demo 2 2 1 1 1", "usage: demo [players [cameras [arena [mode]]]]"},
+    };
+    for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i) {
+        line(&common, refused[i].text);
+        Test_Check(starts.starts == 5 && strstr(last_line(&common), "demo: ") && strstr(last_line(&common), refused[i].why),
+                   "a refused demo says why and starts nothing");
+    }
     line(&common, "demo 12");
-    Test_Check(starts.starts == 3 && strstr(last_line(&common), "no such demo"), "no demo 12");
+    Test_Check(starts.starts == 5 && strstr(last_line(&common), "players take 2 to 4"), "there is no demo index form");
+    starts.starts = 3;
     line(&common, "players 0");
     Test_Check(console.spec.players == 0 && console.spec.bots == 4, "no humans leaves a demo bot count");
     line(&common, "players 9");
@@ -355,7 +485,7 @@ static void console(void) {
     line(&common, "map nowhere");
     Test_Check(strstr(last_line(&common), "no such arena") && console.spec.map == 27, "no such arena");
     starts.refuse = true;
-    line(&common, "demo 1");
+    line(&common, "demo 2");
     Test_Check(strstr(last_line(&common), "no level data"), "a start refusal reaches the console");
     starts.refuse = false;
 
@@ -365,6 +495,8 @@ static void console(void) {
     Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr), "and they register again");
     line(&common, "map 0");
     Test_Check(strstr(last_line(&common), "no game is running"), "no game running");
+    line(&common, "demo 3 2");
+    Test_Check(strstr(last_line(&common), "demo: no game is running"), "a demo with no game running is refused");
     host_close(&common);
 }
 
@@ -407,6 +539,7 @@ int main(void) {
     demos();
     setting();
     validating();
+    cameras();
     serialization();
     console();
     return 0;

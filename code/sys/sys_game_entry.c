@@ -1499,6 +1499,11 @@ static int run_engine(const SysOptions *options, const char *base) {
         goto done;
     }
     commands = true;
+    if (options->demo && !Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error)) {
+        fprintf(stderr, "+demo: %s\n", error);
+        result = EXIT_USAGE;
+        goto done;
+    }
     crash_watch();
     if (motech_engine_boot(engine) != MOTECH_OK) {
         fprintf(stderr, "engine: boot refused: %s\n", motech_engine_contract_error(engine));

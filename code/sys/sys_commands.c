@@ -6,6 +6,9 @@
 #include <string.h>
 
 #include "sys_frame.h"
+#include "sys_options.h"
+
+static_assert(SYS_DEMO_ARGS == COM_MATCH_DEMO_ARGS, "+demo takes the words the demo command takes");
 
 enum { LINE = 256 };
 
@@ -157,6 +160,29 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     }
     commands_live = true;
     return MOTECH_OK;
+}
+
+/**
+ * Starts the AI demo the +demo command line option asked for.
+ *
+ * @param argc Words after +demo.
+ * @param argv The words.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of the error buffer.
+ * @return True when the demo is queued.
+ */
+bool Sys_CommandsDemo(int argc, const char *const *argv, char *error, size_t capacity) {
+    if (!commands_live) {
+        snprintf(error, capacity, "the console commands are not registered");
+        return false;
+    }
+    error[0] = '\0';
+    if (!Com_MatchConsoleDemo(&match_console, argc, argv, error, capacity)) {
+        if (!error[0])
+            snprintf(error, capacity, "couldn't start the demo");
+        return false;
+    }
+    return true;
 }
 
 /**

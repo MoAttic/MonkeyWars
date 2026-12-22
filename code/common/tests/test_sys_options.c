@@ -51,6 +51,33 @@ int main(void) {
     Test_Check(!parse(&options, error, 3, bad_pak) && strstr(error, "on or off"), "a pak value other than on or off is refused");
     char *removed[] = {"mw", "--retrace", "10"};
     Test_Check(!parse(&options, error, 3, removed), "the retrace option no longer exists");
+    char *demo_full[] = {"mw", "+demo", "4", "3", "hopeless", "bloodlust", "--offscreen"};
+    Test_Check(parse(&options, error, 7, demo_full) && options.demo && options.demo_count == 4 &&
+                   !strcmp(options.demo_args[0], "4") && !strcmp(options.demo_args[1], "3") &&
+                   !strcmp(options.demo_args[2], "hopeless") && !strcmp(options.demo_args[3], "bloodlust") &&
+                   options.offscreen,
+               "+demo takes its words up to the next option");
+    char *demo_bare[] = {"mw", "+demo", "+set", "r_fov", "90"};
+    Test_Check(parse(&options, error, 5, demo_bare) && options.demo && options.demo_count == 0 && options.item_count == 1,
+               "a bare +demo takes no words and the next + item still parses");
+    char *demo_none[] = {"mw", "--offscreen"};
+    Test_Check(parse(&options, error, 2, demo_none) && !options.demo, "no +demo means no demo");
+    char *demo_many[] = {"mw", "+demo", "4", "4", "hopeless", "bloodlust", "extra"};
+    Test_Check(!parse(&options, error, 7, demo_many) && strstr(error, "+demo takes at most 4"),
+               "a fifth +demo word is refused");
+    char *demo_twice[] = {"mw", "+demo", "2", "+demo", "3"};
+    Test_Check(!parse(&options, error, 5, demo_twice) && strstr(error, "+demo is given once"), "two +demo are refused");
+    char *demo_flag[] = {"mw", "+demo", "3", "--bogus"};
+    Test_Check(!parse(&options, error, 4, demo_flag) && strstr(error, "--bogus"), "a bad option after +demo is refused");
+    char usage[4096] = "";
+    FILE *text = tmpfile();
+    Test_Check(text != nullptr, "usage stream");
+    Sys_OptionsUsage(text, "mw");
+    rewind(text);
+    usage[fread(usage, 1, sizeof usage - 1, text)] = '\0';
+    fclose(text);
+    Test_Check(strstr(usage, "+demo [PLAYERS [CAMERAS [ARENA [MODE]]]]") != nullptr, "the usage names +demo");
+
     char *help[] = {"mw", "--help"};
     Test_Check(parse(&options, error, 2, help) && options.help, "help parses");
 

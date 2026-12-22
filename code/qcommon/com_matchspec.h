@@ -15,7 +15,10 @@ enum {
     COM_MATCH_SEATS = 4,
     COM_MATCH_CHARACTERS = 19, /* character ids 0 to 18; -1 asks the cartridge's random pick */
     COM_MATCH_WEAPONS = 22,    /* weapon ids 0 to 21; -1 keeps the cartridge's own loadout */
-    COM_MATCH_BOTS_MIN = 2,    /* the bots of a demo with no human seat: 2 to 4 */
+    COM_MATCH_BOTS_MIN = 2,    /* the bots of a demo with no human seat: 2 to COM_MATCH_BOTS_MAX */
+    COM_MATCH_BOTS_MAX = COM_MATCH_SEATS, /* the cartridge seats its demo bots in four player slots */
+    COM_MATCH_CAMERAS_MIN = 1, /* a demo renders at least one camera, at most one per bot */
+    COM_MATCH_DEMO_ARGS = 4,   /* demo [players [cameras [arena [mode]]]] */
     COM_MATCH_MODE_FRAG_TAG = 1,
     COM_MATCH_MODE_INDIVIDUAL = 2, /* Blood Lust */
     COM_MATCH_SKILL_MAX = 4,       /* difficulty 0 easiest to 4 hardest */
@@ -34,7 +37,8 @@ typedef struct {
     int difficulty; /* bot rank 0..4 */
     int minutes;    /* time limit, 0 for none */
     int frag_limit, tag_limit; /* 0 for none */
-    int viewports;  /* demo: how many seats get their own split screen view, 0 keeps the cartridge's draw */
+    int viewports;  /* demo: the camera count, 1 to bots, one split screen view following each of the first bots; 0 is
+                       unset and means one per bot (Com_MatchCameras) */
     int characters[COM_MATCH_SEATS]; /* one per seat, humans first; -1 for the random pick */
     int weapons[COM_MATCH_SEATS];    /* one per seat; -1 for the cartridge's own */
 } Com_MatchSpec;
@@ -84,6 +88,14 @@ bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
 int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
 /* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
 bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
+/* The cameras a spec renders: its viewports when set, else one per bot, else 1. */
+int Com_MatchCameras(const Com_MatchSpec *spec);
+/* Reads the arguments of the demo command, [players [cameras [arena [mode]]]], onto a copy of *spec and validates it:
+ * players is the bot count 2 to 4, cameras is 1 to that count and defaults to it, arena and mode go through the same
+ * lookups as the map and mode commands. With no argument the spec runs as a demo with its own bots (4 when it has
+ * fewer than 2) and cameras. The result has no human seat and an explicit camera count. False, with the reason in err
+ * and *spec unchanged, on a refusal. */
+bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size);
 /* The whole descriptor: every range and the seat rules (a demo seats 2 to 4 bots, Quickmatch seats 4 minus players). */
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* The one line text form, always every field in one order, so equal specs give equal bytes:
@@ -106,6 +118,10 @@ typedef struct {
 /* Registers the commands through motech_console_register. False, with none registered, when one name is taken or memory
  * runs out. The struct must outlive the registration: the commands carry its address. */
 bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, void *context);
+/* Runs the demo command's arguments (without the command name) on the pending spec through Com_MatchSpecDemoArgs and
+ * hands the result to start. The pending spec is left alone. False, with the reason in err, when the arguments are
+ * refused, no game is running or start refuses. The +demo command line option calls it too. */
+bool Com_MatchConsoleDemo(Com_MatchConsole *match, int argc, const char *const *argv, char *err, size_t err_size);
 /* Removes the commands this struct registered. */
 void Com_MatchConsoleShutdown(Com_MatchConsole *match);
 #endif

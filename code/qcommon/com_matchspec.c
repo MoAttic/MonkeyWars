@@ -296,12 +296,53 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         return refuse(err, err_size, "a limit is outside 0 to 999");
     if (spec->viewports < 0 || spec->viewports > COM_MATCH_SEATS)
         return refuse(err, err_size, "viewports %d is outside 0 to 4", spec->viewports);
+    if (spec->players == 0 && spec->viewports > spec->bots)
+        return refuse(err, err_size, "%d cameras need %d bots, a demo has %d", spec->viewports, spec->viewports,
+                      spec->bots);
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
         if (spec->characters[i] < -1 || spec->characters[i] >= COM_MATCH_CHARACTERS)
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
         if (spec->weapons[i] < -1 || spec->weapons[i] >= COM_MATCH_WEAPONS)
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);
     }
+    return true;
+}
+
+int Com_MatchCameras(const Com_MatchSpec *spec) {
+    if (spec->viewports > 0)
+        return spec->viewports;
+    return spec->bots > 0 ? spec->bots : COM_MATCH_CAMERAS_MIN;
+}
+
+bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size) {
+    Com_MatchSpec work;
+    int n;
+    if (!spec || argc < 0 || argc > COM_MATCH_DEMO_ARGS || (argc && !argv))
+        return refuse(err, err_size, "usage: demo [players [cameras [arena [mode]]]]");
+    work = *spec;
+    work.players = 0;
+    if (argc >= 1) {
+        if (!Com_MatchParseInt(argv[0], COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX, &n))
+            return refuse(err, err_size, "players take %d to %d: \"%s\"", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
+                          argv[0]);
+        work.bots = n;
+        work.viewports = n; /* cameras left out: one per bot */
+    } else if (work.bots < COM_MATCH_BOTS_MIN) {
+        work.bots = COM_MATCH_BOTS_MAX;
+    }
+    if (argc >= 2) {
+        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, work.bots, &n))
+            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, work.bots, argv[1]);
+        work.viewports = n;
+    }
+    if (argc >= 3 && (work.map = Com_MatchLevelFind(argv[2])) < 0)
+        return refuse(err, err_size, "no such arena: \"%s\"", argv[2]);
+    if (argc >= 4 && !(work.mode = Com_MatchModeFind(argv[3])))
+        return refuse(err, err_size, "no such mode: \"%s\"", argv[3]);
+    work.viewports = Com_MatchCameras(&work);
+    if (!Com_MatchSpecValidate(&work, err, err_size))
+        return false;
+    *spec = work;
     return true;
 }
 

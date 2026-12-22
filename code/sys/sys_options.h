@@ -18,6 +18,9 @@ extern "C" {
 /** How many +set and +exec items one command line may hold. */
 #define SYS_RUN_ITEMS 32
 
+/** The most words a +demo item takes: players, cameras, arena and mode. */
+#define SYS_DEMO_ARGS 4
+
 /** One +set or +exec item of the run line, kept in command line order. */
 typedef struct SysRunItem {
     bool exec;
@@ -41,6 +44,9 @@ typedef struct SysOptions {
     bool help;            /* --help: print the usage and exit */
     unsigned window_width;  /* --window WxH, 0 when not given */
     unsigned window_height;
+    bool demo;            /* +demo [players [cameras [arena [mode]]]]: start an AI demo once the game is up */
+    size_t demo_count;    /* words after +demo */
+    const char *demo_args[SYS_DEMO_ARGS];
     SysRunItem items[SYS_RUN_ITEMS];
     size_t item_count;
 } SysOptions;

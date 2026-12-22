@@ -103,6 +103,15 @@ bool Sys_OptionsParse(int argc, char **argv, SysOptions *options, char *error, s
             options->items[options->item_count++] =
                 (SysRunItem){.exec = exec, .name = argv[i + 1], .value = exec ? nullptr : argv[i + 2]};
             i += needed;
+        } else if (!strcmp(arg, "+demo")) {
+            if (options->demo)
+                return refuse(error, capacity, program, "+demo is given once");
+            options->demo = true;
+            while (i + 1 < argc && argv[i + 1][0] != '+' && argv[i + 1][0] != '-') {
+                if (options->demo_count == SYS_DEMO_ARGS)
+                    return refuse(error, capacity, program, "+demo takes at most %d words", SYS_DEMO_ARGS);
+                options->demo_args[options->demo_count++] = argv[++i];
+            }
         } else if (!strcmp(arg, "--no-dialog")) {
             options->no_dialog = true;
         } else if (!strcmp(arg, "--verify-assets")) {
@@ -164,7 +173,7 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
     fprintf(out,
             "usage: %s [--rom PATH] [--user-dir PATH] [--portable] [--no-dialog] [--verify-assets] [--extract-only]\n"
             "          [--window WxH] [--offscreen] [--fps-unlock] [--pak on|off] [--cpak off|default|PATH]\n"
-            "          [+set NAME VALUE] [+exec FILE] [--version]\n"
+            "          [+set NAME VALUE] [+exec FILE] [+demo [PLAYERS [CAMERAS [ARENA [MODE]]]]] [--version]\n"
             "  --portable        keep settings, saves and extracted packs in the user folder beside the executable\n"
             "  --rom PATH        install this cartridge dump into the user folder\n"
             "  --user-dir PATH   user folder (assets, saves, config, logs) instead of the default one\n"
@@ -178,6 +187,7 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
             "  --pak on|off      Expansion Pak game flag: 8 MB (on) or 4 MB (off)\n"
             "  +set NAME VALUE   set a variable for this run only, never archived\n"
             "  +exec FILE        run a script of console commands after config.cfg\n"
+            "  +demo [PLAYERS [CAMERAS [ARENA [MODE]]]]   start an AI attract demo: 2-4 bots, 1 to PLAYERS cameras\n"
             "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or ROM refused, 4 broken install\n",
             program);
 }

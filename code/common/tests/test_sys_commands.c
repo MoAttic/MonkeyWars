@@ -122,6 +122,26 @@ static void fake_award_set(void *context, int profile, Com_AwardBank bank, int i
 }
 
 static char last[256];
+static int started;
+static Com_MatchSpec started_spec;
+
+/**
+ * Fake match start: counts the matches handed to it and keeps the last.
+ *
+ * @param context Unused.
+ * @param spec The validated match.
+ * @param err Unused.
+ * @param err_size Unused.
+ * @return Always true.
+ */
+static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {
+    (void)context;
+    (void)err;
+    (void)err_size;
+    ++started;
+    started_spec = *spec;
+    return true;
+}
 
 /**
  * Keeps the last printed console line.
@@ -198,7 +218,30 @@ int main(void) {
     Sys_CommandsUnregister(engine);
     Test_Check(motech_console_command_count(console) == builtin && !motech_console_has_command(console, "cheat"),
                "unregister removes every command");
+    char error[128] = "";
+    const char *words[] = {"3", "2", "hopeless"};
+    Test_Check(!Sys_CommandsDemo(3, words, error, sizeof error) && strstr(error, "not registered"),
+               "+demo before the commands register is refused");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "and they register again");
+    Test_Check(!Sys_CommandsDemo(3, words, error, sizeof error) && strstr(error, "no game is running"),
+               "+demo with no start hook says so");
+    Sys_CommandsUnregister(engine);
+
+    /* The +demo words run the same parser as the demo command and hand the match to the start hook. */
+    SysCommandHooks live = hooks;
+    live.start_match = fake_start;
+    Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with a start hook");
+    Test_Check(Sys_CommandsDemo(3, words, error, sizeof error) && started == 1 && started_spec.players == 0 &&
+                   started_spec.bots == 3 && started_spec.viewports == 2 && started_spec.map == 27,
+               "+demo 3 2 hopeless queues a 3 bot demo with 2 cameras");
+    Test_Check(Sys_CommandsDemo(0, nullptr, error, sizeof error) && started == 2 && started_spec.bots == 3 &&
+                   started_spec.viewports == 3,
+               "a bare +demo queues a demo with one camera per bot");
+    const char *bad[] = {"3", "4"};
+    Test_Check(!Sys_CommandsDemo(2, bad, error, sizeof error) && strstr(error, "cameras take 1 to 3") && started == 2,
+               "+demo with more cameras than bots is refused and starts nothing");
+    (void)motech_console_exec(console, "demo 4 4");
+    Test_Check(started == 3 && started_spec.bots == 4 && started_spec.viewports == 4, "the demo command starts 4 cameras");
     Sys_CommandsUnregister(engine);
 
     motech_engine_destroy(engine);

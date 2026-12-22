@@ -342,28 +342,30 @@ static void taglimit_command(MoTechConsole *console, void *user, int argc, const
 static void demo_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
     Com_MatchConsole *match = user;
-    bool query;
-    const char *value = single(match, argc, argv, "demo [index]", &query);
-    if (argc > 2)
-        return;
+    char err[ERR] = "";
+    if (!Com_MatchConsoleDemo(match, argc - 1, argv + 1, err, sizeof err))
+        say(match, "demo: %s", err[0] ? err : "couldn't start the demo");
+}
+
+/**
+ * Runs the demo arguments on the pending spec and hands the result to the start callback.
+ *
+ * @param match The match console.
+ * @param argc Argument count without the command name.
+ * @param argv Arguments without the command name.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the demo was handed to start.
+ */
+bool Com_MatchConsoleDemo(Com_MatchConsole *match, int argc, const char *const *argv, char *err, size_t err_size) {
     Com_MatchSpec work = match->spec;
-    if (value) {
-        int index;
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_DEMOS - 1, &index) || !Com_MatchSpecDemo((size_t)index, &work)) {
-            say(match, "demo: no such demo \"%s\"", value);
-            return;
-        }
-    } else {
-        work.players = 0;
-        if (work.bots < COM_MATCH_BOTS_MIN)
-            work.bots = COM_MATCH_SEATS;
+    if (!Com_MatchSpecDemoArgs(&work, argc, argv, err, err_size))
+        return false;
+    if (!match->start) {
+        snprintf(err, err_size, "no game is running");
+        return false;
     }
-    char err[ERR];
-    if (!Com_MatchSpecValidate(&work, err, sizeof err)) {
-        say(match, "demo: %s", err);
-        return;
-    }
-    run(match, "demo", &work);
+    return match->start(match->context, &work, err, err_size);
 }
 
 /**
@@ -393,13 +395,14 @@ static const struct {
     {"players", "players <0-4> : set human players, bots fill the rest", players_command},
     {"bots", "bots <0-4> : set bot count, a demo needs 2-4", bots_command},
     {"weapons", "weapons <weapon,...> : set one weapon per seat, - for default", weapons_command},
-    {"views", "views <0-4> : set demo split screen views, 0 for default", views_command},
+    {"views", "views <0-4> : set the demo camera count, 0 for one per bot", views_command},
     {"skill", "skill <0-4> : set bot skill, 0 easiest, 4 hardest", skill_command},
     {"timelimit", "timelimit <0-120> : set the match time limit in minutes, 0 for none", timelimit_command},
     {"fraglimit", "fraglimit <0-999> : set the frags that win a Blood Lust match, 0 for none", fraglimit_command},
     {"taglimit", "taglimit <0-999> : set the tags that win a Frag Tag match, 0 for none", taglimit_command},
     {"characters", "characters <id,...> : set one character 0-18 per seat, - for random", characters_command},
-    {"demo", "demo [index] : start a bots only demo, index 0-11", demo_command},
+    {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-4 bots, cameras 1 to players",
+     demo_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
 };
 #define MATCH_COMMANDS (sizeof match_commands / sizeof match_commands[0])

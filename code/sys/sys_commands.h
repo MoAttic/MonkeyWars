@@ -51,6 +51,16 @@ typedef struct SysCommandHooks {
 [[nodiscard]] int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks);
 
 /**
+ * Starts the AI demo the +demo command line option asked for, through the same arguments as the demo console command.
+ * @param argc Words after +demo, 0 to SYS_DEMO_ARGS.
+ * @param argv The words.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of the error buffer.
+ * @return True when the demo is queued. False when the words are refused or the commands are not registered.
+ */
+[[nodiscard]] bool Sys_CommandsDemo(int argc, const char *const *argv, char *error, size_t capacity);
+
+/**
  * Removes every command Sys_CommandsRegister added.
  * @param engine Engine whose console took them.
  */

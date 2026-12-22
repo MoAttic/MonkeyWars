@@ -9,15 +9,25 @@ constexpr uint32_t MAX_RATE = 192000;
 constexpr size_t MAX_EVENTS = 1u << 22;
 constexpr uint32_t DEFAULT_TEMPO_US = 500000;
 constexpr int32_t ENV_ONE = 1 << 20;
-constexpr int32_t ENV_SUSTAIN = (ENV_ONE / 10) * 7;
 constexpr uint8_t DRUM_CHANNEL = 9;
 constexpr uint8_t DEFAULT_CHANNEL_VOLUME = 100;
+constexpr uint32_t BANK_VERSION = 1;
+constexpr uint32_t BANK_HEAD_BYTES = 20;
+constexpr uint32_t BANK_SOUND_BYTES = 44;
+constexpr uint32_t BANK_PERCUSSION = 0xffff;
+constexpr uint32_t BANK_MIN_RATE = 4000;
+constexpr uint32_t BANK_MAX_RATE = 96000;
+constexpr uint32_t LOOP_FOREVER = 0xffffffffu;
+constexpr uint32_t TIME_FOREVER = 60u * 1000000u; /* an envelope time at or above this never ends */
+constexpr size_t MAX_SOUNDS = 1u << 16;
+constexpr size_t FIXED_ONE_BITS = 32;
 
 typedef enum EventType : uint8_t {
     EV_TEMPO = 0,
     EV_NOTE_OFF,
     EV_VOLUME,
     EV_ALL_OFF,
+    EV_PROGRAM,
     EV_NOTE_ON
 } EventType;
 
@@ -36,21 +46,54 @@ struct S_MidiSong {
     size_t count;
     uint32_t length;   /* ticks */
     uint32_t division; /* ticks per quarter note */
+    const S_MidiBank *bank;
 };
 
-typedef enum Stage : uint8_t { STAGE_ATTACK = 0, STAGE_DECAY, STAGE_RELEASE } Stage;
+/* One sound of an instrument: the keys and velocities it answers, its root key, envelope and loop. */
+typedef struct BankSound {
+    uint32_t instrument; /* the program, or BANK_PERCUSSION */
+    uint32_t sample;     /* index into the bank's samples */
+    uint8_t vel_min, vel_max, key_min, key_max, key_base;
+    int8_t detune; /* cents */
+    uint8_t pan, volume;
+    uint32_t attack_us, decay_us, release_us;
+    uint8_t attack_vol, decay_vol;
+    uint32_t loop_start, loop_end, loop_count; /* loop_count 0: the sound does not loop */
+} BankSound;
+
+typedef struct BankSample {
+    uint32_t id;
+    int16_t *pcm;
+    size_t frames;
+} BankSample;
+
+struct S_MidiBank {
+    uint32_t rate; /* the sample rate every sample of the bank plays at for its root key */
+    BankSound *sounds;
+    size_t sound_count;
+    BankSample *samples;
+    size_t sample_count;
+};
+
+typedef enum Stage : uint8_t { STAGE_ATTACK = 0, STAGE_DECAY, STAGE_SUSTAIN, STAGE_RELEASE } Stage;
 
 typedef struct Voice {
     bool on;
-    bool drum;
     uint8_t channel;
     uint8_t note;
     uint8_t velocity;
     Stage stage;
-    uint32_t phase;
-    uint32_t step;
+    const BankSound *sound;
+    const BankSample *sample;
+    uint64_t pos;  /* the read position in samples, 32.32 fixed point */
+    uint64_t step; /* samples per output frame, 32.32 fixed point */
+    uint32_t loops_left;
     int32_t env;
-    uint32_t hold; /* drum frames left before the release */
+    int32_t peak;    /* the envelope level at the end of the attack */
+    int32_t sustain; /* the envelope level the decay settles at */
+    int32_t attack_inc;
+    int32_t decay_step; /* positive: the amount the decay moves toward the sustain each frame */
+    int32_t release_dec;
 } Voice;
 
 struct S_MidiPlayer {
@@ -63,17 +106,13 @@ struct S_MidiPlayer {
     uint32_t tempo_us;
     uint64_t tick_acc;
     uint8_t channel_volume[16];
-    uint32_t noise;
-    int32_t attack_inc;
-    int32_t decay_dec;
-    int32_t release_dec;
-    uint32_t drum_hold;
+    uint8_t channel_program[16];
     Voice voices[S_MIDI_VOICES];
 };
 
-/* Frequencies of the twelve notes of the lowest octave (C0) in millihertz. */
-static const uint32_t C0_MILLIHERTZ[12] = {16352, 17324, 18354, 19445, 20602, 21827,
-                                           23125, 24500, 25957, 27500, 29135, 30868};
+/* 2 to the power of k twelfths in Q24, k from 0 to 12. */
+static const uint32_t SEMITONE_Q24[13] = {16777216, 17774841, 18831788, 19951585, 21137968, 22394897, 23726566,
+                                          25137421, 26632170, 28215802, 29893600, 31671166, 33554432};
 
 /**
  * Reads a big endian 16 bit value.
@@ -95,6 +134,227 @@ static uint32_t be16(const uint8_t *p)
 static uint32_t be32(const uint8_t *p)
 {
     return (be16(p) << 16) | be16(p + 2);
+}
+
+/**
+ * Reads a little endian 16 bit value.
+ *
+ * @param p Two bytes.
+ * @return The value.
+ */
+static uint32_t le16(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+}
+
+/**
+ * Reads a little endian 32 bit value.
+ *
+ * @param p Four bytes.
+ * @return The value.
+ */
+static uint32_t le32(const uint8_t *p)
+{
+    return le16(p) | (le16(p + 2) << 16);
+}
+
+/**
+ * Decodes a mono 16 bit PCM WAV file.
+ *
+ * @param wav The file bytes.
+ * @param size The byte count.
+ * @param pcm Receives a malloc'd buffer.
+ * @param frames Receives the sample count.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames)
+{
+    if (!wav || !pcm || !frames)
+        return MOTECH_ERR_INVALID;
+    *pcm = nullptr;
+    *frames = 0;
+    const uint8_t *b = wav;
+    if (size < 12 || memcmp(b, "RIFF", 4) != 0 || memcmp(b + 8, "WAVE", 4) != 0)
+        return MOTECH_ERR_FORMAT;
+    bool fmt_ok = false;
+    for (size_t at = 12; size - at >= 8;) {
+        const uint8_t *chunk = b + at + 8;
+        const size_t room = size - at - 8;
+        size_t len = le32(b + at + 4);
+        if (len > room)
+            return MOTECH_ERR_FORMAT;
+        if (memcmp(b + at, "fmt ", 4) == 0) {
+            if (len < 16)
+                return MOTECH_ERR_FORMAT;
+            fmt_ok = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16;
+        } else if (memcmp(b + at, "data", 4) == 0) {
+            if (!fmt_ok || len < 2)
+                return MOTECH_ERR_FORMAT;
+            const size_t count = len / 2;
+            int16_t *out = malloc(count * sizeof *out);
+            if (!out)
+                return MOTECH_ERR_NOMEM;
+            for (size_t i = 0; i < count; i++)
+                out[i] = (int16_t)le16(chunk + 2 * i);
+            *pcm = out;
+            *frames = count;
+            return MOTECH_OK;
+        }
+        at += 8 + len + (len & 1u);
+        if (at > size)
+            break;
+    }
+    return MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Frees a bank.
+ *
+ * @param bank The bank, may be null.
+ */
+void S_MidiBankFree(S_MidiBank *bank)
+{
+    if (!bank)
+        return;
+    for (size_t i = 0; i < bank->sample_count; i++)
+        free(bank->samples[i].pcm);
+    free(bank->samples);
+    free(bank->sounds);
+    free(bank);
+}
+
+/**
+ * Finds a sample of the bank by its id, loading it when it is new.
+ *
+ * @param bank The bank under construction.
+ * @param load The sample loader.
+ * @param user The loader context.
+ * @param id The sample id.
+ * @param index Receives the sample index.
+ * @return MOTECH_OK or the failure.
+ */
+static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, uint32_t id, uint32_t *index)
+{
+    for (size_t i = 0; i < bank->sample_count; i++) {
+        if (bank->samples[i].id == id) {
+            *index = (uint32_t)i;
+            return MOTECH_OK;
+        }
+    }
+    int16_t *pcm = nullptr;
+    size_t frames = 0;
+    int rc = load(user, id, &pcm, &frames);
+    if (rc != MOTECH_OK)
+        return rc;
+    if (!pcm || frames == 0) {
+        free(pcm);
+        return MOTECH_ERR_FORMAT;
+    }
+    BankSample *grown = realloc(bank->samples, (bank->sample_count + 1) * sizeof *grown);
+    if (!grown) {
+        free(pcm);
+        return MOTECH_ERR_NOMEM;
+    }
+    bank->samples = grown;
+    bank->samples[bank->sample_count] = (BankSample){.id = id, .pcm = pcm, .frames = frames};
+    *index = (uint32_t)bank->sample_count++;
+    return MOTECH_OK;
+}
+
+/**
+ * Loads the music bank.
+ *
+ * @param def The bank file bytes.
+ * @param size The byte count.
+ * @param load Reads each sample.
+ * @param user The loader context.
+ * @param out Receives the bank.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MidiBankLoad(const void *def, size_t size, S_MidiSampleLoader load, void *user, S_MidiBank **out)
+{
+    if (!def || !load || !out)
+        return MOTECH_ERR_INVALID;
+    *out = nullptr;
+    const uint8_t *b = def;
+    if (size < BANK_HEAD_BYTES || memcmp(b, "MWIB", 4) != 0 || le32(b + 4) != BANK_VERSION)
+        return MOTECH_ERR_FORMAT;
+    const uint32_t rate = le32(b + 8);
+    const uint32_t instruments = le32(b + 12);
+    const uint32_t sounds = le32(b + 16);
+    if (rate < BANK_MIN_RATE || rate > BANK_MAX_RATE || sounds == 0 || sounds > MAX_SOUNDS ||
+        size != BANK_HEAD_BYTES + (size_t)sounds * BANK_SOUND_BYTES)
+        return MOTECH_ERR_FORMAT;
+    S_MidiBank *bank = calloc(1, sizeof *bank);
+    if (!bank)
+        return MOTECH_ERR_NOMEM;
+    bank->rate = rate;
+    bank->sounds = calloc(sounds, sizeof *bank->sounds);
+    if (!bank->sounds) {
+        S_MidiBankFree(bank);
+        return MOTECH_ERR_NOMEM;
+    }
+    int rc = MOTECH_OK;
+    for (uint32_t i = 0; i < sounds && rc == MOTECH_OK; i++) {
+        const uint8_t *r = b + BANK_HEAD_BYTES + (size_t)i * BANK_SOUND_BYTES;
+        BankSound *s = &bank->sounds[i];
+        s->instrument = le32(r);
+        s->vel_min = r[8];
+        s->vel_max = r[9];
+        s->key_min = r[10];
+        s->key_max = r[11];
+        s->key_base = r[12];
+        s->detune = (int8_t)r[13];
+        s->pan = r[14];
+        s->volume = r[15];
+        s->attack_us = le32(r + 16);
+        s->decay_us = le32(r + 20);
+        s->release_us = le32(r + 24);
+        s->attack_vol = r[28];
+        s->decay_vol = r[29];
+        s->loop_start = le32(r + 32);
+        s->loop_end = le32(r + 36);
+        s->loop_count = le32(r + 40);
+        if ((s->instrument >= instruments && s->instrument != BANK_PERCUSSION) || s->key_min > s->key_max ||
+            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127) {
+            rc = MOTECH_ERR_FORMAT;
+            break;
+        }
+        rc = bank_sample(bank, load, user, le32(r + 4), &s->sample);
+        if (rc == MOTECH_OK && s->loop_count &&
+            (s->loop_start >= s->loop_end || s->loop_end > bank->samples[s->sample].frames))
+            rc = MOTECH_ERR_FORMAT;
+    }
+    if (rc != MOTECH_OK) {
+        S_MidiBankFree(bank);
+        return rc;
+    }
+    bank->sound_count = sounds;
+    *out = bank;
+    return MOTECH_OK;
+}
+
+/**
+ * Binds the bank of a song.
+ *
+ * @param song The song.
+ * @param bank The bank, borrowed.
+ */
+void S_MidiSongSetBank(S_MidiSong *song, const S_MidiBank *bank)
+{
+    if (song)
+        song->bank = bank;
+}
+
+/**
+ * Tells whether a song has a bank.
+ *
+ * @param song The song.
+ * @return True when the song can start.
+ */
+bool S_MidiSongHasBank(const S_MidiSong *song)
+{
+    return song && song->bank;
 }
 
 /**
@@ -227,6 +487,8 @@ static int parse_track(S_MidiSong *song, size_t *cap, const uint8_t *b, size_t p
             ev.type = EV_NOTE_ON;
         } else if (kind == 0x80 || kind == 0x90) {
             ev.type = EV_NOTE_OFF;
+        } else if (kind == 0xc0) {
+            ev.type = EV_PROGRAM;
         } else if (kind == 0xb0 && d1 == 7) {
             ev.type = EV_VOLUME;
         } else if (kind == 0xb0 && (d1 == 120 || d1 == 123)) {
@@ -371,11 +633,6 @@ S_MidiPlayer *S_MidiPlayerCreate(uint32_t sample_rate)
     if (!p)
         return nullptr;
     p->rate = sample_rate;
-    p->noise = 0x2545f491u;
-    p->attack_inc = (int32_t)((int64_t)ENV_ONE * 1000 / ((int64_t)sample_rate * 5));
-    p->decay_dec = (int32_t)((int64_t)ENV_ONE * 1000 / ((int64_t)sample_rate * 400));
-    p->release_dec = (int32_t)((int64_t)ENV_ONE * 1000 / ((int64_t)sample_rate * 100));
-    p->drum_hold = sample_rate / 12;
     p->tempo_us = DEFAULT_TEMPO_US;
     memset(p->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof p->channel_volume);
     return p;
@@ -392,14 +649,36 @@ void S_MidiPlayerDestroy(S_MidiPlayer *player)
 }
 
 /**
- * Starts the release of a voice.
+ * Converts an envelope time to output frames.
  *
+ * @param p The player.
+ * @param microseconds The time.
+ * @return The frame count, at least 1.
+ */
+static int64_t time_frames(const S_MidiPlayer *p, uint32_t microseconds)
+{
+    const int64_t frames = (int64_t)microseconds * p->rate / 1000000;
+    return frames < 1 ? 1 : frames;
+}
+
+/**
+ * Starts the release of a voice. The level falls to silence over the sound's release time, but never faster than two
+ * milliseconds, so an instrument with no release does not click.
+ *
+ * @param p The player.
  * @param v The voice.
  */
-static void release_voice(Voice *v)
+static void release_voice(const S_MidiPlayer *p, Voice *v)
 {
-    if (v->on)
-        v->stage = STAGE_RELEASE;
+    if (!v->on || v->stage == STAGE_RELEASE)
+        return;
+    int64_t frames = time_frames(p, v->sound->release_us);
+    const int64_t floor_frames = p->rate / 500;
+    if (frames < floor_frames)
+        frames = floor_frames;
+    int64_t dec = v->env / frames;
+    v->release_dec = dec < 1 ? 1 : (int32_t)dec;
+    v->stage = STAGE_RELEASE;
 }
 
 /**
@@ -412,23 +691,63 @@ static void release_all(S_MidiPlayer *p, unsigned channel)
 {
     for (size_t i = 0; i < S_MIDI_VOICES; i++)
         if (channel == 16 || p->voices[i].channel == channel)
-            release_voice(&p->voices[i]);
+            release_voice(p, &p->voices[i]);
 }
 
 /**
- * Computes the phase step of a note.
+ * Computes how fast a sound reads its sample for a note: the bank rate over the output rate, shifted from the sound's
+ * root key by the note distance and the detune in cents.
  *
  * @param p The player.
+ * @param bank The bank.
+ * @param sound The sound.
  * @param note The MIDI note.
- * @return The step in 32.0 fixed point per output frame, capped under the Nyquist limit.
+ * @return The step in 32.32 fixed point samples per output frame.
  */
-static uint32_t note_step(const S_MidiPlayer *p, uint8_t note)
+static uint64_t sound_step(const S_MidiPlayer *p, const S_MidiBank *bank, const BankSound *sound, uint8_t note)
 {
-    const unsigned octave = note / 12u;
-    const uint64_t mhz = octave >= 1 ? (uint64_t)C0_MILLIHERTZ[note % 12u] << (octave - 1)
-                                     : (uint64_t)C0_MILLIHERTZ[note % 12u] >> 1;
-    const uint64_t step = (mhz << 32) / ((uint64_t)p->rate * 1000u);
-    return step > 0x7fffffffu ? 0x7fffffffu : (uint32_t)step;
+    const int32_t cents = ((int32_t)note - (int32_t)sound->key_base) * 100 + sound->detune;
+    int32_t semis = cents / 100;
+    int32_t frac = cents % 100;
+    if (frac < 0) {
+        frac += 100;
+        semis--;
+    }
+    int32_t octave = semis / 12;
+    int32_t key = semis % 12;
+    if (key < 0) {
+        key += 12;
+        octave--;
+    }
+    const uint64_t lo = SEMITONE_Q24[key];
+    const uint64_t hi = SEMITONE_Q24[key + 1];
+    const uint64_t ratio = lo + (hi - lo) * (uint64_t)frac / 100u; /* Q24 */
+    uint64_t step = ((ratio << (FIXED_ONE_BITS - 24)) * bank->rate) / p->rate;
+    if (octave >= 0)
+        step <<= octave > 8 ? 8 : octave;
+    else
+        step >>= octave < -16 ? 16 : -octave;
+    return step;
+}
+
+/**
+ * Finds the sound of an instrument that answers a key and velocity.
+ *
+ * @param bank The bank.
+ * @param instrument The program, or BANK_PERCUSSION.
+ * @param note The key.
+ * @param velocity The velocity.
+ * @return The sound, or null when the instrument has none for the key, which plays nothing.
+ */
+static const BankSound *find_sound(const S_MidiBank *bank, uint32_t instrument, uint8_t note, uint8_t velocity)
+{
+    for (size_t i = 0; i < bank->sound_count; i++) {
+        const BankSound *s = &bank->sounds[i];
+        if (s->instrument == instrument && note >= s->key_min && note <= s->key_max && velocity >= s->vel_min &&
+            velocity <= s->vel_max)
+            return s;
+    }
+    return nullptr;
 }
 
 /**
@@ -439,6 +758,11 @@ static uint32_t note_step(const S_MidiPlayer *p, uint8_t note)
  */
 static void note_on(S_MidiPlayer *p, const Event *ev)
 {
+    const S_MidiBank *bank = p->song->bank;
+    const uint32_t instrument = ev->channel == DRUM_CHANNEL ? BANK_PERCUSSION : p->channel_program[ev->channel];
+    const BankSound *sound = find_sound(bank, instrument, ev->note, ev->velocity);
+    if (!sound)
+        return;
     Voice *pick = &p->voices[0];
     for (size_t i = 0; i < S_MIDI_VOICES; i++) {
         Voice *v = &p->voices[i];
@@ -449,14 +773,24 @@ static void note_on(S_MidiPlayer *p, const Event *ev)
         if (v->env < pick->env)
             pick = v;
     }
+    const int32_t peak = (int32_t)((int64_t)ENV_ONE * sound->attack_vol / 127);
+    const int32_t sustain = sound->decay_us >= TIME_FOREVER ? peak : (int32_t)((int64_t)ENV_ONE * sound->decay_vol / 127);
+    const int64_t attack_frames = time_frames(p, sound->attack_us);
+    const int64_t decay_frames = time_frames(p, sound->decay_us);
+    int64_t decay = (peak > sustain ? peak - sustain : sustain - peak) / decay_frames;
     *pick = (Voice){.on = true,
-                    .drum = ev->channel == DRUM_CHANNEL,
                     .channel = ev->channel,
                     .note = ev->note,
                     .velocity = ev->velocity,
                     .stage = STAGE_ATTACK,
-                    .step = note_step(p, ev->note),
-                    .hold = p->drum_hold};
+                    .sound = sound,
+                    .sample = &bank->samples[sound->sample],
+                    .step = sound_step(p, bank, sound, ev->note),
+                    .loops_left = sound->loop_count,
+                    .peak = peak,
+                    .sustain = sustain,
+                    .attack_inc = (int32_t)(peak / attack_frames > 0 ? peak / attack_frames : 1),
+                    .decay_step = (int32_t)(decay > 0 ? decay : 1)};
 }
 
 /**
@@ -477,11 +811,14 @@ static void apply_event(S_MidiPlayer *p, const Event *ev)
     case EV_NOTE_OFF:
         for (size_t i = 0; i < S_MIDI_VOICES; i++) {
             Voice *v = &p->voices[i];
-            if (v->on && !v->drum && v->stage != STAGE_RELEASE && v->channel == ev->channel && v->note == ev->note) {
-                release_voice(v);
+            if (v->on && v->stage != STAGE_RELEASE && v->channel == ev->channel && v->note == ev->note) {
+                release_voice(p, v);
                 break;
             }
         }
+        break;
+    case EV_PROGRAM:
+        p->channel_program[ev->channel] = ev->note;
         break;
     case EV_VOLUME:
         p->channel_volume[ev->channel] = ev->velocity;
@@ -516,6 +853,7 @@ static void dispatch(S_MidiPlayer *p)
     p->tick_acc = 0;
     p->tempo_us = DEFAULT_TEMPO_US;
     memset(p->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof p->channel_volume);
+    memset(p->channel_program, 0, sizeof p->channel_program);
     while (p->next < song->count && song->events[p->next].tick <= p->tick)
         apply_event(p, &song->events[p->next++]);
 }
@@ -532,6 +870,8 @@ int S_MidiPlayerStart(S_MidiPlayer *player, const S_MidiSong *song, bool loop)
 {
     if (!player || !song || song->length == 0)
         return MOTECH_ERR_INVALID;
+    if (!song->bank)
+        return MOTECH_ERR_CONTRACT;
     S_MidiPlayerStop(player);
     player->song = song;
     player->loop = loop;
@@ -541,6 +881,7 @@ int S_MidiPlayerStart(S_MidiPlayer *player, const S_MidiSong *song, bool loop)
     player->tick_acc = 0;
     player->tempo_us = DEFAULT_TEMPO_US;
     memset(player->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof player->channel_volume);
+    memset(player->channel_program, 0, sizeof player->channel_program);
     dispatch(player);
     return MOTECH_OK;
 }
@@ -604,36 +945,56 @@ static void step_clock(S_MidiPlayer *p)
  */
 static int32_t voice_sample(S_MidiPlayer *p, Voice *v)
 {
-    int32_t s;
-    if (v->drum) {
-        p->noise ^= p->noise << 13;
-        p->noise ^= p->noise >> 17;
-        p->noise ^= p->noise << 5;
-        s = (int32_t)(p->noise >> 16) - 32768;
-        if (v->hold && --v->hold == 0)
-            release_voice(v);
-    } else {
-        v->phase += v->step;
-        const int32_t saw = (int32_t)(v->phase >> 16) - 32768;
-        const int32_t square = (v->phase & 0x80000000u) ? 16384 : -16384;
-        s = (saw / 2 + square) / 2;
+    const BankSample *smp = v->sample;
+    const BankSound *snd = v->sound;
+    /* a looped sound wraps while loops remain, then plays out to its end */
+    if (snd->loop_count && (v->pos >> FIXED_ONE_BITS) >= snd->loop_end && v->loops_left) {
+        v->pos -= (uint64_t)(snd->loop_end - snd->loop_start) << FIXED_ONE_BITS;
+        if (v->loops_left != LOOP_FOREVER)
+            v->loops_left--;
     }
+    const uint64_t index = v->pos >> FIXED_ONE_BITS;
+    if (index >= smp->frames) {
+        v->on = false;
+        return 0;
+    }
+    const int32_t a = smp->pcm[index];
+    const int32_t b = index + 1 < smp->frames ? smp->pcm[index + 1] : a;
+    const int32_t frac = (int32_t)((v->pos >> (FIXED_ONE_BITS - 16)) & 0xffffu);
+    int32_t s = a + (int32_t)(((int64_t)(b - a) * frac) >> 16);
+    v->pos += v->step;
     s = s * ((int32_t)v->velocity * p->channel_volume[v->channel]) / (127 * 127);
-    s = (int32_t)(((int64_t)s * v->env) >> 20);
+    s = s * snd->volume / 127;
+    s = (int32_t)(((int64_t)s * v->env) >> 20) / 2;
     switch (v->stage) {
     case STAGE_ATTACK:
-        v->env += p->attack_inc;
-        if (v->env >= ENV_ONE) {
-            v->env = ENV_ONE;
+        v->env += v->attack_inc;
+        if (v->env >= v->peak) {
+            v->env = v->peak;
             v->stage = STAGE_DECAY;
         }
         break;
     case STAGE_DECAY:
-        if (v->env > ENV_SUSTAIN)
-            v->env -= p->decay_dec;
+        if (v->env > v->sustain) {
+            v->env -= v->decay_step;
+            if (v->env <= v->sustain) {
+                v->env = v->sustain;
+                v->stage = STAGE_SUSTAIN;
+            }
+        } else if (v->env < v->sustain) {
+            v->env += v->decay_step;
+            if (v->env >= v->sustain) {
+                v->env = v->sustain;
+                v->stage = STAGE_SUSTAIN;
+            }
+        } else {
+            v->stage = STAGE_SUSTAIN;
+        }
+        break;
+    case STAGE_SUSTAIN:
         break;
     case STAGE_RELEASE:
-        v->env -= p->release_dec;
+        v->env -= v->release_dec;
         if (v->env <= 0)
             v->on = false;
         break;

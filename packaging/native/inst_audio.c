@@ -223,6 +223,155 @@ int32_t inst_al_waves(const uint8_t *ctl, int32_t len, InstAlWave *out, int32_t 
     return w.r.bad ? -1 : w.n;
 }
 
+/**
+ * Reads one sound record, with its envelope, key map, wave and loop.
+ * @param r The reader.
+ * @param o The sound record offset.
+ * @param instrument The program number the sound belongs to.
+ * @return The sound, the reader marked bad when a record lies outside the container or is missing.
+ */
+static InstAlSound read_sound(Rd *r, uint32_t o, uint32_t instrument)
+{
+    InstAlSound s = {.instrument = instrument};
+    if (!o) {
+        r->bad = 1;
+        return s;
+    }
+    const uint32_t env = offat(r, o), key = offat(r, o + 4), wave = offat(r, o + 8);
+    if (!env || !key || !wave) {
+        r->bad = 1;
+        return s;
+    }
+    s.pan = (uint8_t)u8at(r, o + 12);
+    s.volume = (uint8_t)u8at(r, o + 13);
+    s.attack_us = u32at(r, env);
+    s.decay_us = u32at(r, env + 4);
+    s.release_us = u32at(r, env + 8);
+    s.attack_vol = (uint8_t)u8at(r, env + 12);
+    s.decay_vol = (uint8_t)u8at(r, env + 13);
+    s.vel_min = (uint8_t)u8at(r, key);
+    s.vel_max = (uint8_t)u8at(r, key + 1);
+    s.key_min = (uint8_t)u8at(r, key + 2);
+    s.key_max = (uint8_t)u8at(r, key + 3);
+    s.key_base = (uint8_t)u8at(r, key + 4);
+    s.detune = (int8_t)u8at(r, key + 5);
+    s.wave_base = u32at(r, wave);
+    s.wave_len = u32at(r, wave + 4);
+    s.wave_type = (uint8_t)u8at(r, wave + 8);
+    const uint32_t loop = offat(r, wave + 12);
+    if (loop) {
+        s.loop_start = u32at(r, loop);
+        s.loop_end = u32at(r, loop + 4);
+        s.loop_count = u32at(r, loop + 8);
+    }
+    return s;
+}
+
+int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t *rate, int32_t *instruments,
+                       InstAlSound *out, int32_t max)
+{
+    uint32_t fo = 0;
+    if (!ctl_file(ctl, len, file, &fo) || !rate || !instruments) return -1;
+    Rd r = {.c = ctl, .len = (uint32_t)len};
+    const int32_t banks = s16at(&r, fo + 2);
+    if (r.bad || bank < 0 || bank >= banks) return -1;
+    const uint32_t bo = offat(&r, fo + 4 + 4 * (uint32_t)bank);
+    const int32_t n = s16at(&r, bo);
+    const int32_t sample_rate = s32at(&r, bo + 4);
+    if (r.bad || !bo || n < 0 || n > 4096 || sample_rate <= 0) return -1;
+    *rate = (uint32_t)sample_rate;
+    *instruments = n;
+    int32_t count = 0;
+    /* the percussion set comes first in the container, then each instrument */
+    for (int32_t i = -1; i < n && !r.bad; i++) {
+        const uint32_t io = offat(&r, i < 0 ? bo + 8 : bo + 12 + 4 * (uint32_t)i);
+        if (!io) continue;
+        const int32_t sounds = s16at(&r, io + 14);
+        if (sounds < 0 || sounds > 4096) {
+            r.bad = 1;
+            break;
+        }
+        for (int32_t k = 0; k < sounds && !r.bad; k++) {
+            const InstAlSound s = read_sound(&r, offat(&r, io + 16 + 4 * (uint32_t)k), i < 0 ? INST_AL_PERCUSSION : (uint32_t)i);
+            if (r.bad) break;
+            if (out && count < max) out[count] = s;
+            count++;
+        }
+    }
+    return r.bad ? -1 : count;
+}
+
+/**
+ * Writes a little endian word.
+ * @param p Four writable bytes.
+ * @param v The word.
+ */
+static void put_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
+enum { BANK_HEAD = 20, BANK_RECORD = 44, BANK_MIN_RATE = 4000, BANK_MAX_RATE = 96000, BANK_VERSION = 1 };
+
+int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
+                      size_t *size)
+{
+    uint32_t rate = 0;
+    int32_t instruments = 0;
+    if (!out || !size) return -1;
+    const int32_t n = inst_al_sounds(ctl, len, file, bank, &rate, &instruments, nullptr, 0);
+    if (n <= 0 || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) return -1;
+    InstAlSound *sounds = calloc((size_t)n, sizeof *sounds);
+    uint8_t *bytes = calloc(1, BANK_HEAD + (size_t)n * BANK_RECORD);
+    if (!sounds || !bytes || inst_al_sounds(ctl, len, file, bank, &rate, &instruments, sounds, n) != n) goto fail;
+    bytes[0] = 'M';
+    bytes[1] = 'W';
+    bytes[2] = 'I';
+    bytes[3] = 'B';
+    put_le32(bytes + 4, BANK_VERSION);
+    put_le32(bytes + 8, rate);
+    put_le32(bytes + 12, (uint32_t)instruments);
+    put_le32(bytes + 16, (uint32_t)n);
+    for (int32_t i = 0; i < n; i++) {
+        const InstAlSound *s = &sounds[i];
+        const uint32_t frames = s->wave_len / 9u * 16u;
+        if (s->wave_type != INST_AL_ADPCM_WAVE || !s->wave_len || s->wave_len % 9u || s->key_min > s->key_max ||
+            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127 ||
+            (s->loop_count && (s->loop_start >= s->loop_end || s->loop_end > frames)))
+            goto fail;
+        uint8_t *r = bytes + BANK_HEAD + (size_t)i * BANK_RECORD;
+        put_le32(r, s->instrument);
+        put_le32(r + 4, sample_base + s->wave_base);
+        r[8] = s->vel_min;
+        r[9] = s->vel_max;
+        r[10] = s->key_min;
+        r[11] = s->key_max;
+        r[12] = s->key_base;
+        r[13] = (uint8_t)s->detune;
+        r[14] = s->pan;
+        r[15] = s->volume;
+        put_le32(r + 16, s->attack_us);
+        put_le32(r + 20, s->decay_us);
+        put_le32(r + 24, s->release_us);
+        r[28] = s->attack_vol;
+        r[29] = s->decay_vol;
+        put_le32(r + 32, s->loop_start);
+        put_le32(r + 36, s->loop_end);
+        put_le32(r + 40, s->loop_count);
+    }
+    free(sounds);
+    *out = bytes;
+    *size = BANK_HEAD + (size_t)n * BANK_RECORD;
+    return 0;
+fail:
+    free(sounds);
+    free(bytes);
+    return -1;
+}
+
 int inst_al_book(const uint8_t *ctl, int32_t len, uint32_t offset, int32_t *order, int32_t *npredictors, int16_t *out,
                  int32_t cap)
 {

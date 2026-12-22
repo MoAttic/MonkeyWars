@@ -356,6 +356,8 @@ int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *song, float gain, bool loop)
 {
     if (!mixer || !song || !isfinite(gain))
         return MOTECH_ERR_INVALID;
+    if (!S_MidiSongHasBank(song))
+        return MOTECH_ERR_CONTRACT;
     const CmdMusic music = {.song = song, .gain = gain, .loop = loop};
     return post(mixer, CMD_MUSIC_PLAY, &music, sizeof music);
 }

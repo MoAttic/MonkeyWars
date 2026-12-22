@@ -25,6 +25,7 @@ typedef struct AudioState {
     const MoTechHost *host;
     S_Mixer *mixer;
     S_OutSdl *device;
+    S_MidiBank *music_bank; /* the cartridge instruments, loaded when the first song plays */
     char device_name[CACHE_PATH]; /* the playback device in force, auto for the default */
     int channels;                 /* the speaker layout in force, 0 for the device's own */
     int spatial;                  /* the spatial mode in force */
@@ -274,6 +275,50 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 }
 
 /**
+ * Reads one sample of the music bank from the pack: the WAV the importer wrote for the sample.
+ *
+ * @param user Unused.
+ * @param sample_id The sample id the bank file names, the sample's offset in the audio slice.
+ * @param pcm Receives the PCM.
+ * @param frames Receives the sample count.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames)
+{
+    (void)user;
+    char path[CACHE_PATH];
+    if (snprintf(path, sizeof path, "audio/sfx/%08x.wav", sample_id) >= (int)sizeof path)
+        return MOTECH_ERR_INVALID;
+    void *data = nullptr;
+    size_t size = 0;
+    int rc = state.host->pack_read(state.host, path, &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    rc = S_MidiWavDecode(data, size, pcm, frames);
+    state.host->pack_free(state.host, data);
+    return rc;
+}
+
+/**
+ * Loads the music bank from the pack once.
+ *
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int ensure_music_bank(void)
+{
+    if (state.music_bank)
+        return MOTECH_OK;
+    void *data = nullptr;
+    size_t size = 0;
+    int rc = state.host->pack_read(state.host, "data/music/bank.bin", &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    rc = S_MidiBankLoad(data, size, load_bank_sample, nullptr, &state.music_bank);
+    state.host->pack_free(state.host, data);
+    return rc;
+}
+
+/**
  * Starts a MIDI song from the pack.
  *
  * @param midi_path The virtual path, for example music/title.mid.
@@ -287,9 +332,12 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop)
         return MOTECH_ERR_CONTRACT;
     if (!midi_path || !midi_path[0])
         return MOTECH_ERR_INVALID;
+    int rc = ensure_music_bank();
+    if (rc != MOTECH_OK)
+        return rc;
     void *data = nullptr;
     size_t size = 0;
-    int rc = state.host->pack_read(state.host, midi_path, &data, &size);
+    rc = state.host->pack_read(state.host, midi_path, &data, &size);
     if (rc != MOTECH_OK)
         return rc;
     S_MidiSong *song = nullptr;
@@ -297,6 +345,7 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop)
     state.host->pack_free(state.host, data);
     if (rc != MOTECH_OK)
         return rc;
+    S_MidiSongSetBank(song, state.music_bank);
     rc = S_MixerMusicPlay(state.mixer, song, gain, loop);
     if (rc != MOTECH_OK)
         S_MidiFree(song);
@@ -568,6 +617,8 @@ void S_Close(void)
     state.device = nullptr;
     S_MixerDestroy(state.mixer);
     state.mixer = nullptr;
+    S_MidiBankFree(state.music_bank);
+    state.music_bank = nullptr;
     for (size_t i = 0; i < state.cached; i++) {
         motech_pcm_release(&state.cache[i]->pcm);
         free(state.cache[i]);

@@ -115,6 +115,19 @@ int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *
     return read_book(data + payload->ctl, payload->ctl_size, payload->book, book, np) ? 0 : -1;
 }
 
+int inst_music_bank(const InstPackSlice *slice, const uint8_t *data, size_t available, uint8_t **out, size_t *size) {
+    if (!slice || !data || available < 16 || !out || !size)
+        return -1;
+    const size_t ctl = word(data), tbl = word(data + 8), end = word(data + 12);
+    if (ctl < slice->offset + 16 || ctl >= tbl || word(data + 4) != tbl || tbl >= end ||
+        end > slice->offset + slice->size || tbl - slice->offset > available || tbl - ctl > INT32_MAX ||
+        tbl - slice->offset > UINT32_MAX)
+        return -1;
+    /* the music sequencer's instruments are bank 0 of the first file of the container */
+    return inst_al_bank_pack(data + (ctl - slice->offset), (int32_t)(tbl - ctl), 0, 0, (uint32_t)(tbl - slice->offset), out,
+                             size);
+}
+
 static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSlice *slice, size_t *count) {
     if (available < 16)
         return NULL;

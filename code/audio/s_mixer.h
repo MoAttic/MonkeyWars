@@ -101,7 +101,8 @@ int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
  * @param song The parsed song.
  * @param gain The linear gain, 0 to 1.
  * @param loop True to loop.
- * @return MOTECH_OK or MOTECH_ERR_FULL when the ring is full, and then the caller keeps the song.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the song has no instrument bank, or MOTECH_ERR_FULL when the ring is
+ * full. On a failure the caller keeps the song.
  */
 int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *song, float gain, bool loop);
 

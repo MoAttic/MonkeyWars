@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Standard MIDI file parser and the integer synth that sequences a song into the mixer.
+ * @module Standard MIDI file parser, the cartridge instrument bank and the integer sampler that sequences a song into the mixer.
  */
 #ifndef S_MIDI_H
 #define S_MIDI_H
@@ -25,6 +25,66 @@ typedef struct S_MidiSong S_MidiSong;
  * @invariant All mixing is integer math, so the same song yields the same bytes everywhere.
  */
 typedef struct S_MidiPlayer S_MidiPlayer;
+
+/**
+ * The instrument bank of the cartridge's music: every instrument's sounds with their key and velocity maps, root keys,
+ * envelopes and loop points, and the decoded samples they play.
+ * @behavior Selects the sound a note plays and holds the PCM it reads.
+ * @invariant The bank is immutable after loading, so a player may read it from the audio thread.
+ */
+typedef struct S_MidiBank S_MidiBank;
+
+/**
+ * Loads the decoded PCM of one sample of the bank.
+ * @param user The caller's context.
+ * @param sample_id The sample the bank file names.
+ * @param pcm Receives a malloc'd mono 16 bit buffer, which the bank takes and frees.
+ * @param frames Receives the sample count.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+typedef int (*S_MidiSampleLoader)(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames);
+
+/**
+ * Decodes a mono 16 bit PCM WAV file.
+ * @param wav The file bytes. Chunks after the data chunk are ignored.
+ * @param size The byte count.
+ * @param pcm Receives a malloc'd buffer the caller frees.
+ * @param frames Receives the sample count.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any other file or MOTECH_ERR_NOMEM.
+ */
+[[nodiscard]] int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames);
+
+/**
+ * Loads the music bank from its pack file and the samples it names.
+ * @param def The bank file bytes (data/music/bank.bin).
+ * @param size The byte count.
+ * @param load Reads each sample.
+ * @param user The context passed to load.
+ * @param out Receives the bank.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT for a malformed bank file or a loop outside its sample, the
+ * status of a failed sample load or MOTECH_ERR_NOMEM. Nothing is left half loaded.
+ */
+[[nodiscard]] int S_MidiBankLoad(const void *def, size_t size, S_MidiSampleLoader load, void *user, S_MidiBank **out);
+
+/**
+ * Frees a bank. No song may still use it.
+ * @param bank The bank, may be null.
+ */
+void S_MidiBankFree(S_MidiBank *bank);
+
+/**
+ * Binds the instruments a song plays. A song cannot start without one.
+ * @param song The song.
+ * @param bank The bank, borrowed until the song is freed.
+ */
+void S_MidiSongSetBank(S_MidiSong *song, const S_MidiBank *bank);
+
+/**
+ * Tells whether a song has an instrument bank.
+ * @param song The song.
+ * @return True when the song can start.
+ */
+bool S_MidiSongHasBank(const S_MidiSong *song);
 
 /**
  * Parses a standard MIDI file of format 0 or 1 with a ticks per quarter note division.
@@ -74,7 +134,7 @@ void S_MidiPlayerDestroy(S_MidiPlayer *player);
  * @param player The player.
  * @param song The song, borrowed until it is replaced, stopped or the player is destroyed.
  * @param loop True to restart at the end.
- * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, or MOTECH_ERR_CONTRACT when the song has no bank.
  */
 int S_MidiPlayerStart(S_MidiPlayer *player, const S_MidiSong *song, bool loop);
 

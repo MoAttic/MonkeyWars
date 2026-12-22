@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The audio slice: rw_audio is the MoTech Audio plugin, the pull mixer, the MIDI synth and the SDL device.
+# The audio slice: rw_audio is the MoTech Audio plugin, the pull mixer, the MIDI sample bank player and the SDL device.
 # Include after cmake/slices.cmake. The tests sit in code/audio/tests.
 include_guard(GLOBAL)
 

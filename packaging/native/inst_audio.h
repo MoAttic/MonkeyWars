@@ -28,6 +28,54 @@ typedef struct {
     uint8_t type;       /**< INST_AL_ADPCM_WAVE or INST_AL_RAW16_WAVE */
 } InstAlWave;
 
+/** The instrument number of a bank's percussion set. */
+enum { INST_AL_PERCUSSION = 0xffff };
+
+/** One sound of an instrument, flattened from the container's linked records. */
+typedef struct {
+    uint32_t instrument;                              /**< the program number, or INST_AL_PERCUSSION */
+    uint32_t wave_base, wave_len;                     /**< the sample's bytes in the sample table image */
+    uint8_t wave_type;                                /**< INST_AL_ADPCM_WAVE or INST_AL_RAW16_WAVE */
+    uint8_t vel_min, vel_max, key_min, key_max;       /**< the velocities and keys the sound answers */
+    uint8_t key_base;                                 /**< the root key, the key the sample plays at its own pitch */
+    int8_t detune;                                    /**< cents */
+    uint8_t pan, volume;                              /**< the sound's pan and volume */
+    uint32_t attack_us, decay_us, release_us;         /**< envelope times in microseconds */
+    uint8_t attack_vol, decay_vol;                    /**< envelope levels, 0 to 127 */
+    uint32_t loop_start, loop_end, loop_count;        /**< loop in samples, a count of 0 for no loop */
+} InstAlSound;
+
+/**
+ * Lists every sound of one bank of the container.
+ * @param ctl The container.
+ * @param len Its length in bytes.
+ * @param file The bank file index.
+ * @param bank The bank index in the file.
+ * @param rate Receives the bank's sample rate.
+ * @param instruments Receives the bank's instrument count.
+ * @param out Receives up to max sounds, may be nullptr to only count.
+ * @param max Capacity of out.
+ * @return The number of sounds, -1 when the container or the indices are malformed.
+ */
+int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t *rate, int32_t *instruments,
+                       InstAlSound *out, int32_t max);
+
+/**
+ * Packs a bank into the music bank file of the pack: a "MWIB" header and one fixed record for each sound, little endian,
+ * which the game's player reads. Every sound must name an ADPCM sample, which the importer writes as a WAV file named by
+ * the sample's id (sample_base plus its offset in the sample table).
+ * @param ctl The container.
+ * @param len Its length in bytes.
+ * @param file The bank file index.
+ * @param bank The bank index in the file.
+ * @param sample_base The sample table's offset in the audio slice, which turns a sample offset into its id.
+ * @param out Receives the file, a malloc'd buffer the caller frees.
+ * @param size Receives its length.
+ * @return 0 on success, -1 for a malformed bank, a sound with no ADPCM sample, a loop outside its sample, or no memory.
+ */
+int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
+                      size_t *size);
+
 /**
  * Lists the samples of a control container, each once.
  * @param ctl The container.

@@ -22,6 +22,11 @@ typedef struct {
 InstPayload *inst_payloads(const InstPackSlice *slice, const uint8_t *data, size_t available,
                            size_t *count);
 
+/* The music bank file of the audio slice: the instruments of bank 0 of the first file of the control container, packed by
+ * inst_al_bank_pack, whose sample ids are the starts of the "adpcm" payloads. data is the slice's bytes. Returns 0 and a
+ * malloc'd buffer the caller frees, or -1 for a slice whose container does not read as a music bank. */
+int inst_music_bank(const InstPackSlice *slice, const uint8_t *data, size_t available, uint8_t **out, size_t *size);
+
 /* The codebook of an "adpcm" payload, read from the tables in data (the slice's bytes or its index, which agree up to
  * the first payload). book receives np * 16 host order halfwords, at most 256. 0 on success. */
 int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *payload, int16_t book[256], int *np);

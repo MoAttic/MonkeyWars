@@ -221,6 +221,14 @@ static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, Imp
                           "Importing audio...");
         }
     }
+    /* the music instruments: the keymaps, root keys, envelopes and loops of the bank the sequencer plays */
+    uint8_t *bank = nullptr;
+    size_t bank_size = 0;
+    if (inst_music_bank(slice, src, slice->size, &bank, &bank_size)) {
+        errno = EILSEQ;
+        goto done;
+    }
+    if (sink_store_owned(sink, "data/music/bank.bin", bank, bank_size)) goto done;
     result = 0;
 done:
     free(list);

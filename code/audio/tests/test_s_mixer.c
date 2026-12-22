@@ -8,6 +8,7 @@
 #include "check.h"
 #include "motech/conformance.h"
 #include "motech/cvar.h"
+#include "test_bank.h"
 
 /**
  * Table play_pcm over the mixer.
@@ -123,6 +124,10 @@ int main(void)
     CHECK(songs != nullptr);
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
+    /* a song with no instrument bank is refused and the caller keeps it */
+    CHECK(S_MixerMusicPlay(songs, song, 1.0f, false) == MOTECH_ERR_CONTRACT);
+    S_MidiBank *bank = bank_make();
+    S_MidiSongSetBank(song, bank);
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
     CHECK(S_MixerMusicPlay(songs, song, 1.0f, false) == MOTECH_OK);
@@ -135,6 +140,7 @@ int main(void)
     CHECK(!S_MixerMusicActive(songs));
 
     S_MixerDestroy(songs);
+    S_MidiBankFree(bank);
     S_MixerDestroy(mixer);
     motech_cvar_registry_destroy(cvars);
     return 0;

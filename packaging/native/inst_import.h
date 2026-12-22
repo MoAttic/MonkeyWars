@@ -52,6 +52,18 @@ typedef struct {
 int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
                       InstImportCounts *counts);
 
+/**
+ * Imports only the cartridge's sounds and songs: audio/sfx, audio/music and data/music.
+ * @param rom The verified big-endian cartridge image.
+ * @param slices The slices of the cartridge's layout. Only the one named "audio" is read.
+ * @param count How many slices.
+ * @param dir An existing directory that holds no pack files yet.
+ * @param counts Receives what was written (sounds and songs), may be nullptr.
+ * @return 0 on success, -1 with errno set as inst_import_media does. An import with no sound or no song is EILSEQ.
+ */
+int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
+                      InstImportCounts *counts);
+
 #ifdef __cplusplus
 }
 #endif

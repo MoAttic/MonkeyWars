@@ -30,7 +30,7 @@ rc=0
 run_game "$u" --no-dialog +exec session.cfg +set r_runline_nonexistent 1 >"$WORK/runline/out" 2>"$WORK/runline/err" || rc=$?
 [ "$rc" -eq 2 ]
 [ ! -s "$WORK/runline/out" ]
-[ "$(cat "$WORK/runline/err")" = "runline: unknown cvar: r_runline_nonexistent" ]
+[ "$(grep -v '^\[info\] ' "$WORK/runline/err")" = "runline: unknown cvar: r_runline_nonexistent" ]
 [ "$(cat "$u/config.cfg")" = 'seta r_fpsUnlock "0"' ]
 
 # 2. Extract and fast path (v64 of same dump does not rewrite).
@@ -230,7 +230,7 @@ mkdir -p "$WORK/cli"
 rc=0
 err=$(run_game "$u" "$FIXTURES/good.z64" 2>&1) || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s\n' "$err" | grep -Fq "the ROM is now passed with --rom PATH"
+printf '%s\n' "$err" | grep -Fq "the ROM is passed with --rom PATH"
 for bad_args in "--capture x.ppm" "--window 640" "--retrace 0" "--bogus"; do
     rc=0
     # shellcheck disable=SC2086

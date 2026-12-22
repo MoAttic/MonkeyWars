@@ -76,7 +76,7 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, base) == MOTECH_OK, "mount the base pack");
-    const char *const prefixes[] = {"audio/", "music/", "data/music/", "images/ui/", "images/world/", "models/", "levels/",
+    const char *const prefixes[] = {"audio/sfx/", "audio/music/", "data/music/", "images/ui/", "images/world/", "models/", "levels/",
                                     "data/world/"};
     for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++) {
         size_t files = 0;

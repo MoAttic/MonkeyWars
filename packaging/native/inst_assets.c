@@ -48,10 +48,12 @@
 /* The top folders the importer writes beside the cartridge image, moved whole out of the import folder. */
 static const char *const RETAINED_TOPS[] = {"audio", "images", "data", "models", "levels"};
 
-/* The pack folders a retained pack keeps, as pack relative paths: the sounds, the songs, their data, the cue table, the
- * world data, the menu and world images, the models and the levels. */
-static const char *const RETAINED_FOLDERS[] = {"audio", "textures", "world", "data/audio", "data/world",
-                                               "images/ui", "images/world", "models", "levels"};
+/* The pack folders a retained pack keeps, as pack relative paths: the audio folder (the sounds in audio/sfx, the songs in
+ * audio/music and the payload files of the audio member), the graphics and world member folders, the song data, the cue
+ * table, the world data, the menu and world images, the models and the levels. A retained pack must open again, so the
+ * member folders stay with the Wave 2 folders. */
+static const char *const RETAINED_FOLDERS[] = {"audio",     "textures",     "world",  "data/music", "data/audio",
+                                               "data/world", "images/ui", "images/world", "models",     "levels"};
 /* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
 #define MIDI_LIMIT (64u << 20)
@@ -135,7 +137,7 @@ static int write_product(const char *path, const uint8_t *bytes, size_t size) {
     int fd = open(path, flags, 0600);
     if (fd < 0)
         return -1;
-    int error = write_all(fd, bytes, size) || fsync(fd) ? errno : 0;
+    int error = write_all(fd, bytes, size) ? errno : 0;
     if (close(fd) && !error)
         error = errno;
     if (!error)
@@ -1641,6 +1643,27 @@ static uint8_t *normalize_initializers(const InstRom *rom, const RageWarsPackRec
 
 static int write_manifest(const char *dir, const InstManifest *m);
 
+static int make_parents(const char *root, const char *rel);
+
+/* The sounds and songs of the Wave 2 pack folders (audio/sfx, audio/music, data/music) beside the individual payload
+ * files of the stage, so that the stage holds every folder a retained pack keeps. */
+static int stage_music_folders(const InstRom *rom, const RageWarsPackRecipe *recipe, const char *stage) {
+    static const char *const folders[] = {"audio/sfx", "audio/music", "data/music"};
+    char work[INST_PATH];
+    if (join(work, sizeof work, stage, ".audio") || mkdir(work, 0755))
+        return -1;
+    int rc = inst_import_audio(rom, recipe->layout, recipe->count, work, NULL);
+    for (size_t i = 0; !rc && i < sizeof folders / sizeof folders[0]; i++) {
+        char from[INST_PATH], to[INST_PATH];
+        rc = make_parents(stage, folders[i]) || join(from, sizeof from, work, folders[i]) ||
+             join(to, sizeof to, stage, folders[i]) || rename(from, to);
+    }
+    int saved = errno;
+    (void)remove_tree(work);
+    errno = saved;
+    return rc ? -1 : 0;
+}
+
 int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const char *stage) {
     const RageWarsPackRecipe *recipe = rom->dump ? ragewars_recipe(rom->dump->id) : NULL;
     const InstDump *dump = recipe ? inst_dump_by_id(game, recipe->cart) : NULL;
@@ -1660,8 +1683,10 @@ int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const cha
         if (!normalized.bytes)
             return -1;
     }
-    const int extracted = extract_slices(&normalized, stage, recipe->layout, recipe->count, manifest.files, split_media,
-                                         recipe->world_images, &manifest.world);
+    int extracted = extract_slices(&normalized, stage, recipe->layout, recipe->count, manifest.files, split_media,
+                                   recipe->world_images, &manifest.world);
+    if (!extracted && split_media)
+        extracted = stage_music_folders(&normalized, recipe, stage);
     if (normalized.bytes != rom->bytes)
         free(normalized.bytes);
     const int written = extracted ? -1 : write_manifest(stage, &manifest);
@@ -2040,8 +2065,8 @@ static bool media_complete(const char *dir) {
     MoTechVfs *vfs = motech_vfs_create();
     bool complete = false;
     if (vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, dir) == MOTECH_OK)
-        complete = motech_vfs_exists(vfs, "data/audio/cues.json") && motech_vfs_exists(vfs, "audio/music/0000.mid") &&
-                   motech_vfs_exists(vfs, "data/music/0000.json") && motech_vfs_exists(vfs, "images/ui/0000.png") &&
+        complete = motech_vfs_exists(vfs, "data/audio/cues.json") && motech_vfs_exists(vfs, "audio/music/0052.mid") &&
+                   motech_vfs_exists(vfs, "data/music/0052.json") && motech_vfs_exists(vfs, "images/ui/0000.png") &&
                    motech_vfs_exists(vfs, "images/ui/logo.png") && motech_vfs_exists(vfs, "images/ui/legal.png") &&
                    motech_vfs_exists(vfs, "images/ui/whoosh_00.png") && motech_vfs_exists(vfs, "images/world/index.txt") &&
                    motech_vfs_exists(vfs, "levels/0000/level.json");

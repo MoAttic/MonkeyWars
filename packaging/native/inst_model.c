@@ -268,7 +268,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
         return -1;
     }
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
-                       .mode = material[10]};
+                       .mode = be16(material + 10)};
     const size_t first_vertex = m->vertex_count;
     if (decode_part(m, commands, commands_size, records, record_count, texture == TEXTURE_GROUP_NONE ? 0 : width,
                     texture == TEXTURE_GROUP_NONE ? 0 : height))

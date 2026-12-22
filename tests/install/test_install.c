@@ -260,8 +260,14 @@ static size_t fixture_rnc_store(uint8_t *out, const uint8_t *data, size_t size) 
     }
     memcpy(out, "RNC\x02", 4);
     menu_dword(out + 4, (uint32_t)size);
-    menu_dword(out + 8, (uint32_t)(p - out - 18));
-    memset(out + 12, 0, 6);
+    const size_t packed = (size_t)(p - out - 18);
+    menu_dword(out + 8, (uint32_t)packed);
+    const uint16_t crc_out = inst_rnc_crc16(data, size), crc_in = inst_rnc_crc16(out + 18, packed);
+    out[12] = (uint8_t)(crc_out >> 8);
+    out[13] = (uint8_t)crc_out;
+    out[14] = (uint8_t)(crc_in >> 8);
+    out[15] = (uint8_t)crc_in;
+    out[16] = out[17] = 0;
     return (size_t)(p - out);
 }
 
@@ -342,7 +348,11 @@ static void fixture_media(uint8_t *bytes) {
     const size_t var_sz = fixture_pack(var0, v_secs, v_sizes, 2);
     const uint8_t *idx_secs[5] = {var0, var0, var0, var0, var0};
     const size_t idx_sizes[5] = {var_sz, var_sz, var_sz, var_sz, var_sz};
-    uint8_t s_idx[512], instr_pack[768], m_keys[12] = {0}, m_hdr[8] = {0}, m_seq[8] = {0}, m_idx[64], song_pack[128];
+    uint8_t s_idx[512], instr_pack[768], m_keys[12] = {0}, m_hdr[8] = {0}, m_seq[72] = {0}, m_idx[128], song_pack[192];
+    /* a compact sequence: sixteen track offsets (track 0 at 68), the division, then one track that only ends */
+    m_seq[3] = 68;
+    m_seq[66] = 0x01, m_seq[67] = 0xe0; /* division 480 */
+    m_seq[69] = 0xff, m_seq[70] = 0x2f; /* delta 0, end of track */
     const size_t s_idx_sz = fixture_pack(s_idx, idx_secs, idx_sizes, 5);
     const uint8_t *inst_secs[3] = {s_keys, s_weights, s_idx};
     const size_t inst_sizes[3] = {sizeof s_keys, sizeof s_weights, s_idx_sz};
@@ -350,7 +360,7 @@ static void fixture_media(uint8_t *bytes) {
     menu_dword(m_keys + 4, 1);
     menu_dword(m_keys + 8, 52);
     const uint8_t *m_idx_secs[2] = {m_hdr, m_seq};
-    const size_t m_idx_sizes[2] = {8, 8};
+    const size_t m_idx_sizes[2] = {8, sizeof m_seq};
     const size_t m_idx_sz = fixture_pack(m_idx, m_idx_secs, m_idx_sizes, 2);
     const uint8_t *song_secs[2] = {m_keys, m_idx};
     const size_t song_sizes[2] = {sizeof m_keys, m_idx_sz};
@@ -472,16 +482,16 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
         snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
     Test_Check(inst_manifest_format(&manifest, text, sizeof text), "legacy flat manifest");
     spit(path(old, "pack.json"), text);
-    Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
+    /* A flat pack of an earlier format holds none of the Wave 2 media folders, so a retained copy cannot be made of it.
+     * The upgrade refuses it, asks for the ROM again and leaves the user's pack and the new folder as they were. */
+    error[0] = '\0';
+    Test_Check(inst_layout_upgrade(game, user, base, error, sizeof error) && strstr(error, "Choose the original ROM again"),
+               "a flat pack of an earlier format is refused with a request for the ROM");
     InstPack *source = inst_layout_open(game, user, rom->dump);
     InstPack *target = inst_layout_open(game, base, rom->dump);
-    Test_Check(source && !inst_pack_current(source) && target && inst_pack_current(target),
-               "upgrade preserves the original user pack and creates individual program files");
+    Test_Check(source && !inst_pack_current(source) && !target, "the refused upgrade leaves the user pack and creates no pack");
     inst_pack_close(source);
     inst_pack_close(target);
-    Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
-    Test_Check(!access(path(base, "packs/us-rev1/world/texture/0000.bin"), F_OK), "world texture");
-    Test_Check(!access(path(base, "packs/us-rev1/world/tables.bin"), F_OK), "world tables");
 }
 
 static void extracted_slices(void) {
@@ -569,7 +579,8 @@ static void extracted_slices(void) {
     legacy_media(&game, &rom, pack, stage);
     inst_pack_close(pack);
     Test_Check(!access(path(stage, "textures/ui/0000.png"), F_OK) && access(path(stage, "textures/pixels"), F_OK) &&
-                   !access(path(stage, "audio/sequence/0000.bin"), F_OK) &&
+                   !access(path(stage, "audio/sequence/0000.mid"), F_OK) &&
+                   !access(path(stage, "audio/music/0052.mid"), F_OK) &&
                    !access(path(stage, "audio/pcm16/0000.bin"), F_OK), "individual payloads");
     InstPack *again = inst_ragewars_pack_open(&game, stage);
     uint8_t texel[4];

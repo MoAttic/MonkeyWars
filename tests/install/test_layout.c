@@ -12,6 +12,7 @@
 #include "shimmy/uninstall.h"
 #include <dirent.h>
 #include <ftw.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +61,40 @@ static int by_name(const struct dirent **a, const struct dirent **b) {
     return strcmp((*a)->d_name, (*b)->d_name);
 }
 
-static void snapshot(const char *dir, const char *rel, char *out, size_t capacity) {
+/* A snapshot text that grows on the heap, since a Wave 2 pack holds thousands of files. */
+typedef struct {
+    char *text;
+    size_t length, capacity;
+} Snap;
+
+static void snap_reset(Snap *snap) {
+    snap->length = 0;
+    if (snap->text)
+        snap->text[0] = '\0';
+}
+
+static void snap_add(Snap *snap, const char *format, ...) {
+    va_list args, again;
+    va_start(args, format);
+    va_copy(again, args);
+    const int need = vsnprintf(NULL, 0, format, args);
+    va_end(args);
+    Test_Check(need >= 0, "snapshot line formats");
+    if (snap->length + (size_t)need + 1 > snap->capacity) {
+        size_t grown = snap->capacity ? snap->capacity : (size_t)1 << 16;
+        while (snap->length + (size_t)need + 1 > grown)
+            grown *= 2;
+        char *text = realloc(snap->text, grown);
+        Test_Check(text != NULL, "complete file snapshot fits");
+        snap->text = text;
+        snap->capacity = grown;
+    }
+    vsnprintf(snap->text + snap->length, snap->capacity - snap->length, format, again);
+    va_end(again);
+    snap->length += (size_t)need;
+}
+
+static void snapshot(const char *dir, const char *rel, Snap *out) {
     struct dirent **list;
     int count = scandir(dir, &list, NULL, (int (*)(const struct dirent **, const struct dirent **))by_name);
     Test_Check(count >= 0, "scandir");
@@ -72,11 +106,9 @@ static void snapshot(const char *dir, const char *rel, char *out, size_t capacit
             snprintf(relative, sizeof relative, "%s%s%s", rel, *rel ? "/" : "", name);
             struct stat st;
             Test_Check(!lstat(full, &st), full);
-            size_t used = strlen(out);
-            Test_Check(capacity - used > strlen(relative) + 96, "complete file snapshot fits");
             if (S_ISDIR(st.st_mode)) {
-                snprintf(out + used, capacity - used, "%s/ %lld\n", relative, (long long)st.st_mtim.tv_nsec);
-                snapshot(full, relative, out, capacity);
+                snap_add(out, "%s/ %lld\n", relative, (long long)st.st_mtim.tv_nsec);
+                snapshot(full, relative, out);
             } else {
                 size_t size = 0;
                 char *bytes = slurp(full, &size);
@@ -84,7 +116,7 @@ static void snapshot(const char *dir, const char *rel, char *out, size_t capacit
                 for (size_t k = 0; bytes && k < size; ++k)
                     hash = (hash ^ (unsigned char)bytes[k]) * 1099511628211ull;
                 free(bytes);
-                snprintf(out + used, capacity - used, "%s %lld %lld.%09ld %016llx\n", relative, (long long)st.st_size,
+                snap_add(out, "%s %lld %lld.%09ld %016llx\n", relative, (long long)st.st_size,
                          (long long)st.st_mtim.tv_sec, st.st_mtim.tv_nsec, hash);
             }
         }
@@ -250,7 +282,7 @@ int main(int argc, char **argv) {
     const InstRom *us = &rom[1], *de = &rom[4];
     InstLayoutResult result;
     char listing[512];
-    static char before[1048576], after[1048576];
+    Snap before = {0}, after = {0};
 
     /* us */
     install(&dump[1], 1, us, 1, &result);
@@ -278,17 +310,18 @@ int main(int argc, char **argv) {
     user_files_kept("reinstalling with de alone leaves settings, bindings and saves byte equal");
 
     /* a second install of the same ROMs changes nothing */
-    before[0] = after[0] = '\0';
-    snapshot(root, "", before, sizeof before);
+    snap_reset(&before);
+    snap_reset(&after);
+    snapshot(root, "", &before);
     install(&dump[4], 1, de, 1, &result);
     Test_Check(result.count == 1 && !result.laid[0] && !result.record_written && result.removed == 0,
                "a second install lays nothing, writes nothing and removes nothing");
-    snapshot(root, "", after, sizeof after);
-    Test_Check(!strcmp(before, after), "a second install leaves every file, size and time as it was");
+    snapshot(root, "", &after);
+    Test_Check(!strcmp(before.text, after.text), "a second install leaves every file, size and time as it was");
     install(&dump[4], 1, NULL, 0, &result);
-    after[0] = '\0';
-    snapshot(root, "", after, sizeof after);
-    Test_Check(!strcmp(before, after), "a verified pack needs no ROM to stay");
+    snap_reset(&after);
+    snapshot(root, "", &after);
+    Test_Check(!strcmp(before.text, after.text), "a verified pack needs no ROM to stay");
 
     /* both, in catalogue order, then idempotent */
     const InstDump *both[2] = {dump[4], dump[1]};
@@ -299,11 +332,12 @@ int main(int argc, char **argv) {
     packs_listing(listing, sizeof listing);
     Test_Check(!strcmp(listing, "ROMS de us"), "both packs are laid");
     record_is("us\nde\n");
-    before[0] = after[0] = '\0';
-    snapshot(root, "", before, sizeof before);
+    snap_reset(&before);
+    snap_reset(&after);
+    snapshot(root, "", &before);
     install(both, 2, roms, 2, &result);
-    snapshot(root, "", after, sizeof after);
-    Test_Check(!strcmp(before, after) && !result.record_written && result.removed == 0,
+    snapshot(root, "", &after);
+    Test_Check(!strcmp(before.text, after.text) && !result.record_written && result.removed == 0,
                "a second install of two ROMs changes no file");
     user_files_kept("installing two ROMs leaves settings, bindings and saves byte equal");
 
@@ -323,6 +357,8 @@ int main(int argc, char **argv) {
     shimmy_setup(argv[1], argv[2]);
     for (size_t i = 0; i < 5; ++i)
         inst_rom_free(&rom[i]);
+    free(before.text);
+    free(after.text);
     puts("install layout: ok");
     return 0;
 }

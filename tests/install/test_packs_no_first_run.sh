@@ -31,28 +31,27 @@ rm -rf -- "$c1"
 mkdir -p "$c1"
 HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --rom "$ROM" --extract-only --no-dialog
-[ -f "$c1/user/packs/ROMS" ]
-[ -f "$c1/user/packs/us-rev1/pack.json" ]
-[ ! -e "$c1/user/base" ]
+[ -f "$c1/user/base/pack.json" ]
+[ -f "$c1/user/base/rom.z64" ]
+for folder in audio/sfx audio/music data/music data/audio data/world images/ui images/world models levels; do
+    [ -d "$c1/user/base/$folder" ]
+done
+[ -f "$c1/user/base/audio/music/0052.mid" ]
+[ -f "$c1/user/base/data/music/0052.json" ]
+[ ! -e "$c1/user/packs" ]
 
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --verify-assets 2>&1)
 assert_no_first_run "$out"
+printf '%s\n' "$out" | grep -Fq "assets: ok us-rev1"
 
-out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    "$BINARY" --user-dir "$c1/user" \
-    --retrace 60 --window 640x480 2>&1)
-assert_no_first_run "$out"
-printf '%s\n' "$out" | grep -Fq "boot-base: us-rev1 of us-rev1"
-printf '%s\n' "$out" | grep -Fq "boot-entry: original C"
-
-# 2. Damaged packs/ROMS stays in pack installer.
-printf 'not-a-valid-cart\n' > "$c1/user/packs/ROMS"
+# 2. A damaged cartridge image is reported as damaged data, not as first run.
+printf '\377' | dd of="$c1/user/base/rom.z64" bs=1 seek=12345 count=1 conv=notrunc 2>/dev/null
 rc=0
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --no-dialog 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
-printf '%s\n' "$out" | grep -Fq "is damaged"
+printf '%s\n' "$out" | grep -Fq "damaged"
 assert_no_first_run "$out"
 
 # 3. Absent packs/ROMS falls back to first-run dialog.

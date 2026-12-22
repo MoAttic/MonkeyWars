@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "../test_check.h"
 #include "motech/fs.h"
@@ -334,7 +335,7 @@ static void verify_installed_user_tree(const char *user, const char *expected_du
     snprintf(base, sizeof base, "%s/base", user);
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, base) == MOTECH_OK, "mount installed base");
-    const char *const prefixes[] = {"audio/", "music/", "images/ui/", "images/world/", "models/", "levels/",
+    const char *const prefixes[] = {"audio/sfx/", "audio/music/", "images/ui/", "images/world/", "models/", "levels/",
                                     "data/world/"};
     for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; ++i) {
         size_t files = 0;
@@ -391,10 +392,13 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
         char err[512] = "";
         Test_Check(!inst_assets_extract(&inst_game, found[i].pack_dir, &loaded[i], nullptr, err, sizeof err), err);
         verify_installed_user_tree(found[i].pack_dir, found[i].dump->id);
-        char base[INST_PATH];
-        snprintf(base, sizeof base, "%s/base", found[i].pack_dir);
-        packs[i] = inst_ragewars_pack_open(&inst_game, base);
-        Test_Check(packs[i] != nullptr, "open extracted pack");
+        /* the installed base holds the cartridge image and the Wave 2 media, so the cart's runtime pack is staged from
+         * the loaded image and verified by opening it */
+        char stage[INST_PATH];
+        snprintf(stage, sizeof stage, "%s/ragewars-pack", found[i].pack_dir);
+        Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&inst_game, &loaded[i], stage), "stage the runtime pack");
+        packs[i] = inst_ragewars_pack_open(&inst_game, stage);
+        Test_Check(packs[i] != nullptr, "open staged runtime pack");
     }
 
     /* Every non-empty subset combination (2^count - 1) of provided real ROMs for i18n composition. */

@@ -389,7 +389,7 @@ static void real_world(const uint8_t *world, size_t size)
         }
     }
     printf("export: %zu images, %zu levels, %zu models, %zu objects without one\n", written, levels, models, none);
-    Test_Check(models == 345 && none == 2, "345 of the 347 objects have a model");
+    Test_Check(models == 347 && none == 0, "all 347 objects have a model");
 }
 
 /**

@@ -234,6 +234,28 @@ static int validate(const char *dir, InstImportCounts *counts)
     return 0;
 }
 
+int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
+                      InstImportCounts *counts)
+{
+    InstImportCounts local = {0};
+    if (!counts) counts = &local;
+    *counts = (InstImportCounts){0};
+    const InstPackSlice *audio = rom && slices && dir ? find_slice(slices, count, "audio") : nullptr;
+    if (!audio || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset) {
+        errno = EINVAL;
+        return -1;
+    }
+    InstCueList cues = {0}, tracks = {0};
+    int result = import_audio(rom, audio, dir, counts, &cues, &tracks);
+    if (!result && (!counts->sounds || !counts->songs)) {
+        errno = EILSEQ;
+        result = -1;
+    }
+    inst_cue_free(&cues);
+    inst_cue_free(&tracks);
+    return result;
+}
+
 int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
                       InstImportCounts *counts)
 {

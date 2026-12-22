@@ -52,7 +52,7 @@ add_executable(test_runner test_runner.c "${runner_dir}/cl_runner_catalog.c" "${
     "${runner_dir}/cl_runner_match.c")
 target_include_directories(test_runner PRIVATE "${runner_dir}" "${PROJECT_SOURCE_DIR}/code/sys")
 find_package(Threads REQUIRED)
-target_link_libraries(test_runner PRIVATE Threads::Threads)
+target_link_libraries(test_runner PRIVATE motech_core Threads::Threads)
 rw_warnings(test_runner)
 add_test(NAME runner_catalog COMMAND test_runner "${runner_floors}" ${runner_default_scenarios}
     --permutations ${runner_permutation_scenarios})

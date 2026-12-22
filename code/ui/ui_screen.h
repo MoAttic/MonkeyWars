@@ -6,6 +6,7 @@
 #define UI_SCREEN_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "motech/status.h"
 #include "ui/mwui_input.h"
@@ -46,7 +47,8 @@ int UI_ScreenRegister(const UI_ScreenDef *def);
 int UI_ScreenOpen(int owner);
 
 /**
- * Closes an open screen by owner ID.
+ * Closes an open screen by owner ID. The screen leaves the stack at once, its scene plays the closing, and the screen
+ * beneath shows when the closing ends (UI_ScreenTick).
  * @param owner Screen owner identifier.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.
  */
@@ -58,6 +60,22 @@ int UI_ScreenClose(int owner);
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.
  */
 int UI_ScreenRefresh(int owner);
+
+/**
+ * Rebuilds the top screen of its layer as a handoff, keeping its focus, so the old tree gives way to the new one with no
+ * frame that shows neither.
+ * @param owner Screen owner identifier.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open or not the top of its layer.
+ */
+int UI_ScreenHandoff(int owner);
+
+/**
+ * Steps every layer one menu tick, shows the screen beneath a closed one when its closing ends, and plays the open and
+ * close sounds of the tick. The game calls it once a menu tick.
+ * @param play Seam that plays one cue by id and answers a MoTechStatus.
+ * @return MOTECH_OK or the first refusal of a build or of the seam.
+ */
+int UI_ScreenTick(int (*play)(uint32_t cue));
 
 /**
  * Returns the topmost open screen owner ID on a given layer.

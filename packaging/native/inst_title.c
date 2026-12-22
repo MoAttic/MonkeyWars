@@ -29,7 +29,8 @@ uint8_t *inst_title_decode(const uint8_t *rom, size_t size, int *width, int *hei
     if (bits != 8 || w < 16 || h < 16 || w > INST_TITLE_MAX || h > INST_TITLE_MAX || colours < 1 || colours > 256)
         return NULL;
     const size_t base = ARCHIVE + images, room = size - base;
-    if (image > room || (size_t)w * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
+    const size_t stride = (size_t)((w + 7) & ~7);
+    if (image > room || stride * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
         return NULL;
     uint8_t *out = malloc((size_t)w * (size_t)h * 4);
     if (!out)
@@ -41,12 +42,16 @@ uint8_t *inst_title_decode(const uint8_t *rom, size_t size, int *width, int *hei
         colour[i][1] = (uint8_t)(((word >> 6) & 31) * 255 / 31);
         colour[i][2] = (uint8_t)(((word >> 1) & 31) * 255 / 31);
     }
-    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
-        const uint8_t index = rom[base + image + i];
-        out[4 * i] = colour[index][0];
-        out[4 * i + 1] = colour[index][1];
-        out[4 * i + 2] = colour[index][2];
-        out[4 * i + 3] = 255;
+    for (int y = 0; y < h; ++y) {
+        const uint8_t *src_row = rom + base + image + (size_t)y * stride;
+        uint8_t *dst_row = out + (size_t)y * (size_t)w * 4u;
+        for (int x = 0; x < w; ++x) {
+            const uint8_t index = src_row[x];
+            dst_row[4 * x] = colour[index][0];
+            dst_row[4 * x + 1] = colour[index][1];
+            dst_row[4 * x + 2] = colour[index][2];
+            dst_row[4 * x + 3] = 255;
+        }
     }
     *width = w;
     *height = h;

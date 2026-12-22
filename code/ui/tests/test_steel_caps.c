@@ -299,8 +299,82 @@ static void test_inline_trail_gap(void) {
     check(steel_cap_inline_trail_gap(NULL, 1) == 0, "NULL cap reports zero gap");
 }
 
+/* A faked renderer seam: records the last quad and counts the calls. */
+typedef struct { int calls; MoTechQuad last; int refuse; } QuadLog;
+
+static int log_quad(void *self, const MoTechQuad *quad) {
+    QuadLog *log = self;
+    ++log->calls;
+    log->last = *quad;
+    return log->refuse;
+}
+
+static void test_binding_caps(void) {
+    SteelCap c;
+    check(steel_cap_for_binding("mouse1", &c) == 1 && is_icon(&c, "mouse_left"), "mouse1 is the left button");
+    check(steel_cap_for_binding("g", &c) == 1 && is_icon(&c, "kb_g"), "a letter key is its keycap");
+    check(steel_cap_for_binding("pad0", &c) == 1 && is_icon(&c, "xbox_a"), "pad0 is south");
+    check(steel_cap_for_binding("pad8", &c) == 1 && is_icon(&c, "xbox_lb"), "pad8 is the left bumper");
+    check(steel_cap_for_binding("pad12", &c) == 1 && is_icon(&c, "pad_dpad_left"), "pad12 is dpad left");
+    check(steel_cap_for_binding("pad15", &c) == 0 && !strcmp(c.code, "MISC"), "pad15 is a blank MISC cap");
+    check(steel_cap_for_binding("pad16", &c) >= 0 && (is_icon(&c, "pad_stick_l_left") || !strcmp(c.code, "LS-L")),
+          "pad16 is LS left");
+    check(steel_cap_for_binding("pad19", &c) >= 0 && (is_icon(&c, "pad_stick_l_down") || !strcmp(c.code, "LS-D")),
+          "pad19 is LS down");
+    check(steel_cap_for_binding("pad24", &c) == 1 && is_icon(&c, "xbox_lt"), "pad24 is the left trigger");
+    check(steel_cap_for_binding("pad25", &c) == 1 && is_icon(&c, "xbox_rt"), "pad25 is the right trigger");
+    check(steel_cap_for_binding("pad99", &c) == 0 && !strcmp(c.code, "PAD99"), "a pad past the table is blank");
+    check(steel_cap_for_binding("", &c) == -1 && !c.icon[0] && !c.code[0], "an empty key is nothing");
+    check(steel_cap_for_binding(NULL, &c) == -1, "a missing key is nothing");
+    check(steel_cap_for_binding("g", NULL) == -1, "a missing output is refused");
+}
+
+static void test_emit(void) {
+    SteelCap cap;
+    QuadLog log = {0};
+    MoTechRendererApi api = {0};
+    api.self = &log;
+    api.draw_quad = log_quad;
+    const MoTechColor tint = {0};
+    steel_cap_for_binding("mouse1", &cap);
+    int w, h;
+    steel_cap_size(&cap, &w, &h);
+    const MoTechRect box = {10.0f, 20.0f, (float)w * 8.0f, (float)h * 4.0f};
+    check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK && log.calls == 1, "a cap draws one quad");
+    check(log.last.dst.h == box.h && log.last.dst.w == (float)w * 4.0f, "the tighter axis sets the uniform scale");
+    check(log.last.dst.x == box.x + (box.w - log.last.dst.w) * 0.5f && log.last.dst.y == box.y, "the cap is centred");
+    check(log.last.src.w == (float)log.last.image->width && log.last.src.h == (float)log.last.image->height,
+          "the whole picture is the source");
+    const MoTechImage *first = log.last.image;
+    check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK && log.last.image == first,
+          "the same cap keeps one stable image");
+    SteelCap blank;
+    steel_cap_blank("ESC", &blank);
+    check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && log.last.image != first, "a blank cap has its own image");
+    const MoTechRect empty = {0.0f, 0.0f, 0.0f, 5.0f};
+    check(steel_cap_emit(&cap, &api, empty, tint) == MOTECH_ERR_INVALID, "an empty rect is refused");
+    check(steel_cap_emit(NULL, &api, box, tint) == MOTECH_ERR_INVALID, "a missing cap is refused");
+    check(steel_cap_emit(&cap, NULL, box, tint) == MOTECH_ERR_INVALID, "a missing renderer is refused");
+    SteelCap none = {0};
+    check(steel_cap_emit(&none, &api, box, tint) == MOTECH_ERR_INVALID, "a cap with no icon and no code is refused");
+    log.refuse = MOTECH_ERR_INVALID;
+    check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_ERR_INVALID, "a refused quad reports its status");
+    log.refuse = 0;
+    int status = MOTECH_OK;
+    for (int i = 0; i < STEEL_EMIT_SLOTS + 2; ++i) {
+        char text[8];
+        snprintf(text, sizeof text, "%c%c%c", 'A' + i % 26, 'A' + i / 26, 'Z');
+        steel_cap_blank(text, &blank);
+        status = steel_cap_emit(&blank, &api, box, tint);
+    }
+    check(status == MOTECH_ERR_NOMEM, "a full emitter fails fast on a new cap");
+    check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK, "a cap already held still draws when the emitter is full");
+}
+
 int main(void) {
     ui_test_pack_load();
+    test_binding_caps();
+    test_emit();
     test_every_keyboard_key();
     test_mouse();
     test_pad_families();

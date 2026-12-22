@@ -49,7 +49,7 @@ static const MwuiNode scenario_rows[] = {
     {.kind = MWUI_LABEL, .text_key = "match.scenario.title"},
     {.kind = MWUI_TABS, .id = MATCH_ROW_CATEGORY, .text_key = "match.scenario.category"},
     {.kind = MWUI_CHOICE, .id = MATCH_ROW_ARENA, .text_key = "match.scenario.arena", .value_key = "match.scenario.arena.value"},
-    {.kind = MWUI_VIEWPORT, .weight = 1.0f},
+    {.kind = MWUI_VIEWPORT, .weight = 1.0f, .stretch = 1},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .text_key = "match.confirm"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
 };

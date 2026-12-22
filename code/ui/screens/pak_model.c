@@ -620,7 +620,8 @@ int Pak_Back(void)
 {
     switch (state.page) {
     case PAK_PAGE_SLOTS: {
-        const int status = UI_ScreenClose(PAK_OWNER_PAGES);
+        const int owner = UI_ScreenTop(UI_LAYER_NOTICE) == PAK_OWNER_DIALOG ? PAK_OWNER_DIALOG : PAK_OWNER_PAGES;
+        const int status = UI_ScreenClose(owner);
         Pak_Begin();
         state.finished = true;
         return status;

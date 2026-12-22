@@ -186,7 +186,7 @@ static void skins_cut_into_nine(void)
     Test_Check(near(cells[0].w, (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel), "the corner keeps its source size");
     Test_Check(near(cells[4].x + cells[4].w, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right * texel),
                "the centre takes the rest");
-    /* The metallic frame's corner is 16/1080 of the window height at every size: 10.7 px at 720 lines and 16 px at 1080. */
+    /* The metallic frame's corner scales at half a design unit per texel: 24 px at 720 lines and 36 px at 1080. */
     for (int rows = 720; rows <= 1080; rows += 360) {
         MwuiBox big[16];
         const float s = (float)rows / 240.0f;
@@ -194,7 +194,8 @@ static void skins_cut_into_nine(void)
         const MoTechRect outer = {big[0].rect.x0, big[0].rect.y0, big[0].rect.x1 - big[0].rect.x0,
                                   big[0].rect.y1 - big[0].rect.y0};
         motech_ui_nine_slice(outer, border_of(t, MWUI_SKIN_PANEL, s), cells);
-        Test_Check(near(cells[0].w, (float)rows * 16.0f / 1080.0f), "the frame corner is 10.7 px at 720 lines and 16 px at 1080");
+        Test_Check(near(cells[0].w, (float)rows * 16.0f * texel / 240.0f),
+                   "the frame corner is 24 px at 720 lines and 36 px at 1080");
     }
     Test_Check(mwui_node_skin(boxes[2].node) == MWUI_SKIN_BUTTON, "a button wears the button skin");
     Test_Check(mwui_node_skin(boxes[4].node) == MWUI_SKIN_NONE, "the spacer wears no skin");
@@ -321,20 +322,107 @@ static void new_node_kinds(void)
 static void backdrop_skins(void)
 {
     const MwuiTheme *t = mwui_theme_shared();
-    const MwuiSkin papers[] = {MWUI_SKIN_ROCK, MWUI_SKIN_OBSIDIAN, MWUI_SKIN_GLASS, MWUI_SKIN_SCANLINES};
-    for (size_t i = 0; i < sizeof papers / sizeof papers[0]; i++) {
-        const MwuiSkinSpec *spec = mwui_theme_skin(t, papers[i]);
-        Test_Check(spec && spec->pack_path && spec->width > 0 && spec->height > 0 && spec->tile != 0 &&
-                       spec->inset_left == 0 && spec->inset_top == 0,
-                   "a wallpaper skin has a pack path, a size and tiles with no border");
-    }
+    const MwuiSkinSpec *spec = mwui_theme_skin(t, MWUI_SKIN_SCANLINES);
+    Test_Check(spec && spec->pack_path && spec->width > 0 && spec->height > 0 && spec->tile != 0 &&
+                   spec->inset_left == 0 && spec->inset_top == 0,
+               "the scanline skin has a pack path, a size and tiles with no border");
     Test_Check(t->design_w > 0.0f && t->design_h > 0.0f, "the theme names the design size the screens are laid for");
+    Test_Check(mwui_theme_skin(t, MWUI_SKIN_FOCUS_BAR) != NULL, "the theme holds the focus bar skin");
+    Test_Check(t->spacing.panel_min_w > 0.0f && t->spacing.panel_max_w > t->spacing.panel_min_w,
+               "the theme holds a panel width band");
+}
+
+static const MwuiNode k_pair[] = {
+    {.kind = MWUI_BUTTON, .id = 71, .text_key = "a"},
+    {.kind = MWUI_BUTTON, .id = 72, .text_key = "b"},
+};
+static const MwuiNode k_narrow_stack[] = {{.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(k_pair)}};
+static const MwuiNode k_wide_stack[] = {{.kind = MWUI_PANEL, .id = 80, .min_w = 400, MWUI_CHILDREN(k_pair)}};
+static const MwuiNode k_stretch_stack[] = {{.kind = MWUI_PANEL, .id = 81, .stretch = 1, MWUI_CHILDREN(k_pair)}};
+static const MwuiNode k_row_stack[] = {{.kind = MWUI_PANEL, .id = 82, .min_h = 60, MWUI_CHILDREN(k_pair)}};
+static const MwuiNode k_narrow_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(k_narrow_stack)};
+static const MwuiNode k_wide_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(k_wide_stack)};
+static const MwuiNode k_stretch_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(k_stretch_stack)};
+static const MwuiNode k_row_root = {.kind = MWUI_HBOX, MWUI_CHILDREN(k_row_stack)};
+
+static void panels_centre_in_boxes(void)
+{
+    MwuiBox boxes[8];
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiRect view = {0, 0, 600, 400};
+    Test_Check(mwui_layout(&k_narrow_root, t, view, 1.0f, boxes, 8) == 4, "a box of one panel of two buttons is four boxes");
+    float w = boxes[1].rect.x1 - boxes[1].rect.x0;
+    Test_Check(near(w, t->spacing.panel_min_w), "a narrow panel takes the panel minimum width");
+    Test_Check(near((boxes[1].rect.x0 + boxes[1].rect.x1) * 0.5f, 300.0f), "a panel without stretch is centred across a VBOX");
+    Test_Check(near(boxes[0].rect.x1 - boxes[0].rect.x0, 600.0f), "the box itself keeps its whole width");
+    Test_Check(mwui_layout(&k_narrow_root, t, view, 2.0f, boxes, 8) == 4 &&
+                   near(boxes[1].rect.x1 - boxes[1].rect.x0, 2.0f * t->spacing.panel_min_w),
+               "the panel width band scales with the window");
+
+    Test_Check(mwui_layout(&k_wide_root, t, view, 1.0f, boxes, 8) == 4, "a box of a wide panel lays out");
+    w = boxes[1].rect.x1 - boxes[1].rect.x0;
+    Test_Check(near(w, t->spacing.panel_max_w), "a panel asking for more than the maximum is held at the maximum");
+    Test_Check(mwui_layout(&k_wide_root, t, (MwuiRect){0, 0, 200, 400}, 1.0f, boxes, 8) == 4 &&
+                   near(boxes[1].rect.x1 - boxes[1].rect.x0, 200.0f),
+               "a panel never leaves its box");
+
+    Test_Check(mwui_layout(&k_stretch_root, t, view, 1.0f, boxes, 8) == 4 && near(boxes[1].rect.x0, 0.0f) &&
+                   near(boxes[1].rect.x1, 600.0f),
+               "a panel with stretch keeps the full cross size");
+
+    Test_Check(mwui_layout(&k_row_root, t, view, 1.0f, boxes, 8) == 4, "a row of one panel lays out");
+    const float h = boxes[1].rect.y1 - boxes[1].rect.y0;
+    Test_Check(h >= 60.0f - 1e-3f && h < 400.0f && near((boxes[1].rect.y0 + boxes[1].rect.y1) * 0.5f, 200.0f),
+               "a panel without stretch is centred down the cross axis of an HBOX at its own height");
+
+    float mw = 0.0f, mh = 0.0f;
+    Test_Check(mwui_measure(&k_wide_root, t, 1.0f, &mw, &mh) && near(mw, t->spacing.panel_max_w),
+               "a box measures the clamped width of its free panel");
+    Test_Check(mwui_measure(&k_stretch_root, t, 1.0f, &mw, &mh) && mw < t->spacing.panel_max_w + 1.0f,
+               "a box measures a stretched panel at its own size");
+}
+
+static void panel_cross_rules(void)
+{
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiNode free_panel = {.kind = MWUI_PANEL};
+    const MwuiNode stretched = {.kind = MWUI_PANEL, .stretch = 1};
+    const float lo = t->spacing.panel_min_w, hi = t->spacing.panel_max_w;
+    Test_Check(near(mwui_panel_cross(&free_panel, t, 1.0f, lo - 40.0f, 1000.0f), lo), "a measure below the band is raised to it");
+    Test_Check(near(mwui_panel_cross(&free_panel, t, 1.0f, (lo + hi) * 0.5f, 1000.0f), (lo + hi) * 0.5f),
+               "a measure inside the band is kept");
+    Test_Check(near(mwui_panel_cross(&free_panel, t, 1.0f, hi + 90.0f, 1000.0f), hi), "a measure above the band is lowered to it");
+    Test_Check(near(mwui_panel_cross(&free_panel, t, 1.0f, hi, lo - 10.0f), lo - 10.0f), "the room of the box wins over the band");
+    Test_Check(near(mwui_panel_cross(&free_panel, t, 3.0f, 10.0f, 5000.0f), 3.0f * lo), "the band scales");
+    Test_Check(near(mwui_panel_cross(&stretched, t, 1.0f, 10.0f, 777.0f), 777.0f), "a stretched panel takes the whole box");
+    Test_Check(mwui_panel_cross(NULL, t, 1.0f, 10.0f, 100.0f) == 0.0f && mwui_panel_cross(&free_panel, NULL, 1.0f, 10.0f, 100.0f) == 0.0f &&
+                   mwui_panel_cross(&free_panel, t, 0.0f, 10.0f, 100.0f) == 0.0f,
+               "a missing panel, theme or scale answers zero");
+}
+
+static void cap_and_fit_nodes(void)
+{
+    MwuiBox boxes[4];
+    const MwuiTheme *t = mwui_theme_shared();
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_CAP, .id = 5, .value_key = "menu.accept", .min_w = 20, .min_h = 14},
+        {.kind = MWUI_IMAGE, .id = 6, .text_key = "wipe", .fit = MWUI_FIT_COVER},
+    };
+    static const MwuiNode page = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    Test_Check(mwui_layout(&page, t, (MwuiRect){0, 0, 300, 200}, 1.0f, boxes, 4) == 3, "a panel of a cap and an image is three boxes");
+    Test_Check(!boxes[1].focusable && mwui_node_skin(&rows[0]) == MWUI_SKIN_NONE, "a keycap takes no focus and wears no skin");
+    Test_Check(boxes[1].rect.y1 - boxes[1].rect.y0 >= 14.0f - 1e-3f, "a keycap keeps its minimum height");
+    Test_Check(rows[0].fit == MWUI_FIT_CONTAIN && rows[1].fit == MWUI_FIT_COVER && rows[0].stretch == 0,
+               "an image fits by containing unless it asks to cover and a node stretches only when it asks");
 }
 
 int main(void)
 {
     new_node_kinds();
     backdrop_skins();
+    panels_centre_in_boxes();
+    panel_cross_rules();
+    cap_and_fit_nodes();
     theme_is_clean();
     audit_finds_defects();
     layout_stacks_rows();

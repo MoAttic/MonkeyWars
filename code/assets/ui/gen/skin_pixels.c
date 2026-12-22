@@ -101,7 +101,7 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
         const int light = (dt == m || dl == m) != (s->recessed != 0);
         return solid(light ? k_gun[9] : k_gun[1], 255);
     }
-    if (m == E - 1)
+    if (m == E - 1 || (!s->recessed && m == E - 2))
         return solid(AMBER_INNER, 255); /* the hair trim between the frame and the bay */
     Texel t;
     if (corner && !s->recessed) {
@@ -179,57 +179,71 @@ static Texel console_texel(int x, int y, int w, int h)
     return t;
 }
 
-enum { GLOW_ROWS = 8 };
-
+/* The bar template of a button, a focus bar, a tab, a slider and a scroll track: a 2 texel bevel of the cartridge gunmetal
+ * (light on the top and left, dark on the bottom and right, swapped for a recessed track), an optional gold trim texel
+ * just inside the bevel and a body that runs down a Bayer dithered ramp with a brushed streak, so no skin has a flat one
+ * texel rim. The corner texel is clear so the bar reads as cut. */
 typedef struct {
-    uint32_t fill;    /* 0xAARRGGBB of the body, or 0 to take the theme's rim color */
-    unsigned fill_a;  /* alpha of the body */
-    unsigned rim_a;   /* alpha of the one texel rim */
-    int glow;         /* 1 for the amber glow settling from the top edge, as the cartridge's panel frame has it */
-    uint32_t rim;     /* the rim's color, or 0 to take the theme's rim color */
-} Look;
+    const uint32_t *ramp;
+    int count;
+    unsigned alpha;    /* alpha of the body */
+    int recessed;      /* a track: dark top and left, light bottom and right */
+    unsigned trim_pct; /* opacity of the gold trim texel, 0 for none */
+    uint32_t trim;
+} BarStyle;
 
-/* Indexed by skin, for the plain skins that are not part of the metallic template. A row rests as dark steel in a gunmetal
- * rim and the focused row takes the theme's gold. */
-static const Look k_look[MWUI_SKIN_COUNT] = {
-    [MWUI_SKIN_BUTTON] = {0x0012181Eu, 0xB0, 0xFF, 0, 0x00313131u},
-    [MWUI_SKIN_BUTTON_FOCUS] = {0x00202A34u, 0xD0, 0xFF, 0, 0},
-    [MWUI_SKIN_SLIDER_TRACK] = {0x000C1014u, 0xE0, 0xFF, 0, 0x00292929u},
-    [MWUI_SKIN_SLIDER_FILL] = {0, 0xE0, 0xE0, 0, 0},
-    [MWUI_SKIN_SCROLL_TRACK] = {0x000C1014u, 0xC0, 0xFF, 0, 0x00292929u},
-    [MWUI_SKIN_TAB] = {0x00182028u, 0xE0, 0xFF, 0, 0x00DA9822u},
+static const uint32_t k_ramp_button[4] = {0x313131u, 0x292929u, 0x202020u, 0x181818u};
+static const uint32_t k_ramp_button_focus[4] = {0x524A4Au, 0x414141u, 0x393931u, 0x313131u};
+static const uint32_t k_ramp_gold[4] = {0x8A6418u, 0x6A4A14u, 0x4A3410u, 0x3A2A0Cu};
+static const uint32_t k_ramp_fill[3] = {0xF8CC58u, 0xDA9822u, 0xA87418u};
+static const uint32_t k_ramp_track[3] = {0x0C1014u, 0x12181Eu, 0x182028u};
+
+/* Indexed by skin, for the bar skins. */
+static const BarStyle k_bar[MWUI_SKIN_COUNT] = {
+    [MWUI_SKIN_BUTTON] = {k_ramp_button, 4, 0xE0, 0, 40, AMBER_INNER},
+    [MWUI_SKIN_BUTTON_FOCUS] = {k_ramp_button_focus, 4, 0xF0, 0, 90, AMBER_INNER},
+    [MWUI_SKIN_FOCUS_BAR] = {k_ramp_gold, 4, 0xD8, 0, 100, AMBER_OUTER},
+    [MWUI_SKIN_TAB] = {k_ramp_button, 4, 0xE0, 0, 70, AMBER_INNER},
+    [MWUI_SKIN_SLIDER_TRACK] = {k_ramp_track, 3, 0xE8, 1, 0, 0},
+    [MWUI_SKIN_SLIDER_FILL] = {k_ramp_fill, 3, 0xF0, 0, 0, 0},
+    [MWUI_SKIN_SCROLL_TRACK] = {k_ramp_track, 3, 0xE8, 1, 0, 0},
 };
 
-static unsigned channel(uint32_t argb, int shift)
+/* The brushed streak of a row: a fixed pseudo random shift of the ramp position, the same across the whole row. */
+static unsigned streak(int y)
 {
-    return (argb >> shift) & 0xFFu;
+    return ((unsigned)y * 53u) % 5u * 40u;
 }
 
-static Texel plain_texel(const MwuiTheme *theme, MwuiSkin skin, int x, int y, int w, int h)
+static Texel bar_texel(const BarStyle *s, int x, int y, int w, int h)
 {
-    const Look *look = &k_look[skin];
-    const uint32_t theme_rim = theme->color[MWUI_COLOR_RIM];
-    const uint32_t rim = look->rim ? look->rim : theme_rim;
-    const uint32_t body = look->fill ? look->fill : theme_rim;
-    const int edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
-    Texel t = {channel(edge ? rim : body, 16), channel(edge ? rim : body, 8), channel(edge ? rim : body, 0),
-               edge ? look->rim_a : look->fill_a};
-    if (!edge && look->glow && y < GLOW_ROWS) {
-        /* A fifth of the rim color at the top edge, fading to none at the glow's end. */
-        const unsigned k = (unsigned)(GLOW_ROWS - y) * 20u / GLOW_ROWS; /* percent */
-        t.r = (t.r * (100u - k) + channel(rim, 16) * k) / 100u;
-        t.g = (t.g * (100u - k) + channel(rim, 8) * k) / 100u;
-        t.b = (t.b * (100u - k) + channel(rim, 0) * k) / 100u;
+    const int dl = x, dr = w - 1 - x, dt = y, db = h - 1 - y;
+    const int cx = imin(dl, dr), cy = imin(dt, db);
+    const int m = imin(cx, cy);
+    if (cx == 0 && cy == 0)
+        return (Texel){0, 0, 0, 0};
+    if (m < 2) {
+        const int light = (dt == m || dl == m) != (s->recessed != 0);
+        return solid(light ? k_gun[9] : k_gun[1], 255);
     }
-    if (skin == MWUI_SKIN_TAB) {
-        /* The tab selector's chevrons: a "<" in the left cap and a ">" in the right, in the rim color, two texels thick. */
-        const int side = x < w / 2 ? x : w - 1 - x;
-        const int dy = y > 14 ? y - 14 : 14 - y;
-        const int arm = (side - 2) * 2;
-        if (side >= 2 && side <= 6 && y >= 4 && (dy == arm || dy == arm + 1))
-            t = (Texel){channel(rim, 16), channel(rim, 8), channel(rim, 0), 255};
-    }
-    return t;
+    unsigned t = along(y, h - 1) + streak(y);
+    if (t > 1024u)
+        t = 1024u;
+    Texel body = solid(ramp_at(s->ramp, s->count, t, x, y), s->alpha);
+    if (m == 2 && s->trim_pct)
+        body = blend(body, s->trim, s->trim_pct);
+    return body;
+}
+
+/* The tab selector's chevrons: a "<" in the left cap and a ">" in the right, in the gold trim, two texels thick. */
+static Texel tab_chevron(Texel under, int x, int y, int w)
+{
+    const int side = x < w / 2 ? x : w - 1 - x;
+    const int dy = y > 14 ? y - 14 : 14 - y;
+    const int arm = (side - 2) * 2;
+    if (side >= 2 && side <= 6 && y >= 4 && (dy == arm || dy == arm + 1))
+        return solid(AMBER_INNER, 255);
+    return under;
 }
 
 size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t capacity)
@@ -268,9 +282,19 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             case MWUI_SKIN_CONSOLE_GRIP:
                 t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
                 break;
-            default:
-                t = plain_texel(theme, skin, x, y, spec->width, spec->height);
+            case MWUI_SKIN_TAB:
+                t = tab_chevron(bar_texel(&k_bar[skin], x, y, spec->width, spec->height), x, y, spec->width);
                 break;
+            case MWUI_SKIN_BUTTON:
+            case MWUI_SKIN_BUTTON_FOCUS:
+            case MWUI_SKIN_FOCUS_BAR:
+            case MWUI_SKIN_SLIDER_TRACK:
+            case MWUI_SKIN_SLIDER_FILL:
+            case MWUI_SKIN_SCROLL_TRACK:
+                t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
+                break;
+            default:
+                return 0; /* a skin this renderer has no look for is refused, never drawn blank */
             }
             uint8_t *out = rgba + ((size_t)y * (size_t)spec->width + (size_t)x) * 4u;
             out[0] = (uint8_t)t.r;

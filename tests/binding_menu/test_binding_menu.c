@@ -15,6 +15,7 @@
 #include "in_test_support.h"
 #include "in_tune.h"
 #include "ui/binding_menu.h"
+#include "ui/steel_caps.h"
 
 /**
  * Reads the text of config.cfg through the config of the engine.
@@ -157,6 +158,17 @@ static void tuning_rows_edit_cvars(void)
  * Runs the editor tests on a plugin built over a memory file system.
  * @return Zero when every check held.
  */
+/**
+ * A bound key becomes a keycap node that carries the key and one cap of height; an empty key is refused.
+ */
+static void cap_node_carries_the_key(void)
+{
+    MwuiNode node;
+    TEST_CHECK(UI_BindingCapNode("mouse1", &node));
+    TEST_CHECK(node.kind == MWUI_CAP && !strcmp(node.value_key, "mouse1") && node.min_h == (float)STEEL_CAP_H);
+    TEST_CHECK(!UI_BindingCapNode("", &node) && !UI_BindingCapNode(nullptr, &node) && !UI_BindingCapNode("g", nullptr));
+}
+
 int main(void)
 {
     TEST_CHECK(InTest_Engine() != nullptr);
@@ -170,6 +182,7 @@ int main(void)
     labels_are_display_text();
     bad_targets_are_refused();
     tuning_rows_edit_cvars();
+    cap_node_carries_the_key();
     IN_Shutdown();
     InTest_Destroy();
     printf("binding menu passed\n");

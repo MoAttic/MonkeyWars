@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_scene.c
- * @brief The scene and the atlas text, drawn through a recording renderer table.
+ * @brief The scene engine, drawn through a recording renderer table: wallpapers, layout centring, lifecycle, fade, focus
+ *        bar and input.
  */
 #include <math.h>
 #include <stdio.h>
@@ -9,12 +10,11 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
-#include "../mwui_screen_notice.h"
 #include "../ui_assets.h"
 #include "../ui_scene.h"
 #include "../ui_text.h"
 
-enum { FONT_CELL_W = 4, FONT_CELL_H = 8, DESIGN_W = 320, DESIGN_H = 240 };
+enum { FONT_CELL_W = 4, FONT_CELL_H = 8, ROCK_W = 284, ROCK_H = 183, INSET_W = 67, INSET_H = 73, MAX_DRAWS = 8192 };
 
 /**
  * Defines a renderer callback that has no effect and succeeds.
@@ -24,23 +24,56 @@ enum { FONT_CELL_W = 4, FONT_CELL_H = 8, DESIGN_W = 320, DESIGN_H = 240 };
     static int name(__VA_ARGS__) { return MOTECH_OK; } \
     static_assert(true)
 
+/** One draw the engine asked of the renderer. */
+typedef struct Draw {
+    const uint8_t *pixels; /* the pixels of the image drawn, nullptr for a flat color */
+    MoTechRect dst, src;
+    uint8_t color[4];
+    bool slice;
+} Draw;
+
 typedef struct Recorder {
-    int quads, slices, meshes;
+    Draw log[MAX_DRAWS];
+    int count;
     int text_quads;
     int fail_after; /* fail the draw with this index, -1 for never */
     int draws;
-    MoTechRect last_text;
 } Recorder;
+
+static Recorder rec;
+
+/**
+ * Clears the recording and sets which draw fails.
+ * @param fail_after the index of the draw that fails, -1 for none
+ */
+static void reset(int fail_after)
+{
+    rec.count = 0;
+    rec.text_quads = 0;
+    rec.draws = 0;
+    rec.fail_after = fail_after;
+}
 
 /**
  * Count draw.
- * @param r the r
- * @return the value
+ * @return MOTECH_OK or the injected failure
  */
-static int count_draw(Recorder *r)
+static int count_draw(void)
 {
-    return r->fail_after >= 0 && r->draws++ >= r->fail_after ? MOTECH_ERR_IO : MOTECH_OK;
+    return rec.fail_after >= 0 && rec.draws++ >= rec.fail_after ? MOTECH_ERR_IO : MOTECH_OK;
 }
+
+/**
+ * Keeps one draw in the log.
+ * @param draw the draw
+ */
+static void keep(Draw draw)
+{
+    if (rec.count < MAX_DRAWS)
+        rec.log[rec.count] = draw;
+    ++rec.count;
+}
+
 OK_CALLBACK(r_begin, void *, uint32_t, uint32_t);
 OK_CALLBACK(r_clear, void *, MoTechColor);
 OK_CALLBACK(r_viewport, void *, MoTechViewport);
@@ -53,15 +86,15 @@ OK_CALLBACK(r_camera, void *, const MoTechCamera *);
  */
 static int r_quad(void *self, const MoTechQuad *q)
 {
-    Recorder *r = self;
-    const int status = count_draw(r);
+    (void)self;
+    const int status = count_draw();
     if (status != MOTECH_OK)
         return status;
-    ++r->quads;
-    if (q->src.w == (float)FONT_CELL_W && q->src.h == (float)FONT_CELL_H) {
-        ++r->text_quads;
-        r->last_text = q->dst;
-    }
+    if (q->src.w == (float)FONT_CELL_W && q->src.h == (float)FONT_CELL_H)
+        ++rec.text_quads;
+    Draw d = {.pixels = q->image ? q->image->rgba : nullptr, .dst = q->dst, .src = q->src};
+    memcpy(d.color, &q->color, sizeof d.color);
+    keep(d);
     return MOTECH_OK;
 }
 /**
@@ -72,12 +105,14 @@ static int r_quad(void *self, const MoTechQuad *q)
  */
 static int r_slice(void *self, const MoTech9Slice *s)
 {
-    Recorder *r = self;
-    (void)s;
-    const int status = count_draw(r);
-    if (status == MOTECH_OK)
-        ++r->slices;
-    return status;
+    (void)self;
+    const int status = count_draw();
+    if (status != MOTECH_OK)
+        return status;
+    Draw d = {.pixels = s->image ? s->image->rgba : nullptr, .dst = s->dst, .slice = true};
+    memcpy(d.color, &s->color, sizeof d.color);
+    keep(d);
+    return MOTECH_OK;
 }
 OK_CALLBACK(r_mesh, void *, const MoTechMesh *);
 OK_CALLBACK(r_end, void *);
@@ -98,12 +133,11 @@ static int r_read(void *self, uint8_t *o, size_t c, uint32_t *w, uint32_t *h)
 
 /**
  * Api of.
- * @param r the r
  * @return the value
  */
-static MoTechRendererApi api_of(Recorder *r)
+static MoTechRendererApi api_of(void)
 {
-    return (MoTechRendererApi){r, r_begin, r_clear, r_viewport, r_camera, r_quad, r_slice, r_mesh, r_end, r_read};
+    return (MoTechRendererApi){&rec, r_begin, r_clear, r_viewport, r_camera, r_quad, r_slice, r_mesh, r_end, r_read};
 }
 
 /**
@@ -137,7 +171,445 @@ static float level_of(void *user, int id)
 }
 
 /**
- * Runs the atlas text, scene, input and layer checks through a recording renderer table.
+ * Tells whether two numbers agree.
+ * @param a the a
+ * @param b the b
+ * @param tol the tolerance
+ * @return true when within tol
+ */
+static bool near(float a, float b, float tol)
+{
+    return fabsf(a - b) <= tol;
+}
+
+/**
+ * Counts the draws of one image.
+ * @param pixels the pixels that name the image
+ * @return the count
+ */
+static int drawn(const uint8_t *pixels)
+{
+    int count = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        count += rec.log[i].pixels == pixels;
+    return count;
+}
+
+/**
+ * Finds the rectangle that holds every draw of one image.
+ * @param pixels the pixels that name the image
+ * @param out the union rectangle
+ * @return the draws found
+ */
+static int bounds(const uint8_t *pixels, MwuiRect *out)
+{
+    int found = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        if (rec.log[i].pixels != pixels)
+            continue;
+        const MoTechRect d = rec.log[i].dst;
+        if (!found) {
+            *out = (MwuiRect){d.x, d.y, d.x + d.w, d.y + d.h};
+        } else {
+            out->x0 = fminf(out->x0, d.x);
+            out->y0 = fminf(out->y0, d.y);
+            out->x1 = fmaxf(out->x1, d.x + d.w);
+            out->y1 = fmaxf(out->y1, d.y + d.h);
+        }
+        ++found;
+    }
+    return found;
+}
+
+/**
+ * Sets a scene and steps its opening to the end.
+ * @param layer the layer
+ * @param scene the scene
+ * @return true when the scene set
+ */
+static bool open_scene(int layer, const UI_Scene *scene)
+{
+    const bool ok = UI_SceneSet(layer, scene);
+    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
+        UI_SceneTick(nullptr);
+    return ok;
+}
+
+/**
+ * Finds a row of a layer by id.
+ * @param layer the layer
+ * @param id the id
+ * @param out the row
+ * @return true when found
+ */
+static bool row_of(int layer, int id, UI_SceneRow *out)
+{
+    UI_SceneRow rows[32];
+    const int n = UI_SceneRows(layer, rows, 32);
+    for (int i = 0; i < n; ++i) {
+        if (rows[i].id == id) {
+            *out = rows[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+static const MwuiNode g_pair_rows[] = {
+    {.kind = MWUI_BUTTON, .id = 71, .text_key = "back"},
+    {.kind = MWUI_BUTTON, .id = 72, .text_key = "back"},
+};
+static const MwuiNode g_free_stack[] = {{.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(g_pair_rows)}};
+static const MwuiNode g_wide_stack[] = {{.kind = MWUI_PANEL, .id = 80, .stretch = 1, MWUI_CHILDREN(g_pair_rows)}};
+static const MwuiNode g_free_root = {.kind = MWUI_VBOX, .id = 90, MWUI_CHILDREN(g_free_stack)};
+static const MwuiNode g_wide_root = {.kind = MWUI_VBOX, .id = 91, MWUI_CHILDREN(g_wide_stack)};
+
+/**
+ * Checks that panels stand centred at their own size at three window shapes and a stretched panel fills its cross size.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float sizes[3][2] = {{1280, 720}, {2560, 1080}, {1024, 768}};
+    for (int s = 0; s < 3; ++s) {
+        const float tw = sizes[s][0], th = sizes[s][1];
+        const float scale = fminf(tw / theme->design_w, th / theme->design_h);
+        const UI_Scene free_scene = {.root = &g_free_root, .theme = theme, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &free_scene), "a scene with a free panel sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the free panel scene draws");
+        UI_SceneRow panel;
+        Test_Check(row_of(UI_LAYER_MENU, 70, &panel), "the panel is listed");
+        Test_Check(near((panel.x0 + panel.x1) * 0.5f, 0.5f, 1e-3f), "a free panel is centred across");
+        const float width = (panel.x1 - panel.x0) * tw;
+        Test_Check(width >= theme->spacing.panel_min_w * scale - 0.5f && width <= theme->spacing.panel_max_w * scale + 0.5f,
+                   "a free panel is held between the panel minimum and maximum widths");
+        Test_Check(width < tw * 0.8f, "a free panel is never stretched to the window");
+
+        const UI_Scene wide_scene = {.root = &g_wide_root, .theme = theme, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words};
+        Test_Check(open_scene(UI_LAYER_MENU, &wide_scene), "a scene with a stretched panel sets");
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the stretched panel scene draws");
+        UI_SceneRow wide;
+        Test_Check(row_of(UI_LAYER_MENU, 80, &wide) && near(wide.x0, 0.0f, 1e-3f) && near(wide.x1, 1.0f, 1e-3f),
+                   "a panel with stretch keeps the full cross size");
+
+        static const MwuiNode root_rows[] = {{.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
+        static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 60, MWUI_CHILDREN(root_rows)};
+        const UI_Scene root_scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words};
+        Test_Check(open_scene(UI_LAYER_MENU, &root_scene), "a root panel sets");
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the root panel draws");
+        UI_SceneRow root;
+        Test_Check(row_of(UI_LAYER_MENU, 60, &root) && near((root.x0 + root.x1) * 0.5f, 0.5f, 1e-3f) &&
+                       near((root.y0 + root.y1) * 0.5f, 0.5f, 1e-3f) &&
+                       (root.x1 - root.x0) * tw <= theme->spacing.panel_max_w * scale + 0.5f,
+                   "a root panel is centred in both axes at its own size");
+    }
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks that every backdrop covers the target and the rock leaves no pixel uncovered at three window shapes.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene to lay each backdrop under
+ * @param rock_px the pixels of the rock
+ * @param inset_px the pixels of the rock inset
+ */
+static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                             const UI_Scene *scene, const uint8_t *rock_px, const uint8_t *inset_px)
+{
+    static const float sizes[3][2] = {{1280, 720}, {2560, 1080}, {1024, 768}};
+    for (int s = 0; s < 3; ++s) {
+        const float tw = sizes[s][0], th = sizes[s][1];
+        UI_Scene paper = *scene;
+        paper.backdrop = UI_BACKDROP_ROCK;
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &paper), "a rock scene sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the rock draws");
+        const Draw *rock = nullptr, *inset = nullptr;
+        for (int i = 0; i < rec.count; ++i) {
+            rock = rec.log[i].pixels == rock_px && !rock ? &rec.log[i] : rock;
+            inset = rec.log[i].pixels == inset_px && !inset ? &rec.log[i] : inset;
+        }
+        Test_Check(rock && near(rock->dst.x, 0.0f, 1e-3f) && near(rock->dst.y, 0.0f, 1e-3f) &&
+                       near(rock->dst.w, tw, 1e-3f) && near(rock->dst.h, th, 1e-3f),
+                   "the rock covers the whole target with no uncovered pixel");
+        Test_Check(rock && rock->src.x >= -1e-3f && rock->src.y >= -1e-3f && rock->src.x + rock->src.w <= ROCK_W + 1e-3f &&
+                       rock->src.y + rock->src.h <= ROCK_H + 1e-3f,
+                   "the rock shows a part inside the picture");
+        Test_Check(rock && near(rock->dst.w / rock->src.w, rock->dst.h / rock->src.h, 1e-3f),
+                   "the rock zooms with one uniform scale");
+        Test_Check(rock && near(rock->src.x, ((float)ROCK_W - rock->src.w) * 0.5f, 1e-2f) &&
+                       near(rock->src.y, ((float)ROCK_H - rock->src.h) * 0.85f, 1e-2f),
+                   "the rock is centred across and biased down by 0.85");
+        Test_Check(inset && near(inset->dst.w / inset->src.w, rock->dst.w / rock->src.w, 1e-2f) &&
+                       near(inset->dst.h / inset->src.h, rock->dst.h / rock->src.h, 1e-2f) &&
+                       inset->dst.w < rock->dst.w,
+                   "the inset patch is placed at its cartridge coordinates under the rock's own zoom");
+    }
+
+    UI_Scene paper = *scene;
+    int draws_by_backdrop[UI_BACKDROP_LIVE + 1];
+    for (int b = UI_BACKDROP_BLACK; b <= UI_BACKDROP_LIVE; ++b) {
+        paper.backdrop = b;
+        UI_SceneClearAll();
+        UI_SceneSetWorld(false);
+        Test_Check(open_scene(UI_LAYER_MENU, &paper), "a scene with a backdrop sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a backdrop draws");
+        draws_by_backdrop[b] = rec.count;
+        if (b == UI_BACKDROP_BLACK) {
+            static const uint8_t black[4] = {0, 0, 0, 255};
+            Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, black, 4) == 0 &&
+                           near(rec.log[0].dst.w, 640.0f, 1e-3f) && near(rec.log[0].dst.h, 480.0f, 1e-3f),
+                       "black is one opaque black quad edge to edge");
+        }
+        if (b == UI_BACKDROP_TITLE) {
+            int cells = 0, min_alpha = 255, max_alpha = 0;
+            for (int i = 0; i < rec.count; ++i) {
+                const Draw *d = &rec.log[i];
+                if (d->pixels != nullptr || d->color[0] != 0 || d->color[1] != 0 || d->color[2] != 0)
+                    continue;
+                ++cells;
+                min_alpha = d->color[3] < min_alpha ? d->color[3] : min_alpha;
+                max_alpha = d->color[3] > max_alpha ? d->color[3] : max_alpha;
+            }
+            Test_Check(drawn(rock_px) == 1 && drawn(inset_px) == 1, "the title plugs the rock with its inset under the vignette");
+            Test_Check(cells > 100 && max_alpha > 200 && min_alpha > 20 && min_alpha < 60,
+                       "the title vignette is dark at the corners and leaves calm stone in the middle");
+        }
+        if (b == UI_BACKDROP_LOADOUT) {
+            Test_Check(drawn(rock_px) == 0, "a loadout bay wears no rock");
+            Test_Check(drawn(UI_AssetsSkin(assets, MWUI_SKIN_BACKDROP)->rgba) > 0 &&
+                           drawn(UI_AssetsSkin(assets, MWUI_SKIN_FRAME_INSET)->rgba) > 0,
+                       "a loadout bay draws its steel and its inset frame");
+        }
+    }
+    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] > draws_by_backdrop[UI_BACKDROP_ROCK] &&
+                   draws_by_backdrop[UI_BACKDROP_ROCK] > draws_by_backdrop[UI_BACKDROP_BLACK],
+               "title adds its vignette cells over the rock and the rock adds its inset over black");
+    Test_Check(draws_by_backdrop[UI_BACKDROP_LIVE] == draws_by_backdrop[UI_BACKDROP_ROCK],
+               "a live scene with no world wears the rock");
+    paper.backdrop = UI_BACKDROP_LIVE;
+    UI_SceneSetWorld(true);
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a live scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && drawn(rock_px) == 0, "a live match shows no rock");
+    uint8_t dim[4] = {(uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 16), (uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 8),
+                      (uint8_t)theme->color[MWUI_COLOR_BACKDROP_DIM], (uint8_t)(theme->color[MWUI_COLOR_BACKDROP_DIM] >> 24)};
+    Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, dim, 4) == 0 && near(rec.log[0].dst.w, 640.0f, 1e-3f),
+               "a live match is dimmed edge to edge");
+    UI_SceneSetWorld(false);
+
+    paper.backdrop = UI_BACKDROP_LIVE + 1;
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a backdrop past live is refused");
+    paper.backdrop = -1;
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a negative backdrop is refused");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the open curve, the hidden words, the dismissal and the handoff of a layer.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene with a panel root and words
+ * @param panel_px the pixels of the panel skin
+ */
+static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                            const UI_Scene *scene, const uint8_t *panel_px)
+{
+    (void)theme;
+    static const float open_x[7] = {1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static const float open_y[7] = {0.05f, 0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
+    const float tw = 1280.0f, th = 720.0f;
+    UI_Scene opener = *scene;
+    opener.backdrop = UI_BACKDROP_BLACK;
+    UI_SceneClearAll();
+    int events = 0;
+    UI_SceneTick(&events);
+    Test_Check(events == 0, "a tick with no scene raises nothing");
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &opener) && !UI_SceneSettled(UI_LAYER_MENU), "a set scene is not settled");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a scene that has not ticked draws");
+    MwuiRect box;
+    Test_Check(bounds(panel_px, &box) == 0 && rec.text_quads == 0, "a panel of no width draws nothing yet");
+    UI_SceneRow full;
+    Test_Check(row_of(UI_LAYER_MENU, 1, &full), "the root panel is listed");
+    const float full_w = (full.x1 - full.x0) * tw, full_h = (full.y1 - full.y0) * th;
+    const float cx = (full.x0 + full.x1) * 0.5f * tw, cy = (full.y0 + full.y1) * 0.5f * th;
+    for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
+        UI_SceneTick(&events);
+        if (tick == 0)
+            Test_Check((events & MWUI_EVENT_OPEN_SOUND) != 0, "the first tick reports the open sound");
+        else
+            Test_Check((events & MWUI_EVENT_OPEN_SOUND) == 0, "the open sound is reported once");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "an opening scene draws");
+        Test_Check(rec.log[0].pixels == nullptr && near(rec.log[0].dst.w, tw, 1e-3f) &&
+                       near(rec.log[0].dst.h, th, 1e-3f),
+                   "the wallpaper never scales while the panel opens");
+        Test_Check(bounds(panel_px, &box) > 0, "the panel draws once its width is above nothing");
+        Test_Check(near(box.x1 - box.x0, full_w * open_x[tick], 1.5f) && near((box.x0 + box.x1) * 0.5f, cx, 1.5f),
+                   "the panel width follows the open curve about its own centre");
+        if (open_y[tick] >= 0.3f)
+            Test_Check(near(box.y1 - box.y0, full_h * open_y[tick], 1.5f) && near((box.y0 + box.y1) * 0.5f, cy, 1.5f),
+                       "the panel height follows the open curve about its own centre");
+        if (tick < 5)
+            Test_Check(rec.text_quads == 0, "the words stay hidden until both fractions reach one");
+        else
+            Test_Check(rec.text_quads > 0, "the words show when both fractions reach one");
+    }
+    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneSettled(UI_LAYER_MENU), "the seventh tick ends the opening");
+
+    Test_Check(!UI_SceneDismiss(UI_LAYER_HUD) && !UI_SceneDismiss(-1) && !UI_SceneDismiss(UI_LAYER_COUNT),
+               "an empty or out of range layer cannot be dismissed");
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "a dismissal starts once");
+    MwuiAction action;
+    Test_Check(!UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
+               "a closing scene takes no input");
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick) {
+        UI_SceneTick(&events);
+        if (tick == 0)
+            Test_Check((events & MWUI_EVENT_CLOSE_SOUND) != 0, "the first tick of a closing reports the close sound");
+        if (tick < MWUI_CLOSE_TICKS - 1) {
+            Test_Check((events & MWUI_EVENT_CLOSED) == 0 && UI_SceneActive(), "the closing scene stays held and drawn");
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.text_quads == 0,
+                       "a closing scene hides its words");
+        }
+    }
+    Test_Check((events & MWUI_EVENT_CLOSED) != 0 && !UI_SceneActive() && UI_SceneTopLayer() == -1 &&
+                   UI_SceneSettled(UI_LAYER_MENU),
+               "the seventh tick of a closing clears the scene");
+
+    /* A handoff swaps the scene of a layer in one tick and opens the new one. */
+    static const MwuiNode next_rows[] = {{.kind = MWUI_BUTTON, .id = 95, .text_key = "back"}};
+    static const MwuiNode next_root = {.kind = MWUI_PANEL, .id = 94, MWUI_CHILDREN(next_rows)};
+    const UI_Scene next = {.root = &next_root, .theme = scene->theme, .design_w = scene->design_w,
+                           .design_h = scene->design_h, .focus_id = 95, .text = words};
+    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &next), "a layer with no scene cannot be handed off");
+    Test_Check(open_scene(UI_LAYER_MENU, &opener), "the first scene opens");
+    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &(UI_Scene){.root = &next_root}) && !UI_SceneHandoff(UI_LAYER_COUNT, &next),
+               "a bad next scene and a bad layer are refused");
+    Test_Check(UI_SceneHandoff(UI_LAYER_MENU, &next) && !UI_SceneSettled(UI_LAYER_MENU),
+               "a handoff is pending and the layer is not settled");
+    UI_SceneRow row;
+    Test_Check(row_of(UI_LAYER_MENU, 1, &row) && !row_of(UI_LAYER_MENU, 94, &row), "the old scene stands until the tick");
+    UI_SceneTick(&events);
+    Test_Check((events & MWUI_EVENT_OPEN_SOUND) != 0 && row_of(UI_LAYER_MENU, 94, &row) && !row_of(UI_LAYER_MENU, 1, &row) &&
+                   UI_SceneFocus(UI_LAYER_MENU) == 95,
+               "the tick swaps the layer to the next scene, opens it and takes its focus");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the swapped scene draws");
+    Test_Check(bounds(panel_px, &box) > 0, "the incoming scene has extent at once");
+    for (int tick = 1; tick < MWUI_SWEEP_FRAMES + 1; ++tick)
+        UI_SceneTick(nullptr);
+    Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneActive(), "the handoff ends with the next scene open");
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "the layer closes after a handoff");
+    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &next), "a closing layer cannot be handed off");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the fade cover and its place after every layer.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene to draw under the fade
+ */
+static void check_fade(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                       const UI_Scene *scene)
+{
+    UI_SceneClearAll();
+    UI_SceneFade(1.0f);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == 1 && rec.log[0].pixels == nullptr &&
+                   rec.log[0].color[3] == 255,
+               "a fade draws with no scene up");
+    Test_Check(open_scene(UI_LAYER_MENU, scene), "a scene sets under the fade");
+    UI_SceneFade(0.0f);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "no fade draws the scene");
+    const int plain = rec.count;
+    UI_SceneFade(0.5f);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain + 1, "a fade adds one quad");
+    const Draw *last = &rec.log[rec.count - 1];
+    const uint8_t fade_rgb[3] = {(uint8_t)(theme->color[MWUI_COLOR_FADE] >> 16), (uint8_t)(theme->color[MWUI_COLOR_FADE] >> 8),
+                                 (uint8_t)theme->color[MWUI_COLOR_FADE]};
+    Test_Check(last->pixels == nullptr && near(last->dst.x, 0.0f, 1e-3f) && near(last->dst.w, 640.0f, 1e-3f) &&
+                   near(last->dst.h, 480.0f, 1e-3f) && memcmp(last->color, fade_rgb, 3) == 0 && last->color[3] == 128,
+               "the fade quad is last, covers the target and holds the share of its level");
+    UI_SceneFade(7.0f);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.log[rec.count - 1].color[3] == 255,
+               "a level past one is held at one");
+    UI_SceneFade(-3.0f);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain, "a level below zero draws no cover");
+    UI_SceneFade(NAN);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain, "a level that is no number draws no cover");
+    UI_SceneFade(0.0f);
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the focus bar under the focused row and its one hertz pulse.
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene whose focus sits on row 4
+ * @param bar_px the pixels of the focus bar skin
+ */
+static void check_focus_bar(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *scene,
+                            const uint8_t *bar_px)
+{
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, scene), "a scene with a focused row sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the focus bar scene draws");
+    MwuiRect box;
+    UI_SceneRow row;
+    Test_Check(drawn(bar_px) > 0 && bounds(bar_px, &box) > 0 && row_of(UI_LAYER_MENU, 4, &row) &&
+                   near(box.x0, row.x0 * 640.0f, 1.0f) && near(box.x1, row.x1 * 640.0f, 1.0f) &&
+                   near(box.y0, row.y0 * 480.0f, 1.0f) && near(box.y1, row.y1 * 480.0f, 1.0f),
+               "the focus bar lies under the focused row");
+    int first_bar = -1, first_row = -1;
+    for (int i = 0; i < rec.count; ++i) {
+        first_bar = rec.log[i].pixels == bar_px && first_bar < 0 ? i : first_bar;
+        first_row = rec.log[i].pixels == UI_AssetsSkin(assets, MWUI_SKIN_BUTTON_FOCUS)->rgba && first_row < 0 ? i : first_row;
+    }
+    Test_Check(first_bar >= 0 && first_row > first_bar, "the focus bar is drawn before the focus skin of the row");
+    int low = 255, high = 0;
+    for (int tick = 0; tick < 60; ++tick) {
+        UI_SceneTick(nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pulsing scene draws");
+        for (int i = 0; i < rec.count; ++i) {
+            if (rec.log[i].pixels != bar_px)
+                continue;
+            low = rec.log[i].color[3] < low ? rec.log[i].color[3] : low;
+            high = rec.log[i].color[3] > high ? rec.log[i].color[3] : high;
+            break;
+        }
+    }
+    Test_Check(low >= 177 && high <= 255 && high - low > 30 && low < 190 && high > 250,
+               "the focus bar pulses once a second between seven tenths and full opacity");
+    UI_SceneClearAll();
+}
+
+/**
+ * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
  */
 int main(void)
@@ -145,30 +617,15 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * FONT_CELL_W) * (UI_FONT_ROWS * FONT_CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     const MoTechImage atlas = {UI_FONT_COLUMNS * FONT_CELL_W, UI_FONT_ROWS * FONT_CELL_H, font_px};
-    UI_Font font;
-    Test_Check(UI_FontInit(&font, &atlas) == MOTECH_OK && font.cell_w == FONT_CELL_W && font.cell_h == FONT_CELL_H,
-               "the font reads its cell size from the atlas");
-    const MoTechImage ragged = {atlas.width + 1, atlas.height, font_px};
-    Test_Check(UI_FontInit(&font, &ragged) == MOTECH_ERR_FORMAT, "an atlas that is not whole cells is refused");
-    Test_Check(UI_FontInit(&font, &atlas) == MOTECH_OK, "the font binds again");
+    uint8_t widths[96];
+    memset(widths, FONT_CELL_W, sizeof widths);
+    widths[0] = 0;
 
-    Recorder rec = {.fail_after = -1};
-    const MoTechRendererApi api = api_of(&rec);
-    const UI_TextBox box = {0.0f, 0.0f, 100.0f, 20.0f};
-    const MoTechColor white = {255, 255, 255, 255};
-    Test_Check(UI_TextEmit(&font, &api, "AB C", box, UI_TEXT_LEFT, white) == MOTECH_OK, "a line draws");
-    Test_Check(rec.text_quads == 3, "a blank draws no quad");
-    Test_Check(fabsf(rec.last_text.h - 20.0f * UI_TEXT_CAPITAL) < 0.01f, "a capital takes its share of the box");
-    Test_Check(UI_TextEmit(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT,
-               "a character outside the atlas is an error and not a blank");
-    float left, gw, gh, top;
-    Test_Check(UI_TextLayout(&font, 4, box, UI_TEXT_RIGHT, &left, &gw, &gh, &top) == MOTECH_OK &&
-                   fabsf(left + gw * 4.0f - 100.0f) < 0.01f,
-               "right alignment ends at the box edge");
-    Test_Check(UI_TextLayout(&font, 400, box, UI_TEXT_LEFT, &left, &gw, &gh, &top) == MOTECH_OK && gw * 400.0f <= 100.01f,
-               "a long line is squeezed into its box");
-    Test_Check(UI_TextLayout(&font, 4, (UI_TextBox){5, 5, 5, 9}, UI_TEXT_LEFT, &left, &gw, &gh, &top) == MOTECH_ERR_INVALID,
-               "an empty box is refused");
+    static uint8_t rock_px[ROCK_W * ROCK_H * 4], inset_px[INSET_W * INSET_H * 4];
+    memset(rock_px, 200, sizeof rock_px);
+    memset(inset_px, 90, sizeof inset_px);
+    const MoTechImage art[UI_ART_COUNT] = {[UI_ART_ROCK] = {ROCK_W, ROCK_H, rock_px},
+                                           [UI_ART_ROCK_INSET] = {INSET_W, INSET_H, inset_px}};
 
     /* Skins: one PNG sized image per skin of the theme, as the loader would give. */
     const MwuiTheme *theme = mwui_theme_shared();
@@ -182,25 +639,27 @@ int main(void)
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
     }
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, &atlas, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
     MoTechImage holed[MWUI_SKIN_COUNT];
     memcpy(holed, skins, sizeof holed);
     holed[MWUI_SKIN_TAB].rgba = nullptr;
     UI_Assets *refused = nullptr;
-    Test_Check(UI_AssetsBorrow(holed, &atlas, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
+    Test_Check(UI_AssetsBorrow(holed, &atlas, widths, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
                "a skin with no pixels is refused and nothing stands in for it");
 
+    const MoTechRendererApi api = api_of();
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "title"},
         {.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},
         {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"},
     };
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = MWUI_NOTICE_PANEL_W, MWUI_CHILDREN(rows)};
-    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = DESIGN_W, .design_h = DESIGN_H, .focus_id = 4,
-                            .text = words, .level = level_of};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = 4, .text = words, .level = level_of};
     UI_SceneClearAll();
     Test_Check(!UI_SceneActive() && UI_SceneTopLayer() == -1, "no scene before a set");
-    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.text_quads == 3,
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.count == 0,
                "no scene draws nothing and is not an error");
     Test_Check(!UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &root, .theme = theme, .text = words}),
                "a scene with no design size is refused");
@@ -208,36 +667,34 @@ int main(void)
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene) && UI_SceneActive() && UI_SceneTopLayer() == UI_LAYER_MENU,
                "a scene sets");
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == 4, "the focus starts where the scene says");
+    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
+        UI_SceneTick(nullptr);
 
-    rec = (Recorder){.fail_after = -1};
+    reset(-1);
     const int emitted = UI_SceneEmit(assets, &api, 640, 480);
     if (emitted != MOTECH_OK)
         fprintf(stderr, "scene emit answered status %d\n", emitted);
     Test_Check(emitted == MOTECH_OK, "the scene draws");
-    Test_Check(rec.slices >= 3, "the panel, the button and the slider row wear 9 slice skins");
-    /* the blank of GO BACK draws no quad */
-    Test_Check(rec.text_quads == (int)(strlen("OPTIONS") + strlen("OPTIONS") + strlen("ON") + strlen("GOBACK")),
+    Test_Check(drawn(skin_px[MWUI_SKIN_PANEL]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
+                   drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) > 0,
+               "the panel, the slider row and the focused button wear their skins");
+    /* each inked glyph draws its drop shadow and foreground quad; the blank of GO BACK draws neither */
+    Test_Check(rec.text_quads == 2 * (int)(strlen("OPTIONS") + strlen("OPTIONS") + strlen("ON") + strlen("GOBACK")),
                "every word of the tree is drawn through the atlas");
 
-    rec = (Recorder){.fail_after = 2};
+    reset(2);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_IO, "a failed draw is the error of the frame");
-
-    UI_SceneWhooshNote();
-    rec = (Recorder){.fail_after = -1};
-    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.slices == 0 && rec.quads == 0,
-               "the scene holds back while the whoosh sweep is on screen");
-    UI_SceneWhooshClear();
 
     static const MwuiNode lost_rows[] = {{.kind = MWUI_BUTTON, .id = 9, .text_key = "missing"}};
     static const MwuiNode lost = {.kind = MWUI_PANEL, .id = 1, MWUI_CHILDREN(lost_rows)};
-    const UI_Scene lost_scene = {.root = &lost, .theme = theme, .design_w = DESIGN_W, .design_h = DESIGN_H,
+    const UI_Scene lost_scene = {.root = &lost, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                                  .text = words};
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &lost_scene), "the second scene sets");
-    rec = (Recorder){.fail_after = -1};
+    Test_Check(open_scene(UI_LAYER_MENU, &lost_scene), "the second scene sets");
+    reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
                "a text key with no words is an error and not a blank row");
 
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the first scene sets again");
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "the first scene sets again");
     MwuiAction action;
     Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 3,
                "up moves the focus to the slider");
@@ -254,13 +711,13 @@ int main(void)
     static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 20, MWUI_CHILDREN(notice_rows)};
     const UI_Scene notice_scene = {.root = &notice, .theme = theme, .design_w = theme->design_w,
                                    .design_h = theme->design_h, .text = words};
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene) && UI_SceneSet(UI_LAYER_NOTICE, &notice_scene) &&
+    Test_Check(open_scene(UI_LAYER_MENU, &scene) && open_scene(UI_LAYER_NOTICE, &notice_scene) &&
                    UI_SceneTopLayer() == UI_LAYER_NOTICE,
                "a notice layer sets over the menu layer");
     Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 21,
                "the topmost layer takes the input");
-    rec = (Recorder){.fail_after = -1};
-    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.slices >= 5,
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && drawn(skin_px[MWUI_SKIN_PANEL]) >= 2,
                "both layers draw, the lower first");
     UI_SceneClear(UI_LAYER_NOTICE);
     Test_Check(UI_SceneTopLayer() == UI_LAYER_MENU && UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.id == 4,
@@ -275,7 +732,7 @@ int main(void)
     Test_Check(UI_SceneRows(UI_LAYER_MENU, listed, 2) == -1, "a capacity too small is refused, never a cut list");
     Test_Check(UI_SceneRows(UI_LAYER_HUD, listed, 8) == 0, "an empty layer lists no rows");
 
-    /* The five node kinds: image, grid, text entry, viewport and bar. */
+    /* The node kinds: image, cover image, grid, text entry, viewport, bar and cap. */
     static uint8_t image_px[8 * 4 * 4];
     memset(image_px, 255, sizeof image_px);
     const MoTechImage picture = {8, 4, image_px};
@@ -293,36 +750,72 @@ int main(void)
         {.kind = MWUI_TEXT_ENTRY, .id = 42, .text_key = "title", .value_key = "=ZED"},
         {.kind = MWUI_VIEWPORT, .id = 43, .min_w = 60, .min_h = 60},
         {.kind = MWUI_BAR, .id = 3, .text_key = "title", .value_key = "val"},
+        {.kind = MWUI_CAP, .id = 44, .value_key = "menu.accept", .min_w = 20, .min_h = 14},
     };
     static const MwuiNode kinds = {.kind = MWUI_PANEL, .id = 30, MWUI_CHILDREN(kinds_rows)};
     const UI_Scene kinds_scene = {.root = &kinds, .theme = theme, .design_w = theme->design_w,
                                   .design_h = theme->design_h, .text = words, .level = level_of};
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &kinds_scene), "a scene of the five new kinds sets");
+    Test_Check(open_scene(UI_LAYER_MENU, &kinds_scene), "a scene of the node kinds sets");
     UI_SceneRow all[16];
     const int all_count = UI_SceneRows(UI_LAYER_MENU, all, 16);
-    Test_Check(all_count == 10, "the panel, image, grid, four cells, entry, viewport and bar are all solved");
-    const UI_SceneRow *view = nullptr, *cell31 = nullptr, *cell34 = nullptr;
+    Test_Check(all_count == 11, "the panel, image, grid, four cells, entry, viewport, bar and cap are all solved");
+    const UI_SceneRow *view = nullptr, *cell31 = nullptr, *cell34 = nullptr, *cap = nullptr;
     for (int i = 0; i < all_count; ++i) {
         view = all[i].id == 43 ? &all[i] : view;
         cell31 = all[i].id == 31 ? &all[i] : cell31;
         cell34 = all[i].id == 34 ? &all[i] : cell34;
+        cap = all[i].id == 44 ? &all[i] : cap;
     }
     Test_Check(view && view->kind == MWUI_VIEWPORT && !view->focusable && view->x1 > view->x0 && view->y1 > view->y0,
                "a viewport reserves a box and takes no focus");
+    Test_Check(cap && cap->kind == MWUI_CAP && !cap->focusable && cap->x1 > cap->x0 && cap->y1 > cap->y0,
+               "a keycap reserves a box and takes no focus");
     Test_Check(cell31 && cell34 && cell34->x0 > cell31->x0 && cell34->y0 > cell31->y0 &&
                    fabsf((cell31->x1 - cell31->x0) - (cell34->x1 - cell34->x0)) < 1e-4f,
                "a grid lays its children in equal cells row by row");
-    rec = (Recorder){.fail_after = -1};
-    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the five kinds draw");
-    Test_Check(rec.text_quads == (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
-                                       strlen("ON")),
+    static const MwuiNode kinds_plain_rows[] = {
+        {.kind = MWUI_IMAGE, .id = 40, .text_key = "portrait", .min_w = 32, .min_h = 16},
+        {.kind = MWUI_GRID, .id = 41, .columns = 2, MWUI_CHILDREN(cells)},
+        {.kind = MWUI_TEXT_ENTRY, .id = 42, .text_key = "title", .value_key = "=ZED"},
+        {.kind = MWUI_VIEWPORT, .id = 43, .min_w = 60, .min_h = 60},
+        {.kind = MWUI_BAR, .id = 3, .text_key = "title", .value_key = "val"},
+    };
+    static const MwuiNode kinds_plain = {.kind = MWUI_PANEL, .id = 30, MWUI_CHILDREN(kinds_plain_rows)};
+    const UI_Scene kinds_plain_scene = {.root = &kinds_plain, .theme = theme, .design_w = theme->design_w,
+                                        .design_h = theme->design_h, .text = words, .level = level_of};
+    Test_Check(open_scene(UI_LAYER_MENU, &kinds_plain_scene), "the kinds with no cap set");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the kinds draw");
+    Test_Check(rec.text_quads == 2 * (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
+                                           strlen("ON")),
                "a literal key draws its own words and the image and the viewport draw none");
+    Test_Check(drawn(image_px) == 1, "a contained image draws once");
+
+    static const MwuiNode cover_rows[] = {
+        {.kind = MWUI_IMAGE, .id = 45, .text_key = "portrait", .min_w = 80, .min_h = 80, .fit = MWUI_FIT_COVER},
+    };
+    static const MwuiNode cover_root = {.kind = MWUI_PANEL, .id = 46, MWUI_CHILDREN(cover_rows)};
+    const UI_Scene cover_scene = {.root = &cover_root, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &cover_scene), "a scene with a covering image sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the covering image draws");
+    UI_SceneRow cover_row;
+    const Draw *cover_draw = nullptr;
+    for (int i = 0; i < rec.count; ++i)
+        cover_draw = rec.log[i].pixels == image_px ? &rec.log[i] : cover_draw;
+    Test_Check(row_of(UI_LAYER_MENU, 45, &cover_row) && cover_draw &&
+                   near(cover_draw->dst.w, (cover_row.x1 - cover_row.x0) * 640.0f, 0.5f) &&
+                   near(cover_draw->dst.h, (cover_row.y1 - cover_row.y0) * 480.0f, 0.5f) &&
+                   near(cover_draw->dst.w / cover_draw->src.w, cover_draw->dst.h / cover_draw->src.h, 1e-3f) &&
+                   cover_draw->src.w < 8.0f + 1e-3f && cover_draw->src.h <= 4.0f + 1e-3f,
+               "a covering image fills its whole box with one uniform scale and crops the overflow");
+
     static const MwuiNode lost_image_rows[] = {{.kind = MWUI_IMAGE, .id = 50, .text_key = "unloaded"}};
     static const MwuiNode lost_image = {.kind = MWUI_PANEL, .id = 49, MWUI_CHILDREN(lost_image_rows)};
     const UI_Scene lost_image_scene = {.root = &lost_image, .theme = theme, .design_w = theme->design_w,
                                        .design_h = theme->design_h, .text = words};
-    Test_Check(UI_SceneSet(UI_LAYER_MENU, &lost_image_scene) &&
-                   UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
+    Test_Check(open_scene(UI_LAYER_MENU, &lost_image_scene) && UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
                "an image the assets do not hold is an error and not a blank");
     Test_Check(UI_AssetsPrepare(assets, nullptr, &lost_image) == MOTECH_ERR_NOT_FOUND,
                "preparing an unheld image with no VFS is refused");
@@ -333,29 +826,11 @@ int main(void)
                "a grid with no columns does not solve");
     UI_SceneClearAll();
 
-    /* The wallpapers: rock, obsidian and glass tile their skin over the whole target. */
-    UI_Scene paper = scene;
-    int slices_by_backdrop[UI_BACKDROP_GLASS + 1];
-    for (int b = UI_BACKDROP_NONE; b <= UI_BACKDROP_GLASS; ++b) {
-        paper.backdrop = b;
-        Test_Check(UI_SceneSet(UI_LAYER_MENU, &paper), "a scene with a backdrop sets");
-        rec = (Recorder){.fail_after = -1};
-        Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "a backdrop draws");
-        slices_by_backdrop[b] = rec.quads;
-    }
-    Test_Check(slices_by_backdrop[UI_BACKDROP_ROCK] > slices_by_backdrop[UI_BACKDROP_NONE] &&
-                   slices_by_backdrop[UI_BACKDROP_OBSIDIAN] > slices_by_backdrop[UI_BACKDROP_ROCK] &&
-                   slices_by_backdrop[UI_BACKDROP_GLASS] > slices_by_backdrop[UI_BACKDROP_NONE],
-               "rock, obsidian and glass add their own tiles and obsidian adds the scanlines over its tiles");
-    UI_SceneClearAll();
-
-    UI_Layers layers = {.backdrop = UI_BACKDROP_LOADOUT, .part = UI_LAYER_OVER, .sidebar = {10, 10, 50, 90},
-                        .design_h = DESIGN_H};
-    rec = (Recorder){.fail_after = -1};
-    Test_Check(UI_LayersEmit(assets, &api, &layers, 640, 480) == MOTECH_OK && rec.slices + rec.quads > 0,
-               "the layers over a screen draw");
-    layers.design_h = 0.0f;
-    Test_Check(UI_LayersEmit(assets, &api, &layers, 640, 480) == MOTECH_ERR_INVALID, "a layer needs its design height");
+    check_panels_centred(theme, assets, &api);
+    check_wallpapers(theme, assets, &api, &scene, rock_px, inset_px);
+    check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
+    check_fade(theme, assets, &api, &scene);
+    check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
 
     UI_AssetsFree(assets);
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)

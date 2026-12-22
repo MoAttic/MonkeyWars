@@ -3,6 +3,7 @@
 #define UI_TEST_PACK_H
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 #include "motech/fs.h"
@@ -31,6 +32,17 @@ static inline void ui_test_pack_load(void)
         fprintf(stderr, "FAIL: the steel cap pack did not load, status %d\n", status);
         exit(EXIT_FAILURE);
     }
+}
+
+/**
+ * Fills a glyph widths table.
+ * @behavior Sets every one of the 96 widths to the value.
+ * @invariant The value is at most the cell width of the atlas the table goes with.
+ */
+static inline void ui_test_widths_fill(uint8_t widths[96], uint8_t value)
+{
+    for (int i = 0; i < 96; i++)
+        widths[i] = value;
 }
 
 #endif

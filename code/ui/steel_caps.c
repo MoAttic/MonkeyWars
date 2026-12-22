@@ -383,6 +383,123 @@ int steel_cap_from_key(const char *key, SteelCap *out) {
     return 0;
 }
 
+/* The editor's pad numbering: the icon of each of the 26 pad inputs, nullptr where the pack has none. Index 16 to 25 are
+ * stick directions and triggers, drawn through steel_cap_for_pad_axis. */
+static const char *const k_binding_pads[16] = {
+    "xbox_a", "xbox_b", "xbox_x", "xbox_y", "xbox_view", "xbox_menu", "pad_stick_l_click", "pad_stick_r_click",
+    "xbox_lb", "xbox_rb", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right", "xbox_guide", NULL,
+};
+
+/**
+ * Resolves the cap of one binding key name.
+ * @param binding_key the key as the Bindings editor lists it
+ * @param out the cap to fill
+ * @return 1 for a pack icon, 0 for a blank cap, -1 for an empty or missing key
+ */
+int steel_cap_for_binding(const char *binding_key, SteelCap *out)
+{
+    unsigned pad = 0;
+    int used = 0;
+    if (!out)
+        return -1;
+    memset(out, 0, sizeof *out);
+    if (!binding_key || !*binding_key)
+        return -1;
+    if (sscanf(binding_key, "pad%u%n", &pad, &used) == 1 && !binding_key[used]) {
+        char code[16];
+        if (pad < 16) {
+            snprintf(code, sizeof code, "PAD%u", pad);
+            return icon_or_blank(out, k_binding_pads[pad], pad == 15 ? "MISC" : code);
+        }
+        if (pad < 24) {
+            const int axis = (int)(pad - 16) / 2;
+            return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, axis, (pad & 1) ? 1 : -1, out);
+        }
+        if (pad < 26)
+            return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, (int)pad - 20, 1, out);
+        snprintf(code, sizeof code, "PAD%u", pad);
+        return icon_or_blank(out, NULL, code);
+    }
+    return steel_cap_for_key_name(binding_key, out);
+}
+
+/* One composed cap the emitter keeps: its key, its pixels and the image the renderer is handed. */
+typedef struct {
+    char key[STEEL_CAP_KEY_MAX];
+    uint8_t *px;
+    MoTechImage image;
+} EmitSlot;
+
+enum { EMIT_SCALE = 4 };
+static EmitSlot emit_slots[STEEL_EMIT_SLOTS];
+static int emit_used;
+
+/**
+ * Finds or composes the kept picture of a cap.
+ * @param cap the cap
+ * @param status receives MOTECH_OK or the refusal
+ * @return the slot, or NULL with *status set
+ */
+static EmitSlot *emit_slot(const SteelCap *cap, int *status)
+{
+    char key[STEEL_CAP_KEY_MAX];
+    if (steel_cap_key(cap, key) != 0) {
+        *status = MOTECH_ERR_INVALID;
+        return NULL;
+    }
+    for (int i = 0; i < emit_used; ++i)
+        if (!strcmp(emit_slots[i].key, key))
+            return &emit_slots[i];
+    if (emit_used >= STEEL_EMIT_SLOTS) {
+        *status = MOTECH_ERR_NOMEM;
+        return NULL;
+    }
+    int w, h;
+    steel_cap_size(cap, &w, &h);
+    if (w > STEEL_CAP_MAX_W)
+        w = STEEL_CAP_MAX_W;
+    const int px_w = w * EMIT_SCALE, px_h = h * EMIT_SCALE;
+    uint8_t *px = calloc((size_t)px_w * (size_t)px_h, 4);
+    if (!px) {
+        *status = MOTECH_ERR_NOMEM;
+        return NULL;
+    }
+    steel_cap_render(cap, px, px_w, EMIT_SCALE);
+    EmitSlot *slot = &emit_slots[emit_used++];
+    snprintf(slot->key, sizeof slot->key, "%s", key);
+    slot->px = px;
+    slot->image = (MoTechImage){(uint32_t)px_w, (uint32_t)px_h, px};
+    return slot;
+}
+
+/**
+ * Draws a cap as one quad fitted inside a rect.
+ * @param cap the cap
+ * @param r the renderer
+ * @param dst the rect to fit the cap in
+ * @param tint the color the cap is multiplied by
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect dst, MoTechColor tint)
+{
+    if (!cap || !r || !r->draw_quad || dst.w <= 0.0f || dst.h <= 0.0f)
+        return MOTECH_ERR_INVALID;
+    int status = MOTECH_OK;
+    EmitSlot *slot = emit_slot(cap, &status);
+    if (!slot)
+        return status;
+    const float sx = dst.w / (float)slot->image.width, sy = dst.h / (float)slot->image.height;
+    const float scale = sx < sy ? sx : sy;
+    const float w = (float)slot->image.width * scale, h = (float)slot->image.height * scale;
+    const MoTechQuad quad = {
+        .dst = {dst.x + (dst.w - w) * 0.5f, dst.y + (dst.h - h) * 0.5f, w, h},
+        .src = {0.0f, 0.0f, (float)slot->image.width, (float)slot->image.height},
+        .image = &slot->image,
+        .color = tint,
+    };
+    return r->draw_quad(r->self, &quad);
+}
+
 /**
  * Fills an MWUI_IMAGE node that shows the cap.
  * @param cap the cap

@@ -19,7 +19,7 @@
 #include "RENDER/DRAWTEXTLINES.H"
 extern s32 g_lightingBufferIndex;
 extern f32 g_backdropModelFillValue, g_backdropYawRate, g_backdropTextScalePair[2];
-extern s32 g_backdropTextLines;
+extern char *g_backdropTextLines[];
 extern s32 Scene_FindModelIdIndex(void *, s32);
 extern s32 Scene_GetIndexedModelResource(void *, s32);
 extern void Camera_SetupViewportAndFog(void *);
@@ -49,7 +49,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Geometry_BeginModelBatch();
         Geometry_QueueDirectModel(h2, VIEW_MATRICES + g_lightingBufferIndex * 64, &g_defaultParticleLighting, 0, -1);
         Geometry_FlushModelBatch();
-        DrawTextLines(state, 0, ((void *)(g_backdropTextLines)), g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
+        DrawTextLines(state, 0, g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
 #line 56
     }
 }

@@ -248,11 +248,11 @@ static const UI_ScreenDef trials_defs[] = {
      .name = "Trial map and options", .build = trials_build_options, .text = trials_text},
     {.owner = TRIALS_OWNER_STATS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
      .name = "Player stats and selection", .build = trials_build_stats, .text = trials_text},
-    {.owner = TRIALS_OWNER_RESET, .backdrop = UI_BACKDROP_GLASS, .layer = UI_LAYER_NOTICE,
+    {.owner = TRIALS_OWNER_RESET, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
      .name = "Trial reset confirmation", .build = trials_build_reset, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
      .build = trials_build_submenu, .text = trials_text},
-    {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_GLASS, .layer = UI_LAYER_NOTICE,
+    {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,
      .name = "Trials input notice", .build = trials_build_notice, .text = trials_text},
 };
 

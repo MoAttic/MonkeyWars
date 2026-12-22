@@ -10,6 +10,8 @@
 #include "input/in_keymap.h"
 #include "motech/config.h"
 #include "button_icons.h"
+#include "motech/render.h"
+#include "motech/status.h"
 #include "mwui_menu.h"
 #include <stdint.h>
 
@@ -110,6 +112,20 @@ int steel_cap_from_key(const char *key, SteelCap *out);
 /* Fills an MWUI_IMAGE node that shows the cap: its image key lives in key, which the caller keeps as long as the node,
  * and its minimum size is the cap's own on the design grid. Returns 0, or -1 for a missing argument. */
 int steel_cap_node(const SteelCap *cap, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]);
+
+/* Most distinct caps the emitter keeps composed at once. */
+enum { STEEL_EMIT_SLOTS = 64 };
+
+/* Draws the cap as one quad fitted inside dst, uniform scale, centred, point sampled pixels, multiplied by tint. The
+ * composed picture of each distinct cap is kept for the life of the process so the renderer sees a stable image.
+ * Returns MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, an empty cap or an empty rect, MOTECH_ERR_NOMEM when
+ * STEEL_EMIT_SLOTS distinct caps are already held, or the status draw_quad refused with. */
+int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect dst, MoTechColor tint);
+
+/* Resolves the cap of one binding key name as the Bindings editor lists it: a keyboard key name, "mouseN", or "padN"
+ * for the gamepad inputs UI_BindingLabel names. Returns 1 for a pack icon, 0 for a blank cap, -1 for an empty or
+ * missing key with *out cleared. */
+int steel_cap_for_binding(const char *binding_key, SteelCap *out);
 
 
 #ifdef __cplusplus

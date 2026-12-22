@@ -1,67 +1,162 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file ui_text.c
- * @brief Menu text drawn from a PNG font atlas through the renderer table.
+ * @brief Menu text drawn from a PNG font atlas through the renderer table, one proportional glyph at a time.
  */
 #include "ui_text.h"
 
+#include <math.h>
 #include <string.h>
 
 /**
- * Computes the cell size from the atlas size.
+ * Says whether a character is in the atlas.
+ * @param c the character
+ * @return true when the atlas holds it
+ */
+static bool in_atlas(unsigned char c)
+{
+    return c >= UI_FONT_FIRST && c < UI_FONT_FIRST + UI_FONT_COUNT;
+}
+
+/**
+ * The pair factor of the cartridge for a glyph and the one after it.
+ * @param c the glyph
+ * @param next the next character, or 0 at the end of the line
+ * @return the factor of the advance
+ */
+static float pair_factor(char c, char next)
+{
+    switch (c) {
+    case 'I':
+    case 'i':
+        return 0.5f;
+    case 'M':
+    case 'm':
+        return 1.2f;
+    case '!':
+    case '.':
+        return 0.4f;
+    case 'A':
+    case 'a':
+        return next == 'T' || next == 't' ? 0.8f : 1.0f;
+    case 'L':
+    case 'l':
+        return next == 'T' || next == 't' ? 0.7f : 1.0f;
+    default:
+        return 1.0f;
+    }
+}
+
+/**
+ * The advance of a glyph in atlas pixels.
+ * @param font the font
+ * @param c the glyph, which is in the atlas
+ * @param next the next character
+ * @return the advance
+ */
+static float advance_of(const UI_Font *font, char c, char next)
+{
+    if (c == ' ')
+        return UI_FONT_SPACE;
+    return ((float)font->widths[(unsigned char)c - UI_FONT_FIRST] + UI_FONT_TRACKING) * pair_factor(c, next);
+}
+
+/**
+ * Sums a line in atlas pixels.
+ * @param font the font
+ * @param line the line
+ * @return the width, or a negative value for a character outside the atlas
+ */
+static float atlas_width(const UI_Font *font, const char *line)
+{
+    float total = 0.0f;
+    for (size_t i = 0; line[i]; i++) {
+        if (!in_atlas((unsigned char)line[i]))
+            return -1.0f;
+        total += advance_of(font, line[i], line[i + 1]);
+    }
+    return total;
+}
+
+/**
+ * Binds a font to an atlas and its glyph widths.
  * @param font the font
  * @param atlas the atlas
+ * @param widths the inked columns of each character
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_FontInit(UI_Font *font, const MoTechImage *atlas)
+int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT])
 {
-    if (!font || !atlas || !atlas->rgba)
+    if (!font || !atlas || !atlas->rgba || !widths)
         return MOTECH_ERR_INVALID;
     if (atlas->width == 0 || atlas->height == 0 || atlas->width % UI_FONT_COLUMNS != 0 ||
         atlas->height % UI_FONT_ROWS != 0)
         return MOTECH_ERR_FORMAT;
+    const uint32_t cell_w = atlas->width / UI_FONT_COLUMNS;
+    for (unsigned i = 0; i < UI_FONT_COUNT; i++)
+        if (widths[i] > cell_w)
+            return MOTECH_ERR_FORMAT;
     font->atlas = atlas;
-    font->cell_w = atlas->width / UI_FONT_COLUMNS;
+    font->cell_w = cell_w;
     font->cell_h = atlas->height / UI_FONT_ROWS;
+    memcpy(font->widths, widths, UI_FONT_COUNT);
     return MOTECH_OK;
 }
 
 /**
- * Lays a line of length characters out in a box: fills the left edge, the glyph size and the top the line is drawn
- * with. A line wider than the box is squeezed across and keeps its height.
+ * Measures a line for a glyph height.
  * @param font the font
- * @param length the length
+ * @param line the line
+ * @param glyph_h the glyph height in target pixels
+ * @return the width in target pixels, or a negative value when the line cannot be measured
+ */
+float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
+{
+    if (!font || !font->cell_h || !line || !(glyph_h > 0.0f))
+        return -1.0f;
+    const float width = atlas_width(font, line);
+    return width < 0.0f ? -1.0f : width * glyph_h / (float)font->cell_h;
+}
+
+/**
+ * Lays a line out in a box: fills the left edge, the scale, the glyph height and the top the line is drawn with.
+ * @param font the font
+ * @param line the line
  * @param box the box
  * @param align the align
  * @param left the left
- * @param glyph_w the glyph w
+ * @param scale the scale
  * @param glyph_h the glyph h
  * @param top the top
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_TextLayout(const UI_Font *font, size_t length, UI_TextBox box, UI_TextAlign align, float *left, float *glyph_w,
+int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
                   float *glyph_h, float *top)
 {
-    if (!font || !font->cell_w || !font->cell_h || length == 0 || !left || !glyph_w || !glyph_h || !top)
+    if (!font || !font->cell_w || !font->cell_h || !line || line[0] == '\0' || !left || !scale || !glyph_h || !top)
         return MOTECH_ERR_INVALID;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
     if (!(box_w > 0.0f) || !(box_h > 0.0f))
         return MOTECH_ERR_INVALID;
-    const float h = box_h * UI_TEXT_CAPITAL;
-    float w = h * (float)font->cell_w / (float)font->cell_h;
-    const float total = w * (float)length;
-    if (total > box_w)
-        w = box_w / (float)length;
-    const float used = w * (float)length;
-    *glyph_w = w;
+    const float atlas = atlas_width(font, line);
+    if (atlas < 0.0f)
+        return MOTECH_ERR_FORMAT;
+    float s = box_h * UI_TEXT_CAPITAL / (float)font->cell_h;
+    if (atlas * s > box_w)
+        s = box_w / atlas;
+    const float used = atlas * s;
+    const float h = s * (float)font->cell_h;
+    *scale = s;
     *glyph_h = h;
-    *top = box.y0 + (box_h - h) * 0.5f;
-    *left = align == UI_TEXT_CENTRE ? box.x0 + (box_w - used) * 0.5f : align == UI_TEXT_RIGHT ? box.x1 - used : box.x0;
+    *top = roundf(box.y0 + (box_h - h) * 0.5f);
+    *left = roundf(align == UI_TEXT_CENTRE ? box.x0 + (box_w - used) * 0.5f
+                   : align == UI_TEXT_RIGHT ? box.x1 - used
+                                            : box.x0);
     return MOTECH_OK;
 }
 
 /**
- * Emits one draw_quad per character through the renderer table, tinted by the color.
+ * Emits one draw_quad per inked character through the renderer table, tinted by the color.
  * @param font the font
  * @param renderer the renderer
  * @param line the line
@@ -75,32 +170,29 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 {
     if (!font || !renderer || !renderer->draw_quad || !line)
         return MOTECH_ERR_INVALID;
-    const size_t length = strlen(line);
-    if (length == 0)
+    if (line[0] == '\0')
         return MOTECH_OK;
-    for (size_t i = 0; i < length; i++) {
-        const unsigned char c = (unsigned char)line[i];
-        if (c < UI_FONT_FIRST || c >= UI_FONT_FIRST + UI_FONT_COLUMNS * UI_FONT_ROWS)
-            return MOTECH_ERR_FORMAT;
-    }
-    float left, gw, gh, top;
-    const int laid = UI_TextLayout(font, length, box, align, &left, &gw, &gh, &top);
+    float left, scale, gh, top;
+    const int laid = UI_TextLayout(font, line, box, align, &left, &scale, &gh, &top);
     if (laid != MOTECH_OK)
         return laid;
-    for (size_t i = 0; i < length; i++) {
+    float pen = 0.0f;
+    for (size_t i = 0; line[i]; i++) {
         const unsigned index = (unsigned char)line[i] - UI_FONT_FIRST;
-        if (line[i] == ' ')
-            continue;
-        const MoTechQuad quad = {
-            .dst = {left + gw * (float)i, top, gw, gh},
-            .src = {(float)((index % UI_FONT_COLUMNS) * font->cell_w), (float)((index / UI_FONT_COLUMNS) * font->cell_h),
-                    (float)font->cell_w, (float)font->cell_h},
-            .image = font->atlas,
-            .color = color,
-        };
-        const int drawn = renderer->draw_quad(renderer->self, &quad);
-        if (drawn != MOTECH_OK)
-            return drawn;
+        const float ink = (float)font->widths[index];
+        if (line[i] != ' ' && ink > 0.0f) {
+            const MoTechQuad quad = {
+                .dst = {roundf(left + pen * scale), top, ink * scale, gh},
+                .src = {(float)((index % UI_FONT_COLUMNS) * font->cell_w), (float)((index / UI_FONT_COLUMNS) * font->cell_h),
+                        ink, (float)font->cell_h},
+                .image = font->atlas,
+                .color = color,
+            };
+            const int drawn = renderer->draw_quad(renderer->self, &quad);
+            if (drawn != MOTECH_OK)
+                return drawn;
+        }
+        pen += advance_of(font, line[i], line[i + 1]);
     }
     return MOTECH_OK;
 }

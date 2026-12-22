@@ -21,22 +21,17 @@
 #include "PORT/CHEATS.H"
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 extern void Join_ResetJoinRequestEntries(void);
-
-/** How long the TAB console takes to slide a page in, in milliseconds. */
-enum { PAUSE_TAB_SLIDE_MS = 160 };
 
 /** The match menu's own values: the player count and the seating order, valid from the first read until the menu closes. */
 static int s_match_valid;
 static int s_match_count;
 static int s_match_rank;
 
-/** The tab shown by the TAB console and how far its page has slid in, 0 to 1. */
+/** The tab shown by the TAB console. */
 static int s_tab;
-static float s_slide = 1.0f;
 
 /**
  * Clamps a value to a range.
@@ -132,28 +127,11 @@ void G_PauseSnapshot(PauseView *view) {
 }
 
 /**
- * Advances the TAB console slide.
- * @param milliseconds Time since the last call.
- */
-void G_PauseTabStep(unsigned milliseconds) {
-    if (s_slide < 1.0f) {
-        s_slide += (float)milliseconds / (float)PAUSE_TAB_SLIDE_MS;
-        if (s_slide > 1.0f) {
-            s_slide = 1.0f;
-        }
-    }
-    if (UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_TAB) {
-        UI_SceneSetOpen(UI_LAYER_MENU, s_slide, 1.0f);
-    }
-}
-
-/**
- * Opens the TAB console on its first tab with the page not yet slid in.
+ * Opens the TAB console on its first tab. The screen plays its own opening.
  * @return The status of UI_ScreenOpen.
  */
 int G_PauseTabOpen(void) {
     s_tab = PAUSE_TAB_SOUND;
-    s_slide = 0.0f;
     return UI_ScreenOpen(PAUSE_SCREEN_TAB);
 }
 
@@ -189,8 +167,7 @@ int G_PauseTabAction(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_TABS) {
         s_tab = (s_tab + action->delta + PAUSE_TAB_COUNT) % PAUSE_TAB_COUNT;
-        s_slide = 0.0f;
-        return UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+        return UI_ScreenHandoff(PAUSE_SCREEN_TAB);
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_TAB_GAMMA) {
         pause_gamma_turn(action->delta);

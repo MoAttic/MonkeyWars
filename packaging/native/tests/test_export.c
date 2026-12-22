@@ -22,6 +22,8 @@
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_model.h"
 #include "packaging/native/inst_world.h"
+#include "mwui_theme.h"
+#include "skin_pixels.h"
 
 enum { SKIPPED = 77, GROUP_MAX = 16384, BUFFER = 8192 };
 
@@ -926,13 +928,12 @@ static void synthetic_ui(void)
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_images_export_skins("export_work", capture_write), "the skins export");
-    const CapturedFile *rock = capture_find("/images/ui/rock.png");
-    const CapturedFile *obsidian = capture_find("/images/ui/obsidian.png");
-    const CapturedFile *glass = capture_find("/images/ui/glass.png");
-    Test_Check(rock && obsidian && glass && !memcmp(rock->bytes, "\x89PNG", 4), "rock, obsidian and glass are PNG files");
-    Test_Check(rock->bytes[18] == 1 && rock->bytes[19] == 0 && obsidian->bytes[18] == 1 && obsidian->bytes[19] == 0 &&
-                   glass->bytes[18] == 0 && glass->bytes[19] == 64,
-               "the IHDR widths are 256, 256 and 64");
+    Test_Check(!capture_find("/images/ui/rock.png") && !capture_find("/images/ui/obsidian.png") &&
+                   !capture_find("/images/ui/glass.png"),
+               "the skins export writes no wallpaper: the rock comes from the archive");
+    const CapturedFile *bar = capture_find("/images/ui/focus_bar.png");
+    Test_Check(bar && !memcmp(bar->bytes, "\x89PNG", 4) && bar->bytes[19] == 48 && bar->bytes[23] == 12,
+               "the focus bar is a 48 by 12 PNG");
     const CapturedFile *frame = capture_find("/images/ui/frame.png");
     Test_Check(frame && !memcmp(frame->bytes, "\x89PNG", 4) && frame->bytes[18] == 0 && frame->bytes[19] == 64 &&
                    frame->bytes[22] == 0 && frame->bytes[23] == 64,
@@ -948,6 +949,121 @@ static void synthetic_ui(void)
     Test_Check(inst_images_export_boot("export_work", rom, sizeof rom, capture_write) == -1 && errno == EILSEQ,
                "a ROM with no menu archive has no boot pictures");
     capture_reset();
+}
+
+/**
+ * Puts a big endian 16 bit word.
+ * @param p Two writable bytes.
+ * @param v The word.
+ */
+static void put_be16(uint8_t *p, unsigned v)
+{
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+/** The archive texture decoder reads the record it is asked for and refuses what does not read. */
+static void synthetic_archive(void)
+{
+    enum { ARCHIVE = 0x200000, RECORDS = 8, RECORD_BYTES = 28, TABLE = 0x80, BLOCK = 0x400 };
+    static uint8_t rom[ARCHIVE + 0x2000];
+    uint8_t *header = rom + ARCHIVE;
+    put_be32(header, TABLE);
+    put_be32(header + 4, TABLE + RECORDS * RECORD_BYTES);
+    put_be32(header + 64, BLOCK);
+    put_be16(header + BLOCK, 0xF801u); /* colour 0: opaque red */
+    put_be16(header + BLOCK + 2, 0x07C0u); /* colour 1: clear green */
+    for (unsigned i = 0; i < RECORDS; i++) {
+        uint8_t *record = header + TABLE + i * RECORD_BYTES;
+        put_be16(record + 8, 8);
+        put_be16(record + 10, 16);
+        put_be16(record + 12, 16);
+        put_be16(record + 14, 2);
+        put_be32(record + 20, 0x10u + i * 0x100u);
+        put_be32(record + 24, 0);
+        memset(header + BLOCK + 0x10 + i * 0x100, i == 7 ? 1 : 0, 256);
+    }
+    uint32_t w = 0, h = 0;
+    uint8_t *red = inst_images_archive_texture(rom, sizeof rom, 1, &w, &h);
+    Test_Check(red && w == 16 && h == 16 && red[0] == 255 && red[1] == 0 && red[3] == 255, "record 1 decodes opaque red");
+    free(red);
+    uint8_t *inset = inst_images_archive_texture(rom, sizeof rom, 7, &w, &h);
+    Test_Check(inset && inset[0] == 0 && inset[1] == 255 && inset[3] == 0, "record 7 decodes a clear colour");
+    free(inset);
+    Test_Check(!inst_images_archive_texture(rom, sizeof rom, RECORDS, &w, &h), "a record past the table is refused");
+    put_be16(header + TABLE + 3 * RECORD_BYTES + 8, 4);
+    Test_Check(!inst_images_archive_texture(rom, sizeof rom, 3, &w, &h), "a 4 bit record is refused");
+    Test_Check(!inst_images_archive_texture(rom, 1024, 1, &w, &h), "a ROM too short for the archive is refused");
+}
+
+/** The glyph trim keeps the inked columns and reports a clear glyph as zero. */
+static void glyph_trim(void)
+{
+    uint8_t rgba[6 * 2 * 4] = {0};
+    int first = 99;
+    Test_Check(inst_images_glyph_trim(rgba, 6, 2, &first) == 0 && first == 0, "a clear glyph has no inked column");
+    rgba[(0 * 6 + 2) * 4 + 3] = 255;
+    rgba[(1 * 6 + 4) * 4 + 3] = 1;
+    Test_Check(inst_images_glyph_trim(rgba, 6, 2, &first) == 3 && first == 2, "columns 2 to 4 are inked");
+    rgba[(0 * 6 + 5) * 4] = 200; /* colour without alpha is not ink */
+    Test_Check(inst_images_glyph_trim(rgba, 6, 2, &first) == 3, "a pixel with no alpha is not ink");
+    memset(rgba, 0, sizeof rgba);
+    rgba[(1 * 6 + 5) * 4 + 3] = 9;
+    Test_Check(inst_images_glyph_trim(rgba, 6, 2, &first) == 1 && first == 5, "a single column at the right edge");
+}
+
+/** The shared theme is clean, names the new skin, colour and spacing, and its skins render at their size. */
+static void theme_table(void)
+{
+    const MwuiTheme *theme = mwui_theme_shared();
+    char report[512];
+    Test_Check(mwui_theme_audit(theme, report, sizeof report) == 0 && !report[0], "the shared theme audit is clean");
+    Test_Check(theme->color[MWUI_COLOR_FADE] == 0xFF000000u, "the fade colour is opaque black");
+    Test_Check(theme->spacing.panel_min_w == 190.0f && theme->spacing.panel_max_w == 320.0f, "the panel width range");
+    const MwuiSkinSpec *bar = mwui_theme_skin(theme, MWUI_SKIN_FOCUS_BAR);
+    Test_Check(bar && !strcmp(bar->pack_path, "images/ui/focus_bar.png") && (bar->tile & MWUI_TILE_EDGES),
+               "the focus bar skin tiles its edges");
+    MwuiTheme broken = *theme;
+    broken.spacing.panel_max_w = 100.0f;
+    Test_Check(mwui_theme_audit(&broken, nullptr, 0) == 1, "an inverted panel range is one defect");
+    broken = *theme;
+    broken.spacing.panel_min_w = 0.0f;
+    Test_Check(mwui_theme_audit(&broken, nullptr, 0) == 1, "a zero panel minimum is one defect");
+    for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; skin++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)skin);
+        static uint8_t px[1080 * 8 * 4];
+        const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;
+        Test_Check(bytes <= sizeof px && skin_pixels(theme, (MwuiSkin)skin, px, sizeof px) == bytes,
+                   "every skin renders at its size");
+        Test_Check(skin_pixels(theme, (MwuiSkin)skin, px, bytes - 1) == 0, "a short buffer renders nothing");
+    }
+    Test_Check(skin_pixels(theme, MWUI_SKIN_NONE, nullptr, 0) == 0 && skin_pixels(theme, MWUI_SKIN_COUNT, nullptr, 0) == 0,
+               "a missing skin renders nothing");
+}
+
+/** The bars have a bevel, a gold trim and no flat one texel rim. */
+static void bar_pixels(void)
+{
+    const MwuiTheme *theme = mwui_theme_shared();
+    enum { W = 48, H = 12 };
+    uint8_t px[W * H * 4];
+    Test_Check(skin_pixels(theme, MWUI_SKIN_FOCUS_BAR, px, sizeof px) == sizeof px, "the focus bar renders");
+#define TEXEL(x, y) (px + ((y) * W + (x)) * 4)
+    Test_Check(TEXEL(0, 0)[3] == 0, "the corner texel is cut");
+    Test_Check(TEXEL(20, 0)[3] == 255 && TEXEL(20, 1)[3] == 255, "the bevel is two opaque texels");
+    Test_Check(memcmp(TEXEL(20, 0), TEXEL(20, 1), 3) == 0 && memcmp(TEXEL(20, 0), TEXEL(20, 2), 3) != 0,
+               "the bevel is two texels deep, then the trim");
+    Test_Check(memcmp(TEXEL(20, 0), TEXEL(20, H - 1), 3) != 0, "the bevel is light on top and dark below");
+    Test_Check(TEXEL(20, 2)[0] > TEXEL(20, 5)[0] && TEXEL(20, 2)[0] > TEXEL(20, 2)[2] * 2,
+               "the trim is gold and brighter than the body");
+#undef TEXEL
+    uint8_t other[W * H * 4];
+    Test_Check(skin_pixels(theme, MWUI_SKIN_BUTTON, other, sizeof other) == 0, "the button is 48 by 24 and not 48 by 12");
+    uint8_t button[48 * 24 * 4], focus[48 * 24 * 4];
+    Test_Check(skin_pixels(theme, MWUI_SKIN_BUTTON, button, sizeof button) == sizeof button &&
+                   skin_pixels(theme, MWUI_SKIN_BUTTON_FOCUS, focus, sizeof focus) == sizeof focus,
+               "the button and the focused button render");
+    Test_Check(memcmp(button, focus, sizeof button) != 0, "the focused button differs from the resting one");
 }
 
 /**
@@ -1036,6 +1152,17 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(font && font->size > 2000 && !memcmp(font->bytes, "\x89PNG", 4) && font->bytes[18] == 1 &&
                    font->bytes[19] == 0x80 && font->bytes[22] == 0 && font->bytes[23] == 0x90,
                "the font is a 384 by 144 PNG");
+    const CapturedFile *widths = capture_find("/data/ui_font_widths.bin");
+    Test_Check(widths && widths->size == 96, "ui_font_widths.bin holds 96 bytes");
+    size_t inked = 0;
+    for (size_t i = 0; widths && i < 96; ++i) {
+        Test_Check(widths->bytes[i] <= 24, "no glyph is wider than its cell");
+        inked += widths->bytes[i] != 0;
+    }
+    Test_Check(widths && widths->bytes['I' - 32] > 0 && widths->bytes['I' - 32] < widths->bytes['M' - 32] &&
+                   widths->bytes[0] == 0,
+               "an I is narrower than an M and the space has no glyph");
+    printf("font widths: %zu of 96 characters have a glyph\n", inked);
     capture_reset();
     Test_Check(!inst_model_count(world, size, &objects) && objects == 347, "347 objects");
     for (size_t i = 0; i < objects; ++i) {
@@ -1072,6 +1199,10 @@ int main(int argc, char **argv)
     cue_table();
     synthetic_exports();
     synthetic_ui();
+    synthetic_archive();
+    glyph_trim();
+    theme_table();
+    bar_pixels();
     const char *path = argc > 1 && argv[1][0] ? argv[1] : getenv("RAGE_TEST_ROM");
     if (!path || !path[0]) {
         puts("export: no ROM given, the real ROM checks are skipped");
@@ -1086,7 +1217,22 @@ int main(int argc, char **argv)
     Test_Check(rom && fread(rom, 1, (size_t)size, f) == (size_t)size, "read the ROM");
     fclose(f);
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
-    Test_Check(!inst_images_export_boot("export_work", rom, (size_t)size, count_write), "the logo and legal pictures export");
+    capture_reset();
+    Test_Check(!inst_images_export_boot("export_work", rom, (size_t)size, capture_write), "the logo and rock pictures export");
+    const CapturedFile *rock = capture_find("/images/ui/rock.png");
+    const CapturedFile *rock_inset = capture_find("/images/ui/rock_inset.png");
+    Test_Check(rock && rock_inset && !capture_find("/images/ui/legal.png"), "the rock and its inset export and legal is gone");
+    Test_Check(rock && rock->size > 1000 && !memcmp(rock->bytes, "\x89PNG", 4) && rock->bytes[18] == 0x01 &&
+                   rock->bytes[19] == 0x1C,
+               "the rock is the 284 pixel wide archive record 1");
+    /* The survey probe: the size of every archive texture record, which names the frame, button and highlight candidates. */
+    for (size_t record = 0; record < 32; ++record) {
+        uint32_t rw = 0, rh = 0;
+        uint8_t *pixels = inst_images_archive_texture(rom, (size_t)size, record, &rw, &rh);
+        if (pixels) printf("archive record %zu: %u by %u\n", record, rw, rh);
+        free(pixels);
+    }
+    capture_reset();
     free(rom);
     return 0;
 }

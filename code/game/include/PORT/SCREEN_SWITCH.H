@@ -26,6 +26,17 @@ static inline void G_ScreenSwitch(int owner) {
             abort();
         }
     }
+    if (owner == 2) {
+        const int hud = UI_ScreenTop(UI_LAYER_HUD);
+        if (hud >= 0) {
+            const int closed = UI_ScreenClose(hud);
+            if (closed != MOTECH_OK) {
+                (void)fprintf(stderr, "screen switch: closing hud screen %d refused, status %d\n", hud, closed);
+                abort();
+            }
+        }
+        return;
+    }
     const int opened = UI_ScreenOpen(owner);
     if (opened != MOTECH_OK) {
         (void)fprintf(stderr, "screen switch: opening screen %d refused, status %d\n", owner, opened);

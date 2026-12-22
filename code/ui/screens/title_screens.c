@@ -21,6 +21,7 @@ static const struct {
     {"legal_text", "MonkeyWars is a fan project and is not affiliated with the original rights holders."},
     {"continue", "Continue"},
     {"press_any_button", "Press Any Button"},
+    {"press_hidden", " "},
     {"menu_caption", "Main Menu"},
     {"arcade_mode", "Arcade Mode"},
     {"trials", "Enter Trials"},
@@ -81,28 +82,43 @@ static float title_level(void *state, int id) {
  */
 static const MwuiNode *legal_notice(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        TITLE_SPACER,
-        {.kind = MWUI_IMAGE, .text_key = "legal", .weight = 2.0f},
         {.kind = MWUI_LABEL, .text_key = "legal_text"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_LEGAL_CONTINUE, .text_key = "continue"},
+    };
+    static const MwuiNode column[] = {
+        TITLE_SPACER,
+        {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)},
         TITLE_SPACER,
     };
-    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
     *focus_id = TITLE_ID_LEGAL_CONTINUE;
     return &root;
 }
 
+/*
+ * Where the 1.0 title puts its art, as shares of the window height (kTitleLayout): the logo ink is 0.355 high and its
+ * centre sits 0.435 down, the prompt centre sits 0.855 down. The weights below add up to one, so they are those shares.
+ */
+#define TITLE_LOGO_TOP 0.2575f
+#define TITLE_LOGO_HEIGHT 0.355f
+#define TITLE_PROMPT_HEIGHT 0.06f
+#define TITLE_LOGO_TO_PROMPT 0.2125f
+#define TITLE_PROMPT_BOTTOM 0.115f
+#define TITLE_LOGO_BOTTOM 0.3875f
+#define TITLE_LOGO_NODE {.kind = MWUI_IMAGE, .text_key = "logo", .weight = TITLE_LOGO_HEIGHT, .fit = MWUI_FIT_CONTAIN}
+
 /**
- * Builds the title backdrop tree: the logo. Nothing here takes focus.
+ * Builds the title backdrop tree: the logo at the place of the 1.0 title. Nothing here takes focus.
  * @param state Unused.
  * @param focus_id Receives zero.
  * @return The root of the tree.
  */
 static const MwuiNode *logo_screen(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        {.kind = MWUI_IMAGE, .text_key = "logo", .weight = 2.0f},
-        TITLE_SPACER,
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
+        TITLE_LOGO_NODE,
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_BOTTOM},
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
     (void)state;
@@ -111,44 +127,61 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 }
 
 /**
- * Builds the press any button tree: the prompt over the title.
+ * Builds the press any button tree: the logo and the prompt at the place of the 1.0 title. The prompt blinks: its words
+ * show for TITLE_PROMPT_SHOWN_TICKS and blank for TITLE_PROMPT_HIDDEN_TICKS, and the row keeps its id so a press answers
+ * in either half.
  * @param state Unused.
  * @param focus_id Receives the prompt row.
  * @return The root of the tree.
  */
 static const MwuiNode *prompt_lines(void *state, int *focus_id) {
-    static const MwuiNode rows[] = {
+    static const MwuiNode prompt_row_shown[] = {
         TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button"},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f},
+        TITLE_SPACER,
     };
-    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    static const MwuiNode prompt_row_hidden[] = {
+        TITLE_SPACER,
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_hidden", .min_w = 136.0f},
+        TITLE_SPACER,
+    };
+    static const MwuiNode shown[] = {
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
+        TITLE_LOGO_NODE,
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
+        {.kind = MWUI_HBOX, .weight = TITLE_PROMPT_HEIGHT, MWUI_CHILDREN(prompt_row_shown)},
+        {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
+    };
+    static const MwuiNode hidden[] = {
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
+        TITLE_LOGO_NODE,
+        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
+        {.kind = MWUI_HBOX, .weight = TITLE_PROMPT_HEIGHT, MWUI_CHILDREN(prompt_row_hidden)},
+        {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
+    };
+    static const MwuiNode root_shown = {.kind = MWUI_VBOX, MWUI_CHILDREN(shown)};
+    static const MwuiNode root_hidden = {.kind = MWUI_VBOX, MWUI_CHILDREN(hidden)};
     (void)state;
     *focus_id = TITLE_ID_PRESS;
-    return &root;
+    return TitlePrompt_Shown() ? &root_shown : &root_hidden;
 }
 
 /**
  * Builds the main menu tree, or the current whoosh frame while the sweep runs.
- * The sweep is one full bleed image a frame, thirteen frames, the last one solid.
+ * The sweep is one image a frame, thirteen frames, the last one solid. Each frame covers the whole target with one
+ * uniform scale (MWUI_FIT_COVER), so no bar shows at any aspect.
  * @param state Unused.
  * @param focus_id Receives the first row, or zero during the sweep.
  * @return The root of the tree.
  */
 static const MwuiNode *menu_layout(void *state, int *focus_id) {
+#define WHOOSH_FRAME(name) {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER}
     static const MwuiNode sweep[TITLE_WHOOSH_LAST_FRAME + 1] = {
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_00", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_01", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_02", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_03", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_04", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_05", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_06", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_07", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_08", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_09", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_10", .weight = 1.0f},
-        {.kind = MWUI_IMAGE, .text_key = "whoosh_11", .weight = 1.0f},
+        WHOOSH_FRAME("whoosh_00"), WHOOSH_FRAME("whoosh_01"), WHOOSH_FRAME("whoosh_02"), WHOOSH_FRAME("whoosh_03"),
+        WHOOSH_FRAME("whoosh_04"), WHOOSH_FRAME("whoosh_05"), WHOOSH_FRAME("whoosh_06"), WHOOSH_FRAME("whoosh_07"),
+        WHOOSH_FRAME("whoosh_08"), WHOOSH_FRAME("whoosh_09"), WHOOSH_FRAME("whoosh_10"), WHOOSH_FRAME("whoosh_11"),
     };
+#undef WHOOSH_FRAME
     static MwuiNode cover;
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "menu_caption"},
@@ -267,14 +300,14 @@ static void title_register(const UI_ScreenDef *def) {
 /** Registers the title, boot, legal and main menu screens. */
 void UI_ScreensTitle(void) {
     static const UI_ScreenDef defs[] = {
-        {TITLE_OWNER_BOOT, UI_BACKDROP_SCANLINES, UI_LAYER_MENU, "Boot and legal", legal_notice, title_words,
-         title_level, NULL},
-        {TITLE_OWNER_BACKDROP, UI_BACKDROP_OBSIDIAN, UI_LAYER_HUD, "Title backdrop", logo_screen, title_words,
+        {TITLE_OWNER_BOOT, UI_BACKDROP_BLACK, UI_LAYER_MENU, "Boot and legal", legal_notice, title_words, title_level,
+         NULL},
+        {TITLE_OWNER_BACKDROP, UI_BACKDROP_TITLE, UI_LAYER_HUD, "Title backdrop", logo_screen, title_words,
          title_level, NULL},
         {TITLE_OWNER_MAIN, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Main menu", menu_layout, title_words, title_level, NULL},
         {TITLE_OWNER_SCROLL, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Scrolling choice", choose_list, title_words,
          title_level, NULL},
-        {TITLE_OWNER_PRESS, UI_BACKDROP_NONE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
+        {TITLE_OWNER_PRESS, UI_BACKDROP_TITLE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
          title_level, NULL},
         {TITLE_OWNER_SIX, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Six choice", pak_menu, title_words, title_level, NULL},
         {TITLE_OWNER_PAIR, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Paired choices", confirm_box, title_words, title_level,

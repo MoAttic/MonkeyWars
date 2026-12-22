@@ -3,6 +3,7 @@
 #include "packaging/native/inst_images.h"
 
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,8 +21,9 @@ enum { WHOOSH_SPRITE_ID = 103, WHOOSH_FRAMES = 12 };
 
 /* The menu resource archive at the start of the graphics slice: word 0 is the texture table, word 1 its end, word 16 the
  * image block. A record is 28 bytes: bits per pixel at 8, width at 10, height at 12, colours at 14, image at 20, palette
- * at 24. Record 0 is the title picture (inst_title.h) and record 1 the notice backdrop. */
-enum { ARCHIVE = 0x200000, TABLE_WORD = 0, TABLE_END_WORD = 1, IMAGES_WORD = 16, RECORD_BYTES = 28, LEGAL_RECORD = 1 };
+ * at 24. Record 0 is the title picture (inst_title.h), record 1 the cartridge rock and record 7 the rock's inset. */
+enum { ARCHIVE = 0x200000, TABLE_WORD = 0, TABLE_END_WORD = 1, IMAGES_WORD = 16, RECORD_BYTES = 28, ROCK_RECORD = 1,
+       ROCK_INSET_RECORD = 7 };
 
 /** A growing text buffer for the key index. */
 typedef struct {
@@ -342,7 +344,7 @@ static int be16s(const uint8_t *p)
  * @param height Receives the height.
  * @return A malloc'd RGBA buffer the caller frees, nullptr for a record that does not read.
  */
-static uint8_t *archive_texture(const uint8_t *rom, size_t size, size_t index, uint32_t *width, uint32_t *height)
+uint8_t *inst_images_archive_texture(const uint8_t *rom, size_t size, size_t index, uint32_t *width, uint32_t *height)
 {
     if (size < (size_t)ARCHIVE + 4u * (IMAGES_WORD + 1u)) return nullptr;
     const uint8_t *header = rom + ARCHIVE;
@@ -352,8 +354,9 @@ static uint8_t *archive_texture(const uint8_t *rom, size_t size, size_t index, u
     const uint8_t *record = header + table + index * RECORD_BYTES;
     const int bits = be16s(record + 8), w = be16s(record + 10), h = be16s(record + 12), colours = be16s(record + 14);
     const size_t image = be32(record + 20), palette = be32(record + 24), room = room_total - images;
+    const size_t stride = (size_t)((w + 7) & ~7);
     if (bits != 8 || w < 16 || h < 16 || w > INST_TITLE_MAX || h > INST_TITLE_MAX || colours < 1 || colours > 256 ||
-        image > room || (size_t)w * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
+        image > room || stride * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
         return nullptr;
     uint8_t *out = malloc((size_t)w * (size_t)h * 4);
     if (!out) return nullptr;
@@ -365,13 +368,17 @@ static uint8_t *archive_texture(const uint8_t *rom, size_t size, size_t index, u
         colour[i][2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
         colour[i][3] = word & 1 ? 255 : 0;
     }
-    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
-        const uint8_t pixel = header[images + image + i];
-        if (pixel >= colours) {
-            free(out);
-            return nullptr;
+    for (int y = 0; y < h; ++y) {
+        const uint8_t *src_row = header + images + image + (size_t)y * stride;
+        uint8_t *dst_row = out + (size_t)y * (size_t)w * 4u;
+        for (int x = 0; x < w; ++x) {
+            const uint8_t pixel = src_row[x];
+            if (pixel >= colours) {
+                free(out);
+                return nullptr;
+            }
+            memcpy(dst_row + 4 * x, colour[pixel], 4);
         }
-        memcpy(out + 4 * i, colour[pixel], 4);
     }
     *width = (uint32_t)w;
     *height = (uint32_t)h;
@@ -441,41 +448,170 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
 }
 
 /**
- * Exports the boot pictures from the menu resource archive: images/ui/logo.png is the title picture of inst_title.h
- * and images/ui/legal.png is the notice backdrop, record 1 of the archive's texture table.
+ * Exports the boot pictures from the menu resource archive: images/ui/logo.png is the title picture of inst_title.h,
+ * images/ui/rock.png the cartridge rock, record 1 of the archive's texture table, and images/ui/rock_inset.png the
+ * rock's inset, record 7.
  * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
  * @param size Its length.
  * @param write Writes one new file.
- * @return 0 on success, -1 with errno set. A ROM whose archive lacks either picture is EILSEQ.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks any of the three pictures is EILSEQ.
  */
+/**
+ * Lifts the TUROK RAGE WARS title logo and its baked drop shadow out of the 284x222 precomposed splash against the
+ * aligned 284x183 rock plugged with its 67x73 inset at (18, 110). Matches the 1.0 kTitleLogoBox (31..249, 43..139) and
+ * kTitleLogoRingTaps (6, 12, 260, 268) so images/ui/logo.png is a clean transparent sprite over any aspect ratio.
+ * @param splash Decoded 284x222 RGBA splash.
+ * @param sw Splash width.
+ * @param sh Splash height.
+ * @param rock Decoded 284x183 RGBA rock.
+ * @param rw Rock width.
+ * @param rh Rock height.
+ * @param inset Decoded 67x73 RGBA rock inset.
+ * @param iw Inset width.
+ * @param ih Inset height.
+ * @param out_w Receives lifted logo width.
+ * @param out_h Receives lifted logo height.
+ * @return Malloc'd RGBA buffer, or nullptr when the inputs are synthetic sizes smaller than the cartridge art.
+ */
+static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uint8_t *rock, uint32_t rw, uint32_t rh,
+                                const uint8_t *inset, uint32_t iw, uint32_t ih, uint32_t *out_w, uint32_t *out_h)
+{
+    enum {
+        ART_TOP = 11,
+        INSET_X = 18,
+        INSET_Y = 110,
+        BOX_X0 = 31,
+        BOX_Y0 = 50,
+        BOX_X1 = 249,
+        BOX_Y1 = 146,
+    };
+    static const uint32_t k_taps[4] = {6, 12, 260, 268};
+    if (sw < 284 || sh < ART_TOP + BOX_Y1 || rw < 284 || rh < BOX_Y1)
+        return nullptr;
+    uint8_t *clean = malloc((size_t)rw * (size_t)rh * 4u);
+    if (!clean)
+        return nullptr;
+    memcpy(clean, rock, (size_t)rw * (size_t)rh * 4u);
+    if (inset && INSET_X + iw <= rw && INSET_Y + ih <= rh) {
+        for (uint32_t y = 0; y < ih; ++y) {
+            for (uint32_t x = 0; x < iw; ++x) {
+                const uint8_t *sp = inset + ((size_t)y * iw + x) * 4u;
+                uint8_t *dp = clean + ((size_t)(INSET_Y + y) * rw + (INSET_X + x)) * 4u;
+                if (sp[3])
+                    memcpy(dp, sp, 4u);
+            }
+        }
+    }
+    const uint32_t lw = BOX_X1 - BOX_X0, lh = BOX_Y1 - BOX_Y0;
+    uint8_t *out = calloc((size_t)lw * (size_t)lh, 4u);
+    if (!out) {
+        free(clean);
+        return nullptr;
+    }
+    for (uint32_t y = BOX_Y0; y < BOX_Y1; ++y) {
+        const uint32_t sy = y + ART_TOP;
+        float lit = 0.0f, bare = 0.0f;
+        for (int t = 0; t < 4; ++t) {
+            const uint8_t *fp = splash + ((size_t)sy * (size_t)sw + k_taps[t]) * 4u;
+            const uint8_t *rp = clean + ((size_t)y * rw + k_taps[t]) * 4u;
+            lit += (0.299f * fp[0] + 0.587f * fp[1] + 0.114f * fp[2]) / 255.0f;
+            bare += (0.299f * rp[0] + 0.587f * rp[1] + 0.114f * rp[2]) / 255.0f;
+        }
+        float ring = bare > 1e-3f ? lit / bare : 1.0f;
+        if (ring < 0.0f) ring = 0.0f;
+        if (ring > 1.0f) ring = 1.0f;
+        for (uint32_t x = BOX_X0; x < BOX_X1; ++x) {
+            const uint8_t *fp = splash + ((size_t)sy * (size_t)sw + x) * 4u;
+            const uint8_t *rp = clean + ((size_t)y * rw + x) * 4u;
+            const float fr = fp[0] / 255.0f, fg = fp[1] / 255.0f, fb = fp[2] / 255.0f;
+            const float gr = (rp[0] / 255.0f) * ring, gg = (rp[1] / 255.0f) * ring, gb = (rp[2] / 255.0f) * ring;
+            const float dr = fr - gr, dg = fg - gg, db = fb - gb;
+            const float dist = sqrtf(dr * dr + dg * dg + db * db) * 255.0f;
+            float a = (dist - 18.0f) / 26.0f;
+            if (a < 0.0f) a = 0.0f;
+            if (a > 1.0f) a = 1.0f;
+            const float lr = 0.299f * gr + 0.587f * gg + 0.114f * gb;
+            const float lf = 0.299f * fr + 0.587f * fg + 0.114f * fb;
+            uint8_t *dp = out + ((size_t)(y - BOX_Y0) * lw + (x - BOX_X0)) * 4u;
+            if (fr <= gr + 6.0f / 255.0f && fg <= gg + 6.0f / 255.0f && fb <= gb + 6.0f / 255.0f &&
+                lr > 20.0f / 255.0f) {
+                float sa = (1.0f - lf / lr) * a;
+                if (sa < 0.0f) sa = 0.0f;
+                if (sa > 1.0f) sa = 1.0f;
+                dp[0] = dp[1] = dp[2] = 0;
+                dp[3] = (uint8_t)lroundf(sa * 255.0f);
+            } else {
+                dp[0] = fp[0];
+                dp[1] = fp[1];
+                dp[2] = fp[2];
+                dp[3] = (uint8_t)lroundf(a * 255.0f);
+            }
+        }
+    }
+    free(clean);
+    *out_w = lw;
+    *out_h = lh;
+    return out;
+}
+
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
 {
     char dir[4096], path[4096];
-    uint32_t width = 0, height = 0;
     if (!stage || !rom || !write) {
         errno = EINVAL;
         return -1;
     }
     if (ui_dir(stage, dir, sizeof dir)) return -1;
     int w = 0, h = 0;
-    uint8_t *logo = inst_title_decode(rom, size, &w, &h);
-    if (!logo) {
+    uint8_t *splash = inst_title_decode(rom, size, &w, &h);
+    if (!splash) {
         errno = EILSEQ;
         return -1;
     }
+    uint32_t rw = 0, rh = 0, iw = 0, ih = 0;
+    uint8_t *rock = inst_images_archive_texture(rom, size, ROCK_RECORD, &rw, &rh);
+    uint8_t *inset = rock ? inst_images_archive_texture(rom, size, ROCK_INSET_RECORD, &iw, &ih) : nullptr;
+    if (!rock || !inset) {
+        free(splash);
+        free(rock);
+        free(inset);
+        errno = EILSEQ;
+        return -1;
+    }
+    uint32_t lw = (uint32_t)w, lh = (uint32_t)h;
+    uint8_t *lifted = lift_title_logo(splash, w, h, rock, rw, rh, inset, iw, ih, &lw, &lh);
+    uint8_t *logo_pixels = lifted ? lifted : splash;
     int bad = snprintf(path, sizeof path, "%s/logo.png", dir) >= (int)sizeof path ||
-              write_rgba(path, (uint32_t)w, (uint32_t)h, logo, write);
-    free(logo);
-    if (bad) return -1;
-    uint8_t *legal = archive_texture(rom, size, LEGAL_RECORD, &width, &height);
-    if (!legal) {
-        errno = EILSEQ;
-        return -1;
-    }
-    bad = snprintf(path, sizeof path, "%s/legal.png", dir) >= (int)sizeof path || write_rgba(path, width, height, legal, write);
-    free(legal);
+              write_rgba(path, lw, lh, logo_pixels, write);
+    if (!bad)
+        bad = snprintf(path, sizeof path, "%s/rock.png", dir) >= (int)sizeof path ||
+              write_rgba(path, rw, rh, rock, write);
+    if (!bad)
+        bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
+              write_rgba(path, iw, ih, inset, write);
+    free(lifted);
+    free(splash);
+    free(rock);
+    free(inset);
     return bad ? -1 : 0;
+}
+
+int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *first)
+{
+    int low = width, high = -1;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            if (rgba[((size_t)y * (size_t)width + (size_t)x) * 4 + 3]) {
+                if (x < low) low = x;
+                if (x > high) high = x;
+            }
+    if (high < 0) {
+        *first = 0;
+        return 0;
+    }
+    *first = low;
+    return high - low + 1;
 }
 
 /* The font sprite of the world's sprite group and the atlas the UI reads: 16 by 6 cells of 24 pixels, characters 32 to 127. */
@@ -501,7 +637,7 @@ static const uint8_t k_font_pairs[FONT_PAIRS][2] = {
 
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
 {
-    char dir[4096], path[4096];
+    char dir[4096], path[4096], widths_path[4096];
     size_t count = 0;
     if (!stage || !world || !write) {
         errno = EINVAL;
@@ -515,7 +651,14 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
     memset(glyph_of, 0xff, sizeof glyph_of);
     for (size_t i = 0; i < FONT_PAIRS; ++i) glyph_of[k_font_pairs[i][0]] = k_font_pairs[i][1];
     if (ui_dir(stage, dir, sizeof dir)) return -1;
-    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path) {
+    char data_dir[4096];
+    if (snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (make_dir(data_dir)) return -1;
+    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path ||
+        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_FONT_WIDTHS, stage) >= (int)sizeof widths_path) {
         errno = ENAMETOOLONG;
         return -1;
     }
@@ -538,6 +681,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
             return -1;
         }
         int result = 0;
+        uint8_t widths[FONT_COLUMNS * FONT_ROWS] = {0};
         for (unsigned c = FONT_FIRST; !result && c < FONT_FIRST + FONT_COLUMNS * FONT_ROWS; ++c) {
             if (glyph_of[c] == 0xff) continue;
             int gw = 0, gh = 0;
@@ -550,13 +694,18 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
             }
             const size_t cell_x = (size_t)((c - FONT_FIRST) % FONT_COLUMNS) * FONT_CELL;
             const size_t cell_y = (size_t)((c - FONT_FIRST) / FONT_COLUMNS) * FONT_CELL;
-            for (int y = 0; y < gh; ++y)
-                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4, glyph + (size_t)y * (size_t)gw * 4,
-                       (size_t)gw * 4);
+            /* The glyph sits left aligned in its cell after its clear columns are trimmed, and the trimmed width is kept. */
+            int first = 0;
+            const int inked = inst_images_glyph_trim(glyph, gw, gh, &first);
+            widths[c - FONT_FIRST] = (uint8_t)inked;
+            for (int y = 0; inked && y < gh; ++y)
+                memcpy(atlas + ((cell_y + (size_t)y) * width + cell_x) * 4,
+                       glyph + ((size_t)y * (size_t)gw + (size_t)first) * 4, (size_t)inked * 4);
             free(glyph);
         }
         free(owned);
         if (!result) result = write_rgba(path, (uint32_t)width, (uint32_t)height, atlas, write);
+        if (!result && write(widths_path, widths, sizeof widths)) result = -1;
         free(atlas);
         return result;
     }

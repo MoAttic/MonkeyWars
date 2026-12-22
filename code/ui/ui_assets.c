@@ -28,6 +28,8 @@ struct UI_Assets {
     Pack_Image font_pixels;
     MoTechImage font_image;
     UI_Font font;
+    Pack_Image art_pixels[UI_ART_COUNT];
+    MoTechImage art[UI_ART_COUNT];
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     int image_count;
 };
@@ -85,6 +87,8 @@ void UI_AssetsFree(UI_Assets *assets)
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)
         Pack_ImageFree(&assets->skin_pixels[i]);
     Pack_ImageFree(&assets->font_pixels);
+    for (int i = 0; i < UI_ART_COUNT; i++)
+        Pack_ImageFree(&assets->art_pixels[i]);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
         free(assets->images[i].composed);
@@ -120,10 +124,20 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
         assets->skin[i] = (MoTechImage){assets->skin_pixels[i].width, assets->skin_pixels[i].height,
                                         assets->skin_pixels[i].rgba};
     }
+    uint8_t widths[UI_FONT_COUNT];
     int status = Pack_ImageLoad(vfs, UI_FONT_PATH, &assets->font_pixels);
+    if (status == MOTECH_OK)
+        status = UI_AssetsFontWidths(vfs, widths);
     if (status == MOTECH_OK) {
         assets->font_image = (MoTechImage){assets->font_pixels.width, assets->font_pixels.height, assets->font_pixels.rgba};
-        status = UI_FontInit(&assets->font, &assets->font_image);
+        status = UI_FontInit(&assets->font, &assets->font_image, widths);
+    }
+    static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
+    for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
+        status = Pack_ImageLoad(vfs, art_path[i], &assets->art_pixels[i]);
+        if (status == MOTECH_OK)
+            assets->art[i] = (MoTechImage){assets->art_pixels[i].width, assets->art_pixels[i].height,
+                                           assets->art_pixels[i].rgba};
     }
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
@@ -134,16 +148,41 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
 }
 
 /**
- * Builds assets over borrowed images, one per skin and the font atlas. Used by tests and by a host that decodes the
- * pictures itself. The images must outlive the assets.
+ * Reads UI_FONT_WIDTHS_PATH through the VFS into widths.
+ * @param vfs the vfs
+ * @param widths receives UI_FONT_COUNT bytes on success
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_AssetsFontWidths(MoTechVfs *vfs, uint8_t widths[UI_FONT_COUNT])
+{
+    if (!vfs || !widths)
+        return MOTECH_ERR_INVALID;
+    void *bytes = nullptr;
+    size_t size = 0;
+    const int status = motech_vfs_read(vfs, UI_FONT_WIDTHS_PATH, &bytes, &size);
+    if (status != MOTECH_OK)
+        return status;
+    const bool whole = size == UI_FONT_COUNT;
+    if (whole)
+        memcpy(widths, bytes, UI_FONT_COUNT);
+    motech_vfs_free(bytes);
+    return whole ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Builds assets over borrowed images, one per skin, the font atlas with its glyph widths and one per wallpaper art. Used
+ * by tests and by a host that decodes the pictures itself. The images must outlive the assets.
  * @param skins the skins
  * @param font_atlas the font atlas
+ * @param font_widths the inked columns of each character
+ * @param art the wallpaper images
  * @param out the out
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas, UI_Assets **out)
+int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas,
+                    const uint8_t font_widths[UI_FONT_COUNT], const MoTechImage art[UI_ART_COUNT], UI_Assets **out)
 {
-    if (!skins || !font_atlas || !out)
+    if (!skins || !font_atlas || !font_widths || !art || !out)
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     UI_Assets *assets = calloc(1, sizeof *assets);
@@ -156,8 +195,15 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
         }
         assets->skin[i] = skins[i];
     }
+    for (int i = 0; i < UI_ART_COUNT; i++) {
+        if (!art[i].rgba) {
+            free(assets);
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        assets->art[i] = art[i];
+    }
     assets->font_image = *font_atlas;
-    const int status = UI_FontInit(&assets->font, &assets->font_image);
+    const int status = UI_FontInit(&assets->font, &assets->font_image, font_widths);
     if (status != MOTECH_OK) {
         free(assets);
         return status;
@@ -309,6 +355,19 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key)
 {
     const ImageSlot *slot = slot_of(assets, key);
     return slot ? &slot->image : nullptr;
+}
+
+/**
+ * Returns a wallpaper image.
+ * @param assets the assets
+ * @param which the art
+ * @return the pointer, or nullptr for no assets or an art out of range
+ */
+const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which)
+{
+    if (!assets || which < 0 || which >= UI_ART_COUNT)
+        return nullptr;
+    return &assets->art[which];
 }
 
 /**

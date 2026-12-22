@@ -16,6 +16,7 @@
 #define INST_IMAGES_UI_DIR "images/ui"
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
+#define INST_IMAGES_FONT_WIDTHS "data/ui_font_widths.bin"
 
 /**
  * Writes one new file. The callback refuses an existing path.
@@ -64,16 +65,40 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
 int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
 
 /**
- * Exports the boot pictures of the menu resource archive: stage/images/ui/logo.png is the title picture and
- * stage/images/ui/legal.png the notice backdrop.
+ * Exports the boot pictures of the menu resource archive: stage/images/ui/logo.png is the title picture,
+ * stage/images/ui/rock.png the cartridge rock (archive record 1) and stage/images/ui/rock_inset.png its inset (record 7).
  *
  * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
  * @param size Its length.
  * @param write Writes one new file.
- * @return 0 on success, -1 with errno set. A ROM whose archive lacks either picture is EILSEQ.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks any of the three pictures is EILSEQ.
  */
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+
+/**
+ * Decodes one 8 bit colour indexed texture of the menu resource archive. A colour whose 5551 alpha bit is clear is
+ * transparent.
+ *
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param index The record of the archive's texture table.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return A malloc'd RGBA buffer the caller frees, nullptr for a record that does not read.
+ */
+uint8_t *inst_images_archive_texture(const uint8_t *rom, size_t size, size_t index, uint32_t *width, uint32_t *height);
+
+/**
+ * Measures the inked columns of one RGBA glyph.
+ *
+ * @param rgba The pixels, 4 bytes each, row by row.
+ * @param width Pixels in a row.
+ * @param height Rows.
+ * @param first Receives the first column holding a pixel with alpha, 0 for a clear glyph.
+ * @return The count of columns from the first to the last inked one, 0 for a clear glyph.
+ */
+int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *first);
 
 /**
  * Renders every skin of the shared theme, from MWUI_SKIN_PANEL through MWUI_SKIN_COUNT minus one, at its pack path
@@ -88,7 +113,9 @@ int inst_images_export_skins(const char *stage, InstWriteFile write);
 /**
  * Exports the game's text font as stage/images/ui/font.png: a 16 column by 6 row grid of 24 by 24 cells holding the
  * characters 32 to 127 row by row, drawn from the glyphs of sprite 2 of the world's sprite group through the game's
- * character to glyph table. A character the table does not name stays a clear cell.
+ * character to glyph table. A character the table does not name stays a clear cell. Each glyph is trimmed of its clear
+ * columns and sits left aligned in its cell. stage/data/ui_font_widths.bin holds 96 bytes, byte i being the inked columns of
+ * character 32 + i, 0 for a clear cell.
  *
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.

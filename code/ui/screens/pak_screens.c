@@ -369,7 +369,7 @@ void UI_ScreensPak(void)
                                        .build = Pak_PageBuild,
                                        .text = Pak_PageText};
     static const UI_ScreenDef dialog = {.owner = PAK_OWNER_DIALOG,
-                                        .backdrop = UI_BACKDROP_GLASS,
+                                        .backdrop = UI_BACKDROP_LIVE,
                                         .layer = UI_LAYER_NOTICE,
                                         .name = "Controller Pak dialog",
                                         .build = Pak_PageBuild,

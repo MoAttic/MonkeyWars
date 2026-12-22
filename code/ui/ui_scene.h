@@ -6,30 +6,34 @@
 
 #include "motech/render.h"
 #include "mwui_input.h"
+#include "mwui_transition.h"
 #include "ui_assets.h"
 
 /**
  * @module The declarative menu the game has up, one scene per layer.
  *
- * A screen is a constant MwuiNode tree. The game sets a scene on a layer and clears it. Every frame the present asks
+ * A screen is a constant MwuiNode tree. The game sets a scene on a layer and dismisses it. Every frame the present asks
  * UI_SceneEmit to draw the layers from the HUD up to the notice: each scene is centred in the target at the one scale that
- * fits the design size, solved, and drawn through draw_quad and draw_9slice of the renderer table. Skins, images and the
- * font come from UI_Assets, loaded from images/ui through the VFS. Input goes to the topmost layer that holds a scene. Any
- * thread may set and clear.
+ * fits the design size, solved, and drawn through draw_quad and draw_9slice of the renderer table. Skins, images, the
+ * wallpapers and the font come from UI_Assets, loaded from images/ui through the VFS. Input goes to the topmost layer that
+ * holds a scene. Any thread may set and clear.
+ *
+ * Each layer holds a lifecycle (mwui_transition.h). A set scene opens, a dismissed scene closes and is cleared when its
+ * closing ends, and the game steps every layer once a menu tick with UI_SceneTick. Only the panels of a scene scale by the
+ * open fractions, about their own centre. The wallpaper never scales.
  */
 
 /**
  * The scene.
  * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
- * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero.
+ * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero. backdrop is one of
+ *            UI_BACKDROP_BLACK to UI_BACKDROP_LIVE.
  */
 typedef struct UI_Scene {
     const MwuiNode *root;
     const MwuiTheme *theme;
     float design_w, design_h;
     int focus_id;
-    bool animated;
-    float open_x, open_y;
     int backdrop;
     /* The words of a text key, or nullptr when there are none. */
     const char *(*text)(void *user, const char *key);
@@ -38,14 +42,18 @@ typedef struct UI_Scene {
     void *user;
 } UI_Scene;
 
-/** What a scene lays behind its tree, edge to edge of the target. */
+/**
+ * What a scene lays behind its tree, edge to edge of the target.
+ * BLACK is opaque black. TITLE is the rock zoomed to cover, graded to calm stone under a smooth vignette. ROCK is the
+ * rock zoomed to cover with one uniform scale, centred across and biased down, with its inset image on it. LOADOUT is the
+ * dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it.
+ */
 enum {
-    UI_BACKDROP_NONE = 0,
-    UI_BACKDROP_SCANLINES,
-    UI_BACKDROP_LOADOUT,
+    UI_BACKDROP_BLACK = 0,
+    UI_BACKDROP_TITLE,
     UI_BACKDROP_ROCK,
-    UI_BACKDROP_OBSIDIAN,
-    UI_BACKDROP_GLASS
+    UI_BACKDROP_LOADOUT,
+    UI_BACKDROP_LIVE
 };
 
 /** Layer stack order for declarative UI screens, the lowest drawn first. */
@@ -61,20 +69,30 @@ constexpr int UI_SCENE_MAX_BOXES = 256;
 
 /**
  * Sets the scene of a layer.
- * @behavior Replaces any scene of that layer and starts its focus at focus_id.
- * @invariant False for a layer out of range, a scene with no tree, theme or words, or a design size of zero.
+ * @behavior Replaces any scene of that layer, starts its focus at focus_id and starts its opening from nothing. The open
+ *           sound is reported by the next UI_SceneTick.
+ * @invariant False for a layer out of range, a scene with no tree, theme or words, a backdrop out of range or a design
+ *            size of zero.
  */
 bool UI_SceneSet(int layer, const UI_Scene *scene);
 
 /**
- * Takes the scene of a layer down.
- * @behavior Forgets that layer's scene and focus.
+ * Updates the scene of a layer in place without restarting its opening transition.
+ * @behavior Replaces the tree, callbacks, backdrop and focus of an active layer while keeping its current lifecycle state.
+ *           When a handoff is pending and not yet swapped, updates the incoming scene.
+ * @invariant False for a layer out of range, an empty or closing layer, or a scene UI_SceneSet would refuse.
+ */
+bool UI_SceneUpdate(int layer, const UI_Scene *scene);
+
+/**
+ * Takes the scene of a layer down at once.
+ * @behavior Forgets that layer's scene, focus and lifecycle with no closing.
  * @invariant Safe when the layer holds no scene or is out of range.
  */
 void UI_SceneClear(int layer);
 
 /**
- * Takes every scene down.
+ * Takes every scene down at once.
  * @behavior Forgets every layer.
  * @invariant Safe when no scene is up.
  */
@@ -82,15 +100,49 @@ void UI_SceneClearAll(void);
 
 /**
  * The topmost layer that holds a scene.
- * @behavior Returns UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, whichever is highest and held, or -1 for none.
+ * @behavior Returns UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, whichever is highest and held, or -1 for none. A
+ *           closing scene is held until its closing ends.
  * @invariant Changes nothing.
  */
 int UI_SceneTopLayer(void);
 
 /**
+ * Steps every layer once.
+ * @behavior Advances the lifecycle of every held scene by one menu tick and the handoffs in flight. A scene whose closing
+ *           ends is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and the sets and dismissals since the last
+ *           tick raised: the open and close sounds, OPENED and CLOSED.
+ * @invariant events may be nullptr. Safe when no scene is up.
+ */
+void UI_SceneTick(int *events);
+
+/**
+ * Starts the closing of a layer.
+ * @behavior The scene stays drawn and closes by the cartridge's curve. UI_SceneTick clears it and reports
+ *           MWUI_EVENT_CLOSED on the tick the closing ends.
+ * @invariant False for a layer out of range, with no scene or already closing. Cancels a handoff in flight.
+ */
+bool UI_SceneDismiss(int layer);
+
+/**
+ * Swaps the scene of a layer under a handoff.
+ * @behavior Copies next. The next UI_SceneTick swaps the layer to it, closes the outgoing one and opens the incoming one
+ *           in that one tick (mwui_handoff_step), so no tick shows both scenes and none shows neither.
+ * @invariant False for a layer out of range or with no scene, a layer that is closing, or a next scene that UI_SceneSet
+ *            would refuse.
+ */
+bool UI_SceneHandoff(int layer, const UI_Scene *next);
+
+/**
+ * Tells whether a layer has finished moving.
+ * @behavior True when the layer is open or holds no scene.
+ * @invariant False for a layer out of range. Changes nothing.
+ */
+bool UI_SceneSettled(int layer);
+
+/**
  * Applies one menu input to the topmost scene.
  * @behavior Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
- * @invariant False when no scene is up or its tree does not solve.
+ * @invariant False when no scene is up, the topmost scene is closing or its tree does not solve.
  */
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
 
@@ -100,23 +152,6 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
  * @invariant The scene takes the input at its full size even while it opens.
  */
 bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction *out);
-
-/** How long a whoosh note holds the scene back, in milliseconds. */
-constexpr int UI_SCENE_WHOOSH_HOLD_MS = 80;
-
-/**
- * Notes that the menu whoosh sweep is on screen.
- * @behavior The scene draws nothing for UI_SCENE_WHOOSH_HOLD_MS after a note.
- * @invariant Each draw of the sweep renews the note.
- */
-void UI_SceneWhooshNote(void);
-
-/**
- * Ends the whoosh hold.
- * @behavior The scene draws again at once.
- * @invariant Safe when no note is held.
- */
-void UI_SceneWhooshClear(void);
 
 /**
  * The focusable row under a point.
@@ -163,13 +198,6 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity);
 int UI_SceneFocus(int layer);
 
 /**
- * Sets the open fractions of an animated scene.
- * @behavior Stores the width and height fractions the next emit draws the layer's scene at.
- * @invariant Nothing happens when the layer holds no scene or it is not animated.
- */
-void UI_SceneSetOpen(int layer, float open_x, float open_y);
-
-/**
  * Tests for a scene.
  * @behavior Returns true while any layer holds a scene.
  * @invariant Changes nothing.
@@ -177,36 +205,27 @@ void UI_SceneSetOpen(int layer, float open_x, float open_y);
 bool UI_SceneActive(void);
 
 /**
+ * Sets the cover over every layer.
+ * @behavior The next emits end with a quad of MWUI_COLOR_FADE at this share of opaque, drawn over every layer. 0 draws
+ *           none and 1 covers the target.
+ * @invariant A level outside 0 to 1 is held to the nearer end. A level that is not a number is 0.
+ */
+void UI_SceneFade(float level);
+
+/**
+ * Tells the scene whether a match is behind the menu.
+ * @behavior A UI_BACKDROP_LIVE scene dims the match when live and wears the rock when not.
+ * @invariant Starts false.
+ */
+void UI_SceneSetWorld(bool live);
+
+/**
  * Draws the scenes.
- * @behavior Emits the backdrop, the skins, the bars, the images and the words of each layer's scene from the HUD up through
- *           the renderer table, inside a begin_frame and end_frame the caller owns.
- * @invariant Returns MOTECH_OK for no scene or a held whoosh. A missing skin, image, word or glyph is the error of the
- *            call, nothing is substituted.
+ * @behavior Emits the backdrop, the skins, the bars, the images, the keycaps and the words of each layer's scene from the
+ *           HUD up through the renderer table, then the fade cover, inside a begin_frame and end_frame the caller owns.
+ * @invariant Returns MOTECH_OK for no scene. A missing skin, image, word or glyph is the error of the call, nothing is
+ *            substituted.
  */
 int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h);
-
-/** Which layer of a game screen to draw. */
-enum { UI_LAYER_UNDER = 0, UI_LAYER_OVER };
-
-/**
- * The layers a game screen wears without a tree of its own.
- * @behavior Names the backdrop, the part (under or over the screen's art), the sidebar rectangle in target pixels and the
- *           design height the skin texels are scaled against.
- * @invariant design_h is above zero. An empty sidebar rectangle draws no sidebar.
- */
-typedef struct UI_Layers {
-    int backdrop;
-    int part;
-    float sidebar[4];
-    float design_h;
-} UI_Layers;
-
-/**
- * Draws the layers.
- * @behavior Emits the backdrop under, or the scanlines, inset frame and sidebar over, a game screen.
- * @invariant Same error rule as UI_SceneEmit.
- */
-int UI_LayersEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, const UI_Layers *layers, float target_w,
-                  float target_h);
 
 #endif

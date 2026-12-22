@@ -86,6 +86,8 @@ int main(void) {
     for (int i = 0; i < 13; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
+        Test_Check(s_defs[i].backdrop == UI_BACKDROP_ROCK && s_defs[i].layer == UI_LAYER_MENU,
+                   "each options page is solid rock on the menu layer");
         const MwuiNode *root = s_defs[i].build(s_defs[i].state, &focus);
         Test_Check(root && root->child_count == page->count + 1 && focus >= 1, "each page builds a tree with a focus");
         for (int r = 0; r < page->count; ++r) {

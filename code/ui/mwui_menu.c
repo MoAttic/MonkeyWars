@@ -81,6 +81,29 @@ typedef struct {
     float w, h;
 } Size;
 
+/* A panel without stretch in a VBOX or HBOX is centred at its own size on the cross axis. */
+static int is_free_panel(const MwuiNode *parent, const MwuiNode *child)
+{
+    return (parent->kind == MWUI_VBOX || parent->kind == MWUI_HBOX) && child->kind == MWUI_PANEL && !child->stretch;
+}
+
+/* A width held between the theme's panel_min_w and panel_max_w at a scale. */
+static float panel_band(const MwuiTheme *theme, float scale, float w)
+{
+    const float lo = theme->spacing.panel_min_w * scale, hi = theme->spacing.panel_max_w * scale;
+    return w < lo ? lo : w > hi ? hi : w;
+}
+
+float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box)
+{
+    if (!panel || !theme || !isfinite(scale) || !(scale > 0.0f) || !isfinite(box))
+        return 0.0f;
+    if (panel->stretch)
+        return box;
+    const float w = panel_band(theme, scale, measured);
+    return w > box ? box : w;
+}
+
 static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
 {
     Size s = {0, 0};
@@ -106,7 +129,9 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
         float main = 0, cross = 0;
         const int horizontal = n->kind == MWUI_HBOX;
         for (int i = 0; i < count; i++) {
-            const Size c = measure(&n->children[i], theme, scale, depth + 1);
+            Size c = measure(&n->children[i], theme, scale, depth + 1);
+            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]))
+                c.w = panel_band(theme, scale, c.w);
             main += horizontal ? c.w : c.h;
             const float x = horizontal ? c.h : c.w;
             if (x > cross)
@@ -195,11 +220,12 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
     const int count = n->child_count;
     const int horizontal = n->kind == MWUI_HBOX;
     const float room = horizontal ? in.x1 - in.x0 : in.y1 - in.y0;
-    float size[MAX_CHILDREN];
+    float size[MAX_CHILDREN], cross[MAX_CHILDREN];
     float fixed = 0, weighted = 0, weight_sum = 0;
     for (int i = 0; i < count; i++) {
         const Size c = measure(&n->children[i], s->theme, s->scale, depth + 1);
         size[i] = horizontal ? c.w : c.h;
+        cross[i] = horizontal ? c.h : c.w;
         if (n->children[i].weight > 0.0f) {
             weighted += size[i];
             weight_sum += n->children[i].weight;
@@ -234,11 +260,24 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
     for (int i = 0; i < count; i++) {
         MwuiRect r = in;
         if (horizontal) {
-            r.x0 = at;
-            r.x1 = at + size[i];
+            r.x0 = at > in.x1 ? in.x1 : at;
+            r.x1 = at + size[i] > in.x1 ? in.x1 : at + size[i];
         } else {
-            r.y0 = at;
-            r.y1 = at + size[i];
+            r.y0 = at > in.y1 ? in.y1 : at;
+            r.y1 = at + size[i] > in.y1 ? in.y1 : at + size[i];
+        }
+        if (is_free_panel(n, &n->children[i])) {
+            if (horizontal) { /* the cross axis is the height: the panel keeps its own, centred */
+                const float room_y = in.y1 - in.y0;
+                const float h = cross[i] > room_y ? room_y : cross[i];
+                r.y0 = in.y0 + (room_y - h) * 0.5f;
+                r.y1 = r.y0 + h;
+            } else {
+                const float room_x = in.x1 - in.x0;
+                const float w = mwui_panel_cross(&n->children[i], s->theme, s->scale, cross[i], room_x);
+                r.x0 = in.x0 + (room_x - w) * 0.5f;
+                r.x1 = r.x0 + w;
+            }
         }
         at += size[i] + gap;
         place(s, &n->children[i], r, depth + 1);

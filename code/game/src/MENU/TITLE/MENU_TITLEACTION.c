@@ -15,6 +15,7 @@
 #include "motech/status.h"
 #include "sys/sys_frame.h"
 #include "ui/screens/title_state.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 /* The pages the main menu leaves to. */
@@ -87,20 +88,21 @@ static int title_boot(const MwuiAction *action) {
 }
 
 /**
- * Answers an action on the press any button page: the title ends and the main menu opens on a fresh game state.
+ * Answers an action on the press any button page: the title fades out. The main menu opens when the fade has covered the
+ * screen (G_MenuTitleTick) and fades in.
  * @param action The solved action.
- * @return MOTECH_OK or the status of the screen change.
+ * @return MOTECH_OK.
  */
 static int title_press(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    G_BootPress();
-    int status = UI_ScreenClose(TITLE_OWNER_PRESS);
-    if (status != MOTECH_OK) {
-        return status;
+    if (!TitleFade_Start(TITLE_FADE_OUT)) {
+        return MOTECH_OK;
     }
-    return title_go(TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN);
+    G_BootPress();
+    UI_SceneFade(TitleFade_Level());
+    return MOTECH_OK;
 }
 
 /**
@@ -112,7 +114,13 @@ int G_MenuTitleSkip(void) {
     if (status != MOTECH_OK) {
         return status;
     }
-    return title_go(TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN);
+    if (UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
+        status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    return UI_ScreenOpen(TITLE_OWNER_MAIN);
 }
 
 /**
@@ -264,22 +272,80 @@ static int title_exit(TitleExit exit) {
     }
     TitleWhoosh_Reset();
     whoosh_voice = 0;
-    return title_go(TITLE_OWNER_MAIN, TITLE_OWNER_BACKDROP);
+    const int status = title_go(TITLE_OWNER_MAIN, TITLE_OWNER_PRESS);
+    if (status == MOTECH_OK && TitleFade_Start(TITLE_FADE_IN)) {
+        UI_SceneFade(TitleFade_Level());
+    }
+    return status;
 }
 
 /**
  * Steps the whoosh once a game tick: one frame a tick whatever the picture rate, the exit once the sweep has covered the
  * menu and, for Quit, the cue has ended.
+ * @return MOTECH_OK or the status of the refused screen change.
  */
-void G_MenuTitleTick(void) {
+static int title_tick_whoosh(void) {
     if (TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE) {
-        return;
+        return MOTECH_OK;
     }
     const int sounding = whoosh_voice != 0 && S_EventState(whoosh_voice) != 0;
     const TitleExit exit = TitleWhoosh_Step(sounding);
-    const int status = exit != TITLE_EXIT_NONE ? title_exit(exit) : UI_ScreenRefresh(TITLE_OWNER_MAIN);
+    return exit != TITLE_EXIT_NONE ? title_exit(exit) : UI_ScreenRefresh(TITLE_OWNER_MAIN);
+}
+
+/**
+ * Steps the title fade once a game tick and hands its level to the scene. The tick a fade out covers the screen, the press
+ * page closes, the main menu opens on a fresh game state and a fade in starts.
+ * @return MOTECH_OK or the status of the refused screen change.
+ */
+static int title_tick_fade(void) {
+    if (TitleFade_Phase() == TITLE_FADE_IDLE) {
+        return MOTECH_OK;
+    }
+    const int covered = TitleFade_Step();
+    UI_SceneFade(TitleFade_Level());
+    if (!covered) {
+        return MOTECH_OK;
+    }
+    int status = UI_ScreenClose(TITLE_OWNER_PRESS);
+    if (status == MOTECH_OK && UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
+        status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
+    }
+    if (status == MOTECH_OK) {
+        status = UI_ScreenOpen(TITLE_OWNER_MAIN);
+    }
+    if (status == MOTECH_OK && TitleFade_Start(TITLE_FADE_IN)) {
+        UI_SceneFade(TitleFade_Level());
+    }
+    return status;
+}
+
+/**
+ * Steps the press prompt blink once a game tick while the press page is the top of the menu layer, and rebuilds the page on
+ * the tick the prompt turns on or off. Off the page the blink starts over.
+ * @return MOTECH_OK or the status of the refresh.
+ */
+static int title_tick_prompt(void) {
+    if (UI_ScreenTop(UI_LAYER_MENU) != TITLE_OWNER_PRESS) {
+        TitlePrompt_Reset();
+        return MOTECH_OK;
+    }
+    return TitlePrompt_Tick() ? UI_ScreenRefresh(TITLE_OWNER_PRESS) : MOTECH_OK;
+}
+
+/**
+ * Steps the title once a game tick: the whoosh, the fade and the press prompt blink.
+ */
+void G_MenuTitleTick(void) {
+    int status = title_tick_whoosh();
+    if (status == MOTECH_OK) {
+        status = title_tick_fade();
+    }
+    if (status == MOTECH_OK) {
+        status = title_tick_prompt();
+    }
     if (status != MOTECH_OK) {
-        fprintf(stderr, "title whoosh tick failed: status %d\n", status);
+        fprintf(stderr, "title tick failed: status %d\n", status);
         abort();
     }
 }

@@ -21,6 +21,7 @@ typedef enum {
     MWUI_SKIN_PANEL,
     MWUI_SKIN_BUTTON,
     MWUI_SKIN_BUTTON_FOCUS,
+    MWUI_SKIN_FOCUS_BAR,    /* the highlight bar drawn under a focused row, a 9 rect whose edges tile */
     MWUI_SKIN_SLIDER_TRACK,
     MWUI_SKIN_SLIDER_FILL,
     MWUI_SKIN_SCROLL_TRACK,
@@ -32,9 +33,6 @@ typedef enum {
     MWUI_SKIN_SIDEBAR,      /* the Trial Catalog sidebar with its 20 texel diagonal bevel */
     MWUI_SKIN_BACKDROP,     /* the dark steel Bayer gradient every loadout bay shares, one column of tiles */
     MWUI_SKIN_SCANLINES,    /* 4 texel pitch, 2 texel dark lines, drawn full bleed over a screen */
-    MWUI_SKIN_ROCK,         /* the stone wall behind the front end pages, tiled both ways, full bleed */
-    MWUI_SKIN_OBSIDIAN,     /* the black volcanic glass behind the options pages, tiled both ways, full bleed */
-    MWUI_SKIN_GLASS,        /* the translucent smoked glass laid over a paused match, tiled both ways, full bleed */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -45,6 +43,7 @@ typedef enum {
     MWUI_COLOR_TEXT_SHADOW,
     MWUI_COLOR_BACKDROP_DIM,
     MWUI_COLOR_RIM,
+    MWUI_COLOR_FADE, /* the cover the scene fades to and from, opaque black */
     MWUI_COLOR_COUNT
 } MwuiColor;
 
@@ -79,6 +78,8 @@ typedef struct {
     float row_h;     /* the height of a label, button or slider row */
     float slider_w;  /* the least width of a slider */
     float scroll_w;  /* the width of a scroll bar */
+    float panel_min_w; /* the least width of a centred panel, in design units of the 426 by 240 design */
+    float panel_max_w; /* the widest a centred panel grows, in the same units */
 } MwuiSpacing;
 
 typedef struct {
@@ -98,7 +99,7 @@ const MwuiSkinSpec *mwui_theme_skin(const MwuiTheme *theme, MwuiSkin skin);
 /* The Artist audit. Writes one line per defect into report (when not NULL, always NUL ended, cut at capacity) and returns
  * the defect count. A clean table answers 0. It checks that each skin has a pack path and a size, that its insets are not
  * negative and leave a centre, that no two skins share a pack path, that every color is visible, that the focus color
- * differs from the plain one and that every spacing number is above zero. */
+ * differs from the plain one, that every spacing number is above zero and that the panel width range is not inverted. */
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity);
 
 #ifdef __cplusplus

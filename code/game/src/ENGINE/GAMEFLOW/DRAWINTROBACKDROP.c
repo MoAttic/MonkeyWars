@@ -55,7 +55,7 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_pakStartButtonLatched = 1;
     g_pakScanActive = 0;
     gameSession->timer = g_introInitialFadeTimer;
-    G_ScreenSwitch(29);
+    g_pakRecheckRequested = 1;
 }
 
 void Session_ExitSessionAndDisablePaks(void *session) {

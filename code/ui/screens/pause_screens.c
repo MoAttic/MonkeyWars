@@ -8,6 +8,7 @@
  * drops is a property of the build, never a patch of the drawn rows.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "motech/status.h"
@@ -22,6 +23,9 @@ typedef struct PauseTree {
     MwuiNode page[4];
     MwuiNode root;
 } PauseTree;
+
+/** The cartridge draws the pause panel 1.75 times its normal size: a design row of 12 becomes 21. */
+#define PAUSE_ZOOM_ROW_H 21.0f
 
 static PauseTree s_root, s_compact, s_match, s_tab, s_rules, s_start, s_quit, s_skip;
 
@@ -115,9 +119,13 @@ static MwuiNode pause_group(MwuiKind kind, MwuiSkin skin, const MwuiNode *childr
  * Writes the root of a flat screen: a panel over the first count rows.
  * @param tree The screen's storage.
  * @param count The rows written.
+ * @param row_h The minimum row height in design units, 0 for the theme row height.
  * @return The root.
  */
-static const MwuiNode *pause_panel(PauseTree *tree, int count) {
+static const MwuiNode *pause_panel(PauseTree *tree, int count, float row_h) {
+    for (int i = 0; i < count; i++) {
+        tree->rows[i].min_h = row_h;
+    }
     tree->root = pause_group(MWUI_PANEL, MWUI_SKIN_NONE, tree->rows, count);
     tree->root.weight = 0.0f;
     return &tree->root;
@@ -143,7 +151,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
-    return pause_panel(tree, count);
+    return pause_panel(tree, count, PAUSE_ZOOM_ROW_H);
 }
 
 /**
@@ -159,7 +167,7 @@ static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, i
     tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
     tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
     *focus_id = PAUSE_ROW_NO;
-    return pause_panel(tree, 3);
+    return pause_panel(tree, 3, PAUSE_ZOOM_ROW_H);
 }
 
 /**
@@ -243,7 +251,7 @@ static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
     tree->rows[4] = pause_node(MWUI_BUTTON, PAUSE_ROW_CONTROLS, "compact.controls", nullptr);
     tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_COMPACT_BACK, "compact.back", nullptr);
     *focus_id = PAUSE_ROW_BLOOD;
-    return pause_panel(tree, 6);
+    return pause_panel(tree, 6, 0.0f);
 }
 
 /**
@@ -270,7 +278,7 @@ static const MwuiNode *pause_build_match(void *state, int *focus_id) {
     tree->rows[9] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_SEAT, "match.seat", nullptr);
     tree->rows[10] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
     *focus_id = PAUSE_ROW_MATCH_START;
-    return pause_panel(tree, 11);
+    return pause_panel(tree, 11, 0.0f);
 }
 
 /**
@@ -298,7 +306,7 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
     tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_CODE, "rules.code", nullptr);
     tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
     *focus_id = first > 0 ? first : PAUSE_ROW_CODE;
-    return pause_panel(tree, 7);
+    return pause_panel(tree, 7, 0.0f);
 }
 
 /**
@@ -315,7 +323,7 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "start.start", nullptr);
     tree->rows[3] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_BACK, "start.back", nullptr);
     *focus_id = PAUSE_ROW_NOTICE_START;
-    return pause_panel(tree, 4);
+    return pause_panel(tree, 4, PAUSE_ZOOM_ROW_H);
 }
 
 /**
@@ -413,28 +421,44 @@ static float pause_level(void *state, int id) {
 }
 
 /**
+ * Registers one pause screen or stops the process: a screen that fails to register is a defect, never skipped.
+ * @param def The screen descriptor.
+ */
+static void pause_register(const UI_ScreenDef *def) {
+    char why[96] = "";
+    int status = UI_ScreenCheck(def, why, sizeof why);
+    if (status == MOTECH_OK) {
+        status = UI_ScreenRegister(def);
+    }
+    if (status != MOTECH_OK) {
+        fprintf(stderr, "pause screen %d (%s) refused: status %d %s\n", def->owner, def->name, status, why);
+        abort();
+    }
+}
+
+/**
  * Registers the pause slice screens in the screen registry.
- * @behavior Each screen is one definition. UI_ScreenOpen answers MOTECH_ERR_NOT_FOUND for a screen whose registration the
- *           registry refused, so a defect of this table shows at the first open and is never replaced by a default.
+ * @behavior Each screen is one definition. A refused registration aborts the process, so a defect of this table shows at
+ *           startup and is never replaced by a default.
  */
 void UI_ScreensPause(void) {
     const UI_ScreenDef defs[] = {
-        {PAUSE_SCREEN_ROOT, UI_BACKDROP_GLASS, UI_LAYER_MENU, "pause.root", pause_build_root, pause_text, pause_level, &s_root},
-        {PAUSE_SCREEN_COMPACT, UI_BACKDROP_GLASS, UI_LAYER_MENU, "pause.compact", pause_build_compact, pause_text,
+        {PAUSE_SCREEN_ROOT, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.root", pause_build_root, pause_text, pause_level, &s_root},
+        {PAUSE_SCREEN_COMPACT, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.compact", pause_build_compact, pause_text,
          pause_level, &s_compact},
-        {PAUSE_SCREEN_MATCH, UI_BACKDROP_NONE, UI_LAYER_MENU, "pause.match", pause_build_match, pause_text, pause_level,
+        {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match, pause_text, pause_level,
          &s_match},
-        {PAUSE_SCREEN_TAB, UI_BACKDROP_NONE, UI_LAYER_MENU, "pause.tab", pause_build_tab, pause_text, pause_level, &s_tab},
-        {PAUSE_SCREEN_RULES, UI_BACKDROP_GLASS, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
+        {PAUSE_SCREEN_TAB, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.tab", pause_build_tab, pause_text, pause_level, &s_tab},
+        {PAUSE_SCREEN_RULES, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
          &s_rules},
-        {PAUSE_SCREEN_START, UI_BACKDROP_SCANLINES, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,
+        {PAUSE_SCREEN_START, UI_BACKDROP_LIVE, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,
          pause_level, &s_start},
-        {PAUSE_SCREEN_QUIT, UI_BACKDROP_GLASS, UI_LAYER_NOTICE, "pause.quit", pause_build_quit, pause_text, pause_level,
+        {PAUSE_SCREEN_QUIT, UI_BACKDROP_LIVE, UI_LAYER_NOTICE, "pause.quit", pause_build_quit, pause_text, pause_level,
          &s_quit},
-        {PAUSE_SCREEN_SKIP, UI_BACKDROP_GLASS, UI_LAYER_NOTICE, "pause.skip", pause_build_skip, pause_text, pause_level,
+        {PAUSE_SCREEN_SKIP, UI_BACKDROP_LIVE, UI_LAYER_NOTICE, "pause.skip", pause_build_skip, pause_text, pause_level,
          &s_skip},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; i++) {
-        (void)UI_ScreenRegister(&defs[i]);
+        pause_register(&defs[i]);
     }
 }

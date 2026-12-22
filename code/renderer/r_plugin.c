@@ -243,7 +243,7 @@ static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
     def.state.blend_mode = R_BLEND_ALPHA;
     def.state.sampler.wrap_u = R_WRAP_CLAMP;
     def.state.sampler.wrap_v = R_WRAP_CLAMP;
-    def.state.sampler.filter = R_FILTER_NEAREST;
+    def.state.sampler.filter = R_FILTER_LINEAR;
     *material = R_RegisterMaterial(&def);
     return *material == R_MATERIAL_NONE ? fail(MOTECH_ERR_NOMEM, "the material registry refused the draw") : MOTECH_OK;
 }

@@ -32,8 +32,13 @@ typedef enum {
     MWUI_GRID,      /* a container that fills equal cells row by row, columns cells to a row */
     MWUI_TEXT_ENTRY,/* a focusable row: its caption left and the text typed so far right, accepted to start typing */
     MWUI_VIEWPORT,  /* reserves a box the game renders into: it draws only its skin, if any */
-    MWUI_BAR        /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
+    MWUI_BAR,       /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
+    MWUI_CAP        /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
 } MwuiKind;
+
+/* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
+ * picture's overflow, with one uniform scale. */
+typedef enum { MWUI_FIT_CONTAIN = 0, MWUI_FIT_COVER } MwuiFit;
 
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
@@ -48,6 +53,8 @@ struct MwuiNode {
     int child_count;
     int disabled;         /* a row the screen greys: it keeps its place, its words take the disabled color and focus skips it */
     int columns;          /* a grid: the cells in a row, above zero. Any other kind keeps 0 */
+    int stretch;          /* a panel in a box: 1 keeps the full cross size of the box, 0 takes its measured size, clamped and centred */
+    MwuiFit fit;          /* an image: how it fills its box */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
@@ -83,6 +90,11 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
 /* The size a tree asks for at a scale, in window pixels: what a root needs to hold its children, its border and its own
  * minimum. False for a missing argument or a scale not above zero. A screen uses it to centre a tree in the window. */
 bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height);
+
+/* The cross size of a panel without stretch, in window pixels: its measured size clamped to the theme's panel_min_w and
+ * panel_max_w at a scale, never past box, the room the panel's parent offers. A panel with stretch takes box. A VBOX or
+ * HBOX child panel is sized and centred with this, and a root panel is sized with it by the scene. */
+float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box);
 
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
 

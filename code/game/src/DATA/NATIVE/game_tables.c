@@ -619,8 +619,9 @@ struct WeaponAction g_weaponActionRecords[] = {
     {2},
     {2},
 };
-void * g_backdropTextLines[] = {
-    (void *)&(char *){"EXPANSION PAK FOUND"},
+char *g_backdropTextLines[] = {
+    "EXPANSION PAK FOUND",
+    NULL,
 };
 void * g_weaponIndexedValueTable[] = {
     (void *)&(char *){"bullet"},

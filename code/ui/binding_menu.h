@@ -8,7 +8,10 @@
 #ifndef UI_BINDING_MENU_H
 #define UI_BINDING_MENU_H
 
+#include <stdbool.h>
 #include <stddef.h>
+
+#include "ui/mwui_menu.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -83,6 +86,14 @@ size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity);
  * @param capacity Size of out, UI_BINDING_LABEL is enough.
  */
 void UI_BindingLabel(const char *key, char *out, size_t capacity);
+
+/**
+ * Fills a MWUI_CAP node that shows the keycap of a bound key in a socket on a binding row.
+ * @param key A MoTech key name. The node keeps the pointer, so the caller keeps the text as long as the node.
+ * @param node Receives the node: kind MWUI_CAP, value_key the key, min_h one cap tall on the design grid.
+ * @return True when the node was filled, false for an empty or missing key or a missing node.
+ */
+bool UI_BindingCapNode(const char *key, MwuiNode *node);
 
 /**
  * Reads one input tuning row for the Player Options page.

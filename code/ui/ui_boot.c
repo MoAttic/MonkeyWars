@@ -14,7 +14,8 @@
 static UI_Assets *g_assets;
 
 /**
- * Loads the menu pictures: reads the skin PNGs, the font atlas and the steel cap pack from the VFS and keeps them
+ * Loads the menu pictures: reads the skin PNGs, the font atlas with its glyph widths, the rock wallpaper and its inset
+ * and the steel cap pack from the VFS and keeps them
  * for UI_Draw. A missing or wrong picture is the error of the call and leaves the UI unloaded. The screens opened after
  * this load their images through the same VFS.
  * @param vfs the vfs

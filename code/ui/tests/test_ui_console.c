@@ -10,6 +10,7 @@
 #include "../../../tests/test_check.h"
 #include "../ui_assets.h"
 #include "../ui_console.h"
+#include "ui_test_pack.h"
 
 enum { CELL_W = 4, CELL_H = 8 };
 
@@ -88,8 +89,12 @@ int main(void)
         px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, px[i]};
     }
+    static uint8_t rock_px[4], inset_px[4];
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, rock_px}, {1, 1, inset_px}};
+    uint8_t widths[UI_FONT_COUNT];
+    ui_test_widths_fill(widths, CELL_W);
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, &atlas, &assets) == MOTECH_OK, "assets");
+    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &assets) == MOTECH_OK, "assets");
 
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     MoTechConsole *console = motech_console_create(cvars);

@@ -152,8 +152,32 @@ static void registry(void) {
     Test_Check(def_of(25)->layer == UI_LAYER_NOTICE && def_of(31)->layer == UI_LAYER_NOTICE &&
                    def_of(32)->layer == UI_LAYER_NOTICE,
                "the notice and the confirmations sit on the notice layer");
-    Test_Check(def_of(14)->backdrop == UI_BACKDROP_NONE && def_of(22)->backdrop == UI_BACKDROP_NONE,
-               "the match menu and the TAB console show the paused view");
+    Test_Check(def_of(1)->backdrop == UI_BACKDROP_LIVE && def_of(14)->backdrop == UI_BACKDROP_LIVE &&
+                   def_of(25)->backdrop == UI_BACKDROP_LIVE && def_of(31)->backdrop == UI_BACKDROP_LIVE &&
+                   def_of(32)->backdrop == UI_BACKDROP_LIVE,
+               "the pause root, match menu, start notice and confirmations show the live match");
+    Test_Check(def_of(11)->backdrop == UI_BACKDROP_ROCK && def_of(22)->backdrop == UI_BACKDROP_ROCK &&
+                   def_of(23)->backdrop == UI_BACKDROP_ROCK,
+               "the compact options, TAB console and rules are solid rock");
+}
+
+/** The root, confirmations and start notice draw 1.75 times larger rows, the options pages keep the theme row. */
+static void panel_zoom(void) {
+    static const int zoomed[] = {1, 25, 31, 32};
+    int focus = 0;
+    registered();
+    memset(&s_view, 0, sizeof s_view);
+    s_view.skip_row = PAUSE_SKIP_MAP;
+    for (size_t i = 0; i < sizeof zoomed / sizeof zoomed[0]; i++) {
+        const MwuiNode *root = build(zoomed[i], &focus);
+        for (int c = 0; c < root->child_count; c++) {
+            Test_Check(root->children[c].min_h == 21.0f, "a zoomed screen holds rows of 21 design units");
+        }
+    }
+    const MwuiNode *compact = build(11, &focus);
+    for (int c = 0; c < compact->child_count; c++) {
+        Test_Check(compact->children[c].min_h == 0.0f, "an options page keeps the theme row height");
+    }
 }
 
 /** The skip row is dropped, shown as Skip Map, or shown as Shuffle Match by the game state. */
@@ -334,7 +358,7 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"registry", registry},       {"root_skip", root_skip},     {"confirm_focus", confirm_focus},
+        {"registry", registry},       {"panel_zoom", panel_zoom}, {"root_skip", root_skip},     {"confirm_focus", confirm_focus},
         {"tab_pages", tab_pages},     {"gamma_level", gamma_level}, {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
     };

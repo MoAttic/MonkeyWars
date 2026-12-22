@@ -16,6 +16,7 @@
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "motech/status.h"
+#include "steel_caps.h"
 #include "sys/sys_engine.h"
 
 enum { ERROR_BYTES = 160 };
@@ -200,6 +201,20 @@ void UI_BindingLabel(const char *key, char *out, size_t capacity)
     for (; key[i] && i + 1 < capacity; ++i)
         out[i] = (char)toupper((unsigned char)key[i]);
     out[i] = '\0';
+}
+
+/**
+ * Fills a MWUI_CAP node that shows the keycap of a bound key.
+ * @param key A MoTech key name the node keeps.
+ * @param node Receives the node.
+ * @return True when the node was filled.
+ */
+bool UI_BindingCapNode(const char *key, MwuiNode *node)
+{
+    if (!key || !key[0] || !node)
+        return false;
+    *node = (MwuiNode){.kind = MWUI_CAP, .value_key = key, .min_h = (float)STEEL_CAP_H};
+    return true;
 }
 
 /**

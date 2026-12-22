@@ -18,6 +18,7 @@
 
 #include "assets/pack_plugin.h"
 #include "assets/pack_texture.h"
+#include "audio/s_events.h"
 #include "audio/s_plugin.h"
 #include "client/cl_runner.h"
 #include "client/cl_runner_match.h"
@@ -575,6 +576,7 @@ static void model_image_release(void *user, Pack_Image *image) {
 }
 
 static bool assets_bound;
+static bool audio_open;
 static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 
@@ -600,13 +602,30 @@ static void game_render(void *self, double alpha) {
 }
 
 /**
- * Runs the scenario script of the tick, which does nothing without a scenario, then the game's tick.
+ * Plays one flat menu cue, the open and close sounds of a panel.
+ *
+ * @param cue Cue id from data/audio/cues.json.
+ * @return MOTECH_OK or the status S_EventPlay refused with.
+ */
+static int menu_cue_play(uint32_t cue) {
+    if (!audio_open)
+        return MOTECH_OK;
+    const S_EventSource flat = {.position = {0.0f, 0.0f, 0.0f}, .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+    return S_EventPlay(cue, &flat, nullptr);
+}
+
+/**
+ * Runs the scenario script of the tick, which does nothing without a scenario, then steps the menus one tick and plays
+ * their open and close sounds, then runs the game's tick.
  *
  * @param self The game's own state.
  * @param fixed_dt Length of the tick in seconds.
  */
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
+    const int status = UI_ScreenTick(menu_cue_play);
+    if (status != MOTECH_OK)
+        fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
     game_inner->tick(self, fixed_dt);
 }
 
@@ -843,6 +862,13 @@ static int run_engine(const SysOptions *options) {
         goto done;
     }
     booted = true;
+    if (!options->offscreen) {
+        const int audio_rc = S_Open(motech_engine_host(engine));
+        if (audio_rc == MOTECH_OK)
+            audio_open = true;
+        else
+            fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
+    }
     /* The scenario runner rig. Each call does nothing when no scenario runs. */
     static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
                                               .live_close = RageRunner_LiveClose,
@@ -854,6 +880,10 @@ static int run_engine(const SysOptions *options) {
     result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);
 done:
+    if (audio_open) {
+        S_Close();
+        audio_open = false;
+    }
     if (booted)
         motech_engine_shutdown(engine);
     if (commands)

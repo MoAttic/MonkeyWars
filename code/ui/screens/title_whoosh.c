@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The whoosh sweep that covers the main menu before it leaves to the title or the desktop.
+ * @module The whoosh sweep that covers the main menu before it leaves to the title or the desktop, the title fade and the
+ *         press prompt blink. Plain counters, no screens and no clock: the game tick steps them.
  */
 #include "ui/screens/title_state.h"
 
@@ -83,4 +84,105 @@ TitleWhooshPhase TitleWhoosh_Phase(void) {
  */
 int TitleWhoosh_Frame(void) {
     return frame;
+}
+
+static TitleFadePhase fade_phase = TITLE_FADE_IDLE;
+static int fade_ticks;
+
+/**
+ * Starts a title fade.
+ * @param direction TITLE_FADE_OUT (from idle only) or TITLE_FADE_IN (from idle, which starts whole, or from covered).
+ * @return 1 when the fade started, 0 when one is already running or the direction is neither.
+ */
+int TitleFade_Start(TitleFadePhase direction) {
+    if (direction == TITLE_FADE_OUT && fade_phase == TITLE_FADE_IDLE) {
+        fade_phase = TITLE_FADE_OUT;
+        fade_ticks = 0;
+        return 1;
+    }
+    if (direction == TITLE_FADE_IN && (fade_phase == TITLE_FADE_IDLE || fade_phase == TITLE_FADE_COVERED)) {
+        fade_phase = TITLE_FADE_IN;
+        fade_ticks = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/**
+ * Advances the fade one game tick.
+ * @return 1 on the tick a fade out reaches the whole cover, 0 on every other tick.
+ */
+int TitleFade_Step(void) {
+    if (fade_phase == TITLE_FADE_OUT) {
+        if (++fade_ticks >= TITLE_FADE_TICKS) {
+            fade_phase = TITLE_FADE_COVERED;
+            return 1;
+        }
+    } else if (fade_phase == TITLE_FADE_IN) {
+        if (++fade_ticks >= TITLE_FADE_TICKS) {
+            fade_phase = TITLE_FADE_IDLE;
+            fade_ticks = 0;
+        }
+    }
+    return 0;
+}
+
+/**
+ * The cover level to give UI_SceneFade.
+ * @return 0 clear to 1 whole.
+ */
+float TitleFade_Level(void) {
+    switch (fade_phase) {
+    case TITLE_FADE_OUT:
+        return (float)fade_ticks / (float)TITLE_FADE_TICKS;
+    case TITLE_FADE_COVERED:
+        return 1.0f;
+    case TITLE_FADE_IN:
+        return 1.0f - (float)fade_ticks / (float)TITLE_FADE_TICKS;
+    default:
+        return 0.0f;
+    }
+}
+
+/**
+ * The phase of the fade.
+ * @return One of TitleFadePhase.
+ */
+TitleFadePhase TitleFade_Phase(void) {
+    return fade_phase;
+}
+
+/**
+ * Stops the fade and clears the cover.
+ */
+void TitleFade_Reset(void) {
+    fade_phase = TITLE_FADE_IDLE;
+    fade_ticks = 0;
+}
+
+static int prompt_ticks;
+
+/**
+ * Restarts the press prompt blink with the prompt shown.
+ */
+void TitlePrompt_Reset(void) {
+    prompt_ticks = 0;
+}
+
+/**
+ * Whether the press prompt shows now.
+ * @return 1 shown, 0 hidden.
+ */
+int TitlePrompt_Shown(void) {
+    return prompt_ticks < TITLE_PROMPT_SHOWN_TICKS;
+}
+
+/**
+ * Advances the blink one game tick.
+ * @return 1 when the prompt turned on or off this tick, 0 when it did not.
+ */
+int TitlePrompt_Tick(void) {
+    const int before = TitlePrompt_Shown();
+    prompt_ticks = (prompt_ticks + 1) % (TITLE_PROMPT_SHOWN_TICKS + TITLE_PROMPT_HIDDEN_TICKS);
+    return before != TitlePrompt_Shown();
 }

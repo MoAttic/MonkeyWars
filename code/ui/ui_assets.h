@@ -16,6 +16,18 @@
 /** The pack path of the font atlas. */
 #define UI_FONT_PATH "images/ui/font.png"
 
+/** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */
+#define UI_FONT_WIDTHS_PATH "data/ui_font_widths.bin"
+
+/** The pack path of the rock wallpaper. */
+#define UI_ART_ROCK_PATH "images/ui/rock.png"
+
+/** The pack path of the rock inset. */
+#define UI_ART_ROCK_INSET_PATH "images/ui/rock_inset.png"
+
+/** The wallpaper images a backdrop draws. */
+typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
+
 /** The most images, beyond the skins and the font, one asset set holds. */
 constexpr int UI_ASSETS_MAX_IMAGES = 96;
 
@@ -31,20 +43,30 @@ typedef struct UI_Assets UI_Assets;
 
 /**
  * Loads every picture of the theme.
- * @behavior Reads and decodes the PNG of each skin of the theme and the font atlas through Pack_ImageLoad.
+ * @behavior Reads and decodes the PNG of each skin of the theme, the font atlas, its glyph widths and the two wallpaper
+ *           images through the VFS.
  * @invariant A missing file is MOTECH_ERR_NOT_FOUND, a file whose size differs from the theme is MOTECH_ERR_FORMAT.
  *            Nothing is substituted and nothing is returned on failure.
  */
 int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out);
 
 /**
+ * Reads the glyph widths of the font.
+ * @behavior Reads UI_FONT_WIDTHS_PATH through the VFS into widths.
+ * @invariant A missing file is MOTECH_ERR_NOT_FOUND. A file that is not exactly UI_FONT_COUNT bytes is MOTECH_ERR_FORMAT.
+ *            Nothing is written to widths on failure.
+ */
+int UI_AssetsFontWidths(MoTechVfs *vfs, uint8_t widths[UI_FONT_COUNT]);
+
+/**
  * Wraps pictures the caller owns.
- * @behavior Builds assets over borrowed images, one per skin and the font atlas. Used by tests and by a host that decodes
- *           the pictures itself.
- * @invariant The images outlive the assets. UI_AssetsFree frees nothing but the assets. A skin with no pixels is
+ * @behavior Builds assets over borrowed images, one per skin, the font atlas with its glyph widths and one per wallpaper
+ *           art. Used by tests and by a host that decodes the pictures itself.
+ * @invariant The images outlive the assets. UI_AssetsFree frees nothing but the assets. A skin or art with no pixels is
  *            MOTECH_ERR_NOT_FOUND.
  */
-int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas, UI_Assets **out);
+int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas,
+                    const uint8_t font_widths[UI_FONT_COUNT], const MoTechImage art[UI_ART_COUNT], UI_Assets **out);
 
 /**
  * Adds a borrowed image under a key.
@@ -83,6 +105,13 @@ const MoTechImage *UI_AssetsSkin(const UI_Assets *assets, MwuiSkin skin);
  * @invariant The image lives as long as the assets.
  */
 const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
+
+/**
+ * A wallpaper image.
+ * @behavior Returns the rock or the rock inset image.
+ * @invariant The image lives as long as the assets. nullptr for a missing assets or an art out of range.
+ */
+const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which);
 
 /**
  * The font of the atlas.

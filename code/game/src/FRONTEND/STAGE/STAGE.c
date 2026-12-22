@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "PORT/MENU_SEAM.H"
+#include "PORT/SCREEN_SWITCH.H"
 
 /** Owner id of the in match screen the stage start opens. */
 constexpr int STAGE_GAME_SCREEN = 2;
@@ -58,10 +59,7 @@ void Stage_StartConfiguredMatch(void) {
     CGameStatus *match;
 
     G_FrontendRequestClose();
-    status_code = UI_ScreenOpen(STAGE_GAME_SCREEN);
-    if (status_code != MOTECH_OK) {
-        (void)fprintf(stderr, "stage start: game screen refused, status %d\n", status_code);
-    }
+    G_ScreenSwitch(STAGE_GAME_SCREEN);
     humans = 0;
     settings = (u8 *)&g_gameSettings;
     for (i = 0; i < 8; i++) {

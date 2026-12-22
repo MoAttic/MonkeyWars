@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "motech/status.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
 #include "ui/screens/pause_ids.h"
@@ -102,6 +103,28 @@ int G_MenuAction(int owner, const MwuiAction *action) {
 }
 
 /**
+ * Tells the scene whether a live match is behind the menu. The pause screens open only over a running match, so the
+ * match is live exactly while the top screen of the menu layer is one of them.
+ */
+static void router_note_world(void) {
+    switch (UI_ScreenTop(UI_LAYER_MENU)) {
+    case PAUSE_SCREEN_ROOT:
+    case PAUSE_SCREEN_COMPACT:
+    case PAUSE_SCREEN_MATCH:
+    case PAUSE_SCREEN_TAB:
+    case PAUSE_SCREEN_RULES:
+    case PAUSE_SCREEN_START:
+    case PAUSE_SCREEN_QUIT:
+    case PAUSE_SCREEN_SKIP:
+        UI_SceneSetWorld(true);
+        break;
+    default:
+        UI_SceneSetWorld(false);
+        break;
+    }
+}
+
+/**
  * Default hook invoked when a declarative screen opens.
  * @param owner Screen owner identifier.
  */
@@ -109,6 +132,7 @@ void G_MenuOpened(int owner) {
     if (owner == ROUTER_OWNER_MAIN_MENU) {
         G_MenuTitleEnter();
     }
+    router_note_world();
 }
 
 /**
@@ -121,7 +145,6 @@ void G_MenuFrameTick(void) {
 
     s_last_tick_ns = now_ns;
     G_MenuTitleTick();
-    G_PauseTabStep(elapsed_ms);
     (void)G_ResultsCountdownTick(elapsed_ms);
 }
 
@@ -170,4 +193,5 @@ void G_FrontendRequestClose(void) {
  */
 void G_MenuClosed(int owner) {
     (void)owner;
+    router_note_world();
 }

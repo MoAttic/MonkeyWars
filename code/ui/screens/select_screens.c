@@ -31,7 +31,7 @@ static UI_SelectState s_state;
     {.kind = MWUI_VBOX,                                                                                                  \
      .weight = 1.0f,                                                                                                     \
      MWUI_CHILDREN(((const MwuiNode[]){                                                                                  \
-         {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_CHARACTER_VIEW + (p), .weight = 1.0f},                              \
+         {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_CHARACTER_VIEW + (p), .weight = 1.0f, .stretch = 1},                            \
          {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_CHARACTER_CHOICE + (p), .text_key = (choice_key),                     \
           .value_key = (view_key)},                                                                                      \
          {.kind = MWUI_BAR, .id = SELECT_ID_READY_BAR + (p)},                                                            \
@@ -77,8 +77,8 @@ static const MwuiNode k_equip_left[] = {
 };
 
 static const MwuiNode k_equip_split[] = {
-    {.kind = MWUI_PANEL, .weight = 1.0f, MWUI_CHILDREN(k_equip_left)},
-    {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_VIEW, .weight = 1.0f},
+    {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(k_equip_left)},
+    {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_VIEW, .weight = 1.0f, .stretch = 1},
 };
 
 static const MwuiNode k_equip_actions[] = {

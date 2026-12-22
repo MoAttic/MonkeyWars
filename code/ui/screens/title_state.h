@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The ids, exits and whoosh sweep shared by the title screens and G_MenuTitleAction.
+ * @module The ids, exits, whoosh sweep, fade and prompt blink shared by the title screens and G_MenuTitleAction.
  */
 #ifndef UI_SCREENS_TITLE_STATE_H
 #define UI_SCREENS_TITLE_STATE_H
@@ -53,8 +53,19 @@ typedef enum TitleWhooshPhase {
     TITLE_WHOOSH_DONE
 } TitleWhooshPhase;
 
-/** Frames of the sweep: frame 0 to TITLE_WHOOSH_LAST_FRAME, the last one solid. */
+/** Frames of the sweep: frame 0 to TITLE_WHOOSH_LAST_FRAME, twelve in all matching WHOOSH_FRAMES. */
 enum { TITLE_WHOOSH_LAST_FRAME = 11 };
+
+/** The phase of the title fade. */
+typedef enum TitleFadePhase {
+    TITLE_FADE_IDLE = 0, /* no cover: the scene shows as it is */
+    TITLE_FADE_OUT,      /* the cover grows from clear to whole */
+    TITLE_FADE_COVERED,  /* the cover is whole and holds until a fade in starts */
+    TITLE_FADE_IN        /* the cover shrinks from whole to clear */
+} TitleFadePhase;
+
+/** Game ticks a fade takes from one end to the other, and the ticks the press prompt shows and hides for. */
+enum { TITLE_FADE_TICKS = 15, TITLE_PROMPT_SHOWN_TICKS = 30, TITLE_PROMPT_HIDDEN_TICKS = 15 };
 
 /** The cue the sweep sounds. */
 enum { TITLE_WHOOSH_CUE = 3715 };
@@ -97,6 +108,53 @@ TitleWhooshPhase TitleWhoosh_Phase(void);
  * @return 0 to TITLE_WHOOSH_LAST_FRAME, TITLE_WHOOSH_LAST_FRAME in the hold.
  */
 int TitleWhoosh_Frame(void);
+
+/**
+ * Starts a title fade.
+ * @param direction TITLE_FADE_OUT (from idle only) or TITLE_FADE_IN (from idle, which starts whole, or from covered).
+ * @return 1 when the fade started, 0 when one is already running or the direction is neither.
+ */
+int TitleFade_Start(TitleFadePhase direction);
+
+/**
+ * Advances the fade one game tick.
+ * @return 1 on the tick a fade out reaches the whole cover, 0 on every other tick.
+ */
+int TitleFade_Step(void);
+
+/**
+ * The cover level to give UI_SceneFade.
+ * @return 0 clear to 1 whole.
+ */
+float TitleFade_Level(void);
+
+/**
+ * The phase of the fade.
+ * @return One of TitleFadePhase.
+ */
+TitleFadePhase TitleFade_Phase(void);
+
+/**
+ * Stops the fade and clears the cover.
+ */
+void TitleFade_Reset(void);
+
+/**
+ * Restarts the press prompt blink with the prompt shown.
+ */
+void TitlePrompt_Reset(void);
+
+/**
+ * Advances the blink one game tick.
+ * @return 1 when the prompt turned on or off this tick, 0 when it did not.
+ */
+int TitlePrompt_Tick(void);
+
+/**
+ * Whether the press prompt shows now.
+ * @return 1 shown, 0 hidden.
+ */
+int TitlePrompt_Shown(void);
 
 /**
  * Prepares the game state for a fresh main menu: clears seats, profiles and the cup category.

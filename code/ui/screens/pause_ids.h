@@ -145,13 +145,6 @@ int G_PauseOpen(void);
  */
 int G_PauseOpenMatchStart(void);
 
-/**
- * Advances the TAB console slide.
- * @param milliseconds Time since the last call.
- * @behavior Moves the slide toward open or closed and sets the open fraction of the scene.
- */
-void G_PauseTabStep(unsigned milliseconds);
-
 /** The pause bay root and its confirmations, screens 1, 31 and 32. */
 int G_PauseRootAction(int owner, const MwuiAction *action);
 /** Opens the TAB console, screen 22, on its first tab. */

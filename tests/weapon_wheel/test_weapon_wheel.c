@@ -48,6 +48,7 @@ Shared_Game g_gameSettings;
 ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
 void *g_weaponInfoByType[22];
 void *g_displayListCursor;
+int UI_ScreenTop(int layer) { (void)layer; return -1; }
 
 static WeaponWheelInput fake_weapon_input;
 static IN_ModernInput fake_modern_input;

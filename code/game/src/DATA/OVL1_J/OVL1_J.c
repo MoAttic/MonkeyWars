@@ -56,20 +56,5 @@ unsigned int g_LoadoutAbilitiesItemsUsRev1[16] = {
 
 /* g_MenuEventHandlersE6834UsRev1_Ovl1J.CPP */
 #if defined(VERSION_US_REV1)
-extern char Frontend_ConfirmEquipmentSelection[];
-extern char Frontend_FreeEquipmentScreen[];
-extern char Frontend_RestoreEquipmentSelections[];
-extern char Frontend_SelectPreviousEquipmentColumn[];
-extern char Frontend_SelectNextEquipmentColumn[];
-extern char Frontend_SelectPreviousEquipmentChoice[];
-extern char Frontend_SelectNextEquipmentChoice[];
-extern char Frontend_CancelEquipmentSelection[];
-#line 83
-uintptr_t g_MenuEventHandlersE6834UsRev1[27] = {
-    0x00000E03, 0x00000008, (uintptr_t)Frontend_FreeEquipmentScreen, 0x0000000A, 0x00000008, (uintptr_t)Frontend_RestoreEquipmentSelections, 0x00000002, 0x00000008,
-    (uintptr_t)Frontend_CancelEquipmentSelection, 0x00000001, 0x00000008, (uintptr_t)Frontend_ConfirmEquipmentSelection, 0x00000007, 0x00007530, (uintptr_t)Frontend_SelectPreviousEquipmentChoice, 0x00000005,
-    0x00007530, (uintptr_t)Frontend_SelectPreviousEquipmentColumn, 0x00000008, 0x00007530, (uintptr_t)Frontend_SelectNextEquipmentChoice, 0x00000006, 0x00007530, (uintptr_t)Frontend_SelectNextEquipmentColumn,
-    0x00000000, 0x00000000, 0x00000000,
-};
-#line 89
+uintptr_t g_MenuEventHandlersE6834UsRev1[27] = {0};
 #endif

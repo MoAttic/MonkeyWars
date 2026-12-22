@@ -96,27 +96,7 @@ unsigned int g_cupCategoryTwoArenaControls[17] = {
 
 /* 800E5284.CPP */
 #if defined(VERSION_US_REV1)
-extern char CScenarioSetup_OpenScenarioSetupScreen[];
-extern char g_frontend_DrawSetupResultPanelsEntry[];
-extern char ScenarioSetup_UpdateSetupTransition[];
-extern char ScenarioSetup_CloseSetupScreen[];
-extern char ScenarioSetup_ReturnSetupEventZeroAlt[];
-extern char ScenarioSetup_BeginSetupConfirmation[];
-extern char ScenarioSetup_SelectPreviousCatalogueItem[];
-extern char ScenarioSetup_SelectNextSetupItem[];
-extern char ScenarioSetup_SelectPreviousCatalogueCategory[];
-extern char ScenarioSetup_SelectNextCatalogueCategory[];
-extern char ScenarioSetup_EndSetupInput[];
-extern char ScenarioSetup_RefreshSetupScreen[];
-#line 110
-uintptr_t g_scenarioSetupMenuEventHandlerWords[39] = {
-    0x00000E08, 0x00000014, (uintptr_t)ScenarioSetup_UpdateSetupTransition, 0x00000E07, 0x00000014, (uintptr_t)ScenarioSetup_ReturnSetupEventZeroAlt, 0x0000000A, 0x00000014,
-    (uintptr_t)ScenarioSetup_BeginSetupConfirmation, 0x00000E06, 0x00000014, (uintptr_t)CScenarioSetup_OpenScenarioSetupScreen, 0x00000E03, 0x00000014, (uintptr_t)ScenarioSetup_CloseSetupScreen, 0x00000E0A,
-    0x00000014, (uintptr_t)g_frontend_DrawSetupResultPanelsEntry, 0x00000002, 0x00000014, (uintptr_t)ScenarioSetup_EndSetupInput, 0x00000001, 0x00000014, (uintptr_t)ScenarioSetup_RefreshSetupScreen,
-    0x00000005, 0x00000014, (uintptr_t)ScenarioSetup_SelectPreviousCatalogueItem, 0x00000006, 0x00000014, (uintptr_t)ScenarioSetup_SelectNextSetupItem, 0x00000008, 0x00000014,
-    (uintptr_t)ScenarioSetup_SelectNextCatalogueCategory, 0x00000007, 0x00000014, (uintptr_t)ScenarioSetup_SelectPreviousCatalogueCategory, 0x00000000, 0x00000000, 0x00000000,
-};
-#line 117
+uintptr_t g_scenarioSetupMenuEventHandlerWords[39] = {0};
 #endif
 
 /* 800E5320.CPP */

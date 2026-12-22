@@ -25,77 +25,6 @@ struct CMenuFontInfo_t g_menuFontStyles[] = {
     {2, {0, 0, 0, 65, 0, 0, 0, 65}, 1.0f, 1.0f, 1, 255, 255, 200, 255, 255, 200, 0},
     {1, {0, 0, 16, 65, 0, 0, 32, 65}, 0.75f, 1.0f, 2, 255, 255, 200, 86, 71, 47, 0},
 };
-extern s32 CCharacterSelection_OpenCharacterSelectionScreen();
-extern s32 CTrialCatalogue_CloseTrialOptionsScreen();
-extern s32 CTrialCatalogue_ConfirmTrialStage();
-extern s32 CTrialCatalogue_ExitTrialCatalogue();
-extern s32 CTrialCatalogue_HandleTrialOptionRelease();
-extern s32 CTrialCatalogue_SelectNeighborOne();
-extern s32 CTrialCatalogue_SelectNeighborThree();
-extern s32 CTrialCatalogue_SelectNeighborTwo();
-extern s32 CTrialCatalogue_SelectNeighborZero();
-extern s32 Character_UpdateCharacterPreview();
-extern s32 Frontend_AcknowledgePage67Event();
-extern s32 Frontend_ActivateResultsAction();
-extern int Frontend_CancelEquipmentSelection();
-extern s32 Frontend_ClearPage67ModeFlag();
-extern s32 Frontend_ConfirmEquipmentSelection();
-extern s32 Frontend_ConsumeResultsEvent();
-extern s32 Frontend_CreateCourseOptionsMenu();
-extern s32 Frontend_CreatePakProfileScreen();
-extern s32 Frontend_CreateProfileResetScreen();
-extern s32 Frontend_DestroyMatchResults();
-extern s32 Frontend_DestroyPakProfileScreen();
-extern s32 Frontend_DrawSetupResultPanels();
-extern s32 Frontend_FreeEquipmentScreen();
-extern s32 Frontend_FreePage67Screen();
-extern s32 Frontend_HandlePage67Choice();
-extern s32 Frontend_HandlePakProfileInput();
-extern s32 Frontend_HandleResultsConfirmation();
-extern s32 Frontend_IgnorePage67Event();
-extern int Frontend_ResetNameRepeatOnEvent();
-extern s32 Frontend_RestoreEquipmentSelections();
-extern s32 Frontend_ReturnProfileEventZero();
-extern s32 Frontend_ScrollResultsBackward();
-extern s32 Frontend_ScrollResultsForward();
-extern s32 Frontend_SelectNextEquipmentChoice();
-extern s32 Frontend_SelectNextEquipmentColumn();
-extern s32 Frontend_SelectNextJoinModel();
-extern s32 Frontend_SelectPreviousEquipmentChoice();
-extern s32 Frontend_SelectPreviousEquipmentColumn();
-extern s32 Frontend_SelectPreviousJoinModel();
-extern s32 Frontend_UpdatePakScreenExit();
-extern s32 Frontend_UpdatePakScreenPanels();
-extern s32 Join_CycleJoinRequestRank();
-extern s32 Join_DestroyJoinOptionsMenu();
-extern s32 Join_PulseJoinSelectionHighlight();
-extern s32 Join_RequestJoinOptionsExit();
-extern s32 Join_RequestJoinOptionsExitAlternate();
-extern s32 Join_SelectNextJoinRow();
-extern s32 Join_SelectPreviousJoinRow();
-extern s32 Menu_CancelScrollingChoiceScreen();
-extern s32 Menu_CreateTitleButtonScreen();
-extern s32 Menu_CreateUnlockGatedListScreen();
-extern s32 Menu_FreeScrollingChoiceScreen();
-extern s32 Menu_FreeTitleButtonScreen();
-extern s32 Menu_HandleScrollingChoice();
-extern s32 Menu_RenderPlayerCharacterPreviews();
-extern s32 Menu_UpdateScrollingChoiceScreen();
-extern s32 Menu_WrapScrollingChoiceNodes();
-extern s32 Menu_WrapTitleButtonScreenNodes();
-extern s32 Results_AnimateResultsOptionsScreen();
-extern s32 Results_CreateResultsOptionsScreen();
-extern s32 Results_RenderResultsOptionsPreview();
-extern s32 Results_ShowResultsPlayerModels();
-extern s32 Selection_ActivateCharacterSelectionMode();
-extern s32 Selection_CancelCharacterConfirmation();
-extern s32 Selection_DestroyCharacterSelectionMenu();
-extern int Selection_HandleCharacterVariantCycle();
-extern s32 Selection_ReadSelectionSlot();
-extern s32 Selection_ReturnCharacterEventZeroA();
-extern s32 Selection_ReturnCharacterEventZeroB();
-extern s32 Selection_ReturnCharacterEventZeroC();
-extern s32 Selection_ReturnCharacterEventZeroD();
 SpawnChoice g_spawnChoiceTableZero[] = {
     {-1, 0},
     {-1, 0},
@@ -130,31 +59,9 @@ ResidentEventHandlerEntry g_selectionMenuHandlersTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_joinOptionsEventHandlers[] = {
-    {3590, 23, Frontend_CreateCourseOptionsMenu},
-    {3587, 23, Join_DestroyJoinOptionsMenu},
-    {3592, 23, Join_PulseJoinSelectionHighlight},
-    {2, 23, Join_RequestJoinOptionsExitAlternate},
-    {1, 23, Join_RequestJoinOptionsExit},
-    {7, 23, Frontend_SelectPreviousJoinModel},
-    {8, 23, Frontend_SelectNextJoinModel},
-    {5, 23, Join_SelectPreviousJoinRow},
-    {6, 23, Join_SelectNextJoinRow},
-    {10, 23, Join_CycleJoinRequestRank},
     {0}
 };
 ResidentEventHandlerEntry g_characterSelectionEventTable[] = {
-    {3591, 7, Selection_ActivateCharacterSelectionMode},
-    {3592, 7, Character_UpdateCharacterPreview},
-    {10, 7, Selection_HandleCharacterVariantCycle},
-    {3594, 7, Menu_RenderPlayerCharacterPreviews},
-    {3590, 7, CCharacterSelection_OpenCharacterSelectionScreen},
-    {3587, 7, Selection_DestroyCharacterSelectionMenu},
-    {2, 7, Selection_CancelCharacterConfirmation},
-    {1, 7, Selection_ReadSelectionSlot},
-    {8, 7, Selection_ReturnCharacterEventZeroA},
-    {7, 7, Selection_ReturnCharacterEventZeroB},
-    {5, 7, Selection_ReturnCharacterEventZeroC},
-    {6, 7, Selection_ReturnCharacterEventZeroD},
     {0}
 };
 ResidentEventHandlerEntry g_extraOptionsEventTable[] = {
@@ -179,33 +86,9 @@ ResidentEventHandlerEntry g_playModeEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_trialCatalogueEventTable[] = {
-    {3591, 10, Results_ShowResultsPlayerModels},
-    {3592, 10, Results_AnimateResultsOptionsScreen},
-    {10, 10, CTrialCatalogue_HandleTrialOptionRelease},
-    {3594, 10, Results_RenderResultsOptionsPreview},
-    {3590, 10, Results_CreateResultsOptionsScreen},
-    {3587, 10, CTrialCatalogue_CloseTrialOptionsScreen},
-    {2, 10, CTrialCatalogue_ExitTrialCatalogue},
-    {1, 10, CTrialCatalogue_ConfirmTrialStage},
-    {5, 10, CTrialCatalogue_SelectNeighborTwo},
-    {6, 10, CTrialCatalogue_SelectNeighborThree},
-    {8, 10, CTrialCatalogue_SelectNeighborZero},
-    {7, 10, CTrialCatalogue_SelectNeighborOne},
     {0}
 };
 ResidentEventHandlerEntry g_trialOptionsEventTable[] = {
-    {3591, 15, Results_ShowResultsPlayerModels},
-    {3592, 15, Results_AnimateResultsOptionsScreen},
-    {10, 15, CTrialCatalogue_HandleTrialOptionRelease},
-    {3594, 15, Results_RenderResultsOptionsPreview},
-    {3590, 15, Results_CreateResultsOptionsScreen},
-    {3587, 15, CTrialCatalogue_CloseTrialOptionsScreen},
-    {2, 15, CTrialCatalogue_ExitTrialCatalogue},
-    {1, 15, CTrialCatalogue_ConfirmTrialStage},
-    {5, 15, CTrialCatalogue_SelectNeighborTwo},
-    {6, 15, CTrialCatalogue_SelectNeighborThree},
-    {8, 15, CTrialCatalogue_SelectNeighborZero},
-    {7, 15, CTrialCatalogue_SelectNeighborOne},
     {0}
 };
 ResidentEventHandlerEntry g_matchMenuEventTable[] = {
@@ -215,29 +98,15 @@ ResidentEventHandlerEntry g_matchOptionsEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_scenarioCatalogueEventTable[] = {
-    {3594, 20, Frontend_DrawSetupResultPanels},
     {0}
 };
 ResidentEventHandlerEntry g_resultsEventTable[] = {
-    {3592, 17, Frontend_HandleResultsConfirmation},
-    {3587, 17, Frontend_DestroyMatchResults},
-    {2, 17, Frontend_ConsumeResultsEvent},
-    {1, 17, Frontend_ActivateResultsAction},
-    {5, 17, Frontend_ScrollResultsBackward},
-    {6, 17, Frontend_ScrollResultsForward},
     {0}
 };
 ResidentEventHandlerEntry g_playerCountEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_pakProfileHandlersTable[] = {
-    {3591, 19, Frontend_ReturnProfileEventZero},
-    {3594, 19, Frontend_UpdatePakScreenExit},
-    {3592, 19, Frontend_UpdatePakScreenPanels},
-    {3590, 19, Frontend_CreatePakProfileScreen},
-    {3587, 19, Frontend_DestroyPakProfileScreen},
-    {10, 19, Frontend_HandlePakProfileInput},
-    {11, 19, Frontend_ResetNameRepeatOnEvent},
     {0}
 };
 ResidentEventHandlerEntry g_pauseMenuEventTable[] = {
@@ -247,11 +116,6 @@ ResidentEventHandlerEntry g_confirmationMenuEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_residentActorEventTable[] = {
-    {3591, 32, Frontend_ClearPage67ModeFlag},
-    {3592, 32, Frontend_IgnorePage67Event},
-    {3587, 32, Frontend_FreePage67Screen},
-    {1, 32, Frontend_HandlePage67Choice},
-    {2, 32, Frontend_AcknowledgePage67Event},
     {0}
 };
 ResidentEventHandlerEntry g_playerSettingsEventTable[] = {
@@ -261,18 +125,9 @@ ResidentEventHandlerEntry g_alternatePlayerSettingsEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_scrollingChoiceEventTable[] = {
-    {3592, 9, Menu_UpdateScrollingChoiceScreen},
-    {3590, 9, Menu_CreateUnlockGatedListScreen},
-    {3591, 9, Menu_WrapScrollingChoiceNodes},
-    {3587, 9, Menu_FreeScrollingChoiceScreen},
-    {1, 9, Menu_HandleScrollingChoice},
-    {2, 9, Menu_CancelScrollingChoiceScreen},
     {0}
 };
 ResidentEventHandlerEntry g_titleButtonEventTable[] = {
-    {3590, 30, Menu_CreateTitleButtonScreen},
-    {3591, 30, Menu_WrapTitleButtonScreenNodes},
-    {3587, 30, Menu_FreeTitleButtonScreen},
     {0}
 };
 ResidentEventHandlerEntry g_resultsActorEventTable[] = {
@@ -285,20 +140,11 @@ ResidentEventHandlerEntry g_soundSliderEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_profileResetEventTable[] = {
-    {3590, 24, Frontend_CreateProfileResetScreen},
     {0}
 };
 ResidentEventHandlerEntry g_nodePairMenuEventTable[] = {
     {0}
 };
 ResidentEventHandlerEntry g_equipmentEventTable[] = {
-    {3587, 8, Frontend_FreeEquipmentScreen},
-    {10, 8, Frontend_RestoreEquipmentSelections},
-    {2, 8, Frontend_CancelEquipmentSelection},
-    {1, 8, Frontend_ConfirmEquipmentSelection},
-    {7, 30000, Frontend_SelectPreviousEquipmentChoice},
-    {5, 30000, Frontend_SelectPreviousEquipmentColumn},
-    {8, 30000, Frontend_SelectNextEquipmentChoice},
-    {6, 30000, Frontend_SelectNextEquipmentColumn},
     {0}
 };

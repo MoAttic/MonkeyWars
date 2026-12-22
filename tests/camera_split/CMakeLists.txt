@@ -27,6 +27,7 @@ set_source_files_properties(test_camera_split.c PROPERTIES
 # The test's own stubs come first and win over the cartridge copies the layout reaches.
 add_executable(test_camera_split test_camera_split.c "${camera_unit}")
 target_link_options(test_camera_split PRIVATE -Wl,--allow-multiple-definition)
+target_link_options(test_camera_far PRIVATE -Wl,--allow-multiple-definition)
 target_link_libraries(test_camera_far PRIVATE rw_engine)
 target_link_libraries(test_camera_split PRIVATE rw_engine)
 

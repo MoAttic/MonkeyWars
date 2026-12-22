@@ -6,7 +6,6 @@
 int g_resourceEntryCount;
 int g_resourcePendingRequestCount;
 s32 g_controllerReturnPending;
-s32 g_menuTintAlpha;
 u32 g_frontendResourceLoadStage;
 int g_messageBufferAllocationLabelStorage[4];
 unsigned char g_runtimeHeapStart[1];

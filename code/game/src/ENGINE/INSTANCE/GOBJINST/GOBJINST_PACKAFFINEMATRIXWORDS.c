@@ -130,7 +130,7 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
                     return g_actorDefinitionTable;
                 }
                 i++;
-                object += sizeof(Shared_ActorView);
+                object += sizeof(SharedPlayer);
             } while (i < limit);
         }
     }

@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -133,8 +134,8 @@ top:
     switch (definition->kind) {
     case 11:
         if (object->kind == 1 && (object->flags & 0x300000) != 0 &&
-            ((Shared_ActorView *)object->behavior.animation)->mount != 0) {
-            object = ((Shared_ActorView *)object->behavior.animation)->mount;
+            ((SharedPlayer *)object->behavior.animation)->mount != 0) {
+            object = ((SharedPlayer *)object->behavior.animation)->mount;
             goto top;
         }
         return ((MeasureDefinition *)(object->definition))->valueF0;
@@ -208,13 +209,13 @@ int InstHdr_GetActorMotionState(void *levelActor) {
     return 0;
 }
 
-f32 InstHdr_GetActorGroundHeight(Shared_CollisionActor *actor) {
-    return actor->type == 1 ? ((LevelActor *)actor)->floorHeight : actor->y;
+f32 InstHdr_GetActorGroundHeight(LevelActor *actor) {
+    return actor->kind == 1 ? ((LevelActor *)actor)->floorHeight : actor->position0.y;
 }
 
-float InstHdr_GetShadowGroundHeight(Shared_CollisionActor *object, s32 mode) {
-    if (object->type != 1) {
-        return object->y;
+float InstHdr_GetShadowGroundHeight(LevelActor *object, s32 mode) {
+    if (object->kind != 1) {
+        return object->position0.y;
     }
     return ((LevelActor *)object)->floorHeight;
 }
@@ -260,7 +261,6 @@ int InstHdr_GetActorMotionFlags(void *levelActor) {
 }
 
 /* 8024E130_4.CPP */
-extern struct PlayerMovementScalarView *Scene_GetModelRecordByIndexPointer(Shared_World *, void *);
 
 /* Returns the float at offset 0x20 of the entry Scene_GetModelRecordByIndexPointer finds in g_world_AchieveUpdateresultsscreen for an object's
    key at 0x14, when the key's flag halfword at 2 has bit 0 set; zero otherwise. */
@@ -274,15 +274,15 @@ void InstHdr_CopyActorPositionAndModel(void *levelActor, Triple t, void *positio
 
 void *InstHdr_FindActorModelEntry(void *actorStorage) {
     void *model = ((LevelActor *)actorStorage)->model;
-    return model ? Scene_GetModelRecordByIndexPointer(&g_world, model) : 0;
+    return model ? (void *)Scene_GetModelRecordByIndexPointer(&g_world, model) : 0;
 }
 
 f32 InstHdr_GetModelRecordValue20(struct ActorSurfaceKeyView *object) {
-    struct PlayerMovementScalarView *entry;
+    const struct PlayerMovementScalarView *entry;
 
     if (((uintptr_t)(object->key))!= 0 && (((struct StateFlags *)(object->key))->flags & 1)) {
 #line 306
-        entry = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->key)));
+        entry = (const struct PlayerMovementScalarView *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->key)));
 #line 307
         if (entry != 0) {
             return entry->scalar;
@@ -423,7 +423,7 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (!(((LevelActor *)actor)->flags & 0x2000)) {
         return 0;
     }
-    actor = ((void *)(((ActorMotionState *)((SharedPlayer *)actor)->actor.behavior.flags)->hooks));
+    actor = ((void *)(((Dest *)((SharedPlayer *)actor)->actor.behavior.flags)->entry));
 #line 438
     if (actor == 0) {
         goto ret1;

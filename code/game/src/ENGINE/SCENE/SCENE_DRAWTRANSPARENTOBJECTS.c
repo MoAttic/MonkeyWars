@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FLOOR_RESOURCE.H"
@@ -92,8 +93,8 @@ void Scene_UpdateActorsAndRoundState(void *world) {
     u32 remove_mask;
     u32 remove_value;
     count = 0;
-    total = ((SceneActorUpdateLists *)world)->count;
-    objects = &((SceneActorUpdateLists *)(world))->objects[0];
+    total = ((Shared_World *)world)->registeredCount;
+    objects = &((Shared_World *)(world))->registered[0];
     if (total > 0) {
         object_type = 2;
         skip_mask = 0x40000000;
@@ -327,11 +328,6 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
 #include "renderer/r_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
  * reads for the polygon an actor stands on): its flags word, whose R_LAVA_REGION_FLAG marks lava. */
-typedef struct LavaRegionView {
-    u8 pad0[0x44];
-    s32 flags; /* +0x44 */
-} LavaRegionView;
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex);
 /* Hands every lava floor polygon of a level that is new to the lava glow once (r_lava_lights.h), walking the
  * polygons in the order Scene_FindFloorPolygon walks them, then adds the lava lights of the camera at (x, y, z). */
 void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
@@ -369,7 +365,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
         R_LavaScanBegin(key);
         for (i = 0; i < (s32)total; i++) {
             Node75 *poly = polys + i;
-            const LavaRegionView *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
+            const Shared_Surface *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
             const CVector3 *a;
             const CVector3 *b;
             const CVector3 *c;

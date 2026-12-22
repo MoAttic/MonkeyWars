@@ -50,7 +50,7 @@ void Scaled_UpdateTargetPitch(Brain *object) {
     AiController *brain = (AiController *)object;
     CVector3 origin, delta;
     f32 ownHeight, targetHeight, correction, vertical, horizontal, zero;
-    Shared_ActorView *target;
+    SharedPlayer *target;
     if (((uintptr_t)(brain->target))) {
 #line 53
         origin = ((LevelActor *)brain->player)->position0;
@@ -61,13 +61,13 @@ void Scaled_UpdateTargetPitch(Brain *object) {
 #line 56
         target = ((LevelActor *)brain->target)->behavior.animation;
 #line 57
-        if (target->remote) {
+        if (target->computerControlled) {
             Player_GetPlayerViewTranslation(target, &delta.x);
-            targetHeight = delta.y - target->position.vector.y;
-        } else targetHeight = ((PitchModel *)(target->message))->height - target->position.vector.y;
+            targetHeight = delta.y - target->actor.position0.y;
+        } else targetHeight = ((PitchModel *)(target->view))->height - target->actor.position0.y;
 #line 61
         targetHeight *= g_targetPitchHeightScale;
-        if (g_gameSettings.counters.m_bFragTagOn && ((struct PitchProfile *)(target->controls))->scaled) targetHeight *= g_fragTagTargetHeightScale;
+        if (g_gameSettings.counters.m_bFragTagOn && ((struct PitchProfile *)(target->record))->scaled) targetHeight *= g_fragTagTargetHeightScale;
 #line 63
         delta = brain->targetPosition;
         delta.x -= origin.x;
@@ -163,7 +163,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
 void Scaled_SetPitchFromAngle(AiController *controller, float amount) {
     float result = amount * g_difficultyAimAmountScale;
     if (controller != 0) {
-        ((Shared_ActorView *)controller->player)->pitchInput = -result;
+        ((SharedPlayer *)controller->player)->pitchInput = -result;
 #line 152
     }
 }
@@ -256,7 +256,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
 #line 235
     definition = ((AiCharacterDefinition *)(((LevelActor *)object)->definition));
 #line 236
-  state = ((AiProfile *)(((Shared_ActorView *)object)->controls))->difficulty;
+  state = ((AiProfile *)(((SharedPlayer *)object)->record))->difficulty;
 #line 237
   engagementAdjustment = definition->engagement;
   engagementAdjustment = engagementAdjustment * g_difficultyEngagementScale;
@@ -266,7 +266,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
       goto done;
 
     default:
-      ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
+      ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
 #line 246
 
     case 0:
@@ -295,7 +295,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
 #line 270
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 271
-    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
+    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
 #line 272
     value = definition->aggression;
     value *= g_aiAggressionBaseScale;
@@ -303,7 +303,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
     case 1:
         break;
     default:
-        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
+        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
 #line 279
     case 0:
         value *= g_aiAggressionEasyScale;
@@ -326,7 +326,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
 #line 297
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 298
-    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
+    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
 #line 299
     value = definition->characterSetting;
     value *= g_aiCharacterSettingBaseScale;
@@ -334,7 +334,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     case 1:
         goto done;
     default:
-        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
+        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
 #line 306
     case 0:
         difficultyScale = g_aiCharacterSettingEasyScale;
@@ -359,7 +359,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
 #line 326
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 327
-    difficulty = ((AiProfile *)(((Shared_ActorView *)player)->controls))->difficulty;
+    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
 #line 328
     value = definition->attackRange;
     value *= g_aiAttackRangeBaseScale;
@@ -367,7 +367,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     case 1:
         break;
     default:
-        ((AiProfile *)(((Shared_ActorView *)controller->player)->controls))->difficulty = 0;
+        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
 #line 335
     case 0:
         difficultyScale = g_aiAttackRangeEasyScale;
@@ -426,11 +426,11 @@ f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     f32 aimLimit;
     u8 difficulty;
 
-    difficulty = ((AiProfile *)(((Shared_ActorView *)brain->player)->controls))->difficulty;
+    difficulty = ((AiProfile *)(((SharedPlayer *)brain->player)->record))->difficulty;
 #line 393
     switch (difficulty) {
     default:
-        ((AiProfile *)(((Shared_ActorView *)brain->player)->controls))->difficulty = 0;
+        ((AiProfile *)(((SharedPlayer *)brain->player)->record))->difficulty = 0;
 #line 396
     case 0:
         aimLimit = (1.2217305898666382f);

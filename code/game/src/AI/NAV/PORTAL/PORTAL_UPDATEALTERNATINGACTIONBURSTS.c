@@ -53,19 +53,19 @@ void Portal_DispatchActorBehavior(void *controller)
     void *state;
     s32 mode;
     s32 type;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
 
     state = controller;
     if (state == 0) {
         return;
     }
-    actor = ((Shared_ActorView *)(*(void **)state));
-    if (0.0f < actor->stun) {
+    actor = ((SharedPlayer *)(*(void **)state));
+    if (0.0f < actor->jumpCooldown) {
         return;
     }
 
     mode = actor->weapon.behavior.fireMode;
-    type = actor->selectedAction;
+    type = actor->selectedWeapon;
     mode -= 1;
     {
         u32 dispatch = g_actorBehaviorDispatchModes[mode + type * 2];
@@ -107,8 +107,8 @@ case_8:
 dispatched:
 
     if (((CountedEffectActionState *)state)->actionFlagFrames > 0) {
-        ((Shared_ActorView *)(*(void **)state))->unk_0x06B0 |= 0x4000;
-        ((Shared_ActorView *)(*(void **)state))->actionFlags |= 0x4000;
+        ((SharedPlayer *)(*(void **)state))->actionFlags |= 0x4000;
+        ((SharedPlayer *)(*(void **)state))->inputFlags |= 0x4000;
         ((CountedEffectActionState *)state)->actionFlagFrames -= 1;
     }
 }

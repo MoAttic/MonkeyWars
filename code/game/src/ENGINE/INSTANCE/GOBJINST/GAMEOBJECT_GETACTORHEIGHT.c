@@ -108,7 +108,7 @@ f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
 #line 109
     case 11:
         if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000)) {
-            return ((Shared_ActorView *)((LevelActor *)actor)->behavior.animation)->heightDelta;
+            return ((SharedPlayer *)((LevelActor *)actor)->behavior.animation)->heightDelta;
 #line 112
         }
         return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueF4;
@@ -150,7 +150,7 @@ f32 Gobjinst_GetActorRadius(Actor_u1 *actor)
     switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
 #line 145
     case 11:
-        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)((LevelActor *)actor)->behavior.animation)->mount) {
+        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((SharedPlayer *)((LevelActor *)actor)->behavior.animation)->mount) {
 #line 147
             return g_activePlayerActorRadius;
         }

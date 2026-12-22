@@ -74,22 +74,22 @@ void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void 
     CVector3 turned;
     CVector3 target;
 
-    if (((ActorAnimationResourceView *)(actor))->flags & 0x300000) {
+    if (((LevelActor *)(actor))->flags & 0x300000) {
         char *parent;
 
         offset.x = -offset.x;
         offset.z = -offset.z;
-        parent = ((char *)((((struct ActorOwnerView *)(((ActorAnimationResourceView *) actor)->owner)))->owner));
+        parent = ((char *)((((struct ActorOwnerView *)(((LevelActor *) actor)->behavior.animation)))->owner));
 #line 73
         if (parent != 0) {
             Graphu64_TransformPoint((char *)&((GameplayCamera *)parent)->viewOrient, &offset, &target);
         } else {
             Gobjinst_TransformVectorByActorAim(&turned, actor, offset);
-            Graphu64_AddVec3(&target, &((ActorAnimationResourceView *)(actor))->position, &turned);
+            Graphu64_AddVec3(&target, &((LevelActor *)(actor))->position0, &turned);
         }
     } else {
         Gobjinst_TransformVectorByActorAim(&turned, actor, offset);
-        Graphu64_AddVec3(&target, &((ActorAnimationResourceView *)(actor))->position, &turned);
+        Graphu64_AddVec3(&target, &((LevelActor *)(actor))->position0, &turned);
     }
     InstHdr_CopyActorPositionAndModel(actor, target, positionOut, modelOut, 1, 1);
 }
@@ -117,7 +117,7 @@ CVector3 *Gobjinst_TransformVectorByActorAim(CVector3 *outVector, void *actor, C
     return outVector;
 }
 
-s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
+s32 Gobjinst_TestActorTriangleVerticalClearance(LevelActor *actor) {
     CVector3 direction;
     Node75 *node;
     f32 upper;
@@ -127,7 +127,7 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
     f32 sine;
     f32 cosine;
 
-    node = ((void *)(actor->collision));
+    node = ((void *)(actor->model));
 #line 120
     if (node != 0) {
         upper = ((CVector3 *)(node->cur))->y;
@@ -158,14 +158,14 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(Shared_CollisionActor *actor) {
         } else {
             lowerNext = lower;
         }
-        if (upperNext < actor->y) {
+        if (upperNext < actor->position0.y) {
             return 0;
         }
-        if (actor->y < lowerNext) {
+        if (actor->position0.y < lowerNext) {
             return 0;
         }
-        sine = sinf(actor->angle);
-        cosine = cosf(actor->angle);
+        sine = sinf(actor->yaw);
+        cosine = cosf(actor->yaw);
         Region_GetNodeEdgeCross(&direction, node);
         if (direction.x * -sine + direction.z * -cosine < 0.0f) {
             return 1;

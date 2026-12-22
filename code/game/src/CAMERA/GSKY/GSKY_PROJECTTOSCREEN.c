@@ -14,7 +14,7 @@ void Gsky_ProjectToScreen(void *view, void *point, f32 *screenX, f32 *screenY) {
     CVector3 value;
     f32 half;
 
-    Graphu64_ProjectPoint((char *)view + 480, point, &value);
+    Graphu64_ProjectPoint(((GameplayCamera *)view)->viewProjection, point, &value);
     half = (f32)(g_hudReferenceViewportWidth / 2);
     *screenX = value.x * half + half;
     *screenY = value.y * (f32)(-g_hudReferenceViewportHeight / 2) +

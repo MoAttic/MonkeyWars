@@ -67,16 +67,16 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     f32 dist;
     f32 bestDist;
 
-    bones = ((char *)(((struct BoneBoundsActorView *) obj)->poseMatrices));
+    bones = ((char *)(((LevelActor *) obj)->animationMatrices));
 #line 71
     if (bones == 0) {
-        bones = ((char *)(((struct BoneBoundsActorView *) obj)->previousPoseMatrices));
+        bones = ((char *)(((LevelActor *) obj)->alternateAnimationMatrices));
 #line 73
         if (bones == 0) {
             return 0;
         }
     }
-    resource = Gobjinst_RequestAnimatedModelVariant(obj, ((struct BoneBoundsActorView *) obj)->team);
+    resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) obj)->team);
     if (resource == 0) {
         return 0;
     }
@@ -87,7 +87,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     best = 0;
     for (i = 0; i < count; i++) {
         box = (Box70 *)((char *)table + (i * table->entrySize + 8));
-        if (box->mask & ((struct BoneBoundsActorView *) obj)->boneMask) {
+        if (box->mask & ((LevelActor *) obj)->behavior.handle) {
             center = box->corners[0];
             for (j = 1; j < 8; j++) {
                 Graphu64_AddVec3(&center, &center, &box->corners[j]);
@@ -105,7 +105,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     }
     if (best != 0) {
         *out = *best;
-        if ((((struct BoneBoundsActorView *) obj)->flags & 0x300000) && g_gameSettings.local == 0) {
+        if ((((LevelActor *) obj)->flags & 0x300000) && g_gameSettings.local == 0) {
             ((struct Shield *) ((char *) out))->factor = 1.0f;
         }
     }
@@ -148,7 +148,7 @@ valid_type:
                     goto special_entry;
                 }
                 i++;
-                object += sizeof(Shared_ActorView);
+                object += sizeof(SharedPlayer);
             } while (i < limit);
         }
     }

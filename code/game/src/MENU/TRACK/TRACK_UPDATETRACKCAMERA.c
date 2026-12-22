@@ -52,7 +52,7 @@ extern void Graphu64_MatrixFromEulerXYZ(void *, f32, f32, f32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
 extern void Scene_RequestVisibleGridSections(void *);
 /* The definition takes the target as one record: see GAMEFLOW.c. */
-extern s32 Unicol_MoveActorWithCollision(SharedTrackObject *, CVector3, void *);
+extern s32 Unicol_MoveActorWithCollision(LevelActor *, CVector3, void *);
 #line 55
 extern f32 Graphu64_GetVerticalAngle(CVector3 *);
 /* Follow the keyframe camera and keep the collision result across world cleanup. */
@@ -63,7 +63,7 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     SharedTrackObjectPrefix saved;
     f32 matrix[16];
     CVector3 rotated;
-    SharedTrackObject *actor;
+    LevelActor *actor;
     s32 collisionHit;
     f32 yaw;
     f32 pitch;
@@ -88,18 +88,18 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     Graphu64_SubtractVectors(&delta, &target, &eye);
     if (((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2)) {
 #line 90
-        actor = ((SharedTrackObject *)(g_transientPlayerList));
+        actor = ((LevelActor *)(g_transientPlayerList));
 #line 91
         if ((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
 #line 92
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->prefix.position;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->kind.position;
 #line 93
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
 #line 94
         }
         if (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2) {
             if (actor != 0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->prefix.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->kind.position;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = actor->yaw;
             } else {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x = 0.0f;
@@ -118,13 +118,13 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
         Graphu64_AddVec3(&eye, &eye, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
         Graphu64_SubtractVectors(&delta, &target, &eye);
         if (actor != 0) {
-            saved = actor->prefix;
-            actor->prefix.position = target;
+            saved = actor->kind;
+            actor->kind.position = target;
             Scene_RequestVisibleGridSections(&g_world);
             collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings);
 #line 121
             Scene_UnlockActiveSectionResources(&g_world);
-            actor->prefix = saved;
+            actor->kind = saved;
             if (collisionHit != 0) {
                 eye = g_currentActorInstance.origin;
             }

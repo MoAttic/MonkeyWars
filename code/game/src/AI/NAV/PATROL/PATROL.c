@@ -40,7 +40,7 @@ extern void Nav_UpdatePlayerSteering(PatrolBot *bot);
 
 void Nav_UpdatePatrolRoute(PatrolActor *actor)
 {
-    PatrolBot *bot = ((PatrolBot *)(((PatrolPlayer *)(actor->player))->bot));
+    PatrolBot *bot = ((PatrolBot *)(((SharedPlayer *)(actor->player))->aiController));
 #line 44
     RoutePatrolNodes *nodes = &g_navigationGraph;
     void *pos;
@@ -90,7 +90,7 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
 /* Reset the two bot state words reached through the actor and player records. */
 void Nav_ResetPatrolRouteSelection(void *object) {
     RouteChaseActor *actor = object;
-    RouteChaseBot *bot = ((RouteChaseBot *)(((PatrolPlayer *)(actor->player))->bot));
+    RouteChaseBot *bot = ((RouteChaseBot *)(((SharedPlayer *)(actor->player))->aiController));
 #line 92
     bot->resetWord220 = 0;
     bot->resetWord224 = -1;

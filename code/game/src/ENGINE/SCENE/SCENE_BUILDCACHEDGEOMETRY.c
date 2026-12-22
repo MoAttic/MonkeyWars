@@ -293,20 +293,13 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
 }
 extern void Cache_ReleaseResource(void *cacheContext, void *resource);
 /* One sector of the world: its model resource, its x/z extent and its cell in the streaming grid. */
-/* Views of the SN debug records this pass reads, with their original member names: CScene_t (0x1B930 bytes),
- * CActiveGridSection_t (0xC), CBoundsRect_t (0x10), CGameStaticInstance_t (0xE8) and CGameSimpleInstance_t (0x1C8). */
+/* Views of the SN debug records this pass reads, with their original member names: CBoundsRect_t (0x10), CGameStaticInstance_t (0xE8) and CGameSimpleInstance_t (0x1C8). */
 typedef struct CBoundsRect_t {
     f32 m_MinX;
     f32 m_MinZ;
     f32 m_MaxX;
     f32 m_MaxZ;
 } CBoundsRect_t;
-typedef struct CActiveGridSection_t {
-    void *m_pmeGridSection;
-    void *m_pBoundsRect;
-    u16 gridSectionX;
-    u16 gridSectionZ;
-} CActiveGridSection_t;
 typedef struct CGameStaticInstance_t {
     char pad0[0x4];
     u16 m_nObjType; /* ih.m_nObjType */
@@ -343,25 +336,6 @@ typedef struct SceneStaticSection {
     s32 count;
     CGameSimpleInstance_t statics[1];
 } SceneStaticSection;
-typedef struct CScene_t {
-    char pad0[0x94];
-    void *m_pusObjectTypes;
-    char pad98[0xB4C - 0x98];
-    void * m_pStaticEventsInstances[64];
-    s32 m_nStaticEventsInstances;
-    char padC50[0x10BC - 0xC50];
-    s32 m_nTransparentInstances;
-    void * m_pTransparentInstances[64];
-    char pad11C0[0x1504 - 0x11C0];
-    s32 m_nActiveGridSections;
-    CActiveGridSection_t m_ActiveGridSections[128];
-    char pad1B08[0x1B6B0 - 0x1B08];
-    void * m_pmeVisibilityData;
-    char m_VisData[604]; /* CVisibilityData_t */
-    char pad1B910[0x1B928 - 0x1B910];
-    s32 m_bVisibilityValid;
-    char pad1B92C[0x1B930 - 0x1B92C];
-} CScene_t;
 extern s32 g_textureVariationBypassEnabled;
 extern s32 g_gameLoopFrameCount;
 extern SharedCameraOwnerView *Gsky_FindScreenMessage(GameplayCamera *camera);
@@ -383,8 +357,8 @@ static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
     }
     return -1;
 }
-void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
-    CScene_t *scene;
+void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
+    Shared_World *scene;
     CGameStaticInstance_t *props;
     CGameStaticInstance_t *prop;
     s32 model;
@@ -395,8 +369,8 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
     s32 shipModel;
     s32 showShip;
     SharedCameraOwnerView *player;
-    CActiveGridSection_t *sector;
-    CActiveGridSection_t *sectors;
+    WorldSector *sector;
+    WorldSector *sectors;
     CGameSimpleInstance_t *statics;
     ScenePropSection *propSection;
     SceneStaticSection *staticSection;
@@ -406,7 +380,7 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
     s32 i;
     mask = g_gameSettings.sceneMask;
     viewMask = camera->floorSurface;
-    world->m_nTransparentInstances = 0;
+    world->drawableCount = 0;
 #if defined(VERSION_US_REV1)
     if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
 #else
@@ -416,24 +390,24 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
         return;
     }
     player = Gsky_FindScreenMessage(camera);
-    shipModel = SceneFindShip(((SceneModelIdTable *)(world->m_pusObjectTypes)));
+    shipModel = SceneFindShip(((SceneModelIdTable *)(world->modelIds)));
     showShip = 0;
     if (player != NULL && shipModel != -1) {
         showShip = g_gameSettings.local == 0;
     }
     scene = world;
     Geometry_BeginModelBatch();
-    scene->m_nTransparentInstances = 0;
-    sectorCount = scene->m_nActiveGridSections;
-    sectors = scene->m_ActiveGridSections;
+    scene->drawableCount = 0;
+    sectorCount = scene->sectorCount;
+    sectors = scene->sectors;
     for (sectorIndex = 0; sectorIndex < sectorCount; sectorIndex++) {
         sector = &sectors[sectorIndex];
-        if (!(((CBoundsRect_t *)(sector->m_pBoundsRect))->m_MaxX > camera->clipBounds[0].x && ((CBoundsRect_t *)(sector->m_pBoundsRect))->m_MinX < camera->clipBounds[1].x &&
-              ((CBoundsRect_t *)(sector->m_pBoundsRect))->m_MaxZ > camera->clipBounds[0].z && ((CBoundsRect_t *)(sector->m_pBoundsRect))->m_MinZ < camera->clipBounds[1].z)) {
+        if (!(((CBoundsRect_t *)(sector->bounds))->m_MaxX > camera->clipBounds[0].x && ((CBoundsRect_t *)(sector->bounds))->m_MinX < camera->clipBounds[1].x &&
+              ((CBoundsRect_t *)(sector->bounds))->m_MaxZ > camera->clipBounds[0].z && ((CBoundsRect_t *)(sector->bounds))->m_MinZ < camera->clipBounds[1].z)) {
             continue;
         }
-        Cache_MarkResourceInUse(0, ((struct CacheResourceNode *)(sector->m_pmeGridSection)));
-        model = ((struct CacheResourceNode *)(sector->m_pmeGridSection))->data;
+        Cache_MarkResourceInUse(0, ((struct CacheResourceNode *)(sector->resource)));
+        model = ((struct CacheResourceNode *)(sector->resource))->data;
         propSection = GetPackSection(((void *)(uintptr_t)(model)), 0);
         propCount = propSection->count;
         props = propSection->props;
@@ -444,22 +418,22 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
             if (!(((ActorDefinitionHeader *)(prop->m_pI))->gate & mask)) {
                 continue;
             }
-            prop->m_pmeGridSection = sector->m_pmeGridSection;
+            prop->m_pmeGridSection = sector->resource;
             if (g_gameLoopFrameCount == 0) {
                 Statinst_RegisterGeometryResources(prop);
             }
             if ((prop->m_wFlags & 8) && (((ActorDefinitionHeader *)(prop->m_pI))->flags & 4)) {
                 queued = 1;
                 if (prop->m_nObjType == shipModel) {
-                    if (showShip && scene->m_nStaticEventsInstances != 64) {
-                        ((scene->m_pStaticEventsInstances[scene->m_nStaticEventsInstances++]) = (prop));
+                    if (showShip && scene->queuedCount != 64) {
+                        ((scene->queued[scene->queuedCount++]) = (prop));
                     }
-                } else if (scene->m_nStaticEventsInstances != 64) {
-                    ((scene->m_pStaticEventsInstances[scene->m_nStaticEventsInstances++]) = (prop));
+                } else if (scene->queuedCount != 64) {
+                    ((scene->queued[scene->queuedCount++]) = (prop));
                 }
             }
-            if (scene->m_bVisibilityValid != 0 &&
-                Visdata_TestVisibilityGridBit(scene->m_VisData, sector->gridSectionX, sector->gridSectionZ, i) == 0) {
+            if (scene->visibilityRegionPresent != 0 &&
+                Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) == 0) {
                 continue;
             }
             if (camera->clipBounds[1].x > prop->m_Bounds.min.x && camera->clipBounds[0].x < prop->m_Bounds.max.x &&
@@ -467,14 +441,14 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
                 camera->clipBounds[1].y > prop->m_Bounds.min.y && camera->clipBounds[0].y < prop->m_Bounds.max.y &&
                 Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->m_Bounds)) {
                 if ((prop->m_wFlags & 8) && !queued && (prop->m_nObjType != shipModel || showShip)) {
-                    if (scene->m_nStaticEventsInstances != 64) {
-                        ((scene->m_pStaticEventsInstances[scene->m_nStaticEventsInstances++]) = (prop));
+                    if (scene->queuedCount != 64) {
+                        ((scene->queued[scene->queuedCount++]) = (prop));
                     }
                 }
                 if (Statinst_UpdateDistanceFade(prop, camera)) {
                     if (prop->m_wFlags & 4) {
-                        if (scene->m_nTransparentInstances != 64) {
-                            ((scene->m_pTransparentInstances[scene->m_nTransparentInstances++]) = (prop));
+                        if (scene->drawableCount != 64) {
+                            ((scene->drawables[scene->drawableCount++]) = (prop));
                         }
                     } else {
                         Statinst_DrawDistanceFadedModel(prop);
@@ -489,7 +463,7 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
         staticCount = staticSection->count;
         statics = staticSection->statics;
         for (i = 0; i < staticCount; i++) {
-            statics[i].m_pmeGridSection = sector->m_pmeGridSection;
+            statics[i].m_pmeGridSection = sector->resource;
             if (g_gameLoopFrameCount == 0) {
                 Simpinst_RegisterModelVariantResources(&statics[i], ((int)(camera)));
             }
@@ -499,8 +473,8 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
                 camera->clipBounds[1].y > statics[i].m_Bounds.min.y && camera->clipBounds[0].y < statics[i].m_Bounds.max.y &&
                 (statics[i].m_wFlags & 2) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].m_Bounds)) {
                 if (statics[i].m_wFlags & 0x20) {
-                    if (scene->m_nTransparentInstances != 64) {
-                        ((scene->m_pTransparentInstances[scene->m_nTransparentInstances++]) = (&statics[i]));
+                    if (scene->drawableCount != 64) {
+                        ((scene->drawables[scene->drawableCount++]) = (&statics[i]));
                     }
                 } else {
                     Simple_DrawCachedModel(&statics[i]);
@@ -509,9 +483,9 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
         }
     }
     Geometry_FlushModelBatch();
-    if (scene->m_bVisibilityValid != 0) {
-        Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(scene->m_pmeVisibilityData)));
-        Cache_ReleaseResource(NULL, ((struct CacheResourceNode *)(scene->m_pmeVisibilityData)));
+    if (scene->visibilityRegionPresent != 0) {
+        Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(scene->visibilityRegion)));
+        Cache_ReleaseResource(NULL, ((struct CacheResourceNode *)(scene->visibilityRegion)));
     }
 }
 #if defined(__has_include)

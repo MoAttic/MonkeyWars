@@ -62,7 +62,7 @@ void Scene_SetTypeThreeActorStateBits(void *world) {
             object = world;
             entry = (void *)(((char *)(object->actors)) + offset);
 #line 47
-            field = (((struct Def *)(entry->definition)))->type;
+            field = (((LevelActor *)(entry->definition)))->kind;
 #line 48
             if (field != three) {
                 i += 1;
@@ -94,7 +94,7 @@ void Scene_ClearTypeThreeActorStateBits(void *world) {
             object = world;
             entry = (void *)(((char *)(object->actors)) + offset);
 #line 77
-            field = (((struct Def *)(entry->definition)))->type;
+            field = (((LevelActor *)(entry->definition)))->kind;
 #line 78
             if (field != three) {
                 i += 1;
@@ -169,22 +169,22 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
 }
 
 /* Collects up to max records of container (indices actorCursor to actorCount) whose modelId, kindDescriptor->kindId and kindDescriptor->teamId match key0, key1 and key2 (each skipped when -1) into out, returning the count. */
-s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s32 key2, SceneActorMatchRecord **out, s32 max) {
+s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s32 key2, LevelActor **out, s32 max) {
     s32 i = container->actorCursor;
     s32 end = container->actorCount;
-    SceneActorMatchRecord *base = ((SceneActorMatchRecord *)(container->actors));
+    LevelActor *base = ((LevelActor *)(container->actors));
 #line 155
     s32 count = 0;
-    SceneActorMatchRecord *rec;
+    LevelActor *rec;
 
     for (; i < end; i++) {
         rec = &base[i];
         if (count >= max) {
             return count;
         }
-        if ((key0 == -1 || rec->modelId == key0) && (key1 == -1 || ((struct SceneActorMatchDescriptor *)(rec->kindDescriptor))->kindId == key1)
+        if ((key0 == -1 || rec->type == key0) && (key1 == -1 || ((struct SceneActorMatchDescriptor *)(rec->definition))->kindId == key1)
 #line 164
-            && (key2 == -1 || ((struct SceneActorMatchDescriptor *)(rec->kindDescriptor))->teamId == key2)) {
+            && (key2 == -1 || ((struct SceneActorMatchDescriptor *)(rec->definition))->teamId == key2)) {
 #line 165
             *out++ = rec;
             count++;
@@ -241,6 +241,6 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
 
 /* SCENE_13.CPP */
 char *Scene_GetPlatformRoute(void *world, s32 index) {
-    return GetPackSection(GetPackSection((((void *)(((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable))), index), 0);
+    return GetPackSection(GetPackSection((((void *)(((Shared_World *) ((s8 *) world))->routeCount))), index), 0);
 #line 213
 }

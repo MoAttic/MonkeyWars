@@ -298,7 +298,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
 
     void *secondaryActor;
     void *unusedPointer2;
-    Shared_ActorView *playerActor;
+    SharedPlayer *playerActor;
 
     levelSelection = target;
     (world->resources.minimumCollisionY) = k_initialMinimumCollisionY;
@@ -345,14 +345,14 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     do {
         playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, initializationIndex);
         if (playerActor != 0) {
-            playerProfile = ((void *)(playerActor->controls));
+            playerProfile = ((void *)(playerActor->record));
 #line 327
             if ((((struct LevelResourceLoadFlags *)playerProfile)->loadFlagFirst == 1) && (((struct LevelResourceLoadFlags *)playerProfile)->loadFlagSecond == 1)) {
-                Nav_ResetPlayerState(((s32 *)(playerActor->owner)));
+                Nav_ResetPlayerState(((s32 *)(playerActor->aiController)));
 #line 329
             }
             if ((((struct SceneSpecialActorModeView *)(&g_matchRoundCounters))->statusBarsEnabled) != 0) {
-                playerHudProfile = ((void *)(playerActor->controls));
+                playerHudProfile = ((void *)(playerActor->record));
 #line 332
                 statusBarKind = (((struct SceneStatusBarModeView *)(playerHudProfile))->statusBarMode);
                 if (statusBarKind != 0) {
@@ -361,7 +361,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
                     } else if (statusBarKind == 2) {
                         OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, &((struct SceneStatusBarModeView *)playerHudProfile)->address84);
                     }
-                    if (((struct ScenePlayerProfileView *)(playerActor->controls))->characterKind == 11) {
+                    if (((struct ScenePlayerProfileView *)(playerActor->record))->characterKind == 11) {
                         OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, g_firstStatusBarTarget);
 #line 341
                     }
@@ -755,11 +755,11 @@ block_122:
             actorByteOffset += sizeof(LevelActor);
         } while (actorIndex < actorCount);
     }
-    for (SharedPlayer *player = g_gameSession.menu->m_ActiveList.head; player; player = ((Shared_ActorView *)player)->next) {
-        playerActor = (Shared_ActorView *)player;
+    for (SharedPlayer *player = g_gameSession.menu->m_ActiveList.head; player; player = ((SharedPlayer *)player)->next) {
+        playerActor = (SharedPlayer *)player;
         Gobjinst_DispatchActorTypeUpdate(player);
         Gobjinst_DispatchActorTypeUpdate(&playerActor->weapon);
-        ((AiController *)playerActor->owner)->current = Portal_FindNearestPointIndex(&g_navigationGraph.points, &playerActor->position);
+        ((AiController *)playerActor->aiController)->current = Portal_FindNearestPointIndex(&g_navigationGraph.points, &playerActor->actor.position0);
     }
     Scene_DispatchSelectedEntityKinds(table);
     actorCount = (world->actorCount);

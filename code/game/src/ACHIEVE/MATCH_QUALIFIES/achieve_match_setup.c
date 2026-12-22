@@ -11,21 +11,21 @@
 #include "TYPES.H"
 #include "ACHIEVE/achieve_match_setup.H"
 
-void Achieve_ApplyPlayerOptionOverrides(Shared_ActorView *player) {
-    const struct PlayerLoadoutInfo *info = player->controls;
+void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player) {
+    const struct PlayerLoadoutInfo *info = player->record;
     if (info->locked == 1 || !info->present) return;
     for (int i = 0; i < 22; i++) {
         if (info->enabled[i] == 1) {
-            player->actions[i].kind = 1;
-            player->actions[i].category = info->values[i];
+            player->slots[i].kind = 1;
+            player->slots[i].category = info->values[i];
         }
     }
 }
 
 extern void *Scene_GetBlLevelData(void *, s32);
 
-void Achieve_EnableLevelWeapons(Shared_ActorView *player) {
-    WeaponStatus *status = ((WeaponStatus *)(player->controls));
+void Achieve_EnableLevelWeapons(SharedPlayer *player) {
+    WeaponStatus *status = ((WeaponStatus *)(player->record));
 #line 39
     s32 i;
     u16 *entries;
@@ -41,8 +41,8 @@ void Achieve_EnableLevelWeapons(Shared_ActorView *player) {
             id = entries[3];
             if (id >= 1219) {
                 id -= 1219;
-                player->actions[id].kind = active;
-                player->actions[id].category = i;
+                player->slots[id].kind = active;
+                player->slots[id].category = i;
             }
             i++;
             entries++;

@@ -24,7 +24,7 @@ s32 Items_HandleSessionOptionPage(void *unused, void **menu) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(g_gameSession);
     } else {
-        ((Shared_ActorView *)(((void **)menu)[7]))->actorState = 0;
+        ((SharedPlayer *)(((void **)menu)[7]))->controlKind = 0;
     }
     return 1;
 }

@@ -11,12 +11,12 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/MATH_HELPERS.H"
 
-extern Shared_ActorView *Playerai_GetPlayerByIndex(void *pool, u32 playerIndex);
+extern SharedPlayer *Playerai_GetPlayerByIndex(void *pool, u32 playerIndex);
 f32 Graphu64_GetPointDistance(void *firstPoint, void *secondPoint);
 s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index);
 
 s32 Nav_CollectEnemyTargets(AiController *self) {
-    Shared_ActorView *player = self->player;
+    SharedPlayer *player = self->player;
     int i;
     for (i = 0; i < 10; ++i) {
         self->candidates[i] = NULL;
@@ -25,12 +25,12 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
     }
     int count = 0;
     for (i = 0; i < 8; ++i) {
-        Shared_ActorView *other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
+        SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
         if (!other || other == player || (other->health >> 8) <= 0) continue;
         if (g_gameSettings.counters.teams &&
-            ((struct Record *)other->controls)->team == ((struct Record *)player->controls)->team) continue;
+            ((struct Record *)other->record)->team == ((struct Record *)player->record)->team) continue;
         self->candidates[count] = other;
-        self->candidateDistances[count] = Graphu64_GetPointDistance(&player->position, &other->position);
+        self->candidateDistances[count] = Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
         self->candidateAccepted[count] = Nav_EvaluateAttackTarget(self, count);
         ++count;
     }
@@ -50,19 +50,19 @@ extern s32 Route_GetRouteRelation(void *table, s32 from, s32 to);
    route links the two. A candidate that hit this player in the last 50 frames is accepted again, its
    distance weighted by the angle band and the aggression. */
 s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
-    Shared_ActorView *target = ((LevelActor *)brain->candidates[index])->behavior.animation;
+    SharedPlayer *target = ((LevelActor *)brain->candidates[index])->behavior.animation;
 #line 90
     s32 accept = 0;
     s32 nearLimit, middleLimit, farLimit;
     s32 range;
     f32 speed, angle, scale;
 
-    if (target->impulseFlags & 0x20) return 0;
+    if (target->fxFlags & 0x20) return 0;
     speed = Scaled_GetScaledAttackRange(brain);
     nearLimit = speed * 1536.0f;
     middleLimit = speed * 921.6f;
     farLimit = speed * 512.0f;
-    angle = RW_ABS(Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), target->position.vector));
+    angle = RW_ABS(Barrel_GetSignedAngleToPoint(((Player *)(brain->player)), target->actor.position0));
 #line 101
     if (angle <= RW_PI_F6 / 4) {
         if (brain->candidateDistances[index] < nearLimit) accept = 1;
@@ -80,15 +80,15 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
         }
         range = 2;
     }
-    if (g_gameSettings.counters.enabled && ((struct AiProfile *)(((Shared_ActorView *)brain->player)->controls))->enabled && ((struct AiProfile *)(((Shared_ActorView *)brain->player)->controls))->character == 12) accept = 1;
+    if (g_gameSettings.counters.enabled && ((struct AiProfile *)(((SharedPlayer *)brain->player)->record))->enabled && ((struct AiProfile *)(((SharedPlayer *)brain->player)->record))->character == 12) accept = 1;
 #line 118
     if (accept) {
-        if (g_gameSettings.counters.m_bFragTagOn && ((struct AiProfile *)(target->controls))->bonus)
+        if (g_gameSettings.counters.m_bFragTagOn && ((struct AiProfile *)(target->record))->bonus)
 #line 120
             brain->candidateDistances[index] = brain->candidateDistances[index] * 0.8f;
-        if (target->remote == 0)
+        if (target->computerControlled == 0)
             brain->candidateDistances[index] = brain->candidateDistances[index] * 0.8f;
-        if (Route_GetRouteRelation(&g_navigationGraph, brain->current, ((struct AiController *)(target->owner))->current)) return 1;
+        if (Route_GetRouteRelation(&g_navigationGraph, brain->current, ((struct AiController *)(target->aiController))->current)) return 1;
 #line 124
     }
     if (((Player *)(brain->lastAttacker))!= target || brain->attackedTimer < 451) return 0;

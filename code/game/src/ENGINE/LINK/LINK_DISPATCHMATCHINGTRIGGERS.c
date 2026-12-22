@@ -84,7 +84,7 @@ extern s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr
 extern void Scene_ResetTransitionViewport(void);
 
 struct SharedTrackObject;
-extern void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *obj);
+extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
 
 extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 
@@ -158,7 +158,7 @@ void Link_RequestOwnerTrack(void *owner, void *unused1, void *trackId) {
     (void)unused1;
     if (g_world.mode == 4) {
         Scene_ResetTransitionViewport();
-        Track_RequestTrackByIds((struct SharedTrackObject *)owner, (TrackRequestIds *)trackId);
+        Track_RequestTrackByIds((LevelActor *)owner, (TrackRequestIds *)trackId);
     }
 }
 
@@ -171,11 +171,11 @@ void Link_RequestGlobalTrack(void *trackId) {
 #line 166
 
 void Link_CaptureActorTransform(void *actor, void *transform) {
-    (((struct TriggerActorTransformView *) ((s8 *) actor))->flags) = (s32) ((((struct TriggerActorTransformView *) ((s8 *) actor))->flags) | 0x40000000);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionX) = (f32) (((struct TriggerActorTransformView *) ((s8 *) actor))->positionX);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionY) = (f32) (((struct TriggerActorTransformView *) ((s8 *) actor))->positionY);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionZ) = (f32) (((struct TriggerActorTransformView *) ((s8 *) actor))->positionZ);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedYaw) = (f32) (((struct TriggerActorTransformView *) ((s8 *) actor))->yaw);
+    (((LevelActor *) ((s8 *) actor))->flags) = (s32) ((((LevelActor *) ((s8 *) actor))->flags) | 0x40000000);
+    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionX) = (f32) (((LevelActor *) ((s8 *) actor))->position0.x);
+    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionY) = (f32) (((LevelActor *) ((s8 *) actor))->position0.y);
+    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionZ) = (f32) (((LevelActor *) ((s8 *) actor))->position0.z);
+    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedYaw) = (f32) (((LevelActor *) ((s8 *) actor))->yaw);
 }
 
 void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {

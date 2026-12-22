@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include <math.h>
 #include "COMMON/PACKED.H"
 #include "COMMON/OBJ.H"
@@ -389,7 +390,6 @@ static inline void cross_node_edges(Node75 *node) {
     Graphu64_CrossVectors(&g_regionCachedEdgeCross, &a, &b);
 }
 
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *world, void *modelId);
 
 extern void Gregion_ExpandHorizontalBounds(void *bounds, s32 pointCount, void *points);
 
@@ -467,7 +467,7 @@ CVector3 *Region_GetCachedCeilingNormal(CVector3 *out, Node75 *node) {
 }
 
 u8 Region_GetModelBlendByte58(s32 modelId) {
-    ModelBlend *blend = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
+    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
     if (blend == 0) {
         return 0;
     }
@@ -475,7 +475,7 @@ u8 Region_GetModelBlendByte58(s32 modelId) {
 }
 
 u8 Region_GetModelBlendByte59(s32 modelId) {
-    ModelBlend *blend = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
+    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
     if (blend == 0) {
         return 0;
     }

@@ -166,7 +166,7 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, ToggleMenuPlayerInputView *player) 
     origin = 0.75f;
     unit = 0.5f;
 
-    view = ((struct View *)(player->view))->viewport;
+    view = &((GameplayCamera *)(player->view))->viewWidth;
 #line 205
     sx = view[0] * 0.0015625f;
     sy = view[1] * 0.0020833334f;

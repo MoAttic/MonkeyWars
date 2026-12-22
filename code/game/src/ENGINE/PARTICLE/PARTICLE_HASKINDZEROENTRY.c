@@ -149,17 +149,17 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
 
     memset(&scratch, 0, 12);
     if (((Shared_Particle *)particle)->inst.type == 1039) {
-        G_SoundAt(3290, ((Shared_ActorView *)player)->position.vector, -1);
+        G_SoundAt(3290, ((SharedPlayer *)player)->actor.position0, -1);
 #line 145
         Playerai_StartDamageTimer(player, 30.0f, 3.0f,
                      ((uintptr_t)(((Shared_Particle *)particle)->owner)), 0);
 #line 147
         CScene_StartEventClips(&g_world,
-                      &(((ControllerProfile *)(((Shared_ActorView *)player)->controller)))->effectPool,
+                      &(((ControllerProfile *)(((SharedPlayer *)player)->controller)))->effectPool,
 #line 149
                       20, *(CVector3 *)&scratch, g_particleOwnerImpactRadiusAndStrength[1], g_particleOwnerImpactDuration[0]);
 #line 150
-        ((Shared_ActorView *)player)->impactTimer = g_particleOwnerImpactDuration[1];
+        ((SharedPlayer *)player)->glowDuration = g_particleOwnerImpactDuration[1];
     }
 
     particleDescription = ((struct Shared_ParticleDesc *)(((Shared_Particle *)particle)->desc));

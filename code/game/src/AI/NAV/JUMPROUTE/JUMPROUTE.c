@@ -37,7 +37,7 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
 
     state = ((void *)(((struct JumpRoutePlayerView *)(actor->player))->controller));
 #line 38
-    if ((((Shared_ControlView *)(((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->controls)))->transientFlag == 0) {
+    if ((((Shared_ControlView *)(((SharedPlayer *)(((NavigationBrainView *)state)->player))->record)))->transientFlag == 0) {
 #line 39
         Scaled_SetBehaviourState(state, 2);
         return;
@@ -47,12 +47,12 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
     if (--((NavigationBrainView *)state)->jumpTimer == 0) {
         actor_state = ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionState;
 #line 46
-        flags = ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x0038;
+        flags = ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actor.motionState;
 #line 47
         actor_state ^= 15;
         flags = (flags & 0x3000) != 0;
         if (actor_state != 0 && !flags) {
-            ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x06B0 |= 0x10;
+            ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionFlags |= 0x10;
 #line 51
         }
     }
@@ -63,7 +63,7 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
     }
 
     if (Scaled_DistanceToNode(state, ((NavigationBrainView *)state)->nextNode) < g_timedJumpRouteArrivalDistance) {
-        ((struct Shared_ActorView *)(((NavigationBrainView *)state)->player))->unk_0x06B0 |= 0x10;
+        ((SharedPlayer *)(((NavigationBrainView *)state)->player))->actionFlags |= 0x10;
 #line 61
     }
     Nav_SteerAlongRoute(state);

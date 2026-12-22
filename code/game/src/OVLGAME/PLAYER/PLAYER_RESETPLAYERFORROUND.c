@@ -99,7 +99,7 @@ extern void Player_UpdatePlayerCamera(void *, void *);
  * depends on g_gameSettings.local), runs the part setup calls, then copies the view's position into the actor. */
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index) {
     char *actor = (char *)player;
-    Shared_ActorView *record = (Shared_ActorView *)player;
+    SharedPlayer *record = (SharedPlayer *)player;
     LevelActor *part[2] = { (LevelActor *)player, &record->weapon };
     u32 flags;
     u32 t1, t2, t3;
@@ -135,13 +135,13 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
     ((part[1]->behavior.animation) = (actor));
     ((part[1]->behavior.hit) = (ACTORPART_T280));
     ((part[1]->behavior.updateStatus) = (ACTORPART_T288));
-    record->selectedAction = -1;
+    record->selectedWeapon = -1;
     part[1]->flags &= 0xFFFEFFFF;
     Actor_RequestActorState(&record->weapon, &record->weapon.behavior, 0);
     Weaponai_ApplyWeaponSwitch(&record->weapon, &record->weapon.behavior);
     Player_UpdatePlayerCamera(actor, actor);
-    if (((void *)(record->message)) != 0) {
-        Cinema_UpdateSequenceTrack(((void *)(record->message)));
+    if (((void *)(record->view)) != 0) {
+        Cinema_UpdateSequenceTrack(((void *)(record->view)));
     }
     part[0]->scale.x = (((InitView *)(part[0]->definition)))->x;
     part[0]->scale.y = (((InitView *)(part[0]->definition)))->y;
@@ -183,19 +183,19 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     s32 openFlag = 0;
     char *globals;
     Control_IsSnapshotActive();
-    ((Shared_ActorView *)actor)->actorState = 1;
-    ((Shared_ActorView *)actor)->state = character;
-    if (((Shared_ActorView *)actor)->remote == 0) {
-        ((Shared_ActorView *)actor)->message = Pools_RecycleModel(g_gameSession.players);
+    ((SharedPlayer *)actor)->controlKind = 1;
+    ((SharedPlayer *)actor)->slot = character;
+    if (((SharedPlayer *)actor)->computerControlled == 0) {
+        ((SharedPlayer *)actor)->view = Pools_RecycleModel(g_gameSession.players);
 #line 207
         if (g_attractTimeoutEnabled != 0) { /* g_frontendScreenStatus + 6340 */
-            ((Shared_ActorView *)actor)->remote = 1;
+            ((SharedPlayer *)actor)->computerControlled = 1;
         }
     } else {
-        ((Shared_ActorView *)actor)->message = 0;
+        ((SharedPlayer *)actor)->view = 0;
     }
-    TeamSelect_ResetWeaponWheel(((Shared_ActorView *)actor)->strokes.records);
-    TeamSelect_ResetTeamWheel(((Shared_ActorView *)actor)->strokes.records + 916);
+    TeamSelect_ResetWeaponWheel(((SharedPlayer *)actor)->weaponWheel);
+    TeamSelect_ResetTeamWheel(((SharedPlayer *)actor)->weaponWheel + 916);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     for (i = 1; i < 22; i++) {
         FIELD(u8, actor, 1538 + i * 2) = 0;
@@ -214,59 +214,56 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     FIELD(u8, actor, 1566) = 1;
     FIELD(u8, actor, 1567) = 6;
 #endif
-    ((Shared_ActorView *)actor)->fraction = 0;
+    ((SharedPlayer *)actor)->fraction = 0;
     i = 5;
     counterAddress = (unsigned long)actor + i;
     do {
-        *(u8 *)(counterAddress + ((ptrdiff_t)offsetof(Shared_ActorView, eventCounters[0]))) = 0;
+        *(u8 *)(counterAddress + ((ptrdiff_t)offsetof(SharedPlayer, eventCounters[0]))) = 0;
         counterAddress--;
     } while (--i >= 0);
     i = 5;
     counterAddress2 = (unsigned long)actor + i;
     do {
-        *(u8 *)(counterAddress2 + ((ptrdiff_t)offsetof(Shared_ActorView, eventCounters[1]))) = 0;
+        *(u8 *)(counterAddress2 + ((ptrdiff_t)offsetof(SharedPlayer, eventCounters[1]))) = 0;
         counterAddress2--;
     } while (--i >= 0);
     if (g_gameSettings.local != 0) {
-        if (g_gameControllerMode == 1 && ((Shared_ActorView *)actor)->remote == 0) {
-            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((Shared_ActorView *)actor)->mode], FIELD(s8, ((Shared_ActorView *)actor)->controls, 128));
+        if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0) {
+            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], FIELD(s8, ((SharedPlayer *)actor)->record, 128));
 #line 249
             FIELD(s32, actor, 4924) = ((value & 0xFF) >> 1) + 1;
         }
-        if (g_gameControllerMode == 4 && ((Shared_ActorView *)actor)->remote == 0 && ((void *)(g_currentStagePreset)) != 0) {
+        if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && ((void *)(g_currentStagePreset)) != 0) {
             FIELD(s32, actor, 4924) = FIELD(u8, ((void *)(g_currentStagePreset)), 40);
         }
-        ((Shared_ActorView *)actor)->lives = 1;
+        ((SharedPlayer *)actor)->runType = 1;
     } else {
-        ((Shared_ActorView *)actor)->lives = 3;
+        ((SharedPlayer *)actor)->runType = 3;
     }
-    ((Shared_ActorView *)actor)->special = 0;
+    ((SharedPlayer *)actor)->roundResetWordB = 0;
     Player_ResetPlayerWeapons((struct RespawnPlayer *)actor);
     FIELD(s32, actor, 1648) = 0;
     FIELD(s32, actor, 1652) = 0;
-    ((Shared_ActorView *)actor)->effectId = -1;
+    ((SharedPlayer *)actor)->animationId = -1;
     FIELD(s32, actor, 2160) = -1;
     for (i = 0; i < 8; i++) {
-        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[2][i] = 0;
-        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[3][i] = 0;
-        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[0][i] = 0;
-        ((PlayerRoundStats *)((Shared_ActorView *)actor)->controls)->counts[1][i] = 0;
+        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[2][i] = 0;
+        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[3][i] = 0;
+        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[0][i] = 0;
+        ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->counts[1][i] = 0;
     }
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 0) = 0;
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 2) = 0;
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 4) = 0;
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 6) = 0;
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 10) = 0;
-    FIELD(s16, ((Shared_ActorView *)actor)->controls, 8) = 0;
-    FIELD(u8, ((Shared_ActorView *)actor)->controls, 141) = 0;
-    FIELD(u8, ((Shared_ActorView *)actor)->controls, 142) = 0;
-    FIELD(u8, ((Shared_ActorView *)actor)->controls, 143) = 0;
-    FIELD(u8, ((Shared_ActorView *)actor)->controls, 144) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 0) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 2) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 4) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 6) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 10) = 0;
+    FIELD(s16, ((SharedPlayer *)actor)->record, 8) = 0;
+    FIELD(u8, ((SharedPlayer *)actor)->record, 141) = 0;
+    FIELD(u8, ((SharedPlayer *)actor)->record, 142) = 0;
+    FIELD(u8, ((SharedPlayer *)actor)->record, 143) = 0;
+    FIELD(u8, ((SharedPlayer *)actor)->record, 144) = 0;
 #line 280
-    ((Shared_ActorView *)actor)->trackEventBits = 0;
-    FIELD(s32, ((Shared_ActorView *)actor)->pad63C, 0) = 1;
-    FIELD(s32, ((Shared_ActorView *)actor)->pad63C, 4) = 0;
-    ((Shared_ActorView *)actor)->reservedWord868 = 1;
+    ((SharedPlayer *)actor)->trackEventBits = 0;
     Player_ResetRespawnedPlayer((struct RespawnPlayer *)actor);
     globals = (char *)&g_gameSettings;
     if (FIELD(u8, globals, 29) != 0) {
@@ -275,9 +272,9 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     if (openFlag != 0) {
         char *table;
         if (FIELD(u8, globals, 29) != 0) {
-            FIELD(u8, ((Shared_ActorView *)actor)->controls, 128) = 0;
+            FIELD(u8, ((SharedPlayer *)actor)->record, 128) = 0;
 #line 293
-            ((Shared_ActorView *)actor)->state = 0;
+            ((SharedPlayer *)actor)->slot = 0;
             FIELD(s32, actor, 2140) = 1;
             table = g_roundStartModeSpecificDialogTable;
             if (FIELD(s32, globals, 1532) == 0) {
@@ -286,11 +283,11 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
         } else {
             table = g_roundStartDefaultDialogTable;
         }
-        Menu_OpenDialog((char *)&((GameplayCamera *)((Shared_ActorView *)actor)->message)->messageList, table, ((intptr_t)(actor)), (intptr_t)((Shared_ActorView *)actor)->controller, ((Shared_ActorView *)actor)->mode);
+        Menu_OpenDialog((char *)&((GameplayCamera *)((SharedPlayer *)actor)->view)->messageList, table, ((intptr_t)(actor)), (intptr_t)((SharedPlayer *)actor)->controller, ((SharedPlayer *)actor)->playerIndex);
 #line 303
     }
-    g_playerHitCounts[((Shared_ActorView *)actor)->mode] = 0;
-    g_playerCountedShots[((Shared_ActorView *)actor)->mode] = 0;
+    g_playerHitCounts[((SharedPlayer *)actor)->playerIndex] = 0;
+    g_playerCountedShots[((SharedPlayer *)actor)->playerIndex] = 0;
 
 }
 
@@ -315,7 +312,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     if (FIELD(u8, session, 29) != 0) {
         Playerai_LoadActorModel(actor);
         Playerai_UpdateCharacterModel(actor);
-        if (FIELD(u8, ((Shared_ActorView *)actor)->controls, 145) == 0 && FIELD(u8, session, 13) == 1) {
+        if (FIELD(u8, ((SharedPlayer *)actor)->record, 145) == 0 && FIELD(u8, session, 13) == 1) {
 #line 323
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
@@ -336,48 +333,48 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     FIELD(f32, hud, 152) = 0.25f;
     FIELD(f32, hud, 160) = 1.5707965f;
     FIELD(s32, actor, 4528) = 0;
-    Control_SetProfileMode(((Shared_ActorView *)actor)->controller, 1);
+    Control_SetProfileMode(((SharedPlayer *)actor)->controller, 1);
 #line 340
     FIELD(s32, actor, 1656) = 0;
     FIELD(s32, actor, 1660) = 0;
     FIELD(s32, actor, 1664) = 0;
     FIELD(s32, actor, 1668) = 0;
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[0];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[0];
     OnScreen_InitMover(widget, 120, 96);
     OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptOne);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[1];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[1];
     OnScreen_InitMover(widget, 190, 96);
     OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptTwo);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[2];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[2];
     OnScreen_InitMover(widget, 260, 96);
     OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptThree);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[3];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[3];
     OnScreen_InitMover(widget, 28, 96);
     OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptFour);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[4];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[4];
     OnScreen_InitMover(widget, -64, 16);
     OnScreen_StartMoverScript(widget, g_hudLivesInitialMoverScript);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[5];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[5];
     OnScreen_InitMover(widget, 40, 16);
     OnScreen_StartMoverScript(widget, k_PlaceplayerlightEncodedWords);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[9];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[9];
     OnScreen_InitMover(widget, -82, 16);
     OnScreen_StartMoverScript(widget, g_hudScoreInitialMoverScript);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[10];
-    (*(f32 *)((Shared_ActorView *)actor)->hudMovers[9].pad34) = 255.0f;
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[10];
+    (*(f32 *)((SharedPlayer *)actor)->hudMovers[9].pad34) = 255.0f;
     OnScreen_InitMover(widget, -82, 68);
     OnScreen_StartMoverScript(widget, g_hudCountInitialMoverScript);
-    widget = (char *)&((Shared_ActorView *)actor)->hudMovers[11];
+    widget = (char *)&((SharedPlayer *)actor)->hudMovers[11];
     OnScreen_InitMover(widget, -82, 68);
     OnScreen_StartMoverScript(widget, g_hudSquadInitialMoverScript);
-    OnScreen_InitMover((char *)&((Shared_ActorView *)actor)->hudMovers[7], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
-    OnScreen_InitMover((char *)&((Shared_ActorView *)actor)->hudMovers[8], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
-    OnScreen_InitMover((char *)&((Shared_ActorView *)actor)->hudMovers[12], 100, 100);
+    OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[7], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
+    OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[8], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
+    OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[12], 100, 100);
     FIELD(s32, actor, 4548) = 0;
     FIELD(s32, actor, 1980) = 0;
-    ((Shared_ActorView *)actor)->hudMovers[12].handle = ((Shared_ActorView *)actor)->health;
-    if (((Shared_ActorView *)actor)->message != 0) {
-        *(HudQuad *)(&((Shared_ActorView *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)((Shared_ActorView *)actor)->message)->orientation);
+    ((SharedPlayer *)actor)->hudMovers[12].handle = ((SharedPlayer *)actor)->health;
+    if (((SharedPlayer *)actor)->view != 0) {
+        *(HudQuad *)(&((SharedPlayer *)actor)->cameraOrientation) = *(HudQuad *)(&((GameplayCamera *)((SharedPlayer *)actor)->view)->orientation);
     }
 #line 387
     Playerai_InitializeMovementAndAim(actor);
@@ -389,13 +386,13 @@ void Player_InitActorHudState(SharedPlayer *actor) {
         enabled = 1;
     }
     if (enabled != 0) {
-        ((Shared_ActorView *)actor)->spawn = g_activeActorKind;
+        ((SharedPlayer *)actor)->currentItem = g_activeActorKind;
     }
     FIELD(s32, actor, 4648) = 0;
     FIELD(s32, actor, 4644) = 0;
     Cinema_ClearPlaybackFlag();
-    if (((Shared_ActorView *)actor)->modelId != 0) {
-        Link_DispatchObjectLinks(((Shared_ActorView *)actor)->modelId, 1, actor);
+    if (((SharedPlayer *)actor)->actor.model != 0) {
+        Link_DispatchObjectLinks(((SharedPlayer *)actor)->actor.model, 1, actor);
     }
 #line 404
     Cinema_SetPlaybackFlag();
@@ -491,17 +488,17 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
 
     Playerai_ClearDamageTimers(player);
     player->moving = 0;
-    ((Shared_ActorView *)player)->reserve = g_respawnPlayerInitialFade;
-    Control_SetProfileMode(((void *)(((Shared_ActorView *)player)->controller)), 1);
+    ((SharedPlayer *)player)->reserve = g_respawnPlayerInitialFade;
+    Control_SetProfileMode(((void *)(((SharedPlayer *)player)->controller)), 1);
     if (g_gameSettings.local != 0) {
         Playerai_InitializePlayerHealth(player);
     } else {
-        if (((Shared_ActorView *)player)->remote == 0) {
-            ((Shared_ActorView *)player)->health = g_characterHealthBonuses[((Shared_ActorView *)player)->mode].value + 25600;
+        if (((SharedPlayer *)player)->computerControlled == 0) {
+            ((SharedPlayer *)player)->health = g_characterHealthBonuses[((SharedPlayer *)player)->playerIndex].value + 25600;
         } else {
-            ((Shared_ActorView *)player)->health = 25600;
+            ((SharedPlayer *)player)->health = 25600;
         }
-        player->maxHealth = ((Shared_ActorView *)player)->health;
+        player->maxHealth = ((SharedPlayer *)player)->health;
     }
     player->bob = g_respawnPlayerInitialBob;
     Playerai_InitializeMovementAndAim(player);
@@ -515,8 +512,8 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordG = 0;
     player->reservedWordI = 0;
     player->reservedWordF = 0;
-    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && ((Shared_ActorView *)player)->lives < 11) {
-        G_SoundFlat(g_playerStateDialogGroups[((Shared_ActorView *)player)->lives]);
+    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && ((SharedPlayer *)player)->runType < 11) {
+        G_SoundFlat(g_playerStateDialogGroups[((SharedPlayer *)player)->runType]);
     }
     if (isOnline()) {
         Player_ResetPlayerWeapons(player);
@@ -524,13 +521,13 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordA = 0;
     player->movementBlocked = 0;
     player->sequenceRunEndActive = 0;
-    if (((Shared_ActorView *)player)->remote != 0) {
-        Nav_ResetPlayerState(((void *)(((Shared_ActorView *)player)->owner)));
+    if (((SharedPlayer *)player)->computerControlled != 0) {
+        Nav_ResetPlayerState(((void *)(((SharedPlayer *)player)->aiController)));
     }
     for (i = 1; i < 22; i++) {
-        if (((Shared_ActorView *)player)->actions[i].category == 3 || ((Shared_ActorView *)player)->actions[i].category == 7) {
-            ((Shared_ActorView *)player)->actions[i].kind = 0;
-            ((Shared_ActorView *)player)->actions[i].category = -1;
+        if (((SharedPlayer *)player)->slots[i].category == 3 || ((SharedPlayer *)player)->slots[i].category == 7) {
+            ((SharedPlayer *)player)->slots[i].kind = 0;
+            ((SharedPlayer *)player)->slots[i].category = -1;
         }
     }
     carried = ((LevelActor *)(player->carried));

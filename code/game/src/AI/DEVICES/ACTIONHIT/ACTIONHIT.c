@@ -166,7 +166,7 @@ void Action_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *cal
     }
 }
 
-void Action_ActivateActorAndClearMotion(void *actor, ActorMotionState *motionState) {
+void Action_ActivateActorAndClearMotion(void *actor, Dest *motionState) {
     ResourceManagerState local;
     Shared_World *flag;
 
@@ -174,7 +174,7 @@ void Action_ActivateActorAndClearMotion(void *actor, ActorMotionState *motionSta
     flag = &g_world;
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
-    motionState->speed = 0;
+    motionState->cueTimer = 0;
     Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
 #line 173
     if (flag->mode != 4) {
@@ -243,12 +243,12 @@ void Action_NotifyActorDeactivated(LevelActor *actor) {
 
 /** Update the floating state at offsets 0x40 and 0x64 under its range rules. */
 void Action_RaiseMotionSpeed(void *unused, char *object, float value) {
-    ActorMotionState *state = (void *)object;
-    if (value == 0.0f || state->speed < value) {
-        if (state->speed == 0.0f) {
-            state->timer = 0.0f;
+    Dest *state = (void *)object;
+    if (value == 0.0f || state->cueTimer < value) {
+        if (state->cueTimer == 0.0f) {
+            state->stateTimer = 0.0f;
         }
-        state->speed = value;
+        state->cueTimer = value;
     }
 }
 

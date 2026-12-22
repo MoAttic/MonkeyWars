@@ -37,7 +37,7 @@ static inline CCameraText *recycle(void *owner, void *pool) {
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
         List_RemoveIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, oldest);
-        List_AppendIntrusive(&((struct ScreenMessagePool *)pool)->freeMessages, oldest);
+        List_AppendIntrusive(&((GameplayCamera *)pool)->objects, oldest);
     }
     return oldest;
 }
@@ -99,12 +99,12 @@ CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, s
     if (pool == 0) {
         return 0;
     }
-    for (pending = ((CCameraText *)(((struct ScreenMessagePool *)pool)->freeMessages.head)); pending != 0; pending = next) {
+    for (pending = ((CCameraText *)(((GameplayCamera *)pool)->objects.head)); pending != 0; pending = next) {
 #line 100
         next = ((CCameraText *)(pending->next));
 #line 101
         if (pending->target == target) {
-            List_RemoveIntrusive(&((struct ScreenMessagePool *)pool)->freeMessages, pending);
+            List_RemoveIntrusive(&((GameplayCamera *)pool)->objects, pending);
             List_PrependIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, pending);
         }
     }
@@ -112,15 +112,15 @@ CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, s
     return pending;
 }
 
-void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool) {
+void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
     NodeGskyActivateMessagePool *message;
     NodeGskyActivateMessagePool *nextMessage;
     void *freeList;
 
     if (pool != 0) {
-        message = ((NodeGskyActivateMessagePool *)(pool->freeMessages.tail));
+        message = ((NodeGskyActivateMessagePool *)(pool->objects.tail));
 #line 117
-        freeList = &pool->freeMessages;
+        freeList = &pool->objects;
         if (message != 0) {
             do {
                 nextMessage = ((NodeGskyActivateMessagePool *)(message->next));
@@ -128,16 +128,16 @@ void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct ScreenMes
                 List_RemoveIntrusive(freeList, message);
                 List_PrependIntrusive(&owner->activeMessages, message);
                 message = nextMessage;
-                freeList = &pool->freeMessages;
+                freeList = &pool->objects;
             } while (message != 0);
         }
     }
 }
 
 void Gsky_ActivateAllMessagePools(struct ScreenMessageOwner *owner) {
-    Gsky_ActivateMessagePool(owner, (struct ScreenMessagePool *)&owner->rendering);
+    Gsky_ActivateMessagePool(owner, (GameplayCamera *)&owner->rendering);
     for (GameplayCamera *camera = owner->active.head; camera; camera = camera->next) {
-        Gsky_ActivateMessagePool(owner, (struct ScreenMessagePool *)camera);
+        Gsky_ActivateMessagePool(owner, (GameplayCamera *)camera);
     }
 }
 
@@ -146,9 +146,9 @@ void Gsky_InitializeMessageEntryPool(void *viewAddress) {
     Pool_InitEntryPool((char *)&((GameplayCamera *)viewAddress)->sceneEffects);
 }
 
-void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, struct ScreenMessagePool *screenMessagePool) {
+void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, GameplayCamera *screenMessagePool) {
     struct ScreenMessageOwner *owner = screenMessageOwner;
-    struct ScreenMessagePool *pool = screenMessagePool;
+    GameplayCamera *pool = screenMessagePool;
     void *message;
 
     message = ((void *)(owner->activeMessages.head));
@@ -156,7 +156,7 @@ void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, struct ScreenMess
     if (message != 0) {
         Gsky_ClearScreenMessage(message);
         List_RemoveIntrusive(&owner->activeMessages, message);
-        List_AppendIntrusive(&pool->freeMessages, message);
+        List_AppendIntrusive(&pool->objects, message);
     }
     return message;
 }

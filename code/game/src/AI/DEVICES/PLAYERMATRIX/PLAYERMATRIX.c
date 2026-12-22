@@ -32,18 +32,18 @@ extern void SwapMatrixUpForward(void *);
 
 s32 Rumble_TestActorStateBit(void *, void *);
 
-void Triggered_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider);
+void Triggered_UpdateTriggeredMotion(Player *mover, Dest *rider);
 
 void Triggered_PositionPlatformRider(MovingPlatformActorView *, MovingPlatformMotionStateView *);
 
 void Device_BuildPlayerMatrix(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     f32 orientationMatrix[16];
     f32 *matrix;
 
-    BuildRollMatrix(orientationMatrix, motionState->pitch);
-    PitchMatrix(orientationMatrix, motionState->yaw);
+    BuildRollMatrix(orientationMatrix, motionState->fireCounter);
+    PitchMatrix(orientationMatrix, motionState->restPitch);
     YawMatrix(orientationMatrix, player->heading);
     matrix = player->matrix;
     CopyMatrix(matrix, orientationMatrix);
@@ -53,7 +53,7 @@ void Device_BuildPlayerMatrix(void *object, void *state) {
     SwapMatrixUpForward(matrix);
 }
 
-void PlayerMatrix_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider) {
+void PlayerMatrix_UpdateTriggeredMotion(Player *mover, Dest *rider) {
     ActorMotionResource *resource = ((ActorMotionResource *)(mover->definition));
 #line 58
     ActorMotionDefinition *body = &resource->motion;
@@ -64,20 +64,20 @@ void PlayerMatrix_UpdateTriggeredMotion(Player *mover, ActorMotionState *rider) 
         return;
     }
     mover->weaponFlags |= 0x10000;
-    if (((uintptr_t)(rider->hooks))!= 0 && ((uintptr_t)(((ActorMotionHooks *)(rider->hooks))->onStep))!= 0) {
+    if (((uintptr_t)(rider->entry))!= 0 && ((uintptr_t)(((ActorMotionHooks *)(rider->entry))->onStep))!= 0) {
 #line 67
-        ((void (*)(void *, void *))(((ActorMotionHooks *)(rider->hooks))->onStep))(mover, rider);
+        ((void (*)(void *, void *))(((ActorMotionHooks *)(rider->entry))->onStep))(mover, rider);
 #line 68
     }
-    rider->progress += body->progressScale * g_frameElapsedTime;
+    rider->fireMode += body->progressScale * g_frameElapsedTime;
     Triggered_UpdateTriggeredMotion(mover, rider);
-    if (rider->mode != 4) {
+    if (rider->state != 4) {
         Triggered_PositionPlatformRider((void *)mover, (void *)rider);
     }
 }
 
 void PlayerMatrix_ClearUnsupportedOpenFlag(void *actor, s32 *stateFlags) {
-    if (!((((struct ActorFlagsWordView *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->flags) & 0x40)) {
+    if (!((((LevelActor *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->motionState) & 0x40)) {
 #line 78
         *stateFlags &= 0xFFFEFFFF;
     }
@@ -92,7 +92,7 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     s32 transitionFlags;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
@@ -115,11 +115,11 @@ void PlayerMatrix_UpdateOpeningDelay(void *object, void *state) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
-        if (motionState->timer >= motionDefinition->openThreshold) {
+        if (motionState->stateTimer >= motionDefinition->openThreshold) {
             Actor_RequestActorState(player, motionState, 1);
         }
     } else {
-        motionState->timer = 0.0f;
+        motionState->stateTimer = 0.0f;
     }
 }
 
@@ -139,7 +139,7 @@ void PlayerMatrix_DispatchOpenLinks(void *object, u32 *stateFlags) {
 
 void PlayerMatrix_AdvanceOpening(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
     s32 transitionFlags;
@@ -160,15 +160,15 @@ void PlayerMatrix_AdvanceOpening(void *object, void *state) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
-        motionState->speed = motionState->speed + (g_frameElapsedTime / motionDefinition->transitionTime);
+        motionState->cueTimer = motionState->cueTimer + (g_frameElapsedTime / motionDefinition->transitionTime);
     }
-    if (motionState->speed >= k_motionOpenCompletionSpeed) {
+    if (motionState->cueTimer >= k_motionOpenCompletionSpeed) {
         Actor_RequestActorState(player, motionState, 2);
     }
 }
 
 void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags) {
-    if (!((((struct ActorFlagsWordView *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->flags) & 0x80)) {
+    if (!((((LevelActor *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->motionState) & 0x80)) {
 #line 165
         *stateFlags &= 0xFFFDFFFF;
     }
@@ -176,7 +176,7 @@ void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags) {
 
 void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     s32 transitionFlags;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
@@ -199,11 +199,11 @@ void PlayerMatrix_UpdateClosingDelay(void *object, void *state) {
         transitionAllowed = 0;
     }
     if (transitionAllowed != 0) {
-        if (motionState->timer >= motionDefinition->closeThreshold) {
+        if (motionState->stateTimer >= motionDefinition->closeThreshold) {
             Actor_RequestActorState(player, motionState, 3);
         }
     } else {
-        motionState->timer = 0.0f;
+        motionState->stateTimer = 0.0f;
     }
 }
 
@@ -223,7 +223,7 @@ void PlayerMatrix_DispatchCloseLinks(void *object, u32 *stateFlags) {
 
 void PlayerMatrix_AdvanceClosing(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     ActorMotionResource *resource;
     ActorMotionDefinition *motionDefinition;
     s32 transitionFlags;
@@ -244,9 +244,9 @@ void PlayerMatrix_AdvanceClosing(void *object, void *state) {
         progressAllowed = 0;
     }
     if (progressAllowed != 0) {
-        motionState->speed = motionState->speed - (g_frameElapsedTime / motionDefinition->transitionTime);
+        motionState->cueTimer = motionState->cueTimer - (g_frameElapsedTime / motionDefinition->transitionTime);
     }
-    if (motionState->speed <= 0.0f) {
+    if (motionState->cueTimer <= 0.0f) {
         Actor_RequestActorState(player, motionState, 0);
     }
 }
@@ -289,7 +289,7 @@ void PlayerMatrix_EnableCollisionFlags(void *object) {
     player->weaponFlags |= 0x2100;
 }
 
-void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, ActorMotionState *motionState) {
+void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState) {
     motionState->flags = (s32) (motionState->flags | 0x10000);
     actor->flags = (s32) (actor->flags | 0x2100);
     motionState->openTimer = 0;

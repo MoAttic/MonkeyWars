@@ -396,8 +396,8 @@ void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
 
 void Particle_CaptureSharedTrailState(void *particle) {
     ((ObjParticleInitializeAttachmentsAndSound *)particle)->flags |= 0x20000;
-    *(CVector3 *)&((TrailActor *)particle)->origin = g_currentActorInstance.origin;
-    *(CVector3 *)&((TrailActor *)particle)->position = g_currentActorInstance.pointHitPosition;
+    *(CVector3 *)&((Shared_Particle *)particle)->inst.pos = g_currentActorInstance.origin;
+    *(CVector3 *)&((Shared_Particle *)particle)->inst.velocity = g_currentActorInstance.pointHitPosition;
 }
 
 void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 attachmentMode) {

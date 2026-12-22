@@ -210,11 +210,11 @@ void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, Pl
     InstHdr_CopyActorPositionAndModel(target, position, positionOut, modelFlagsOut, 0, 0);
 }
 
-void Barrel_ClearTargetInfo(Shared_ActorView *actorView, void *unused1, BarrelTargetInfo *targetInfo) {
+void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, BarrelTargetInfo *targetInfo) {
     Triple local1;
     Triple local2;
 
-    local1 = actorView->position.words;
+    local1 = actorView->actor.position0;
     local2.x = 0;
     local2.y = 0;
     local2.z = 0;

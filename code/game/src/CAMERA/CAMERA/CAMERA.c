@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include <stddef.h>
 #include "PORT/GAME_OPTIONS.H"
@@ -189,16 +190,16 @@ extern u8 g_playerSequenceSavedViewBytes[4];
 extern void DrawColorRectangle(void *, u8 *, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern s32 IsModeThirteen(void);
-extern void Playerai_UpdateViewPlayerProjection(void *, View *);
+extern void Playerai_UpdateViewPlayerProjection(void *, GameplayCamera *);
 struct ScreenRectangle;
 extern void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view);
 
-static inline SharedPlayer *find_owner(View *entity) {
+static inline SharedPlayer *find_owner(GameplayCamera *entity) {
     SharedPlayer *player;
 
-    for (player = ((SharedPlayer *)g_gameSession.menu->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
+    for (player = ((SharedPlayer *)g_gameSession.menu->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
 #line 182
-        if (((View *)(((Shared_ActorView *)player)->message))== entity) {
+        if (((GameplayCamera *)(((SharedPlayer *)player)->view))== entity) {
 #line 183
             return player;
         }
@@ -210,7 +211,7 @@ static int camera_owner_port(const void *owner) {
     const struct ControllerProfile *controller;
     int port;
     if (!owner) return 0;
-    controller = ((const struct ControllerProfile *)(((const Shared_ActorView *)owner)->controller));
+    controller = ((const struct ControllerProfile *)(((const SharedPlayer *)owner)->controller));
     port = Port_LocalControllerPort(controller);
     return port >= 0 && port < 4 ? port : 0;
 }
@@ -245,7 +246,7 @@ const CameraViewState *Camera_ViewState(int player) {
  * @return Zero based player index.
  */
 int Camera_PlayerOf(const void *camera) {
-    return camera_owner_port(find_owner((View *)camera));
+    return camera_owner_port(find_owner((GameplayCamera *)camera));
 }
 
 /**
@@ -310,7 +311,7 @@ static void camera_fill(u8 red, u8 green, u8 blue, u8 alpha, f32 left, f32 top, 
     }
 }
 
-void Camera_DrawViewportOverlays(View *entity) {
+void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     SharedPlayer *owner;
     u8 color[4];
     s32 i;
@@ -376,7 +377,7 @@ const unsigned int k_CameraZeroWords[1] = {
     0x00000000,
 };
 #endif
-void Camera_AnimateViewColorsAndLight(View *actor) {
+void Camera_AnimateViewColorsAndLight(GameplayCamera *actor) {
     CVector3 direction;
     f32 phaseScale;
     f32 ambientScale;
@@ -431,11 +432,10 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
 }
 
 /* 80233920_3.CPP */
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
 void Camera_BlendEnvironmentColors(GameplayCamera *self) {
     u8 target[4];
-    ColorBlendRecord *rec;
+    const ColorBlendRecord *rec;
     SharedPlayer *node;
     SharedPlayer *ownerNode;
     u32 hold;
@@ -458,7 +458,7 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
         rec = (void *)(GetPackSection(((void *)(g_world.modelSections)), 0) + 8);
 #line 332
     } else {
-        rec = Scene_GetModelRecordByIndexPointer(&g_world, key);
+        rec = (const ColorBlendRecord *)Scene_GetModelRecordByIndexPointer(&g_world, key);
         if (rec == 0) {
             return;
         }
@@ -468,7 +468,7 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
     fadeA = hold;
     fadeB = hold;
     freeze = hold;
-    for (node = ((SharedPlayer *)(g_gameSession.menu->m_ActiveList.head)); node != 0; node = ((SharedPlayer *)(((Shared_ActorView *)node)->next))) {
+    for (node = ((SharedPlayer *)(g_gameSession.menu->m_ActiveList.head)); node != 0; node = ((SharedPlayer *)(((SharedPlayer *)node)->next))) {
 #line 344
         if (node->view == self) {
 #line 345
@@ -1262,7 +1262,7 @@ static inline void Camera_UnpackColor(u32 color, u8 *red, u8 *green, u8 *blue) {
 }
 
 /* Capture the projection and viewport before clearing the view. */
-void Camera_SetupViewportAndFog(RacerViewport *view) {
+void Camera_SetupViewportAndFog(GameplayCamera *view) {
     u8 red, green, blue;
     s16 uly, ulx, lrx, lry;
     s32 flag;
@@ -1271,17 +1271,17 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     s16 maxx, maxy;
     f32 width, height, x, y;
     s32 frame;
-    view->screenScaleX = view->viewportScaleX;
-    view->screenScaleY = view->viewportScaleY;
-    x = view->viewportX;
-    y = view->viewportY;
-    width = view->viewportWidth;
+    view->pixelXScale = view->fadeScalarOne;
+    view->pixelYScale = view->fadeScalarTwo;
+    x = view->viewLeft;
+    y = view->viewTop;
+    width = view->viewWidth;
     maxx = SCREEN_WD - 1;
-    height = view->viewportHeight;
+    height = view->viewHeight;
     ulx = x;
     maxy = SCREEN_HT - 1;
-    vx = (width + width) * view->screenScaleX;
-    vy = (height + height) * view->screenScaleY;
+    vx = (width + width) * view->pixelXScale;
+    vy = (height + height) * view->pixelYScale;
     uly = y;
     lrx = x + width;
     lry = y + height;
@@ -1300,10 +1300,10 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     frame = g_lightingBufferIndex;
     view->viewports[frame].vscale[0] = vx;
     view->viewports[frame].vscale[1] = vy;
-    view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
-    view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
+    view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewLeft) * 4.0f;
+    view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewTop) * 4.0f;
     {
-        const int player = camera_owner_port(find_owner((View *)view));
+        const int player = camera_owner_port(find_owner((GameplayCamera *)view));
         CameraViewState *state = &s_viewStates[player];
         const int status = R_ViewSet(player, ((const GameplayCamera *)view)->viewProjection, k_identityModelview);
         if (status != MOTECH_OK) {
@@ -1323,25 +1323,25 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
                                      .enabled = true};
         state->valid = true;
     }
-    Geometry_SetViewEffect(view->effect);
-    if (view != (RacerViewport *)&g_gameSession.players->rendering) {
-        Textload_SetTextureEffect(view->effect);
+    Geometry_SetViewEffect(view->monochrome);
+    if (view != (GameplayCamera *)&g_gameSession.players->rendering) {
+        Textload_SetTextureEffect(view->monochrome);
     }
     TextLoad_ResetTextureCache();
     flag = 0;
     if (G_FrontendActive()) {
         flag = UI_ScreenTop(UI_LAYER_MENU) != 2;
     }
-    if (view != (RacerViewport *)&g_gameSession.players->rendering || g_gameSession.players->active.count == 0 || flag != 0) {
-        ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
+    if (view != (GameplayCamera *)&g_gameSession.players->rendering || g_gameSession.players->active.count == 0 || flag != 0) {
+        ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->monochrome);
         if (g_gameSettings.flags & 0x4000) {
             red = 0;
             green = 0;
             blue = 0;
         } else {
-            red = view->hit & 0xF8;
-            green = view->boost & 0xF8;
-            blue = view->spin & 0xF8;
+            red = view->color[0] & 0xF8;
+            green = view->color[1] & 0xF8;
+            blue = view->color[2] & 0xF8;
         }
         if (Cinema_IsSequenceInWindow() != 0) {
             color = Cinema_GetSequenceProperty();
@@ -1349,8 +1349,8 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
                 Camera_UnpackColor(color, &red, &green, &blue);
             }
         }
-        if (view != (RacerViewport *)&g_fallbackScreenMessageEmitter || g_frontendScreenStatus.status[0] == 3) {
-            if (view->effect != 0) {
+        if (view != (GameplayCamera *)&g_fallbackScreenMessageEmitter || g_frontendScreenStatus.status[0] == 3) {
+            if (view->monochrome != 0) {
                 camera_fill(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
             } else {
                 camera_fill((u8)(red | (red >> 5)), (u8)(green | (green >> 5)), (u8)(blue | (blue >> 5)), 255, ulx,
@@ -1358,7 +1358,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
             }
         }
     }
-    if (view != (RacerViewport *)&g_fallbackScreenMessageEmitter) {
+    if (view != (GameplayCamera *)&g_fallbackScreenMessageEmitter) {
         Defs_SetupPointLights(view);
     }
 }
@@ -1429,7 +1429,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
         static char weaponRecord[64];
-        const int player = camera_owner_port(find_owner((View *)view));
+        const int player = camera_owner_port(find_owner((GameplayCamera *)view));
         bool weaponActive = false;
         if (weaponProjection != 0 && weaponProjection->camera == camera) {
             GraphU64_PackFixedMatrix(weaponProjection->matrix, weaponRecord);
@@ -1834,16 +1834,16 @@ extern void Cache_MarkResourceInUse(s32, void *);
 extern void Gsky_DrawViewportEffectNoOp(void);
 extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);
-extern void Playerai_DrawViewMatchCountdown(WorldCameraDrawActiveViews *, RacerViewport *);
+extern void Playerai_DrawViewMatchCountdown(WorldCameraDrawActiveViews *, GameplayCamera *);
 /* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_simpleObjectPauseState is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
 void Camera_DrawActiveViews(void *owner, void *world)
 {
     struct ScreenMessageOwner *cameras = owner;
-    RacerViewport *self = (RacerViewport *)&cameras->rendering;
-    RacerViewport *racer;
-    self->hit = 0;
-    self->boost = 0;
-    self->spin = 0;
+    GameplayCamera *self = (GameplayCamera *)&cameras->rendering;
+    GameplayCamera *racer;
+    self->color[0] = 0;
+    self->color[1] = 0;
+    self->color[2] = 0;
     if (cameras->allocation != 0) {
         Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
@@ -1857,7 +1857,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         g_cameraFramingTransitionTimer = 0.0f;
     }
     if (g_cameraFramingTransitionTimer != 0.0f) {
-        racer = ((RacerViewport *)(cameras->active.head));
+        racer = ((GameplayCamera *)(cameras->active.head));
 #line 1666
         if (racer != 0) {
             racer->viewports[g_lightingBufferIndex].vscale[0] = SCREEN_WD;
@@ -1883,49 +1883,49 @@ void Camera_DrawActiveViews(void *owner, void *world)
             Geometry_InvalidateMaterialKeys();
         }
     }
-    for (racer = ((RacerViewport *)(cameras->active.head)); racer != 0;) {
+    for (racer = ((GameplayCamera *)(cameras->active.head)); racer != 0;) {
 #line 1686
         const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && G_FrontendActive();
         if (is_menu_preview) {
-            s_viewStates[camera_owner_port(find_owner((View *)racer))].preview = true;
+            s_viewStates[camera_owner_port(find_owner((GameplayCamera *)racer))].preview = true;
         }
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((GameplayCamera *)racer)), racer->viewLeft, racer->viewWidth); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
         if (is_menu_preview) {
-            s_viewStates[camera_owner_port(find_owner((View *)racer))].preview = false;
+            s_viewStates[camera_owner_port(find_owner((GameplayCamera *)racer))].preview = false;
         }
 #line 1829
-        if (racer->effect != 0) {
+        if (racer->monochrome != 0) {
             Gsky_DrawViewportEffectNoOp();
         }
-        Camera_DrawViewportOverlays((View *) racer);
+        Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
-        HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(racer->sound); /* menus outside the panel */
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
+        HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(&racer->messageList); /* menus outside the panel */
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((GameplayCamera *)racer)), racer->viewLeft, racer->viewWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             racer = 0;
         } else {
-            racer = ((RacerViewport *)(racer->next));
+            racer = ((GameplayCamera *)(racer->next));
 #line 1709
         }
     }
     Camera_SetupViewportAndFog(self);
     if (cameras->active.count == 0) {
-        Camera_DrawViewportOverlays((View *) self);
+        Camera_DrawViewportOverlays((GameplayCamera *) self);
     }
     Camera_DrawAndAdvanceMessages(owner, self);
     if (g_gameSettings.local != 0) {
-        racer = ((RacerViewport *)(cameras->active.head));
+        racer = ((GameplayCamera *)(cameras->active.head));
 #line 1718
         if (racer != 0) {
             Playerai_DrawViewMatchCountdown((void *)g_gameSession.menu, racer);
         }
     }
-    HUD_DRAW_FRAME_RATE(cameras->active.count != 0 && g_gameSettings.state != 11 && g_gameSettings.state != 8 && g_gameSettings.counters.state == 0); Menu_DispatchMenuListCallback(self->sound);
+    HUD_DRAW_FRAME_RATE(cameras->active.count != 0 && g_gameSettings.state != 11 && g_gameSettings.state != 8 && g_gameSettings.counters.state == 0); Menu_DispatchMenuListCallback(&self->messageList);
 }
 
 
-void Camera_DrawViewportBorder(RacerViewport *racer) {
+void Camera_DrawViewportBorder(GameplayCamera *racer) {
     GameplayCamera *entity = (GameplayCamera *)racer;
     f32 x;
     f32 y;
@@ -1975,7 +1975,7 @@ extern void *g_screenMessageSubstitutionSource;
 
 
 
-static inline CCameraText *recycle(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool) {
+static inline CCameraText *recycle(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
     CCameraText *oldest;
 
     oldest = ((CCameraText *)(owner->activeMessages.head));
@@ -1983,12 +1983,12 @@ static inline CCameraText *recycle(struct ScreenMessageOwner *owner, struct Scre
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
         List_RemoveIntrusive(&owner->activeMessages, oldest);
-        List_AppendIntrusive(&pool->freeMessages, oldest);
+        List_AppendIntrusive(&pool->objects, oldest);
     }
     return oldest;
 }
 
-static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool, u8 *text, s32 kind, f32 size, s32 target) {
+static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text, s32 kind, f32 size, s32 target) {
     CCameraText *message;
     s32 height;
     u8 *line;
@@ -2033,7 +2033,7 @@ static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, struct S
     return message;
 }
 
-CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool, u8 *text) {
+CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text) {
     CCameraText *pending;
     s32 kind;
 
@@ -2042,7 +2042,7 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct S
         return 0;
     }
     if (Cinema_IsSequenceActive() != 0) {
-        pending = ((CCameraText *)(pool->freeMessages.head));
+        pending = ((CCameraText *)(pool->objects.head));
 #line 1854
         if (pending != 0) {
             kind = 1;
@@ -2059,7 +2059,7 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct S
 extern void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
 extern void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
 #line 2092
-void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool) {
+void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
     f32 spacing;
     f32 fade;
     CCameraText *node;
@@ -2070,7 +2070,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
     if (pool != 0) {
         OnScreen_SetupTextRendering();
         OnScreen_LoadTextTileModeTwo();
-        node = ((CCameraText *)(pool->freeMessages.head));
+        node = ((CCameraText *)(pool->objects.head));
 #line 2104
         if (node != 0) {
             node->y = (f32)g_hudReferenceViewportHeight * 0.81f;
@@ -2080,12 +2080,12 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 node = msg;
             }
         }
-        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
+        for (msg = ((CCameraText *)(pool->objects.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
 #line 2112
             Onscrn_DrawTextF(((void *)(msg->text)), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
 #line 2113
         }
-        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
+        for (msg = ((CCameraText *)(pool->objects.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
 #line 2115
             fade = g_frameElapsedTime * 0.06666667f;
             node = msg;
@@ -2108,7 +2108,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 msg->m_nAlpha = (s32)(cosf(msg->m_ModeTime * 1.5707964f) * 255.0f);
                 msg->m_ModeTime += fade;
                 if (msg->m_ModeTime > 1.0f) {
-                    for (waiting = ((CCameraText *)(pool->freeMessages.head)); waiting != 0; waiting = ((CCameraText *)(waiting->next))) {
+                    for (waiting = ((CCameraText *)(pool->objects.head)); waiting != 0; waiting = ((CCameraText *)(waiting->next))) {
 #line 2137
                         if (waiting->kind == 1) {
                             waiting->kind = 2;
@@ -2125,12 +2125,12 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
                 break;
             }
         }
-        for (msg = ((CCameraText *)(pool->freeMessages.tail)); msg != 0; msg = node) {
+        for (msg = ((CCameraText *)(pool->objects.tail)); msg != 0; msg = node) {
 #line 2153
             node = ((CCameraText *)(msg->prev));
 #line 2154
             if (msg->kind == 0) {
-                List_RemoveIntrusive(&pool->freeMessages, msg);
+                List_RemoveIntrusive(&pool->objects, msg);
                 List_PrependIntrusive(&owner->activeMessages, msg);
             }
         }
@@ -2155,7 +2155,7 @@ extern s32 g_frontendCurrentVideoModeIndex;
 extern void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32);
 
 /* Draws and advances the screen messages of one view, retiring finished ones. */
-void Camera_DrawAndAdvanceMessages(void *owner, RacerViewport *racer) {
+void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
     struct ScreenMessageOwner *race = owner;
     f32 scale;
     f32 width, height, x, y;
@@ -2171,14 +2171,14 @@ void Camera_DrawAndAdvanceMessages(void *owner, RacerViewport *racer) {
     s32 centered;
 
     if (Cinema_IsSequenceInWindow() != 0) {
-        Camera_UpdateScreenMessages((struct ScreenMessageOwner *)race, (struct ScreenMessagePool *)racer);
+        Camera_UpdateScreenMessages((struct ScreenMessageOwner *)race, (GameplayCamera *)racer);
         return;
     }
     scale = g_cameraMessageResolutionScale;
-    height = racer->viewportHeight;
-    width = racer->viewportWidth;
-    x = racer->viewportX;
-    y = racer->viewportY;
+    height = racer->viewHeight;
+    width = racer->viewWidth;
+    x = racer->viewLeft;
+    y = racer->viewTop;
     scaleY = height / (f32)g_hudReferenceViewportHeight;
     scaleX = width / (f32)g_hudReferenceViewportWidth;
     scaleX = scaleY = SplitText_Uniform(scaleX, scaleY);

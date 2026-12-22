@@ -8,10 +8,10 @@
 
 /* 802106E0_15.CPP */
 #if !(defined(VERSION_DE))
-void Nav_InitRangedCombat(CloseAttackActor *actor) {
-    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
+void Nav_InitRangedCombat(SharedPlayer *actor) {
+    SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 13
-    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 14
     s32 r1, r2, r3;
 
@@ -31,10 +31,10 @@ void Nav_InitRangedCombat(CloseAttackActor *actor) {
     inner->distance = r3 % 250000 + 360000;
 }
 
-void Nav_InitCloseCombat(CloseAttackActor *actor) {
-    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
+void Nav_InitCloseCombat(SharedPlayer *actor) {
+    SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 34
-    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 35
     s32 r1, r2, r3;
 
@@ -56,10 +56,10 @@ void Nav_InitCloseCombat(CloseAttackActor *actor) {
     inner->fireTimer = -1;
 }
 
-void Nav_InitVisiblePursuit(CloseAttackActor *actor) {
-    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
+void Nav_InitVisiblePursuit(SharedPlayer *actor) {
+    SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 57
-    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 58
     s32 r1, r2;
 
@@ -89,8 +89,8 @@ char s_CombatinitSFXPLAText[8] =
 #if defined(VERSION_DE)
 #include "COMMON/SELF.H"
 
-void Nav_InitPursuitStrafeDe(CloseAttackActor *actor) {
-    CloseAttackBrain *brain = actor->self->brain;
+void Nav_InitPursuitStrafeDe(SharedPlayer *actor) {
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
     brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;
@@ -99,8 +99,8 @@ void Nav_InitPursuitStrafeDe(CloseAttackActor *actor) {
 #endif
 
 #if defined(VERSION_DE)
-void Nav_InitRangedCombatDe(CloseAttackActor *actor) {
-    CloseAttackBrain *brain = actor->self->brain;
+void Nav_InitRangedCombatDe(SharedPlayer *actor) {
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
     brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;
@@ -113,8 +113,8 @@ void Nav_InitRangedCombatDe(CloseAttackActor *actor) {
 #endif
 
 #if defined(VERSION_DE)
-void Nav_InitCloseCombatDe(CloseAttackActor *actor) {
-    CloseAttackBrain *brain = actor->self->brain;
+void Nav_InitCloseCombatDe(SharedPlayer *actor) {
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
     brain->state = 0;
     brain->timer = Graphu64_NextRandom() % 4 + 2;
     brain->pattern = Graphu64_NextRandom() % 2;
@@ -127,8 +127,8 @@ void Nav_InitCloseCombatDe(CloseAttackActor *actor) {
 #endif
 
 #if defined(VERSION_DE)
-void Nav_InitVisiblePursuitDe(CloseAttackActor *actor) {
-    CloseAttackBrain *brain = actor->self->brain;
+void Nav_InitVisiblePursuitDe(SharedPlayer *actor) {
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
     brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;

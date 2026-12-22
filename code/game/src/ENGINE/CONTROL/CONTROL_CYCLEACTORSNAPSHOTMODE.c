@@ -178,11 +178,11 @@ void Control_CycleActorSnapshotMode(void) {
             player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (player != 0) {
                 if (snapshot->mode == 1 &&
-                    (g_activeActorKind != ((Shared_ActorView *)player)->spawn ||
-                     (u16)(((Shared_ActorView *)player)->action - 22) < 12)) {
+                    (g_activeActorKind != ((SharedPlayer *)player)->currentItem ||
+                     (u16)(((SharedPlayer *)player)->actionState - 22) < 12)) {
                     snapshot->mode = 2;
                 }
-                snapshot->savedActorId = ((Shared_ActorView *)player)->spawn;
+                snapshot->savedActorId = ((SharedPlayer *)player)->currentItem;
             }
         }
     } else {

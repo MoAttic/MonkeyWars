@@ -633,17 +633,17 @@ s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
     CVector3 first;
     CVector3 second;
     LevelActor *object = levelActor;
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
     s16 state;
     s32 result;
 
     result = 0;
     if ((object->kind == 1) &&
         ((object->flags & 0x300000) != 0)) {
-        actor = ((Shared_ActorView *)(object->behavior.animation));
+        actor = ((SharedPlayer *)(object->behavior.animation));
 #line 618
         if (levelActor == &actor->weapon) {
-            state = actor->selectedAction;
+            state = actor->selectedWeapon;
             if ((state == 0) || (state == 17) || (state == 16)) {
                 first = *hitPosition;
                 second = ((LevelActor *)actor)->position0;

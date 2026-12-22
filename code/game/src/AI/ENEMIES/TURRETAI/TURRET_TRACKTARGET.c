@@ -24,7 +24,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
 
 void Graphu64_TransformDirectionTranspose(void *matrix, void *inputVector, void *outputVector);
 
-void Turret_Move(struct Owner *owner, Rider *rider, s32 mode, SharedPlayer *target);
+void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target);
 
 void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth);
 
@@ -69,8 +69,6 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 /** Run the object's update hook, then advance its timer and fire the expiry action when due. */
 
 
-
-typedef struct Owner Owner;
 
 s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
     NavWork work;
@@ -249,8 +247,8 @@ void Turret_Advance(char *actor, Obj *state) {
 }
 
 /** Return the nested record's field, or a fallback constant when zero. */
-int Turret_Anim_ACTIVATE(struct Owner *owner) {
-    int activationAnimation = (((struct MenuRules *)(owner->track)))->locked;
+int Turret_Anim_ACTIVATE(LevelActor *owner) {
+    int activationAnimation = (((struct MenuRules *)(owner->definition)))->locked;
 #line 244
     if (activationAnimation != 0) {
         return activationAnimation;

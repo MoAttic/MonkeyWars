@@ -22,8 +22,8 @@ static inline LevelActor *setSelectedTarget(AiController *controller, LevelActor
 s32 Target_UpdateTargetSelection(void *object) {
     AiController *controller = object;
     CVector3 *position;
-    Shared_ActorView *linked;
-    Shared_ActorView *alternate;
+    SharedPlayer *linked;
+    SharedPlayer *alternate;
     f32 linkedDistance;
     f32 alternateDistance;
     s32 index;
@@ -32,18 +32,18 @@ s32 Target_UpdateTargetSelection(void *object) {
     position = Scaled_GetControllerPosition(controller);
     if (((void *)(controller->target))!= NULL) {
 #line 31
-        linked = ((Shared_ActorView *)(((LevelActor *)(controller->target))->behavior.animation));
+        linked = ((SharedPlayer *)(((LevelActor *)(controller->target))->behavior.animation));
 #line 32
         if (linked->health == 0) {
             ((controller->target) = (void *)(0));
 #line 34
         }
-        if (linked->impulseFlags & 0x20) {
+        if (linked->fxFlags & 0x20) {
             ((controller->target) = (void *)(0));
 #line 37
         }
         if (g_gameSettings.counters.teams != 0) {
-            if (((struct Record *)(((Shared_ActorView *)(controller->player))->controls))->team == ((struct Record *)(linked->controls))->team) {
+            if (((struct Record *)(((SharedPlayer *)(controller->player))->record))->team == ((struct Record *)(linked->record))->team) {
 #line 40
                 ((controller->target) = (void *)(0));
 #line 41
@@ -51,9 +51,9 @@ s32 Target_UpdateTargetSelection(void *object) {
         }
         if (((void *)(controller->target))!= NULL) {
 #line 44
-            linked = ((Shared_ActorView *)(((LevelActor *)(controller->target))->behavior.animation));
+            linked = ((SharedPlayer *)(((LevelActor *)(controller->target))->behavior.animation));
 #line 45
-            linkedDistance = Graphu64_GetPointDistance(&position->x, &linked->position.vector.x);
+            linkedDistance = Graphu64_GetPointDistance(&position->x, &linked->actor.position0.x);
         } else {
             linked = NULL;
             linkedDistance = 0.0f;
@@ -64,9 +64,9 @@ s32 Target_UpdateTargetSelection(void *object) {
     }
     if (((void *)(controller->preferred))!= NULL && (((LevelActor *)(controller->preferred))->flags & 0x300000)) {
 #line 55
-        alternate = ((Shared_ActorView *)(((LevelActor *)(controller->preferred))->behavior.animation));
+        alternate = ((SharedPlayer *)(((LevelActor *)(controller->preferred))->behavior.animation));
 #line 56
-        alternateDistance = Graphu64_GetPointDistance(&position->x, &alternate->position.vector.x);
+        alternateDistance = Graphu64_GetPointDistance(&position->x, &alternate->actor.position0.x);
     } else {
         alternate = NULL;
         alternateDistance = 0.0f;
@@ -80,7 +80,7 @@ s32 Target_UpdateTargetSelection(void *object) {
         if (alternate != NULL && Target_IsPreferredTargetAccepted(controller) != 0) {
             ((controller->target) = ((LevelActor *)alternate));
 #line 68
-            controller->targetPosition.x = alternate->position.vector.x;
+            controller->targetPosition.x = alternate->actor.position0.x;
             target = (LevelActor *)alternate;
         } else {
             index = Target_FindNearestFlaggedTarget(controller);
@@ -95,7 +95,7 @@ s32 Target_UpdateTargetSelection(void *object) {
     } else if (alternate != NULL && alternateDistance <= linkedDistance) {
         ((controller->target) = ((LevelActor *)alternate));
 #line 77
-        controller->targetPosition.x = alternate->position.vector.x;
+        controller->targetPosition.x = alternate->actor.position0.x;
         target = (LevelActor *)alternate;
     } else {
         index = Target_FindNearestFlaggedTarget(controller);

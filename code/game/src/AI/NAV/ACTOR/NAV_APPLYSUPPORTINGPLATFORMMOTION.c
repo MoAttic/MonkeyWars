@@ -7,18 +7,18 @@
 typedef struct CollisionInfo CollisionInfo;
 
 
-extern u8 *InstHdr_GetEnabledItemValue(Source *item);
+extern u8 *InstHdr_GetEnabledItemValue(LevelActor *item);
 extern void InstHdr_GetActorTargetOffset(u8 *player, CVector3 *vector);
 extern void Graphu64_AddVec3(CVector3 *result, CVector3 *left, CVector3 *right);
 extern void Graphu64_SubtractVectors(CVector3 *result, CVector3 *left, CVector3 *right);
 extern void Graphu64_TransformPoints(MatrixF *matrix, CVector3 *points, CVector3 *out, s32 count);
-extern int Unicol_MoveActorWithCollision(Source *actor, CVector3 pos, CollisionInfo *motionSettings);
+extern int Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, CollisionInfo *motionSettings);
 extern void Triggered_PathMotionNoOp(void);
 
 
 
 
-void Actor_ApplySupportingPlatformMotion(Source *player, void *unused1) {
+void Actor_ApplySupportingPlatformMotion(LevelActor *player, void *unused1) {
     CVector3 saved_velocity;
     CVector3 position;
     CVector3 transformed;
@@ -27,28 +27,28 @@ void Actor_ApplySupportingPlatformMotion(Source *player, void *unused1) {
     f32 amount;
 
     object = InstHdr_GetEnabledItemValue(player);
-    if ((object != 0) && (((struct ActorDefinitionFlagsView *)(((Source *)object)->definition))->kind == 2)) {
+    if ((object != 0) && (((struct ActorDefinitionFlagsView *)(((LevelActor *)object)->definition))->kind == 2)) {
 #line 32
-        position = player->position;
+        position = player->position0;
         InstHdr_GetActorTargetOffset(object, &saved_velocity);
-        if (!(player->flags38 & 0x1000) || (saved_velocity.y > 0.0f)) {
+        if (!(player->motionState & 0x1000) || (saved_velocity.y > 0.0f)) {
             Graphu64_AddVec3(&position, &position, &saved_velocity);
         }
-        saved_velocity = player->velocity;
-        player->velocity.x = 0.0f;
-        player->velocity.y = 0.0f;
-        player->velocity.z = 0.0f;
-        Graphu64_SubtractVectors(&transformed, &position, &((Source *)object)->position);
+        saved_velocity = player->position1;
+        player->position1.x = 0.0f;
+        player->position1.y = 0.0f;
+        player->position1.z = 0.0f;
+        Graphu64_SubtractVectors(&transformed, &position, &((LevelActor *)object)->position0);
         amount = InstHdr_GetActorTargetHeight(object);
         BuildYawMatrix(&matrix, amount);
         Graphu64_TransformPoints(&matrix, &transformed, &transformed, 1);
-        Graphu64_AddVec3(&transformed, &transformed, &((Source *)object)->position);
+        Graphu64_AddVec3(&transformed, &transformed, &((LevelActor *)object)->position0);
         Graphu64_SubtractVectors(&transformed, &transformed, &position);
-        player->height += amount;
+        player->yaw += amount;
         Graphu64_AddVec3(&position, &position, &transformed);
         Unicol_MoveActorWithCollision(player, position, &g_supportingPlatformCollisionQuery);
-        player->velocity = saved_velocity;
-        if ((object[0] == 1) && (((struct ActorDefinitionFlagsView *)(((Source *)object)->definition))->kind == 2)) {
+        player->position1 = saved_velocity;
+        if ((object[0] == 1) && (((struct ActorDefinitionFlagsView *)(((LevelActor *)object)->definition))->kind == 2)) {
 #line 52
             Triggered_PathMotionNoOp();
         }

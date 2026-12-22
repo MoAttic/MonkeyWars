@@ -7,14 +7,14 @@
 
 
 void *Gsky_FindScreenMessage(void *messageId) {
-    Shared_ActorView *node = ((void *)(g_transientPlayerList));
+    SharedPlayer *node = ((void *)(g_transientPlayerList));
     if (node != 0) {
         do {
-            if (((void *)(node->message)) == messageId) {
+            if (((void *)(node->view)) == messageId) {
 #line 14
                 return node;
             }
-            node = ((Shared_ActorView *)(node->next));
+            node = ((SharedPlayer *)(node->next));
 #line 17
         } while (node != 0);
     }

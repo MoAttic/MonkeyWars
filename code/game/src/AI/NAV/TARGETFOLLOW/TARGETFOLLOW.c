@@ -11,7 +11,7 @@
 /* 80212C90_3.CPP */
 #if !(defined(VERSION_DE) || defined(VERSION_EU))
 void Nav_InitTargetFollowing(struct TargetFollowingActorView *actor) {
-    AiController *brain = ((Shared_ActorView *)actor)->owner;
+    AiController *brain = ((SharedPlayer *)actor)->aiController;
 #line 14
 
     brain->handlerIndex = 0;
@@ -24,8 +24,8 @@ void Nav_InitTargetFollowing(struct TargetFollowingActorView *actor) {
 #include "COMMON/SELF.H"
 
 void Nav_ResetTargetFollowStateDe(void *object) {
-    CloseAttackActor *actor = object;
-    CloseAttackBrain *brain = actor->self->brain;
+    SharedPlayer *actor = object;
+    CloseAttackBrain *brain = actor->actor.behavior.animation->brain;
     brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->reset2FC = 0;
@@ -45,7 +45,7 @@ void Nav_UpdateTargetRouteFollow(void *actorObject)
     AiController *peer_state;
     s32 value;
 
-    state = ((Shared_ActorView *)actor)->owner;
+    state = ((SharedPlayer *)actor)->aiController;
 #line 47
     peer = ((AiTarget *)(state->target));
 #line 48
@@ -53,7 +53,7 @@ void Nav_UpdateTargetRouteFollow(void *actorObject)
         Nav_RunBehaviorHandler(state);
         return;
     }
-    peer_state = ((Shared_ActorView *)peer)->owner;
+    peer_state = ((SharedPlayer *)peer)->aiController;
 #line 53
     value = peer_state->current;
     if (value != state->fallback) {

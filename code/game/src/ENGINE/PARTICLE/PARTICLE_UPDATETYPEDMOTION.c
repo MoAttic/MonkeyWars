@@ -351,7 +351,7 @@ void Particle_SteerToward(AccelSteeringObj *particle, AccelSteeringVec *goal) {
 /* Reports an actor to the active collision state g_currentActorInstance when that state is of kind 1: an actor whose owner is a kind 1 object flagged 0x300000 is reported with bit 8, 4 or 0x10 for each of three type groups its type belongs to, and otherwise an actor whose descriptor is of kind 1 or 4 is reported with bit 0x80, 0x40 or 0x100 for the same groups, each through Link_DispatchActorLinks. */
 
 
-extern void Link_DispatchActorLinks(ActorEmitterSource *state, s32 bits, ActorParticleDispatchOwnerContactLinks *actor);
+extern void Link_DispatchActorLinks(LevelActor *state, s32 bits, ActorParticleDispatchOwnerContactLinks *actor);
 
 static inline s32 is_group_a(ActorParticleDispatchOwnerContactLinks *actor) {
     switch (actor->type) {
@@ -738,33 +738,33 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle)
 }
 
 void Particle_DispatchOwnerContactLinks(ActorParticleDispatchOwnerContactLinks *actor) {
-    ActorEmitterSource *owner;
+    LevelActor *owner;
 
-    if (((ActorEmitterSource *)(g_currentActorInstance.actor)) == 0 || ((ActorEmitterSource *)(g_currentActorInstance.actor))->actorKind != 1) {
+    if (((LevelActor *)(g_currentActorInstance.actor)) == 0 || ((LevelActor *)(g_currentActorInstance.actor))->kind != 1) {
         return;
     }
-    owner = ((ActorEmitterSource *)(actor->owner));
+    owner = ((LevelActor *)(actor->owner));
 #line 713
-    if (owner != 0 && owner->actorKind == 1 && (owner->flags & 0x300000)) {
+    if (owner != 0 && owner->kind == 1 && (owner->flags & 0x300000)) {
         if (is_group_a(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 8, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 8, actor);
         }
         if (is_group_b(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 4, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 4, actor);
         }
         if (is_group_c(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 16, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 16, actor);
         }
     } else if (((struct MemoryUsageStats *)(actor->descriptor))->value == 1 || ((struct MemoryUsageStats *)(actor->descriptor))->value == 4) {
 #line 724
         if (is_group_a(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 128, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 128, actor);
         }
         if (is_group_b(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 64, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 64, actor);
         }
         if (is_group_c(actor)) {
-            Link_DispatchActorLinks(((ActorEmitterSource *)(g_currentActorInstance.actor)), 0x100, actor);
+            Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 0x100, actor);
         }
     }
 }

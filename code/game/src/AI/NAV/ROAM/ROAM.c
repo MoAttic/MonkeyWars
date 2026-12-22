@@ -40,7 +40,7 @@ extern void Nav_UpdatePlayerSteering(void *);
 
 
 void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
-    void *actor = ((Shared_ActorView *)actorContext)->owner;
+    void *actor = ((SharedPlayer *)actorContext)->aiController;
 #line 44
     void *player;
     s32 busy;
@@ -49,7 +49,7 @@ void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
 
     if (((NavigationBrainView *)(actor))->node == ((NavigationBrainView *)(actor))->goal
         || !(((NavigationBrainView *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
-        void *data = ((void *)(((Shared_ActorView *)(((void *)(*(void **)actor))))->controls));
+        void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
 #line 52
         if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);
@@ -86,11 +86,11 @@ store_c:
     }
     if (--((NavigationBrainView *)(actor))->jumpTimer == 0) {
         player = ((void *)(*(void **)actor));
-        state = ((Shared_ActorView *)(player))->action != 15;
+        state = ((SharedPlayer *)(player))->actionState != 15;
         busy = ((NavigationBrainView *)(actor))->busy != 0;
-        held = (((Shared_ActorView *)(player))->unk_0x0038 & 0x3000) != 0;
+        held = (((SharedPlayer *)(player))->actor.motionState & 0x3000) != 0;
         if (state && !held && !busy) {
-            ((Shared_ActorView *)(player))->unk_0x06B0 |= 0x10;
+            ((SharedPlayer *)(player))->actionFlags |= 0x10;
         }
     }
     if (((NavigationBrainView *)(actor))->jumpTimer < 0) {
@@ -121,12 +121,12 @@ store_c:
 
 void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
 {
-    void *actor = ((Shared_ActorView *)actorStorage)->owner;
+    void *actor = ((SharedPlayer *)actorStorage)->aiController;
 #line 124
 
     ((NavigationBrainView *)(actor))->state = 0;
     {
-        void *data = ((void *)(((Shared_ActorView *)(((void *)(*(void **)actor))))->controls));
+        void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
 #line 128
         if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);

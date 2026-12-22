@@ -208,13 +208,13 @@ s32 CMenuProfile_HasSavedRoundProgress(void) {
 }
 
 s32 CMenuProfile_AdjustControllerSelection(void *menuItem, void *menuContext) {
-    Shared_ActorView *p;
+    SharedPlayer *p;
     u8 *bytep;
     s32 result;
 
     p = ((void *)(((PlayerProfileMenuContext *)menuContext)->owner));
 #line 218
-    bytep = &((struct Shared_ControlView *)(p->controls))->selection;
+    bytep = &((struct Shared_ControlView *)(p->record))->selection;
 #line 219
     result = Menu_AdjustValue(menuContext, *bytep, 1, 0, 10, 0);
     *bytep = (u8)result;

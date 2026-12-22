@@ -114,7 +114,7 @@ extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
 
 
 
-void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *obj) {
+void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj) {
     s32 size;
     s32 **table;
     s32 key;

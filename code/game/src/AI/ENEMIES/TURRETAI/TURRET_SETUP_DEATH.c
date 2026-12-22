@@ -35,7 +35,7 @@ void Turret_Code_FIRE(void *actor, void *state) {
 
 void Turret_Setup_DEATH(void *actor, void *state) {
     LevelActor *actorView = actor;
-    ActorMotionState *stateView = state;
+    Dest *stateView = state;
     ActorMotionDefinition *motion;
     s32 clearedFlags;
     Shared_World *world;
@@ -44,7 +44,7 @@ void Turret_Setup_DEATH(void *actor, void *state) {
 #line 44
     Barrel_SpawnFlaggedEffects(actor, state, 4, motion->eventMask, motion->secondaryEventMask);
     world = &g_world;
-    ((stateView->event) = (void *)(0));
+    ((stateView->hit) = (void *)(0));
 #line 47
     Rumble_SetActorStateBit(world, actor, 1);
     Link_DispatchActorLinks(actor, 1, actor);
@@ -55,8 +55,8 @@ void Turret_Setup_DEATH(void *actor, void *state) {
     }
 }
 
-void Turret_Code_DEATH(LevelActor *actor, ActorMotionState *state) {
-    if ((state->actionPending != 0) && (actor->flags & 0x80000)) {
+void Turret_Code_DEATH(LevelActor *actor, Dest *state) {
+    if ((state->busy != 0) && (actor->flags & 0x80000)) {
         Animpool_ReleaseSceneEffect(actor);
     }
 }

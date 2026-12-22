@@ -48,7 +48,7 @@ s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
             for (i = 0; i < 30; i++) {
                 if (navigation_point_object_id((NavigationPoint *)record) == ids[i] && ((uintptr_t)(node->object))!= 0
 #line 49
-                    && (((NavigationNodeOwnerView *)(node->object)))->active != 0) {
+                    && (((LevelActor *)(node->object)))->behavior.actionTimer != 0) {
 #line 50
                     Nav_AddGoalNode(base, node->key);
                     count++;
@@ -192,7 +192,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
             result = Portal_GetGraphPoint(scanbase, node->key);
             if ((navigation_point_flags(result) & 1) &&
                 navigation_point_object_id(result) == type &&
-                ((ActorMotionState *)((struct Player *)(node->object))->motion)->mode == 0) {
+                ((Dest *)((struct Player *)(node->object))->motion)->state == 0) {
 #line 188
                 Nav_AddGoalNode(scanbase, node->key);
                 count += 1;

@@ -34,9 +34,9 @@ s32 Cbarrel_ClassifyTrackTarget(LevelActor *actor, RouteChaseBot *routeChaseBot,
         if (target->flags & 0x300000) {
             controller = ((void *)(target->behavior.animation));
 #line 34
-            if ((((LevelActor *)(((Shared_ActorView *)controller)->controllerOwner))== actor) &&
+            if ((((LevelActor *)(((SharedPlayer *)controller)->controllerOwner))== actor) &&
 #line 35
-                (((Shared_ActorView *)controller)->controllerMode == 2)) {
+                (((SharedPlayer *)controller)->icons == 2)) {
                 return 1;
             }
         }

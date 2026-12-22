@@ -39,7 +39,7 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
             }
         }
     }
-    for (player = ((SharedPlayer *)(g_transientPlayerList)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
+    for (player = ((SharedPlayer *)(g_transientPlayerList)); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
 #line 46
         if (((SharedPlayer *)(actor->owner))!= player && player->health > 0) {
 #line 47

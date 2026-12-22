@@ -251,9 +251,9 @@ void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView 
                 if (playerIndex < g_gameSession.menu->count) {
                     slot = g_gameSettings.playerSettings;
                     do {
-                        player = (SharedPlayer *)&((Shared_ActorView *)g_gameSession.menu->m_Players)[playerIndex];
+                        player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
                         if (nspawns != 0) {
-                            if (slot->character == 12 && ((Shared_ActorView *)player)->remote != 0 && world->level == 9) {
+                            if (slot->character == 12 && ((SharedPlayer *)player)->computerControlled != 0 && world->level == 9) {
                                 Scene_FindPlacedObjectsByKey(world, 9, specialSet, &extra, 1);
                                 spawn = &extra;
                             } else {

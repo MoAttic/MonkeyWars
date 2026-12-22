@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
 #include "COMMON/DESCRIPTORRECAT29.H"
@@ -302,7 +303,6 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
  * texture scroll, sets its depth from the host, and returns objects that have faded out to the free list. */
 
 extern float g_frameElapsedTime;
-extern Shared_ReactionFlags *Scene_GetModelRecordByIndexPointer(void *, void *);
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
 #line 216
 extern void Gsky_GetObjectPositionAt260(CVector3 *, void *);
@@ -368,7 +368,7 @@ static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, GameplayCamera 
 void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     CVector3 anchor;
     CVector3 probe;
-    Shared_ReactionFlags *entry;
+    const Shared_ReactionFlags *entry;
     CROMSkyLayer *descriptor;
     SkyLayerRuntimeView *object;
     SkyLayerRuntimeView *next;
@@ -387,7 +387,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     if (resource == 0) {
         return;
     }
-    entry = Scene_GetModelRecordByIndexPointer(&g_world, resource);
+    entry = (const Shared_ReactionFlags *)Scene_GetModelRecordByIndexPointer(&g_world, resource);
     if (entry == 0) {
         return;
     }

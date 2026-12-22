@@ -64,13 +64,13 @@ void Events_ApplyFlag400RadialKnockback(void *source, void *target, s32 kind, CV
 
 _Static_assert(sizeof(ParamsEventsStartActorEmitter) == sizeof(ContactEffectStyle), "Events_StartActorEmitter payload has the size of the handler payload");
 void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 unused2, CVector3 emitterPosition, ContactEffectStyle emitterParamsBits) {
-    ActorEmitterSource * sourceActor = sourceActorArg;
+    LevelActor * sourceActor = sourceActorArg;
     ContextEventsStartActorEmitter * targetContext = targetContextArg;
     ParamsEventsStartActorEmitter emitterParams;
     __builtin_memcpy(&emitterParams, &emitterParamsBits, sizeof emitterParams);
     void *resource;
 
-    if ((sourceActor->actorKind == 1) && (sourceActor->flags & 0x300000)) {
+    if ((sourceActor->kind == 1) && (sourceActor->flags & 0x300000)) {
         resource = &((ControllerProfile *)((ControllerProfile *)(((struct Inner *)(targetContext->inner))->resource)))->effectPool;
         emitterPosition.x = 0.0f;
         emitterPosition.y = 0.0f;

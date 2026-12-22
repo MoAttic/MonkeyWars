@@ -573,7 +573,7 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
         clear_index = 0;
         wanted_type = 14;
         do {
-            if ((((struct Def *)(record->definition)))->type == wanted_type) {
+            if ((((LevelActor *)(record->definition)))->kind == wanted_type) {
 #line 570
                 ((world->specialActors[found]) = (record));
 #line 571
@@ -604,14 +604,14 @@ void Scene_FindTrackedActors(Shared_World *world) {
         ((g_sceneTrackedActors[i]) = (0));
     }
     for (i = 0; i < world->actorCount; actor++, i++) {
-        struct Def *def = ((struct Def *)(actor->definition));
+        LevelActor *def = ((LevelActor *)(actor->definition));
 #line 598
-        if (def->type == 3) {
-            if (Scene_GetModelIdAtIndex(&g_world, def->id) == 3031) {
+        if (def->kind == 3) {
+            if (Scene_GetModelIdAtIndex(&g_world, def->motionAngles) == 3031) {
                 ((g_fragTagObjectiveActor) = (actor));
                 return;
             }
-        } else if (def->type == 10) {
+        } else if (def->kind == 10) {
             switch (actor->type) {
             case 1619:
                 ((g_sceneTrackedActors[0]) = (actor));

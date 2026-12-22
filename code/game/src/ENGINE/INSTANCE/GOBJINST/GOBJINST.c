@@ -98,7 +98,7 @@ static inline void *body_setup(char *obj) {
     }
     if (kind == 11) {
         for (i = 0; i < g_playerCount; i++) {
-            player = ((char *)(g_gameSession.menu[0].m_Players)) + i * sizeof(Shared_ActorView);
+            player = ((char *)(g_gameSession.menu[0].m_Players)) + i * sizeof(SharedPlayer);
             if (player == obj) {
                 return 0;
             }

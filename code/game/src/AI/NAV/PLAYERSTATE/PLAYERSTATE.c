@@ -39,14 +39,14 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     Player *carrier;
     CGameStatus *gameStatus;
 
-    health = ((Shared_ActorView *)controller->player)->health >> 8;
+    health = ((SharedPlayer *)controller->player)->health >> 8;
 #line 41
     maxHealth = Player_GetMaxHealth(((void *)(controller->player))) >> 8;
 #line 42
     healthPercent = (f32)health / (f32)maxHealth * 100.0f;
-    ammoCount = Playerai_GetWeaponAmmo(((void *)(controller->player)), ((Shared_ActorView *)controller->player)->selectedAction);
+    ammoCount = Playerai_GetWeaponAmmo(((void *)(controller->player)), ((SharedPlayer *)controller->player)->selectedWeapon);
 #line 44
-    ammoType = Playerai_GetWeaponClassId(((void *)(controller->player)), ((Shared_ActorView *)controller->player)->selectedAction);
+    ammoType = Playerai_GetWeaponClassId(((void *)(controller->player)), ((SharedPlayer *)controller->player)->selectedWeapon);
 #line 45
     capacity = Player_GetAmmoCapacity(((void *)(controller->player)), ammoType);
 #line 46
@@ -55,11 +55,11 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     } else {
         ammoPercent = 100.0f;
     }
-    ammo0 = ((Shared_ActorView *)controller->player)->ammo[0];
+    ammo0 = ((SharedPlayer *)controller->player)->ammo[0];
 #line 52
-    ammo1 = ((Shared_ActorView *)controller->player)->ammo[1];
+    ammo1 = ((SharedPlayer *)controller->player)->ammo[1];
 #line 53
-    ammo2 = ((Shared_ActorView *)controller->player)->ammo[2];
+    ammo2 = ((SharedPlayer *)controller->player)->ammo[2];
 #line 54
     carrier = Playerai_FindPlayerWithMarker((char *)g_gameSession.menu);
     if (carrier != 0 && g_gameSettings.counters.m_bCTFOn != 0) {
@@ -77,7 +77,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         }
     }
     gameStatus = &g_gameSettings.counters;
-    if (gameStatus->m_bFragTagOn != 0 && ((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->bonus != 0) {
+    if (gameStatus->m_bFragTagOn != 0 && ((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->bonus != 0) {
 #line 69
         if (gameStatus->m_FragTagFlipTimer > 0) {
             if (controller->state != 2) {
@@ -91,7 +91,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         return 1;
     }
     healthThreshold = (s32)((1.0f - Scaled_GetScaledAggression(controller)) * 80.0f);
-    if (g_gameSettings.counters.enabled != 0 && ((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->enabled != 0) {
+    if (g_gameSettings.counters.enabled != 0 && ((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->enabled != 0) {
 #line 82
         healthThreshold = 0;
     }
@@ -132,9 +132,9 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         return 1;
     } else if (Scaled_MatchesBehaviorStateFilter(controller) == 0 && Scaled_IsBehaviorStateEight(controller) == 0 && ((uintptr_t)(controller->target))!= 0) {
 #line 119
-        if (((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->enabled != 0) {
+        if (((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->enabled != 0) {
 #line 120
-            if (((struct AiProfile *)(((Shared_ActorView *)controller->player)->controls))->character == 12) {
+            if (((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->character == 12) {
 #line 121
                 Scaled_SetBehaviourState(controller, 13);
                 return 1;

@@ -20,9 +20,9 @@ void Nav_RequestRandomArmedWeapon(void *brain) {
             chosenWeapon = Weapon_PickRandomArmedWeapon(((void *)(controller->player)));
 #line 16
         } while (chosenWeapon >= 16);
-        (((Shared_ActorView *)(controller->player)))->nextWeapon = chosenWeapon;
+        (((SharedPlayer *)(controller->player)))->requestedWeapon = chosenWeapon;
 #line 18
-        if (chosenWeapon != (((Shared_ActorView *)(controller->player)))->selectedAction) {
+        if (chosenWeapon != (((SharedPlayer *)(controller->player)))->selectedWeapon) {
 #line 19
             controller->actionDelay = 0;
         }

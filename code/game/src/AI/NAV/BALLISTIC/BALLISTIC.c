@@ -63,7 +63,7 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
     BallisticParams *speedParameters;
     BallisticParams *gravityParameters;
 
-    trajectoryMode = ((Shared_ActorView *)actor->player)->selectedAction;
+    trajectoryMode = ((SharedPlayer *)actor->player)->selectedWeapon;
 #line 65
     resourceKey = 0;
     if (trajectoryMode != actor->trajectoryMode) {

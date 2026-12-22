@@ -96,7 +96,7 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
     CGameStatus *tutorial;
     SharedPlayer *player;
 
-    if (((Shared_ActorView *)brain->player)->remote == 0) {
+    if (((SharedPlayer *)brain->player)->computerControlled == 0) {
 #line 108
         return;
     }
@@ -112,11 +112,11 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
     if (brain->cooldown > 0) {
         brain->cooldown--;
     }
-    if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->display != 0) {
+    if (((struct Record *)(((SharedPlayer *)brain->player)->record))->display != 0) {
 #line 121
-        health = ((Shared_ActorView *)brain->player)->health >> 8;
+        health = ((SharedPlayer *)brain->player)->health >> 8;
 #line 122
-        kind = ((struct Record *)(((Shared_ActorView *)brain->player)->controls))->characterId;
+        kind = ((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId;
 #line 123
         if (kind == 11) {
             maximum = 400;
@@ -131,7 +131,7 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
 #line 133
         }
         meter = (f32)health / (f32)maximum * 100.0f;
-        if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->characterId == 14) {
+        if (((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId == 14) {
 #line 136
             if (meter == 0.0f) {
                 meter = (3 - g_gameSettings.counters.m_nTalsetLives) * 33;
@@ -145,17 +145,17 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
         }
         tutorial = &g_gameSettings.counters;
         if (tutorial->enabled != 0) {
-            if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->characterId == 11) {
+            if (((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId == 11) {
 #line 149
                 OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (f32)tutorial->m_nBastilleShield);
                 if (tutorial->m_nBastilleTimer > 0) {
                     tutorial->m_nBastilleTimer--;
-                    ContPad_ClearControllerInput(((Shared_ActorView *)brain->player)->profile);
+                    ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
 #line 153
                     brain->w23C = 0;
                     brain->w240 = 0;
                 }
-                if (tutorial->m_nBastilleTimer == 0 && ((Shared_ActorView *)brain->player)->health > 0) {
+                if (tutorial->m_nBastilleTimer == 0 && ((SharedPlayer *)brain->player)->health > 0) {
 #line 157
                     tutorial->m_nBastilleShield = 100;
                     tutorial->m_nBastilleTimer = -1;
@@ -163,7 +163,7 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
 #line 160
                 }
             }
-            if (((struct Record *)(((Shared_ActorView *)brain->player)->controls))->display == 1) {
+            if (((struct Record *)(((SharedPlayer *)brain->player)->record))->display == 1) {
 #line 163
                 OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, meter);
             } else {
@@ -173,8 +173,8 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
     }
     player = ((SharedPlayer *)(brain->player));
 #line 170
-    if (((Shared_ActorView *)player)->action == 18) {
-        ((Shared_ActorView *)player)->stalledFrames++;
+    if (((SharedPlayer *)player)->actionState == 18) {
+        ((SharedPlayer *)player)->lapTimer++;
         Scaled_HandlePlayerTimeout(brain);
     }
 }
@@ -289,7 +289,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 5) {
                             controller->destination = goal->position;
-                            ((Shared_ActorView *)player)->actionFlags |= 0x10;
+                            ((SharedPlayer *)player)->inputFlags |= 0x10;
                             controller->linkTraversalPhase = 6;
                             return;
                         }
@@ -321,7 +321,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
 #line 313
                                 controller->destination = ((struct NavigationPlatform *)(node->platform))->pos;
 #line 314
-                                ((Shared_ActorView *)player)->actionFlags |= 0x10;
+                                ((SharedPlayer *)player)->inputFlags |= 0x10;
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
@@ -361,7 +361,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             if (Graphu64_GetPointDistance(&((struct NavigationPlatform *)(node->platform))->pos, &node->endpoint) < g_platformExitEndpointDistance) {
 #line 348
                                 controller->destination = point->position;
-                                ((Shared_ActorView *)player)->actionFlags |= 0x10;
+                                ((SharedPlayer *)player)->inputFlags |= 0x10;
                             } else {
                                 controller->destination = point->position;
                                 controller->holdMovement = 1;
@@ -458,12 +458,12 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             if (g_playerSteeringFallDistance < distance) {
                 angle = Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
                 if (angle < 0.0f ? -angle < g_playerSteeringNegativeFallAngle : angle < g_playerSteeringPositiveFallAngle) {
-                    ((Shared_ActorView *)player)->forwardInput = g_playerSteeringFallForward;
+                    ((SharedPlayer *)player)->liftInput = g_playerSteeringFallForward;
                 }
                 if ((jumping || falling) && controller->airPitchNode) {
                     value = delta.y;
                     Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-                    ((Shared_ActorView *)player)->forwardInput = g_playerSteeringFirstAirForward;
+                    ((SharedPlayer *)player)->liftInput = g_playerSteeringFirstAirForward;
                 }
             }
         } else {
@@ -477,7 +477,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             desired.x = cosf(angle);
             desired.y = 0.0f;
             desired.z = sinf(angle);
-            ((Shared_ActorView *)player)->forwardInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
+            ((SharedPlayer *)player)->liftInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
             if (graph != 0 && controller->current != -1) {
                 angle = 0.0f;
             }
@@ -493,24 +493,24 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
             tangent.z *= projection;
             navigationTurnRight(&facing);
             tangent.z = tangent.x * facing.x + tangent.z * facing.z;
-            ((Shared_ActorView *)player)->lateralInput = tangent.z;
+            ((SharedPlayer *)player)->strafe = tangent.z;
         }
         if ((jumping || falling) && controller->airPitchNode) {
             value = delta.y;
             Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-            ((Shared_ActorView *)player)->forwardInput = g_playerSteeringAirForward;
+            ((SharedPlayer *)player)->liftInput = g_playerSteeringAirForward;
         }
-        if (((Shared_ActorView *)controller->player)->action == 15) {
+        if (((SharedPlayer *)controller->player)->actionState == 15) {
 #line 486
             if (position->y > controller->destination.y) {
-                ((Shared_ActorView *)player)->forwardInput = g_playerSteeringDescendingPoseForward;
+                ((SharedPlayer *)player)->liftInput = g_playerSteeringDescendingPoseForward;
             } else {
-                ((Shared_ActorView *)player)->forwardInput = g_playerSteeringAscendingPoseForward;
+                ((SharedPlayer *)player)->liftInput = g_playerSteeringAscendingPoseForward;
             }
         }
         if (controller->holdMovement) {
-            ((Shared_ActorView *)player)->lateralInput = 0.0f;
-            ((Shared_ActorView *)player)->forwardInput = 0.0f;
+            ((SharedPlayer *)player)->strafe = 0.0f;
+            ((SharedPlayer *)player)->liftInput = 0.0f;
         }
     }
 }
@@ -569,12 +569,12 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             if (g_targetSteeringFallDistance < distance) {
                 angle = Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
                 if (angle < 0.0f ? -angle < g_targetSteeringNegativeFallAngle : angle < g_targetSteeringPositiveFallAngle) {
-                    ((Shared_ActorView *)player)->forwardInput = g_targetSteeringFallForward;
+                    ((SharedPlayer *)player)->liftInput = g_targetSteeringFallForward;
                 }
                 if ((jumping || falling) && controller->airPitchNode) {
                     value = delta.y;
                     Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-                    ((Shared_ActorView *)player)->forwardInput = g_targetSteeringFirstAirForward;
+                    ((SharedPlayer *)player)->liftInput = g_targetSteeringFirstAirForward;
                 }
             }
         } else {
@@ -603,26 +603,26 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             steer.y = 0.0f;
             steer.z = desired.z + tangent.z;
             Graphu64_NormalizeVec3(&steer);
-            ((Shared_ActorView *)player)->forwardInput = steer.x * facing.x + steer.y * facing.y + steer.z * facing.z;
+            ((SharedPlayer *)player)->liftInput = steer.x * facing.x + steer.y * facing.y + steer.z * facing.z;
             navigationTurnRight(&facing);
-            ((Shared_ActorView *)player)->lateralInput = steer.x * facing.x + steer.z * facing.z;
+            ((SharedPlayer *)player)->strafe = steer.x * facing.x + steer.z * facing.z;
         }
         if ((jumping || falling) && controller->airPitchNode) {
             value = delta.y;
             Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-            ((Shared_ActorView *)player)->forwardInput = g_targetSteeringAirForward;
+            ((SharedPlayer *)player)->liftInput = g_targetSteeringAirForward;
         }
-        if (((Shared_ActorView *)controller->player)->action == 15) {
+        if (((SharedPlayer *)controller->player)->actionState == 15) {
 #line 592
             if (position->y > controller->destination.y) {
-                ((Shared_ActorView *)player)->forwardInput = g_targetSteeringDescendingPoseForward;
+                ((SharedPlayer *)player)->liftInput = g_targetSteeringDescendingPoseForward;
             } else {
-                ((Shared_ActorView *)player)->forwardInput = g_targetSteeringAscendingPoseForward;
+                ((SharedPlayer *)player)->liftInput = g_targetSteeringAscendingPoseForward;
             }
         }
         if (controller->holdMovement) {
-            ((Shared_ActorView *)player)->lateralInput = 0.0f;
-            ((Shared_ActorView *)player)->forwardInput = 0.0f;
+            ((SharedPlayer *)player)->strafe = 0.0f;
+            ((SharedPlayer *)player)->liftInput = 0.0f;
         }
     }
 }
@@ -686,7 +686,7 @@ f32 Nav_SteerTowardPoint(PlayerAimBrainView *brain, CVector3 *target, f32 rate, 
     limit = rate * 0.017453294f;
     if (angle < 0.0f ? limit < -angle : limit < angle) {
         if (angle < 0.0f ? 1.0471977f < -angle : 1.0471977f < angle) {
-            ((Shared_ActorView *)brain->player)->turnInput = direction;
+            ((SharedPlayer *)brain->player)->stick = direction;
 #line 664
         } else {
             if (angle < 0.0f ? 0.52359885f < -angle : 0.52359885f < angle) {
@@ -698,11 +698,11 @@ f32 Nav_SteerTowardPoint(PlayerAimBrainView *brain, CVector3 *target, f32 rate, 
             } else {
                 scale = 0.1f;
             }
-            ((Shared_ActorView *)brain->player)->turnInput = direction * scale;
+            ((SharedPlayer *)brain->player)->stick = direction * scale;
 #line 675
         }
     }
-    Scaled_SetPitchFromAngle(brain, (((Shared_ActorView *)brain->player)->weapon.behavior.fireMode == 2 ? brain->speed[1] + brain->speed[3] : brain->speed[0] + brain->speed[2]) * 0.017453294f);
+    Scaled_SetPitchFromAngle(brain, (((SharedPlayer *)brain->player)->weapon.behavior.fireMode == 2 ? brain->speed[1] + brain->speed[3] : brain->speed[0] + brain->speed[2]) * 0.017453294f);
 #line 678
     return angle;
 }

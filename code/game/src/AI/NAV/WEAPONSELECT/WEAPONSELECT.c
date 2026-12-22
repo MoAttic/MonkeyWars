@@ -37,7 +37,7 @@ extern void Nav_SelectAvailableWeapon(WeaponSelectBrain *, s32 *);
 
 /* Fills the ammunition slot one of a weapon's ammunition class records names. A record is the slot, the most the slot
  * holds, an id and the cost of one use. The slot ends up holding its most, and at least one use. */
-static void Weapon_SupplyAmmoClass(Shared_ActorView *actor, const s16 *record) {
+static void Weapon_SupplyAmmoClass(SharedPlayer *actor, const s16 *record) {
     /* Old layout quirk, handled here: the view declares three slots, the cartridge keeps seven (slots 3 to 6 belong to
      * Cerebral Bore, PFM Mine, the Sentry Turret and Iron Claw), so the array is indexed through a pointer. */
     s16 *ammo = actor->ammo;
@@ -62,7 +62,7 @@ static void Weapon_SupplyAmmoClass(Shared_ActorView *actor, const s16 *record) {
 
 /* Supplies every ammunition slot the weapon draws on, whatever its slot (a weapon from 18 up has its own slot above 2,
  * and its viewmodel is not drawn and it cannot fire while that slot is empty). */
-void Weapon_SupplyAmmoClasses(Shared_ActorView *actor, s32 weapon) {
+void Weapon_SupplyAmmoClasses(SharedPlayer *actor, s32 weapon) {
     WeaponInfo *info;
 
     info = ((WeaponInfo *)(g_weaponInfoByType[weapon]));
@@ -74,33 +74,33 @@ void Weapon_SupplyAmmoClasses(Shared_ActorView *actor, s32 weapon) {
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
  * ammunition and always selects it. Answers 1 for a pinned seat, which the callers then leave alone. */
 int Weapon_HoldPinned(void *player) {
-    Shared_ActorView *actor = (Shared_ActorView *)player;
+    SharedPlayer *actor = (SharedPlayer *)player;
     const void *record;
     const char *name;
     s32 weapon;
 
-    record = ((void *)(actor->controls));
+    record = ((void *)(actor->record));
     weapon = Runner_PinnedWeapon(record);
     if (weapon < 0 || weapon >= 22) {
         return 0;
     }
-    actor->actions[weapon].kind = 1;
-    actor->actions[weapon].category = 0;
+    actor->slots[weapon].kind = 1;
+    actor->slots[weapon].category = 0;
     Weapon_SupplyAmmoClasses(actor, weapon);
-    actor->nextWeapon = (s16)weapon;
+    actor->requestedWeapon = (s16)weapon;
     name = ((const char *)(*((void **)(*((void **)(g_weaponInfoByType[weapon]))))));
-    Random_NoteRunnerWeapon(record, actor->selectedAction, name);
+    Random_NoteRunnerWeapon(record, actor->selectedWeapon, name);
     return 1;
 }
 
 int Nav_HoldPinnedWeapon(WeaponSelectBrain *brain) {
-    Shared_ActorView *actor;
+    SharedPlayer *actor;
 
-    actor = (Shared_ActorView *)((SharedPlayer *)(brain->player));
+    actor = (SharedPlayer *)((SharedPlayer *)(brain->player));
     if (!Weapon_HoldPinned(actor)) {
         return 0;
     }
-    if (actor->selectedAction != actor->nextWeapon) {
+    if (actor->selectedWeapon != actor->requestedWeapon) {
         brain->switchTimer = 0;
     }
     return 1;

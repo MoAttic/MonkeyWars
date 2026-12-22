@@ -9,6 +9,7 @@
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "TYPES.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/GETPACKSECTION.H"
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
@@ -26,7 +27,7 @@ void *Scene_GetStridedWorldRecord(struct Shared_World *object, int index) {
 
 extern void Gobjinst_DrawVisibleCachedActor(LevelActor *object, void *camera);
 
-void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
+void Scene_DrawOpaqueActors(Shared_World *scene, void *camera) {
     LevelActor *object;
     s32 count;
     s32 i;
@@ -34,16 +35,16 @@ void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
     LevelActor **objects;
 
     Geometry_BeginModelBatch();
-    count = scene->count;
+    count = scene->registeredCount;
     {
-        void **gobjects = scene->objects;
+        void **gobjects = scene->registered;
         for (i = 0; i < count; i++) {
             object = ((LevelActor *)(gobjects[i]));
             if (object->flags & 4) {
-                late = scene->lateCount;
+                late = scene->drawableCount;
                 if (late != 64) {
-                    ((scene->late[late]) = (object));
-                    scene->lateCount = late + 1;
+                    ((scene->drawables[late]) = (object));
+                    scene->drawableCount = late + 1;
                 }
             } else {
                 Gobjinst_DrawVisibleCachedActor(object, camera);
@@ -61,7 +62,7 @@ extern void Particle_DrawRenderListPass(void *world, void *view, ParticlePass pa
 
 void Scene_DrawWorldParticlesPass(void *world, void *view, ParticlePass pass) {
     Geometry_BeginModelBatch();
-    Particle_DrawRenderListPass((char *)world + 6920, view, pass);
+    Particle_DrawRenderListPass(&((Shared_World *)world)->batchSlotPool, view, pass);
     Geometry_FlushModelBatch();
 }
 void Scene_DrawWorldParticles(void *world, void *view) {
@@ -127,7 +128,7 @@ void Scene_ChangeInstanceModel(Shared_World *world, ObjectSceneChangeInstanceMod
     Gobjinst_LoadModel(actor, world->indexedDirectory, world->indexedBank, extra);
 }
 
-void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex) {
+const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *world, const u16 *modelIndex) {
     void *sections;
     char *section;
     if (!modelIndex) return 0;
@@ -135,7 +136,7 @@ void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex) {
     if (!sections) return 0;
     section = GetPackSection(sections, 0);
     if (!section) return 0;
-    return section + 8 + *modelIndex * 100;
+    return (const Shared_Surface *)(section + 8 + *modelIndex * SCENE_MODEL_RECORD_STRIDE);
 #line 153
 }
 
@@ -153,7 +154,7 @@ void *Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
     if (!sections || modelId < 0) return 0;
     StridedTable *table = GetPackSection(sections, 2);
     if (modelId >= table->count) return 0;
-    return (u8 *)table + 8 + (uintptr_t)modelId * 32;
+    return &table->data[(uintptr_t)modelId * 32];
 }
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);

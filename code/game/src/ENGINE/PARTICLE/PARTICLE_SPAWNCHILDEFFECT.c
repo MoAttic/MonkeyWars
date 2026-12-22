@@ -10,8 +10,6 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-typedef struct Owner Owner;
-
 extern int Particle_GetEffectResource(void *particle);
 extern s32 Playerai_IsPlayerInactive(void *player);
 extern void Player_GiveAmmoWithMessage(void *player, s32 type, s32 amount);
@@ -67,11 +65,11 @@ reset_state:
     Particle_StopSound(actor);
     owner = ((char *)(((ParticleOwnerActorView *)(actor))->def));
 #line 62
-    if ((((struct ParticleFinishSoundView *)(((Owner *) owner)->track)))->firstSoundId != 0xFFFF) {
+    if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->firstSoundId != 0xFFFF) {
 #line 63
         G_SoundStopOwner(((s32)(actor)));
     }
-    if ((((struct ParticleFinishSoundView *)(((Owner *) owner)->track)))->secondSoundId != 0xFFFF) {
+    if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->secondSoundId != 0xFFFF) {
         G_SoundStopOwner(((s32)(actor)));
 #line 67
     }

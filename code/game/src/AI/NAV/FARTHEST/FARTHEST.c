@@ -44,7 +44,7 @@ void Nav_SelectFarthestReachableNeighbor(AiController *object)
 
     actor = ((LevelActor *)object->target)->behavior.animation;
 #line 43
-    actor_node = ((AiController *)((Shared_ActorView *)actor)->owner)->current;
+    actor_node = ((AiController *)((SharedPlayer *)actor)->aiController)->current;
 #line 44
     position = actor->pos;
     for (i = 0; i < 64; i++) {
@@ -97,33 +97,33 @@ extern f32 Scaled_DistanceToNode(s32 *, s32);
 
 void Nav_InitCombatTargetApproach(void *actor) {
     void *brain;
-    brain = ((Shared_ActorView *)actor)->owner;
+    brain = ((SharedPlayer *)actor)->aiController;
 #line 96
     ((AiController *)brain)->handlerIndex = 0;
     Scaled_ResetBehaviorState(brain);
     ((AiController *)brain)->behaviorResetFlag = 0;
 }
 
-void Nav_ApproachCombatTargetAlongRoute(CloseAttackActor *actor)
+void Nav_ApproachCombatTargetAlongRoute(SharedPlayer *actor)
 {
     CloseAttackBrain *state;
-    CloseAttackActor *peer;
-    CloseAttackActor *peer_actor;
+    SharedPlayer *peer;
+    SharedPlayer *peer_actor;
     CloseAttackBrain *peer_state;
     s32 value;
 
-    state = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
+    state = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 110
-    peer = ((CloseAttackActor *)(state->target));
+    peer = ((SharedPlayer *)(state->target));
 #line 111
     if (peer == 0) {
         Nav_RunBehaviorHandler(state);
         return;
     }
 
-    peer_actor = ((CloseAttackActor *)(peer->self));
+    peer_actor = ((SharedPlayer *)(peer->actor.behavior.animation));
 #line 117
-    peer_state = ((CloseAttackBrain *)(peer_actor->brain));
+    peer_state = ((CloseAttackBrain *)(peer_actor->aiController));
 #line 118
     value = peer_state->route;
     state->destination = value;
@@ -138,8 +138,8 @@ void Nav_ApproachCombatTargetAlongRoute(CloseAttackActor *actor)
     Nav_RunBehaviorHandler(state);
     Nav_SteerAlongRoute(state);
     Nav_UpdateTargetSteering(state);
-    if (Graphu64_GetSquaredDistance(&peer_actor->pos.x,
-                       &((struct Self *)(state->player))->pos.x) < g_navigationFarthestDistanceAndArrivalLimits[1] ||
+    if (Graphu64_GetSquaredDistance(&peer_actor->actor.position0.x,
+                       &((SharedPlayer *)(state->player))->actor.position0.x) < g_navigationFarthestDistanceAndArrivalLimits[1] ||
 #line 133
         state->route == state->destination) {
         Scaled_SetBehaviourState(state, state->combat);
@@ -148,9 +148,9 @@ void Nav_ApproachCombatTargetAlongRoute(CloseAttackActor *actor)
 
 /** Reset the inner record via Scaled_ResetBehaviorState, then override two of its fields. */
 void Nav_InitRetreatMovement(LevelActor *actor) {
-    Shared_ActorView *level1 = ((Shared_ActorView *)actor);
+    SharedPlayer *level1 = ((SharedPlayer *)actor);
 #line 141
-    AiController *inner = level1->owner;
+    AiController *inner = level1->aiController;
 #line 142
     inner->handlerIndex = 0;
     Scaled_ResetBehaviorState(inner);
@@ -161,10 +161,10 @@ void Nav_InitRetreatMovement(LevelActor *actor) {
 void Nav_UpdateRetreatMovement(void *actorObject)
 {
     CloseAttackBrain *brain;
-    CloseAttackActor *actor = actorObject;
+    SharedPlayer *actor = actorObject;
     s32 previousDestination;
 
-    brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
+    brain = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 155
     if (((uintptr_t)(brain->target))== 0) {
 #line 156
@@ -183,9 +183,9 @@ void Nav_UpdateRetreatMovement(void *actorObject)
     }
 
     if (g_navigationRetreatDistanceLimit < Graphu64_GetSquaredDistance(
-            &((struct Self *)(((struct Self *)(brain->target))->self))->pos.x,
+            &((SharedPlayer *)(((SharedPlayer *)(brain->target))->self))->actor.position0.x,
 #line 172
-            &((struct Self *)(brain->player))->pos.x)) {
+            &((SharedPlayer *)(brain->player))->actor.position0.x)) {
 #line 173
         Scaled_SetBehaviourState(brain, brain->combat);
         return;
@@ -201,9 +201,9 @@ void Nav_UpdateRetreatMovement(void *actorObject)
 
 /** Reset the inner record's flag fields, then clear its state via Scaled_ResetBehaviorState. */
 void Nav_InitNearbyUnrestrictedGoal(LevelActor *actor) {
-    Shared_ActorView *level1 = ((Shared_ActorView *)actor);
+    SharedPlayer *level1 = ((SharedPlayer *)actor);
 #line 188
-    AiController *inner = level1->owner;
+    AiController *inner = level1->aiController;
 #line 189
     inner->handlerIndex = 0;
     inner->mode = -1;
@@ -221,7 +221,7 @@ void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
     s32 value;
     u32 flags;
 
-    state = ((Shared_ActorView *)actor)->owner;
+    state = ((SharedPlayer *)actor)->aiController;
 #line 206
     table = &g_navigationGraph;
     if (state->mode == -1) {
@@ -232,7 +232,7 @@ void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
         if (table->m_nNavNodes > 0) {
             do {
                 entry = Portal_GetGraphPoint(table, index);
-                if (Graphu64_GetSquaredDistance(&((struct Self *)(state->player))->pos.x, entry) < threshold &&
+                if (Graphu64_GetSquaredDistance(&((SharedPlayer *)(state->player))->actor.position0.x, entry) < threshold &&
 #line 216
                     !(navigation_attributes(entry) & 0x04300000)) {
                     Nav_AddGoalNode(table, index);
@@ -259,7 +259,7 @@ void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
 
 void Nav_InitUnclaimedMarkerSearch(void *actor) {
     void *brain;
-    brain = ((Shared_ActorView *)actor)->owner;
+    brain = ((SharedPlayer *)actor)->aiController;
 #line 241
     ((AiController *)brain)->handlerIndex = 0;
     Scaled_ResetBehaviorState(brain);

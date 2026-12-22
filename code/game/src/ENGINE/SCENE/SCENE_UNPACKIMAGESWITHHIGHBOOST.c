@@ -18,21 +18,21 @@ extern int Graphu64_NextRandom(void);
 /* Collects platform actors, records the special actor and selects one of three random states. */
 
 extern void *g_sceneSpecialModelBd6Actor;
-void Scene_CollectSecondarySpecialActors(LevelActorArrayView *scene) {
+void Scene_CollectSecondarySpecialActors(Shared_World *scene) {
  s32 count=0,i=9,offset=36;LevelActor *actor=((LevelActor *)(scene->actors));
 #line 25
  ((g_sceneSpecialModelBd6Actor) = (0));
  do {g_sceneSpecialActorTables.platformActors[i] = 0;i--;offset-=4;} while(i>=0);
  i=0;
- if(scene->count>0)do {
-  if((((struct Def *)(actor->definition)))->type==3) {if((((struct Def *)(actor->definition)))->id==3030){if(scene->count)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
+ if(scene->actorCount>0)do {
+  if((((LevelActor *)(actor->definition)))->kind==3) {if((((LevelActor *)(actor->definition)))->motionAngles==3030){if(scene->actorCount)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
 #line 30
-  else if((((struct Def *)(actor->definition)))->type==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret((void **)&g_sceneSpecialActorTables.platformActors[count++], (void *)(actor)));}
+  else if((((LevelActor *)(actor->definition)))->kind==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret((void **)&g_sceneSpecialActorTables.platformActors[count++], (void *)(actor)));}
 #line 31
   if(count>=10)return;
   actor++;
 
- }while(++i<scene->count);
+ }while(++i<scene->actorCount);
  g_gameSettings.counters.m_nFragTagSkin=Graphu64_NextRandom()%3;
 }
 

@@ -126,7 +126,7 @@ static void track_build_resource_splines(s32 unused, struct CacheResourceBlockVi
 
 s32 Track_LoadTrackSequence(s32 index) {
     s32 size,size2,i,count,previous,pending,loaded;
-    SharedTrackObject *captured;
+    LevelActor *captured;
     Shared_World *resources;
     void **owner,**table;
     Shared_TrackCues *cues;
@@ -134,7 +134,7 @@ s32 Track_LoadTrackSequence(s32 index) {
     Shared_TrackClip *clip;
     Shared_MenuContext *context,*scanContext;
     f32 total;
-    captured=((SharedTrackObject *)(g_transientPlayerList));
+    captured=((LevelActor *)(g_transientPlayerList));
 #line 135
     pending=((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId;
     resources=&g_world;
@@ -203,14 +203,14 @@ s32 Track_LoadTrackSequence(s32 index) {
         ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
         if((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
 #line 195
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->prefix.position;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->kind.position;
 #line 196
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((struct SharedTrackObject *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
+            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
 #line 197
         }
         if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2) {
             if(captured!=0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->prefix.position;
+                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->kind.position;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=captured->yaw;
             }
             else {

@@ -32,11 +32,11 @@ extern s32 Route_GetRouteRelation(char *, s32, s32);
 extern void Nav_SteerAlongRoute(CloseAttackBrain *),Nav_UpdatePlayerSteering(CloseAttackBrain *),Nav_SelectPlayerState(CloseAttackBrain *);
 extern void *Portal_GetGraphPoint(void *, s32);
 
-void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
- char *routes;int mine,theirs,dir; CloseAttackActor *player;
-    CloseAttackActor *target;
-    CloseAttackActor *targetActor;
-    CloseAttackActor *playerValue;
+void Nav_UpdateRangedCombat(SharedPlayer *actor) {
+ char *routes;int mine,theirs,dir; SharedPlayer *player;
+    SharedPlayer *target;
+    SharedPlayer *targetActor;
+    SharedPlayer *playerValue;
     CloseAttackBrain *brain;
     CVector3 *targetPosition;
     f32 squaredDistance;
@@ -58,24 +58,24 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
     s32 unusedValue5;
     s32 unusedValue6;
 
-    brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
+    brain = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 62
     Nav_RunBehaviorHandler(brain);
-    target = ((CloseAttackActor *)(brain->target));routes=&g_navigationGraph;
+    target = ((SharedPlayer *)(brain->target));routes=&g_navigationGraph;
 #line 64
     if (target != 0) {
         if (!(brain->frames & 3)) {
             brain->visible = Scaled_HasLineOfSight(brain, target);
         }
         brain->frames += 1;
-        targetActor = ((CloseAttackActor *)(((struct Self *)(brain->target))->self));
+        targetActor = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 70
-        mine=((struct Self *)(brain->player))->flags&0x3000;theirs=(targetActor->flags&0x3000)!=0;
+        mine=((SharedPlayer *)(brain->player))->actor.motionState&0x3000;theirs=(targetActor->actor.motionState&0x3000)!=0;
 #line 71
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain,12);return;
         }
-        route = ((struct BrainNavUpdateVisiblePursuit *)(targetActor->brain))->route;
+        route = ((struct BrainNavUpdateVisiblePursuit *)(targetActor->aiController))->route;
 #line 75
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
             ((brain->target) = (void *)(0));
@@ -93,9 +93,9 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
                 brain->pattern = Graphu64_NextRandom() % 2;
                 brain->distance = (Graphu64_NextRandom() % 250000) + 360000;
             }
-            targetPosition = &targetActor->pos;
+            targetPosition = &targetActor->actor.position0;
             Nav_SteerTowardPoint(brain, targetPosition, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
-            squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &((struct Self *)(brain->player))->pos);
+            squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &((SharedPlayer *)(brain->player))->actor.position0);
 #line 93
             approachThreshold = squaredDistance + 10000.0f;
             distance = (f32) brain->distance;
@@ -107,15 +107,15 @@ void Nav_UpdateRangedCombat(CloseAttackActor *actor) {
             }
             if (distance < approachThreshold) {
 block_19:
-                dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f);
+                dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f);
 #line 104
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 105
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-                    ((CloseAttackActor *)(brain->player))->forward = 1.0f;
+                    ((SharedPlayer *)(brain->player))->liftInput = 1.0f;
 #line 110
                 } else {
                     goto block_31;
@@ -132,68 +132,68 @@ block_23:
                 }
                 if (retreatThreshold < desiredSquaredDistance) {
 block_27:
-                    dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw);
+                    dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw);
 #line 126
-                    player = ((CloseAttackActor *)(brain->player));
+                    player = ((SharedPlayer *)(brain->player));
 #line 127
-                    if ((player->slot % 2) == g_lightingBufferIndex) {
+                    if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                         Wheel_MeasureWheelClearance(player, dir);
                     }
                     if (!(brain->clearance[dir] < 100.0f)) {
-                        ((CloseAttackActor *)(brain->player))->forward = -1.0f;
+                        ((SharedPlayer *)(brain->player))->liftInput = -1.0f;
 #line 132
                     } else {
                         goto block_31;
                     }
                 } else {
 block_31:
-                    ((CloseAttackActor *)(brain->player))->forward = 0.0f;
+                    ((SharedPlayer *)(brain->player))->liftInput = 0.0f;
 #line 138
                 }
             }
             pattern = brain->pattern;
             if (pattern == 0) {
-                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) - 1.5707964f);
+                dir = Wheel_GetDirectionSector((((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f) - 1.5707964f);
 #line 143
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 144
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-                    ((struct Self *)(brain->player))->strafe = -strafeSpeed;
+                    ((SharedPlayer *)(brain->player))->strafe = -strafeSpeed;
 #line 149
                 } else {
                     goto block_41;
                 }
             } else if (pattern == 1) {
-                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) + 1.5707964f);
+                dir = Wheel_GetDirectionSector((((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f) + 1.5707964f);
 #line 154
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 155
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (brain->clearance[dir] < 100.0f) {
 block_41:
-                    ((struct Self *)(brain->player))->strafe = 0.0f;
+                    ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 161
                     brain->pattern = 2;
                 } else {
-                    ((struct Self *)(brain->player))->strafe = strafeSpeed;
+                    ((SharedPlayer *)(brain->player))->strafe = strafeSpeed;
 #line 164
                 }
             } else {
-                ((struct Self *)(brain->player))->strafe = 0.0f;
+                ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 167
             }
             brain->routeNodes[0] = -1;
             fireTimer = brain->fireTimer - 1;
             brain->fireTimer = fireTimer;
             if ((fireTimer == 0) && ((Graphu64_NextRandom() % 100) < (s32) difficultySetting)) {
-                playerValue = ((CloseAttackActor *)(brain->player));
+                playerValue = ((SharedPlayer *)(brain->player));
 #line 173
-                playerValue->buttons |= 0x10;
+                playerValue->actionFlags |= 0x10;
             }
             if (brain->fireTimer < 0) {
                 brain->fireTimer = ((Graphu64_NextRandom() % 2) + 2) * 15;
@@ -216,20 +216,20 @@ block_41:
 /* 802106E0_12.CPP */
 /* Drives close-range combat: pursuit, retreat and strafing around a target, bailing out when it gets too far away. */
 
-void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
+void Nav_UpdateCloseCombat(SharedPlayer *actor) {
     char *routes;
     s32 mine, theirs, dir, route;
-    CloseAttackActor *player;
-    CloseAttackActor *target;
+    SharedPlayer *player;
+    SharedPlayer *target;
     CloseAttackBrain *brain;
     CVector3 *pos;
     f32 dist, near, far, range, speed, strafe;
     s32 pattern;
 
-    brain = ((CloseAttackBrain *)(((struct Self *)(actor->self))->brain));
+    brain = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 207
     Nav_RunBehaviorHandler(brain);
-    player = ((CloseAttackActor *)(brain->target));
+    player = ((SharedPlayer *)(brain->target));
 #line 209
     routes = &g_navigationGraph;
     if (player != 0) {
@@ -237,16 +237,16 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
             brain->visible = Scaled_HasLineOfSight(brain, player);
         }
         brain->frames += 1;
-        target = ((CloseAttackActor *)(((struct Self *)(brain->target))->self));
+        target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 216
-        mine = ((struct Self *)(brain->player))->flags & 0x3000;
+        mine = ((SharedPlayer *)(brain->player))->actor.motionState & 0x3000;
 #line 217
-        theirs = (target->flags & 0x3000) != 0;
+        theirs = (target->actor.motionState & 0x3000) != 0;
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
-        route = ((struct BrainNavUpdateVisiblePursuit *)(target->brain))->route;
+        route = ((struct BrainNavUpdateVisiblePursuit *)(target->aiController))->route;
 #line 223
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
             ((brain->target) = (void *)(0));
@@ -262,9 +262,9 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
                 brain->pattern = Graphu64_NextRandom() % 2;
                 brain->distance = Graphu64_NextRandom() % 32400 + 10000;
             }
-            pos = &target->pos;
+            pos = &target->actor.position0;
             Nav_SteerTowardPoint(brain, pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
-            dist = Graphu64_GetSquaredDistance(pos, &((struct Self *)(brain->player))->pos);
+            dist = Graphu64_GetSquaredDistance(pos, &((SharedPlayer *)(brain->player))->actor.position0);
 #line 239
             if (dist > 377487.3f) {
                 brain->combat = 5;
@@ -281,15 +281,15 @@ void Nav_UpdateCloseCombat(CloseAttackActor *actor) {
             }
             if (range < near) {
 fwd:
-                dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f);
+                dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f);
 #line 255
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 256
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-                    ((CloseAttackActor *)(brain->player))->forward = 1.0f;
+                    ((SharedPlayer *)(brain->player))->liftInput = 1.0f;
 #line 261
                 } else {
                     goto stop;
@@ -306,64 +306,64 @@ back_test:
                 }
                 if (far < range) {
 back:
-                    dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw);
+                    dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw);
 #line 277
-                    player = ((CloseAttackActor *)(brain->player));
+                    player = ((SharedPlayer *)(brain->player));
 #line 278
-                    if ((player->slot % 2) == g_lightingBufferIndex) {
+                    if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                         Wheel_MeasureWheelClearance(player, dir);
                     }
                     if (!(brain->clearance[dir] < 100.0f)) {
-                        ((CloseAttackActor *)(brain->player))->forward = -1.0f;
+                        ((SharedPlayer *)(brain->player))->liftInput = -1.0f;
 #line 283
                     } else {
                         goto stop;
                     }
                 } else {
 stop:
-                    ((CloseAttackActor *)(brain->player))->forward = 0.0f;
+                    ((SharedPlayer *)(brain->player))->liftInput = 0.0f;
 #line 289
                 }
             }
             pattern = brain->pattern;
             if (pattern == 0) {
-                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) - 1.5707964f);
+                dir = Wheel_GetDirectionSector((((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f) - 1.5707964f);
 #line 294
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 295
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (!(brain->clearance[dir] < 100.0f)) {
-                    ((struct Self *)(brain->player))->strafe = -strafe;
+                    ((SharedPlayer *)(brain->player))->strafe = -strafe;
 #line 300
                 } else {
                     goto halt;
                 }
             } else if (pattern == 1) {
-                dir = Wheel_GetDirectionSector((((struct Self *)(brain->player))->yaw - 3.1415927f) + 1.5707964f);
+                dir = Wheel_GetDirectionSector((((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f) + 1.5707964f);
 #line 305
-                player = ((CloseAttackActor *)(brain->player));
+                player = ((SharedPlayer *)(brain->player));
 #line 306
-                if ((player->slot % 2) == g_lightingBufferIndex) {
+                if ((player->playerIndex % 2) == g_lightingBufferIndex) {
                     Wheel_MeasureWheelClearance(player, dir);
                 }
                 if (brain->clearance[dir] < 100.0f) {
 halt:
-                    ((struct Self *)(brain->player))->strafe = 0.0f;
+                    ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 312
                     brain->pattern = 2;
                 } else {
-                    ((struct Self *)(brain->player))->strafe = strafe;
+                    ((SharedPlayer *)(brain->player))->strafe = strafe;
 #line 315
                 }
             } else {
-                ((struct Self *)(brain->player))->strafe = 0.0f;
+                ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 318
             }
             brain->routeNodes[0] = -1;
             if (--brain->fireTimer == 0 && (Graphu64_NextRandom() % 100) < (s32)speed) {
-                ((CloseAttackActor *)(brain->player))->buttons |= 0x10;
+                ((SharedPlayer *)(brain->player))->actionFlags |= 0x10;
 #line 322
             }
             if (brain->fireTimer < 0) {
@@ -388,17 +388,17 @@ halt:
 /* Runs a computer player's chase state: refreshes its view through Nav_RunBehaviorHandler and, without a target, returns to roaming (state 2); otherwise re-checks the target's visibility every fourth frame through Nav_CheckTarget_de, backs off (state 12) when only it is on the upper layer, switches to close combat (state 7, sub-state 13) within 600 units, re-rolls its strafe pattern through Nav_RollRandom_de when its timer runs out, steers at the target through Nav_SteerAtTarget_de and strafes left or right at 0.4 of its speed while Wheel_MeasureWheelClearance reports room to walk, stopping otherwise, then drives through Portal_DispatchActorBehavior; losing sight of the target or failing to re-route to the target's new node through Route_GetRouteRelation also returns it to roaming. */
 
 
-void Nav_UpdateVisiblePursuit(Self *actor) {
+void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
     BrainNavUpdateVisiblePursuit *brain;
     s32 mine;
-    Self *target;
+    SharedPlayer *target;
     s32 node;
     f32 speed;
     s32 dir;
     s32 roll;
     s32 theirs;
 
-    brain = ((BrainNavUpdateVisiblePursuit *)(((struct Self *)(actor->self))->brain));
+    brain = ((BrainNavUpdateVisiblePursuit *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 356
     Nav_RunBehaviorHandler(brain);
     if (((uintptr_t)(brain->target))== 0) {
@@ -413,19 +413,19 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
 #line 364
     }
     brain->frames++;
-    target = ((Self *)(((struct Self *)(brain->target))->self));
+    target = ((SharedPlayer *)(((SharedPlayer *)(brain->target))->actor.behavior.animation));
 #line 367
-    mine = ((struct Self *)(brain->player))->flags & 0x3000;
+    mine = ((SharedPlayer *)(brain->player))->actor.motionState & 0x3000;
 #line 368
-    theirs = (target->flags & 0x3000) != 0;
+    theirs = (target->actor.motionState & 0x3000) != 0;
     if (mine && !theirs) {
         Scaled_SetBehaviourState(brain, 12);
         return;
     }
-    node = ((struct BrainNavUpdateVisiblePursuit *)(target->brain))->route;
+    node = ((struct BrainNavUpdateVisiblePursuit *)(target->aiController))->route;
 #line 374
     if (brain->visible != 0) {
-        if (Graphu64_GetSquaredDistance(&target->pos, &((struct Self *)(brain->player))->pos) < 360000.0f) {
+        if (Graphu64_GetSquaredDistance(&target->actor.position0, &((SharedPlayer *)(brain->player))->actor.position0) < 360000.0f) {
 #line 376
             brain->combat = 13;
             Scaled_SetBehaviourState(brain, 7);
@@ -440,11 +440,11 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
                 brain->pattern = 2;
             }
         }
-        Nav_SteerTowardPoint(brain, &target->pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
+        Nav_SteerTowardPoint(brain, &target->actor.position0, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
         if (brain->pattern == 0) {
-            dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f - 1.5707964f);
+            dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f - 1.5707964f);
 #line 392
-            if (((struct Self *)(brain->player))->slot % 2 == g_lightingBufferIndex) {
+            if (((SharedPlayer *)(brain->player))->playerIndex % 2 == g_lightingBufferIndex) {
 #line 393
                 Wheel_MeasureWheelClearance(((void *)(brain->player)), dir);
 #line 394
@@ -452,27 +452,27 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
             if (brain->clearance[dir] < 100.0f) {
                 goto stop;
             }
-            ((struct Self *)(brain->player))->strafe = -speed;
+            ((SharedPlayer *)(brain->player))->strafe = -speed;
 #line 399
         } else if (brain->pattern == 1) {
-            dir = Wheel_GetDirectionSector(((struct Self *)(brain->player))->yaw - 3.1415927f + 1.5707964f);
+            dir = Wheel_GetDirectionSector(((SharedPlayer *)(brain->player))->actor.yaw - 3.1415927f + 1.5707964f);
 #line 401
-            if (((struct Self *)(brain->player))->slot % 2 == g_lightingBufferIndex) {
+            if (((SharedPlayer *)(brain->player))->playerIndex % 2 == g_lightingBufferIndex) {
 #line 402
                 Wheel_MeasureWheelClearance(((void *)(brain->player)), dir);
 #line 403
             }
             if (brain->clearance[dir] < 100.0f) {
             stop:
-                ((struct Self *)(brain->player))->strafe = 0.0f;
+                ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 407
                 brain->pattern = 2;
             } else {
-                ((struct Self *)(brain->player))->strafe = speed;
+                ((SharedPlayer *)(brain->player))->strafe = speed;
 #line 410
             }
         } else {
-            ((struct Self *)(brain->player))->strafe = 0.0f;
+            ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 413
         }
         brain->routeNodes[0] = -1;
@@ -495,10 +495,10 @@ void Nav_UpdateVisiblePursuit(Self *actor) {
 /* 802106E0_14.CPP */
 #if !(defined(VERSION_DE))
 void Nav_InitPursuitStrafe(void *closeAttackActor) {
-    CloseAttackActor *actor = closeAttackActor;
-    CloseAttackActor *level1 = ((CloseAttackActor *)(actor->self));
+    SharedPlayer *actor = closeAttackActor;
+    SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 434
-    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->brain));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 435
     s32 r1, r2;
 

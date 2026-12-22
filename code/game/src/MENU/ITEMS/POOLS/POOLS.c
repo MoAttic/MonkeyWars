@@ -101,14 +101,14 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     Gsky_SetGameplayMode(camera, 0);
     viewportExtent = g_hudReferenceViewportWidth * 2;
     for (viewportIndex = 0; viewportIndex < 2; viewportIndex++) {
-        ((RacerViewport *)camera)->viewports[viewportIndex].vscale[0] = viewportExtent;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vscale[1] = viewportExtent;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vscale[2] = 1023;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vscale[3] = 0;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vtrans[0] = viewportExtent;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vtrans[1] = viewportExtent;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vtrans[2] = 0;
-        ((RacerViewport *)camera)->viewports[viewportIndex].vtrans[3] = 0;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[0] = viewportExtent;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[1] = viewportExtent;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[2] = 1023;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[3] = 0;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[0] = viewportExtent;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[1] = viewportExtent;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[2] = 0;
+        ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[3] = 0;
     }
     Menu_InitMenuMessageList(((void *)&((GameplayCamera *)camera)->messageList));
     Graphu64_IdentityMatrix(((GameplayCamera *)camera)->faceScreen);

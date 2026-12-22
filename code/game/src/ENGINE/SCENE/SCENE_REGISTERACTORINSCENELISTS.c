@@ -460,9 +460,9 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
     void *entry;
 
     i = 0;
-    count = ((SceneActorUpdateLists *)((scene)))->count;
+    count = ((Shared_World *)((scene)))->registeredCount;
     {
-        void **garr = &((SceneActorUpdateLists *)((scene)))->objects[0];
+        void **garr = &((Shared_World *)((scene)))->registered[0];
         if (count > 0) {
             do {
                 entry = ((void *)(*garr));

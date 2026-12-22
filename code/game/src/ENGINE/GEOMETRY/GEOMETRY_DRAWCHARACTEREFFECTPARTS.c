@@ -28,7 +28,7 @@ void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment
 /** Part filter of Geometry_DrawOwnerFilteredPass: the owner's flag 0x400 lets the fade parts through. */
 static bool owner_filter(uint32_t flags, uint32_t part, void *context) {
     (void)part;
-    return (flags & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((PlayerDamageFlagsView *)context)->flags & 0x400);
+    return (flags & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((SharedPlayer *)context)->fxFlags & 0x400);
 }
 
 /* Draws every part of a model resource in the colours of g_geometryOverrideMaterial with the fill set to the first

@@ -69,7 +69,7 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
     return q;
 }
 
-void Turret_CalcOrientMtx(struct Owner *owner, TurretRiderTargetView *rider) {
+void Turret_CalcOrientMtx(LevelActor *owner, TurretRiderTargetView *rider) {
     CQuatern rotation;
     CQuatern combined;
     f32 model[16];
@@ -79,18 +79,18 @@ void Turret_CalcOrientMtx(struct Owner *owner, TurretRiderTargetView *rider) {
     f32 angle;
     f32 sine;
 
-    segment = &((struct NavigationTrack *)(owner->navigationTrack))->segment;
+    segment = &((struct NavigationTrack *)(owner->definition))->segment;
 #line 82
     alignment_from_rider(alignment, rider);
     if (segment->m_RotNode == -1) {
-        angle = owner->heading;
+        angle = owner->yaw;
         angleScale = k_turretQuaternionAngleScale;
         sine = sinf(angle * angleScale);
         rotation.x = 0.0f;
         rotation.y = sine;
         g_turretAimSine = sine;
         rotation.z = 0.0f;
-        rotation.w = cosf(owner->heading * angleScale);
+        rotation.w = cosf(owner->yaw * angleScale);
     } else {
         g_turretAimSine = sinf(rider->heading * k_turretHeadingSineScale);
     }
@@ -98,11 +98,11 @@ void Turret_CalcOrientMtx(struct Owner *owner, TurretRiderTargetView *rider) {
     rotation.z = 0.0f;
     rotation.y = g_turretAimSine;
     rotation.w = cosf(rider->heading * k_turretHeadingCosineScale);
-    MultiplyQuaternions(&combined, &rotation, &owner->orientation);
+    MultiplyQuaternions(&combined, &rotation, &owner->rotation);
     MatrixFromQuaternion(&combined, model);
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);
-    Graphu64_LimitVectorLength(&owner->position.x, 20000.0f);
-    TranslateMatrix((char *)model, owner->position.x, owner->position.y, owner->position.z);
+    Graphu64_LimitVectorLength(&owner->position0.x, 20000.0f);
+    TranslateMatrix((char *)model, owner->position0.x, owner->position0.y, owner->position0.z);
     Graphu64_MultiplyAffineMatrices(&owner->transform.right.x, alignment, model);
     SwapMatrixUpForward(&owner->transform);
 }

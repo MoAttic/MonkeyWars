@@ -329,13 +329,13 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
 
 void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
     LevelActor *actor = levelActor;
-    ActorMotionState *state = actorMotionState;
+    Dest *state = actorMotionState;
     BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
 #line 321
 
     ((state->table) = (&g_spawnActorDispatchTable));
 #line 323
-    ((state->update) = (&SpawnAI_InvokeActiveActorCallback));
+    ((state->enter) = (&SpawnAI_InvokeActiveActorCallback));
 #line 324
     if ((actor->type == 1604) ||
         (inner->flags & 8)) {

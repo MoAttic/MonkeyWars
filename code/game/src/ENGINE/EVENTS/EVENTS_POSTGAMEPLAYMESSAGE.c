@@ -37,9 +37,9 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
     ResourceManagerState params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     if (actor->kind == 1 && (actor->flags & 0x300000)) {
-        Shared_ActorView *player = ((Shared_ActorView *)(actor->behavior.animation));
+        SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
 #line 28
-        void *parent = ((void *)(player->message));
+        void *parent = ((void *)(player->view));
 #line 29
         if (parent != 0) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

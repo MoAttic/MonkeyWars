@@ -211,10 +211,10 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
     s32 *resource;
     struct ActorAnimationEventTable *table;
 
-    if (!(((struct RootMotionActorView *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->currentTrack.time) {
+    if (!(((LevelActor *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->currentTrack.time) {
         return;
     }
-    switch (((struct RootMotionActorView *) obj)->type) {
+    switch (((LevelActor *) obj)->type) {
     case 1102:
     case 1105:
     case 1107:
@@ -239,26 +239,26 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
             } else {
                 if (checkMask && (g_animationEventEffectDescriptors[events[i].effect].offset & 4)) {
                     if (resource == 0) {
-                        resource = Gobjinst_RequestAnimatedModelVariant(obj, ((struct RootMotionActorView *) obj)->team);
+                        resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) obj)->team);
                         if (resource == 0) {
                             goto masked;
                         }
                         table = GetPackSection(((void *)(*resource)), 5);
 #line 241
                     }
-                    fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((struct RootMotionActorView *) obj)->boneMask;
+                    fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) obj)->behavior.handle;
                 }
             masked:
                 if (fire == 0) {
                     continue;
                 }
-                if (((uintptr_t)(((struct RootMotionActorView *) obj)->previousPoseMatrices))!= 0) {
+                if (((uintptr_t)(((LevelActor *) obj)->alternateAnimationMatrices))!= 0) {
 #line 249
-                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((struct RootMotionActorView *) obj)->previousPoseMatrices))+ (events[i].bone << 6));
+                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((LevelActor *) obj)->alternateAnimationMatrices))+ (events[i].bone << 6));
 #line 250
                     Graphu64_TransformPoint(matrix, &events[i].local, &pos);
                 } else {
-                    pos = ((struct RootMotionActorView *) obj)->position0;
+                    pos = ((LevelActor *) obj)->position0;
                 }
             }
             if (fire != 0) {
@@ -287,7 +287,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
     if (((LevelActor *)actor)->flags & 0x300000) {
         player = ((char *)(((LevelActor *)actor)->behavior.animation));
 #line 280
-        weapon = ((char *)(((Shared_ActorView *)player)->message));
+        weapon = ((char *)(((SharedPlayer *)player)->view));
 #line 281
         if (weapon != 0) {
             angle = 1.5707964f;

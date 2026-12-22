@@ -120,8 +120,8 @@ void Rumble_ClearEffectOwnerSlot(char *object) {
 
 /** Store the supplied word at object offset 0x38. */
 void Rumble_SetEffectOwnerSlot(void *effectNode, int ownerSlotAddress) {
-    ActorFlagsWordView *record = effectNode;
-    record->flags = ownerSlotAddress;
+    LevelActor *record = effectNode;
+    record->motionState = ownerSlotAddress;
 }
 
 s32 Rumble_TestEffectHandleCompletion(RumbleEffectNode *effectNode) {

@@ -61,7 +61,7 @@ static inline CCameraText *recycle(void *owner, void *pool) {
     if (oldest != 0) {
         Gsky_ClearScreenMessage(oldest);
         List_RemoveIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, oldest);
-        List_AppendIntrusive(&((struct ScreenMessagePool *)pool)->freeMessages, oldest);
+        List_AppendIntrusive(&((GameplayCamera *)pool)->objects, oldest);
     }
     return oldest;
 }
@@ -168,14 +168,14 @@ void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero)
 f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
     CVector3 position;
     f32 sum;
-    RacerViewport *node;
+    GameplayCamera *node;
     f64 divisor;
     s32 count;
 
     if (viewOwner->header.views.count == 0) {
         return 0.0f;
     }
-    node = ((RacerViewport *)(viewOwner->header.views.head));
+    node = ((GameplayCamera *)(viewOwner->header.views.head));
 #line 172
     sum = 0.0f;
     if (node != 0) {
@@ -185,7 +185,7 @@ f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
                 (position.x * position.x) +
                 (position.y * position.y) +
                 (position.z * position.z));
-            node = ((RacerViewport *)(node->next));
+            node = ((GameplayCamera *)(node->next));
 #line 181
         } while (node != 0);
     }
@@ -197,7 +197,7 @@ f32 Gsky_GetMeanViewDistance(Race *viewOwner, void *targetPosition) {
     return sum / (f32)divisor;
 }
 
-void *Gsky_PostFlaggedScreenMessage(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool, u8 *text) {
+void *Gsky_PostFlaggedScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text) {
     struct CCameraText_t *message = Camera_PostScreenMessage(owner, pool, text);
     if (message != 0) {
         message->pad20 = 1;

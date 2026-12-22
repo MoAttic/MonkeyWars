@@ -130,7 +130,7 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
     NavigationPoint *point;
     LevelActor **slot;
     LevelActor *candidate, *actor, *chosen;
-    ActorMotionState *motion;
+    Dest *motion;
     ActorMotionDefinition *definition;
     PlatformRoute *route;
     CVector3 *position;
@@ -158,14 +158,14 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
             best = -1.0f;
             for (i = 0; i < count; i++) {
                 actor = platforms[i];
-                motion = (ActorMotionState *)&actor->behavior;
+                motion = (Dest *)&actor->behavior;
                 definition = &((ActorMotionResource *)(actor->definition))->motion;
 #line 224
-                if (motion->mode == 4) {
-                    route = Scene_GetPlatformRoute(&g_world, motion->route);
+                if (motion->state == 4) {
+                    route = Scene_GetPlatformRoute(&g_world, motion->routeCursor.clip);
                     if (route != 0) {
                         for (j = 0; j < route->count; j++) {
-                            position = Scene_GetPlatformRoutePoint(&g_world, motion->route, j);
+                            position = Scene_GetPlatformRoutePoint(&g_world, motion->routeCursor.clip, j);
                             distance = Graphu64_GetPointDistance(point, position);
                             if (distance < best || best == -1.0f) {
                                 chosen = platforms[i];
@@ -175,8 +175,8 @@ void Portal_AssignPlatformEndpoints(CNavData *graph) {
                         }
                     }
                 } else {
-                    start = motion->base;
-                    end = motion->base;
+                    start = motion->positionA0;
+                    end = motion->positionA0;
                     end.y += definition->height;
                     if (definition->radial != 0) {
                         end.x += definition->radius * sinf(definition->heading);
@@ -286,7 +286,7 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
     found = 0;
     climbing = actor->movementFlags & 0x2000;
     swimming = actor->movementFlags & 0x1000;
-    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current), &actor->pos);
+    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current), &actor->pos);
 #line 347
     if (climbing || swimming) {
         dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
@@ -298,19 +298,19 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
     if (height < 0.0f) {
         height = -height;
     }
-    best = ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current;
+    best = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
 #line 358
-    if (((Shared_ActorView *)actor)->remote != 0 && ((struct AiController *)(((Shared_ActorView *)actor)->owner))->queue[0] != -1) {
+    if (((SharedPlayer *)actor)->computerControlled != 0 && ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0] != -1) {
 #line 359
         busy = InstHdr_GetActorMotionState(actor);
         hanging = actor->pose == 15;
         release = busy && !actor->active;
         if (busy || hanging || climbing) {
             if (!release) {
-                target = ((struct AiController *)(((Shared_ActorView *)actor)->owner))->queue[0];
+                target = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0];
 #line 365
                 if (target == -1) {
-                    target = ((struct AiController *)(((Shared_ActorView *)actor)->owner))->mode;
+                    target = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->mode;
 #line 367
                 }
                 point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
@@ -324,19 +324,19 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
                 if (dist < bestDist) {
                     /* within five steps (5 x 61.44) up or down */
                     if (delta.y < 0.0f ? -delta.y < 5 * 61.44f : delta.y < 5 * 61.44f) {
-                        ((struct AiController *)(((Shared_ActorView *)actor)->owner))->previous = ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current;
+                        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->previous = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
 #line 379
-                        ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current = target;
+                        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current = target;
 #line 380
                     }
                 }
                 return;
             }
-            ((struct AiController *)(((Shared_ActorView *)actor)->owner))->queue[0] = -1;
+            ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0] = -1;
 #line 385
         }
     }
-    count = navigationNeighbours(graph, ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current, targets, portalIds);
+    count = navigationNeighbours(graph, ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current, targets, portalIds);
 #line 388
     for (i = 0; i < count; i++) {
         target = targets[i];
@@ -376,12 +376,12 @@ void Portal_UpdateActorCurrentNode(CNavData *graph, Player *actor) {
             }
         }
     }
-    if (((struct AiController *)(((Shared_ActorView *)actor)->owner))->current != best) {
+    if (((struct AiController *)(((SharedPlayer *)actor)->aiController))->current != best) {
 #line 425
-        ((struct AiController *)(((Shared_ActorView *)actor)->owner))->previous = ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current;
+        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->previous = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
 #line 426
     }
-    ((struct AiController *)(((Shared_ActorView *)actor)->owner))->current = best;
+    ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current = best;
 #line 428
 }
 #if defined(__has_include)

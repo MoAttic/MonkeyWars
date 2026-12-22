@@ -1,3 +1,4 @@
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include <string.h>
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
@@ -20,7 +21,6 @@
  * at 0xF4 and 0xF8 toward the pair k_floorShakeTargetHorizontal when the entry is flagged 0x10000 (toward zero when not)
  * and draws each offset component at random within the scaled amplitudes. */
 
-extern void *Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
 extern f32 Region_GetPolygonHeight(void *node, f32 positionX, f32 positionZ);
 
@@ -31,7 +31,7 @@ extern void Cache_DrainAndCompactResources(s32 a);
 void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
     GameplayCamera *o = gameplayCamera;
     f32 value;
-    Shared_Surface *entry;
+    const Shared_Surface *entry;
     f32 targetX;
     f32 targetY;
     f32 scale;

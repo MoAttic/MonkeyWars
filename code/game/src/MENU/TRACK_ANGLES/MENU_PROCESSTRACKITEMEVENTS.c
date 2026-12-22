@@ -21,7 +21,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 
 extern s32 Cinema_IsSequenceActive(void);
-extern void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *obj);
+extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
 extern void Link_ActivateTrigger(TriggerStateBitDescriptor *item);
 extern void Scene_SetTriggerStateBit(Shared_World *world, TriggerStateBitDescriptor *item, s32 mode);
 

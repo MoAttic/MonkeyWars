@@ -32,7 +32,7 @@ extern void *Gobjinst_RequestAnimatedModelVariant(void *, int);
 extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
 
 struct SharedTrackObject;
-extern void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *obj);
+extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
 
 void Triggered_StartTriggerAnimation(void *actor, void *motionState, Trigger *trigger) {
     extern void Rumble_SetActorStateBit(Shared_World *a, void *b, int c);
@@ -72,7 +72,7 @@ void Triggered_DisableTriggeredActorState(Trigger *trigger) {
 void Triggered_RequestTrackAndDeactivate(LevelActor *actor, void *unusedContext, void *trackRequest) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     (void)unusedContext;
-    Track_RequestTrackByIds((struct SharedTrackObject *)actor, (TrackRequestIds *)trackRequest);
+    Track_RequestTrackByIds((LevelActor *)actor, (TrackRequestIds *)trackRequest);
     actor->flags |= 0x2100;
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
@@ -289,7 +289,7 @@ struct TriggeredMotionSoundOption {
 
 extern char g_triggeredMotionDispatchTable;
 
-extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, struct ActorMotionState *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(struct Player *mover, Dest *rider);
 
 extern void Device_BuildPlayerMatrix(void *object, void *state);
 
@@ -563,7 +563,7 @@ void Triggered_TestActorStateCallback(int actorHandle) {
 void Triggered_InitializeMotionState(void *object, void *state)
 {
     Player *actor = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     f32 k;
     f32 value;
     f32 scaled;
@@ -575,19 +575,19 @@ void Triggered_InitializeMotionState(void *object, void *state)
     k = k_triggeredInitialMotionScale;
     ((motionState->table) = (&g_triggeredMotionDispatchTable));
 #line 562
-    ((motionState->update) = (&PlayerMatrix_UpdateTriggeredMotion));
+    ((motionState->enter) = (&PlayerMatrix_UpdateTriggeredMotion));
 #line 563
-    ((motionState->transform) = (&Device_BuildPlayerMatrix));
+    ((motionState->callback11C) = (&Device_BuildPlayerMatrix));
 #line 564
-    motionState->yaw = 0;
-    motionState->pitch = 0;
+    motionState->restPitch = 0;
+    motionState->fireCounter = 0;
     motionDefinition = &motionResource->motion;
     value = motionDefinition->speed;
-    motionState->animation = 0;
-    motionState->remainingCount = 0;
+    motionState->actionTimer = 0;
+    motionState->actionDuration = 0;
     motionState->reservedWord12C = 0;
     motionState->reservedWord130 = 0;
-    motionState->speed = value;
+    motionState->cueTimer = value;
     scaled = motionDefinition->speed;
     motionState->reservedWord144 = 0;
     scaled = scaled * k;
@@ -595,7 +595,7 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->reservedWord14C = 0;
     motionState->reservedWord168 = 0;
     motionState->openTimer = 0;
-    motionState->progress = scaled;
+    motionState->fireMode = scaled;
     if (motionResource->motion.flags & 4) {
         actor->weaponFlags = actor->weaponFlags & ~0x2000;
     }
@@ -603,11 +603,11 @@ void Triggered_InitializeMotionState(void *object, void *state)
 
 void Triggered_ResetMotionState(void *object, void *state) {
     Player *player = object;
-    ActorMotionState *motionState = state;
+    Dest *motionState = state;
     motionState->state = 0;
     Actor_RequestActorState(player, motionState, 0);
-    if (motionState->routeMode == 1) {
-        motionState->destination = motionState->start;
+    if (motionState->routeCursor.state == 1) {
+        motionState->routeCursor.previous = motionState->routeCursor.frame;
         Actor_RequestActorState(player, motionState, 4);
     }
     if (Rumble_TestActorStateBit(&g_world, player) == 0) {

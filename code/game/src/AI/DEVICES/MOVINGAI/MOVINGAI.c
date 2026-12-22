@@ -31,7 +31,7 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     LevelActor *actor = levelActor;
-    ActorMotionState *motion = actorMotionState;
+    Dest *motion = actorMotionState;
     AnimationTriggerResource *resource;
     AnimationTriggerDefinition *base;
     char *ctx;
@@ -45,7 +45,7 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
 #line 43
     base = &resource->trigger;
     result = Graphu64_RandomBetween(base->delayMinimum, base->delayMaximum);
-    motion->speed = result;
+    motion->cueTimer = result;
     ctx = (char *) &g_gameSettings;
     if (((GameModeEnableView *)(ctx))->local != 0) {
         count = *(s32 *) (ctx - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, sessionOptionResetMode))));
@@ -57,12 +57,12 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
             if (delayPercent < 0) {
                 unsignedDelayPercent += (4294967296.0);
             }
-            motion->speed = scaled * (f32) unsignedDelayPercent;
+            motion->cueTimer = scaled * (f32) unsignedDelayPercent;
         }
     }
 }
 
-void MovingAI_UpdateTriggerDelay(LevelActor *actor, ActorMotionState *motionState) {
+void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState) {
     AnimationTriggerResource *definition;
     AnimationTriggerDefinition *triggerDefinition;
     s32 flags;
@@ -73,32 +73,32 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, ActorMotionState *motionStat
     triggerDefinition = &definition->trigger;
     if (triggerDefinition->enabled == 0) {
         if (triggerDefinition->firstAnimation == -1) {
-            motionState->timer = 0.0f;
+            motionState->stateTimer = 0.0f;
             return;
         }
         if (triggerDefinition->secondAnimation == -1) {
-            motionState->timer = 0.0f;
+            motionState->stateTimer = 0.0f;
             return;
         }
     }
-    if (motionState->animation == triggerDefinition->animation) {
-        motionState->timer = 0.0f;
+    if (motionState->actionTimer == triggerDefinition->animation) {
+        motionState->stateTimer = 0.0f;
         return;
     }
     flags = triggerDefinition->flags;
     if (!(flags & 1)) {
-        if (motionState->remainingCount <= 0) {
+        if (motionState->actionDuration <= 0) {
             return;
         }
     }
     interactionGuard = flags & 2;
     if (interactionGuard != 0) {
         if (actor->flags & 0x200) {
-            motionState->timer = 0.0f;
+            motionState->stateTimer = 0.0f;
             return;
         }
     }
-    if (motionState->timer >= motionState->speed) {
+    if (motionState->stateTimer >= motionState->cueTimer) {
         Actor_RequestActorState(actor, motionState, 1);
     }
 }
@@ -162,7 +162,7 @@ void MovingAI_DisableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
 }
 
-void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, ActorMotionState *owner, Params params, s32 kind) {
+void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params params, s32 kind) {
     SpawnDispatchActor *node;
     CGameStatus *settings;
 
@@ -178,36 +178,36 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, ActorMotionState *ow
             return;
         }
     }
-    node = SpawnModelEffect(&g_modelEffectPool, &owner->animation, kind,
+    node = SpawnModelEffect(&g_modelEffectPool, &owner->actionTimer, kind,
                          actor->position1, params.v, params.w, 0.0f);
     if (node != 0) {
         node->state = 0;
-        owner->remainingCount -= 1;
+        owner->actionDuration -= 1;
         Barrel_SpawnActorEffect(node, 285, node->position, 0);
     }
 }
 
-void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, ActorMotionState *spawnState, Triple spawnPosition, Triple spawnColor,
+void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Triple spawnPosition, Triple spawnColor,
                    s32 spawnOwner, s32 spawnId, s32 spawnCount) {
     if (Animpool_SpawnSceneEffect(&g_sceneEffectPool, spawnId, 0, spawnCount,
                       spawnOwner, spawnPosition,
                       actor->yaw,
                       actor->position1, spawnColor,
-                      &spawnState->animation) != 0) {
-        spawnState->remainingCount -= 1;
+                      &spawnState->actionTimer) != 0) {
+        spawnState->actionDuration -= 1;
     }
 }
 
-void MovingAI_SpawnSceneEffectAtPosition(void *actor, ActorMotionState *spawnState, Triple effectPosition,
+void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple effectPosition,
                    s32 unused5, s32 effectKind) {
     s32 result;
 
     result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor,
-                           (s32 *)&spawnState->animation, 0, effectKind,
+                           (s32 *)&spawnState->actionTimer, 0, effectKind,
                            ((LevelActor *)actor)->position1,
                            ((LevelActor *)actor)->rotation,
                            *(CVector3 *)&effectPosition, 0, -1, 0);
-    spawnState->remainingCount -= result;
+    spawnState->actionDuration -= result;
 }
 
 s32 MovingAI_CanSpawnActorKind(s32 actorKind) {
@@ -229,21 +229,21 @@ s32 MovingAI_CanSpawnActorKind(s32 actorKind) {
     return 1;
 }
 
-void MovingAI_RequestMotionAnimation(void *a, ActorMotionState *b, s32 c) {
-    b->action = -1;
-    b->actionPending = 0;
-    b->animation = c;
+void MovingAI_RequestMotionAnimation(void *a, Dest *b, s32 c) {
+    b->old_state = -1;
+    b->busy = 0;
+    b->actionTimer = c;
     Gobjinst_RequestAnimationKind(a, c, 1);
     Gobjinst_AdvanceActorRootMotion(a);
 }
 
-void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *motionState) {
+void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
     s32 flags;
     s32 flags2;
 
     ((motionState->table) = (&g_movingMotionDispatchTable));
 #line 233
-    ((motionState->update) = (&MovingAI_InvokeOwnerCallback));
+    ((motionState->enter) = (&MovingAI_InvokeOwnerCallback));
 #line 234
     flags = actor->flags;
     flags |= 0x01000000;
@@ -254,7 +254,7 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
         actor->flags = flags2 | 0x10000000;
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {
-        ((motionState->secondaryUpdate) = (&Triggered_DrawAnimatedVariants));
+        ((motionState->draw) = (&Triggered_DrawAnimatedVariants));
 #line 244
     }
 }

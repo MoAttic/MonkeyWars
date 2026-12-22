@@ -106,7 +106,7 @@ static inline CVector3 randVec(void) {
     return v;
 }
 
-static inline void twistPart(Shared_PosePart *part, PoseMatrix cur, s32 n, s32 i) {
+static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i) {
     CVector3 turn;
     CVector3 axis;
     PoseMatrix rotm;
@@ -117,8 +117,8 @@ static inline void twistPart(Shared_PosePart *part, PoseMatrix cur, s32 n, s32 i
         turn.x = cur[3][0];
         turn.y = cur[3][1];
         turn.z = cur[3][2];
-        axis = part->twistAxis;
-        angle = g_boneTwistImpulseCurve[25 - part->twistStep] * 0.5f;
+        axis = part->initialScale;
+        angle = g_boneTwistImpulseCurve[25 - part->state12] * 0.5f;
         angle *= 0.3f;
         angle *= (n == 5 ? -2.0f : (f32)n);
         CopyMatrix(inv, cur);
@@ -128,8 +128,8 @@ static inline void twistPart(Shared_PosePart *part, PoseMatrix cur, s32 n, s32 i
         Graphu64_MultiplyAffineMatrices(cur, inv, rotm);
         Graphu64_ScaleVector(&turn, &turn, -1.0f);
         TranslateMatrix(cur, turn.x, turn.y, turn.z);
-        if (part->twistJoints[0] == i) {
-            part->twistStep--;
+        if (part->state14[0] == i) {
+            part->state12--;
         }
     }
 }
@@ -303,7 +303,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     CQuatern rotA;
     CQuatern rotB;
     CVector3 scale;
-    Shared_PoseWorld *world;
+    SharedPlayer *world;
     void **mem;
     Shared_AnimState *animA;
     Shared_AnimState *animB;
@@ -382,17 +382,17 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             flags = actor->flags;
             if (flags & 0x300000) {
                 if (flags & 0x100000) {
-                    world = ((Shared_PoseWorld *)(actor->behavior.animation));
+                    world = ((SharedPlayer *)(actor->behavior.animation));
 #line 336
-                    if (world->scale != 1.0f) {
+                    if (world->reserve != 1.0f) {
                         scaled = 1;
-                        if (world->scale > 1.0f) {
-                            scale.x = world->scale;
-                            scale.y = world->scale * 1.5f;
+                        if (world->reserve > 1.0f) {
+                            scale.x = world->reserve;
+                            scale.y = world->reserve * 1.5f;
                         } else {
-                            scale.x = world->scale;
-                            scale.y = world->scale;
-                            scale.z = world->scale;
+                            scale.x = world->reserve;
+                            scale.y = world->reserve;
+                            scale.z = world->reserve;
                         }
                     }
                     f.frame = 1;
@@ -498,23 +498,23 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
 #line 438
                 }
                 Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
-                if ((*(Shared_PosePart *)&actor->behavior).twistStep) {
+                if (actor->behavior.state12) {
                     s32 n = 0;
-                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[0] == i) {
+                    if (actor->behavior.state14[0] == i) {
                         n = 4;
                     }
-                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[1] == i) {
+                    if (actor->behavior.state14[1] == i) {
                         n = 3;
                     }
-                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[2] == i) {
+                    if (actor->behavior.state14[2] == i) {
                         n = 2;
                     }
-                    if ((*(Shared_PosePart *)&actor->behavior).twistJoints[3] == i) {
+                    if (actor->behavior.state14[3] == i) {
                         n = 1;
                     }
                     if (n != 0 && ((uintptr_t)(actor->behavior.updateAngle))!= 0) {
 #line 455
-                        twistPart(&(*(Shared_PosePart *)&actor->behavior), *cur, n, i);
+                        twistPart(&actor->behavior, *cur, n, i);
                     }
                 } else if (i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
 #line 458
@@ -527,7 +527,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
 
                         Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices))+ i * 64);
 #line 464
-                        Gobjinst_ApplyImpactBoneTwist(actor, &(*(Shared_PosePart *)&actor->behavior), bone, actor->position0, r, i);
+                        Gobjinst_ApplyImpactBoneTwist(actor, &actor->behavior, bone, actor->position0, r, i);
                     }
                     world->impactTwistPending = 0;
                 }
@@ -612,7 +612,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             if (actor->renderFlags != 0) {
                 s32 bit = 1 << actor->team;
 
-                if ((*(Shared_PosePart *)&actor->behavior).effectPartMask & bit) {
+                if ((*(Dest *)&actor->behavior).effectPartMask & bit) {
                     Shared_PosePartTable *table = GetPackSection(modelPack, 3);
                     s32 n = table->count;
 

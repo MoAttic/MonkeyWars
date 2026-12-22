@@ -9,8 +9,6 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
-typedef struct Owner Owner;
-
 /* Moves a rider along its path segment: limits the throttle change by the segment's length over its radius, then either rocks the throttle back and forth between 0 and 1 (mode 1, flipping direction at the ends) or steers it toward a target's projected distance along the segment (mode 2), eases the change through Graphu64_ApproachValue_TurretMove, clamps the throttle to 0..1 and places the rider at the segment's circle point for that throttle through Graphu64_InterpolateVector. */
 
 
@@ -47,7 +45,7 @@ extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
 extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
+void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     Segment *segment;
     f32 throttle;
     f32 limit;
@@ -58,7 +56,7 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     CVector3 local;
     f32 matrix[16];
 
-    segment = (Segment *)(&(((struct NavigationTrack *)(owner->track)))->segment);
+    segment = (Segment *)(&(((struct NavigationTrack *)(owner->definition)))->segment);
 #line 62
     throttle = rider->throttle;
     if (segment->radius != 0.0f || segment->rise != 0.0f) {
@@ -172,7 +170,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                     }
                 }
             }
-            other = ((SharedPlayer *)(((Shared_ActorView *)other)->next));
+            other = ((SharedPlayer *)(((SharedPlayer *)other)->next));
 #line 172
         } while (other != 0);
     }

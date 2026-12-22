@@ -38,7 +38,7 @@ static int apply_native_control_scheme(AiProfile *profile, int port) {
     return 1;
 }
 
-static int weapon_is_selectable(Shared_ActorView *actor, int weapon) {
+static int weapon_is_selectable(SharedPlayer *actor, int weapon) {
     if (!Playerai_PlayerHasAmmoForWeapon(actor, weapon)) return 0;
     if (weapon >= 18 && Playerai_GetWeaponAmmo(actor, weapon) <= 0) return 0;
     return 1;
@@ -46,18 +46,18 @@ static int weapon_is_selectable(Shared_ActorView *actor, int weapon) {
 
 /* The game's weapon selector walks the primary categories 1 through 7
    and uses the first weapon in each category. Walk that same order in reverse. */
-static s16 previous_available_weapon(Shared_ActorView *player) {
+static s16 previous_available_weapon(SharedPlayer *player) {
     enum { FIRST_CATEGORY = 1, CATEGORY_COUNT = 7 };
-    const s16 current = player->selectedAction;
-    const int slots = sizeof player->actions / sizeof player->actions[0];
+    const s16 current = player->selectedWeapon;
+    const int slots = sizeof player->slots / sizeof player->slots[0];
     if ((unsigned)current >= (unsigned)slots) return current;
-    const int selected = player->actions[current].category;
+    const int selected = player->slots[current].category;
     const int anchor = selected >= FIRST_CATEGORY && selected <= CATEGORY_COUNT ? selected : FIRST_CATEGORY;
     int step;
     for (step = 1; step < CATEGORY_COUNT + (selected != anchor); ++step) {
         const int category = FIRST_CATEGORY + (anchor - FIRST_CATEGORY + CATEGORY_COUNT - step) % CATEGORY_COUNT;
         int slot;
-        for (slot = 0; slot < slots && player->actions[slot].category != category; ++slot) {}
+        for (slot = 0; slot < slots && player->slots[slot].category != category; ++slot) {}
         if (slot < slots && weapon_is_selectable(player, slot)) return slot;
     }
     return current;
@@ -78,7 +78,7 @@ typedef struct {
 static WeaponGesture weaponGesture[WEAPON_PORTS];
 
 static CBarrel *player_weapon_barrel(SharedPlayer *player) {
-    return (CBarrel *)(void *)((Shared_ActorView *)player)->strokes.records;
+    return (CBarrel *)(void *)((SharedPlayer *)player)->weaponWheel;
 }
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {
@@ -88,18 +88,18 @@ int ContPad_NativeWeaponWheelHeld(const void *player) {
     return 0;
 }
 
-static WeaponInventory available_weapons(Shared_ActorView *actor) {
+static WeaponInventory available_weapons(SharedPlayer *actor) {
     WeaponInventory inventory = {0};
     int weapon;
     /* The original barrel stores a holding flag and an ordered slot per weapon.
        Insert by slot and keep weapon ID order within a shared slot. */
     for (weapon = 0; weapon < WEAPON_TYPES; ++weapon) {
-        const Shared_ActionSlot action = actor->actions[weapon];
+        const Shared_ActionSlot action = actor->slots[weapon];
         int at;
         /* The game falls back to weapon zero when the barrel has no melee entry. */
         if ((weapon && (!action.kind || action.category < 0)) || !weapon_is_selectable(actor, weapon)) continue;
         for (at = inventory.count; at > 0 && inventory.weapon[at - 1] != 0 &&
-             actor->actions[inventory.weapon[at - 1]].category > action.category; --at)
+             actor->slots[inventory.weapon[at - 1]].category > action.category; --at)
             inventory.weapon[at] = inventory.weapon[at - 1];
         inventory.weapon[at] = weapon;
         ++inventory.count;
@@ -122,13 +122,13 @@ static int cycle_weapon(const WeaponInventory *inventory, int current, int step)
 }
 
 static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, SharedPlayer *player, int current) {
-    Shared_ActorView *actor = (Shared_ActorView *)player;
+    SharedPlayer *actor = (SharedPlayer *)player;
     barrel->m_DisplaySlot = -1;
     barrel->m_Time = 0.0f;
     TeamSelect_InitWeaponChoices(barrel, 1, (TeamWeaponPlayer *)player);
     barrel->m_Mode = 1;
     if (barrel->m_Selected < 0 && (unsigned)current < WEAPON_TYPES) {
-        const int currentSlot = actor->actions[current].category;
+        const int currentSlot = actor->slots[current].category;
         if ((unsigned)currentSlot < 8 && barrel->m_WeaponList[currentSlot].m_Weapon >= 0)
             barrel->m_Selected = currentSlot;
     }
@@ -190,7 +190,7 @@ static void aim_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWhee
 }
 
 static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInput input, int cycle) {
-    Shared_ActorView *actor = (Shared_ActorView *)player;
+    SharedPlayer *actor = (SharedPlayer *)player;
     CBarrel *barrel = player_weapon_barrel(player);
     WeaponGesture *gesture = &weaponGesture[port];
     if (gesture->owner != player || gesture->serial != input.serial) {
@@ -198,7 +198,7 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
         *gesture = (WeaponGesture){.owner = player, .serial = input.serial, .target = -1,
                                    .blocked = input.held && !input.pressed};
     }
-    if (!input.active || player->locked || actor->health <= 0 || actor->state == 17 || actor->state == 18 ||
+    if (!input.active || player->locked || actor->health <= 0 || actor->slot == 17 || actor->slot == 18 ||
         Playerai_IsRoundEndState(player) ||
         Cinema_IsSequenceActive()) {
         if (gesture->open) close_weapon_wheel(barrel);
@@ -209,19 +209,19 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
     if (!input.direct && !cycle && !input.pressed && !input.held && !gesture->tracking) return 0;
 
     const WeaponInventory inventory = available_weapons(actor);
-    const int current = actor->selectedAction;
+    const int current = actor->selectedWeapon;
     /* Cycling walks on from a switch still pending (selectedAction only changes once the weapon state machine reaches
        its idle switch), so repeated taps advance instead of recomputing one target. Feel quirk kept: the wheel and the
        equipped-weapon highlight still anchor on selectedAction. legacy control modes never reach here: native builds
        force Modern, so the legacy button remap that moved NEXT and PREVIOUS is gone. */
-    const int pending = actor->nextWeapon;
+    const int pending = actor->requestedWeapon;
     const int anchor = pending != current && weapon_index(&inventory, pending) >= 0 ? pending : current;
     if (input.direct || cycle) {
         if (input.direct) {
             if ((unsigned)(input.direct - 1) < (unsigned)inventory.count)
-                actor->nextWeapon = inventory.weapon[input.direct - 1];
+                actor->requestedWeapon = inventory.weapon[input.direct - 1];
         } else {
-            actor->nextWeapon = cycle_weapon(&inventory, anchor, cycle);
+            actor->requestedWeapon = cycle_weapon(&inventory, anchor, cycle);
         }
         if (gesture->open) close_weapon_wheel(barrel);
         gesture->blocked = input.held;
@@ -238,7 +238,7 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
         } else {
             if (!input.cancel && gesture->open && gesture->target >= 0 && gesture->target != current &&
                 weapon_is_selectable(actor, gesture->target))
-                actor->nextWeapon = gesture->target;
+                actor->requestedWeapon = gesture->target;
             if (gesture->open) close_weapon_wheel(barrel);
             gesture->tracking = gesture->open = 0;
         }
@@ -248,18 +248,18 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
 
 static int apply_modern_actions(SharedPlayer *player, ControllerInput *input, int port) {
     enum { ITEM_MENU_BUTTON = 0x0020, NEXT_WEAPON = 0x0100, PREVIOUS_WEAPON = 0x0200 };
-    Shared_ActorView *weapons = (Shared_ActorView *)player;
+    SharedPlayer *weapons = (SharedPlayer *)player;
     const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->toggleMenu;
     const int itemMenuActive = (input->buttons & ITEM_MENU_BUTTON) != 0 || itemMenuState != 0;
     const WeaponWheelInput weaponInput = IN_TakeWeaponInput(port);
     const int cycle = itemMenuActive ? 0 : (input->pressedButtons & PREVIOUS_WEAPON ? -1 : (input->pressedButtons & NEXT_WEAPON ? 1 : 0));
     const int selecting = update_weapon_gesture(player, port, weaponInput, cycle);
     if (!itemMenuActive && !weaponInput.active && !player->locked && weapons->health > 0 &&
-        (unsigned)weapons->selectedAction < sizeof weapons->actions / sizeof weapons->actions[0]) {
+        (unsigned)weapons->selectedWeapon < sizeof weapons->slots / sizeof weapons->slots[0]) {
         if (cycle < 0)
-            weapons->nextWeapon = previous_available_weapon(weapons);
+            weapons->requestedWeapon = previous_available_weapon(weapons);
         else if (cycle > 0)
-            weapons->nextWeapon = Weaponai_NextAvailableWeapon(weapons);
+            weapons->requestedWeapon = Weaponai_NextAvailableWeapon(weapons);
     }
     if (!itemMenuActive) {
         const unsigned consumed = NEXT_WEAPON | PREVIOUS_WEAPON;

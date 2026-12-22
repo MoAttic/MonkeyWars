@@ -39,11 +39,11 @@ extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_Damage
 
 
 
-extern s32 Gobjinst_FindNearestBoneBounds(ActorEventsComputeDamageScale *, CVector3, Shield *);
+extern s32 Gobjinst_FindNearestBoneBounds(LevelActor *, CVector3, Shield *);
 
-extern f32 Gobjinst_GetActorHeight(ActorEventsComputeDamageScale *);
+extern f32 Gobjinst_GetActorHeight(LevelActor *);
 
-extern f32 Gobjinst_GetActorRadius(ActorEventsComputeDamageScale *);
+extern f32 Gobjinst_GetActorRadius(LevelActor *);
 
 extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 
@@ -92,8 +92,8 @@ extern void *g_gameplayCameraList;
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
 
 
-f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
-    PlayerDamageFlagsView *player;
+f32 Events_ComputeDamageScale(LevelActor *self, Target *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
+    SharedPlayer *player;
     s32 shielded;
     s32 scaled;
     s32 special;
@@ -111,7 +111,7 @@ f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *targe
     scale = k_damageEuropeanFalloffScale[1];
     scaled = 1;
     if (self->flags & 0x300000) {
-        player = ((PlayerDamageFlagsView *)(self->player));
+        player = ((SharedPlayer *)(self->behavior.animation));
 #line 111
     }
     if (g_gameSettings.local != 0 && (flags & 0x200)) {
@@ -121,7 +121,7 @@ f32 Events_ComputeDamageScale(ActorEventsComputeDamageScale *self, Target *targe
         if (target->type == 1028 || target->type == 1026) {
             special = 1;
         }
-        if (target->kind == 2 && ((ActorEventsComputeDamageScale *)(g_currentActorInstance.actor))== self && g_currentActorInstance.matrixIndex != -1 && !special) {
+        if (target->kind == 2 && ((LevelActor *)(g_currentActorInstance.actor))== self && g_currentActorInstance.matrixIndex != -1 && !special) {
 #line 120
             shield = &g_currentActorInstance.bounds;
             falloff = 0;
@@ -135,11 +135,11 @@ have:
         scale *= shield->factor;
     }
     if (falloff != 0) {
-        if (player != 0 && (player->flags & 2) && scale == k_damageSpecialScale && (flags & 0x200)) {
+        if (player != 0 && (player->fxFlags & 2) && scale == k_damageSpecialScale && (flags & 0x200)) {
             scale = 0.0f;
         } else {
-            body = self->position;
-            bottom = self->position.y + self->height;
+            body = self->position0;
+            bottom = self->position0.y + self->eyeHeight;
             top = bottom + Gobjinst_GetActorHeight(self);
             if (top < position.y) {
                 body.y = top;

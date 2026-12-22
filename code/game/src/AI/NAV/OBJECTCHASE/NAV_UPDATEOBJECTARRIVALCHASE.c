@@ -34,7 +34,7 @@ extern void Scaled_ClearNodeQueue(AiController *bot);
 void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
 {
     s32 path[64];
-    AiController *bot = ((Shared_ActorView *)actor)->owner;
+    AiController *bot = ((SharedPlayer *)actor)->aiController;
 #line 36
     RouteChaseGraph *graph = &g_navigationGraph;
     f32 dist;
@@ -89,7 +89,7 @@ void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
 /* 80212C90_9.CPP */
 void Nav_ResetObjectArrivalChase(void *actor) {
     void *brain;
-    brain = ((Shared_ActorView *)actor)->owner;
+    brain = ((SharedPlayer *)actor)->aiController;
 #line 86
     ((AiController *)brain)->routeObject = NULL;
     ((AiController *)brain)->arrived = 0;

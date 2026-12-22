@@ -164,7 +164,7 @@ typedef struct SoundActor {
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
-s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, ActorMotionState *guard, struct Player *player) {
+s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, struct Player *player) {
     ActorMotionDefinition *record;
     SoundParent *parent;
     void *emitter, *fallback;
@@ -173,7 +173,7 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, ActorMotionStat
     record = &((struct ActorMotionResource *)(object->resource))->motion;
 #line 165
     if (record->soundEnabled == 0) goto out1;
-    if (guard->mode != 0) goto out1;
+    if (guard->state != 0) goto out1;
     if (((SoundActor *)player)->kind != 1) goto out1;
     if ((((SoundActor *)player)->flags & 0x300000) == 0) goto out1;
     index = record->soundIndex;
@@ -191,8 +191,6 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, ActorMotionStat
 out1:
     return 1;
 }
-
-typedef struct Owner Owner;
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
@@ -217,9 +215,9 @@ extern void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *, void 
 /** Run the object's optional update hook, then copy one of two byte pairs into the record header. */
 
 void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
-    Owner *owner = (void *)ownerRecord;
+    LevelActor *owner = (void *)ownerRecord;
     ActionTrackCallbackRecord *event = (void *)eventRecord;
-    char *base = &(((struct NavigationTrack *)(owner->track)))->segment;
+    char *base = &(((struct NavigationTrack *)(owner->definition)))->segment;
 #line 213
     Hook *hook = ((Hook *)(event->callbackHook));
 #line 214
@@ -238,13 +236,13 @@ void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
     }
 }
 
-void Actionai_InitBreakableMotion(LevelActor *actor, ActorMotionState *motionState) {
+void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
     ((motionState->table) = (&g_actionMotionDispatchTable));
 #line 229
-    ((motionState->update) = (&Actionai_CopyTrackBytes));
+    ((motionState->enter) = (&Actionai_CopyTrackBytes));
 #line 230
-    motionState->animation = 0;
-    motionState->remainingCount = 0;
+    motionState->actionTimer = 0;
+    motionState->actionDuration = 0;
     motionState->reservedWord12C = 0;
     if ((((BreakableDefinition *)(actor->definition)))->flags & 1) {
 #line 234
@@ -294,7 +292,7 @@ s32 Actionai_UpdateTriggerFlag(LevelActor *actor) {
 }
 
 void Action_ClearBreakableState(void *actor, void *actorMotionState) {
-    ActorMotionState *state = actorMotionState;
+    Dest *state = actorMotionState;
     Rumble_SetActorStateBit(&g_world, actor, 0);
     Link_DispatchActorLinks(actor, 0x200000, actor);
     state->reservedWord12C = 0;

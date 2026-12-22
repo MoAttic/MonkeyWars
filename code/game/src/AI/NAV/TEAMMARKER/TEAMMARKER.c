@@ -27,7 +27,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
     if (((Shared_MatchRules *)base)->squads == 0) {
         return 0;
     }
-    if (((struct Shared_ControlView *)(((Shared_ActorView *)(*(void **)controller))->controls))->transientFlag != 0) {
+    if (((struct Shared_ControlView *)(((SharedPlayer *)(*(void **)controller))->record))->transientFlag != 0) {
 #line 30
         return 0;
     }

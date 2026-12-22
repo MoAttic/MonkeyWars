@@ -217,8 +217,6 @@ void *k_DamageaiEncodedWords[2] = {
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
 
-typedef struct Owner Owner;
-
 /** Initialize the dest record's vtable-like fields from source's flag byte. */
 void DamageAI_InitializeDispatch(LevelActor *source, void *dest) {
     ((((SpawnDispatchOwner *)dest)->callbacks) = (&g_damageDispatchTable));
@@ -256,7 +254,7 @@ void DamageAI_InvokeOwnerCallback(void *callbackContext, Shared_CallbackOwner *c
 
 /** Return the nested record's field, or a fallback constant when zero. */
 int DamageAI_GetActivationSound(void *owner) {
-    int activationSound = (((Hold5324 *)(((Owner *)owner)->track)))->r.sound;
+    int activationSound = (((Hold5324 *)(((LevelActor *)owner)->definition)))->r.sound;
 #line 250
     if (activationSound != 0) {
         return activationSound;
@@ -323,6 +321,6 @@ void DamageAI_ClearCollisionFlagsOnHit(BreakableHitContext *breakableHitContext,
 
 /** Return the word at offset 0x40 through the pointer stored at offset 0x18. */
 int DamageAI_GetDefinitionValue(void *object) {
-    return (((struct Access_s32_40 *)(((Owner *) object)->track)))->field;
+    return (((struct Access_s32_40 *)(((LevelActor *) object)->definition)))->field;
 #line 312
 }

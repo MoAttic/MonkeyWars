@@ -13,7 +13,7 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     LevelActor *entry;
-    struct Def *cond;
+    LevelActor *cond;
     void *levelStateSections;
     void *table;
     u8 *base1;
@@ -49,10 +49,10 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     }
     entry = &((struct LevelActor *)(world->actors))[index];
 #line 50
-    cond = ((struct Def *)(entry->definition));
+    cond = ((LevelActor *)(entry->definition));
 #line 51
-    if ((u32) (cond->type - 9) < 2) {
-        if (cond->flags & 0x200) {
+    if ((u32) (cond->kind - 9) < 2) {
+        if (cond->modelIndex & 0x200) {
             return;
         }
     }

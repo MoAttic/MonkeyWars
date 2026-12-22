@@ -18,7 +18,7 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 enabled) {
     void *entry;
-    struct Def *cond;
+    LevelActor *cond;
     void *levelResources;
     void *table;
     u8 *base1;
@@ -31,12 +31,12 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
         return;
     }
     if (((Shared_World *)world)->level == index) {
-        entry = (char *)&((LevelActor *)(((LevelActorArrayView *)world)->actors))[(s32)actorIndex];
+        entry = (char *)&((LevelActor *)(((Shared_World *)world)->actors))[(s32)actorIndex];
 #line 35
-        cond = ((struct Def *)(((LevelActor *)entry)->definition));
+        cond = ((LevelActor *)(((LevelActor *)entry)->definition));
 #line 36
-        if ((u32) (cond->type - 9) < 2) {
-            if (cond->flags & 0x200) {
+        if ((u32) (cond->kind - 9) < 2) {
+            if (cond->modelIndex & 0x200) {
                 return;
             }
         }

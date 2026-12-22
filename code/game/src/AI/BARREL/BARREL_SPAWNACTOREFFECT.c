@@ -130,9 +130,9 @@ void Barrel_UpdateActorController(SourceBarrelUpdateActorController *src, DestBa
 /* 80213ED4_9.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
 
-void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, CAIMovementInfo *result) {
+void Barrel_ComputeTargetOffset(Player *player, Dest *motionState, CAIMovementInfo *result) {
     Graphu64_SubtractVectors(&result->first, &player->pos,
-                  &motionState->position);
+                  &motionState->initialPosition);
     result->first_normalized = result->first;
     Graphu64_NormalizeVec3(&result->first_normalized.x);
     result->first_length = sqrtf(
@@ -149,5 +149,5 @@ void Barrel_ComputeTargetOffset(Player *player, ActorMotionState *motionState, C
         result->flat.y * result->flat.y +
         result->flat.z * result->flat.z);
     result->height = player->heading -
-                     motionState->height;
+                     motionState->initialHeight;
 }

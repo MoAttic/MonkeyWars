@@ -326,7 +326,7 @@ void Particle_Update(Shared_Particle *particle) {
             if (done) {
                 player = NULL;
             } else {
-                player = ((SharedPlayer *)(((Shared_ActorView *)player)->next));
+                player = ((SharedPlayer *)(((SharedPlayer *)player)->next));
 #line 326
             }
         }

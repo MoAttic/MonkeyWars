@@ -58,7 +58,7 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
 /* Spawns a sequence of effects along an object's motion segment. */
 
 
-void Particle_SpawnInterpolatedTrail(TrailActor *actor) {
+void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
         CQuatern rotation;
         int hasTrailSegments;
         Triple delta;
@@ -69,19 +69,19 @@ void Particle_SpawnInterpolatedTrail(TrailActor *actor) {
         s32 i;
         s8 count;
         void *system;
-        count = ((struct TrailState *)(((struct TrailNode *)(actor->node))->state))->count;
+        count = ((struct TrailState *)(((struct TrailNode *)(actor->desc))->state))->count;
 #line 65
         if (count > 0) {
-                position = actor->position;
+                position = actor->inst.velocity;
                 rotation = Graphu64_BuildDirectionQuaternion((f32 *)&position);
-                Graphu64_SubtractVectors(&delta, &actor->origin, &actor->end);
+                Graphu64_SubtractVectors(&delta, &actor->inst.pos, &actor->prevPos);
                 system = &g_actorParticleEffectSystem;
                 i = 1;
                 hasTrailSegments = i <= count;
                 if (hasTrailSegments) {
                         divisor = (f32) count + g_particleAveragePositionConstants[1];
                         do {
-    do { Graphu64_ScaleVector(&step, &delta, (f32) i / divisor); Graphu64_AddVec3(&step, &step, &actor->end); actor_2 = actor->model; Particle_SpawnEffectGroup((struct EffectSystem *)system, (struct EffectActor *)actor, ((struct EffectActor *)(actor->owner)), ((s32 *)(actor->property)), actor->type, actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
+    do { Graphu64_ScaleVector(&step, &delta, (f32) i / divisor); Graphu64_AddVec3(&step, &step, &actor->prevPos); actor_2 = actor->inst.type; Particle_SpawnEffectGroup((struct EffectSystem *)system, (struct EffectActor *)actor, ((struct EffectActor *)(actor->owner)), ((s32 *)(actor->ownerId)), actor->target, actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
 #line 76
                         } while (count >= i);
                 }
@@ -499,7 +499,7 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
     actor_id = 1039;
     height_scale = g_particleNearestEffectDistanceTuning[1];
     do {
-        point = ((Shared_ActorView *)node)->position.vector;
+        point = ((SharedPlayer *)node)->actor.position0;
         stop = 0;
         if (particle->inst.type != actor_id) {
             point.y += Gobjinst_GetActorHeight(node) * height_scale;
@@ -513,7 +513,7 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
         if (stop != 0) {
             node = 0;
         } else {
-            node = ((void *)(((Shared_ActorView *)node)->next));
+            node = ((void *)(((SharedPlayer *)node)->next));
 #line 481
         }
     } while (node != 0);

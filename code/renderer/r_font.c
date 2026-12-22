@@ -174,6 +174,35 @@ static bool utf8_next(const unsigned char **text, unsigned *code) {
 }
 
 /**
+ * Proportional advance factor matching the cartridge Menu_GetGlyphAdvance table for language 0 non-digit glyphs.
+ * Digits stay at 1.0 so numeric HUD readouts remain tabular.
+ * @param code Current glyph scalar value.
+ * @param next Next glyph scalar value, or 0 at end of line.
+ * @return Factor multiplied into the glyph cell advance.
+ */
+static float language0_advance_factor(unsigned code, unsigned next) {
+    switch (code) {
+    case 'I':
+    case 'i':
+        return 0.5f;
+    case '!':
+    case '.':
+        return 0.4f;
+    case 'M':
+    case 'm':
+        return 1.2f;
+    case 'L':
+    case 'l':
+        return (next == 'T' || next == 't') ? 0.7f : 1.0f;
+    case 'A':
+    case 'a':
+        return (next == 'T' || next == 't') ? 0.8f : 1.0f;
+    default:
+        return 1.0f;
+    }
+}
+
+/**
  * Lays out one line of UTF-8 text with fractional advances.
  * @param language The game's text language.
  * @param utf8 Null-terminated UTF-8 text, a single line.
@@ -206,13 +235,21 @@ int R_FontLayout(int language, const char *utf8, float x, float y, float scale, 
         R_FontGlyph glyph;
         if (!R_FontLookup(language, code, &glyph))
             return MOTECH_ERR_NOT_FOUND;
+        const float cell_adv = R_GlyphAdvance(glyph.width, scale);
+        unsigned next = 0;
+        if (language == 0 && *cursor) {
+            const unsigned char *peek = cursor;
+            if (!utf8_next(&peek, &next))
+                next = 0;
+        }
+        const float step = language == 0 ? cell_adv * language0_advance_factor(code, next) : cell_adv;
         if (out) {
             if (placed >= capacity)
                 return MOTECH_ERR_INVALID;
-            out[placed] = (R_FontPlace){code, pen, y, R_GlyphAdvance(glyph.width, scale), (float)glyph.height * scale};
+            out[placed] = (R_FontPlace){code, pen, y, cell_adv, (float)glyph.height * scale};
         }
         ++placed;
-        pen += R_GlyphAdvance(glyph.width, scale);
+        pen += step;
     }
     *count = placed;
     return MOTECH_OK;

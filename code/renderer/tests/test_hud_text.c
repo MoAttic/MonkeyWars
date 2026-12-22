@@ -130,6 +130,23 @@ static void layout_checks(void) {
                "too small a capacity is refused");
     Test_Check(R_FontLayout(0, "1 2", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_OK && count == 2,
                "a space draws nothing and moves the pen");
+    static const uint8_t texels[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const char *const word = "EXPANSION";
+    for (size_t i = 0; word[i]; ++i)
+        R_FontRemember(0, (unsigned char)word[i], texels, 8, 2);
+    R_FontRemember(0, 'L', texels, 8, 2);
+    R_FontRemember(0, 'T', texels, 8, 2);
+    R_FontPlace places[16];
+    const float cell = R_GlyphAdvance(8, 1.0f);
+    Test_Check(R_FontLayout(0, "IO", 0.0f, 0.0f, 1.0f, places, 16, &count) == MOTECH_OK && count == 2 &&
+                   fabsf(places[1].x - 0.5f * cell) < 1e-4f && fabsf(places[0].w - cell) < 1e-4f,
+               "narrow I advances half a cell while keeping its glyph width");
+    Test_Check(R_FontLayout(0, "ALT", 0.0f, 0.0f, 1.0f, places, 16, &count) == MOTECH_OK && count == 3 &&
+                   fabsf(places[1].x - cell) < 1e-4f && fabsf(places[2].x - 1.7f * cell) < 1e-4f,
+               "L before T tightens to 0.7 cell advance");
+    Test_Check(R_FontLayout(0, "AT", 0.0f, 0.0f, 1.0f, places, 16, &count) == MOTECH_OK && count == 2 &&
+                   fabsf(places[1].x - 0.8f * cell) < 1e-4f,
+               "A before T tightens to 0.8 cell advance");
 }
 
 /**

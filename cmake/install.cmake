@@ -201,6 +201,8 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_convert.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_layouts.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_images.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_steel.c ${steel_embedded}
     ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c

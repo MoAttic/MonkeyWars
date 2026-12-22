@@ -88,8 +88,18 @@ int inst_world_texture_block(const uint8_t *world, size_t size, size_t index, ui
     return *block ? 0 : -1;
 }
 
-int inst_world_group_bytes(const uint8_t *world, size_t size, unsigned group, uint8_t **owned, const uint8_t **bytes,
-                           size_t *length) {
+/**
+ * Unpacks one root group of the world slice, whole. A group that is no RNC stream comes back as it is.
+ * @param world The slice's bytes, big endian.
+ * @param size The slice's length.
+ * @param group The root group.
+ * @param owned Receives a malloc'd buffer the caller frees, or NULL when the group was plain bytes.
+ * @param bytes Receives the group's bytes.
+ * @param length Receives their length.
+ * @return 0 on success, -1 for a group that is missing, empty or does not unpack.
+ */
+static int inst_world_group_bytes(const uint8_t *world, size_t size, unsigned group, uint8_t **owned,
+                                  const uint8_t **bytes, size_t *length) {
     const uint8_t *raw;
     size_t raw_size;
     *owned = NULL;

@@ -147,20 +147,6 @@ static inline unsigned inst_world_recolour(unsigned mode, unsigned v) {
  * the key of all its bytes, which picks one palette among those whose first 16 colours agree. Keys are 16 hex digits. */
 
 /**
- * Unpacks one root group of the world slice, whole. A group that is no RNC stream comes back as it is.
- *
- * @param world The slice's bytes, big endian.
- * @param size The slice's length.
- * @param group The root group, 0 to the root count.
- * @param owned Receives a malloc'd buffer the caller frees, or NULL when the group was plain bytes.
- * @param bytes Receives the group's bytes.
- * @param length Receives their length.
- * @return 0 on success, -1 for a group that is missing, empty or does not unpack.
- */
-int inst_world_group_bytes(const uint8_t *world, size_t size, unsigned group, uint8_t **owned, const uint8_t **bytes,
-                           size_t *length);
-
-/**
  * Counts the entries of a root group that is a directory.
  *
  * @param world The slice's bytes.

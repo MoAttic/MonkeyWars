@@ -81,10 +81,21 @@ foreach(name png texture)
 endforeach()
 
 set(native "${format_root}/packaging/native")
+add_executable(test_cart_convert test_cart_convert.c "${native}/inst_cart_convert.c" "${native}/inst_sprite.c")
+target_include_directories(test_cart_convert PRIVATE "${format_root}")
+set_target_properties(test_cart_convert PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(test_cart_convert PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_cart_convert PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME pack_cart_convert COMMAND test_cart_convert)
+set_tests_properties(pack_cart_convert PROPERTIES LABELS unit)
+
 add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
     "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
-    "${native}/inst_png.c" "${native}/inst_title.c" "${format_root}/code/assets/ui/gen/skin_pixels.c"
-    "${format_root}/code/ui/mwui_theme.c")
+    "${native}/inst_png.c" "${native}/inst_title.c" "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c"
+    "${format_root}/code/assets/ui/gen/skin_pixels.c" "${format_root}/code/ui/mwui_theme.c")
 target_include_directories(test_export PRIVATE "${format_root}" "${format_root}/code" "${format_root}/code/ui"
     "${format_root}/code/assets/ui/gen")
 set_target_properties(test_export PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -94,6 +105,7 @@ else()
     target_compile_options(test_export PRIVATE -Wall -Wextra -Wpedantic -Werror)
     target_link_libraries(test_export PRIVATE m)
 endif()
+target_link_libraries(test_export PRIVATE motech_pack)
 # The real ROM checks run when RAGE_DECOMP_ROM or RAGE_TEST_ROM names the USA rev 1 ROM, else they skip.
 add_test(NAME pack_export COMMAND test_export "${RAGE_DECOMP_ROM}")
 set_tests_properties(pack_export PROPERTIES LABELS unit SKIP_RETURN_CODE 77)

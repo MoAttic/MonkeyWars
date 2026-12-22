@@ -13,8 +13,10 @@
 
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "packaging/native/inst_cart_convert.h"
 #include "packaging/native/inst_cues.h"
 #include "packaging/native/inst_export.h"
+#include "packaging/native/inst_level.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
@@ -206,6 +208,87 @@ static void report(void *user, const char *path, size_t layer, int status)
     fprintf(stderr, "import: %s refused by the pack validator: %s\n", path, motech_status_name(status));
 }
 
+/** The state of the check of the converted world binaries. */
+typedef struct {
+    const MoTechVfs *vfs;
+    InstImportCounts *counts;
+    size_t problems;
+} CartCheck;
+
+/**
+ * Finds the name of a world binary in the group or section name tables.
+ * @param path The pack path below its folder, "name.bin".
+ * @param names Gives the name of an index, nullptr past the table.
+ * @param count The table length.
+ * @return The index, or count when no name matches.
+ */
+static size_t cart_index(const char *path, const char *(*names)(size_t), size_t count)
+{
+    for (size_t i = 0; i < count; ++i) {
+        const char *name = names(i);
+        const size_t length = name ? strlen(name) : 0;
+        if (name && !strncmp(path, name, length) && !strcmp(path + length, ".bin")) return i;
+    }
+    return count;
+}
+
+/**
+ * Checks one file of the pack that holds converted cartridge bytes: no RNC stream left and the layout of its group or
+ * level section. Files of other kinds are not looked at.
+ * @param user The CartCheck.
+ * @param path The pack path.
+ * @param layer The layer that holds it.
+ */
+static void check_cart_file(void *user, const char *path, size_t layer)
+{
+    CartCheck *check = user;
+    const InstCartLayout *layout = nullptr;
+    InstCartTypeId type = INST_CART_RAW;
+    const size_t length = strlen(path);
+    (void)layer;
+    if (length < 5 || strcmp(path + length - 4, ".bin")) return;
+    if (!strncmp(path, "data/world/", 11)) {
+        const size_t group = cart_index(path + 11, inst_level_root_name, INST_CART_ROOT_GROUPS);
+        layout = group < INST_CART_ROOT_GROUPS ? inst_cart_root_layout((uint32_t)group) : nullptr;
+        if (!layout) {
+            fprintf(stderr, "import: %s is no live root group of the world\n", path);
+            ++check->problems;
+            ++check->counts->problems;
+            return;
+        }
+        type = layout->root;
+    } else if (!strncmp(path, "levels/", 7) && length > 12 && path[11] == '/') {
+        const size_t section = cart_index(path + 12, inst_level_section_name, INST_CART_LEVEL_SECTIONS);
+        if (section >= INST_CART_LEVEL_SECTIONS) {
+            fprintf(stderr, "import: %s is no section of a level\n", path);
+            ++check->problems;
+            ++check->counts->problems;
+            return;
+        }
+        layout = inst_cart_level_layout();
+        type = inst_cart_level_section_type((uint32_t)section);
+    } else {
+        return;
+    }
+    void *bytes = nullptr;
+    size_t size = 0;
+    if (motech_vfs_read(check->vfs, path, &bytes, &size) != MOTECH_OK) {
+        fprintf(stderr, "import: %s cannot be read back\n", path);
+        ++check->problems;
+        ++check->counts->problems;
+        return;
+    }
+    const bool packed_left = inst_cart_rnc_magic_count(bytes, size) != 0;
+    const bool bad = packed_left || (size && type != INST_CART_RAW && inst_cart_verify(layout, type, bytes, size, nullptr));
+    if (bad) {
+        fprintf(stderr, "import: %s is not native pack data: %s\n", path,
+                packed_left ? "an RNC stream is left in it" : inst_cart_error());
+        ++check->problems;
+        ++check->counts->problems;
+    }
+    motech_vfs_free(bytes);
+}
+
 /**
  * Validates every file below the pack directory.
  * @param dir The pack directory.
@@ -222,6 +305,12 @@ static int validate(const char *dir, InstImportCounts *counts)
     size_t problems = 0;
     int status = motech_vfs_add_layer(vfs, "import", dir);
     if (status == MOTECH_OK) status = motech_vfs_validate(vfs, report, counts, &problems);
+    if (status == MOTECH_OK) {
+        CartCheck check = {vfs, counts, 0};
+        status = motech_vfs_list(vfs, "data", check_cart_file, &check);
+        if (status == MOTECH_OK) status = motech_vfs_list(vfs, "levels", check_cart_file, &check);
+        problems += check.problems;
+    }
     motech_vfs_destroy(vfs);
     if (status != MOTECH_OK) {
         errno = EIO;

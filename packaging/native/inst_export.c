@@ -12,6 +12,27 @@
 #include "packaging/native/inst_model.h"
 
 /**
+ * Converts the world slice to native pack data once and writes its root groups and its levels.
+ * @param stage The staging folder.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param counts Receives the level count.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_native(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, InstExportCounts *counts)
+{
+    InstCartWorld converted = {0};
+    int status = inst_cart_world_convert(world, size, &converted);
+    if (!status) status = inst_level_write_roots(stage, &converted, write);
+    if (!status) status = inst_level_write_all(stage, &converted, write, &counts->levels);
+    const int saved = errno;
+    inst_cart_world_free(&converted);
+    errno = saved;
+    return status;
+}
+
+/**
  * Exports every product of a world slice below a staging folder.
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.
@@ -34,9 +55,9 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
     if (inst_images_export(stage, world, size, write, &counts->images) ||
         inst_images_export_whoosh(stage, world, size, write, nullptr) || inst_images_export_skins(stage, write) ||
         inst_steel_export(stage, write) || inst_images_export_font(stage, world, size, write) ||
-        inst_level_write_all(stage, world, size, write, &counts->levels) || inst_level_write_roots(stage, world, size, write) ||
         inst_model_count(world, size, &objects))
         return -1;
+    if (export_native(stage, world, size, write, counts)) return -1;
     if (snprintf(dir, sizeof dir, "%s/models", stage) >= (int)sizeof dir) {
         errno = ENAMETOOLONG;
         return -1;

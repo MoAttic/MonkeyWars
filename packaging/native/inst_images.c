@@ -605,6 +605,7 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
         return -1;
     }
     const uint8_t *frec = hdr + ftable + font->index * FONT_RECORD_BYTES;
+    const unsigned shades = ((unsigned)frec[8] << 8) | (unsigned)frec[9];
     const size_t gtable = be32(frec + 20);
     if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) {
         errno = EILSEQ;
@@ -650,11 +651,20 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
                 const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
                 const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
                 if (nib == 0) continue;
+                uint8_t alpha;
+                if (shades == 8u) {
+                    /* Menu Archive Font 0 uses an 8-entry palette where 0 is transparent, 1 is solid foreground,
+                     * and 2..7 step linearly down to the faintest anti-aliased edge. */
+                    if (nib >= 8u) continue;
+                    alpha = (uint8_t)(((8u - nib) * 255u + 3u) / 7u);
+                } else {
+                    alpha = (uint8_t)((nib * 255u + 7u) / 15u);
+                }
                 uint8_t *dst = atlas + ((size_t)(cy + dy) * ATLAS_W + (size_t)(cx + col)) * 4u;
                 dst[0] = 255;
                 dst[1] = 255;
                 dst[2] = 255;
-                dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
+                dst[3] = alpha;
             }
         }
         widths[idx] = (uint8_t)draw_w;

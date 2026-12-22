@@ -1017,13 +1017,16 @@ static void archive_fonts(void)
     put_be32(header + 28, 2 * 96 * 8);
     put_be32(header + 72, CHAR_DATA);
     put_be32(header + 76, 0x400);
-    put_be32(header + FONT_TABLE + 20, 0);        /* Font 0 glyph table */
-    put_be32(header + FONT_TABLE + 32 + 20, 768); /* Font 1 glyph table */
+    put_be32(header + FONT_TABLE + 8, 0x0008fff7u);  /* Font 0: 8-shade inverted palette (1=solid, 7=edge) */
+    put_be32(header + FONT_TABLE + 20, 0);           /* Font 0 glyph table */
+    put_be32(header + FONT_TABLE + 32 + 8, 0x0010fffau); /* Font 1: 16-shade alpha (15=solid, 1=edge) */
+    put_be32(header + FONT_TABLE + 32 + 20, 768);    /* Font 1 glyph table */
     uint8_t *menu = header + FONT_DATA, *prompt = header + FONT_DATA + 768;
     put_glyph(menu, 'I', 0, 3, 10, 4, -10);
     put_glyph(menu, 'M', 32, 13, 10, 14, -10);
     put_glyph(prompt, 'P', 128, 7, 6, 8, -6);
-    memset(header + CHAR_DATA, 0xFF, 0x400);
+    memset(header + CHAR_DATA, 0x17, 128);       /* Font 0: nibble 1 (solid core) beside nibble 7 (soft edge) */
+    memset(header + CHAR_DATA + 128, 0xF1, 128); /* Font 1: nibble 15 (solid core) beside nibble 1 (soft edge) */
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_images_export_archive_fonts("export_work", rom, sizeof rom, capture_write), "both archive fonts export");

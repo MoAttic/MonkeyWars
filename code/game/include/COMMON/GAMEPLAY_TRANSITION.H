@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_GAMEPLAY_TRANSITION_H
@@ -297,24 +296,6 @@ struct Shared_GlobalPlayers {
     char effects; /* +0x20: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char pad21[0x3];
 };
-
-typedef struct Shared_PickupAmmoDefinition Shared_PickupAmmoDefinition;
-struct Shared_PickupAmmoDefinition {
-    char pad0[4];
-    s16 id; /* 0x04, lookup key */
-    char pad6[6];
-    s16 firstAmmoDrop; /* +0xC: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    s16 secondAmmoDrop; /* +0xE: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    s16 thirdAmmoDrop; /* +0x10: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char pad12[0x6];
-};
-struct PickupAmmoRecord {
-    unsigned int w0;
-    unsigned short h1[8];
-    unsigned int w2;
-};
-extern struct PickupAmmoRecord g_pickupAmmoDefinitions[16];
-#define g_pickupAmmoDefinitions STORAGE_VIEW(g_pickupAmmoDefinitions, Shared_PickupAmmoDefinition [15]) /* item records, looked up by id */
 
 typedef struct Shared_HeightBonuses Shared_HeightBonuses;
 struct Shared_HeightBonuses {

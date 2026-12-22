@@ -1,0 +1,3 @@
+# Wire records of the runtime overlay lint fixtures: <struct> <file>.
+FixtureWire tests/runtime_overlay_lint/clean/clean.c
+FixtureWirePointer tests/runtime_overlay_lint/l2/l2.c

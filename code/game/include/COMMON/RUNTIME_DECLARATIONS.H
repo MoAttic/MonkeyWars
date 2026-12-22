@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef COMMON_RUNTIME_DECLARATIONS_H
@@ -14,6 +13,153 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "COMMON/SESSION_STATE.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/PLAYER_ACTION_STATE.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "SCENE/SCENEFONTRESOURCES.H"
+
+/* Records of the DATA tables below, declared once here. */
+/* A reward tier row: the character id and its name text in every language, indexed by language. */
+typedef struct RewardTierRow {
+    s32 id;
+    const char *const *text;
+} RewardTierRow;
+/* A contact effect table row: the handler and its delivery flags. */
+typedef struct EffectCallbackRow {
+    void *handler;
+    u32 flags;
+} EffectCallbackRow;
+/* A weapon action table row. */
+struct WeaponAction {
+    s16 action;
+};
+/* An ammo pickup definition row: its source word, the id and ammo drop halfwords, and its apply handler. */
+struct PickupAmmoRecord {
+    u32 w0;
+    u16 h1[8];
+    uintptr_t w2;
+};
+struct EmacRecord;
+
+/* The canonical declaration of every global another unit reads. Each is typed as its definition: no use site
+   retypes one. */
+extern unsigned char g_activeActorKind[24];
+extern u8 g_activeLinkSequenceId[8];
+extern u32 g_actorParticleEffectSystem[16133];
+extern const char g_animationText[10];
+extern unsigned int g_arenaCompatibilityTable[192];
+extern void *g_artsendSelectedTextureResource;
+extern unsigned char g_audioDmaCacheEntries[];
+extern const float g_barrelFlaggedEffectRandomRanges[4];
+extern const char g_binariesIndexText[15];
+extern const char g_bloodlustWeaponData[22];
+extern const char g_cartridgeIndex[16];
+extern const char g_cinemasIndexText[14];
+extern void *g_collisionCurrentActor;
+extern struct ControllerProfile g_combinedControllerProfile;
+extern unsigned char g_combineRenderSwitches[5 * sizeof(int)];
+extern const char g_constructBlLevelDataIndex[37];
+extern struct ControllerProfile g_controllerProfiles[4];
+extern struct RumbleNodePoolView g_controllerRumblePool;
+extern void *g_currentActorInstance;
+extern void *g_currentStagePreset;
+extern const unsigned char g_curves[7];
+extern int g_defaultCameraSurfaceType;
+extern struct CollisionInfo g_defaultProbeMotionSettings;
+extern unsigned char g_directionMatrixUnitConstants_de[8];
+extern EffectCallbackRow g_effectCallbackFlags[37];
+extern float g_effectContributionInitialScale[2];
+#if defined(VERSION_US_REV1)
+extern struct EmacRecord g_emacText;
+#elif defined(VERSION_EU)
+extern unsigned short g_emacText[14];
+#else
+extern unsigned int g_emacText[7];
+#endif
+extern unsigned char g_fallbackScreenMessageEmitter[56];
+extern float g_frameElapsedTime;
+extern unsigned char g_frontendKeyUnlockEntries[104];
+extern const char g_gameObjectAnimIndexText[18];
+extern void *g_gameplayCameraList;
+extern void *g_gamePlayerAndMenuState;
+extern u8 g_gameplayRoundState[24];
+extern Shared_Game g_gameSettings;
+extern unsigned char g_gameSettingsRecordActiveFlagBase[];
+extern const char g_graphicsetIndex[17];
+extern const char g_graphicsetType[16];
+extern const char g_linkGroupTypes[17];
+extern unsigned char g_loadoutColumnFourItems[8];
+extern unsigned char g_loadoutColumnOneItems[8];
+extern unsigned int g_loadoutWeaponItems[32];
+extern const char g_loadSavePersistentData[26];
+extern struct Profile g_localPlayerProfiles[4];
+extern void *g_matchEndingTeamWheelClose;
+extern void *g_matchOptionsCursorLabelThird;
+extern struct CGameStatus_t g_matchRoundCounters;
+extern unsigned char g_materialIntensityMaskTexture[256];
+extern f32 g_menuModelFillColor[5];
+extern u8 g_menuOptionAvailabilityFlags[4];
+extern unsigned int g_menuPlayerScissorRects[16];
+extern int g_multiplayerNameEntryStates[3];
+extern struct CNavData_t g_navigationGraph;
+extern const char g_objectsIndex[14];
+extern const char g_pakFormatInt06[5];
+extern const char g_pakPakStateNoteName[16];
+extern unsigned char g_particleCollisionProbeResult[32];
+extern unsigned char g_particleContactState[12];
+extern const char g_particleEffects[17];
+extern unsigned char g_particlePrimaryContactPosition[12];
+extern unsigned char g_particleSecondaryContactPosition[16];
+extern unsigned char g_particleSpriteVertices[72];
+extern const char g_particleSwooshes[18];
+extern unsigned char g_particleTertiaryContactPosition[12];
+extern struct PickupAmmoRecord g_pickupAmmoDefinitions[16];
+extern unsigned char g_playerCollisionProbe[128];
+extern f32 g_playerDamageAndDistanceConstants;
+extern int g_playerDeathEffectModelIds;
+extern unsigned char g_playerPartnerNameFallback[150];
+extern u8 g_playerSettings[4 * 128];
+extern struct ActionState g_playerSpecialAnimationTable[];
+extern const float g_playerSwimConstants[34];
+extern unsigned char g_playerViewRenderContext[];
+extern unsigned char g_playerWeaponClassMode[8];
+extern struct CollisionQuery g_portalAlternateCollisionQuery;
+extern unsigned char g_portalDefaultCollisionQuery[64];
+extern unsigned char g_portalModeCollisionQuery[32];
+extern unsigned char g_portalNoModelFlagCollisionQuery[32];
+extern ResourceManagerState g_resourceActivityState;
+extern s32 g_resourceCacheFrameStamp[4];
+extern u32 g_resourceHashEvenIndexMask;
+extern RewardTierRow g_rewardItemTiers[51];
+extern unsigned int g_rewardScoreBudgets[25];
+extern const char g_rumbleLabels[21];
+extern void *g_sceneSpecialActorTables[10];
+extern char g_screenMessageSubstitutionReplacement[];
+extern Shared_MenuReply g_selectionMessageReply;
+extern u8 g_simpleObjectPauseState[12];
+extern const char g_statObjectIndexText[];
+extern unsigned char g_supportingPlatformCollisionQuery[160];
+extern const char g_textureSetsIndex[19];
+extern unsigned char g_tintedModelSharedMaterial[];
+extern void *g_transientPlayerList;
+extern Shared_SceneFontResources g_tutorialStatusBars;
+extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];
+extern const char g_warpDests[11];
+extern struct WeaponAction g_weaponActionRecords[];
+extern void *g_weaponLockedNoticeText;
+extern float k_playerEventClipScale;
+extern const char s_animModelsIndexText[18];
+extern const char s_animObjectIndexText[18];
+extern const char s_animObjectInfoText[17];
+extern const char s_flyModeOffText[13];
+extern const unsigned char s_headerText[7];
+extern const char s_simpModelsIndexText[18];
+extern const char s_simpModelText[11];
+extern const char s_simpObjectIndexText[18];
+extern const char s_simpPartModelText[16];
+extern unsigned int s_smackFormat[4];
+
 struct Dest;
 struct Lookup;
 struct Shared_CallbackOwner;
@@ -374,8 +520,6 @@ extern char g_staticJumpTableRegionStart;
 
 extern s32 g_frontendViewportHeight;
 
-extern unsigned char g_particleContactState[];
-#define g_particleContactState STORAGE_VIEW(g_particleContactState, ParticleContactStateLayout)
 
 extern int g_geometryViewEffect;
 
@@ -643,8 +787,6 @@ extern Extra g_profileGameSpeedPreview;
 
 extern char g_pakOperationThreeStateFourLabel[];
 
-extern unsigned char g_audioDmaCacheEntries[];
-#define g_audioDmaCacheEntries STORAGE_VIEW(g_audioDmaCacheEntries, s32)
 
 extern char g_damageDispatchTable;
 
@@ -715,8 +857,6 @@ extern char g_pakAlternateOperationHeadingLabel[];
 
 extern const f64 k_xmathFractionIntegralBias;
 
-extern const char s_animModelsIndexText[18];
-#define s_animModelsIndexText STORAGE_VIEW(s_animModelsIndexText, char)
 
 extern s32 g_fragTagSelectSoundVariant;
 
@@ -750,8 +890,6 @@ extern char g_pakOperationFourStateFourLabel[];
 
 extern char g_SelectPromptTextGroupFiveCase3Text[];
 
-extern const unsigned char s_headerText[7];
-#define s_headerText STORAGE_VIEW(s_headerText, char)
 
 extern char g_SelectPromptTextGroupTwoCase11Text[];
 
@@ -796,8 +934,6 @@ extern char *g_matchResult5017TextEu[];
 
 extern void *g_depthImageBuffer;
 
-extern const char s_animObjectIndexText[18];
-#define s_animObjectIndexText STORAGE_VIEW(s_animObjectIndexText, char)
 
 extern void *g_matchResult5052TextEu[];
 
@@ -956,8 +1092,6 @@ extern f32 g_hudSpriteHorizontalOffsets[];
 
 extern s32 g_frontendKeepCurrentVideoModeOnce;
 
-extern unsigned char g_materialIntensityMaskTexture[256];
-#define g_materialIntensityMaskTexture STORAGE_VIEW(g_materialIntensityMaskTexture, u32 [])
 
 extern s32 g_pakPreviewNameText;
 
@@ -983,8 +1117,6 @@ extern char g_SelectPromptTextGroupTwoCase2Text[];
 
 extern char g_ownerModeOneText[];
 
-extern const char s_flyModeOffText[13];
-#define s_flyModeOffText STORAGE_VIEW(s_flyModeOffText, char)
 
 
 extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
@@ -1303,8 +1435,6 @@ struct EmacRecord {
     unsigned char b5[4];
     unsigned int w6;
 };
-extern struct EmacRecord g_emacText;
-#define g_emacText STORAGE_VIEW(g_emacText, ColorEntry [])
 
 extern char g_pakOperationTwoStateFourLabel[];
 
@@ -1407,8 +1537,6 @@ extern IntrusiveList g_resourcePendingRequests;
 
 extern int g_pakPreviewDepthEightLabel;
 
-extern const char s_simpPartModelText[16];
-#define s_simpPartModelText STORAGE_VIEW(s_simpPartModelText, char)
 
 extern f32 g_navigationObjectLinkDistanceLimits[];
 
@@ -1447,8 +1575,6 @@ extern FieldRow g_profileResetEventIdsEu[];
 extern char Libsn_DisableInterrupts;
 
 
-extern unsigned char g_particleTertiaryContactPosition[];
-#define g_particleTertiaryContactPosition STORAGE_VIEW(g_particleTertiaryContactPosition, Triple)
 #include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
 
 extern void *g_matchResult5052TextDe;
@@ -1755,8 +1881,6 @@ extern char g_SelectPromptTextGroupFourCase14Text[];
 
 extern f32 g_actorAimBasisConstants[];
 
-extern const char g_gameObjectAnimIndexText[18];
-#define g_gameObjectAnimIndexText STORAGE_VIEW(g_gameObjectAnimIndexText, char)
 
 extern void *g_pickupNavigationGoalList;
 
@@ -2024,8 +2148,6 @@ extern char g_pakPreviewKindLabelProfile[];
 union PagerSlotLookupStorage;
 extern union PagerSlotLookupStorage g_pagerSlotLookupStorage;
 
-extern const char s_animObjectInfoText[17];
-#define s_animObjectInfoText STORAGE_VIEW(s_animObjectInfoText, char)
 
 extern WidgetEventHandler g_selectionMenuHandlers;
 
@@ -2085,8 +2207,6 @@ extern u32 g_displayListCapacityDe;
 
 extern WidgetEventHandler g_sliderTransitionEventHandlers;
 
-extern const char g_pakFormatInt06[5];
-#define g_pakFormatInt06 STORAGE_VIEW(g_pakFormatInt06, char)
 
 extern float g_maskedImageRectangleCoordinateScale;
 
@@ -2557,8 +2677,6 @@ extern s32 g_pakProfileControllerPort;
 
 extern char g_bloodModeText0[];
 
-extern void * g_matchOptionsCursorLabelThird;
-#define g_matchOptionsCursorLabelThird STORAGE_VIEW(g_matchOptionsCursorLabelThird, s32 [])
 
 extern s32 g_frameAnimationEventActorKinds;
 

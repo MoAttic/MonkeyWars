@@ -8,6 +8,8 @@ RAGE_DEPS_DIR=${RAGE_DEPS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/rage-deps}
 export RAGE_DEPS_DIR
 tools/ci/format-check.sh
 tools/ci/native-module-lint.sh
+sh tools/ci/test_runtime_overlay_lint.sh
+sh tools/ci/runtime-overlay-lint.sh
 tools/ci/javadoc-lint.sh
 [ ! -f tools/ci/match_markers.sh ] || sh tools/ci/match_markers.sh
 b=${CI_BUILD_DIR:-build/ci}

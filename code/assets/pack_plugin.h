@@ -1,9 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Pack plugin contract binding MonkeyWars base and mod packs to MoTech VFS.
+ * @module MoTech layered VFS plugin binding uncompressed .pk3 archives, loose overrides, and mods.
+ *
+ * Strict Quake 3 override priority (highest wins):
+ *   1. Loose files in <USER_DIR>/mods/<active_mod>/
+ *   2. .pk3 archives in <USER_DIR>/mods/<active_mod>/ (alphabetical ascending; higher overrides lower)
+ *   3. Loose files in <USER_DIR>/overrides/<game_id>/
+ *   4. Additive edition .pk3 packs in <USER_DIR>/games/<game_id>/ in deterministic catalog order
+ *      (us-rev1 > us > eu > eu-x > de, plus any extra .pk3 deterministically sorted).
  */
 #ifndef PACK_PLUGIN_H
 #define PACK_PLUGIN_H
+
+#include <stddef.h>
 
 #include "motech/pack.h"
 #include "motech/plugin.h"
@@ -12,14 +21,63 @@
 extern "C" {
 #endif
 
+/** Default game pack id for Rage Wars under <USER_DIR>/games/<game_id>/. */
+#define PACK_DEFAULT_GAME_ID "ragewars"
+
 /**
- * Mounts the base pack and optional mod pack into the given virtual file system.
- * @param vfs Virtual file system receiving mounted packs.
- * @param user_dir Writable user directory containing base and mod pack folders.
- * @param fs_game Optional active mod pack name, or nullptr for base only.
+ * Mounts the Rage Wars layered VFS stack (games/ragewars/ packs, overrides/ragewars/, optional mods/<fs_game>).
+ * @param vfs Virtual file system receiving the layered mount.
+ * @param user_dir Writable user root directory.
+ * @param fs_game Optional active mod name, or nullptr/empty for vanilla.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game);
+
+/**
+ * Mounts any MoTech game's layered VFS stack under <user_dir>/games/<game_id>/.
+ * @param vfs Virtual file system receiving the layered mount.
+ * @param user_dir Writable user root directory.
+ * @param game_id Game pack directory name (e.g. "ragewars", "turok1").
+ * @param fs_game Optional active mod name, or nullptr/empty for vanilla.
+ * @return MOTECH_OK on success or a negative MoTechStatus error code.
+ */
+int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game);
+
+/**
+ * Atomically hot-reloads the mounted VFS layers in place without changing the MoTechVfs pointer.
+ * Safe to call live when adding a new edition .pk3, refreshing loose overrides, or switching mods.
+ * If the new mount fails, the previous live stack remains active and untouched.
+ * @param vfs Mounted virtual file system.
+ * @param user_dir Writable user root directory.
+ * @param game_id Game pack directory name (e.g. "ragewars").
+ * @param fs_game Optional active mod name, or nullptr/empty for vanilla.
+ * @return MOTECH_OK on success or a negative MoTechStatus error code.
+ */
+int Pack_Reload(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game);
+
+/**
+ * Unmounts and releases all .pk3 handles and layered context attached to vfs.
+ * Call before motech_vfs_destroy(vfs). Safe on nullptr or an unmounted vfs.
+ * @param vfs Virtual file system.
+ */
+void Pack_Unmount(MoTechVfs *vfs);
+
+/**
+ * Copies the edition ids (stem names without ".pk3") of mounted game packs into out.
+ * @param vfs Mounted virtual file system.
+ * @param out Receives up to cap edition names.
+ * @param cap Capacity of out array.
+ * @return Total number of mounted game edition packs.
+ */
+size_t Pack_MountedEditions(const MoTechVfs *vfs, char out[][64], size_t cap);
+
+/**
+ * Counts loose override files under <user_dir>/overrides/<game_id>/.
+ * @param user_dir Writable user root directory.
+ * @param game_id Game pack directory name.
+ * @return Number of regular files under overrides/<game_id>/ (0 if absent).
+ */
+size_t Pack_OverrideFileCount(const char *user_dir, const char *game_id);
 
 /**
  * Builds the MoTech Pack plugin descriptor backed by the given VFS.

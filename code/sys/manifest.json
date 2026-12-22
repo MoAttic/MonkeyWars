@@ -139,6 +139,7 @@
   "rom_bytes": 8388608,
   "install": {
     "game": "monkeywars",
+    "game_id": "ragewars",
     "title": "Turok: Rage Wars",
     "product": "MonkeyWars",
     "package": "monkeywars",

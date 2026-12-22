@@ -109,12 +109,29 @@ int inst_program_base(char *out, size_t capacity, const char *program, bool prep
 }
 
 int inst_user_prepare(const char *user) {
-    static const char *const children[] = {"saves", "config", "logs", "cache"};
+    static const char *const children[] = {
+        "roms", "games", "overrides", "mods", "config", "saves", "cache", "logs", "crashes",
+    };
     if (make_dirs(user))
         return -1;
     for (size_t i = 0; i < sizeof children / sizeof children[0]; i++) {
         char path[INST_PATH];
         if (copy_dir(path, sizeof path, user, children[i]) || make_dirs(path))
+            return -1;
+    }
+    return 0;
+}
+
+int inst_user_prepare_game(const char *user, const char *game_id) {
+    if (inst_user_prepare(user))
+        return -1;
+    if (!game_id || !*game_id)
+        return 0;
+    static const char *const scoped[] = {"games", "overrides", "saves"};
+    for (size_t i = 0; i < sizeof scoped / sizeof scoped[0]; i++) {
+        char parent[INST_PATH], path[INST_PATH];
+        if (copy_dir(parent, sizeof parent, user, scoped[i]) ||
+            copy_dir(path, sizeof path, parent, game_id) || make_dirs(path))
             return -1;
     }
     return 0;

@@ -3,8 +3,10 @@
  * nothing else identifies, extracts and verifies that game's dump and refuses the first game's. */
 #define _XOPEN_SOURCE 700
 #include "../test_check.h"
+#include "assets/pack_pk3.h"
 #include "packaging/native/inst.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -36,16 +38,21 @@ int main(int argc, char **argv) {
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.dump->id, "fg-us") &&
-                   strstr(a.cart, "/base/rom.z64"),
-               "extracted and verified");
-    char manifest[INST_PATH + 16];
-    snprintf(manifest, sizeof manifest, "%s/pack.json", a.dir);
-    FILE *f = fopen(manifest, "rb");
-    char text[1024] = "";
-    Test_Check(f && fread(text, 1, sizeof text - 1, f) > 0, "pack.json");
-    fclose(f);
-    Test_Check(strstr(text, "\"game\": \"fakegame\"") && strstr(text, "\"id\": \"fg-us\""),
+                   strstr(a.cart, "/games/fakegame/fg-us.pk3"),
+               "extracted and verified as atomic pk3");
+    char pk3_err[256] = "";
+    Pack_Pk3 *pk3 = Pack_Pk3Open(a.cart, pk3_err, sizeof pk3_err);
+    Test_Check(pk3 != NULL, pk3_err);
+    Test_Check(!Pack_Pk3Exists(pk3, "rom.z64"), "zero rom.z64 retained inside pk3");
+    void *json = NULL;
+    size_t json_len = 0;
+    Test_Check(Pack_Pk3Read(pk3, "pack.json", 1024 * 1024, &json, &json_len) == MOTECH_OK && json != NULL &&
+                   json_len > 0,
+               "pack.json in pk3");
+    Test_Check(strstr((const char *)json, "\"game\": \"fakegame\"") && strstr((const char *)json, "\"id\": \"fg-us\""),
                "pack.json names the second game");
+    free(json);
+    Pack_Pk3Close(pk3);
     inst_rom_free(&rom);
     puts("second game: ok");
     return 0;

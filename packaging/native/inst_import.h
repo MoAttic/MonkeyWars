@@ -1,20 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The ROM importer: the cartridge's audio and menu pictures as plain editable pack files.
- *
- * The importer writes the canonical MoTech pack layout below one directory:
- *   audio/sfx/XXXXXXXX.wav one mono 16 bit WAV for each ADPCM sample, named by its offset in the audio slice
- *   audio/music/KKKK.mid   one standard MIDI file for each song, named by the song's key in the sound bank
- *   data/music/KKKK.json   the header words of the song of the same key
- *   images/ui/NNNN.png     one PNG for each menu texture of the cartridge's graphics archive
- *   data/audio/cues.json   the cue table: every sound id of the sound bank mapped to the WAV of its sample and
- *                          every song key to its MIDI file, with the ids the game itself passes to its sound player
- *   images/world/          the world textures by frame and palette key, with index.txt
- *   models/NNNN.glb        the model of each object of the world's root group 0 that has one
- *   levels/NNNN/           level.json and one .bin for each of the 13 sections of a level
- *   data/world/            the 24 root groups of the world slice whole, one .bin each
- * and then validates the whole directory with motech_vfs_validate. A file that does not convert, a file the
- * validator refuses and an import that produced no file of a kind are errors. Nothing is skipped quietly.
+ * @module The ROM importer: converts cartridge assets directly into an uncompressed STORE-mode .pk3 archive
+ * (or a pack directory) using the clean MoTech internal layout:
+ *   pack.json              pack identity, format version, dump SHA-256 (ZERO rom.z64!)
+ *   fonts/font.png         game text font atlas
+ *   textures/ui/           menu skins, boot art, whoosh sweep, steel caps, and cartridge UI textures
+ *   textures/world/        world textures by frame and palette key, with index.txt
+ *   models/NNNN.glb        exported 3D models
+ *   levels/NNNN/           level.json and native converted sections
+ *   audio/sfx/XXXXXXXX.wav mono 16-bit WAV samples
+ *   audio/music/KKKK.mid   standard MIDI songs
+ *   data/                  cues.json, song metadata, font widths, steel atlas json, world root sections
  */
 #ifndef INST_IMPORT_H
 #define INST_IMPORT_H
@@ -27,39 +23,71 @@
 extern "C" {
 #endif
 
+/** Progress callback during ROM-to-.pk3 extraction: fraction in [0.0, 1.0], human-readable stage text. */
+typedef void (*InstImportProgressFn)(float fraction, const char *stage, void *ctx);
+
 /** What an import wrote. */
 typedef struct {
-    size_t sounds;   /**< WAV files below audio/sfx */
-    size_t songs;    /**< MIDI files below audio/music, each with a JSON file below data/music */
-    size_t images;   /**< PNG files below images/ui */
-    size_t world_images; /**< PNG files below images/world */
-    size_t models;   /**< GLB files below models */
-    size_t levels;   /**< folders below levels */
-    size_t problems; /**< files motech_vfs_validate refused, 0 after a successful import */
+    size_t sounds;       /**< WAV files below audio/sfx */
+    size_t songs;        /**< MIDI files below audio/music, each with a JSON file below data/music */
+    size_t images;       /**< PNG files below textures/ui */
+    size_t world_images; /**< PNG files below textures/world */
+    size_t models;       /**< GLB files below models */
+    size_t levels;       /**< folders below levels */
+    size_t problems;     /**< files the validator refused, 0 after a successful import */
 } InstImportCounts;
 
 /**
- * Imports the audio and graphics slices of a verified cartridge into a pack directory.
- * @param rom The verified big-endian cartridge image.
- * @param slices The slices of the cartridge's layout. Only the ones named "audio", "graphics" and "world" are read.
- * @param count How many slices.
- * @param dir An existing directory that holds no pack files yet. The pack files are written below it.
- * @param counts Receives what was written, may be nullptr.
- * @return 0 on success. -1 on failure with errno set: EINVAL for a bad argument or a layout without an audio or
- * graphics slice, EILSEQ for a sample, song or texture that does not convert, a sound bank that does not read or
- * names a sample or song with no file, or an import that wrote no file of a kind, EBADMSG when the validator refused a file, and the errno of a failed write.
+ * Classifies a pack-relative path under the clean MoTech .pk3 layout.
+ * Accepts pack.json, fonts/ PNGs, textures/ui/ and textures/world/ PNGs and index.txt,
+ * models/ GLBs, levels/ data, audio/sfx/ WAVs, audio/music/ MIDIs, and data/ files.
+ * @param path Pack-relative path.
+ * @return Asset kind (MOTECH_ASSET_UNKNOWN if invalid or disallowed, e.g. rom.z64).
+ */
+int inst_import_classify_path(const char *path);
+
+/**
+ * Validates every entry of an uncompressed STORE-mode .pk3 archive:
+ * ZIP structure, IEEE CRC-32 checksums, clean path rules, zero rom.z64, valid asset headers,
+ * and native converted cartridge data (zero RNC streams left).
+ * @param pk3_path Path to the .pk3 file.
+ * @param counts Optional counts receiving problems count.
+ * @param err Optional error buffer.
+ * @param err_cap Capacity of err.
+ * @return 0 on full verification, -1 on failure (errno set).
+ */
+int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap);
+
+/**
+ * Streams all converted cartridge assets plus pack.json directly into a new uncompressed STORE-mode .pk3 file,
+ * without writing loose asset files to disk, and validates the completed archive.
+ * @param rom Verified big-endian cartridge image (normalized if needed).
+ * @param slices Cartridge slice layout ("audio", "graphics", "world").
+ * @param count Slice count.
+ * @param manifest_text Formatted pack.json text written as "pack.json" (may be nullptr to omit).
+ * @param manifest_size Byte length of manifest_text.
+ * @param pk3_path Output .pk3 path (typically a temporary .pk3.tmp renamed atomically by caller).
+ * @param progress Optional live progress callback.
+ * @param progress_ctx Opaque callback context.
+ * @param counts Optional output counts.
+ * @param err Optional error buffer.
+ * @param err_cap Capacity of err.
+ * @return 0 on success, -1 on failure (partial pk3 removed, errno set).
+ */
+int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_t count,
+                          const char *manifest_text, size_t manifest_size, const char *pk3_path,
+                          InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
+                          char *err, size_t err_cap);
+
+/**
+ * Imports the audio, graphics and world slices of a verified cartridge into a directory.
+ * Retained for direct exporter unit tests.
  */
 int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
                       InstImportCounts *counts);
 
 /**
  * Imports only the cartridge's sounds and songs: audio/sfx, audio/music and data/music.
- * @param rom The verified big-endian cartridge image.
- * @param slices The slices of the cartridge's layout. Only the one named "audio" is read.
- * @param count How many slices.
- * @param dir An existing directory that holds no pack files yet.
- * @param counts Receives what was written (sounds and songs), may be nullptr.
- * @return 0 on success, -1 with errno set as inst_import_media does. An import with no sound or no song is EILSEQ.
  */
 int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
                       InstImportCounts *counts);

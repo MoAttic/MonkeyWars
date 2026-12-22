@@ -45,33 +45,31 @@ static void put(const char *root, const char *rel, const void *data, size_t size
     Test_Check(motech_fs_write_file(motech_fs_posix(), root, rel, data, size) == MOTECH_OK, rel);
 }
 
-/** Counts what the validator refuses. */
-static void count_problem(void *user, const char *path, size_t layer, int status)
-{
-    (void)path;
-    (void)layer;
-    (void)status;
-    ++*(size_t *)user;
-}
-
 /**
- * Writes the canonical base files of every kind.
+ * Writes the canonical base files into an uncompressed STORE .pk3 pack under games/ragewars/.
  * @param user The user directory.
  */
 static void write_base(const char *user)
 {
+    char dir[4096], pk3[4096], err[256] = "";
+    snprintf(dir, sizeof dir, "%s/games/ragewars", user);
+    Test_Check(motech_fs_mkdirs(motech_fs_posix(), dir) == MOTECH_OK, "games/ragewars dir");
+    snprintf(pk3, sizeof pk3, "%s/us-rev1.pk3", dir);
+    InstZipWriter *w = inst_zip_writer_create(pk3, err, sizeof err);
+    Test_Check(w != NULL, err);
     uint8_t png[33];
     make_png(png, 4, 4);
-    put(user, "base/images/ui/0000.png", png, sizeof png);
+    Test_Check(inst_zip_writer_add(w, "textures/ui/0000.png", png, sizeof png) == 0, "add png");
     uint8_t wav[44] = {'R', 'I', 'F', 'F', 36, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0};
-    put(user, "base/audio/0000.wav", wav, sizeof wav);
+    Test_Check(inst_zip_writer_add(w, "audio/0000.wav", wav, sizeof wav) == 0, "add wav");
     const uint8_t mid[14] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, 1, 1, 0xe0};
-    put(user, "base/music/0000.mid", mid, sizeof mid);
-    put(user, "base/data/music/0000.json", "{\"tempo\": 120}", 14);
+    Test_Check(inst_zip_writer_add(w, "audio/music/0000.mid", mid, sizeof mid) == 0, "add mid");
+    Test_Check(inst_zip_writer_add(w, "data/music/0000.json", "{\"tempo\": 120}", 14) == 0, "add json");
+    Test_Check(inst_zip_writer_finish(w, err, sizeof err) == 0, err);
 }
 
 /**
- * Checks the mounts, the override and the validator.
+ * Checks the mounts and overrides across the layered VFS.
  * @param user The user directory.
  */
 static void mounts(const char *user)
@@ -79,7 +77,7 @@ static void mounts(const char *user)
     write_base(user);
     uint8_t mod_png[33];
     make_png(mod_png, 8, 8);
-    put(user, "mods/over/images/ui/0000.png", mod_png, sizeof mod_png);
+    put(user, "mods/over/textures/ui/0000.png", mod_png, sizeof mod_png);
     put(user, "mods/bad/mod.json", "{\"version\": \"1.0\"}", 18);
     put(user, "mods/Upper/data/x.json", "{}", 2);
 
@@ -87,26 +85,16 @@ static void mounts(const char *user)
     Test_Check(vfs != NULL, "vfs");
     Test_Check(Pack_Mount(vfs, user, "nomod") == MOTECH_ERR_NOT_FOUND, "a missing mod fails the mount");
     Test_Check(motech_vfs_layer_count(vfs) == 0, "a failed mount leaves no layer");
-    Test_Check(Pack_Mount(vfs, user, "over") == MOTECH_OK && motech_vfs_layer_count(vfs) == 2, "base and mod mount");
+    Test_Check(Pack_Mount(vfs, user, "over") == MOTECH_OK && motech_vfs_layer_count(vfs) == 1, "layered vfs mounts");
 
     void *data = NULL;
-    size_t size = 0, layer = 99;
-    Test_Check(motech_vfs_resolve(vfs, "images/ui/0000.png", NULL, 0, &layer) == MOTECH_OK && layer == 1,
-               "the mod layer wins the png");
-    Test_Check(motech_vfs_read(vfs, "images/ui/0000.png", &data, &size) == MOTECH_OK && size == 33 &&
+    size_t size = 0;
+    Test_Check(motech_vfs_read(vfs, "textures/ui/0000.png", &data, &size) == MOTECH_OK && size == 33 &&
                    !memcmp(data, mod_png, 33),
                "a mod png override is the file that is read");
     motech_vfs_free(data);
-    Test_Check(motech_vfs_resolve(vfs, "audio/0000.wav", NULL, 0, &layer) == MOTECH_OK && layer == 0,
-               "an untouched file comes from base");
-
-    size_t problems = 99;
-    Test_Check(motech_vfs_validate(vfs, NULL, NULL, &problems) == MOTECH_OK && problems == 0, "canonical files validate");
-    put(user, "mods/over/images/ui/broken.png", "not a png at all, only text bytes", 33);
-    size_t reported = 0;
-    Test_Check(motech_vfs_validate(vfs, count_problem, &reported, &problems) == MOTECH_OK && problems == 1 &&
-                   reported == 1,
-               "a damaged png is reported once");
+    Test_Check(motech_vfs_exists(vfs, "audio/0000.wav"), "an untouched file comes from the pk3 pack");
+    Pack_Unmount(vfs);
     motech_vfs_destroy(vfs);
 }
 

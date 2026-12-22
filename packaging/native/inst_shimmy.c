@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_shimmy.h"
-#include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_icon.h"
 #include "packaging/native/inst_layout.h"
 #include "packaging/native/inst_version.h"
@@ -53,9 +52,7 @@ const uint8_t *inst_shimmy_icon_png(size_t *size) {
 }
 
 const char *const inst_shimmy_preserved[] = {
-    "saves",          "paks",          "config",
-    "logs",           "settings.json", "bindings.json",
-    "config.cfg", "autoexec.cfg",  "controller-pak.mpk",
+    "roms", "games", "overrides", "mods", "config", "saves", "logs",
 };
 const size_t inst_shimmy_preserved_count =
     sizeof inst_shimmy_preserved / sizeof inst_shimmy_preserved[0];
@@ -119,32 +116,12 @@ bool inst_shimmy_validate_media(const char *path, char *edition_key, size_t edit
     return true;
 }
 
-typedef struct {
-    ShimmyProgressFn fn;
-    void *userdata;
-} LayProgress;
+static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool executable, char *err,
+                       size_t err_cap);
 
-static void laying(void *context, const InstDump *dump, size_t done, size_t total) {
-    const LayProgress *p = context;
-    if (!p->fn || !total)
-        return;
-    char stage[160];
-    if (dump)
-        snprintf(stage, sizeof stage, "Preparing %s...", dump->label);
-    else
-        snprintf(stage, sizeof stage, "Checking the cartridge packs...");
-    p->fn((int)(done * 100 / total), stage, p->userdata);
-}
-
-typedef struct {
-    InstRom roms[INST_LAYOUT_LIMIT];
-    InstCartSelection added[INST_LAYOUT_LIMIT];
-    InstCartSelection target[INST_LAYOUT_LIMIT];
-    const InstDump *wanted[INST_LAYOUT_LIMIT];
-    char base[INST_PATH];
-    InstLayoutResult laid;
-} ExtractWork;
-
+/* Thin installer staging: validates each selected ROM (magic/SHA-256) and copies it directly into
+ * <USER_DIR>/roms/ (or <stage_dir>/roms/ when staging into an explicit target), doing ZERO heavy asset
+ * extraction in the installer. MoTech unpacks the ROM into games/ragewars/<edition>.pk3 on first launch. */
 bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, const char *stage_dir,
                                    ShimmyProgressFn progress_cb, void *progress_userdata, char *err, size_t err_cap,
                                    void *userdata) {
@@ -153,47 +130,47 @@ bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, 
         snprintf(err, err_cap, "Choose between 1 and %d ROM files.", INST_LAYOUT_LIMIT);
         return false;
     }
-    ExtractWork *w = calloc(1, sizeof *w);
-    if (!w) {
-        snprintf(err, err_cap, "Out of memory.");
+    char roms_dir[INST_PATH];
+    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", stage_dir) >= (int)sizeof roms_dir ||
+        !shimmy_desktop_mkdir_p(roms_dir, err, err_cap)) {
+        if (!err[0])
+            snprintf(err, err_cap, "Cannot prepare the ROM inbox folder in %.400s.", stage_dir);
         return false;
     }
-    bool ok = true;
-    size_t count = 0;
-    for (size_t i = 0; ok && i < path_count; i++) {
+    const InstDump *seen[INST_LAYOUT_LIMIT];
+    size_t seen_count = 0;
+    for (size_t i = 0; i < path_count; ++i) {
         InstRom rom;
-        if (!load_pack_rom(&rom, paths[i], err, err_cap)) {
-            ok = false;
-            break;
-        }
-        size_t k = 0;
-        while (k < count && w->roms[k].dump != rom.dump)
-            k++;
-        if (k < count) {
+        if (!load_pack_rom(&rom, paths[i], err, err_cap))
+            return false;
+        bool dup = false;
+        for (size_t k = 0; k < seen_count; ++k)
+            if (seen[k] == rom.dump)
+                dup = true;
+        if (dup) {
             inst_rom_free(&rom);
             continue;
         }
-        w->added[count] = (InstCartSelection){.dump = rom.dump, .source = paths[i]};
-        w->roms[count++] = rom;
+        seen[seen_count++] = rom.dump;
+        if (progress_cb) {
+            char stage[160];
+            snprintf(stage, sizeof stage, "Copying %s to ROM inbox...", rom.dump->label);
+            progress_cb((int)((i * 100u) / path_count), stage, progress_userdata);
+        }
+        char dst[INST_PATH];
+        if (snprintf(dst, sizeof dst, "%s/%s.z64", roms_dir, rom.dump->id) >= (int)sizeof dst) {
+            inst_rom_free(&rom);
+            snprintf(err, err_cap, "ROM destination path too long.");
+            return false;
+        }
+        bool ok = write_file(dst, rom.bytes, rom.size, false, err, err_cap);
+        inst_rom_free(&rom);
+        if (!ok)
+            return false;
     }
-    InstCartPlan plan = {.target = w->target};
-    if (ok)
-        ok = inst_cart_plan(&inst_game, NULL, 0, w->added, count, NULL, 0, &plan, err, err_cap);
-    if (ok && inst_program_base(w->base, sizeof w->base, stage_dir, true)) {
-        snprintf(err, err_cap, "Cannot prepare the game data folder in %.400s.", stage_dir);
-        ok = false;
-    }
-    if (ok) {
-        for (size_t i = 0; i < plan.count; i++)
-            w->wanted[i] = plan.target[i].dump;
-        LayProgress progress = {progress_cb, progress_userdata};
-        ok = !inst_layout_apply(&inst_game, w->base, w->wanted, plan.count, w->roms, count, laying, &progress,
-                                &w->laid, err, err_cap);
-    }
-    for (size_t i = 0; i < count; i++)
-        inst_rom_free(&w->roms[i]);
-    free(w);
-    return ok;
+    if (progress_cb)
+        progress_cb(100, "ROMs queued for first launch.", progress_userdata);
+    return true;
 }
 
 /* Writes bytes to path through path.tmp renamed into place. */

@@ -1,0 +1,441 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Unit tests for uncompressed STORE .pk3 archives, layered VFS overrides, additive editions,
+ * live hot-swap, and the launch-time roms/ inbox scanner. */
+#define _XOPEN_SOURCE 700
+#include "assets/pack_pk3.h"
+#include "assets/pack_plugin.h"
+#include "motech/pack.h"
+#include "packaging/native/inst.h"
+#include "packaging/native/inst_inbox.h"
+#include "packaging/native/inst_zip.h"
+
+#include <errno.h>
+#include <ftw.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int g_checks = 0;
+static int g_failures = 0;
+
+static void expect(int cond, const char *msg) {
+    g_checks++;
+    if (!cond) {
+        g_failures++;
+        fprintf(stderr, "FAIL: %s\n", msg);
+    }
+}
+
+static int rm_cb(const char *path, const struct stat *st, int flag, struct FTW *ftw) {
+    (void)st;
+    (void)flag;
+    (void)ftw;
+    return remove(path);
+}
+
+static void rm_tree(const char *path) {
+    if (access(path, F_OK) == 0)
+        (void)nftw(path, rm_cb, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+static int mkdir_p(const char *path) {
+    char buf[1024];
+    if (snprintf(buf, sizeof buf, "%s", path) >= (int)sizeof buf)
+        return -1;
+    for (char *p = buf + 1; *p; ++p) {
+        if (*p == '/') {
+            *p = '\0';
+            if (mkdir(buf, 0755) && errno != EEXIST)
+                return -1;
+            *p = '/';
+        }
+    }
+    return (mkdir(buf, 0755) && errno != EEXIST) ? -1 : 0;
+}
+
+static int write_bytes(const char *path, const void *data, size_t size) {
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return -1;
+    const size_t wrote = size ? fwrite(data, 1, size, f) : 0;
+    const int rc = fclose(f);
+    return (wrote == size && rc == 0) ? 0 : -1;
+}
+
+static int write_text(const char *path, const char *text) {
+    return write_bytes(path, text, strlen(text));
+}
+
+static int build_archive(const char *path, const char *const *names, const char *const *bodies, size_t count) {
+    char err[256] = "";
+    InstZipWriter *w = inst_zip_writer_create(path, err, sizeof err);
+    if (!w) {
+        fprintf(stderr, "writer create failed: %s\n", err);
+        return -1;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        if (inst_zip_writer_add(w, names[i], bodies[i], strlen(bodies[i])) != 0) {
+            fprintf(stderr, "writer add failed for %s\n", names[i]);
+            inst_zip_writer_abort(w);
+            return -1;
+        }
+    }
+    if (inst_zip_writer_finish(w, err, sizeof err) != 0) {
+        fprintf(stderr, "writer finish failed: %s\n", err);
+        return -1;
+    }
+    return 0;
+}
+
+static void check_vfs_text(MoTechVfs *vfs, const char *path, const char *want, const char *label) {
+    void *buf = NULL;
+    size_t len = 0;
+    const int rc = motech_vfs_read(vfs, path, &buf, &len);
+    expect(rc == MOTECH_OK && buf != NULL, label);
+    if (rc == MOTECH_OK && buf) {
+        expect(len == strlen(want) && memcmp(buf, want, len) == 0, label);
+    }
+    motech_vfs_free(buf);
+}
+
+static int count_child_cb(void *user, const char *name) {
+    (void)name;
+    ++*(size_t *)user;
+    return MOTECH_OK;
+}
+
+/* 1. STORE .pk3 roundtrip via both mmap and pread, plus CRC-32 corruption detection. */
+static void test_store_archive(const char *root) {
+    char pk3_path[1024];
+    snprintf(pk3_path, sizeof pk3_path, "%s/sample.pk3", root);
+
+    const char *names[] = {
+        "pack.json",
+        "fonts/font.png",
+        "textures/ui/title.png",
+        "textures/world/rock.png",
+        "data/audio/cues.json",
+    };
+    const char *bodies[] = {
+        "{\"format\":5}",
+        "PNG_FONT_BYTES",
+        "PNG_TITLE_BYTES",
+        "PNG_ROCK_BYTES",
+        "{\"cues\":[]}",
+    };
+    expect(build_archive(pk3_path, names, bodies, 5) == 0, "create STORE pk3 archive");
+
+    char err[256] = "";
+    Pack_Pk3 *mapped = Pack_Pk3Open(pk3_path, err, sizeof err);
+    expect(mapped != NULL, "open pk3 with mmap");
+    expect(Pack_Pk3IsMapped(mapped), "archive is memory-mapped on POSIX");
+    expect(Pack_Pk3Count(mapped) == 5, "entry count matches");
+    expect(Pack_Pk3Verify(mapped, err, sizeof err) == MOTECH_OK, "CRC-32 verification succeeds");
+    expect(Pack_Pk3HasDir(mapped, "textures/ui"), "directory check textures/ui");
+    expect(Pack_Pk3HasDir(mapped, "fonts"), "directory check fonts");
+    expect(!Pack_Pk3HasDir(mapped, "missing_dir"), "missing directory returns false");
+
+    void *got = NULL;
+    size_t got_len = 0;
+    expect(Pack_Pk3Read(mapped, "fonts/font.png", 1024 * 1024, &got, &got_len) == MOTECH_OK, "read font via mmap");
+    expect(got_len == strlen(bodies[1]) && memcmp(got, bodies[1], got_len) == 0, "mmap payload matches");
+    free(got);
+
+    size_t child_count = 0;
+    expect(Pack_Pk3ListDir(mapped, "textures", count_child_cb, &child_count) == MOTECH_OK, "list textures dir");
+    expect(child_count == 2, "textures has ui and world");
+    Pack_Pk3Close(mapped);
+
+    Pack_Pk3 *pread_pk3 = Pack_Pk3OpenPread(pk3_path, err, sizeof err);
+    expect(pread_pk3 != NULL, "open pk3 with pread fallback");
+    expect(!Pack_Pk3IsMapped(pread_pk3), "pread handle is not mmap'd");
+    got = NULL;
+    got_len = 0;
+    expect(Pack_Pk3Read(pread_pk3, "textures/world/rock.png", 1024 * 1024, &got, &got_len) == MOTECH_OK,
+           "read rock via pread");
+    expect(got_len == strlen(bodies[3]) && memcmp(got, bodies[3], got_len) == 0, "pread payload matches");
+    free(got);
+    Pack_Pk3Close(pread_pk3);
+
+    /* Corrupt one payload byte and verify Pack_Pk3Verify catches the CRC mismatch. */
+    FILE *f = fopen(pk3_path, "r+b");
+    expect(f != NULL, "open pk3 for corruption test");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long sz = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        uint8_t *raw = malloc((size_t)sz);
+        expect(raw != NULL && fread(raw, 1, (size_t)sz, f) == (size_t)sz, "read raw pk3");
+        const char *needle = "PNG_ROCK_BYTES";
+        for (long i = 0; i + 14 < sz; ++i) {
+            if (memcmp(raw + i, needle, 14) == 0) {
+                raw[i] ^= 0x55;
+                break;
+            }
+        }
+        fseek(f, 0, SEEK_SET);
+        expect(fwrite(raw, 1, (size_t)sz, f) == (size_t)sz, "write corrupted byte");
+        free(raw);
+        fclose(f);
+    }
+    Pack_Pk3 *bad = Pack_Pk3Open(pk3_path, err, sizeof err);
+    expect(bad != NULL, "corrupt payload still parses central directory");
+    expect(Pack_Pk3Verify(bad, err, sizeof err) != MOTECH_OK, "CRC-32 verifier rejects corrupted payload");
+    Pack_Pk3Close(bad);
+}
+
+/* 2. Layered VFS priority, additive multi-edition stack, and live zero-restart hot-swap. */
+static void test_layered_vfs_and_hotswap(const char *root) {
+    char user[1024];
+    snprintf(user, sizeof user, "%s/user", root);
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare unified user directories");
+
+    /* Verify every standard user directory was created. */
+    const char *dirs[] = {"roms", "games", "games/ragewars", "overrides", "overrides/ragewars",
+                          "mods", "config", "saves", "saves/ragewars", "cache", "logs", "crashes"};
+    for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; ++i) {
+        char d[1024];
+        struct stat st;
+        snprintf(d, sizeof d, "%s/%s", user, dirs[i]);
+        expect(stat(d, &st) == 0 && S_ISDIR(st.st_mode), "standard directory exists");
+    }
+
+    /* Additive edition packs: us-rev1 + eu. */
+    char us_pk3[1024], eu_pk3[1024];
+    snprintf(us_pk3, sizeof us_pk3, "%s/games/ragewars/us-rev1.pk3", user);
+    snprintf(eu_pk3, sizeof eu_pk3, "%s/games/ragewars/eu.pk3", user);
+
+    const char *us_names[] = {"pack.json", "fonts/font.png", "textures/ui/banner.png", "data/us_only.txt"};
+    const char *us_bodies[] = {"{\"id\":\"us-rev1\"}", "FONT_CART_US", "BANNER_US", "AMERICA"};
+    expect(build_archive(us_pk3, us_names, us_bodies, 4) == 0, "write us-rev1.pk3");
+
+    const char *eu_names[] = {"pack.json", "textures/ui/banner.png", "data/eu_only.txt"};
+    const char *eu_bodies[] = {"{\"id\":\"eu\"}", "BANNER_EU", "EUROPE"};
+    expect(build_archive(eu_pk3, eu_names, eu_bodies, 3) == 0, "write eu.pk3");
+
+    MoTechVfs *vfs = motech_vfs_create();
+    expect(vfs != NULL, "create MoTechVfs");
+    expect(Pack_MountGame(vfs, user, "ragewars", NULL) == MOTECH_OK, "mount additive editions");
+
+    char editions[8][64];
+    size_t ed_count = Pack_MountedEditions(vfs, editions, 8);
+    expect(ed_count == 2, "two editions mounted");
+    expect(strcmp(editions[0], "us-rev1") == 0 && strcmp(editions[1], "eu") == 0,
+           "deterministic catalog order: us-rev1 then eu");
+
+    /* Additive access: both us_only and eu_only are readable; catalog priority keeps us-rev1 banner. */
+    check_vfs_text(vfs, "data/us_only.txt", "AMERICA", "read us-rev1 unique asset");
+    check_vfs_text(vfs, "data/eu_only.txt", "EUROPE", "read eu additive asset");
+    check_vfs_text(vfs, "textures/ui/banner.png", "BANNER_US", "us-rev1 takes deterministic priority over eu");
+    check_vfs_text(vfs, "fonts/font.png", "FONT_CART_US", "font from base pk3");
+
+    /* Drop a loose override into overrides/ragewars/fonts/font.png and hot-reload live. */
+    char ovr_dir[1024], ovr_font[1024];
+    snprintf(ovr_dir, sizeof ovr_dir, "%s/overrides/ragewars/fonts", user);
+    expect(mkdir_p(ovr_dir) == 0, "mkdir overrides/ragewars/fonts");
+    snprintf(ovr_font, sizeof ovr_font, "%s/font.png", ovr_dir);
+    expect(write_text(ovr_font, "FONT_HD_LOOSE") == 0, "write loose font override");
+    expect(Pack_OverrideFileCount(user, "ragewars") == 1, "override counter sees 1 loose file");
+
+    expect(Pack_Reload(vfs, user, "ragewars", NULL) == MOTECH_OK, "hot-reload picks up loose override");
+    check_vfs_text(vfs, "fonts/font.png", "FONT_HD_LOOSE", "loose override beats pk3");
+
+    /* Create a mod with both a .pk3 and a loose file; verify mod loose > mod pk3 > overrides > games. */
+    char mod_dir[1024], mod_pk3[1024], mod_fonts[1024], mod_font_file[1024];
+    snprintf(mod_dir, sizeof mod_dir, "%s/mods/arena_hd", user);
+    snprintf(mod_fonts, sizeof mod_fonts, "%s/fonts", mod_dir);
+    expect(mkdir_p(mod_fonts) == 0, "mkdir mods/arena_hd/fonts");
+    snprintf(mod_pk3, sizeof mod_pk3, "%s/z_pack.pk3", mod_dir);
+    const char *mod_names[] = {"fonts/font.png", "textures/ui/banner.png"};
+    const char *mod_bodies[] = {"FONT_MOD_ARCHIVE", "BANNER_MOD_ARCHIVE"};
+    expect(build_archive(mod_pk3, mod_names, mod_bodies, 2) == 0, "write mod pk3");
+
+    /* Hot-swap directly into the mod without recreating VFS or restarting. */
+    expect(Pack_Reload(vfs, user, "ragewars", "arena_hd") == MOTECH_OK, "hot-swap to arena_hd mod");
+    check_vfs_text(vfs, "fonts/font.png", "FONT_MOD_ARCHIVE", "mod pk3 beats loose override");
+    check_vfs_text(vfs, "textures/ui/banner.png", "BANNER_MOD_ARCHIVE", "mod pk3 beats base games pk3");
+
+    /* Add loose file inside the mod and hot-reload again. */
+    snprintf(mod_font_file, sizeof mod_font_file, "%s/font.png", mod_fonts);
+    expect(write_text(mod_font_file, "FONT_MOD_LOOSE") == 0, "write loose mod font");
+    expect(Pack_Reload(vfs, user, "ragewars", "arena_hd") == MOTECH_OK, "hot-reload mod loose file");
+    check_vfs_text(vfs, "fonts/font.png", "FONT_MOD_LOOSE", "mod loose file beats mod pk3");
+
+    /* Hot-swap back to vanilla live. */
+    expect(Pack_Reload(vfs, user, "ragewars", NULL) == MOTECH_OK, "hot-swap back to vanilla");
+    check_vfs_text(vfs, "fonts/font.png", "FONT_HD_LOOSE", "back to loose override");
+    check_vfs_text(vfs, "textures/ui/banner.png", "BANNER_US", "back to base banner");
+
+    /* Verify Pack_Unmount cleans up cleanly. */
+    Pack_Unmount(vfs);
+    motech_vfs_destroy(vfs);
+}
+
+/* 3. Launch-time roms/ inbox scanner with a mocked MoTechPackImporter:
+ *    - Consumes recognized ROM -> builds atomic .pk3 -> deletes ROM from roms/.
+ *    - Rejects unrecognized/corrupt file -> NEVER deletes -> moves safely to roms/rejected/.
+ *    - Auto-imports valid 32 KiB and DexDrive Controller Paks into saves/ and deletes consumed inbox file,
+ *      rejects invalid pak files to roms/rejected/, and stays silent with zero error when absent. */
+typedef struct {
+    int calls;
+} FakePluginCtx;
+
+static bool fake_identify(const char *path, char *edition_id, size_t edition_cap, char *edition_label,
+                          size_t label_cap, char *err, size_t err_cap, void *ctx) {
+    (void)ctx;
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open file");
+        return false;
+    }
+    char hdr[16] = {0};
+    const size_t n = fread(hdr, 1, 8, f);
+    fclose(f);
+    if (n == 8 && memcmp(hdr, "RWUSREV1", 8) == 0) {
+        snprintf(edition_id, edition_cap, "us-rev1");
+        snprintf(edition_label, label_cap, "Rage Wars US Rev 1");
+        return true;
+    }
+    if (err && err_cap) snprintf(err, err_cap, "unrecognized header");
+    return false;
+}
+
+static int fake_extract(const char *src_path, const char *user_dir, InstImportProgressFn progress,
+                        void *progress_ctx, char *out_pk3, size_t out_pk3_cap, char *err, size_t err_cap, void *ctx) {
+    (void)src_path;
+    FakePluginCtx *p = (FakePluginCtx *)ctx;
+    p->calls++;
+    if (progress)
+        progress(0.5f, "writing fake pk3", progress_ctx);
+    snprintf(out_pk3, out_pk3_cap, "%s/games/ragewars/us-rev1.pk3", user_dir);
+    const char *names[] = {"pack.json", "fonts/font.png"};
+    const char *bodies[] = {"{\"format\":5}", "FONT_EXTRACTED"};
+    if (build_archive(out_pk3, names, bodies, 2) != 0) {
+        snprintf(err, err_cap, "archive write failed");
+        return -1;
+    }
+    if (progress)
+        progress(1.0f, "done", progress_ctx);
+    return 0;
+}
+
+static int fake_verify(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap,
+                       void *ctx) {
+    (void)ctx;
+    Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, err, err_cap);
+    if (!pk3)
+        return -1;
+    const bool ok = Pack_Pk3Verify(pk3, err, err_cap) == MOTECH_OK && !Pack_Pk3Exists(pk3, "rom.z64");
+    Pack_Pk3Close(pk3);
+    if (ok && edition_id && edition_cap)
+        snprintf(edition_id, edition_cap, "us-rev1");
+    return ok ? 0 : -1;
+}
+
+static void test_roms_inbox_scanner(const char *root) {
+    char user[1024];
+    snprintf(user, sizeof user, "%s/inbox_user", root);
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare inbox user root");
+
+    char valid_rom[1024], junk_rom[1024], ignored_txt[1024];
+    snprintf(valid_rom, sizeof valid_rom, "%s/roms/turok_rw.z64", user);
+    snprintf(junk_rom, sizeof junk_rom, "%s/roms/corrupt_dump.bin", user);
+    snprintf(ignored_txt, sizeof ignored_txt, "%s/roms/readme.txt", user);
+
+    expect(write_text(valid_rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed valid ROM in inbox");
+    expect(write_text(junk_rom, "NOT_A_VALID_CARTRIDGE") == 0, "seed corrupt bin in inbox");
+    expect(write_text(ignored_txt, "keep me") == 0, "seed non-ROM text file");
+    expect(inst_inbox_has_candidates(user), "inbox detects candidate ROMs");
+
+    FakePluginCtx ctx = {0};
+    const MoTechPackImporter plugin = {
+        .game_id = "ragewars",
+        .display_name = "Turok: Rage Wars",
+        .identify = fake_identify,
+        .extract_pk3 = fake_extract,
+        .verify_pk3 = fake_verify,
+        .ctx = &ctx,
+    };
+
+    InstInboxResult res = {0};
+    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "inbox scan completes");
+    expect(res.installed_count == 1, "one ROM extracted");
+    expect(res.cpak_installed_count == 0 && res.last_cpak_path[0] == '\0', "absent Controller Pak causes zero error");
+    expect(res.rejected_count == 1, "one corrupt file rejected");
+    expect(ctx.calls == 1, "importer invoked once");
+
+    /* Consumed ROM was deleted; .pk3 was committed; zero rom.z64 inside. */
+    expect(access(valid_rom, F_OK) != 0, "consumed ROM deleted from roms/");
+    char pk3_out[1024];
+    snprintf(pk3_out, sizeof pk3_out, "%s/games/ragewars/us-rev1.pk3", user);
+    expect(access(pk3_out, F_OK) == 0, "atomic us-rev1.pk3 exists");
+
+    /* Corrupt file was NOT deleted; moved safely to roms/rejected/. */
+    expect(access(junk_rom, F_OK) != 0, "corrupt file removed from roms/ root");
+    char rejected_file[1024];
+    snprintf(rejected_file, sizeof rejected_file, "%s/roms/rejected/corrupt_dump.bin", user);
+    expect(access(rejected_file, F_OK) == 0, "corrupt file preserved in roms/rejected/");
+
+    /* Non-candidate readme.txt stays untouched. */
+    expect(access(ignored_txt, F_OK) == 0, "non-ROM readme untouched");
+    expect(!inst_inbox_has_candidates(user), "inbox now empty of candidate ROMs");
+
+    /* Dropping another file with the same rejected filename suffixes safely without overwriting. */
+    expect(write_text(junk_rom, "SECOND_CORRUPT") == 0, "seed duplicate corrupt filename");
+    memset(&res, 0, sizeof res);
+    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "second inbox scan completes");
+    expect(res.rejected_count == 1, "second corrupt file rejected");
+    char rejected_dup[1024];
+    snprintf(rejected_dup, sizeof rejected_dup, "%s/roms/rejected/corrupt_dump.bin.1", user);
+    expect(access(rejected_dup, F_OK) == 0, "duplicate rejected file preserved with suffix");
+
+    /* Controller Pak boot inbox intake: valid 32 KiB .mpk, valid DexDrive .dex, and invalid .mpk. */
+    uint8_t raw_pak[32768];
+    memset(raw_pak, 0x42, sizeof raw_pak);
+    uint8_t dex_pak[4160 + 32768];
+    memset(dex_pak, 0x11, sizeof dex_pak);
+    memcpy(dex_pak, "123-456-STD", 11);
+
+    char raw_inbox[1024], dex_inbox[1024], bad_inbox[1024];
+    snprintf(raw_inbox, sizeof raw_inbox, "%s/roms/my_save.mpk", user);
+    snprintf(dex_inbox, sizeof dex_inbox, "%s/roms/dex_card.dex", user);
+    snprintf(bad_inbox, sizeof bad_inbox, "%s/roms/broken.mpk", user);
+    expect(write_bytes(raw_inbox, raw_pak, sizeof raw_pak) == 0, "seed valid 32 KiB Controller Pak");
+    expect(write_bytes(dex_inbox, dex_pak, sizeof dex_pak) == 0, "seed valid DexDrive Controller Pak");
+    expect(write_text(bad_inbox, "TOO_SHORT_PAK") == 0, "seed invalid Controller Pak");
+    expect(inst_inbox_has_candidates(user), "inbox detects Controller Pak drop-ins");
+
+    memset(&res, 0, sizeof res);
+    expect(inst_inbox_process(user, &plugin, 1, NULL, NULL, &res) == 0, "cpak inbox scan completes");
+    expect(res.cpak_installed_count == 2, "both valid Controller Paks imported");
+    expect(res.rejected_count == 1, "invalid Controller Pak rejected");
+    expect(access(raw_inbox, F_OK) != 0 && access(dex_inbox, F_OK) != 0, "consumed Controller Paks deleted from roms/");
+
+    char saved_raw[1024], saved_dex[1024], rej_pak[1024];
+    snprintf(saved_raw, sizeof saved_raw, "%s/saves/my_save.mpk", user);
+    snprintf(saved_dex, sizeof saved_dex, "%s/saves/dex_card.mpk", user);
+    snprintf(rej_pak, sizeof rej_pak, "%s/roms/rejected/broken.mpk", user);
+    expect(access(saved_raw, F_OK) == 0, "32 KiB Controller Pak copied into saves/");
+    expect(access(saved_dex, F_OK) == 0, "DexDrive Controller Pak copied into saves/");
+    expect(access(rej_pak, F_OK) == 0, "invalid Controller Pak moved safely to roms/rejected/");
+    expect(strcmp(res.last_cpak_path, saved_raw) == 0 || strcmp(res.last_cpak_path, saved_dex) == 0,
+           "last_cpak_path names imported save");
+}
+
+int main(void) {
+    char root[256];
+    snprintf(root, sizeof root, "/tmp/mw-pk3-vfs-test-%ld", (long)getpid());
+    rm_tree(root);
+    if (mkdir_p(root) != 0) {
+        fprintf(stderr, "cannot create scratch dir %s\n", root);
+        return 2;
+    }
+    test_store_archive(root);
+    test_layered_vfs_and_hotswap(root);
+    test_roms_inbox_scanner(root);
+    rm_tree(root);
+    printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);
+    return g_failures ? 1 : 0;
+}

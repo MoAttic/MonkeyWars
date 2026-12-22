@@ -1,0 +1,545 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* MoTech launch-time <USER_DIR>/roms/ inbox scanner and Rage Wars importer plugin. */
+#define _XOPEN_SOURCE 700
+#include "packaging/native/inst_inbox.h"
+
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "assets/pack_pk3.h"
+
+static bool ends_with_nocase(const char *name, const char *ext)
+{
+    const size_t n = strlen(name), m = strlen(ext);
+    if (n <= m) return false;
+    for (size_t i = 0; i < m; ++i)
+        if (tolower((unsigned char)name[n - m + i]) != tolower((unsigned char)ext[i])) return false;
+    return true;
+}
+
+enum {
+    CPAK_RAW_BYTES = 32768u,
+    CPAK_DEX_HEADER = 4160u,
+    CPAK_DEX_BYTES = CPAK_DEX_HEADER + CPAK_RAW_BYTES,
+};
+
+static bool is_cpak_ext(const char *name)
+{
+    if (!name || name[0] == '.' || !name[0]) return false;
+    static const char *const k_exts[] = {".mpk", ".pak", ".dex"};
+    for (size_t i = 0; i < sizeof k_exts / sizeof k_exts[0]; ++i)
+        if (ends_with_nocase(name, k_exts[i])) return true;
+    return false;
+}
+
+static bool is_candidate_rom_name(const char *name)
+{
+    if (!name || name[0] == '.' || !name[0]) return false;
+    static const char *const k_exts[] = {".z64", ".v64", ".n64", ".rom", ".bin", ".zip", ".mpk", ".pak", ".dex"};
+    for (size_t i = 0; i < sizeof k_exts / sizeof k_exts[0]; ++i)
+        if (ends_with_nocase(name, k_exts[i])) return true;
+    return false;
+}
+
+static bool is_reg_file(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+static const char *basename_of(const char *path)
+{
+    const char *s = path;
+    for (const char *p = path; *p; ++p)
+        if (*p == '/' || *p == '\\') s = p + 1;
+    return s;
+}
+
+static int cmp_names(const void *a, const void *b)
+{
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+typedef struct {
+    char **items;
+    size_t count;
+    size_t cap;
+} CandidateList;
+
+static void candidates_free(CandidateList *list)
+{
+    for (size_t i = 0; i < list->count; ++i) free(list->items[i]);
+    free(list->items);
+    *list = (CandidateList){0};
+}
+
+static int scan_roms_dir(const char *roms_dir, CandidateList *out)
+{
+    *out = (CandidateList){0};
+    DIR *d = opendir(roms_dir);
+    if (!d) return errno == ENOENT ? 0 : -1;
+    for (const struct dirent *e; (e = readdir(d)) != nullptr;) {
+        if (!is_candidate_rom_name(e->d_name)) continue;
+        char full[INST_PATH];
+        if (snprintf(full, sizeof full, "%s/%s", roms_dir, e->d_name) >= (int)sizeof full) continue;
+        if (!is_reg_file(full)) continue;
+        if (out->count == out->cap) {
+            const size_t next = out->cap ? out->cap * 2u : 16u;
+            char **grown = realloc(out->items, next * sizeof *grown);
+            if (!grown) {
+                closedir(d);
+                candidates_free(out);
+                errno = ENOMEM;
+                return -1;
+            }
+            out->items = grown;
+            out->cap = next;
+        }
+        char *copy = malloc(strlen(e->d_name) + 1u);
+        if (!copy) {
+            closedir(d);
+            candidates_free(out);
+            errno = ENOMEM;
+            return -1;
+        }
+        strcpy(copy, e->d_name);
+        out->items[out->count++] = copy;
+    }
+    closedir(d);
+    if (out->count > 1u) qsort(out->items, out->count, sizeof *out->items, cmp_names);
+    return 0;
+}
+
+bool inst_inbox_has_candidates(const char *user_dir)
+{
+    if (!user_dir || !*user_dir) return false;
+    char roms_dir[INST_PATH];
+    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) return false;
+    CandidateList list = {0};
+    if (scan_roms_dir(roms_dir, &list) != 0) return false;
+    const bool any = list.count > 0;
+    candidates_free(&list);
+    return any;
+}
+
+static int copy_file_atomic(const char *src, const char *dst, char *err, size_t err_cap)
+{
+    char tmp[INST_PATH];
+    if (snprintf(tmp, sizeof tmp, "%s.tmp.%ld", dst, (long)getpid()) >= (int)sizeof tmp) {
+        if (err && err_cap) snprintf(err, err_cap, "path too long");
+        return -1;
+    }
+    FILE *in = fopen(src, "rb");
+    if (!in) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open %.300s: %s", src, strerror(errno));
+        return -1;
+    }
+    FILE *out = fopen(tmp, "wb");
+    if (!out) {
+        const int saved = errno;
+        fclose(in);
+        if (err && err_cap) snprintf(err, err_cap, "cannot create %.300s: %s", tmp, strerror(saved));
+        return -1;
+    }
+    uint8_t buf[65536];
+    bool ok = true;
+    for (;;) {
+        const size_t got = fread(buf, 1, sizeof buf, in);
+        if (got > 0 && fwrite(buf, 1, got, out) != got) {
+            ok = false;
+            break;
+        }
+        if (got < sizeof buf) {
+            if (ferror(in)) ok = false;
+            break;
+        }
+    }
+    if (ok && fflush(out) != 0) ok = false;
+#ifndef _WIN32
+    if (ok && fsync(fileno(out)) != 0) ok = false;
+#endif
+    if (fclose(out) != 0) ok = false;
+    fclose(in);
+#ifdef _WIN32
+    if (ok) (void)remove(dst);
+#endif
+    if (ok && rename(tmp, dst) != 0) ok = false;
+    if (!ok) {
+        const int saved = errno ? errno : EIO;
+        (void)remove(tmp);
+        if (err && err_cap) snprintf(err, err_cap, "cannot stage ROM: %s", strerror(saved));
+        return -1;
+    }
+    return 0;
+}
+
+int inst_inbox_stage_rom(const char *user_dir, const char *src_path, char *staged_out, size_t staged_cap, char *err,
+                         size_t err_cap)
+{
+    if (!user_dir || !*user_dir || !src_path || !*src_path) {
+        if (err && err_cap) snprintf(err, err_cap, "missing user directory or ROM path");
+        return -1;
+    }
+    if (inst_user_prepare(user_dir) != 0) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot prepare user directory: %s", strerror(errno));
+        return -1;
+    }
+    char roms_dir[INST_PATH];
+    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) {
+        if (err && err_cap) snprintf(err, err_cap, "roms path too long");
+        return -1;
+    }
+    /* If src_path is already inside <user_dir>/roms/, do not duplicate it. */
+    const size_t rlen = strlen(roms_dir);
+    if (strncmp(src_path, roms_dir, rlen) == 0 && (src_path[rlen] == '/' || src_path[rlen] == '\\') &&
+        !strchr(src_path + rlen + 1, '/') && !strchr(src_path + rlen + 1, '\\')) {
+        if (staged_out && staged_cap) snprintf(staged_out, staged_cap, "%s", src_path);
+        return 0;
+    }
+    const char *base = basename_of(src_path);
+    char dst[INST_PATH];
+    if (!is_candidate_rom_name(base)) {
+        if (snprintf(dst, sizeof dst, "%s/%s.rom", roms_dir, base) >= (int)sizeof dst) {
+            if (err && err_cap) snprintf(err, err_cap, "staged ROM path too long");
+            return -1;
+        }
+    } else {
+        if (snprintf(dst, sizeof dst, "%s/%s", roms_dir, base) >= (int)sizeof dst) {
+            if (err && err_cap) snprintf(err, err_cap, "staged ROM path too long");
+            return -1;
+        }
+    }
+    if (copy_file_atomic(src_path, dst, err, err_cap) != 0) return -1;
+    if (staged_out && staged_cap) snprintf(staged_out, staged_cap, "%s", dst);
+    return 0;
+}
+
+bool inst_inbox_validate_cpak(const char *path, bool *out_is_dex, char *err, size_t err_cap)
+{
+    if (out_is_dex) *out_is_dex = false;
+    if (!path || !*path) {
+        if (err && err_cap) snprintf(err, err_cap, "missing Controller Pak path");
+        return false;
+    }
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot read Controller Pak file");
+        return false;
+    }
+    if ((uint64_t)st.st_size == CPAK_RAW_BYTES) return true;
+    if ((uint64_t)st.st_size == CPAK_DEX_BYTES) {
+        FILE *f = fopen(path, "rb");
+        if (!f) {
+            if (err && err_cap) snprintf(err, err_cap, "cannot open Controller Pak file");
+            return false;
+        }
+        char magic[12] = {0};
+        const size_t got = fread(magic, 1, 11, f);
+        fclose(f);
+        if (got == 11 && memcmp(magic, "123-456-STD", 11) == 0) {
+            if (out_is_dex) *out_is_dex = true;
+            return true;
+        }
+        if (err && err_cap) snprintf(err, err_cap, "invalid DexDrive Controller Pak header");
+        return false;
+    }
+    if (err && err_cap) snprintf(err, err_cap, "not a 32 KiB Controller Pak or DexDrive file");
+    return false;
+}
+
+int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out_saved_path, size_t out_saved_cap,
+                           char *err, size_t err_cap)
+{
+    if (!user_dir || !*user_dir || !src_path || !*src_path) {
+        if (err && err_cap) snprintf(err, err_cap, "missing user directory or Controller Pak path");
+        return -1;
+    }
+    if (!inst_inbox_validate_cpak(src_path, nullptr, err, err_cap)) return -1;
+    if (inst_user_prepare(user_dir) != 0) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot prepare user directory: %s", strerror(errno));
+        return -1;
+    }
+    const char *base = basename_of(src_path);
+    char stem[220];
+    snprintf(stem, sizeof stem, "%s", base && base[0] ? base : "controller-pak");
+    char *dot = strrchr(stem, '.');
+    if (dot && dot != stem &&
+        (ends_with_nocase(stem, ".mpk") || ends_with_nocase(stem, ".pak") || ends_with_nocase(stem, ".n64") ||
+         ends_with_nocase(stem, ".dex"))) {
+        *dot = '\0';
+    }
+    char dst[INST_PATH];
+    if (snprintf(dst, sizeof dst, "%s/saves/%s.mpk", user_dir, stem) >= (int)sizeof dst) {
+        if (err && err_cap) snprintf(err, err_cap, "Controller Pak destination path too long");
+        return -1;
+    }
+    if (strcmp(src_path, dst) != 0 && copy_file_atomic(src_path, dst, err, err_cap) != 0) return -1;
+    if (out_saved_path && out_saved_cap) snprintf(out_saved_path, out_saved_cap, "%s", dst);
+    return 0;
+}
+
+static int move_to_rejected(const char *roms_dir, const char *filename, const char *src_path, char *out_path,
+                            size_t out_cap)
+{
+    char rej_dir[INST_PATH];
+    if (snprintf(rej_dir, sizeof rej_dir, "%s/rejected", roms_dir) >= (int)sizeof rej_dir) return -1;
+    if (mkdir(rej_dir, 0755) != 0 && errno != EEXIST) return -1;
+
+    char dst[INST_PATH];
+    if (snprintf(dst, sizeof dst, "%s/%s", rej_dir, filename) >= (int)sizeof dst) return -1;
+    /* Never overwrite an existing rejected file: append -1, -2, ... */
+    for (int n = 1; access(dst, F_OK) == 0 && n < 1000; ++n) {
+        if (snprintf(dst, sizeof dst, "%s/%s.%d", rej_dir, filename, n) >= (int)sizeof dst) return -1;
+    }
+    if (rename(src_path, dst) != 0) {
+        char copy_err[128] = "";
+        if (copy_file_atomic(src_path, dst, copy_err, sizeof copy_err) != 0) return -1;
+        (void)unlink(src_path);
+    }
+    if (out_path && out_cap) snprintf(out_path, out_cap, "%s", dst);
+    return 0;
+}
+
+typedef struct {
+    InstImportProgressFn outer;
+    void *outer_ctx;
+    size_t index;
+    size_t total;
+    char label[128];
+} InboxProgressBridge;
+
+static void inbox_progress_cb(float frac, const char *stage, void *ctx)
+{
+    const InboxProgressBridge *b = (const InboxProgressBridge *)ctx;
+    if (!b || !b->outer || b->total == 0) return;
+    const float overall = ((float)b->index + frac) / (float)b->total;
+    char text[256];
+    snprintf(text, sizeof text, "%s: %s", b->label[0] ? b->label : "Unpacking", stage ? stage : "");
+    b->outer(overall, text, b->outer_ctx);
+}
+
+int inst_inbox_process(const char *user_dir, const MoTechPackImporter *importers, size_t importer_count,
+                       InstImportProgressFn progress, void *progress_ctx, InstInboxResult *result)
+{
+    InstInboxResult local = {0};
+    if (!result) result = &local;
+    *result = (InstInboxResult){0};
+
+    if (!user_dir || !*user_dir || !importers || importer_count == 0) {
+        snprintf(result->error, sizeof result->error, "invalid inbox arguments");
+        result->io_error = true;
+        return -1;
+    }
+    if (inst_user_prepare(user_dir) != 0) {
+        snprintf(result->error, sizeof result->error, "cannot prepare user folder: %s", strerror(errno));
+        result->io_error = true;
+        return -1;
+    }
+    char roms_dir[INST_PATH];
+    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) {
+        snprintf(result->error, sizeof result->error, "roms directory path too long");
+        result->io_error = true;
+        return -1;
+    }
+
+    CandidateList list = {0};
+    if (scan_roms_dir(roms_dir, &list) != 0) {
+        snprintf(result->error, sizeof result->error, "cannot scan %s: %s", roms_dir, strerror(errno));
+        result->io_error = true;
+        return -1;
+    }
+    result->candidates_found = list.count;
+    if (list.count == 0) {
+        candidates_free(&list);
+        return 0;
+    }
+
+    for (size_t i = 0; i < list.count; ++i) {
+        const char *filename = list.items[i];
+        char full[INST_PATH];
+        if (snprintf(full, sizeof full, "%s/%s", roms_dir, filename) >= (int)sizeof full) continue;
+
+        /* Controller Pak drop-ins (.mpk/.pak/.dex, or 32 KiB/DexDrive .n64): import to <USER_DIR>/saves/
+         * and delete the consumed inbox file (invalid pak files move safely to roms/rejected/). */
+        const bool is_cpak_candidate =
+            is_cpak_ext(filename) || (ends_with_nocase(filename, ".n64") && inst_inbox_validate_cpak(full, nullptr, nullptr, 0));
+        if (is_cpak_candidate) {
+            if (progress) {
+                char msg[256];
+                snprintf(msg, sizeof msg, "Importing Controller Pak: %s", filename);
+                progress(((float)i + 0.5f) / (float)list.count, msg, progress_ctx);
+            }
+            char saved_path[INST_PATH] = "";
+            char why[512] = "";
+            if (inst_inbox_import_cpak(user_dir, full, saved_path, sizeof saved_path, why, sizeof why) == 0) {
+                if (unlink(full) != 0)
+                    fprintf(stderr, "inbox: warning: could not remove consumed Controller Pak %s: %s\n", full,
+                            strerror(errno));
+                else
+                    fprintf(stderr, "inbox: imported Controller Pak %s -> %s\n", filename, saved_path);
+                result->cpak_installed_count++;
+                snprintf(result->last_cpak_path, sizeof result->last_cpak_path, "%s", saved_path);
+            } else {
+                char rej_path[INST_PATH] = "";
+                (void)move_to_rejected(roms_dir, filename, full, rej_path, sizeof rej_path);
+                fprintf(stderr, "inbox: rejected Controller Pak %s -> %s (%s)\n", filename, rej_path, why);
+                if (result->rejected_count < INST_INBOX_MAX_ITEMS) {
+                    InstInboxRejected *r = &result->rejected[result->rejected_count++];
+                    snprintf(r->filename, sizeof r->filename, "%s", filename);
+                    snprintf(r->rejected_path, sizeof r->rejected_path, "%s", rej_path);
+                    snprintf(r->reason, sizeof r->reason, "%s", why[0] ? why : "invalid Controller Pak");
+                }
+            }
+            continue;
+        }
+
+        const MoTechPackImporter *matched = nullptr;
+        char ed_id[64] = "", ed_label[128] = "", last_reason[512] = "unrecognized ROM file";
+        for (size_t k = 0; k < importer_count; ++k) {
+            char why[512] = "";
+            if (importers[k].identify &&
+                importers[k].identify(full, ed_id, sizeof ed_id, ed_label, sizeof ed_label, why, sizeof why,
+                                      importers[k].ctx)) {
+                matched = &importers[k];
+                break;
+            }
+            if (why[0]) snprintf(last_reason, sizeof last_reason, "%s", why);
+        }
+
+        if (!matched) {
+            char rej_path[INST_PATH] = "";
+            (void)move_to_rejected(roms_dir, filename, full, rej_path, sizeof rej_path);
+            fprintf(stderr, "inbox: rejected %s -> %s (%s)\n", filename, rej_path, last_reason);
+            if (result->rejected_count < INST_INBOX_MAX_ITEMS) {
+                InstInboxRejected *r = &result->rejected[result->rejected_count++];
+                snprintf(r->filename, sizeof r->filename, "%s", filename);
+                snprintf(r->rejected_path, sizeof r->rejected_path, "%s", rej_path);
+                snprintf(r->reason, sizeof r->reason, "%s", last_reason);
+            }
+            continue;
+        }
+
+        if (inst_user_prepare_game(user_dir, matched->game_id) != 0) {
+            snprintf(result->error, sizeof result->error, "cannot prepare games/%s: %s", matched->game_id,
+                     strerror(errno));
+            result->io_error = true;
+            candidates_free(&list);
+            return -1;
+        }
+
+        InboxProgressBridge bridge = {
+            .outer = progress,
+            .outer_ctx = progress_ctx,
+            .index = i,
+            .total = list.count,
+        };
+        snprintf(bridge.label, sizeof bridge.label, "%s (%s)", matched->display_name, ed_label[0] ? ed_label : ed_id);
+
+        char pk3_path[INST_PATH] = "";
+        char err[512] = "";
+        const int rc = matched->extract_pk3(full, user_dir, progress ? inbox_progress_cb : nullptr, &bridge, pk3_path,
+                                            sizeof pk3_path, err, sizeof err, matched->ctx);
+        if (rc != 0) {
+            /* Do not delete ROM on I/O failure so the user never loses their file. */
+            fprintf(stderr, "inbox: extraction of %s failed: %s\n", filename, err);
+            snprintf(result->error, sizeof result->error, "%s", err[0] ? err : "ROM extraction failed");
+            result->io_error = true;
+            candidates_free(&list);
+            return -1;
+        }
+
+        char verified_id[64] = "";
+        if (matched->verify_pk3 &&
+            matched->verify_pk3(pk3_path, verified_id, sizeof verified_id, err, sizeof err, matched->ctx) != 0) {
+            fprintf(stderr, "inbox: verification of %s failed: %s\n", pk3_path, err);
+            (void)remove(pk3_path);
+            snprintf(result->error, sizeof result->error, "extracted pack failed verification: %s", err);
+            result->io_error = true;
+            candidates_free(&list);
+            return -1;
+        }
+
+        /* Verified atomic .pk3 is live: delete consumed ROM from <USER_DIR>/roms/. */
+        if (unlink(full) != 0) {
+            fprintf(stderr, "inbox: warning: could not remove consumed ROM %s: %s\n", full, strerror(errno));
+        } else {
+            fprintf(stderr, "inbox: installed %s and deleted consumed ROM %s\n", pk3_path, filename);
+        }
+
+        if (result->installed_count < INST_INBOX_MAX_ITEMS) {
+            InstInboxInstalled *inst = &result->installed[result->installed_count++];
+            snprintf(inst->game_id, sizeof inst->game_id, "%s", matched->game_id);
+            snprintf(inst->edition_id, sizeof inst->edition_id, "%s", verified_id[0] ? verified_id : ed_id);
+            snprintf(inst->edition_label, sizeof inst->edition_label, "%s", ed_label);
+            snprintf(inst->pk3_path, sizeof inst->pk3_path, "%s", pk3_path);
+        }
+    }
+
+    candidates_free(&list);
+    return 0;
+}
+
+/* ---- Rage Wars MoTechPackImporter implementation ---- */
+
+static bool ragewars_identify(const char *path, char *edition_id, size_t edition_cap, char *edition_label,
+                              size_t label_cap, char *err, size_t err_cap, void *ctx)
+{
+    const InstGame *game = (const InstGame *)ctx;
+    InstRom rom;
+    const InstRomClass kind = inst_rom_load(&rom, game, path);
+    if (kind == INST_ROM_SUPPORTED && rom.dump) {
+        if (edition_id && edition_cap) snprintf(edition_id, edition_cap, "%s", rom.dump->id);
+        if (edition_label && label_cap) snprintf(edition_label, label_cap, "%s", rom.dump->label);
+        inst_rom_free(&rom);
+        return true;
+    }
+    if (err && err_cap) snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "unsupported ROM");
+    inst_rom_free(&rom);
+    return false;
+}
+
+static int ragewars_extract_pk3(const char *src_path, const char *user_dir, InstImportProgressFn progress,
+                                void *progress_ctx, char *out_pk3_path, size_t out_pk3_cap, char *err, size_t err_cap,
+                                void *ctx)
+{
+    const InstGame *game = (const InstGame *)ctx;
+    InstRom rom;
+    if (inst_rom_load(&rom, game, src_path) != INST_ROM_SUPPORTED || !rom.dump) {
+        if (err && err_cap) snprintf(err, err_cap, "%s", rom.message[0] ? rom.message : "unsupported ROM");
+        inst_rom_free(&rom);
+        return -1;
+    }
+    const int rc = inst_assets_extract_pk3(game, user_dir, &rom, nullptr, progress, progress_ctx, out_pk3_path,
+                                           out_pk3_cap, err, err_cap);
+    inst_rom_free(&rom);
+    return rc;
+}
+
+static int ragewars_verify_pk3(const char *pk3_path, char *edition_id, size_t edition_cap, char *err, size_t err_cap,
+                               void *ctx)
+{
+    const InstGame *game = (const InstGame *)ctx;
+    const InstDump *dump = nullptr;
+    if (inst_assets_verify_pk3(game, pk3_path, &dump, err, err_cap) != INST_ASSETS_OK) return -1;
+    if (dump && edition_id && edition_cap) snprintf(edition_id, edition_cap, "%s", dump->id);
+    return 0;
+}
+
+MoTechPackImporter inst_ragewars_importer(const InstGame *game)
+{
+    return (MoTechPackImporter){
+        .game_id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars",
+        .display_name = game && game->title ? game->title : "Turok: Rage Wars",
+        .identify = ragewars_identify,
+        .extract_pk3 = ragewars_extract_pk3,
+        .verify_pk3 = ragewars_verify_pk3,
+        .ctx = (void *)game,
+    };
+}

@@ -53,6 +53,13 @@ int Mods_Count(void);
 const char *Mods_Name(int index);
 
 /**
+ * Returns the folder id of a choice ("" for vanilla).
+ * @param index A choice below Mods_Count.
+ * @return The mod id, nullptr for an index outside the list.
+ */
+const char *Mods_Id(int index);
+
+/**
  * Gives the choice in force.
  * @return The index of the selected choice, 0 for vanilla.
  */

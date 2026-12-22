@@ -12,7 +12,7 @@
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
-#define INST_FORMAT 4
+#define INST_FORMAT 5
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 
@@ -28,12 +28,13 @@ typedef struct {
 } InstDump;
 
 typedef struct {
-    const char *game;    /* pack.json game name and executable name */
-    const char *title;   /* the game as the player knows it */
-    const char *product; /* the port's display name */
-    const char *package; /* the distributable package name */
+    const char *game;     /* executable name */
+    const char *game_id;  /* game pack id under <USER_DIR>/games/<game_id>/ (e.g. "ragewars") */
+    const char *title;    /* the game as the player knows it */
+    const char *product;  /* the port's display name */
+    const char *package;  /* the distributable package name */
     const char *user_dir; /* stable name for the installed user's data directory */
-    const char *version; /* "<package> <semver> <git sha>" */
+    const char *version;  /* "<package> <semver> <git sha>" */
     const InstDump *dumps;
     size_t dump_count;
 } InstGame;
@@ -222,8 +223,10 @@ bool inst_safe_path(const char *path);
 int inst_user_dir(char *out, size_t capacity, const char *option, const char *resolved);
 /* Resolve the installation base and optionally create it without a user tree. */
 int inst_program_base(char *out, size_t capacity, const char *program, bool prepare);
-/* Creates the user tree and its saves/, config/ and logs/ directories. 0 ok, -1 (errno set). */
+/* Creates the unified user tree: roms/, games/, overrides/, mods/, config/, saves/, cache/, logs/, crashes/. */
 int inst_user_prepare(const char *user);
+/* Creates the unified user tree plus games/<game_id>/, overrides/<game_id>/, saves/<game_id>/. */
+int inst_user_prepare_game(const char *user, const char *game_id);
 /* Keeps count rotated logs: name.log -> name.1.log -> ... -> name.<count>.log (dropped). */
 void inst_log_rotate(const char *logs, const char *name, int count);
 
@@ -260,10 +263,24 @@ typedef struct {
  * the next inst_assets_check, which resolves the cartridge image through the VFS. */
 int inst_set_fs_game(const char *fs_game);
 
-/* Atomic extraction of a supported ROM into <user>/base (DESIGN 5.2). 0 ok; -1 failed (err); 1
- * cancelled. */
+/* Atomic extraction of a supported ROM into <user>/games/<game_id>/<edition>.pk3 (ZERO rom.z64 retained).
+ * 0 ok; -1 failed (err); 1 cancelled. */
 int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom,
                         InstProgress *progress, char *err, size_t capacity);
+
+/* Progress callback signature matching InstImportProgressFn (fraction 0..1, stage text). */
+typedef void (*InstExtractProgressFn)(float fraction, const char *stage, void *ctx);
+
+/* Atomic extraction of a supported ROM into <user>/games/<game_id>/<edition>.pk3 with live progress callback.
+ * Writes the committed .pk3 path to out_pk3_path (when non-NULL). 0 ok; -1 failed; 1 cancelled. */
+int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
+                            InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
+                            char *err, size_t capacity);
+
+/* Verifies one .pk3 archive against game's dump table, format version, checksums, and required assets.
+ * Returns INST_ASSETS_OK on full verification (setting *out_dump when non-NULL). */
+InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
+                                        char *err, size_t err_cap);
 
 /* Test builds only (RAGE_INSTALL_TEST): RAGE_INSTALL_FAIL_AFTER=<bytes>|manifest|rename ends the
  * process with _exit(9) at that point of an extraction. */

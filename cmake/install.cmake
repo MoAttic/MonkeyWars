@@ -33,6 +33,14 @@ function(install_generate_facts manifest output extra_rows)
     if(NOT install_user_dir MATCHES "^[a-zA-Z0-9_-]+$")
         message(FATAL_ERROR "Project manifest ${manifest}: install.user_dir must be a single path component")
     endif()
+    # Game pack identifier under <USER_DIR>/games/<game_id>/ (defaults to install.game when omitted).
+    string(JSON install_game_id ERROR_VARIABLE game_id_missing GET "${install_manifest}" install game_id)
+    if(game_id_missing)
+        set(install_game_id "${install_game}")
+    endif()
+    if(NOT install_game_id MATCHES "^[a-z0-9_-]+$")
+        message(FATAL_ERROR "Project manifest ${manifest}: install.game_id must be a single lowercase component")
+    endif()
     # One C row per dump: {id, label, cart, revision, sha256, sha1, size, supported}.
     string(JSON dump_count ERROR_VARIABLE error LENGTH "${install_manifest}" dumps)
     if(error OR dump_count LESS 1)
@@ -73,7 +81,7 @@ function(install_generate_facts manifest output extra_rows)
 extern const char inst_version[];
 static const InstDump dumps[] = {
 ${dump_rows}${extra_rows}};
-const InstGame inst_game = {\"${install_game}\", \"${install_title}\", \"${install_product}\", \"${install_package}\",
+const InstGame inst_game = {\"${install_game}\", \"${install_game_id}\", \"${install_title}\", \"${install_product}\", \"${install_package}\",
                             \"${install_user_dir}\",
                             inst_version, dumps, sizeof dumps / sizeof dumps[0]};
 " @ONLY)
@@ -122,9 +130,14 @@ if(TARGET SDL3-static AND DEFINED sdl3_SOURCE_DIR)
     shimmy_patch_sdl3_wayland(TARGET SDL3-static SOURCE_DIR "${sdl3_SOURCE_DIR}")
 endif()
 
-# SHA-256 is shared by the installer and the engine. The VFS is MoTech's motech_pack (cmake/motech.cmake).
+# SHA-256 and uncompressed .pk3 reader are shared by the installer and the engine.
 add_library(rage_sha256 STATIC code/qcommon/com_sha256.c)
 target_include_directories(rage_sha256 PUBLIC code)
+add_library(rage_pk3 STATIC code/assets/pack_pk3.c)
+target_compile_features(rage_pk3 PUBLIC c_std_23)
+target_include_directories(rage_pk3 PUBLIC code)
+target_link_libraries(rage_pk3 PUBLIC motech_core)
+rw_warnings(rage_pk3)
 include("${CMAKE_CURRENT_LIST_DIR}/host_tool.cmake")
 rage_host_tool(RAGE_EMBED_BINARY embed_binary cmake/tools/embed_binary.c)
 if(BUILD_TESTING)
@@ -145,12 +158,12 @@ add_custom_command(OUTPUT "${installer_m_c}"
     DEPENDS "${installer_m_source}" "${RAGE_EMBED_BINARY}"
     COMMENT "Embedding the installer M"
     VERBATIM)
-# The six steel button cap files the pack export writes to images/ui/buttons, one generated unit each.
+# The six steel button cap files the pack export writes to textures/ui/buttons, one generated unit each.
 set(steel_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui")
 set(steel_embedded "")
-foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:images/ui/buttons/atlas.png
-        cap_left:images/ui/buttons/cap-left.png cap_middle:images/ui/buttons/cap-middle.png
-        cap_right:images/ui/buttons/cap-right.png font:images/ui/buttons/font.png)
+foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:textures/ui/buttons/atlas.png
+        cap_left:textures/ui/buttons/cap-left.png cap_middle:textures/ui/buttons/cap-middle.png
+        cap_right:textures/ui/buttons/cap-right.png font:textures/ui/buttons/font.png)
     string(REPLACE ":" ";" steel_parts "${steel}")
     list(GET steel_parts 0 steel_symbol)
     list(GET steel_parts 1 steel_file)
@@ -217,6 +230,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_audio.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_import.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_inbox.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${install_generated}/inst_version.c"
     "${installer_m_c}")
@@ -226,7 +240,7 @@ function(install_library name facts)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
     # The skin renderer and the theme table include their headers bare, as the skin_gen tool builds them.
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
-    target_link_libraries(${name} PUBLIC rage_sha256 motech_pack shimmy)
+    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack shimmy)
     rw_warnings(${name})
 endfunction()
 install_library(rage_install "${install_generated}/inst_facts.c")

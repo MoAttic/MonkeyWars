@@ -205,6 +205,11 @@ const char *Mods_Name(int index)
     return index >= 0 && (size_t)index < choice_count ? choices[index].name : nullptr;
 }
 
+const char *Mods_Id(int index)
+{
+    return index >= 0 && (size_t)index < choice_count ? choices[index].id : nullptr;
+}
+
 int Mods_Current(void)
 {
     return atomic_load(&selected);

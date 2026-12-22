@@ -48,7 +48,7 @@ add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
     "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")
 target_include_directories(test_pack_mount PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
-target_link_libraries(test_pack_mount PRIVATE motech_pack ${RAGE_SDL_TARGET})
+target_link_libraries(test_pack_mount PRIVATE rage_pk3 motech_pack ${RAGE_SDL_TARGET})
 rw_warnings(test_pack_mount)
 add_test(NAME install_pack_mount COMMAND test_pack_mount "${CMAKE_CURRENT_BINARY_DIR}/pack_mount")
 set_tests_properties(install_pack_mount PROPERTIES LABELS "install;unit" TIMEOUT 60)
@@ -92,7 +92,8 @@ if(UNIX AND NOT ANDROID)
         "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
     set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     # The importer on the real ROMs: audio, music and image files beside rom.z64, validated by MoTech.
-    add_executable(test_import test_import.c)
+    add_executable(test_import test_import.c "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c")
+    target_include_directories(test_import PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
     target_link_libraries(test_import PRIVATE rage_install_test motech_pack)
     rw_warnings(test_import)
     add_test(NAME install_import COMMAND test_import "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/import")

@@ -72,7 +72,8 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
-        LINK rage_sha256 ${sdl_target})
+        EXCLUDE "code/assets/pack_pk3\\.c$"
+        LINK rage_sha256 rage_pk3 ${sdl_target})
     # One sys_video.c body over one Sys_GpuDevice backend per platform (sys_gpu_sdl.c desktop, sys_gpu_gles3.c Android).
     if(ANDROID)
         set(gpu_backend code/sys/sys_gpu_gles3.c)

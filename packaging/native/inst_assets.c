@@ -3,6 +3,7 @@
  * has one product, the verified big-endian cartridge image rom.z64; pack.json lists every file so more
  * extracted archives can join it. The cartridge path the game boots from is resolved through the VFS. */
 #define _XOPEN_SOURCE 700
+#include "assets/pack_pk3.h"
 #include "motech/pack.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
@@ -16,6 +17,7 @@
 #include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_wav.h"
 #include "packaging/native/inst_world.h"
+#include "packaging/native/inst_zip.h"
 #ifdef _WIN32
 #include <io.h>
 #include <windows.h>
@@ -32,11 +34,8 @@
 #include <time.h>
 #include <unistd.h>
 
-/* The verified cartridge image kept beside the pack's products. The game reads no cartridge byte at run time: the
- * installer and its verifier are the only readers of this file. */
+/* The verified cartridge image name that must NEVER appear inside an installed .pk3 pack. */
 #define INST_CART_FILE "rom.z64"
-#define PARTIAL "base.partial-"
-#define OLD "base.old-"
 #define CHUNK (1u << 20)
 /* pack.json of a pack with a world descriptor is some tens of KiB: textures, sprites and the room for merges. */
 #define INST_MANIFEST_LIMIT (8u << 20)
@@ -45,15 +44,13 @@
 /* The largest file of a retained pack folder. */
 #define RETAIN_FILE_LIMIT (256u << 20)
 
-/* The top folders the importer writes beside the cartridge image, moved whole out of the import folder. */
-static const char *const RETAINED_TOPS[] = {"audio", "images", "data", "models", "levels"};
-
 /* The pack folders a retained pack keeps, as pack relative paths: the audio folder (the sounds in audio/sfx, the songs in
  * audio/music and the payload files of the audio member), the graphics and world member folders, the song data, the cue
  * table, the world data, the menu and world images, the models and the levels. A retained pack must open again, so the
  * member folders stay with the Wave 2 folders. */
-static const char *const RETAINED_FOLDERS[] = {"audio",     "textures",     "world",  "data/music", "data/audio",
-                                               "data/world", "images/ui", "images/world", "models",     "levels"};
+static const char *const RETAINED_FOLDERS[] = {"audio",      "textures",     "world",        "data/music",
+                                               "data/audio", "data/world",   "textures/ui",  "textures/world",
+                                               "fonts",      "models",       "levels"};
 /* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
 #define MIDI_LIMIT (64u << 20)
@@ -1936,53 +1933,35 @@ static void fail_point(const char *point, uint64_t written) {
 #define fail_point(point, written) ((void)0)
 #endif
 
-/* Interrupted extractions: a partial tree is deleted; an old tree whose replacement never arrived
- * is put back. Directories of another live extraction (by pid) are left alone. */
-static void clean_user(const char *user) {
-    char assets[INST_PATH];
-    if (join(assets, sizeof assets, user, MOTECH_PACK_BASE_DIR))
-        return;
-    DIR *dir = opendir(user);
+static const char *game_id_of(const InstGame *game) {
+    return (game && game->game_id && game->game_id[0]) ? game->game_id : (game && game->game ? game->game : "ragewars");
+}
+
+/* Cleans stale .*.pk3.tmp.<pid> files from dead processes under <user>/games/<game_id>/. */
+static void clean_games_dir(const char *games_dir) {
+    DIR *dir = opendir(games_dir);
     if (!dir)
         return;
-    char names[64][64];
+    char names[64][256];
     size_t count = 0;
     for (struct dirent *e; (e = readdir(dir)) && count < 64;) {
-        bool partial = !strncmp(e->d_name, PARTIAL, strlen(PARTIAL));
-        bool old = !strncmp(e->d_name, OLD, strlen(OLD));
-        if ((partial || old) && strlen(e->d_name) < sizeof names[0])
+        if (e->d_name[0] != '.' || !strstr(e->d_name, ".pk3.tmp."))
+            continue;
+        if (strlen(e->d_name) < sizeof names[0])
             strcpy(names[count++], e->d_name);
     }
     closedir(dir);
     for (size_t i = 0; i < count; i++) {
-        const char *suffix = strchr(names[i] + strlen("base."), '-') + 1;
-        char *end;
+        const char *tag = strstr(names[i], ".pk3.tmp.");
+        const char *suffix = tag ? tag + strlen(".pk3.tmp.") : "";
+        char *end = NULL;
         long pid = strtol(suffix, &end, 10);
-        if (!*end && pid > 0 && pid != (long)getpid() && (!kill((pid_t)pid, 0) || errno == EPERM))
+        if (end && *end == '\0' && pid > 0 && pid != (long)getpid() && (!kill((pid_t)pid, 0) || errno == EPERM))
             continue;
         char path[INST_PATH];
-        if (join(path, sizeof path, user, names[i]))
-            continue;
-        if (!strncmp(names[i], OLD, strlen(OLD)) && !is_dir(assets) && !rename(path, assets))
-            continue;
-        (void)remove_tree(path);
+        if (!join(path, sizeof path, games_dir, names[i]))
+            (void)remove_tree(path);
     }
-}
-
-static bool hash_file(const char *path, uint64_t size, const char *sha256) {
-    size_t got = 0;
-    uint8_t *bytes = read_all(path, INST_ROM_LIMIT, &got);
-    if (!bytes)
-        return false;
-    char digest[65];
-    Com_SHA256(bytes, got, digest);
-    free(bytes);
-    return got == size && !strcmp(digest, sha256);
-}
-
-static void cart_name(char *out, size_t capacity, const InstDump *dump) {
-    (void)dump;
-    snprintf(out, capacity, "%s", INST_CART_FILE);
 }
 
 static void extracted_line(char *out, size_t capacity, const InstGame *game) {
@@ -1994,61 +1973,39 @@ static void extracted_line(char *out, size_t capacity, const InstGame *game) {
     snprintf(out, capacity, "%s %s", when, game->version);
 }
 
-static int write_file(const char *path, const uint8_t *bytes, size_t size, InstProgress *progress,
-                      bool cart) {
-    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
-    if (fd < 0)
-        return -1;
-    for (size_t at = 0; at < size;) {
-        if (progress && atomic_load(&progress->cancel)) {
-            close(fd);
-            errno = ECANCELED;
-            return 1;
-        }
-        size_t n = size - at < CHUNK ? size - at : CHUNK;
-        if (cart)
-            fail_point("bytes", at);
-        if (write_all(fd, bytes + at, n)) {
-            close(fd);
-            return -1;
-        }
-        at += n;
-        if (progress)
-            atomic_fetch_add(&progress->done, n);
-    }
-    if (cart)
-        fail_point("bytes", size);
-    int rc = fsync(fd);
-    if (close(fd))
-        rc = -1;
-    return rc;
-}
-
-static void manifest_for(InstManifest *m, const InstGame *game, const InstDump *dump,
-                         const char *order, const char *cart_sha256) {
-    *m = (InstManifest){.format = INST_FORMAT, .file_count = 1};
-    snprintf(m->game, sizeof m->game, "%s", game->game);
+static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstDump *dump, const char *order) {
+    *m = (InstManifest){.format = INST_FORMAT, .file_count = 0};
+    snprintf(m->game, sizeof m->game, "%s", game_id_of(game));
     snprintf(m->dump, sizeof m->dump, "%s", dump->id);
     snprintf(m->dump_sha256, sizeof m->dump_sha256, "%s", dump->sha256);
     snprintf(m->source_order, sizeof m->source_order, "%s", order);
     extracted_line(m->extracted, sizeof m->extracted, game);
-    cart_name(m->files[0].path, sizeof m->files[0].path, dump);
-    m->files[0].size = dump->size;
-    snprintf(m->files[0].sha256, sizeof m->files[0].sha256, "%s", cart_sha256);
 }
 
-/* pack.json written next to the products: <dir>/pack.json.tmp, synced, renamed, directory synced. */
 static int write_manifest(const char *dir, const InstManifest *m) {
     char tmp[INST_PATH], path[INST_PATH];
     size_t len = 0;
-    char *text = inst_manifest_text(m, &len); /* a world descriptor is some tens of KiB: no fixed buffer */
+    char *text = inst_manifest_text(m, &len);
     if (!text || !len || join(tmp, sizeof tmp, dir, INST_PACK_FILE ".tmp") ||
         join(path, sizeof path, dir, INST_PACK_FILE)) {
         free(text);
         return -1;
     }
     (void)remove(tmp);
-    int rc = write_file(tmp, (const uint8_t *)text, len, NULL, false) || rename(tmp, path) ? -1 : 0;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    int rc = fd < 0 ? -1 : 0;
+    if (!rc && write_all(fd, (const uint8_t *)text, len))
+        rc = -1;
+#ifndef _WIN32
+    if (!rc && fsync(fd))
+        rc = -1;
+#endif
+    if (fd >= 0 && close(fd))
+        rc = -1;
+    if (!rc && rename(tmp, path))
+        rc = -1;
+    if (rc)
+        (void)remove(tmp);
     free(text);
     return rc ? -1 : sync_dir(dir);
 }
@@ -2059,118 +2016,109 @@ static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *
     return status;
 }
 
-/* Whether a base pack holds the first file of each kind the importer writes. A dump with an import recipe is not
- * usable without them. */
-static bool media_complete(const char *dir) {
-    MoTechVfs *vfs = motech_vfs_create();
-    bool complete = false;
-    if (vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, dir) == MOTECH_OK)
-        complete = motech_vfs_exists(vfs, "data/audio/cues.json") && motech_vfs_exists(vfs, "audio/music/0052.mid") &&
-                   motech_vfs_exists(vfs, "data/music/0052.json") && motech_vfs_exists(vfs, "images/ui/0000.png") &&
-                   motech_vfs_exists(vfs, "images/ui/frame.png") && motech_vfs_exists(vfs, "images/ui/font.png") &&
-                   motech_vfs_exists(vfs, "data/ui/buttons/atlas.json") &&
-                   motech_vfs_exists(vfs, "data/ui_font_widths.bin") && motech_vfs_exists(vfs, "images/ui/focus_bar.png") &&
-                   motech_vfs_exists(vfs, "images/ui/logo.png") && motech_vfs_exists(vfs, "images/ui/rock.png") &&
-                   motech_vfs_exists(vfs, "images/ui/rock_inset.png") &&
-                   motech_vfs_exists(vfs, "images/ui/whoosh_00.png") && motech_vfs_exists(vfs, "images/world/index.txt") &&
-                   motech_vfs_exists(vfs, "levels/0000/level.json");
-    motech_vfs_destroy(vfs);
-    return complete;
+/* Required converted files inside a Rage Wars .pk3 archive. */
+static bool pk3_media_complete(const Pack_Pk3 *pk3) {
+    static const char *const required[] = {
+        "data/audio/cues.json",
+        "audio/music/0052.mid",
+        "data/music/0052.json",
+        "textures/ui/0000.png",
+        "textures/ui/frame.png",
+        "fonts/font.png",
+        "data/ui/buttons/atlas.json",
+        "data/ui_font_widths.bin",
+        "textures/ui/focus_bar.png",
+        "textures/ui/logo.png",
+        "textures/ui/rock.png",
+        "textures/ui/rock_inset.png",
+        "textures/ui/whoosh_00.png",
+        "textures/world/index.txt",
+        "levels/0000/level.json",
+    };
+    for (size_t i = 0; i < sizeof required / sizeof required[0]; ++i) {
+        if (!Pack_Pk3Exists(pk3, required[i]))
+            return false;
+    }
+    return true;
 }
 
-#define MEDIA_MISSING "the extracted game data lacks its audio, music or images. Choose your ROM again to extract it fresh"
+#define MEDIA_MISSING "the extracted game pack lacks its audio, music, fonts or textures. Re-select your ROM to extract it fresh"
 
-/* One assets directory against the binary's dump table. */
-static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const char *dir,
-                                  bool may_repair) {
-    *a = (InstAssets){0};
-    snprintf(a->dir, sizeof a->dir, "%s", dir);
-    if (!is_dir(dir))
-        return set(a, INST_ASSETS_MISSING, "no extracted game data");
-    char path[INST_PATH];
-    if (join(path, sizeof path, dir, INST_PACK_FILE))
-        return set(a, INST_ASSETS_IO, "path too long");
-    size_t size = 0;
-    uint8_t *text = read_all(path, INST_MANIFEST_LIMIT, &size);
-    if (!text && access(path, F_OK)) {
-        /* no pack.json: data an older build extracted holds a MANIFEST text file instead */
-        char old[INST_PATH];
-        if (!join(old, sizeof old, dir, "MANIFEST") && !access(old, F_OK))
-            return set(a, INST_ASSETS_OLDER,
-                       "the game data was extracted by an older version. Choose your ROM again to extract it fresh. "
-                       "Your saves and settings are kept");
+InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
+                                        char *err, size_t err_cap) {
+    if (out_dump)
+        *out_dump = NULL;
+    char reason[256] = "";
+    Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
+    if (!pk3) {
+        if (err && err_cap)
+            snprintf(err, err_cap, "the pack %s is unreadable (%s)", pk3_path, reason);
+        return INST_ASSETS_DAMAGED;
+    }
+    if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the pack %s is damaged (%s)", pk3_path, reason);
+        return INST_ASSETS_DAMAGED;
+    }
+    if (Pack_Pk3Exists(pk3, INST_CART_FILE)) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the pack %s must not contain %s", pk3_path, INST_CART_FILE);
+        return INST_ASSETS_DAMAGED;
+    }
+    void *text = NULL;
+    size_t text_size = 0;
+    if (Pack_Pk3Read(pk3, INST_PACK_FILE, INST_MANIFEST_LIMIT, &text, &text_size) != MOTECH_OK) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the pack %s is missing %s", pk3_path, INST_PACK_FILE);
+        return INST_ASSETS_DAMAGED;
     }
     InstManifest m;
-    bool had_text = text != NULL;
-    bool parsed = had_text && !inst_manifest_parse((const char *)text, &m);
+    const bool parsed = !memchr(text, 0, text_size) && !inst_manifest_parse((const char *)text, &m);
     free(text);
-    if (parsed)
-        inst_manifest_release(&m); /* the check reads the file list only */
-    if (parsed && m.format > INST_FORMAT)
-        return set(a, INST_ASSETS_NEWER, "the game data was made by a newer version");
-    if (parsed && m.format < INST_FORMAT)
-        return set(a, INST_ASSETS_OLDER,
-                   "the game data was extracted by an older version. Choose your ROM again to extract it fresh. "
-                   "Your saves and settings are kept");
+    if (!parsed) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the pack index in %s is damaged", pk3_path);
+        return INST_ASSETS_DAMAGED;
+    }
+    inst_manifest_release(&m);
+    if (m.format > INST_FORMAT) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the game pack was made by a newer version");
+        return INST_ASSETS_NEWER;
+    }
+    if (m.format < INST_FORMAT) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap,
+                     "the game pack was extracted by an older version. Supply your ROM again to extract it fresh");
+        return INST_ASSETS_OLDER;
+    }
+    const char *gid = game_id_of(game);
     const InstDump *dump =
-        parsed && !strcmp(m.game, game->game) ? inst_dump_by_id(game, m.dump) : NULL;
-    if (parsed && (!dump || !dump->supported || strcmp(dump->sha256, m.dump_sha256)))
-        return set(a, INST_ASSETS_DAMAGED, "the game data names a dump this version cannot run");
-    /* No usable pack.json, or one without the cart product: repair from a verified cart. */
-    char name[300];
-    const InstFile *cart = NULL;
-    for (size_t i = 0; parsed && i < m.file_count; i++) {
-        cart_name(name, sizeof name, dump);
-        if (!strcmp(m.files[i].path, name))
-            cart = &m.files[i];
+        (!strcmp(m.game, gid) || !strcmp(m.game, game->game)) ? inst_dump_by_id(game, m.dump) : NULL;
+    if (!dump || !dump->supported || strcmp(dump->sha256, m.dump_sha256)) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "the game pack names a dump this version cannot run");
+        return INST_ASSETS_DAMAGED;
     }
-    if (!cart) {
-        if (!parsed && had_text && !may_repair)
-            return set(a, INST_ASSETS_DAMAGED, "the game data index is unreadable");
-        bool present = false; /* a cartridge image that is no supported dump */
-        for (size_t i = 0; i < game->dump_count; i++) {
-            const InstDump *d = &game->dumps[i];
-            if (!d->supported || (dump && d != dump))
-                continue;
-            cart_name(name, sizeof name, d);
-            if (join(path, sizeof path, dir, name) || access(path, F_OK))
-                continue;
-            if (!hash_file(path, d->size, d->sha256)) {
-                present = true;
-                continue;
-            }
-            if (!may_repair)
-                return set(a, INST_ASSETS_DAMAGED, "the game data index is missing");
-            if (ragewars_recipe(d->id) && !media_complete(dir))
-                return set(a, INST_ASSETS_DAMAGED, MEDIA_MISSING);
-            InstManifest repaired;
-            manifest_for(&repaired, game, d, parsed ? m.source_order : "", d->sha256);
-            if (write_manifest(dir, &repaired))
-                return set(a, INST_ASSETS_IO, "cannot rewrite the game data index");
-            a->repaired = true;
-            a->dump = d;
-            snprintf(a->cart, sizeof a->cart, "%s", path);
-            return set(a, INST_ASSETS_OK, "index rewritten from the verified cartridge image");
-        }
-        if (present)
-            return set(a, INST_ASSETS_DAMAGED, "the extracted cartridge image is damaged");
-        return parsed || had_text ? set(a, INST_ASSETS_DAMAGED, "the game data index is damaged")
-                                  : set(a, INST_ASSETS_MISSING, "no extracted game data");
+    if (ragewars_recipe(dump->id) && !pk3_media_complete(pk3)) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap, "%s", MEDIA_MISSING);
+        return INST_ASSETS_DAMAGED;
     }
-    for (size_t i = 0; i < m.file_count; i++) {
-        if (join(path, sizeof path, dir, m.files[i].path))
-            return set(a, INST_ASSETS_IO, "path too long");
-        if (!hash_file(path, m.files[i].size, m.files[i].sha256))
-            return set(a, INST_ASSETS_DAMAGED, "an extracted file is missing or damaged");
-    }
-    if (cart->size != dump->size || strcmp(cart->sha256, dump->sha256))
-        return set(a, INST_ASSETS_DAMAGED, "the extracted cartridge image is not the named dump");
-    if (ragewars_recipe(dump->id) && !media_complete(dir))
-        return set(a, INST_ASSETS_DAMAGED, MEDIA_MISSING);
-    a->dump = dump;
-    if (join(a->cart, sizeof a->cart, dir, cart->path))
-        return set(a, INST_ASSETS_IO, "path too long");
-    return set(a, INST_ASSETS_OK, "verified");
+    Pack_Pk3Close(pk3);
+    if (out_dump)
+        *out_dump = dump;
+    if (err && err_cap)
+        snprintf(err, err_cap, "verified");
+    return INST_ASSETS_OK;
 }
 
 static char mod_name[65];
@@ -2182,149 +2130,250 @@ int inst_set_fs_game(const char *fs_game) {
     return 0;
 }
 
-/* The cartridge image the game maps: asked of the VFS, so a mod directory can stand in for it. With fs_game
- * empty that is the verified <user>/base/rom.z64. False when the mount or the lookup fails. */
-static bool resolve_cart(InstAssets *a, const char *user) {
-    MoTechVfs *vfs = motech_vfs_create();
-    if (!vfs)
-        return false;
-    const char *mods[1] = {mod_name};
-    char path[INST_PATH];
-    bool found = motech_vfs_mount(vfs, user, mod_name[0] ? mods : NULL, mod_name[0] ? 1 : 0) == MOTECH_OK &&
-                 motech_vfs_resolve(vfs, INST_CART_FILE, path, sizeof path, NULL) == MOTECH_OK;
-    if (found)
-        snprintf(a->cart, sizeof a->cart, "%s", path);
-    motech_vfs_destroy(vfs);
-    return found;
+/* Checks <root>/games/<game_id>/ .pk3 packs in catalog order (then any stray .pk3). */
+static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, const char *root) {
+    *a = (InstAssets){0};
+    char games_dir[INST_PATH];
+    const char *gid = game_id_of(game);
+    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", root, gid) >= (int)sizeof games_dir)
+        return set(a, INST_ASSETS_IO, "path too long");
+    snprintf(a->dir, sizeof a->dir, "%s", games_dir);
+    clean_games_dir(games_dir);
+
+    if (!is_dir(games_dir))
+        return set(a, INST_ASSETS_MISSING, "no extracted game packs");
+
+    InstAssetsStatus worst_non_ok = INST_ASSETS_MISSING;
+    char worst_msg[512] = "no extracted game packs";
+    bool found_any_pk3 = false;
+
+    /* Check catalog editions first in priority order. */
+    for (size_t i = 0; i < game->dump_count; ++i) {
+        const InstDump *d = &game->dumps[i];
+        char pk3[INST_PATH];
+        if (snprintf(pk3, sizeof pk3, "%s/%s.pk3", games_dir, d->id) >= (int)sizeof pk3)
+            continue;
+        struct stat st;
+        if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+        found_any_pk3 = true;
+        const InstDump *verified_dump = NULL;
+        char msg[512] = "";
+        const InstAssetsStatus st_pk3 = inst_assets_verify_pk3(game, pk3, &verified_dump, msg, sizeof msg);
+        if (st_pk3 == INST_ASSETS_OK) {
+            if (!a->dump) {
+                a->dump = verified_dump;
+                snprintf(a->cart, sizeof a->cart, "%s", pk3);
+            }
+        } else {
+            if (st_pk3 == INST_ASSETS_NEWER ||
+                (worst_non_ok != INST_ASSETS_NEWER && st_pk3 == INST_ASSETS_OLDER) ||
+                worst_non_ok == INST_ASSETS_MISSING) {
+                worst_non_ok = st_pk3;
+                snprintf(worst_msg, sizeof worst_msg, "%s", msg);
+            }
+        }
+    }
+
+    /* Check if any non-catalog .pk3 exists in games_dir. */
+    if (!a->dump) {
+        DIR *dir = opendir(games_dir);
+        if (dir) {
+            for (struct dirent *e; (e = readdir(dir));) {
+                const size_t n = strlen(e->d_name);
+                if (e->d_name[0] == '.' || n < 5 || strcmp(e->d_name + n - 4, ".pk3") != 0)
+                    continue;
+                char pk3[INST_PATH];
+                if (join(pk3, sizeof pk3, games_dir, e->d_name))
+                    continue;
+                found_any_pk3 = true;
+                const InstDump *verified_dump = NULL;
+                char msg[512] = "";
+                const InstAssetsStatus st_pk3 = inst_assets_verify_pk3(game, pk3, &verified_dump, msg, sizeof msg);
+                if (st_pk3 == INST_ASSETS_OK && !a->dump) {
+                    a->dump = verified_dump;
+                    snprintf(a->cart, sizeof a->cart, "%s", pk3);
+                } else if (st_pk3 != INST_ASSETS_OK && worst_non_ok == INST_ASSETS_MISSING) {
+                    worst_non_ok = st_pk3;
+                    snprintf(worst_msg, sizeof worst_msg, "%s", msg);
+                }
+            }
+            closedir(dir);
+        }
+    }
+
+    if (a->dump && worst_non_ok != INST_ASSETS_NEWER)
+        return set(a, INST_ASSETS_OK, "verified");
+    if (found_any_pk3)
+        return set(a, worst_non_ok, worst_msg);
+    return set(a, INST_ASSETS_MISSING, "no extracted game packs");
 }
 
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog) {
-    char dir[INST_PATH];
-    clean_user(user);
-    if (join(dir, sizeof dir, user, MOTECH_PACK_BASE_DIR)) {
-        *assets = (InstAssets){0};
-        return set(assets, INST_ASSETS_IO, "path too long");
-    }
-    InstAssetsStatus status = check_dir(assets, game, dir, true);
+    InstAssetsStatus status = check_games_root(assets, game, user);
     if (status == INST_ASSETS_OK) {
-        if (!resolve_cart(assets, user))
-            return set(assets, INST_ASSETS_IO, "the selected mod cannot be mounted over the base pack");
+        if (mod_name[0]) {
+            char mod_dir[INST_PATH];
+            if (snprintf(mod_dir, sizeof mod_dir, "%s/" MOTECH_PACK_MODS_DIR "/%s", user, mod_name) >=
+                    (int)sizeof mod_dir ||
+                !is_dir(mod_dir))
+                return set(assets, INST_ASSETS_IO, "the selected mod cannot be mounted over the game pack");
+        }
         return status;
     }
-    if ((status == INST_ASSETS_MISSING || status == INST_ASSETS_DAMAGED) && prog && *prog) {
+    if (status == INST_ASSETS_MISSING && prog && *prog) {
         InstAssets shipped;
-        char other[INST_PATH];
-        if (!join(other, sizeof other, prog, MOTECH_PACK_BASE_DIR) &&
-            check_dir(&shipped, game, other, false) == INST_ASSETS_OK) {
+        if (check_games_root(&shipped, game, prog) == INST_ASSETS_OK) {
             shipped.predistributed = true;
             *assets = shipped;
             return INST_ASSETS_OK;
         }
     }
+    /* Detect retired legacy <user>/base/ tree so players get a clear upgrade notice. */
+    if (status == INST_ASSETS_MISSING) {
+        char old_base[INST_PATH];
+        if (!join(old_base, sizeof old_base, user, MOTECH_PACK_BASE_DIR) && is_dir(old_base)) {
+            char old_pack[INST_PATH], old_man[INST_PATH];
+            if ((!join(old_pack, sizeof old_pack, old_base, INST_PACK_FILE) && !access(old_pack, F_OK)) ||
+                (!join(old_man, sizeof old_man, old_base, "MANIFEST") && !access(old_man, F_OK))) {
+                return set(assets, INST_ASSETS_OLDER,
+                           "the game data was extracted by an older version. Supply your ROM again to extract it fresh");
+            }
+        }
+    }
     return status;
 }
 
-/* The importer's files of a dump that has an import recipe: written and validated in <dir>/.media, then moved into
- * dir beside the cartridge image. A dump without a recipe has no media to import. */
-static int import_media(const InstRom *rom, const char *dir) {
-    const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
-    if (!recipe)
-        return 0;
-    InstRom normalized = *rom;
-    if (recipe->initializer_count) {
-        normalized.bytes = normalize_initializers(rom, recipe);
-        if (!normalized.bytes)
-            return -1;
-    }
-    char media[INST_PATH];
-    int rc = join(media, sizeof media, dir, ".media") || mkdir(media, 0755);
-    if (!rc)
-        rc = inst_import_media(&normalized, recipe->layout, recipe->count, media, NULL);
-    if (!rc)
-        rc = inst_images_export_boot(media, normalized.bytes, normalized.size, write_product);
-    if (normalized.bytes != rom->bytes)
-        free(normalized.bytes);
-    for (size_t i = 0; !rc && i < sizeof RETAINED_TOPS / sizeof RETAINED_TOPS[0]; i++) {
-        char from[INST_PATH], to[INST_PATH];
-        rc = join(from, sizeof from, media, RETAINED_TOPS[i]) || join(to, sizeof to, dir, RETAINED_TOPS[i]) ||
-             rename(from, to);
-    }
-    if (!rc)
-        rc = rmdir(media);
-    if (rc) {
-        int saved = errno;
-        (void)remove_tree(media);
-        errno = saved;
-        return -1;
-    }
-    return 0;
-}
-
-int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom,
-                        InstProgress *progress, char *err, size_t capacity) {
+int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
+                            InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
+                            char *err, size_t capacity) {
     if (!rom || rom->kind != INST_ROM_SUPPORTED || !rom->dump) {
         snprintf(err, capacity, "only a supported dump can be extracted");
         return -1;
     }
-    char partial[INST_PATH], cart[INST_PATH], assets[INST_PATH], old[INST_PATH],
-        name[300], leaf[64];
-    snprintf(leaf, sizeof leaf, PARTIAL "%ld", (long)getpid());
-    cart_name(name, sizeof name, rom->dump);
-    if (join(partial, sizeof partial, user, leaf) ||
-        join(cart, sizeof cart, partial, name) || join(assets, sizeof assets, user, MOTECH_PACK_BASE_DIR)) {
-        snprintf(err, capacity, "path too long");
+    const char *gid = game_id_of(game);
+    if (inst_user_prepare_game(user, gid) != 0) {
+        snprintf(err, capacity, "cannot prepare %s/games/%s: %s", user, gid, strerror(errno));
         return -1;
     }
-    snprintf(leaf, sizeof leaf, OLD "%ld", (long)getpid());
-    if (join(old, sizeof old, user, leaf)) {
+    char games_dir[INST_PATH], tmp_pk3[INST_PATH], final_pk3[INST_PATH];
+    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user, gid) >= (int)sizeof games_dir ||
+        snprintf(tmp_pk3, sizeof tmp_pk3, "%s/.%s.pk3.tmp.%ld", games_dir, rom->dump->id, (long)getpid()) >=
+            (int)sizeof tmp_pk3 ||
+        snprintf(final_pk3, sizeof final_pk3, "%s/%s.pk3", games_dir, rom->dump->id) >= (int)sizeof final_pk3) {
         snprintf(err, capacity, "path too long");
         return -1;
     }
     if (progress) {
         atomic_store(&progress->total, (uint_fast64_t)rom->size);
         atomic_store(&progress->done, 0);
-    }
-    (void)remove_tree(partial);
-    InstManifest m;
-    manifest_for(&m, game, rom->dump, inst_order_name(rom->order), rom->sha256);
-    int rc = mkdir(partial, 0755) ? -1 : 0;
-    if (!rc)
-        rc = write_file(cart, rom->bytes, rom->size, progress, true);
-    if (!rc)
-        rc = import_media(rom, partial);
-    if (!rc)
-        rc = sync_dir(partial);
-    if (!rc)
-        fail_point("manifest", 0);
-    if (!rc)
-        rc = write_manifest(partial, &m);
-    if (!rc)
-        rc = sync_dir(user);
-    if (rc) {
-        int code = errno;
-        (void)remove_tree(partial);
-        if (rc > 0)
+        if (atomic_load(&progress->cancel))
             return 1;
-        snprintf(err, capacity, "cannot write %s: %s", partial, strerror(code));
+    }
+    (void)remove(tmp_pk3);
+    fail_point("bytes", 0);
+
+    InstManifest m;
+    manifest_for_pk3(&m, game, rom->dump, inst_order_name(rom->order));
+    size_t manifest_len = 0;
+    char *manifest_text = inst_manifest_text(&m, &manifest_len);
+    if (!manifest_text || !manifest_len) {
+        free(manifest_text);
+        snprintf(err, capacity, "cannot format pack.json");
         return -1;
     }
-    bool replaced = is_dir(assets);
-    if (replaced && rename(assets, old)) {
-        snprintf(err, capacity, "cannot move %s aside: %s", assets, strerror(errno));
-        (void)remove_tree(partial);
+
+    const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
+    int rc = 0;
+    if (recipe) {
+        InstRom normalized = *rom;
+        if (recipe->initializer_count) {
+            normalized.bytes = normalize_initializers(rom, recipe);
+            if (!normalized.bytes) {
+                free(manifest_text);
+                snprintf(err, capacity, "cannot normalize ROM initializers");
+                return -1;
+            }
+        }
+        fail_point("bytes", rom->size / 2);
+        rc = inst_import_media_pk3(&normalized, recipe->layout, recipe->count, manifest_text, manifest_len, tmp_pk3,
+                                   cb, cb_ctx, NULL, err, capacity);
+        if (normalized.bytes != rom->bytes)
+            free(normalized.bytes);
+    } else {
+        /* Synthetic test dump without a Rage Wars slice recipe: write clean metadata-only STORE .pk3 (no rom.z64). */
+        char zerr[256] = "";
+        InstZipWriter *w = inst_zip_writer_create(tmp_pk3, zerr, sizeof zerr);
+        if (!w) {
+            rc = -1;
+            snprintf(err, capacity, "cannot create %s: %s", tmp_pk3, zerr);
+        } else {
+            char meta[256];
+            int mn = snprintf(meta, sizeof meta, "{\"dump\":\"%s\",\"sha256\":\"%s\",\"size\":%u}\n", rom->dump->id,
+                              rom->sha256, (unsigned)rom->size);
+            if (cb)
+                cb(0.3f, "Writing pack metadata...", cb_ctx);
+            fail_point("bytes", rom->size / 2);
+            if (mn <= 0 || inst_zip_writer_add(w, "data/cart_meta.json", meta, (size_t)mn) != 0) {
+                rc = -1;
+                snprintf(err, capacity, "cannot add cart metadata to pk3");
+                inst_zip_writer_abort(w);
+            } else {
+                fail_point("manifest", 0);
+                if (inst_zip_writer_add(w, INST_PACK_FILE, manifest_text, manifest_len) != 0) {
+                    rc = -1;
+                    snprintf(err, capacity, "cannot add pack.json to pk3");
+                    inst_zip_writer_abort(w);
+                } else if (inst_zip_writer_finish(w, zerr, sizeof zerr) != 0) {
+                    rc = -1;
+                    snprintf(err, capacity, "cannot finalize pk3: %s", zerr);
+                } else if (cb) {
+                    cb(0.95f, "Verifying pack...", cb_ctx);
+                }
+            }
+        }
+    }
+    free(manifest_text);
+    if (rc) {
+        (void)remove(tmp_pk3);
+        return rc > 0 ? 1 : -1;
+    }
+    if (progress && atomic_load(&progress->cancel)) {
+        (void)remove(tmp_pk3);
+        return 1;
+    }
+    if (progress)
+        atomic_store(&progress->done, (uint_fast64_t)rom->size);
+
+    /* Verify completed .pk3 BEFORE atomic rename into place. */
+    const InstDump *checked = NULL;
+    char vmsg[512] = "";
+    if (inst_assets_verify_pk3(game, tmp_pk3, &checked, vmsg, sizeof vmsg) != INST_ASSETS_OK ||
+        checked != rom->dump) {
+        (void)remove(tmp_pk3);
+        snprintf(err, capacity, "extracted pack failed verification: %s", vmsg);
         return -1;
     }
+    fail_point("manifest", 0);
     fail_point("rename", 0);
-    if (rename(partial, assets)) {
-        snprintf(err, capacity, "cannot install %s: %s", assets, strerror(errno));
-        if (replaced)
-            (void)rename(old, assets);
-        (void)remove_tree(partial);
+#ifdef _WIN32
+    (void)remove(final_pk3);
+#endif
+    if (rename(tmp_pk3, final_pk3) != 0) {
+        snprintf(err, capacity, "cannot install %s: %s", final_pk3, strerror(errno));
+        (void)remove(tmp_pk3);
         return -1;
     }
-    (void)sync_dir(user);
-    if (replaced)
-        (void)remove_tree(old);
+    (void)sync_dir(games_dir);
+    if (out_pk3_path && out_pk3_cap)
+        snprintf(out_pk3_path, out_pk3_cap, "%s", final_pk3);
+    if (cb)
+        cb(1.0f, "Pack installed.", cb_ctx);
     return 0;
+}
+
+int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress, char *err,
+                        size_t capacity) {
+    return inst_assets_extract_pk3(game, user, rom, progress, NULL, NULL, NULL, 0, err, capacity);
 }

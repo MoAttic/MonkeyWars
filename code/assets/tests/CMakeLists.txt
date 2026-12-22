@@ -19,9 +19,16 @@ endfunction()
 assets_test(assets_test_pack_png test_pack_png.c ../pack_png.c ../pack_texture.c)
 target_link_libraries(assets_test_pack_png PRIVATE motech_pack)
 
-# Image and world texture loading, and a mod layer that overrides a base image.
+# Image and world texture loading, and a mod layer that overrides a .pk3 pack through Pack_Mount.
 assets_test(assets_test_pack_texture test_pack_texture.c ../pack_texture.c ../pack_png.c ../pack_plugin.c)
-target_link_libraries(assets_test_pack_texture PRIVATE motech_pack Threads::Threads)
+target_include_directories(assets_test_pack_texture PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_texture PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
+
+# Comprehensive unit test for STORE .pk3 mmap/pread, 4-tier VFS override priority, additive editions,
+# live zero-restart Pack_Reload, roms/ inbox consumption & rejection, and unified <USER_DIR> paths.
+assets_test(assets_test_pk3_vfs_inbox test_pk3_vfs_inbox.c ../pack_plugin.c)
+target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
 
 # The GLB model reader over com_json.
 assets_test(assets_test_pack_model test_pack_model.c ../pack_model.c ../../qcommon/com_json.c)

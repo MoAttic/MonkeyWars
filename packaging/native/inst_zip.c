@@ -3,11 +3,18 @@
  * Zip reading for a zipped ROM: the central directory, stored and deflate entries, CRC-32.
  * Written from RFC 1951 (canonical Huffman decoding by code counts) and the zip APPNOTE; no third-party code.
  */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "packaging/native/inst_zip.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 /* ---- inflate ---- */
 
@@ -267,6 +274,11 @@ static uint32_t crc32_of(const uint8_t *bytes, size_t size)
     return ~crc;
 }
 
+uint32_t inst_zip_crc32(const void *data, size_t size)
+{
+    return crc32_of(data ? (const uint8_t *)data : (const uint8_t *)"", size);
+}
+
 /* ---- zip ---- */
 
 typedef struct {
@@ -490,4 +502,327 @@ void *inst_zip_extract(InstZip *zip, size_t index, size_t maximum, size_t *size,
     out[e->size] = 0;
     *size = e->size;
     return out;
+}
+
+/* ---- Uncompressed STORE-mode .pk3 (ZIP) writer ---- */
+
+enum {
+    ZIP_WRITER_IOBUF = 256u * 1024u,
+    ZIP_ALIGN_BYTES = 8u,
+    ZIP_ALIGN_EXTRA_TAG = 0x4D54u /* "MT" MoTech alignment extra field */
+};
+
+typedef struct {
+    char *name;
+    uint16_t name_len;
+    uint32_t name_hash;
+    uint32_t crc;
+    uint32_t size;
+    uint32_t local_offset;
+} ZipWriteEntry;
+
+struct InstZipWriter {
+    FILE *file;
+    char *io_buf;
+    char *path;
+    uint64_t offset;
+    ZipWriteEntry *entries;
+    size_t count;
+    size_t cap;
+    uint32_t *hash_slots; /* 1-based entry index, 0 = empty */
+    size_t hash_cap;
+    bool failed;
+};
+
+static void write_le16(uint8_t *p, uint16_t v)
+{
+    p[0] = (uint8_t)(v & 0xffu);
+    p[1] = (uint8_t)((v >> 8) & 0xffu);
+}
+
+static void write_le32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v & 0xffu);
+    p[1] = (uint8_t)((v >> 8) & 0xffu);
+    p[2] = (uint8_t)((v >> 16) & 0xffu);
+    p[3] = (uint8_t)((v >> 24) & 0xffu);
+}
+
+static uint32_t fnv1a_name(const char *s)
+{
+    uint32_t h = 2166136261u;
+    for (; *s; ++s) {
+        h ^= (unsigned char)*s;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static bool valid_entry_name(const char *name)
+{
+    if (!name || !*name || *name == '/' || strchr(name, '\\')) return false;
+    const size_t len = strlen(name);
+    if (len > 4096u || name[len - 1] == '/') return false;
+    const char *p = name;
+    while (*p) {
+        const char *slash = strchr(p, '/');
+        const size_t seg = slash ? (size_t)(slash - p) : strlen(p);
+        if (seg == 0 || (seg == 1 && p[0] == '.') || (seg == 2 && p[0] == '.' && p[1] == '.')) return false;
+        if (!slash) break;
+        p = slash + 1;
+    }
+    return true;
+}
+
+static bool writer_rehash(InstZipWriter *w, size_t new_cap)
+{
+    uint32_t *slots = calloc(new_cap, sizeof *slots);
+    if (!slots) return false;
+    const size_t mask = new_cap - 1u;
+    for (size_t i = 0; i < w->count; ++i) {
+        size_t pos = w->entries[i].name_hash & mask;
+        while (slots[pos]) pos = (pos + 1u) & mask;
+        slots[pos] = (uint32_t)(i + 1u);
+    }
+    free(w->hash_slots);
+    w->hash_slots = slots;
+    w->hash_cap = new_cap;
+    return true;
+}
+
+static bool writer_has_name(const InstZipWriter *w, const char *name, uint32_t hash)
+{
+    if (!w->hash_cap) return false;
+    const size_t mask = w->hash_cap - 1u;
+    size_t pos = hash & mask;
+    while (w->hash_slots[pos]) {
+        const ZipWriteEntry *e = &w->entries[w->hash_slots[pos] - 1u];
+        if (e->name_hash == hash && strcmp(e->name, name) == 0) return true;
+        pos = (pos + 1u) & mask;
+    }
+    return false;
+}
+
+static void writer_free_inner(InstZipWriter *w)
+{
+    if (!w) return;
+    for (size_t i = 0; i < w->count; ++i) free(w->entries[i].name);
+    free(w->entries);
+    free(w->hash_slots);
+    free(w->io_buf);
+    free(w->path);
+    free(w);
+}
+
+InstZipWriter *inst_zip_writer_create(const char *path, char *error, size_t capacity)
+{
+    if (!path || !*path) {
+        fail(error, capacity, "invalid archive path");
+        errno = EINVAL;
+        return nullptr;
+    }
+    InstZipWriter *w = calloc(1, sizeof *w);
+    if (!w) {
+        fail(error, capacity, "out of memory");
+        errno = ENOMEM;
+        return nullptr;
+    }
+    w->path = malloc(strlen(path) + 1u);
+    w->io_buf = malloc(ZIP_WRITER_IOBUF);
+    if (!w->path || !w->io_buf || !writer_rehash(w, 1024u)) {
+        writer_free_inner(w);
+        fail(error, capacity, "out of memory");
+        errno = ENOMEM;
+        return nullptr;
+    }
+    strcpy(w->path, path);
+    w->file = fopen(path, "wb");
+    if (!w->file) {
+        const int saved = errno;
+        writer_free_inner(w);
+        fail(error, capacity, "cannot create archive file");
+        errno = saved;
+        return nullptr;
+    }
+    (void)setvbuf(w->file, w->io_buf, _IOFBF, ZIP_WRITER_IOBUF);
+    return w;
+}
+
+int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, size_t size)
+{
+    if (!w || w->failed || !valid_entry_name(name) || (size && !data)) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (size > 0xffffffffu || w->count >= 0xfffeu) {
+        w->failed = true;
+        errno = EFBIG;
+        return -1;
+    }
+    const size_t name_len = strlen(name);
+    const uint32_t hash = fnv1a_name(name);
+    if (writer_has_name(w, name, hash)) {
+        errno = EEXIST;
+        return -1;
+    }
+    /* Compute 8-byte payload alignment extra field (0 bytes if already aligned, else 4..11 bytes). */
+    const uint64_t after_name = w->offset + 30u + name_len;
+    const uint32_t rem = (uint32_t)(after_name & (ZIP_ALIGN_BYTES - 1u));
+    uint16_t extra_len = 0;
+    uint8_t extra[16] = {0};
+    if (rem != 0) {
+        const uint32_t need = ZIP_ALIGN_BYTES - rem;
+        extra_len = (uint16_t)(need < 4u ? need + ZIP_ALIGN_BYTES : need);
+        write_le16(extra, ZIP_ALIGN_EXTRA_TAG);
+        write_le16(extra + 2, (uint16_t)(extra_len - 4u));
+    }
+    const uint64_t entry_total = 30u + name_len + extra_len + (uint64_t)size;
+    if (w->offset > 0xffffffffu || w->offset + entry_total > 0xffffffffu) {
+        w->failed = true;
+        errno = EFBIG;
+        return -1;
+    }
+    if (w->count == w->cap) {
+        const size_t next = w->cap ? w->cap * 2u : 512u;
+        ZipWriteEntry *grown = realloc(w->entries, next * sizeof *grown);
+        if (!grown) {
+            w->failed = true;
+            errno = ENOMEM;
+            return -1;
+        }
+        w->entries = grown;
+        w->cap = next;
+    }
+    if ((w->count + 1u) * 10u >= w->hash_cap * 7u && !writer_rehash(w, w->hash_cap * 2u)) {
+        w->failed = true;
+        errno = ENOMEM;
+        return -1;
+    }
+    char *copy = malloc(name_len + 1u);
+    if (!copy) {
+        w->failed = true;
+        errno = ENOMEM;
+        return -1;
+    }
+    memcpy(copy, name, name_len + 1u);
+
+    const uint32_t crc = inst_zip_crc32(data, size);
+    uint8_t hdr[30] = {0};
+    write_le32(hdr + 0, 0x04034b50u); /* Local file header signature */
+    write_le16(hdr + 4, 20u);         /* Version needed: 2.0 */
+    write_le16(hdr + 6, 0x0800u);     /* UTF-8 filename flag */
+    write_le16(hdr + 8, 0u);          /* Compression method: 0 (STORE) */
+    write_le32(hdr + 14, crc);
+    write_le32(hdr + 18, (uint32_t)size);
+    write_le32(hdr + 22, (uint32_t)size);
+    write_le16(hdr + 26, (uint16_t)name_len);
+    write_le16(hdr + 28, extra_len);
+
+    if (fwrite(hdr, 1, sizeof hdr, w->file) != sizeof hdr ||
+        fwrite(name, 1, name_len, w->file) != name_len ||
+        (extra_len && fwrite(extra, 1, extra_len, w->file) != extra_len) ||
+        (size && fwrite(data, 1, size, w->file) != size)) {
+        const int saved = errno ? errno : EIO;
+        free(copy);
+        w->failed = true;
+        errno = saved;
+        return -1;
+    }
+    const size_t idx = w->count++;
+    w->entries[idx] = (ZipWriteEntry){
+        .name = copy,
+        .name_len = (uint16_t)name_len,
+        .name_hash = hash,
+        .crc = crc,
+        .size = (uint32_t)size,
+        .local_offset = (uint32_t)w->offset,
+    };
+    const size_t mask = w->hash_cap - 1u;
+    size_t pos = hash & mask;
+    while (w->hash_slots[pos]) pos = (pos + 1u) & mask;
+    w->hash_slots[pos] = (uint32_t)(idx + 1u);
+    w->offset += entry_total;
+    return 0;
+}
+
+size_t inst_zip_writer_count(const InstZipWriter *writer)
+{
+    return writer ? writer->count : 0;
+}
+
+void inst_zip_writer_abort(InstZipWriter *writer)
+{
+    if (!writer) return;
+    if (writer->file) {
+        (void)fclose(writer->file);
+        writer->file = nullptr;
+    }
+    if (writer->path) (void)remove(writer->path);
+    writer_free_inner(writer);
+}
+
+int inst_zip_writer_finish(InstZipWriter *w, char *error, size_t capacity)
+{
+    if (!w) {
+        fail(error, capacity, "null writer");
+        errno = EINVAL;
+        return -1;
+    }
+    if (w->failed || w->offset > 0xffffffffu) {
+        fail(error, capacity, "archive write failed");
+        inst_zip_writer_abort(w);
+        errno = EIO;
+        return -1;
+    }
+    const uint32_t cd_offset = (uint32_t)w->offset;
+    uint64_t cd_size = 0;
+    for (size_t i = 0; i < w->count; ++i) {
+        const ZipWriteEntry *e = &w->entries[i];
+        uint8_t cd[46] = {0};
+        write_le32(cd + 0, 0x02014b50u); /* Central directory header signature */
+        write_le16(cd + 4, 20u);         /* Version made by */
+        write_le16(cd + 6, 20u);         /* Version needed */
+        write_le16(cd + 8, 0x0800u);     /* UTF-8 filename flag */
+        write_le16(cd + 10, 0u);         /* Method: 0 (STORE) */
+        write_le32(cd + 16, e->crc);
+        write_le32(cd + 20, e->size);
+        write_le32(cd + 24, e->size);
+        write_le16(cd + 28, e->name_len);
+        write_le32(cd + 42, e->local_offset);
+        if (fwrite(cd, 1, sizeof cd, w->file) != sizeof cd ||
+            fwrite(e->name, 1, e->name_len, w->file) != e->name_len) {
+            fail(error, capacity, "cannot write archive directory");
+            inst_zip_writer_abort(w);
+            errno = EIO;
+            return -1;
+        }
+        cd_size += sizeof cd + e->name_len;
+    }
+    if (cd_size > 0xffffffffu || w->offset + cd_size + 22u > 0xffffffffu) {
+        fail(error, capacity, "archive exceeds 4 GiB zip limit");
+        inst_zip_writer_abort(w);
+        errno = EFBIG;
+        return -1;
+    }
+    uint8_t eocd[22] = {0};
+    write_le32(eocd + 0, 0x06054b50u);
+    write_le16(eocd + 8, (uint16_t)w->count);
+    write_le16(eocd + 10, (uint16_t)w->count);
+    write_le32(eocd + 12, (uint32_t)cd_size);
+    write_le32(eocd + 16, cd_offset);
+    int bad = fwrite(eocd, 1, sizeof eocd, w->file) != sizeof eocd || fflush(w->file);
+#ifndef _WIN32
+    if (!bad && fsync(fileno(w->file))) bad = 1;
+#endif
+    if (fclose(w->file)) bad = 1;
+    w->file = nullptr;
+    if (bad) {
+        if (w->path) (void)remove(w->path);
+        writer_free_inner(w);
+        fail(error, capacity, "cannot finalize archive");
+        errno = EIO;
+        return -1;
+    }
+    writer_free_inner(w);
+    return 0;
 }

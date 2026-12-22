@@ -801,7 +801,7 @@ extern u16 g_audioTransformBandEnds[];
 
 extern char g_menuOptionBit7DisabledText[];
 
-extern Shape g_collisionSurfaceExcludedFromTrace;
+extern struct CCollisionInfo2_t g_collisionSurfaceExcludedFromTrace;
 
 extern f32 g_weaponWheelScalePoolPrefix[2];
 

@@ -190,6 +190,12 @@ extern int Turret_Setup_DEATH();
 #include <stddef.h>
 extern CCollisionInfo2_t g_primaryCollisionContext, g_secondaryCollisionContext;
 extern CCollisionInfo2_t g_globalGameplayFlags, g_effectRenderDefaults;
+extern CCollisionInfo2_t g_particleCollisionProbeResult, g_defaultProbeMotionSettings;
+extern CCollisionInfo2_t g_playerCollisionProbe, g_supportingPlatformCollisionQuery;
+extern CCollisionInfo2_t g_portalDefaultCollisionQuery, g_portalModeCollisionQuery;
+extern CCollisionInfo2_t g_portalNoModelFlagCollisionQuery, g_portalAlternateCollisionQuery;
+extern CCollisionInfo2_t g_collisionSurfaceExcludedFromTrace, g_collisionNoDetachSettingsSecond;
+extern CCollisionInfo2_t g_defaultActorCollisionInfo;
 u32 collisionProfiles[0x560 / 4];
 
 CCollisionSetup_t g_collisionSetupTable[] = {
@@ -215,19 +221,19 @@ CCollisionSetup_t g_collisionSetupTable[] = {
     {&g_secondaryCollisionContext, 3429129, 0, 3, 3, -1535.99988f, 0.600000024f, 1.0f, 0.0f, 0.0f},
     {&g_primaryCollisionContext, 3166473, 0, 3, 3, 0.0f, 0.600000024f, 1.0f, 0.0f, 0.0f},
     {&collisionProfiles[338], 16, 0, 0, 0, 0.0f, 0.300000012f, 0.699999988f, 0.0f, 0.0f},
-    {&collisionProfiles[72], 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[48], 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[40], 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[16], 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[8], 114688, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[80], 2114568, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[32], 114688, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[136], 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[112], 0, 0, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_portalAlternateCollisionQuery, 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_portalNoModelFlagCollisionQuery, 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_portalModeCollisionQuery, 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_portalDefaultCollisionQuery, 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_particleCollisionProbeResult, 114688, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_playerCollisionProbe, 2114568, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_defaultProbeMotionSettings, 114688, 1, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_collisionNoDetachSettingsSecond, 0, 0, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_collisionSurfaceExcludedFromTrace, 0, 0, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     {&collisionProfiles[64], 3413256, 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[266], 1316104, 2, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_defaultActorCollisionInfo, 1316104, 2, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     {&collisionProfiles[322], 1053960, 1, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {&collisionProfiles[226], 1070377, 5, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {&g_supportingPlatformCollisionQuery, 1070377, 5, 1, 1, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     {0},
 };
 f32 g_fastHealthRegenerationTuning[2] = {
@@ -251,10 +257,10 @@ uintptr_t g_turretDispatchTable[64] = {
 };
 uintptr_t g_actionMotionDispatchTable[67] = {
     0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, (uintptr_t)Action_ClearBreakableState, 0x0, (uintptr_t)&collisionProfiles[266],
+    0x0, 0x0, 0x0, (uintptr_t)Action_ClearBreakableState, 0x0, (uintptr_t)&g_defaultActorCollisionInfo,
     (uintptr_t)Actionai_UpdateTriggerFlag, 0x3f800000, 0x0, 0x0, 0x1, (uintptr_t)Action_SetBreakableState,
-    (uintptr_t)Action_UpdateBreakableProximity, (uintptr_t)&collisionProfiles[266], (uintptr_t)Actionai_UpdateHealthFlag, 0x3f800000, 0x0, 0x0,
-    0x2, (uintptr_t)Actionai_SetDrawHandler, (uintptr_t)Actionai_ClearMotionFlags, (uintptr_t)&collisionProfiles[266], 0x0, 0x3f800000,
+    (uintptr_t)Action_UpdateBreakableProximity, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)Actionai_UpdateHealthFlag, 0x3f800000, 0x0, 0x0,
+    0x2, (uintptr_t)Actionai_SetDrawHandler, (uintptr_t)Actionai_ClearMotionFlags, (uintptr_t)&g_defaultActorCollisionInfo, 0x0, 0x3f800000,
     0x0, 0x0, 0xffffffff, 0x0, 0x0, 0x0,
     0x0, 0x0, 0x0, 0x0, (uintptr_t)Actionai_InitBreakableMotion, (uintptr_t)Action_ActivateBreakableState,
     0x0, 0x0, (uintptr_t)Action_RequestStateOn, (uintptr_t)Actionai_EnableTrigger, (uintptr_t)Action_RequestStateOff, (uintptr_t)Actionai_DisableTrigger,
@@ -274,10 +280,10 @@ uintptr_t g_actionEnterDispatchTable[40] = {
 };
 uintptr_t g_damageDispatchTable[60] = {
     0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, 0x0, (uintptr_t)&collisionProfiles[266],
+    0x0, 0x0, 0x0, 0x0, 0x0, (uintptr_t)&g_defaultActorCollisionInfo,
     (uintptr_t)DamageAI_GetActivationSound, 0x3f800000, 0x0, 0x0, 0x1, (uintptr_t)DamageAI_ActivateActor,
-    (uintptr_t)DamageAI_ClearCollisionFlagsOnHit, (uintptr_t)&collisionProfiles[266], (uintptr_t)DamageAI_GetActivationMode, 0x3f800000, 0x0, 0x0,
-    0x2, (uintptr_t)Device_RespondToActivation, (uintptr_t)Device_ClearCollisionFlagsOnHit, (uintptr_t)&collisionProfiles[266], (uintptr_t)DamageAI_GetDefinitionValue, 0x3f800000,
+    (uintptr_t)DamageAI_ClearCollisionFlagsOnHit, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)DamageAI_GetActivationMode, 0x3f800000, 0x0, 0x0,
+    0x2, (uintptr_t)Device_RespondToActivation, (uintptr_t)Device_ClearCollisionFlagsOnHit, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)DamageAI_GetDefinitionValue, 0x3f800000,
     0x0, 0x0, 0xffffffff, 0x0, 0x0, 0x0,
     0x0, 0x0, 0x0, 0x0, (uintptr_t)DamageAI_InitializeDispatch, (uintptr_t)DamageAI_RequestCurrentActorState,
     0x0, 0x0, (uintptr_t)Device_RequestAndSetActiveState, (uintptr_t)Device_EnableTriggerActor, (uintptr_t)Link_ClearActorStateBit, 0x0,
@@ -295,7 +301,7 @@ uintptr_t g_spawnActorDispatchTable[41] = {
 };
 uintptr_t g_movingMotionDispatchTable[44] = {
     0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, (uintptr_t)MovingAI_DeviceHealthNoOp, (uintptr_t)&collisionProfiles[266],
+    0x0, 0x0, 0x0, 0x0, (uintptr_t)MovingAI_DeviceHealthNoOp, (uintptr_t)&g_defaultActorCollisionInfo,
     (uintptr_t)MovingAI_GetDeviceHealth, 0x3f800000, 0x0, 0x0, 0xffffffff, 0x0,
     0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
     (uintptr_t)MovingAI_InitializeMotionDispatch, (uintptr_t)MovingAI_InitializeDeviceHealth, 0x0, 0x0, (uintptr_t)Triggered_StartTriggerAnimation, 0x0,
@@ -540,9 +546,9 @@ struct ActionState g_playerSpecialAnimationTable[] = {
     {Player_ResetObjectVelocity, Player_EmptyHandlerAfterResetObjectVelocity_de, &collisionProfiles[298], {524288, 24100, 131072}},
     {Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de, Player_AimPreviousPositionAtReset, &collisionProfiles[338], {1048576, 24100, 131072}},
     {Playerai_ResetPlayerAfterDeath, Player_EmptyHandlerAfterAimPreviousPositionAtReset_de, &collisionProfiles[210], {0, 0, 65536}},
-    {Player_ResetStunAndReleaseHandles, NULL, &collisionProfiles[266], {0, 0, 65536}},
-    {Player_ResetStunFlags, Player_EmptyHandlerAfterResetStunFlags_de, &collisionProfiles[266], {0, 0, 65536}},
-    {Playerai_BeginRoundEndWait, Playerai_UpdateRoundEndWait, &collisionProfiles[266], {0, 0, 65536}},
+    {Player_ResetStunAndReleaseHandles, NULL, &g_defaultActorCollisionInfo, {0, 0, 65536}},
+    {Player_ResetStunFlags, Player_EmptyHandlerAfterResetStunFlags_de, &g_defaultActorCollisionInfo, {0, 0, 65536}},
+    {Playerai_BeginRoundEndWait, Playerai_UpdateRoundEndWait, &g_defaultActorCollisionInfo, {0, 0, 65536}},
     {Playerai_StartSequenceTen, Playerai_UpdateSequence50Wait, &collisionProfiles[210], {0, 7000, 65536}},
     {Playerai_StartSequence30, Playerai_UpdateSequence40Wait, &collisionProfiles[210], {0, 7100, 65536}},
     {Playerai_StartSequence70, Playerai_UpdateSequence60Wait, &collisionProfiles[210], {0, 7101, 65536}},

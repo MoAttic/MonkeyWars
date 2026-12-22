@@ -41,6 +41,6 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
         }
     }
     if (owner->selected != 0) {
-        return Cache_RequestResource(0,owner->selected,owner->selected,owner->size,0,0,Geometry_ExpandBasicModel,s_statModelText,0);
+        return Cache_RequestResource(0,owner->selected,owner->selected,owner->size,0,0,Geometry_ExpandBasicModel,s_statModelText,1);
     } else { return 0; }
 }

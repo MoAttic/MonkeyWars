@@ -372,6 +372,7 @@ void * g_actorTriggerDispatchTables[] = {
 
 #include "COMMON/PLAYER_ACTION_STATE.H"
 extern unsigned int collisionProfiles[0x560 / 4];
+extern struct CCollisionInfo2_t g_globalGameplayFlags, g_defaultActorCollisionInfo;
 struct ActionState g_playerActionStateHandlers[] = {
     {Player_ZeroBodyVelocity, Player_UpdateFlyMode, &collisionProfiles[338], {0, 1, 131072}},
     {NULL, Player_UpdateFlyMode, &collisionProfiles[338], {0, 1, 131072}},
@@ -382,8 +383,8 @@ struct ActionState g_playerActionStateHandlers[] = {
     {NULL, Player_UpdateJumpAirMotion, &collisionProfiles[120], {2048, 2030, 131072}},
     {Player_BeginLateralLeap, Player_UpdateLateralLeap, &collisionProfiles[298], {0, 2030, 131072}},
     {NULL, Player_UpdateLeapMotion, &collisionProfiles[298], {0, 2030, 131072}},
-    {Player_ClearGlobalFlagBit, Player_UpdateWadingState, &collisionProfiles[282], {128, 2210, 131072}},
-    {Player_ClearGlobalFlagBit, Player_UpdateWadingState, &collisionProfiles[282], {128, 2210, 196608}},
+    {Player_ClearGlobalFlagBit, Player_UpdateWadingState, &g_globalGameplayFlags, {128, 2210, 131072}},
+    {Player_ClearGlobalFlagBit, Player_UpdateWadingState, &g_globalGameplayFlags, {128, 2210, 196608}},
     {Player_AbsorbImpact, Player_UpdateFloatingState, &collisionProfiles[0], {64, 2210, 131072}},
     {Player_AbsorbImpact, Player_UpdateFloatingState, &collisionProfiles[0], {64, 2210, 196608}},
     {Player_DampMotion, Player_UpdateFloatPose, &collisionProfiles[128], {0, 2010, 131072}},
@@ -392,9 +393,9 @@ struct ActionState g_playerActionStateHandlers[] = {
     {Player_ResetObjectVelocity, Player_EmptyHandlerAfterResetObjectVelocity_de, &collisionProfiles[298], {524288, 1, 131072}},
     {Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de, Player_AimPreviousPositionAtReset, &collisionProfiles[338], {1048576, 1, 131072}},
     {Playerai_ResetPlayerAfterDeath, Player_EmptyHandlerAfterAimPreviousPositionAtReset_de, &collisionProfiles[210], {0, 0, 65536}},
-    {Player_ResetStunAndReleaseHandles, NULL, &collisionProfiles[266], {0, 0, 65536}},
-    {Player_ResetStunFlags, Player_EmptyHandlerAfterResetStunFlags_de, &collisionProfiles[266], {0, 0, 65536}},
-    {Playerai_BeginRoundEndWait, Playerai_UpdateRoundEndWait, &collisionProfiles[266], {0, 0, 65536}},
+    {Player_ResetStunAndReleaseHandles, NULL, &g_defaultActorCollisionInfo, {0, 0, 65536}},
+    {Player_ResetStunFlags, Player_EmptyHandlerAfterResetStunFlags_de, &g_defaultActorCollisionInfo, {0, 0, 65536}},
+    {Playerai_BeginRoundEndWait, Playerai_UpdateRoundEndWait, &g_defaultActorCollisionInfo, {0, 0, 65536}},
     {Playerai_StartSequenceTen, Playerai_UpdateSequence50Wait, &collisionProfiles[210], {0, 7000, 65536}},
     {Playerai_StartSequence30, Playerai_UpdateSequence40Wait, &collisionProfiles[210], {0, 7100, 65536}},
     {Playerai_StartSequence70, Playerai_UpdateSequence60Wait, &collisionProfiles[210], {0, 7101, 65536}},

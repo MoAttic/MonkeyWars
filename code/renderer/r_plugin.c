@@ -44,6 +44,18 @@ static struct {
     MoTechCamera camera;
     R_Draw **draws;
     size_t draw_count, draw_capacity;
+    R_Vertex *batch_vertices;
+    size_t batch_vertex_count, batch_vertex_capacity;
+    uint32_t *batch_indices;
+    size_t batch_index_count, batch_index_capacity;
+    R_MaterialHandle batch_material;
+    R_Viewport batch_viewport;
+    R_Scissor batch_scissor;
+    bool batch_active;
+    const uint8_t *last_tex_rgba;
+    uint32_t last_tex_w, last_tex_h;
+    uint64_t last_tex_epoch;
+    R_TextureHandle last_tex_handle;
     R_Pass *passes;
     size_t pass_count, pass_capacity;
     R_Build build;
@@ -97,6 +109,10 @@ static void drop_recording(void) {
     for (size_t i = 0; i < frame.draw_count; ++i)
         R_DrawFree(frame.draws[i]);
     frame.draw_count = 0;
+    frame.batch_vertex_count = 0;
+    frame.batch_index_count = 0;
+    frame.batch_active = false;
+    frame.last_tex_rgba = nullptr;
     frame.pass_count = 0;
 }
 
@@ -154,6 +170,8 @@ void R_PluginShutdown(void) {
     drop_recording();
     R_HudFrameBegin();
     free(frame.draws);
+    free(frame.batch_vertices);
+    free(frame.batch_indices);
     free(frame.passes);
     R_BuildRelease(&frame.build);
     R_Free(&frame.commands);
@@ -233,9 +251,20 @@ static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
     if (image) {
         if (!image->rgba || image->width == 0 || image->height == 0)
             return fail(MOTECH_ERR_INVALID, "image has no pixels or no size");
-        texture = R_RegisterTexture(image->width, image->height, image->rgba);
-        if (texture == R_TEXTURE_NONE)
-            return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
+        const uint64_t epoch = R_RegistryEpoch();
+        if (frame.last_tex_rgba == image->rgba && frame.last_tex_w == image->width &&
+            frame.last_tex_h == image->height && frame.last_tex_epoch == epoch) {
+            texture = frame.last_tex_handle;
+        } else {
+            texture = R_RegisterTexture(image->width, image->height, image->rgba);
+            if (texture == R_TEXTURE_NONE)
+                return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
+            frame.last_tex_rgba = image->rgba;
+            frame.last_tex_w = image->width;
+            frame.last_tex_h = image->height;
+            frame.last_tex_epoch = epoch;
+            frame.last_tex_handle = texture;
+        }
     }
     R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.depth_test = false;
@@ -259,19 +288,78 @@ static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
  * @param viewport Viewport the vertices were written for.
  * @return MOTECH_OK, MOTECH_ERR_INVALID when the draw is not valid or MOTECH_ERR_NOMEM.
  */
-static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
-                     R_MaterialHandle material, MoTechViewport viewport) {
+static bool grow_to(void **array, size_t *capacity, size_t need, size_t element) {
+    if (need <= *capacity)
+        return true;
+    size_t next = *capacity ? *capacity * 2 : 64;
+    while (next < need) {
+        if (next > SIZE_MAX / 2) {
+            next = need;
+            break;
+        }
+        next *= 2;
+    }
+    if (next > SIZE_MAX / element)
+        return false;
+    void *bigger = realloc(*array, next * element);
+    if (!bigger)
+        return false;
+    *array = bigger;
+    *capacity = next;
+    return true;
+}
+
+/**
+ * Flushes the active coalesced 2D draw run into frame.draws[].
+ *
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
+ */
+static int flush_batch(void) {
+    if (!frame.batch_active || frame.batch_index_count == 0) {
+        frame.batch_vertex_count = 0;
+        frame.batch_index_count = 0;
+        frame.batch_active = false;
+        return MOTECH_OK;
+    }
     R_Draw draw;
     R_DrawInit(&draw);
-    draw.vertices = vertices;
-    draw.vertex_count = vertex_count;
-    draw.indices = indices;
-    draw.index_count = index_count;
-    draw.material = material;
+    draw.vertices = frame.batch_vertices;
+    draw.vertex_count = frame.batch_vertex_count;
+    draw.indices = frame.batch_indices;
+    draw.index_count = frame.batch_index_count;
+    draw.material = frame.batch_material;
     draw.ref_width = (float)frame.width;
     draw.ref_height = (float)frame.height;
-    draw.viewport = (R_Viewport){(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
-                                 0.0f, 1.0f, true};
+    draw.viewport = frame.batch_viewport;
+    draw.scissor = frame.batch_scissor;
+    if (!grow((void **)&frame.draws, &frame.draw_capacity, frame.draw_count, sizeof *frame.draws))
+        return fail(MOTECH_ERR_NOMEM, "no memory to record the draw");
+    R_Draw *owned = R_DrawClone(&draw);
+    if (!owned)
+        return fail(MOTECH_ERR_INVALID, "the draw is not valid");
+    frame.draws[frame.draw_count++] = owned;
+    frame.batch_vertex_count = 0;
+    frame.batch_index_count = 0;
+    frame.batch_active = false;
+    return MOTECH_OK;
+}
+
+/**
+ * Stores one triangle list into the active 2D batch, coalescing consecutive draws that share material, viewport and
+ * scissor into one R_Draw so glyph runs and tiled skins submit in one pass instead of one per quad.
+ *
+ * @param vertices Vertices in clip space of the viewport.
+ * @param vertex_count Number of vertices.
+ * @param indices Triangle list indices.
+ * @param index_count Number of indices.
+ * @param material Material of the draw.
+ * @param viewport Viewport the vertices were written for.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID when the draw is not valid or MOTECH_ERR_NOMEM.
+ */
+static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
+                     R_MaterialHandle material, MoTechViewport viewport) {
+    const R_Viewport vp = {(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
+                           0.0f, 1.0f, true};
     const int64_t x0 = viewport.x > 0 ? viewport.x : 0, y0 = viewport.y > 0 ? viewport.y : 0;
     const int64_t x1 = (int64_t)viewport.x + viewport.width < (int64_t)frame.width ? (int64_t)viewport.x + viewport.width
                                                                                    : (int64_t)frame.width;
@@ -280,13 +368,31 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
                            : (int64_t)frame.height;
     if (x1 <= x0 || y1 <= y0)
         return MOTECH_OK; /* the viewport lies outside the target: nothing can show */
-    draw.scissor = (R_Scissor){(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
-    if (!grow((void **)&frame.draws, &frame.draw_capacity, frame.draw_count, sizeof *frame.draws))
-        return fail(MOTECH_ERR_NOMEM, "no memory to record the draw");
-    R_Draw *owned = R_DrawClone(&draw);
-    if (!owned)
-        return fail(MOTECH_ERR_INVALID, "the draw is not valid");
-    frame.draws[frame.draw_count++] = owned;
+    const R_Scissor sc = {(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
+    const bool same_run = frame.batch_active && frame.batch_material == material &&
+                          memcmp(&frame.batch_viewport, &vp, sizeof vp) == 0 &&
+                          memcmp(&frame.batch_scissor, &sc, sizeof sc) == 0 &&
+                          frame.batch_vertex_count <= (size_t)UINT32_MAX - vertex_count;
+    if (!same_run) {
+        const int flushed = flush_batch();
+        if (flushed != MOTECH_OK)
+            return flushed;
+        frame.batch_material = material;
+        frame.batch_viewport = vp;
+        frame.batch_scissor = sc;
+        frame.batch_active = true;
+    }
+    if (!grow_to((void **)&frame.batch_vertices, &frame.batch_vertex_capacity, frame.batch_vertex_count + vertex_count,
+                 sizeof *frame.batch_vertices) ||
+        !grow_to((void **)&frame.batch_indices, &frame.batch_index_capacity, frame.batch_index_count + index_count,
+                 sizeof *frame.batch_indices))
+        return fail(MOTECH_ERR_NOMEM, "no memory to coalesce the 2D draw batch");
+    const uint32_t base = (uint32_t)frame.batch_vertex_count;
+    memcpy(&frame.batch_vertices[frame.batch_vertex_count], vertices, vertex_count * sizeof *vertices);
+    for (size_t i = 0; i < index_count; ++i)
+        frame.batch_indices[frame.batch_index_count + i] = indices[i] + base;
+    frame.batch_vertex_count += vertex_count;
+    frame.batch_index_count += index_count;
     return MOTECH_OK;
 }
 
@@ -366,7 +472,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
 int R_FramePass(const R_Pass *pass) {
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    if (frame.draw_count != 0)
+    if (frame.draw_count != 0 || frame.batch_active)
         return fail(MOTECH_ERR_INVALID, "native passes must come before the 2D draws of a frame");
     if (!pass || !R_ValidatePass(pass))
         return fail(MOTECH_ERR_INVALID, "the pass is not valid");
@@ -424,6 +530,9 @@ static int build_commands(void) {
         if (!R_SubmitPass(&frame.commands, &frame.passes[i]))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
     }
+    const int flushed = flush_batch();
+    if (flushed != MOTECH_OK)
+        return flushed;
     if (frame.draw_count != 0) {
         if (!R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count,
                            frame.width, frame.height, clear, R_TEXFILTER_HARDWARE))

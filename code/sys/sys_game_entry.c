@@ -838,12 +838,13 @@ static int run_engine(const SysOptions *options) {
     Com_ThreadingSettings threading;
     if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
         goto done;
-    /* The thread layout is read once here, before the loaders, the audio device and the frame loop start. */
-    if (!Com_ThreadsStart(&threading))
-        fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
     if (Sys_FrameOpen(engine, options->offscreen) != MOTECH_OK)
         goto done;
     window = true;
+    /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
+     * worker threads still attached. */
+    if (!Com_ThreadsStart(&threading))
+        fprintf(stderr, "threads: the worker pool did not start, jobs run on the thread that asks\n");
     const char *fs_game = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
     if (!fs_game || register_plugins(fs_game) != MOTECH_OK)
         goto done;

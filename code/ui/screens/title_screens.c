@@ -22,10 +22,8 @@ static const struct {
     {"continue", "Continue"},
     {"press_any_button", "Press Any Button"},
     {"menu_caption", "Main Menu"},
-    {"one_player", "One Player"},
     {"multiplayer", "Multiplayer"},
     {"trials", "Trials"},
-    {"catalog", "Trial Catalog"},
     {"stats", "Player Stats"},
     {"options", "Options"},
     {"controller_pak", "Controller Pak"},
@@ -155,10 +153,8 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static MwuiNode cover;
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "menu_caption"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_ONE_PLAYER, .text_key = "one_player"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_MULTIPLAYER, .text_key = "multiplayer"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_TRIALS, .text_key = "trials"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_CATALOG, .text_key = "catalog"},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_MULTIPLAYER, .text_key = "multiplayer"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_STATS, .text_key = "stats"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_OPTIONS, .text_key = "options"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_PAK, .text_key = "controller_pak"},
@@ -176,7 +172,7 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
         *focus_id = TITLE_ID_NONE;
         return &cover;
     }
-    *focus_id = TITLE_ID_MAIN_ONE_PLAYER;
+    *focus_id = TITLE_ID_MAIN_TRIALS;
     return &root;
 }
 

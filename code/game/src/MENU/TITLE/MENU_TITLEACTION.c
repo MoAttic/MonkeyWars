@@ -20,7 +20,6 @@
 /* The pages the main menu leaves to. */
 enum {
     PAGE_CHARACTER_SELECT = 7,
-    PAGE_TRIAL_CATALOG = 10,
     PAGE_PLAYER_STATS = 16,
     PAGE_PAK = 19,
     PAGE_CHEATS = 28,
@@ -32,8 +31,6 @@ enum {
 /* The voice of the whoosh cue, or zero when none sounds. */
 static uint32_t whoosh_voice;
 
-extern void Frontend_SeatOnePlayer(void);
-extern void Frontend_SeatCatalogPlayer(void);
 extern void Frontend_EnsureStatsProfile(void);
 extern void Frontend_ResetPlayedLevels(void);
 extern int Frontend_BeginTitleFade(void);
@@ -134,16 +131,10 @@ static int title_menu(const MwuiAction *action) {
         return MOTECH_OK;
     }
     switch (action->id) {
-    case TITLE_ID_MAIN_ONE_PLAYER:
-        Frontend_SeatOnePlayer();
-        return title_go(TITLE_OWNER_MAIN, PAGE_CHARACTER_SELECT);
-    case TITLE_ID_MAIN_MULTIPLAYER:
-        return title_go(TITLE_OWNER_MAIN, PAGE_MULTIPLAYER);
     case TITLE_ID_MAIN_TRIALS:
         return title_go(TITLE_OWNER_MAIN, PAGE_TRIALS);
-    case TITLE_ID_MAIN_CATALOG:
-        Frontend_SeatCatalogPlayer();
-        return title_go(TITLE_OWNER_MAIN, PAGE_TRIAL_CATALOG);
+    case TITLE_ID_MAIN_MULTIPLAYER:
+        return title_go(TITLE_OWNER_MAIN, PAGE_MULTIPLAYER);
     case TITLE_ID_MAIN_STATS:
         Frontend_EnsureStatsProfile();
         return title_go(TITLE_OWNER_MAIN, PAGE_PLAYER_STATS);

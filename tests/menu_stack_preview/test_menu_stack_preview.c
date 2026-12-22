@@ -124,7 +124,17 @@ static void test_whoosh_cover(void) {
     assert(strcmp(root->children[0].text_key, want) == 0);
     TitleWhoosh_Reset();
     root = main_def->build(main_def->state, &focus);
-    assert(focus == TITLE_ID_MAIN_ONE_PLAYER && root->child_count > 1);
+    assert(focus == TITLE_ID_MAIN_TRIALS && root->child_count > 1);
+    {
+        /* After the sweep the focus is row 0 and the rows run in the cartridge order. */
+        static const int order[] = {TITLE_ID_MAIN_TRIALS, TITLE_ID_MAIN_MULTIPLAYER, TITLE_ID_MAIN_STATS,
+                                    TITLE_ID_MAIN_OPTIONS, TITLE_ID_MAIN_PAK,        TITLE_ID_MAIN_QUIT};
+        const MwuiNode *panel = &root->children[1];
+        assert(panel->kind == MWUI_PANEL && panel->child_count == 1 + sizeof order / sizeof order[0]);
+        for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i) {
+            assert(panel->children[1 + i].kind == MWUI_BUTTON && panel->children[1 + i].id == order[i]);
+        }
+    }
     puts("ok: the main menu shows the whoosh frame in the sweep");
 }
 

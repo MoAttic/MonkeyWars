@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -38,8 +37,6 @@ extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_Damage
 
 
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, Carrier)
 
 
 extern s32 Gobjinst_FindNearestBoneBounds(ActorEventsComputeDamageScale *, CVector3, Shield *);
@@ -65,8 +62,6 @@ extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 
 extern f32 k_playerEventClipScale;
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void Player_TransformPointByViewOrOwnerMatrix(SharedPlayer *, CVector3 *);
 
@@ -174,7 +169,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     CQuatern rotation;
     s32 unused;
 
-    if (((uintptr_t)(target->views5DC.view5DC_5.rider))== 0) {
+    if (((uintptr_t)(target->view))== 0) {
 #line 167
         return;
     }
@@ -184,11 +179,11 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     v.y = direction.y;
     v.z = direction.z;
     Player_TransformPointByViewOrOwnerMatrix(player, &v);
-    v.x -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.x;
+    v.x -= ((struct TurretRiderTargetView *)(player->view))->position.x;
 #line 175
-    v.y -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.y;
+    v.y -= ((struct TurretRiderTargetView *)(player->view))->position.y;
 #line 176
-    v.z -= ((struct TurretRiderTargetView *)(player->views5DC.view5DC_5.rider))->position.z;
+    v.z -= ((struct TurretRiderTargetView *)(player->view))->position.z;
 #line 177
     rotation = Graphu64_BuildDirectionQuaternion(&v);
     InstHdr_CopyActorPositionAndModel(actor, position, &point, &unused, 0, 1);
@@ -201,7 +196,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     point.x = 0;
     point.y = 0;
     point.z = 0;
-    CScene_StartEventClips(&g_world, &((ControllerProfile *)((ControllerProfile *)(player->views5E8.view698_37.emitter)))->effectPool, 3, *(CVector3 *)&point, k_playerEventClipHeightAndAngle[1], k_playerEventClipScale);
+    CScene_StartEventClips(&g_world, &((ControllerProfile *)((ControllerProfile *)(player->controller)))->effectPool, 3, *(CVector3 *)&point, k_playerEventClipHeightAndAngle[1], k_playerEventClipScale);
 #line 189
 }
 
@@ -273,8 +268,8 @@ void Events_RequestActorPosition(void *source, void *target, s32 kind, CVector3 
     __builtin_memcpy(&positionParams, &positionParamsBits, sizeof positionParams);
     s32 mode = positionParams.first;
     LevelActor *actor = (LevelActor *)target;
-    (((Player *)(actor->controller)))->requestedPosition = position;
+    (((SharedPlayer *)(actor->behavior.animation)))->requestedPosition = position;
 #line 251
-    Weapon_SpawnTargetPlayerFireEffect(actor, ((s32)(&actor->behaviorFlags)), mode);
+    Weapon_SpawnTargetPlayerFireEffect(actor, ((s32)(&actor->behavior.flags)), mode);
 #line 252
 }

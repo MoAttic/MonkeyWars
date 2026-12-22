@@ -108,13 +108,13 @@ void Scene_UpdateActorsAndRoundState(void *world) {
             }
             object = next_object;
             objectp++;
-            flags = ((Shared_Actor *)object)->weaponFlags;
+            flags = ((Shared_Actor *)object)->flags;
             saved_delta = g_frameElapsedTime;
             count++;
             if (!(flags & skip_mask)) {
                 Gobjinst_UpdateActorController(object);
             }
-            if ((((Shared_Actor *)object)->weaponFlags & remove_mask) == remove_value) {
+            if ((((Shared_Actor *)object)->flags & remove_mask) == remove_value) {
                 Gobjinst_UpdateActorRootDisplacement(object);
             }
             g_frameElapsedTime = saved_delta;
@@ -160,7 +160,7 @@ first_pass_done:
             saved_delta = g_frameElapsedTime;
             Gobjinst_UpdateActorController(object);
             count++;
-            if (((Shared_Actor *)object)->weaponFlags & 0x2000) {
+            if (((Shared_Actor *)object)->flags & 0x2000) {
                 Gobjinst_UpdateActorRootDisplacement(object);
             }
             g_frameElapsedTime = saved_delta;

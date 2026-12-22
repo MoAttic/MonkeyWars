@@ -40,8 +40,6 @@ extern unsigned char g_portalModeCollisionQuery[];
 extern unsigned char g_portalNoModelFlagCollisionQuery[];
 #define g_portalNoModelFlagCollisionQuery STORAGE_VIEW(g_portalNoModelFlagCollisionQuery, char)
 
-extern struct CollisionQuery g_portalAlternateCollisionQuery;
-#define g_portalAlternateCollisionQuery STORAGE_VIEW(g_portalAlternateCollisionQuery, char)
 
 extern s32 Insthdr_GetModelCollisionFlag1(ActorInstanceHeader *);
 
@@ -52,8 +50,6 @@ extern s32 Insthdr_GetModelCollisionFlag8(ActorInstanceHeader *);
 
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, CollisionState)
 
 extern int InstHdr_GetActorMotionIndex(void *record);
 
@@ -113,7 +109,7 @@ static inline void *body_setup(char *obj) {
             if (player == obj) {
                 return 0;
             }
-            if ((char *)&((SharedPlayer *)player)->views1C.view2E8_27.weapon == obj) {
+            if ((char *)&((SharedPlayer *)player)->weapon == obj) {
                 return &g_actorDefinitionTable;
             }
         }
@@ -233,8 +229,8 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     ((LevelActor *)obj)->state139 = 0;
     ((LevelActor *)obj)->state138 = 0;
     ((LevelActor *)obj)->renderFlags = 0x17800074;
-    Gastate_ResetAnimationReference(&((LevelActor *)obj)->animationTime);
-    Gastate_ResetAnimationReference((char *)&((LevelActor *)obj)->animationReference);
+    Gastate_ResetAnimationReference(&((LevelActor *)obj)->currentTrack.time);
+    Gastate_ResetAnimationReference((char *)&((LevelActor *)obj)->previousTrack.time);
     Gobjinst_QueueAnimation(obj, 0);
     ((LevelActor *)obj)->flags = (((LevelActor *)obj)->flags & ~0x400) | 0x2100;
     Graphu64_IdentityMatrix(&((LevelActor *)obj)->transform);
@@ -254,24 +250,24 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     delay = 0;
 
     Actor_InitSpawnedActor((LevelActor *)obj, &((LevelActor *)obj)->behavior, body_setup(obj));
-    if (((LevelActor *)obj)->collisionEnabled != 0) {
-        lean = -((LevelActor *)obj)->lean;
+    if (((LevelActor *)obj)->behavior.entry != 0) {
+        lean = -((LevelActor *)obj)->behavior.state_result;
     }
-    ((((LevelActor *)obj)->controller) = (void *)(0));
+    ((((LevelActor *)obj)->behavior.animation) = (void *)(0));
 #line 247
     if (effect != -1) {
-        Playerai_InitializeRouteCursor(&((LevelActor *)obj)->routeCursor, effect, &((LevelActor *)obj)->position0);
+        Playerai_InitializeRouteCursor(&((LevelActor *)obj)->behavior.routeCursor, effect, &((LevelActor *)obj)->position0);
     }
     world = &g_world;
     Gobjinst_LoadModel(obj, world->indexedDirectory, world->indexedBank, lean);
 #line 252
     if (delay != 0) {
-        ((LevelActor *)obj)->animationTime = delay;
+        ((LevelActor *)obj)->currentTrack.time = delay;
         ((LevelActor *)obj)->flags &= ~0x400;
     }
     ((LevelActor *)obj)->flags2E4 = Statinst_AdvanceResourceKey() << 10;
     if (((LevelActor *)obj)->flags & 8) {
-        ((((LevelActor *)obj)->update) = (Gobjinst_DrawTeamMaskedModel));
+        ((((LevelActor *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));
 #line 259
         ((LevelActor *)obj)->lighting[0] = g_defaultParticleLighting;
         ((LevelActor *)obj)->lighting[1] = g_defaultParticleLighting;

@@ -1,7 +1,6 @@
 #include <string.h>
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/WORLD.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -35,7 +34,7 @@ extern void CResource_UnpackRequest();
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void **Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
 extern void Cache_LockResource(void *, CacheResourceNode *);
-void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
+void Scene_RequestVisibleGridSections(Shared_World *world)
 {
     s32 xCount, firstX, count;
     DraftStreamCell *cells;
@@ -44,44 +43,44 @@ void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
     f32 *xLow, *xHigh, *zLow, *zHigh;
     DraftStreamCell *cell;
     DraftStreamHandle *resource;
-    DraftStreamEntry *entry;
+    WorldSector *entry;
     s32 zCount, lastX, firstZ, lastZ;
     s32 x, z, row, loaded, size, visible, slot;
-    viewers = ((void *)(g_gameplayCameraList.camera));
+    viewers = ((void *)(g_gameplayCameraList));
     if (viewers) {
         firstX = count = 0;
-        table = GetPackSection(((void *)(world->grid)), 0);
+        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 0);
         firstZ=0;
         xLow = table->data.coordinates;
         xCount = table->count;
-        table = GetPackSection(((void *)(world->grid)), 1);
+        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 1);
         xHigh = table->data.coordinates;
         lastX = xCount - 1;
-        table = GetPackSection(((void *)(world->grid)), 2);
+        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 2);
         zLow = table->data.coordinates;
         zCount = table->count;
-        table = GetPackSection(((void *)(world->grid)), 3);
+        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 3);
         zHigh = table->data.coordinates;
-        table = GetPackSection(((void *)(world->grid)), 4);
+        table = GetPackSection(((void *)(world->gridBoundsAndSections)), 4);
         lastZ = zCount - 1;
         cells = table->data.cells;
         while (firstX < xCount && xHigh[firstX] < g_cameraVolumeBounds.min.x) firstX++;
         while (lastX >= 0 && g_cameraVolumeBounds.max.x < xLow[lastX]) lastX--;
         while (firstZ < zCount && zHigh[firstZ] < g_cameraVolumeBounds.min.z) firstZ++;
         while (lastZ >= 0 && g_cameraVolumeBounds.max.z < zLow[lastZ]) lastZ--;
-        entry = world->entries;
+        entry = world->sectors;
         { s32 focusX,focusZ;
-        if (world->specialEnabled == 1) {
-            focusX = (s32)((viewers->position.x - world->originX) / world->cellX);
-            focusZ = (s32)((viewers->position.z - world->originZ) / world->cellZ);
+        if (world->visibilityRegionEnabled == 1) {
+            focusX = (s32)((viewers->position.x - world->visibilityOriginX) / world->visibilityCellX);
+            focusZ = (s32)((viewers->position.z - world->visibilityOriginZ) / world->visibilityCellZ);
         } else focusZ = focusX = -1;
-        if (focusX < 0 || focusX >= xCount || focusZ < 0 || focusZ >= zCount) world->specialPresent = 0;
+        if (focusX < 0 || focusX >= xCount || focusZ < 0 || focusZ >= zCount) world->visibilityRegionPresent = 0;
         else {
-            world->specialPresent = 1;
-            ((world->special) = ((void *)Cache_RequestPackSection(0, ((void *)(world->specialTable)), focusX + focusZ * xCount + 1,
-                world->resourceKey, world, CResource_UnpackRequest, "Vis Info")));
-            Cache_LockResource(0, ((void *)(world->special)));
-            Visdata_DecodeRegionGrid(world->specialState, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->special))->data)), &viewers->position);
+            world->visibilityRegionPresent = 1;
+            ((world->visibilityRegion) = ((void *)Cache_RequestPackSection(0, ((void *)(world->visibilityRegionTable)), focusX + focusZ * xCount + 1,
+                world->visibilityResourceKey, world, CResource_UnpackRequest, "Vis Info")));
+            Cache_LockResource(0, ((void *)(world->visibilityRegion)));
+            Visdata_DecodeRegionGrid(world->visibilityRegionGrid, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->visibilityRegion))->data)), &viewers->position);
         }
         }
         z = firstZ;
@@ -100,15 +99,15 @@ void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
                     }
                 }
                 if (visible) {
-                    loaded = LocatePackSection(((void *)(world->table)), world->key, slot, &size);
+                    loaded = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &size);
                     resource = Cache_RequestResource(0, loaded, loaded, size, 8, ((uintptr_t)(world)),
                                               Scene_BuildPlacedInstances, s_gridSectionText, 0);
                     if (resource) {
                         if (((DraftStreamData *)(resource->data))->count) {
                             ((entry->resource) = (resource));
-                            ((entry->cell) = (cell));
-                            entry->x = x;
-                            entry->z = z;
+                            ((entry->bounds) = (cell));
+                            entry->ids[0] = x;
+                            entry->ids[1] = z;
                             entry++;
                             count++;
                             if (count == 128) goto finished;
@@ -120,8 +119,8 @@ void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
         } while(z<=lastZ);
         }
 finished:
-        world->entryCount = count;
-        world->activeCount = count;
+        world->sectorEntryCount = count;
+        world->sectorCount = count;
     }
 }
 /* One geometry vertex of a prop's collision mesh (stride from its section header). */

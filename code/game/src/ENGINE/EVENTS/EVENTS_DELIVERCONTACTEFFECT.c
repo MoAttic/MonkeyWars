@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
 
@@ -51,7 +50,7 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
             }
         }
         for (node = ((ContactNode *)(g_transientPlayerList)); node != 0; node = ((ContactNode *)(node->next))) {
-            if ((void *)node != target && (char *)&((SharedPlayer *)node)->views1C.view2E8_27.weapon != target) {
+            if ((void *)node != target && (char *)&((SharedPlayer *)node)->weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
         }
@@ -66,7 +65,7 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
         }
         node = ((ContactNode *)(g_transientPlayerList));
         while (node != 0) {
-            if ((void *)node != target && (char *)&((SharedPlayer *)node)->views1C.view2E8_27.weapon != target) {
+            if ((void *)node != target && (char *)&((SharedPlayer *)node)->weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
             node = ((ContactNode *)(node->next));

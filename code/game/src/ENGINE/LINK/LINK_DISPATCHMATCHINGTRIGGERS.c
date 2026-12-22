@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "ACTORS/VERTEX_LIGHT_AND_ACTOR_VIEWS.H"
@@ -28,9 +28,6 @@ extern void *g_actorTriggerDispatchTables[];
 extern s32 g_gameLoopFrameCount;
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-#undef g_activeLinkSequenceId
-extern unsigned char g_activeLinkSequenceId[];
-#define g_activeLinkSequenceId STORAGE_VIEW(g_activeLinkSequenceId, s32)
 
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -97,7 +94,7 @@ void Link_DispatchActorLinks(struct Shared_Actor *actor, s32 event, void *contex
     uintptr_t triggers;
     s32 triggerCount;
 
-    if (!(actor->weaponFlags & 0x80000)) {
+    if (!(actor->flags & 0x80000)) {
         Scene_FindActorTriggerRange(&g_world, actor, &triggers, &triggerCount);
         if (triggerCount != 0) {
             Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, event & 0x3FC1FF, event & 0x400000, 0x400000, context);
@@ -194,10 +191,10 @@ void Link_DeactivateActorState(struct Shared_Actor *actor, s32 *stateFlags) {
 
     Barrel_StopActorLoopingSound(actor, stateFlags);
     *stateFlags |= 0x20;
-    flags = actor->weaponFlags & 0xFFFEFFFF;
+    flags = actor->flags & 0xFFFEFFFF;
     flags = flags & ~0x2000;
     flags = flags & ~0x100;
-    actor->weaponFlags = flags;
+    actor->flags = flags;
     if (flags & 0x80000) {
         Animpool_ReleaseSceneEffect(actor);
     }
@@ -241,16 +238,16 @@ void Link_SetTriggerTrack(void *trigger) {
 }
 
 void Link_ClearActorStateBit(struct Shared_Actor *actor) {
-    actor->weaponFlags &= ~0x10000;
+    actor->flags &= ~0x10000;
 }
 
 /** Set flag 0x10000 in the word at offset 0x100. */
 void Link_SetActorStateBit(void *object) {
     Shared_Actor *actor = object;
-    actor->weaponFlags |= 0x10000;
+    actor->flags |= 0x10000;
 }
 
-void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct Player *arg) {
+void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct SharedPlayer *arg) {
     s32 i;
     s32 active;
     s32 usable;
@@ -315,11 +312,8 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
 }
 
 /* 80279208_2.CPP */
-#undef g_activeLinkSequenceId
-extern unsigned char g_activeLinkSequenceId[];
-#define g_activeLinkSequenceId STORAGE_VIEW(g_activeLinkSequenceId, s32)
 
-s32 Link_CheckTriggerMessage(void *trigger, struct Player *player) {
+s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player) {
     LinkTriggerMessageView *object = trigger;
     NavigationPlatform *platform;
 

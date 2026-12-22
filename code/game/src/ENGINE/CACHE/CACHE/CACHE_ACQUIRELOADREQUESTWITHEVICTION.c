@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "include_asm.h"
@@ -19,8 +18,6 @@ extern IntrusiveList g_resourceRecencyList;
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, s32 [])
 
 
 /* Obtains a free node, marks it active and moves it to the active list, retrying while processing permits. */

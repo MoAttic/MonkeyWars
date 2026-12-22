@@ -116,9 +116,8 @@ static inline s32 find(SceneModelIdTable *table,u16 id) {
  if(count>0) { do {if(*entry==id) return index; index++;entry++;} while(index<count); }
  return -1;
 }
-void Scene_ChangeInstanceModel(SceneModelBankView *modelBank, ObjectSceneChangeInstanceModel *draw,
+void Scene_ChangeInstanceModel(Shared_World *world, ObjectSceneChangeInstanceModel *draw,
                                s32 modelId, s32 extra) {
-    Shared_World *world = (Shared_World *)modelBank;
     LevelActor *actor = (LevelActor *)draw;
     if (actor->type == modelId) return;
     s32 index = find(world->modelIds, modelId);

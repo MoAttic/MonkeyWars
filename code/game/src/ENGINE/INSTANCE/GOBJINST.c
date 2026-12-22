@@ -76,7 +76,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] +
                                          (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1] * (f32)((struct Shared_ParticleLighting *)(light))->diffuse[1]) *
                        -0.00090497744f;
-            Gdynlight_AccumulateLightDirections(&g_dynamicLightPool, ((Player *)(obj))->pos, &dir, &strength);
+            Gdynlight_AccumulateLightDirections(&g_dynamicLightPool, ((SharedPlayer *)(obj))->actor.position0, &dir, &strength);
             if (strength < -1.0f) {
                 strength = -1.0f;
             }

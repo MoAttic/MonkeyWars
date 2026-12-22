@@ -70,19 +70,19 @@ void Gobjinst_NoOperation(void) {
 
 void Gobjinst_QueueAnimation(void *actorStorage, unsigned int animationIndex)
 {
-  ((struct LevelActor *)(actorStorage))->nextAnimation = animationIndex;
-  ((struct LevelActor *)(actorStorage))->animationPending = 0;
-  if ((((struct LevelActor *)(actorStorage))->animation) != animationIndex)
+  ((struct LevelActor *)(actorStorage))->currentTrack.next = animationIndex;
+  ((struct LevelActor *)(actorStorage))->currentTrack.blending = 0;
+  if ((((struct LevelActor *)(actorStorage))->currentTrack.current) != animationIndex)
   {
-    ((struct LevelActor *)(actorStorage))->animationChanged = 1;
+    ((struct LevelActor *)(actorStorage))->currentTrack.active = 1;
   }
 }
 
 void Gobjinst_RestartAnimation(void *actorAnimationState) {
     LevelActor *actor = actorAnimationState;
-    actor->animationChanged = 1;
-    actor->animationTime = 0;
-    actor->animationPending = 0;
+    actor->currentTrack.active = 1;
+    actor->currentTrack.time = 0;
+    actor->currentTrack.blending = 0;
     actor->flags &= ~0x400;
 }
 
@@ -179,7 +179,7 @@ void Gobjinst_DrawMaskedModel(void *actor, void *unusedShadowContext, void *rend
 
     index = ((struct LevelActor *)(actor))->team;
     if (index != -1) {
-        ((struct LevelActor *)(actor))->mask = 1 << index;
+        ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
             GameObject_DrawActorShadow(actor, 0, renderSettings);
 #line 191
@@ -205,7 +205,7 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
     ((ActorLightingBlockView *)actor)->blocks[g_lightingBufferIndex] = *lighting;
     index = ((struct LevelActor *)(actor))->team;
     if (index != -1) {
-        ((struct LevelActor *)(actor))->mask = 1 << index;
+        ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
             GameObject_DrawActorShadow(actor, 0, renderSettings);
 #line 214

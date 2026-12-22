@@ -62,7 +62,7 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
 
     target = 0;
     if (actor != 0 && *(u8 *)actor == 1) {
-        target = ((char *)(((LevelActor *)(actor))->lockOn));
+        target = ((char *)(((LevelActor *)(actor))->behavior.lockOn));
 #line 62
         aim = Gobjinst_BuildActorAimQuaternion(actor);
         MatrixFromQuaternion(&aim, matrix);

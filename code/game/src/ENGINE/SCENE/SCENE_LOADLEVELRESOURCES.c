@@ -3,7 +3,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/STORAGE_VIEW.H"
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include <stddef.h>
@@ -21,12 +20,10 @@ extern CNavData g_navigationGraph;
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "SCENE/SCENEGLOBAL.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
 #include "SCENE/SCENERESOURCES.H"
 #include "SCENE/SCENEPRIMARYACTORS.H"
-#include "SCENE/SCENEACTORPREFIX.H"
 #include "SCENE/SCENEACTORKIND.H"
 #include "SCENE/SCENEACTORTABLES.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -37,17 +34,8 @@ extern CNavData g_navigationGraph;
 #include "SCENE/SHARED_S6.H"
 #include "SCENE/SHAREDRECAT14.H"
 #include "SCENE/SHAREDRECAT10V2.H"
-#include "SCENE/SHARED_S9.H"
-#include "SCENE/SHARED_S10.H"
-#include "SCENE/SHARED_S11.H"
 #include "SCENE/SHAREDRECAT8V1.H"
-#include "SCENE/SHAREDRECAT1B664V2.H"
-#include "SCENE/SHARED_S14.H"
-#include "SCENE/SHAREDRECAT1B664V1.H"
-#include "SCENE/SHAREDRECATE4V1.H"
 #include "SCENE/SHAREDRECAT28V1.H"
-#include "SCENE/SHAREDRECAT16E0V3.H"
-#include "SCENE/SHARED_S21.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 #include "COMMON/INTEGERSTATE2C.H"
@@ -202,8 +190,6 @@ extern void Scene_ResolveFrameItemReferences();
 extern unsigned char g_resourceCacheWorker[];
 extern unsigned char g_spatialSoundPoolNodes[];
 
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, unsigned char [])
 
 extern unsigned char s_matricesText[];                          /* unable to generate initializer: unknown type; const */
 
@@ -224,8 +210,6 @@ extern unsigned char s_animatedInstancesText[];                          /* unab
 extern s32 g_gameLoopFrameCount;                          /* const */
 
        /* const */
-extern unsigned char g_sceneSpecialActorTables[];
-#define g_sceneSpecialActorTables STORAGE_VIEW(g_sceneSpecialActorTables, struct Shared_SceneActorTables) /* const */
 
 /* const */
 
@@ -1052,11 +1036,7 @@ extern f32 Gsky_GetDistanceTo(void *camera, CVector3 *position);
 extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 
-typedef struct SceneVisibilitySettings {
-    u32 mask;
-    u8 reserved04[0x11];
-    u8 local;
-} SceneVisibilitySettings;
+
 
 /* Whether the actor's bounding box overlaps the box. */
 #define ACTOR_OVERLAPS(actor, box) ((box)->x > (actor)->bounds.min.x && \
@@ -1108,7 +1088,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 #line 1033
         visible = 0;
         if (definition->gate & mask) {
-            if (cull && !(actor->flags & 2) && actor->animationChanged == 0 &&
+            if (cull && !(actor->flags & 2) && actor->currentTrack.active == 0 &&
                 !(actor->flags & 0x400) && definition->kind != 3) {
                 if (definition->kind == 14) {
                     goto distance_visible;
@@ -1169,7 +1149,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
                 ((world->kind1[world->kind1Count]) = (actor));
 #line 1090
                 /* byte 0x23E of the word actionReady holds the slot: the original's sb there sets bits 15..8 */
-                actor->actionReady = (actor->actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
+                actor->behavior.actionReady = (actor->behavior.actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
             }
             if (world->flaggedCount < 32 && (actor->flags & 2)) {
                 ((world->flagged[world->flaggedCount++]) = (actor));

@@ -30,7 +30,7 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
     world = &g_world;
     objectCount = world->kind1Count;
     for (i = 0; i < objectCount; i++) {
-        if (((struct LevelActor *)(world->kind1[i]))->active > 0) {
+        if (((struct LevelActor *)(world->kind1[i]))->behavior.health > 0) {
 #line 38
             Graphu64_SubtractVectors(&delta, &((struct LevelActor *)(world->kind1[i]))->position0, &actor->position);
 #line 39
@@ -42,9 +42,9 @@ void Particle_MarkCrowdedActor(s32 unused, ActorParticleMarkCrowdedActor *actor,
     }
     for (player = ((SharedPlayer *)(g_transientPlayerList)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 46
-        if (((SharedPlayer *)(actor->owner))!= player && player->views5E4.view5E4_2.health > 0) {
+        if (((SharedPlayer *)(actor->owner))!= player && player->health > 0) {
 #line 47
-            Graphu64_SubtractVectors(&delta, &player->views0.view8_4.position, &actor->position);
+            Graphu64_SubtractVectors(&delta, &player->actor.position0, &actor->position);
             if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z <= 65536.0f) {
                 actor->crowded = 1;
                 return;
@@ -297,8 +297,6 @@ typedef struct ParticleDrawWorld {
     IntrusiveList free;
     IntrusiveList render;
 } ParticleDrawWorld;
-extern void * g_gameplayCameraList;
-#define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
@@ -324,7 +322,7 @@ static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const
     if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
         return 0;
     }
-    return ((const GameplayCamera *)(((const struct Player *)(owner->player))->camera)) == view;
+    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->player))->view)) == view;
 }
 /* A shot of the player whose first person camera is drawing: its flash belongs on that player's own viewmodel. */
 static s32 particle_is_shot_by_view(const Shared_Particle *particle, const GameplayCamera *view) {
@@ -336,7 +334,7 @@ static s32 particle_is_shot_by_view(const Shared_Particle *particle, const Gamep
     if (owner == 0 || !(owner->flags & 0x300000) || ((const void *)(owner->player)) == 0) {
         return 0;
     }
-    return ((const GameplayCamera *)(((const struct Player *)(owner->player))->camera)) == view;
+    return ((const GameplayCamera *)(((const struct SharedPlayer *)(owner->player))->view)) == view;
 }
 void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view, ParticlePass pass) {
     Box box;
@@ -398,7 +396,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                 if (visible) {
                     if (!built) {
                         if (g_playerWeaponClassMode == 1) {
-                            camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
+                            camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 361
                             Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
                             depth = transformed.z;
@@ -477,7 +475,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                 } else {
                     if (!node->particle.drawWhenHidden || built) break;
                     if (g_playerWeaponClassMode == 1) {
-                        camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
+                        camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 381
                         Graphu64_TransformPoint(camera->worldToView, &node->particle.inst.pos, &transformed);
                         depth = transformed.z;

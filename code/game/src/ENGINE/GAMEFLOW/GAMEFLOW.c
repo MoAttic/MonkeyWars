@@ -3,7 +3,6 @@
 #include <stdint.h>
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/RESULTS.H"

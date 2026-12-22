@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -33,8 +34,6 @@ extern ScalarFloatView g_simpleObjectScaleTransitionTarget;
 
 extern float g_frameElapsedTime;
 
-extern unsigned char g_defaultCameraSurfaceType[];
-#define g_defaultCameraSurfaceType STORAGE_VIEW(g_defaultCameraSurfaceType, struct MemoryUsageStats)
 extern unsigned char g_simpleObjectPauseState[];
 #define g_simpleObjectPauseState STORAGE_VIEW(g_simpleObjectPauseState, ModelEffectSpawnState)
 
@@ -71,7 +70,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
             ((StaticObject *)(o))->scene = (((MenuRules *)((((StaticObject *)(o))->room))))->locked;
 #line 65
         } else {
-            ((StaticObject *)(o))->scene = g_defaultCameraSurfaceType.value;
+            ((StaticObject *)(o))->scene = g_defaultCameraSurfaceType;
         }
     }
 }
@@ -178,8 +177,6 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
 }
 
 
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 extern s32 Scene_GetModelIdAtIndex(void *world, s32 modelIndex);
 
 s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
@@ -199,10 +196,10 @@ s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
         if (index < 1705) {
             return value;
         }
-        if (g_gameSettings & 0x800) {
+        if (g_gameSettings.flags & 0x800) {
             value = 1;
         }
-        if (g_gameSettings & 0x1000) {
+        if (g_gameSettings.flags & 0x1000) {
             value = 2;
         }
     }

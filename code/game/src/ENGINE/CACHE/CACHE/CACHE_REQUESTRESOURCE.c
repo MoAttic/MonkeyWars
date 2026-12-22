@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MANAGER.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
@@ -12,11 +12,7 @@
 extern Manager g_resourceRequestManager;
 extern OSMesgQueue g_resourceHeapLockQueue;
 extern s32 g_resourceRecencyList;
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, u32)
 extern void *g_resourceHashBuckets;
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, s32)
 extern void *Cache_AcquireLoadRequestWithEviction(s32, s32);
 extern void *Cache_AcquireResourceNodeWithEviction(s32, s32);
 extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
@@ -48,7 +44,7 @@ static inline void addref(CachedResource *node) {
     node->flags |= 0x100;
 }
 static inline void stamp(CachedResource *node) {
-    node->stamp=g_resourceCacheFrameStamp;
+    node->stamp=g_resourceCacheFrameStamp[0];
     List_MoveIntrusiveToHead(&g_resourceRecencyList, node);
 #line 73
 }

@@ -1,6 +1,5 @@
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "PORT/STORAGE_VIEW.H"
 #line 1
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "ENGINE/GRAPHU64_MATH.H"
@@ -72,8 +71,6 @@ extern Shared_FrameProfile g_actorPoseTiming;
 
 
 
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Gobjinst_ApplyImpactBoneTwist(void *, void *, void *, CVector3, CVector3, s32);
@@ -385,7 +382,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             flags = actor->flags;
             if (flags & 0x300000) {
                 if (flags & 0x100000) {
-                    world = ((Shared_PoseWorld *)(actor->controller));
+                    world = ((Shared_PoseWorld *)(actor->behavior.animation));
 #line 336
                     if (world->scale != 1.0f) {
                         scaled = 1;
@@ -412,7 +409,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                 f.mode = 1;
             }
             if (!(actor->flags & 0x200000) && (kind == 1 || kind == 11)) {
-                if (g_gameSettings & 0x100) {
+                if (g_gameSettings.flags & 0x100) {
                     id0 = 195;
                     id1 = 199;
                     id2 = 194;
@@ -424,10 +421,10 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     id3 = -1;
                 }
                 id4 = -1;
-                if (g_gameSettings & 0x20) {
+                if (g_gameSettings.flags & 0x20) {
                     id4 = 1;
                 }
-                if (g_gameSettings & 0x80) {
+                if (g_gameSettings.flags & 0x80) {
                     scaled = 1;
                     Graphu64_ScaleVector(&scale, &scale, 0.5f);
                 }
@@ -495,9 +492,9 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     trans.x = trans.y = 0.0f;
                 }
                 quatToMtx(m, &rot, &trans);
-                if (((uintptr_t)(actor->updateAngle))!= 0) {
+                if (((uintptr_t)(actor->behavior.updateAngle))!= 0) {
 #line 437
-                    ((PoseCallback)(actor->updateAngle))(m, &ctx);
+                    ((PoseCallback)(actor->behavior.updateAngle))(m, &ctx);
 #line 438
                 }
                 Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
@@ -515,7 +512,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     if ((*(Shared_PosePart *)&actor->behavior).twistJoints[3] == i) {
                         n = 1;
                     }
-                    if (n != 0 && ((uintptr_t)(actor->updateAngle))!= 0) {
+                    if (n != 0 && ((uintptr_t)(actor->behavior.updateAngle))!= 0) {
 #line 455
                         twistPart(&(*(Shared_PosePart *)&actor->behavior), *cur, n, i);
                     }
@@ -684,7 +681,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     model = GetPackSection(((void *)(*(void **)mem)), 0);
 #line 647
     if (g_gameSession.clockPaused != 0) {
-        ((void (*)(LevelActor *, void *))(object->controllerUpdate))(object, &object->behaviorFlags);
+        ((void (*)(LevelActor *, void *))(object->behavior.callback11C))(object, &object->behavior.flags);
         Graphu64_TransformBoundingBox((f32 (*)[4])object->transform, model, (ModelBoundingBox *)&object->bounds);
 #line 650
     }
@@ -726,7 +723,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     }
     offset[0] = offset[1] = offset[2] = 0.0f;
     if (second_needed != 0) {
-        second = Gobjinst_RequestAnimatedModelVariant(object, (s8)object->pad2);
+        second = Gobjinst_RequestAnimatedModelVariant(object, (s8)object->modelVariant);
         second_needed = second != 0;
     } else {
         second = 0;
@@ -739,7 +736,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
 
     context.shadowOffset = offset;
     context.pad = 0;
-    ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw))(object, &object->behaviorFlags, &context);
+    ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw))(object, &object->behavior.flags, &context);
 #line 710
     Cache_UnlockResource(0, first);
     if (second != 0) {

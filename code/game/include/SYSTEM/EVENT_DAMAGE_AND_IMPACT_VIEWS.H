@@ -10,13 +10,7 @@ struct ActorEventsSpawnRiderImpactEffect {
     void *player;
 #line 9
 };
-struct Carrier {
-    void *owner;
-#line 12
-    char pad4[0x10];
-    s32 slot;
-    Shield shield;
-};
+
 struct Vec4s {
     s16 x;
     s16 y;

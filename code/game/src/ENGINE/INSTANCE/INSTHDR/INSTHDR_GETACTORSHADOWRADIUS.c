@@ -133,8 +133,8 @@ top:
     switch (definition->kind) {
     case 11:
         if (object->kind == 1 && (object->flags & 0x300000) != 0 &&
-            ((Shared_ActorView *)object->controller)->mount != 0) {
-            object = ((Shared_ActorView *)object->controller)->mount;
+            ((Shared_ActorView *)object->behavior.animation)->mount != 0) {
+            object = ((Shared_ActorView *)object->behavior.animation)->mount;
             goto top;
         }
         return ((MeasureDefinition *)(object->definition))->valueF0;
@@ -232,7 +232,7 @@ void InstHdr_GetActorTargetOffset(u8 *player, void *vector) {
     CAIMovementInfo offset;
 
     if (*player == 1) {
-        Barrel_ComputeTargetOffset(player, (char *)&((Player *)player)->motion, &offset);
+        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)player)->actor.behavior.flags, &offset);
         *(CVector3 *)vector = offset.first;
         return;
     }
@@ -244,7 +244,7 @@ void InstHdr_GetActorTargetOffset(u8 *player, void *vector) {
 f32 InstHdr_GetActorTargetHeight(u8 *player) {
     CAIMovementInfo offset;
     if (*player == 1) {
-        Barrel_ComputeTargetOffset(player, (char *)&((Player *)player)->motion, &offset);
+        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)player)->actor.behavior.flags, &offset);
         return offset.height;
     }
     return 0.0f;
@@ -423,7 +423,7 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (!(((LevelActor *)actor)->flags & 0x2000)) {
         return 0;
     }
-    actor = ((void *)(((ActorMotionState *)((Player *)actor)->motion)->hooks));
+    actor = ((void *)(((ActorMotionState *)((SharedPlayer *)actor)->actor.behavior.flags)->hooks));
 #line 438
     if (actor == 0) {
         goto ret1;
@@ -453,7 +453,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
         if (!(((LevelActor *)actor)->flags & 0x300000)) {
             return 0;
         }
-        if ((((Player *)(((Shared_Actor *)actor)->entity)))->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
+        if ((((SharedPlayer *)(((Shared_Actor *)actor)->behavior.animation)))->controllerEnabled != 0 || Cinema_IsSequenceInWindow() != 0) {
 #line 466
             return 1;
         }

@@ -211,15 +211,15 @@ SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFou
 
 
 
-extern Player *Playerai_GetFirstPlayer(void *list);
+extern SharedPlayer *Playerai_GetFirstPlayer(void *list);
 #ifdef VERSION_EU
 #endif
 
-Player *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
+SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
     CVector3 delta;
-    Player *player;
-    Player *object;
-    Player *nearest;
+    SharedPlayer *player;
+    SharedPlayer *object;
+    SharedPlayer *nearest;
     s32 best;
     s32 distance;
     s32 i;
@@ -232,9 +232,9 @@ Player *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
     best = 9999999;
     nearest = 0;
     for (i = 0; i < world->count; i++) {
-        object = ((Player *)(world->objects[i]));
+        object = ((SharedPlayer *)(world->objects[i]));
 #line 220
-        Graphu64_SubtractVectors(&delta, &object->pos, &player->pos);
+        Graphu64_SubtractVectors(&delta, &object->actor.position0, &player->actor.position0);
         distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
         if (distance <= best) {
             nearest = object;
@@ -490,7 +490,7 @@ void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags
         void **gactors = world->kind1;
         for (i = 0; i < count; i++) {
             LevelActor *a = ((LevelActor *)(gactors[i]));
-            Barrel_RunDamageHook(a, &a->behaviorFlags, &event);
+            Barrel_RunDamageHook(a, &a->behavior.flags, &event);
         }
     }
 #line 453

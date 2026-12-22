@@ -89,7 +89,7 @@ f32 *Particle_ParentTransform(Shared_Particle *particle, GameplayCamera *camera)
  * player view transform when the player has no camera. */
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 extern void Graphu64_TransformDirection(void *matrix, CVector3 *in, CVector3 *out);
-extern void Player_BuildPlayerViewTransform(Player *player, f32 out[4][4]);
+extern void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4]);
 void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 *outDirection) {
     f32 matrix[16];
     CVector3 position;
@@ -136,12 +136,12 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
         owner = ((Shared_ParticleOwner *)(particle->owner));
 #line 133
         if (owner->flags & 0x300000) {
-            if (((uintptr_t)(((struct Player *)(owner->player))->camera))!= 0) {
+            if (((uintptr_t)(((struct SharedPlayer *)(owner->player))->view))!= 0) {
 #line 135
-                transform = ((struct GameplayCamera *)(((struct Player *)(owner->player))->camera))->viewOrient;
+                transform = ((struct GameplayCamera *)(((struct SharedPlayer *)(owner->player))->view))->viewOrient;
 #line 136
             } else {
-                Player_BuildPlayerViewTransform(((Player *)(owner->player)), viewTransform);
+                Player_BuildPlayerViewTransform(((SharedPlayer *)(owner->player)), viewTransform);
 #line 138
                 transform = viewTransform[0];
             }

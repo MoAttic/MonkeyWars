@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "COMMON/TARGET.H"
@@ -12,8 +12,6 @@
 extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amplitudeZ, f32 scale, s32 value, CVector3 pos);
 #line 10
 
-extern float k_playerEventClipScale;
-#define k_playerEventClipScale STORAGE_VIEW(k_playerEventClipScale, f32 [2])
 
 void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
     Vec4s v;
@@ -38,7 +36,7 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
     ResourceManagerState params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     if (actor->kind == 1 && (actor->flags & 0x300000)) {
-        Shared_ActorView *player = ((Shared_ActorView *)(actor->controller));
+        Shared_ActorView *player = ((Shared_ActorView *)(actor->behavior.animation));
 #line 28
         void *parent = ((void *)(player->message));
 #line 29

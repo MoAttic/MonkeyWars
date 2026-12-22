@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -151,8 +150,6 @@ void Fx_UpdateAnimatorScript(Animator *a) {
  * separate globals: the ROM gives every clamp access its own lui, which only a scalar declaration produces (an array
  * element, struct member or pointer view keeps the address in a register). Q042 MIXED by unit. */
 extern s32 g_menuModelFillEnabled;
-extern float g_menuModelFillColor[5];
-#define g_menuModelFillColor STORAGE_VIEW(g_menuModelFillColor, f32) /* MIXED g_menuModelFillColor red */
 extern f32 g_menuModelFillGreen; /* MIXED g_menuModelFillGreen green */
 extern f32 g_menuModelFillBlue; /* MIXED g_menuModelFillBlue blue */
 extern f32 g_menuModelFillAlpha; /* MIXED g_menuModelFillAlpha alpha */
@@ -167,7 +164,7 @@ void Fx_UpdateFillMode(void) {
     f32 target;
     f32 alpha;
 
-    if (g_menuModelFillColor < 0.0f) g_menuModelFillColor = 0.0f; else if (g_menuModelFillColor > 255.0f) g_menuModelFillColor = 255.0f;
+    if (g_menuModelFillColor[0] < 0.0f) g_menuModelFillColor[0] = 0.0f; else if (g_menuModelFillColor[0] > 255.0f) g_menuModelFillColor[0] = 255.0f;
     if (g_menuModelFillGreen < 0.0f) g_menuModelFillGreen = 0.0f; else if (g_menuModelFillGreen > 255.0f) g_menuModelFillGreen = 255.0f;
     if (g_menuModelFillBlue < 0.0f) g_menuModelFillBlue = 0.0f; else if (g_menuModelFillBlue > 255.0f) g_menuModelFillBlue = 255.0f;
     if (g_menuModelFillAlpha < 0.0f) g_menuModelFillAlpha = 0.0f; else if (g_menuModelFillAlpha > 255.0f) g_menuModelFillAlpha = 255.0f;

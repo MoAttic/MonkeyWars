@@ -10,18 +10,8 @@ struct OverlayScriptTableView {
 #line 8
     s32 state;
 };
-struct OverlayScriptPrimaryRangeView {
-    unsigned char padding_0[60];
-    s32 target;
-    s32 owner;
-    s32 initialPercent;
-};
-struct OverlayScriptSecondaryRangeView {
-    unsigned char padding_0[132];
-    s32 target;
-    s32 owner;
-    s32 initialPercent;
-};
+
+
 struct COverlay {
     s32 active;
     void *script;

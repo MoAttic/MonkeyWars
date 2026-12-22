@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MOTION_STEP.H"

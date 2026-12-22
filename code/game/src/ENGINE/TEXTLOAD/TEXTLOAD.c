@@ -1,5 +1,4 @@
 #include <string.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RESIDENTSTATE.H"
 #include "COMMON/WORLD.H"
 #include "RENDER/RESIDENT_TEXTURE_MENU_VIEWS.H"
@@ -21,8 +20,6 @@
 #if defined(VERSION_US_REV1)
 
 extern ResidentSlot g_artsendTextureViewerOverridesOff;
-extern void * g_artsendSelectedTextureResource;
-#define g_artsendSelectedTextureResource STORAGE_VIEW(g_artsendSelectedTextureResource, ResidentEntry)
 
 void TextLoad_ResetArtsendTextureState(void) {
     struct ArtsendTextureMenuState *viewer = &g_artsendTextureViewer;

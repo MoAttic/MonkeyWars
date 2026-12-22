@@ -1,6 +1,5 @@
 #include <string.h>
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -109,8 +108,6 @@ s32 Particle_HasKindTwoEntry(ParticleKindListView *obj) {
 }
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 
 

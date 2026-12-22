@@ -39,22 +39,22 @@ extern void Player_ResetPlayerWeapons(void *);
 
 
 
-void Player_StartPlayerAnimation(Player *animatedPlayer, s32 animationState) {
+void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationState) {
     s32 modelResource;
 
-    animatedPlayer->state = animationState;
+    animatedPlayer->slot = animationState;
     Playerai_InitializePlayerHealth(animatedPlayer);
     Player_ResetPlayerWeapons(animatedPlayer);
     if (g_gameSettings.local == 0) {
         modelResource = 102;
-    } else if (g_resultExitPending != 0 && (((Shared_ControlView *)(animatedPlayer->profile)))->transientFlag != 0) {
+    } else if (g_resultExitPending != 0 && (((Shared_ControlView *)(animatedPlayer->record)))->transientFlag != 0) {
 #line 51
         modelResource = g_fragTagModelId;
     } else {
-        modelResource = g_characterModelIds[(((Shared_PickupAmmoDefinition *)(animatedPlayer->definition)))->firstAmmoDrop];
+        modelResource = g_characterModelIds[(((Shared_PickupAmmoDefinition *)(animatedPlayer->actor.definition)))->firstAmmoDrop];
 #line 54
-        animatedPlayer->playerId = (((Shared_ControlView *)(animatedPlayer->profile)))->playerId;
+        animatedPlayer->actor.renderPass = (((Shared_ControlView *)(animatedPlayer->record)))->playerId;
 #line 55
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, animatedPlayer, modelResource, animatedPlayer->animation);
+    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, animatedPlayer, modelResource, animatedPlayer->animationId);
 }

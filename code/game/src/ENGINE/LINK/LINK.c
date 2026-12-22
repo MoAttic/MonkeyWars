@@ -9,7 +9,6 @@
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "GAMECORE/LINK.H"
 #include "GAMECORE/LINK_SUMWORLDSECTIONCOUNTS.H"
 #include "RENDER/GETPACKSECTION.H"
 
@@ -126,10 +125,9 @@ void Link_CaptureVertexColors(VertexColorMeshView *object, u8 *colors) {
 s32 Link_SumWorldSectionCounts(void) {
     s32 total = 0;
     s32 i;
-    char *base = (char *)&g_world;
 
-    for (i = 0; i < ((WorldSectionCountView *)(base))->sectorCount; i++) {
-        total += ((struct ActorAnimationEventTable *)GetPackSection(((void *)(*((void **)(((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource)))), 2))->entryCount;
+    for (i = 0; i < g_world.sectorCount; i++) {
+        total += ((struct ActorAnimationEventTable *)GetPackSection(((void *)(*((void **)(g_world.sectors[i].resource)))), 2))->entryCount;
 #line 133
     }
     return total;
@@ -139,7 +137,6 @@ void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
     Table *t;
     s32 zero;
     s32 i;
-    char *base = (char *)&g_world;
     s32 *d;
     s32 w;
     s32 dx;

@@ -182,7 +182,7 @@ float Gobjinst_GetActorOffsetDefault(void) {
 
 /** Thin wrapper forwarding base and an offset of it to Barrel_UpdateActorController. */
 void Gobjinst_UpdateActorController(LevelActor *base) {
-    Barrel_UpdateActorController(base, &base->behaviorFlags);
+    Barrel_UpdateActorController(base, &base->behavior.flags);
 }
 
 /** Set or clear status bit two according to the supplied boolean. */

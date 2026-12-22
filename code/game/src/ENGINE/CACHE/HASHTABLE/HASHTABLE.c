@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/EXTERNS.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
 #include "UTIL/HEAP.H"
@@ -11,8 +10,6 @@
 
 
 
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, s32)
 
 void HashTable_InitializeResourceTable(s32 capacity)
 {

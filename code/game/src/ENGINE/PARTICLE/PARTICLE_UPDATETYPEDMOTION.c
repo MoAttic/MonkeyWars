@@ -1,6 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -151,8 +151,6 @@ block_21:
 #ifndef FIELD
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 #endif
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char[])
 extern void Player_TransformPointByViewOrOwnerMatrix(void *, CVector3 *);
 extern void Particle_DispatchActorContactEvents(void *);
 extern void Particle_Release(void *, void *);

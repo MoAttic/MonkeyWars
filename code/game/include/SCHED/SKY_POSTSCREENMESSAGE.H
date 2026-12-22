@@ -21,10 +21,7 @@ struct Rotor {
     char pad218[4];
     f32 trim;
 };
-struct SkyEffectSortValueView {
-    char pad0[0x210];
-    float sortValue;
-};
+
 #include "COMMON/SCENE_EFFECT_POOL.H"
 struct Reusable {
     s32 reservedWord;

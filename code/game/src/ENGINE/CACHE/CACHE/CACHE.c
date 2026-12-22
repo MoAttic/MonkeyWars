@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "SYSTEM/LIST.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESOURCELOCKSTATE.H"
 #include "TYPES.H"
 #include "TYPES.H"
@@ -37,11 +37,7 @@ extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
 extern s32 g_resourceRecencyList;
 
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, s32)
 
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, s32)
 
 extern void * g_resourceHashBuckets;
 
@@ -147,7 +143,7 @@ found:
 
     if (value != 0) {
         void *object = ((void *)(*(void **)value));
-        ((CachedResource *)object)->stamp = g_resourceCacheFrameStamp;
+        ((CachedResource *)object)->stamp = g_resourceCacheFrameStamp[0];
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 195
     }

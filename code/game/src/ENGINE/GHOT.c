@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "ENGINE/GHOT.H"
 
@@ -14,8 +14,6 @@
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 extern void Graphu64_ScaleVector(void *, void *, f32);
 extern void InstHdr_CopyActorPositionAndModel(void *, Triple, Triple *, s32 *, s32, s32);
 extern CQuatern Graphu64_BuildDirectionQuaternion(Triple *);

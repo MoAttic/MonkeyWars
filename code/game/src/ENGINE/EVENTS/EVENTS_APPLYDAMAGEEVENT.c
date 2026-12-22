@@ -1,6 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
@@ -104,8 +104,6 @@ extern float k_damageTurnScale;
 
 void Player_TransformPointByViewOrOwnerMatrix(void *, f32 *);
 void CScene_StartEventClips(Shared_World *, void *, s32, CVector3, f32, f32);
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, s32)
 extern float k_damageEffectSecondScale;
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
@@ -538,20 +536,18 @@ extern f32 Gobjinst_GetRootMeanSquareScale(void *target);
 
 
 
-extern unsigned int g_effectCallbackFlags[74];
-#define g_effectCallbackFlags STORAGE_VIEW(g_effectCallbackFlags, EventCallbackEntry [])
 void Events_DispatchCallback(void *sourceActor, void *targetActor, s32 eventKind, CVector3 eventPosition, ResourceManagerState eventParams) {
-    if (((uintptr_t)(g_effectCallbackFlags[eventKind].callback))!= 0) {
+    if (((uintptr_t)(g_effectCallbackFlags[eventKind].handler))!= 0) {
 #line 531
-        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].callback))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
+        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].handler))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
 #line 532
     }
 }
 
 void Events_ForwardCallback(void *sourceActor, void *targetActor, s32 eventKind, CVector3 eventPosition, ResourceManagerState eventParams) {
-    if (((uintptr_t)(g_effectCallbackFlags[eventKind].callback))!= 0) {
+    if (((uintptr_t)(g_effectCallbackFlags[eventKind].handler))!= 0) {
 #line 537
-        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].callback))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
+        ((EventsDispatchCallbackCallback)(g_effectCallbackFlags[eventKind].handler))(sourceActor, targetActor, eventKind, eventPosition, eventParams);
 #line 538
     }
 }
@@ -645,7 +641,7 @@ s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
     result = 0;
     if ((object->kind == 1) &&
         ((object->flags & 0x300000) != 0)) {
-        actor = ((Shared_ActorView *)(object->controller));
+        actor = ((Shared_ActorView *)(object->behavior.animation));
 #line 618
         if (levelActor == &actor->weapon) {
             state = actor->selectedAction;
@@ -696,7 +692,7 @@ s32 Events_CanAffectActor(char *actor, char *target)
 typedef struct PushStrength { u16 value; u16 pad; } PushStrength;
 typedef struct PushScale { s8 value; u8 pad[3]; } PushScale;
 extern f32 k_damageRadiusScale;
-void Events_ComputeRadialImpulse(struct Player *actor, u8 *other, PushStrength strength, PushScale scale, CVector3 *out) {
+void Events_ComputeRadialImpulse(struct SharedPlayer *actor, u8 *other, PushStrength strength, PushScale scale, CVector3 *out) {
     char frame[16];
     CVector3 offset;
     char scratch[80];
@@ -706,11 +702,11 @@ void Events_ComputeRadialImpulse(struct Player *actor, u8 *other, PushStrength s
     radius *= Events_GetActorSizeScale(other);
     out->x = out->y = out->z = 0.0f;
 #ifdef VERSION_DE
-    if (((LevelActor *)actor)->active != 0 && *other == 2) {
+    if (((LevelActor *)actor)->behavior.health != 0 && *other == 2) {
 #else
     if (*other == 2) {
 #endif
-        Graphu64_SubtractVectors(&offset, &actor->pos, &((struct Player *)other)->pos);
+        Graphu64_SubtractVectors(&offset, &actor->actor.position0, &((struct SharedPlayer *)other)->actor.position0);
         distance = sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         Graphu64_NormalizeVec3(&offset.x);
         if (!(radius <= distance)) {

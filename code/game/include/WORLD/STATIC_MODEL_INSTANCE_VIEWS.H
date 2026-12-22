@@ -9,24 +9,7 @@ struct Access_s32_50 {
     char pad[0x50];
     s32 field;
 };
-struct OwnerStaticInstanceDrawDistanceFadedModel {
-    char pad0[8];
-    CVector3 position; /* 0x08 */
-    char pad14[4];
-    void *descriptor;
-#line 16
-    char pad1C[4];
-    s32 pairedResource;
-    char pad24[4];
-    char transform[168];
-    s32 flagsD0;
-    char padD4[4];
-    u16 flagsD8;
-    u8 colorFrame;
-    char padDB;
-    u32 timer;
-    s8 fade;
-};
+
 struct ModelEffectSpawnState {
     s32 paused;
     u8 pad4[0x18];
@@ -68,19 +51,7 @@ struct StaticObject {
     void * cached;
 #line 64
 };
-struct ModelOwner {
-    char pad0[0x18];
-    void *descriptor;
-#line 68
-    char pad1C[4];
-    s32 pairedResource;
-    char pad24[4];
-    char transform[168];
-    s32 flagsD0;
-    char padD4[4];
-    u16 flagsD8;
-    u8 colorFrame;
-};
+
 struct ActorSimpleInstanceSpawnModelEffect {
     u32 pad0[2];
     CVector3 position0;

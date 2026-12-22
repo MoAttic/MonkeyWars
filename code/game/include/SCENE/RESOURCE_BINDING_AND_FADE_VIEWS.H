@@ -20,46 +20,15 @@ struct GeometryVariantByteView {
     unsigned char padding_0[18];
     signed char propModelIndex;
 };
-struct OwnerStaticInstanceDrawGeometryVariant {
-    char pad0[0x20];
-    s32 resourceDescriptor;
-    char pad24[4];
-    char transform[168];
-    s32 flagsD0;
-    char padD4[6];
-    u8 colorFrame;
-};
-struct ActorResourceStatusView {
-    char pad0[0x18];
-    void *geometryVariant;
-#line 34
-    char pad18[0xD8 - 0x18 - sizeof(void *)];
-#line 35
-    unsigned short statusFlags;
-};
+
+
 struct CacheAllocationNodeView {
     int payload;
     int reservedWord;
     int reservedWord1;
     int reservedWord2;
 };
-/* Shared object layout established by resource-binding consumers. */
-struct ResourceBinding {
-    u8 padding000[1];
-    s8 variant; /* 0x01 */
-    u8 padding002[0x1E];
-    void *resource;
-#line 49
-    u8 padding024[4];
-    u8 transform[140]; /* 0x28 */
-    void *loadedResource;
-#line 52
-    u8 runtimeState[24]; /* 0xB8 */
-    s32 registrationFlags; /* 0xD0 */
-    u8 padding0D4[4];
-    u16 status; /* 0xD8 */
-    u8 colorFrame; /* 0xDA */
-};
+
 /* Actor resource fade selects the near/far value using its frame threshold. */
 struct ResourceFadeDefinition {
     u8 reserved0[0xE];

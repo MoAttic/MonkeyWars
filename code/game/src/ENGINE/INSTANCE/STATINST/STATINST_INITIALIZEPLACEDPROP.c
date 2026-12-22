@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PROPGEOMETRY.H"
@@ -29,8 +29,6 @@ extern s32 g_gameFrameCounter;
 
 
 
-extern unsigned char g_defaultCameraSurfaceType[];
-#define g_defaultCameraSurfaceType STORAGE_VIEW(g_defaultCameraSurfaceType, s32 [])
 
 
 
@@ -117,7 +115,7 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
         prop->max.x = position.x + 102.3999939f;
         prop->max.y = position.y + 102.3999939f;
         prop->max.z = position.z + 102.3999939f;
-        prop->surfaceType = g_defaultCameraSurfaceType[0];
+        prop->surfaceType = g_defaultCameraSurfaceType;
     } else {
         prop->min.x = position.x + record->extents[0] * 10.23999977f - 0.5f;
         prop->min.y = position.y + record->extents[2] * 10.23999977f - 0.5f;

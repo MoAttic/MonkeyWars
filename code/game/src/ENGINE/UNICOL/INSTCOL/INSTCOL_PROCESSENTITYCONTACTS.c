@@ -1,6 +1,5 @@
 extern void CRenderSortRecord_Swap();
 extern int CRenderSortRecord_CompareDepth();
-#include "PORT/STORAGE_VIEW.H"
 extern void Instcol_TestEntityContact(void *, void *, void *);
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/ITEMRECAT20V1.H"

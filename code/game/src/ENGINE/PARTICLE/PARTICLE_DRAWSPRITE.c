@@ -19,16 +19,10 @@ struct Shared_AnimInfo;
 
 extern float g_frameElapsedTime;
 extern s32 g_lightingBufferIndex;
-extern struct CollisionInfo g_defaultProbeMotionSettings;
-#define g_defaultProbeMotionSettings STORAGE_VIEW(g_defaultProbeMotionSettings, char)
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-extern void * g_gameplayCameraList;
-#define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 
 extern unsigned char g_particleSpriteVertices[];
 #define g_particleSpriteVertices STORAGE_VIEW(g_particleSpriteVertices, char)
@@ -209,7 +203,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 
     if (!(particle->flags & 0x100000)) {
         if (g_playerWeaponClassMode == 1) {
-            GameplayCamera *camera = ((GameplayCamera *)(g_gameplayCameraList.camera));
+            GameplayCamera *camera = ((GameplayCamera *)(g_gameplayCameraList));
 #line 217
             CVector3 local;
             f32 depth;
@@ -264,10 +258,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else if (desc->flags & 0x4000) {
-        Effect_SetBlend((g_gameSettings & 0x200) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetBlend((g_gameSettings.flags & 0x200) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
     } else {
-        Effect_SetBlend(((g_gameSettings & 0x200) && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetBlend(((g_gameSettings.flags & 0x200) && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(false);
     }
 

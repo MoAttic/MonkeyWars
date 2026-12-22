@@ -89,17 +89,17 @@ static bool character_filter(uint32_t flags, uint32_t part, void *context) {
  * @param owner Player that owns the model.
  * @param out Filter context to fill.
  */
-static void character_flags(struct Player *owner, CharacterFilter *out) {
+static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
     CGameStatus *settings = &g_matchRoundCounters;
-    out->state = (AiProfile *)owner->profile;
+    out->state = (AiProfile *)owner->record;
     out->hide = 0;
     out->bonus = 0;
     out->glow = 0;
     if (settings->enabled != 0 && out->state->character == 11 && out->state->enabled != 0)
         out->hide = 0 < settings->m_nBastilleShield;
-    if (owner->reactionFlags & 0x8000)
+    if (owner->fxFlags & 0x8000)
         out->hide = 1;
-    if (0.0f < owner->glow)
+    if (0.0f < owner->glowDuration)
         out->glow = 1;
     if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->bonus == 1)
         out->bonus = 1;
@@ -108,7 +108,7 @@ static void character_flags(struct Player *owner, CharacterFilter *out) {
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.
  */
-void Geometry_DrawCharacterParts(void **resource, struct Player *owner, void *matrix, s32 segment, void *lights, const uint8_t *prim, const uint8_t *env, bool effect) {
+void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, void *lights, const uint8_t *prim, const uint8_t *env, bool effect) {
     CharacterFilter filter = {.effect = effect};
     character_flags(owner, &filter);
     Cache_MarkResourceInUse(0, resource);
@@ -119,7 +119,7 @@ void Geometry_DrawCharacterParts(void **resource, struct Player *owner, void *ma
  * Draws the character parts of the effect pass in the shared tint colours with the default tint fill, choosing each
  * part by its mode bits.
  */
-void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
+void Geometry_DrawCharacterEffectParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
     const MeshMaterial *shared = (const MeshMaterial *)&g_tintedModelSharedMaterial;
     if (matrix == 0) {
         return;

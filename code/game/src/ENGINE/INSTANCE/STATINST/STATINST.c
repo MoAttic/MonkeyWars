@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -44,8 +43,6 @@ static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 tim
  * only type 8 when all is clear) transforms its offset by the object's matrix at 0x68 and starts the
  * attachment's effect at that point through Events_DeliverContactEffect_ActorAnimationRootAndEventOperations, releasing both resources afterwards. */
 
-extern const char g_statObjectIndexText[18];
-#define g_statObjectIndexText STORAGE_VIEW(g_statObjectIndexText, char)
 
 #if defined(VERSION_DE)
 #elif defined(VERSION_EU)

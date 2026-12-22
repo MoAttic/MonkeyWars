@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
 #include "client/cl_quick_match.h"
@@ -435,10 +434,10 @@ void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVecto
                 if (hit) {
                     if (((struct ActorDefinitionFlagsView *)(trigger->definition))->kind == 10 && enterMode == 1) {
 #line 415
-                        hit = Action_ShowTriggerMessage(trigger, &trigger->behaviorFlags, actor);
+                        hit = Action_ShowTriggerMessage(trigger, &trigger->behavior.flags, actor);
                     }
                     if (hit) {
-                        Actor_RequestActorState(trigger, &trigger->behaviorFlags, enterMode);
+                        Actor_RequestActorState(trigger, &trigger->behavior.flags, enterMode);
                     }
                 }
             }
@@ -456,7 +455,7 @@ void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVecto
                     }
                 }
                 if (hit) {
-                    Actor_RequestActorState(trigger, &trigger->behaviorFlags, exitMode);
+                    Actor_RequestActorState(trigger, &trigger->behavior.flags, exitMode);
                 }
             }
         }

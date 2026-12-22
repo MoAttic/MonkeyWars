@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
@@ -25,11 +26,7 @@ extern float g_frameElapsedTime;
 
 extern void *g_collisionCurrentActor;
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ParticleAttachmentState)
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void *g_transientPlayerList;
 
@@ -72,15 +69,13 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *particle);
  * is type 0x40F. */
 static inline f32 Particle_GetPlayerTargetDistanceSquared(Shared_Particle *particle, SharedPlayer *player) {
     CVector3 pos;
-    pos = player->views0.view8_3.pos;
+    pos = player->actor.position0;
     if (particle->inst.type != 1039) {
         pos.y += Gobjinst_GetActorHeight(player) * 0.5f;
     }
     return Graphu64_GetSquaredDistance(&particle->inst.pos, &pos);
 }
 
-extern unsigned char g_particlePrimaryContactPosition[];
-#define g_particlePrimaryContactPosition STORAGE_VIEW(g_particlePrimaryContactPosition, CVector3)
 
 extern CVector3 g_particleZeroVector;
 
@@ -102,11 +97,7 @@ extern void Particle_Release(void *, void *);
 
 
 
-extern unsigned char g_particleTertiaryContactPosition[];
-#define g_particleTertiaryContactPosition STORAGE_VIEW(g_particleTertiaryContactPosition, CVector3)
 
-extern unsigned char g_particleSecondaryContactPosition[];
-#define g_particleSecondaryContactPosition STORAGE_VIEW(g_particleSecondaryContactPosition, CVector3)
 
 struct Triangle;
 extern s32 Region_TestPolygonSlopeFlag(struct Triangle *polygon);
@@ -141,7 +132,7 @@ void Particle_Update(Shared_Particle *particle) {
     }
     if (owner != NULL && owner->kind == 1 && (owner->flags & 0x300000) && ((void *)(owner->player))!= NULL &&
 #line 133
-        (((struct Player *)(owner->player))->reactionFlags & 0x2000)) {
+        (((struct SharedPlayer *)(owner->player))->fxFlags & 0x2000)) {
 #line 134
         g_frameElapsedTime = savedStep * 0.25f;
     }

@@ -52,8 +52,6 @@ s32 Match_InitParticleQuad(void) {
    match block to 2 and its word at 0x26DBC to one. */
 
 
-extern char g_controllerRumblePool;
-#define g_controllerRumblePool STORAGE_VIEW(g_controllerRumblePool, char [])
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
 #define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char[])
@@ -69,7 +67,7 @@ void Match_ResetMatchControllerState(char *match) {
     CGameStatus *state;
 
     Control_SetControllerMode(0);
-    Rumble_FreeAllPoolNodes(g_controllerRumblePool);
+    Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
     Playerai_ResetPlayerControllers(g_playerViewRenderContext);
     state = &g_gameSettings.counters;
     state->teams = 0;

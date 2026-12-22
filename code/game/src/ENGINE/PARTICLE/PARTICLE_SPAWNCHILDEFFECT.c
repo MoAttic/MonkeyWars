@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
@@ -57,8 +57,8 @@ reset_state:
         resource = ((char *)(((ParticleOwnerActorView *)(actor))->owner));
 #line 54
         if (resource != 0 && *(u8 *)resource == 1 &&
-            (((Shared_Actor *)(resource))->weaponFlags & 0x300000) != 0) {
-            Player_SetPlayerState(((SharedPlayer *)(((Shared_Actor *)(resource))->entity)), resource, 2);
+            (((Shared_Actor *)(resource))->flags & 0x300000) != 0) {
+            Player_SetPlayerState(((SharedPlayer *)(((Shared_Actor *)(resource))->behavior.animation)), resource, 2);
 #line 57
         }
     }
@@ -86,10 +86,6 @@ reset_state:
 
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, void *)
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 extern void BuildRollMatrix(f32 *matrix, f32 angle);
 #line 84

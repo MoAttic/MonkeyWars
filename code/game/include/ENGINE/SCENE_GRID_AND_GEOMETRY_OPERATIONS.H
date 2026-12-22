@@ -6,7 +6,7 @@
 #include "COMMON/OBJB.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/WORLD.H"
-extern void Scene_RequestVisibleGridSections(DraftStreamWorld *);
+extern void Scene_RequestVisibleGridSections(Shared_World *);
 extern void Scene_BuildCachedGeometry(Shared_World *world);
 extern const char s_gridSectionText[];
 extern void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera);

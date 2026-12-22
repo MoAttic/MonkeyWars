@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -29,8 +28,6 @@ void Fx_AccumulateEffectComponents(EffectColorContribution *contribution) {
     g_menuModelFillColor[4] += contribution->auxiliaryAlpha;
 }
 
-extern float g_effectContributionInitialScale;
-#define g_effectContributionInitialScale STORAGE_VIEW(g_effectContributionInitialScale, f32 [2])
 
 void Fx_ClampScalarRange(f32 *scalarPointer) {
     f32 maximum;

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "COMMON/OUTPUT.H"
@@ -14,8 +13,6 @@
 /* Points the active collision state at g_currentActorInstance and fills the collision infos from the setup table
  * g_collisionSetupTableResource (the KUSEG alias of g_collisionSetupTable). */
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, u8 [])
 
 extern CCollisionSetup_t g_collisionSetupTable[];
 

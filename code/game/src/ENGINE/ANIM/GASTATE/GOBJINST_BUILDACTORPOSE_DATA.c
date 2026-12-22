@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/OBJRECAT5F14.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MANAGER.H"
 #include "TYPES.H"
@@ -66,8 +66,6 @@ s32 Gastate_GetAnimationEventCount(void *animationState) {
 /* GASTATE_5.CPP */
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
-extern const char g_animationText[10];
-#define g_animationText STORAGE_VIEW(g_animationText, ResourceEntry [])
 
 void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) {
     s16 *base;

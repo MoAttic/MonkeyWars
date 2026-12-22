@@ -1,5 +1,4 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/VALUE_BITS.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -36,15 +35,11 @@ extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
 
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void Particle_Release(void *a, void *b);
 
 extern CVector3 g_particleZeroVector;
 
-extern unsigned char g_particlePrimaryContactPosition[];
-#define g_particlePrimaryContactPosition STORAGE_VIEW(g_particlePrimaryContactPosition, Params)
 
 
 /* Apply resource indices and dispatch the optional object effect. */
@@ -67,8 +62,6 @@ void Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
  void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *);
 
 /* Transform the measured attachment position and direction into the target frame. */
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ParticleAttachmentState)
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *out, void *in);
 
@@ -254,8 +247,6 @@ void Particle_ReleaseObjectAndSound(void *object) {
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
-extern unsigned char g_particleSecondaryContactPosition[];
-#define g_particleSecondaryContactPosition STORAGE_VIEW(g_particleSecondaryContactPosition, Triple)
 void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound *source, s32 kind) {
     CQuatern q;
     CVector3 pos;
@@ -273,7 +264,7 @@ void Particle_SpawnAtSharedContactPoint(ObjParticleInitializeAttachmentsAndSound
                   ((s32 *)(source->effectIndex)),
 #line 245
                   source->effectCount, kind,
-                  pos, q, *(CVector3 *)&g_particlePrimaryContactPosition.v, 0, g_particlePrimaryContactPosition.w,
+                  pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactPosition.w,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -294,7 +285,7 @@ void Particle_SpawnWithModeMinusThree(ObjParticleInitializeAttachmentsAndSound *
                   ((s32 *)(source->effectIndex)),
 #line 263
                   source->effectCount, kind,
-                  position, rotation, *(CVector3 *)&g_particleSecondaryContactPosition, 0, -3,
+                  position, rotation, g_particleSecondaryContactPosition, 0, -3,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -315,7 +306,7 @@ void Particle_SpawnWithModeMinusTwo(ObjParticleInitializeAttachmentsAndSound *so
                   ((s32 *)(source->effectIndex)),
 #line 281
                   source->effectCount, kind,
-                  position, rotation, *(CVector3 *)&g_particleSecondaryContactPosition, 0, -2,
+                  position, rotation, g_particleSecondaryContactPosition, 0, -2,
                   (source->flags & 0x200006) | 1);
 }
 

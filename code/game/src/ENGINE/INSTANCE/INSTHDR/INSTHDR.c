@@ -1,5 +1,4 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/PROBE.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -52,8 +51,6 @@ static inline s32 is_held(char *obj) {
 
 
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, char)
 
 
 extern s32 Portal_FindNearestPointIndex(void *, void *);
@@ -344,7 +341,7 @@ s32 Insthdr_IsInactiveOrCollisionOption2(LevelActor *actor) {
     }
     {
         s32 result = 0;
-        if (actor->active <= 0 || (((ModelBlend *)definition)->collisionOptions & 2)) {
+        if (actor->behavior.health <= 0 || (((ModelBlend *)definition)->collisionOptions & 2)) {
             result = 1;
         }
         return result;
@@ -361,7 +358,7 @@ s32 Insthdr_IsInactiveOrCollisionOption4(void *actor) {
 #line 342
     if (modelBlend->kind == 1) {
         result = 0;
-        if (((LevelActor *)actor)->active <= 0 || (modelBlend->collisionOptions & 4)) {
+        if (((LevelActor *)actor)->behavior.health <= 0 || (modelBlend->collisionOptions & 4)) {
             result = 1;
         }
         return result;
@@ -392,7 +389,7 @@ s32 Insthdr_IsInactiveOrCollisionOption800(LevelActor *actor) {
 #line 371
     if (definition->kind == 1) {
         result = 0;
-        if (actor->active <= 0 || (definition->collisionOptions & 0x800)) {
+        if (actor->behavior.health <= 0 || (definition->collisionOptions & 0x800)) {
             result = 1;
         }
         return result;
@@ -430,7 +427,7 @@ s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {
 #line 407
     if (definition->kind == 1) {
         result = 0;
-        if (actor->active <= 0 || (definition->collisionOptions & 0x10)) {
+        if (actor->behavior.health <= 0 || (definition->collisionOptions & 0x10)) {
             result = 1;
         }
         return result;

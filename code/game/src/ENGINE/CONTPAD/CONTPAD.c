@@ -69,7 +69,7 @@ typedef struct {
 } WeaponInventory;
 
 typedef struct {
-    const Player *owner;
+    const SharedPlayer *owner;
     unsigned serial;
     int tracking, blocked, open, target;
     float mouseX, mouseY;
@@ -77,14 +77,14 @@ typedef struct {
 
 static WeaponGesture weaponGesture[WEAPON_PORTS];
 
-static CBarrel *player_weapon_barrel(Player *player) {
+static CBarrel *player_weapon_barrel(SharedPlayer *player) {
     return (CBarrel *)(void *)((Shared_ActorView *)player)->strokes.records;
 }
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {
     int port;
     for (port = 0; port < WEAPON_PORTS; ++port)
-        if (weaponGesture[port].owner == (const Player *)player && weaponGesture[port].open) return 1;
+        if (weaponGesture[port].owner == (const SharedPlayer *)player && weaponGesture[port].open) return 1;
     return 0;
 }
 
@@ -121,7 +121,7 @@ static int cycle_weapon(const WeaponInventory *inventory, int current, int step)
     return inventory->weapon[(index + step + inventory->count) % inventory->count];
 }
 
-static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, Player *player, int current) {
+static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, SharedPlayer *player, int current) {
     Shared_ActorView *actor = (Shared_ActorView *)player;
     barrel->m_DisplaySlot = -1;
     barrel->m_Time = 0.0f;
@@ -189,7 +189,7 @@ static void aim_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWhee
     }
 }
 
-static int update_weapon_gesture(Player *player, int port, WeaponWheelInput input, int cycle) {
+static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInput input, int cycle) {
     Shared_ActorView *actor = (Shared_ActorView *)player;
     CBarrel *barrel = player_weapon_barrel(player);
     WeaponGesture *gesture = &weaponGesture[port];
@@ -246,10 +246,10 @@ static int update_weapon_gesture(Player *player, int port, WeaponWheelInput inpu
     return input.held;
 }
 
-static int apply_modern_actions(Player *player, ControllerInput *input, int port) {
+static int apply_modern_actions(SharedPlayer *player, ControllerInput *input, int port) {
     enum { ITEM_MENU_BUTTON = 0x0020, NEXT_WEAPON = 0x0100, PREVIOUS_WEAPON = 0x0200 };
     Shared_ActorView *weapons = (Shared_ActorView *)player;
-    const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu;
+    const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->toggleMenu;
     const int itemMenuActive = (input->buttons & ITEM_MENU_BUTTON) != 0 || itemMenuState != 0;
     const WeaponWheelInput weaponInput = IN_TakeWeaponInput(port);
     const int cycle = itemMenuActive ? 0 : (input->pressedButtons & PREVIOUS_WEAPON ? -1 : (input->pressedButtons & NEXT_WEAPON ? 1 : 0));
@@ -284,7 +284,7 @@ extern void ContPad_ClearControllerInput(void *object);
    overrides, and a pitch-mode test whose two arms are the same. gcc deletes the dead stores and the
    merged branches, but their tests still load controlMode once more and keep the profile live
    in a saved register across Graphu64_DecayToZero. */
-void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
+void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) {
     AiProfile *profile;
     f32 forward;
     f32 sensitivity;
@@ -309,9 +309,9 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     s8 controlMode;
     struct ControllerProfile *controller;
 
-    profile = (AiProfile *)player->profile;
+    profile = (AiProfile *)player->record;
 #line 51
-    sensitivity = 1.0f - (player->state7EC * 0.99f);
+    sensitivity = 1.0f - (player->smoothedZoom * 0.99f);
     controller = ((struct ControllerProfile *)(input->controller));
 #line 53
     const int nativePort = Port_LocalControllerPort(controller);
@@ -442,7 +442,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
                 input->pitch = nextPitch;
             } else if (profile->pitchMode != 0) {
                 forward = input->forward;
-                if (forward != 0.0f && player->state7E8 == 0) {
+                if (forward != 0.0f && player->zoomed == 0) {
                     recenterStep = forward * (sensitivity * 0.1f);
                     if (recenterStep < 0.0f) {
                         recenterStep = -recenterStep;
@@ -471,7 +471,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
                 /* Recorded pads still supply the cartridge stick bytes. */
                 input->forward = modern.has_sample ? modern.move.y : controller->previousStickY * 0.0125f;
                 input->strafe = modern.has_sample ? modern.move.x : controller->previousStickX * 0.0125f;
-                if (!selectingWeapon && !(0.0f < player->cooldown)) {
+                if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
                     const double mouse_gain = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE;
                     const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
                     const double digital_x = IN_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
@@ -487,7 +487,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
             input->shapedStrafe = input->strafe;
             input->shapedForward = input->forward;
             input->shapedTurn = 0.0f;
-            input->pitch = input->shapedPitch = player->pitch;
+            input->pitch = input->shapedPitch = player->pitchInput;
             return;
         }
         if (player->locked == 0) {

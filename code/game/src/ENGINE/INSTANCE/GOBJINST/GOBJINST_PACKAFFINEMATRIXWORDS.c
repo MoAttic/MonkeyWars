@@ -1,5 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/LONE/ACTOR_DEFINITION_TABLE.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -12,8 +12,6 @@
 #include "particle/GOBJINST_PACKAFFINEMATRIXWORDS.H"
 #include "RENDER/GETPACKSECTION.H"
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern f32 Gobjinst_GetActorHeight(FadedActorRenderView *actor);
 
@@ -127,7 +125,7 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
                 if (object == actorStorage) {
                     return 0;
                 }
-                if ((char *)&((SharedPlayer *)object)->views1C.view2E8_27.weapon == actorStorage) {
+                if ((char *)&((SharedPlayer *)object)->weapon == actorStorage) {
                     return g_actorDefinitionTable;
                 }
                 i++;

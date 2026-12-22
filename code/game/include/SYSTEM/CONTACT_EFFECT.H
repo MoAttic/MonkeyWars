@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "PORT/PTR_OPS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #line 1
 #ifndef SYSTEM_CONTACT_EFFECT_H
 #define SYSTEM_CONTACT_EFFECT_H
@@ -13,8 +13,6 @@ typedef struct ContactEffectEntry {
 #line 10
     u32 flags;
 } ContactEffectEntry;
-extern unsigned int g_effectCallbackFlags[74];
-#define g_effectCallbackFlags STORAGE_VIEW(g_effectCallbackFlags, ContactEffectEntry [])
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "ENGINE/GRAPHU64_MATH.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
@@ -28,8 +28,6 @@ extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 extern void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale);
 
 
-extern unsigned char g_materialIntensityMaskTexture[256];
-#define g_materialIntensityMaskTexture STORAGE_VIEW(g_materialIntensityMaskTexture, char)
 
 void Fx_UpdateAttachedEffects(void *);
 

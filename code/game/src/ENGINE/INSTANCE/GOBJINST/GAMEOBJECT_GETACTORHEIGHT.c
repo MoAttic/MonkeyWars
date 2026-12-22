@@ -74,7 +74,7 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     switch (((InteractionDescriptor *)(actor->definition))->kind) {
     case 11:
         if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
-            link = ((InteractionLink *)(actor->controller));
+            link = ((InteractionLink *)(actor->behavior.animation));
             if (g_gameSettings.local != 0 && link->linked != 0) return 0;
         }
     case 8: return 1;
@@ -84,7 +84,7 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
         return actor->flags & 0x10000;
     case 1:
         if (actor->kind != 1 || (actor->flags & 0x2000) == 0) return 0;
-        link = ((InteractionLink *)(actor->collisionEnabled));
+        link = ((InteractionLink *)(actor->behavior.entry));
         if (link == 0) return 0;
         bit = link->flags & 0x10000;
         return !bit;
@@ -101,14 +101,14 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
 f32 Gobjinst_GetActorHeight(Actor_u1 *actor) {
     Resource_u1 *resource;
 
-    if (((LevelActor *)actor)->kind == 1 && ((LevelActor *)actor)->active <= 0) {
+    if (((LevelActor *)actor)->kind == 1 && ((LevelActor *)actor)->behavior.health <= 0) {
         return InstHdr_GetInactiveActorHeight(actor);
     }
     switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
 #line 109
     case 11:
         if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000)) {
-            return ((Shared_ActorView *)((LevelActor *)actor)->controller)->heightDelta;
+            return ((Shared_ActorView *)((LevelActor *)actor)->behavior.animation)->heightDelta;
 #line 112
         }
         return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueF4;
@@ -150,7 +150,7 @@ f32 Gobjinst_GetActorRadius(Actor_u1 *actor)
     switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
 #line 145
     case 11:
-        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)((LevelActor *)actor)->controller)->mount) {
+        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((Shared_ActorView *)((LevelActor *)actor)->behavior.animation)->mount) {
 #line 147
             return g_activePlayerActorRadius;
         }

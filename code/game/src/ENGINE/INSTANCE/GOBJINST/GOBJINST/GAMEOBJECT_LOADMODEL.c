@@ -1,5 +1,4 @@
 #include "COMMON/OBJB.H"
-#include "PORT/STORAGE_VIEW.H"
 #line 1
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -66,12 +65,12 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             node = ((void *)(*(void **)resource2));
 #line 62
             modelBounds = GetPackSection(node, 0);
-            ((void (*)(void *, void *))(((LevelActor *)actorStorage)->controllerUpdate))(actorStorage, &((LevelActor *)actorStorage)->behaviorFlags);
+            ((void (*)(void *, void *))(((LevelActor *)actorStorage)->behavior.callback11C))(actorStorage, &((LevelActor *)actorStorage)->behavior.flags);
 #line 63
             Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, modelBounds, &((LevelActor *)actorStorage)->bounds);
 #line 64
-            Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->animationTime);
-            Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->animationReference);
+            Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->currentTrack.time);
+            Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->previousTrack.time);
             ((LevelActor *)actorStorage)->stateE6 = (u8)((ResourceManagerState *)GetPackSection(node, 1))->count;
             ((LevelActor *)actorStorage)->flags |= 0x40000;
             if (extra > 0) {
@@ -82,13 +81,13 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             if (extra == -1) {
                 extra = 0;
             }
-            ((LevelActor *)actorStorage)->nextAnimation = extra;
-            ((LevelActor *)actorStorage)->animationPending = 0;
-            if (((LevelActor *)actorStorage)->animation != extra) {
-                ((LevelActor *)actorStorage)->animationChanged = 1;
+            ((LevelActor *)actorStorage)->currentTrack.next = extra;
+            ((LevelActor *)actorStorage)->currentTrack.blending = 0;
+            if (((LevelActor *)actorStorage)->currentTrack.current != extra) {
+                ((LevelActor *)actorStorage)->currentTrack.active = 1;
             }
-            ((LevelActor *)actorStorage)->animationState = -1;
-            ((LevelActor *)actorStorage)->lean = extra;
+            ((LevelActor *)actorStorage)->behavior.old_state = -1;
+            ((LevelActor *)actorStorage)->behavior.state_result = extra;
             Cache_UnlockResource(0, resource2);
         }
         Cache_UnlockResource(0, resource1);
@@ -146,15 +145,11 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(void *, f32, void *, f32 *
  /* extern */
 extern f32 g_actorGroundRotationBlendRates[];
 extern f32 g_actorRotationBlendAndResourceTuning[];
-extern float g_frameElapsedTime;
-#define g_frameElapsedTime STORAGE_VIEW(g_frameElapsedTime, f32 [])
 
 typedef struct CollisionInfo CollisionInfo;
 
 extern CollisionInfo g_defaultActorCollisionInfo;
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, ScreenMessageTextView)
 
 extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CollisionInfo *motionSettings);
 
@@ -221,9 +216,9 @@ void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor) {
             }
         } else {
             if ((rotationState != 0) && !(actor->flags & 0x1000)) {
-                rotationBlend = g_frameElapsedTime[0]; rotationBlendRate = g_actorGroundRotationBlendRates[0];
+                rotationBlend = g_frameElapsedTime; rotationBlendRate = g_actorGroundRotationBlendRates[0];
             } else {
-                rotationBlend = g_frameElapsedTime[0]; rotationBlendRate = g_actorGroundRotationBlendRates[1];
+                rotationBlend = g_frameElapsedTime; rotationBlendRate = g_actorGroundRotationBlendRates[1];
             }
             rotationBlend = rotationBlend * rotationBlendRate;
             rotation = actor->rotation;
@@ -277,7 +272,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             ((void (*)(void))(uintptr_t)(((ActorModelCallbackView *)actor)->callback));
 #line 221
         if (callback != 0) {
-            callback(actor, &((LevelActor *)actor)->behaviorFlags, collision);
+            callback(actor, &((LevelActor *)actor)->behavior.flags, collision);
         }
     } else {
         ((ActorModelResourceView *)(actor))->position0 = *destination;

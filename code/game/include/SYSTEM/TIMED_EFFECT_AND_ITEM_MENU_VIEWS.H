@@ -20,18 +20,7 @@ struct EffectColorContribution {
     char pad38[0x3C - 0x38 - sizeof(f32)];
     f32 blue;
 };
-struct TimedEffectCallbackView {
-    char pad0[0x8];
-    s32 countdown;
-    char pad8[0xC - 0x8 - sizeof(s32)];
-    f32 interval;
-    char padC[0x10 - 0xC - sizeof(f32)];
-    s32 remainingCalls;
-    char pad10[0x14 - 0x10 - sizeof(s32)];
-    s32 callbackData;
-    char pad14[0x18 - 0x14 - sizeof(s32)];
-    s32 callback;
-};
+
 struct ToggleMenuPlayerInputView {
     char pad0[0x5DC];
     void *view;
@@ -60,13 +49,7 @@ struct ToggleMenu {
     s16 blink;
     s32 frame;
 };
-struct AttachedEffectPoolView {
-    char pad0[0x7588];
-    char attachedEffectLists;
-    char pad7588[0x7594 - 0x7588 - sizeof(char)];
-    void *activeAttachedEffects;
-#line 64
-};
+
 struct ItemMenuToggleStateView {
     unsigned char padding_0[4];
     s32 state;
@@ -79,17 +62,7 @@ struct ItemMenuToggleStateView {
     f32 restoreValue;
     s32 restoreExtra;
 };
-struct AttachedEffectTimerView {
-    char pad0[0x4];
-    void *next;
-#line 80
-#line 81
-    f32 remainingTime;
-    char pad8[0xC - 0x8 - sizeof(f32)];
-    f32 interval;
-    char padC[0x10 - 0xC - sizeof(f32)];
-    s32 remainingCalls;
-};
+
 struct ItemMenuCursorState {
     EntryItemMenuAdvanceSelection entries[4];
     char padE0[0xE4 - 0xE0];
@@ -107,11 +80,7 @@ struct AttachedEffectDetachState {
     u8 pad28[0x14];
     u32 flags;
 };
-struct EffectCallbackEntryView {
-    unsigned char padding_0[24];
-    void *callback;
-#line 105
-};
+
 extern void Fx_AccumulateEffectComponents(EffectColorContribution *contribution);
 extern void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 remainingCalls, f32 interval);
 extern void Fx_ClampScalarRange(f32 *scalarPointer);

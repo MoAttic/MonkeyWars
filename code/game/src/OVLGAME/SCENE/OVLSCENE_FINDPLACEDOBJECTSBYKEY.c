@@ -1,6 +1,5 @@
 #include <string.h>
 #include <stddef.h>
-#include "PORT/STORAGE_VIEW.H"
 extern void Cache_ReleaseResource(void *, void *);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"

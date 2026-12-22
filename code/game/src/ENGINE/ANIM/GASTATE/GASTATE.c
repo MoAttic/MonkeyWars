@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/LOCALDECODERANGE.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -20,8 +20,6 @@
 
 
 
-extern const char g_animationText[10];
-#define g_animationText STORAGE_VIEW(g_animationText, char)
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 

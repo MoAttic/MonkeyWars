@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GROUP.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -21,8 +21,6 @@ unsigned int g_actorCurrentInterpolationUnitUsRev1[1] = {
 extern void Insthdr_ResetInstanceRenderIndices(signed char *prop);
 
 extern f32 g_materialCurrentStrengthScales[];
-extern float g_frameElapsedTime;
-#define g_frameElapsedTime STORAGE_VIEW(g_frameElapsedTime, f32 [])
 
 extern s32 InstHdr_GetActorMotionState(LevelActor *);
 
@@ -115,10 +113,10 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
                 }
                 targetAngle=currentTargetYaw; oldAngle=blendedYaw;
                 if (oldAngle < targetAngle) {
-                    blendedYaw=oldAngle+((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime[0]*0.017453294f);
+                    blendedYaw=oldAngle+((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime*0.017453294f);
                     if (targetAngle<blendedYaw) blendedYaw=targetAngle;
                 } else {
-                    blendedYaw=oldAngle-((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime[0]*0.017453294f);
+                    blendedYaw=oldAngle-((f32)material->strength*g_materialCurrentStrengthScales[1]*g_frameElapsedTime*0.017453294f);
                     if (blendedYaw<targetAngle) blendedYaw=targetAngle;
                 }
                 Graphu64_WrapPeriodicValue(&blendedYaw);
@@ -130,7 +128,7 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
         v10.y = 0.0f;
         v10.z = 0.0f;
     }
-    currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * g_frameElapsedTime[0];
+    currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * g_frameElapsedTime;
     currentBlend = ((currentBlend < 0.0f ? 0.0f : currentBlend) > 1.0f ? 1.0f : (currentBlend < 0.0f ? 0.0f : currentBlend));
     actorCurrent=&actor->motionAngles;
     Graphu64_InterpolateVector(actorCurrent, currentBlend, actorCurrent, &v10);

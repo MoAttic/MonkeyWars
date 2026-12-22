@@ -1,6 +1,5 @@
 #include <string.h>
 #include <stddef.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/VECTOR4F.H"
@@ -25,13 +24,9 @@
 #include "CINEMA/CINEMA.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
-extern unsigned char g_controllerProfiles[];
-#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, char[])
 
 
 
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, char [])
 
 extern void Cache_DrainAndCompactResources(s32);
 
@@ -205,7 +200,7 @@ initialize_object:
             ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_botControllerProfile);
             ((struct Shared_ActorView *)(object))->mode = ((CPlayerOptions *)(entry))->controller;
         } else {
-            ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, g_controllerProfiles + roster_index * sizeof(ControllerProfile));
+            ContPad_InitControllerInput(((Shared_ActorView *)object)->profile, &g_controllerProfiles[roster_index]);
 #line 194
             ((struct Shared_ActorView *)(object))->mode = roster_index;
         }
@@ -320,7 +315,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
         ContPad_InitControllerInput(((Shared_ActorView *)player)->profile, g_botControllerProfile);
         ((Shared_ActorView *)player)->mode = record->slot;
     } else {
-        ContPad_InitControllerInput(((Shared_ActorView *)player)->profile, g_controllerProfiles + slot * sizeof(ControllerProfile));
+        ContPad_InitControllerInput(((Shared_ActorView *)player)->profile, &g_controllerProfiles[slot]);
 #line 298
         ((Shared_ActorView *)player)->mode = slot;
     }

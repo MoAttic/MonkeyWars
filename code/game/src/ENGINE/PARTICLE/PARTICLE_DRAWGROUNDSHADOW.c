@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "ENGINE/GRAPHU64_MATH.H"
@@ -18,11 +19,7 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 /* Draws an actor's ground shadow: probes the ground under the actor through Collision_ProbeGround_de into g_currentActorInstance, and when ground is found tilts the shadow model from g_actorMatrixPool to the ground normal, scales it by the actor's size shrinking with height above the ground, fades it with height (and with lost health for actors flagged 1), places it on the ground and draws it through Geometry_DrawIntensityMask. */
 extern char g_actorMatrixPool;
 
-extern struct CollisionInfo g_defaultProbeMotionSettings;
-#define g_defaultProbeMotionSettings STORAGE_VIEW(g_defaultProbeMotionSettings, char)
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, Ground)
 
 
 
@@ -53,8 +50,6 @@ extern char s_particleModelResourceTag;
 
 extern char g_simpPartModelsIndexText;
 
-extern const char s_simpPartModelText[16];
-#define s_simpPartModelText STORAGE_VIEW(s_simpPartModelText, char)
 
 extern void Geometry_ExpandModelWithSentinel();
 #include "RENDER/GEOMETRY_MODEL.H"

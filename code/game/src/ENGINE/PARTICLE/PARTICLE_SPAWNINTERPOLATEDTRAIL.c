@@ -53,8 +53,6 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
 
 /* Spawns a sequence of effects along an object's motion segment. */
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 void Particle_SpawnInterpolatedTrail(TrailActor *actor) {
         CQuatern rotation;

@@ -1,5 +1,4 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"

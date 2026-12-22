@@ -1,5 +1,4 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "RENDER/RANGENODE.H"

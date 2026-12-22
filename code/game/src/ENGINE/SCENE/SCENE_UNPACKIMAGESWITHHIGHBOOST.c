@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -319,7 +318,7 @@ s32 Scene_ClassifyNearbySpecialActor(NearbySpecialActorView *player, CVector3 *r
 
     if (player->kind == 1 && *((char *)(player->definition)) == 7) {
 #line 314
-        Graphu64_SubtractVectors(&delta, &((Player *)(player))->pos, rightVector);
+        Graphu64_SubtractVectors(&delta, &((SharedPlayer *)(player))->actor.position0, rightVector);
         delta.y = 0;
         if (262144.0f < delta.x * delta.x + delta.z * delta.z) {
             return 0;

@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/LONE/CONTROLLER_RUMBLE_POOL.H"
 #include "COMMON/PAKQUEUESTATE.H"
@@ -22,9 +21,6 @@ extern void Rumble_FreeAllPoolNodes(s32 *);
  * to 2 when the player's target changed or the player is in states 0x16 to 0x21 and recording the player's
  * target instead; otherwise the mode is cleared. An active mode arms the 240-frame timer. */
 
-#undef g_activeActorKind
-extern unsigned char g_activeActorKind[];
-#define g_activeActorKind STORAGE_VIEW(g_activeActorKind, s32)
 
 extern void *Playerai_GetFirstPlayer(void *);
 

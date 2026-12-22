@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MANAGER.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESOURCELOCKSTATE.H"
@@ -78,17 +78,11 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
 
 /** Replace the global object word. */
 void Cache_SetResourceActivityState(unsigned int value) {
-#undef g_resourceActivityState
-    extern unsigned char g_resourceActivityState[];
-#define g_resourceActivityState STORAGE_VIEW(g_resourceActivityState, unsigned int)
-    g_resourceActivityState = value;
+    g_resourceActivityState.active = value;
 }
 
 int Cache_GetResourceActivityState(void) {
-#undef g_resourceActivityState
-    extern unsigned char g_resourceActivityState[];
-#define g_resourceActivityState STORAGE_VIEW(g_resourceActivityState, unsigned int)
-    return g_resourceActivityState;
+    return g_resourceActivityState.active;
 }
 
 /** Read the global word at VRAM 0x80105108. */

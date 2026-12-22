@@ -211,7 +211,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
     s32 *resource;
     struct ActorAnimationEventTable *table;
 
-    if (!(((struct RootMotionActorView *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->animationTime) {
+    if (!(((struct RootMotionActorView *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->currentTrack.time) {
         return;
     }
     switch (((struct RootMotionActorView *) obj)->type) {
@@ -285,7 +285,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
     f32 sine;
 
     if (((LevelActor *)actor)->flags & 0x300000) {
-        player = ((char *)(((LevelActor *)actor)->controller));
+        player = ((char *)(((LevelActor *)actor)->behavior.animation));
 #line 280
         weapon = ((char *)(((Shared_ActorView *)player)->message));
 #line 281
@@ -309,11 +309,11 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
         }
     } else if (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind == 4) {
 #line 300
-        sine = sinf(((LevelActor *)actor)->pitch * 0.5f);
+        sine = sinf(((LevelActor *)actor)->behavior.pitch * 0.5f);
         pitch.x = sine;
         pitch.y = 0.0f;
         pitch.z = 0.0f;
-        angle = ((LevelActor *)actor)->pitch * 0.5f;
+        angle = ((LevelActor *)actor)->behavior.pitch * 0.5f;
         g_turretAimSine = sine;
         pitch.w = cosf(angle);
         sine = sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
@@ -328,7 +328,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
         base.y = 0.0f;
         base.z = 0.0f;
         base.w = 0.0f;
-        Turret_BuildPlaneRot(((s32)(&base)), ((s32)(actor)), &((LevelActor *)actor)->behaviorFlags);
+        Turret_BuildPlaneRot(((s32)(&base)), ((s32)(actor)), &((LevelActor *)actor)->behavior.flags);
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {
@@ -382,7 +382,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     count = g_world.registeredCount;
     for (; i < count; i++) {
         entity = ((char *)(g_playerAimCandidateActors[i]));
-        if (entity == actor || (((LevelActor *)(entity))->flags & 1) || ((LevelActor *)(entity))->active == 0) {
+        if (entity == actor || (((LevelActor *)(entity))->flags & 1) || ((LevelActor *)(entity))->behavior.health == 0) {
             continue;
         }
         center = ((LevelActor *)(entity))->position0;

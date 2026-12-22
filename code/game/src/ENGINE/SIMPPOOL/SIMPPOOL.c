@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/OBJRECAT26DD8.H"
@@ -18,9 +19,6 @@ void Track_RequestCameraRefresh(void);                            /* extern */
 s32 Menu_CountLiveNodes(void *);
 
 
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, SequencePromptStateView)
 
 s32 Simppool_CheckSequencePromptRequest(SequencePromptRequestView *request) {
     s32 unusedInteger1;

@@ -1,5 +1,4 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
@@ -145,7 +144,7 @@ valid_type:
                 if (object == actor) {
                     goto zero_entry;
                 }
-                if ((char *)&((SharedPlayer *)object)->views1C.view2E8_27.weapon == actor) {
+                if ((char *)&((SharedPlayer *)object)->weapon == actor) {
                     goto special_entry;
                 }
                 i++;
@@ -158,11 +157,11 @@ valid_type:
 selected:
     if (entry != 0 && ((uintptr_t)(entry->callback))!= 0) {
 #line 155
-        ((void (*)(void *, void *))(entry->callback))(actor, &((LevelActor *)actor)->behaviorFlags);
+        ((void (*)(void *, void *))(entry->callback))(actor, &((LevelActor *)actor)->behavior.flags);
 #line 156
     }
     if ((((struct LevelActor *)(actor))->flags & 0x08000000) != 0) {
-        (((struct LevelActor *)(actor))->updateCount)++;
+        (((struct LevelActor *)(actor))->behavior.busy)++;
     }
 }
 

@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
@@ -8,8 +8,6 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 
-extern const char g_statObjectIndexText[18];
-#define g_statObjectIndexText STORAGE_VIEW(g_statObjectIndexText, char [])
 extern s32 GetDirectoryEntry(s32 *,s32,s32);
 extern s32 LocatePackSection(void *,s32,s32,s32 *);
 extern void Cache_LockResource(void *,CacheResourceNode *);

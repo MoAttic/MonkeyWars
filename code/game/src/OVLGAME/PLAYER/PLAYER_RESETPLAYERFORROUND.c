@@ -1,6 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
 #include <stdint.h>
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 extern void Control_SetProfileMode(void *, int);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -152,8 +151,6 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
 }
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 extern void *g_currentStagePreset;
 extern char g_roundStartModeSpecificDialogTable[], g_playerMenuDialogTable[], g_roundStartDefaultDialogTable[];
 struct RespawnPlayer;
@@ -232,7 +229,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     } while (--i >= 0);
     if (g_gameSettings.local != 0) {
         if (g_gameControllerMode == 1 && ((Shared_ActorView *)actor)->remote == 0) {
-            u32 value = Player_GetLevelProgress(g_localPlayerProfiles + ((Shared_ActorView *)actor)->mode * sizeof(Profile), FIELD(s8, ((Shared_ActorView *)actor)->controls, 128));
+            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((Shared_ActorView *)actor)->mode], FIELD(s8, ((Shared_ActorView *)actor)->controls, 128));
 #line 249
             FIELD(s32, actor, 4924) = ((value & 0xFF) >> 1) + 1;
         }
@@ -302,9 +299,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
 #endif
 extern char g_hudStatusWidgetMoverScriptOne[], g_hudStatusWidgetMoverScriptTwo[], g_hudStatusWidgetMoverScriptThree[], g_hudStatusWidgetMoverScriptFour[], g_hudLivesInitialMoverScript[];
 extern char k_PlaceplayerlightEncodedWords[], g_hudScoreInitialMoverScript[], g_hudCountInitialMoverScript[], g_hudSquadInitialMoverScript[];
-#undef g_activeActorKind
-extern unsigned char g_activeActorKind[];
-#define g_activeActorKind STORAGE_VIEW(g_activeActorKind, u32)
 extern void Playerai_LoadActorModel(void *actor);
 extern void Playerai_UpdateCharacterModel(void *);
 extern void OnScreen_InitMover(void *, short, short);
@@ -326,7 +320,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
             Achieve_ApplyProfileWeaponUnlocks(actor);
         }
     }
-    hud = (char *)&actor->views5E8.view878_158.effect;
+    hud = (char *)&actor->effect;
     FIELD(s32, hud, 180) = 0;
     FIELD(s32, hud, 8) = 0;
     FIELD(s32, hud, 184) = 0;
@@ -541,7 +535,7 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     }
     carried = ((LevelActor *)(player->carried));
     if (carried != 0) {
-        releaseState(carried, &carried->behaviorFlags);
+        releaseState(carried, &carried->behavior.flags);
         carried->flags &= ~0x2000;
         carried->flags &= ~0x100;
         Animpool_ReleaseSceneEffect(((LevelActor *)(player->carried)));

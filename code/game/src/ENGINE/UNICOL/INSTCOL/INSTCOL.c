@@ -231,7 +231,7 @@ void CInstanceCollision_TraceInteractiveActors(char *obj) {
         case 2:
             break;
         case 1:
-            if ((shape->dwFlags & 1) && ((LevelActor *)entity)->active == 0) {
+            if ((shape->dwFlags & 1) && ((LevelActor *)entity)->behavior.health == 0) {
                 continue;
             }
             break;

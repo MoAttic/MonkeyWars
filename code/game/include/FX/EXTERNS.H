@@ -5,8 +5,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 struct ControllerInput;
-struct Player;
-extern void ContPad_BuildControllerState(struct ControllerInput *input, struct Player *player);
+struct SharedPlayer;
+extern void ContPad_BuildControllerState(struct ControllerInput *input, struct SharedPlayer *player);
 
 
 extern f32 g_attachmentParticleEmissionThresholdDe;

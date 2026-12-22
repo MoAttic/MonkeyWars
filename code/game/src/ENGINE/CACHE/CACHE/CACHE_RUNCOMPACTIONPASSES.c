@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESOURCE_CACHE.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -11,9 +11,6 @@
 #include "SCENE/CACHE_INITIALIZERESOURCECACHE.H"
 #include "TYPES.H"
 
-#undef g_resourceActivityState
-extern unsigned char g_resourceActivityState[];
-#define g_resourceActivityState STORAGE_VIEW(g_resourceActivityState, ResourceManagerState)
 
 /**
  * Counts one frame of cache activity and runs ten heap compaction passes on the simulation thread.

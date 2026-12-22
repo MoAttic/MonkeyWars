@@ -1,6 +1,6 @@
 extern void *g_resourceAllocationCandidate;
 #include <stddef.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -32,8 +32,6 @@ extern struct ResMgr g_resourceCacheManager;
 extern s32 g_resourceRecencyList;
 extern struct { void *value; } g_resourceFreeNodeStack;
 #line 30
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, u32)
 
 
 extern void HashTable_SetResourceByKey(s32, ResourceLoadRequest *);
@@ -130,8 +128,6 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 
 
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern Manager g_resourceRequestManager;
 static void Cache_DrawBar(s32 left, s32 top, s32 right, s32 bottom, u8 r, u8 g, u8 b) {
     if (top < 0) top = 0;
@@ -213,7 +209,7 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
 
             if (!(node->flags & 0x702)) {
                 r = g = b = 0xFF;
-                if ((u32)(g_resourceCacheFrameStamp.value - node->stamp) >= 5U) {
+                if ((u32)(g_resourceCacheFrameStamp[0] - node->stamp) >= 5U) {
                     Cache_DrawBar(left + 8, hi, right, lo, r, g, b);
                     Cache_DrawBar(left + 8, lo - 1, right, lo, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b));
                 }

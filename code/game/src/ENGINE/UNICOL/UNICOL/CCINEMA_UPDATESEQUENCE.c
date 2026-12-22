@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GROUP.H"
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -36,17 +36,11 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 
 extern char g_controllerRumblePool;
 
-#undef g_activeLinkSequenceId
-extern unsigned char g_activeLinkSequenceId[];
-#define g_activeLinkSequenceId STORAGE_VIEW(g_activeLinkSequenceId, struct MemoryUsageStats)
 
 extern struct MemoryUsageStats g_activeSequenceTargetFound;
 
 extern char g_nearestPlacedObjectResult;
 
-#undef g_activeActorKind
-extern unsigned char g_activeActorKind[];
-#define g_activeActorKind STORAGE_VIEW(g_activeActorKind, struct MemoryUsageStats)
 
 extern void Playerai_ResetControllerMotion(void *);
 
@@ -86,7 +80,7 @@ extern void Cache_SetResourceActivityState(unsigned int);
 void CCinema_EnterSequenceScene(void) {
     Vec3Words origin;
     struct GameplayCamera *camera;
-    Player *player;
+    SharedPlayer *player;
     s32 target;
     s32 found;
     Shared_World *table;
@@ -100,9 +94,9 @@ void CCinema_EnterSequenceScene(void) {
 #line 98
         if (player != 0) {
             Playerai_ResetControllerMotion(player);
-            player->weaponSpinStep = 0.0f;
-            player->weaponSpin = 0.0f;
-            player->weaponReset = 0;
+            player->weapon.behavior.pitch = 0.0f;
+            player->weapon.behavior.charge = 0.0f;
+            player->weapon.behavior.fireCounter = 0;
         }
         Gsky_ActivateAllMessagePools(g_gameSession.players);
 #line 105

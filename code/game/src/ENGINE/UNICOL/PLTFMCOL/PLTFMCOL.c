@@ -56,7 +56,7 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     f32 sine;
     f32 angle;
 
-    anim = &((LevelActor *)obj)->behaviorFlags;
+    anim = &((LevelActor *)obj)->behavior.flags;
     shape = (CollisionShapeDefinition *)(&((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->flags);
 #line 59
     if (attachment != 0) {

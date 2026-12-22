@@ -18,6 +18,6 @@ extern void Link_SetTriggerTrackCallback(int unused0, int unused1, void *);
 extern void Link_SetTriggerTrack(void *);
 extern void Link_ClearActorStateBit(struct Shared_Actor *actor);
 extern void Link_SetActorStateBit(void *object);
-extern void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct Player *arg);
-extern s32 Link_CheckTriggerMessage(void *trigger, struct Player *player);
+extern void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct SharedPlayer *arg);
+extern s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player);
 #endif

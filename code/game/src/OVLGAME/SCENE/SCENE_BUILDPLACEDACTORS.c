@@ -2,7 +2,6 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -68,8 +67,6 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 /* Runs Scene_LoadPreviewBufferA_SceneBuildplacedactors and Scene_LoadPreviewBufferB_SceneBuildplacedactors on a large state block, then clears its word at offset
    0x1B444, sets the word at 0x1B448 to 0x15 and copies g_menuOptionAvailabilityFlags into the word at 0x1B44C. */
 
-extern unsigned char g_menuOptionAvailabilityFlags[];
-#define g_menuOptionAvailabilityFlags STORAGE_VIEW(g_menuOptionAvailabilityFlags, struct MemoryUsageStats)
 
 extern void Scene_LoadPreviewBufferA(SceneLoadResourcesView *);
 
@@ -296,7 +293,7 @@ void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView 
             for (i = world->actorCapacity; i < n; i++) {
                 obj = &objects[i];
                 best = 3.4028235e38f;
-                ((obj->controller) = (void *)(0));
+                ((obj->behavior.animation) = (void *)(0));
 #line 203
                 if (Insthdr_GetModelPropertyFlag2(obj) == 0) {
                     continue;
@@ -305,16 +302,16 @@ void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView 
                     other = &objects[peerIndex];
                     if (((struct ActorDefinitionFlagsView *)(obj->definition))->kind == ((struct ActorDefinitionFlagsView *)(other->definition))->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other) {
 #line 209
-                        if (((uintptr_t)(obj->controller))!= 0) {
+                        if (((uintptr_t)(obj->behavior.animation))!= 0) {
 #line 210
                             dist = Barrel_GetEyeDistanceSquared(obj, other->position0);
                             if (dist < best) {
-                                ((obj->controller) = (other));
+                                ((obj->behavior.animation) = (other));
 #line 213
                                 best = dist;
                             }
                         } else {
-                            ((obj->controller) = (other));
+                            ((obj->behavior.animation) = (other));
 #line 217
                             best = Barrel_GetEyeDistanceSquared(obj, other->position0);
                         }
@@ -431,8 +428,6 @@ extern s32 Control_IsSnapshotActive(void); /* extern */
 
 extern void CResource_UnpackRequest();
 
-extern const char g_loadSavePersistentData[26];
-#define g_loadSavePersistentData STORAGE_VIEW(g_loadSavePersistentData, char)
 
 void Scene_LoadPreviewBufferA(SceneLoadResourcesView *previewToLoad) {
     void **persistentDataResource;

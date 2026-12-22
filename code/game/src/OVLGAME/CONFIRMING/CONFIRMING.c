@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -126,10 +127,6 @@ s32 Confirming_SelectToggleRowText(ToggleRowTextView *row) {
 
 /* note: Clears eight status bytes and selects the first available profile. */
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
-extern unsigned char g_controllerProfiles[];
-#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, s32)
-extern unsigned char g_playerPartnerNameFallback[];
-#define g_playerPartnerNameFallback STORAGE_VIEW(g_playerPartnerNameFallback, s32)
 extern unsigned char g_gameSettingsRecordActiveFlagBase[];
 #define g_gameSettingsRecordActiveFlagBase STORAGE_VIEW(g_gameSettingsRecordActiveFlagBase, struct ConfirmingControllerStatusView [])
 
@@ -157,7 +154,7 @@ void Confirming_SelectConfirmingController(MenuControllerSelectionView *menuOwne
     i = 0;
     settings = (ConfirmingControllerSettingsView *)&g_playerPartnerNameFallback;
     for (; i < 4; i++) {
-        profile = (s32 *)((char *)&g_controllerProfiles + i * sizeof(ControllerProfile));
+        profile = (s32 *)&g_controllerProfiles[i];
         if (Control_IsAButtonPressed(profile) != 0) {
             settings->controllerSelected = 1;
             settings->controllerIndex = i;

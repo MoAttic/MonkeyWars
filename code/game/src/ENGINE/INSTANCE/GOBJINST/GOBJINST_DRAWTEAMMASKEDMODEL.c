@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/TRIPLE.H"
@@ -12,8 +11,6 @@ extern void GameObject_BuildLitActorResource();
 extern char s_actorLitModelResourceTag;
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
 extern void *Cache_RequestPairedResource(s32, s32, void *, void *, s32, void *, void *, void *, s32);
@@ -41,7 +38,7 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
     s32 *header;
     char *data;
 
-    actor->mask = 1 << actor->team;
+    actor->behavior.handle = 1 << actor->team;
     if (params->drawShadow != 0) {
         GameObject_DrawActorShadow(actor, unusedShadowContext, params);
     }

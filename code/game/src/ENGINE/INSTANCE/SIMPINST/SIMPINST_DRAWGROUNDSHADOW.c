@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -18,8 +18,6 @@
 
 extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 
 

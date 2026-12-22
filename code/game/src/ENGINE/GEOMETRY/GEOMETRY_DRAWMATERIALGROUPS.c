@@ -1,6 +1,5 @@
 #include <stdlib.h>
 
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -17,12 +16,6 @@ void Cache_UnlockResource(void *, void *);
 void **Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 int GetDirectoryEntry(int *, int, int);
 s32 LocatePackSection(void *, s32, s32, s32 *);
-extern const char s_simpObjectIndexText[18];
-#define s_simpObjectIndexText STORAGE_VIEW(s_simpObjectIndexText, s32)
-extern const char s_simpModelsIndexText[18];
-#define s_simpModelsIndexText STORAGE_VIEW(s_simpModelsIndexText, s32)
-extern const char s_simpModelText[11];
-#define s_simpModelText STORAGE_VIEW(s_simpModelText, s32)
 
 /** One queued model draw: the model key, its placement and its lights. */
 typedef struct QueuedDraw {

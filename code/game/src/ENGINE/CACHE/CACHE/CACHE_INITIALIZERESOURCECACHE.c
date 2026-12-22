@@ -1,5 +1,4 @@
 #include <stddef.h>
-#include "PORT/STORAGE_VIEW.H"
 #include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/MANAGER.H"
@@ -21,8 +20,6 @@
 
 /* One declaration per symbol for the whole unit; the functions below used to redeclare them locally with
  * conflicting types, which only the MIPS compiler accepted. */
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern void *g_resourceFreeNodeStack;
 #line 33
 #include "COMMON/LONE/RUNTIME_HEAP.H"
@@ -108,7 +105,7 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
     for (node = ((CMemEntry *)(g_resourceCompactionEntries)); node != 0; node = ((CMemEntry *)(node->next))) {
 #line 137
         if (!(node->flags & 0x702)) {
-            if ((u32)(g_resourceCacheFrameStamp.value - node->lastUsed) >= 5) {
+            if ((u32)(g_resourceCacheFrameStamp[0] - node->lastUsed) >= 5) {
                 return node;
             }
             *recent = node;
@@ -117,7 +114,7 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
     }
     for (; node != 0; node = ((CMemEntry *)(node->next))) {
 #line 146
-        if (!(node->flags & 0x702) && (u32)(g_resourceCacheFrameStamp.value - node->lastUsed) >= 5) {
+        if (!(node->flags & 0x702) && (u32)(g_resourceCacheFrameStamp[0] - node->lastUsed) >= 5) {
             return node;
         }
     }
@@ -166,8 +163,6 @@ extern void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount);
 
 
 
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, struct MemoryUsageStats)
 
 
 
@@ -348,7 +343,7 @@ found:
         object = ((void *)(*(void **)value));
         object->references += 1;
         object->flags |= 0x100;
-        object->lastUsed = g_resourceCacheFrameStamp.value;
+        object->lastUsed = g_resourceCacheFrameStamp[0];
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 417
     }

@@ -1,5 +1,5 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MANAGER.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
 #include "UTIL/HEAP.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
@@ -25,11 +25,7 @@
 
 extern s32 g_resourceRecencyList;
 
-extern unsigned char g_resourceCacheFrameStamp[];
-#define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, s32)
 
-extern unsigned char g_resourceHashEvenIndexMask[];
-#define g_resourceHashEvenIndexMask STORAGE_VIEW(g_resourceHashEvenIndexMask, s32)
 
 extern void * g_resourceHashBuckets;
 
@@ -47,7 +43,7 @@ static inline void addref(CachedResource *node) {
 }
 
 static inline void stamp(CachedResource *node) {
-    node->stamp = g_resourceCacheFrameStamp;
+    node->stamp = g_resourceCacheFrameStamp[0];
     List_MoveIntrusiveToHead(&g_resourceRecencyList, node);
 #line 66
 }

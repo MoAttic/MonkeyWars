@@ -23,8 +23,6 @@
 /* These canonical scalar owners are immutable ROM rodata. */
 
 extern void *g_collisionCurrentActor;
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, EffectTarget)
 
 extern CVector3 g_particleZeroVector;
 

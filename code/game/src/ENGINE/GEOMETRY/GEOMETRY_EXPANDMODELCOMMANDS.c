@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "COMMON/MANAGER.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "TYPES.H"
@@ -15,16 +16,15 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
  * Replaces a model resource with its model block: loads the imported model of the resource key through Pack_ModelLoad
  * on Sys_Jobs and keeps the key in the resource. The cartridge bytes of the model are never read.
  * @param unused Decoder argument the cache passes, not used.
- * @param res Cache handle of the model resource, whose key sits at offset 8.
+ * @param res The load request of the model resource, whose key field names the model.
  * @param extra Non zero for the extended model layout. Ignored, the GLB holds the parts.
  * @param sentinel Non zero for a model with a sentinel section. Ignored, the GLB holds the parts.
  */
 void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
-    uint32_t key = 0;
     (void)unused;
     (void)extra;
     (void)sentinel;
-    memcpy(&key, (const char *)res + 8, sizeof key);
+    const uint32_t key = (uint32_t)((const struct ResourceLoadRequest *)res)->key;
     Geometry_ModelLoad(key);
     struct CacheResourceBlockView *block = Cache_AllocResourceBlock(0, res, (s32)GEOMETRY_MODEL_BLOCK_BYTES);
     if (block == 0)

@@ -764,8 +764,8 @@ static void hand_words(const InstCartWorld *world)
                    !inst_cart_section(mesh, mesh_size, 0, &material, &material_size),
                "the material of the first part is reachable in the native bundle");
     Test_Check(material_size == 24 && material[0] == 0xFF && material[3] == 0xFF && material[4] == 0x48 &&
-                   material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 8 && material[11] == 0,
-               "the 24 byte material holds its flag word and mode little endian");
+                   material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 0 && material[11] == 8,
+               "the 24 byte material holds its flag word little endian and its mode byte in place");
     Test_Check(inst_cart_section_count(frames, frames_size) == 1, "the bundle has one frame");
     const uint8_t *clips;
     size_t clips_size;
@@ -1018,7 +1018,11 @@ static void real_world(const uint8_t *world, size_t size)
     }
     Test_Check(bundles == 347 && frames == 386 && clips == 408, "347 bundles, 386 frames and 408 clips");
     Test_Check(texture_entries == 507 && sprites == 69 && bloodlust == 36, "507 texture entries, 69 sprites and 36 bloodlust levels");
-    Test_Check(non_empty > 0 && non_empty <= texture_entries, "the textures are not all empty");
+    Test_Check(non_empty == 507, "all 507 texture entries hold a texture");
+    /* measured on the US rev 1 ROM by the first green run of this test */
+    Test_Check(converted.census.streams == 2049 && converted.census.rebuilt == 1120 && converted.census.plane_leaves == 669 &&
+                   converted.census.padding_bytes == 2182,
+               "the census holds 2049 streams, 1120 rebuilt directories, 669 plane leaves and 2182 padding bytes");
     printf("convert: %zu streams, %zu rebuilt, %zu directories, %zu records, %zu plane leaves, %zu references, %zu padding bytes, "
            "%zu non empty textures\n",
            converted.census.streams, converted.census.rebuilt, converted.census.directories, converted.census.records,

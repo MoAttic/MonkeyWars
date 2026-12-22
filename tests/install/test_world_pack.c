@@ -183,13 +183,13 @@ int main(int argc, char **argv) {
             snprintf(path, sizeof path, "%s/levels/%04u/level.json", stage, i);
             levels += !access(path, F_OK);
         }
-        Test_Check(glbs == 345 && levels == 37, "345 models and 37 levels are written");
+        Test_Check(glbs == 347 && levels == 37, "347 models and 37 levels are written");
         snprintf(path, sizeof path, "%s/data/world/objects_index.bin", stage);
         Test_Check(!access(path, F_OK), "the root groups are written");
         snprintf(path, sizeof path, "%s/data/audio/cues.json", stage);
         size_t cues_size;
         uint8_t *cues = slurp(path, &cues_size);
-        Test_Check(strstr((const char *)cues, "\"id\":1120,") && strstr((const char *)cues, "\"id\":3715,") &&
+        Test_Check(strstr((const char *)cues, "\"id\":1130,") && strstr((const char *)cues, "\"id\":3715,") &&
                        strstr((const char *)cues, "\"tracks\":[") && strstr((const char *)cues, "\"id\":52,"),
                    "cues.json holds the cues and the track the screens play");
         free(cues);

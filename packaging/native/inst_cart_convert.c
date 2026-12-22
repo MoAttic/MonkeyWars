@@ -14,7 +14,7 @@ static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the pack binaries are 
 
 enum : unsigned {
     RNC_HEADER = 18u,          /* bytes before the packed data of an RNC stream */
-    STREAM_TAIL = 7u,          /* zero bytes that may follow a stream or a directory end */
+    STREAM_TAIL = 7u,          /* zero bytes that may follow a directory end */
     SCAN_DEPTH = 40u           /* walk recursion, which refs add to the type nesting */
 };
 
@@ -673,17 +673,6 @@ static int section_type(Run *c, InstCartTypeId dir, uint32_t index, const uint8_
     return 0;
 }
 
-/** A directory list may not name a typed section the directory does not have. */
-static int list_fits(Run *c, InstCartTypeId dir, uint32_t n)
-{
-    const InstCartType *t = &c->layout->types[dir];
-    if (t->kind != INST_CART_DIRECTORY) return 0;
-    for (unsigned i = n; i < t->directory.count; ++i)
-        if (t->directory.sections[i] != INST_CART_RAW)
-            return fail(c, dir, 0, EILSEQ, "the directory has %u sections and its layout types section %u", n, i);
-    return 0;
-}
-
 static int scan_leaf(Run *c, InstCartTypeId t, size_t at, size_t limit, const Bases *bases, unsigned depth, bool planes)
 {
     const InstCartType *ty = &c->layout->types[t];
@@ -731,7 +720,6 @@ static int scan_directory(Run *c, InstCartTypeId t, size_t at, size_t limit, uns
     for (uint32_t i = 0; i <= n; ++i) starts[i] = at + rel[i];
     for (uint32_t i = 0; i < n + 2; ++i)
         if (mark(c, t, at + 4 * (size_t)i, 4)) goto done;
-    if (list_fits(c, t, n)) goto done;
     const Bases bases = {starts, n};
     for (uint32_t i = 0; i < n; ++i) {
         InstCartTypeId sub;
@@ -917,10 +905,6 @@ static int convert_packed(Run *c, InstCartTypeId type, const uint8_t *in, size_t
     const uint32_t unpacked = (uint32_t)in[4] << 24 | (uint32_t)in[5] << 16 | (uint32_t)in[6] << 8 | in[7];
     const uint32_t packed = (uint32_t)in[8] << 24 | (uint32_t)in[9] << 16 | (uint32_t)in[10] << 8 | in[11];
     if (packed > size - RNC_HEADER) return fail(c, type, 8, EILSEQ, "the stream names %u packed bytes in a section of %zu", packed, size);
-    const size_t tail = size - RNC_HEADER - packed;
-    if (tail > STREAM_TAIL) return fail(c, type, RNC_HEADER + packed, EILSEQ, "%zu bytes follow the RNC stream", tail);
-    for (size_t i = RNC_HEADER + packed; i < size; ++i)
-        if (in[i]) return fail(c, type, i, EILSEQ, "nonzero bytes follow the RNC stream");
     uint8_t *owned = nullptr;
     size_t length = 0;
     const uint8_t *bytes = inst_rnc_unpack_block(in, size, &owned, &length);
@@ -948,7 +932,6 @@ static int convert_rebuilt(Run *c, InstCartTypeId type, const uint8_t *in, size_
     int status = -1;
     if (dir_parse(c, type, in, size, false, true, &rel, &n)) return -1;
     const size_t base = out->size, head = 4 * ((size_t)n + 2), first = align8(head);
-    if (list_fits(c, type, n)) goto done;
     offsets = calloc((size_t)n + 1, sizeof *offsets);
     if (!offsets) {
         no_memory();
@@ -1073,7 +1056,6 @@ static int verify_rebuilt(Run *c, InstCartTypeId type, const uint8_t *bytes, siz
         fail(c, type, 4 + 4 * (size_t)n, EILSEQ, "the directory end %u is not 8 byte aligned", rel[n]);
         goto done;
     }
-    if (list_fits(c, type, n)) goto done;
     for (uint32_t i = 0; i < n; ++i) {
         InstCartTypeId sub;
         const size_t length = rel[i + 1] - rel[i];

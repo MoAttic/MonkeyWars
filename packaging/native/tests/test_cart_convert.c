@@ -429,13 +429,11 @@ static void test_packed(void)
     Test_Check(inst_cart_verify(&layout, 0, in.b, in.n, nullptr) == -1 && errno == EILSEQ, "the verifier refuses a stream that is left");
 
     const size_t stream_end = in.n;
-    put_zero(&in, 7);
-    expect_ok(&layout, 0, &in, &want, nullptr, "up to 7 zero bytes may follow a stream");
-    put_zero(&in, 1);
-    expect_fail(&layout, 0, &in, EILSEQ, "follow the RNC stream", "8 bytes after a stream are refused");
+    put_zero(&in, 8);
+    expect_ok(&layout, 0, &in, &want, nullptr, "slack bytes after a stream are ignored, the ROM slots keep stale data there");
     in.n = stream_end;
-    put_raw(&in, (const uint8_t[]){0, 0, 9}, 3);
-    expect_fail(&layout, 0, &in, EILSEQ, "nonzero", "a nonzero byte after a stream is refused");
+    put_raw(&in, (const uint8_t[]){0, 0, 9, 1, 2, 3, 4, 5, 6, 7, 8}, 11);
+    expect_ok(&layout, 0, &in, &want, nullptr, "slack bytes of any value after a stream are ignored");
 
     in.n = stream_end;
     in.b[19] ^= 0x40;

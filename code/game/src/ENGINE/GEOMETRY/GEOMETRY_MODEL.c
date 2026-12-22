@@ -118,7 +118,7 @@ void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
  */
 static void load_run(void *context) {
     GeometryLoadJob *job = context;
-    job->status = Pack_ModelLoad(s_vfs, job->object, &job->model);
+    job->status = Pack_ModelLoad(Geometry_ModelsVfs(), job->object, &job->model);
 }
 
 /**

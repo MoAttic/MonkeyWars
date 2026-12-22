@@ -18,6 +18,7 @@
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
 #include "qcommon/com_threads.h"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
@@ -118,6 +119,7 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return fail("Pack_Mount failed");
     }
+    Geometry_ModelsBind(vfs);
     if (Scene_LevelsBind(vfs) != MOTECH_OK) {
         motech_vfs_destroy(vfs);
         return fail("Scene_LevelsBind failed");
@@ -174,7 +176,7 @@ int main(int argc, char **argv)
     const double dt = motech_engine_fixed_dt(engine);
     for (int tick = 0; tick < TICKS; ++tick) {
         const int advanced = motech_engine_advance(engine, dt);
-        if (advanced != MOTECH_OK) {
+        if (advanced < 0) { /* the call returns the ticks it ran, or a negative status */
             (void)fprintf(stderr, "boot_pack: tick %d failed with status %d\n", tick, advanced);
             goto shutdown_engine;
         }

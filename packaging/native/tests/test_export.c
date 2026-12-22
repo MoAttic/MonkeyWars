@@ -107,6 +107,31 @@ static void glb_writer(void)
     Test_Check(inst_glb_build(&model, &glb, &size) == -1 && errno == EINVAL, "a sampler code outside glTF is refused");
 }
 
+/** Vertex records: a baked vertex keeps its stored colour and has no normal, a lit vertex starts white with its normal. */
+static void vertex_look(void)
+{
+    uint8_t color[4];
+    float normal[3];
+    /* position, flag, s, t, then four bytes that are a normal when the flag is clear and a colour when 0x80 is set */
+    uint8_t lit[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 127, 0x81, 0, 0xC0};
+    inst_model_vertex_look(lit, nullptr, color, normal);
+    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 0xC0,
+               "a lit textured vertex is white and keeps its record alpha");
+    Test_Check(normal[0] == 1.0f && normal[1] < -0.99f && normal[2] == 0.0f, "a lit vertex keeps its signed normal");
+    uint8_t baked[16] = {0, 1, 0, 2, 0, 3, 0, 0x80, 0, 0, 0, 0, 0x20, 0x40, 0x80, 0xFF};
+    inst_model_vertex_look(baked, nullptr, color, normal);
+    Test_Check(color[0] == 0x20 && color[1] == 0x40 && color[2] == 0x80 && color[3] == 0xFF,
+               "a baked textured vertex keeps its stored colour");
+    Test_Check(normal[0] == 0.0f && normal[1] == 0.0f && normal[2] == 0.0f, "a baked vertex has no normal");
+    const uint8_t prim[4] = {0xFF, 0x80, 0x00, 0x40};
+    inst_model_vertex_look(baked, prim, color, normal);
+    Test_Check(color[0] == 0x20 && color[1] == 0x20 && color[2] == 0 && color[3] == 0x40,
+               "a baked untextured vertex is its stored colour times the primary colour");
+    inst_model_vertex_look(lit, prim, color, normal);
+    Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && color[3] == 0x40 && normal[0] == 1.0f,
+               "a lit untextured vertex is the primary colour with its normal");
+}
+
 /** The cue table: its text, and the refusal of a table without the cue and the track the options screen plays. */
 static void cue_table(void)
 {
@@ -1272,6 +1297,7 @@ int main(int argc, char **argv)
 {
     layout_tables();
     glb_writer();
+    vertex_look();
     cue_table();
     synthetic_exports();
     synthetic_ui();

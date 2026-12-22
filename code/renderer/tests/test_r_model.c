@@ -442,6 +442,57 @@ static void test_lights(void) {
 }
 
 /**
+ * Vertex lighting: a draw with a light state shades the lit vertices by ambient plus diffuse, a baked vertex (zero
+ * authored normal) keeps its stored colour, and a draw with no light state leaves every colour as stored.
+ */
+static void test_vertex_lighting(void) {
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 0}, {0, 0, 2}, {0, 0, 1}};
+    f.model.normals = authored;
+    f.vertices[0].color[0] = 0.5f;
+    f.vertices[1].color[0] = 0.5f;
+    f.vertices[1].color[1] = 0.25f;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "a model with authored normals registers");
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+
+    R_ModelState s = plain_state(0);
+    s.lights = (R_LightState){.enabled = true,
+                              .ambient = {0.25f, 0.25f, 0.25f},
+                              .diffuse_color = {0.5f, 0.5f, 1.0f},
+                              .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw with a light state");
+    s.lights.diffuse_direction[2] = -1.0f;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw lit from behind");
+    s.lights.enabled = false;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw with no light state");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 3, "three draws are three passes");
+    const R_Vertex *facing = packet.list.passes[0].mesh.vertices;
+    Test_Check(near(facing[0].color[0], 0.5f * 0.75f) && near(facing[0].color[1], 1.0f * 0.75f) &&
+                   near(facing[0].color[2], 1.0f),
+               "a lit vertex facing the light takes ambient plus diffuse per channel, clamped at one");
+    Test_Check(near(facing[1].color[0], 0.5f) && near(facing[1].color[1], 0.25f) && near(facing[1].color[2], 1.0f),
+               "a baked vertex keeps its stored colour under the light");
+    Test_Check(near(facing[2].color[0], 1.0f * 0.75f) && near(facing[2].color[3], 1.0f),
+               "an authored normal is normalised and alpha is untouched");
+    const R_Vertex *behind = packet.list.passes[1].mesh.vertices;
+    Test_Check(near(behind[0].color[0], 0.5f * 0.25f) && near(behind[0].color[2], 0.25f),
+               "a vertex facing away keeps only the ambient term");
+    const R_Vertex *unlit = packet.list.passes[2].mesh.vertices;
+    Test_Check(near(unlit[0].color[0], 0.5f) && near(unlit[0].color[1], 1.0f) && near(unlit[1].color[1], 0.25f),
+               "with no light state the stored vertex colours reach the pass untouched");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Owner interpolation for 1 to 32 players, each with its own view, and the freeze of a paused frame.
  */
 static void test_owner_interpolation(void) {
@@ -638,6 +689,7 @@ static void run(bool smp) {
     test_draw_and_refusals();
     test_multibone_part();
     test_lights();
+    test_vertex_lighting();
     test_owner_interpolation();
     test_sky_and_ribbon();
     R_ModelShutdown();

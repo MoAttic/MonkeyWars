@@ -17,6 +17,9 @@ enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TE
 /* The N64 part flag bits the importer reads. */
 enum { FLAG_CLAMP = 0x20, FLAG_MIRROR = 0x800, FLAG_TRANSLUCENT = 0x700 };
 
+/* The vertex record flag bit that keeps the stored colour: the game's lighting never rewrites such a vertex. */
+enum { VERTEX_BAKED = 0x80 };
+
 /** What the decode collects. */
 typedef struct {
     InstGlbVertex *vertices;
@@ -63,6 +66,24 @@ static void mesh_free(Mesh *m)
     *m = (Mesh){0};
 }
 
+void inst_model_vertex_look(const uint8_t *record, const uint8_t *prim, uint8_t color[4], float normal[3])
+{
+    if (be16(record + 6) & VERTEX_BAKED) {
+        /* A baked vertex keeps its stored colour and carries no normal, so no light shades it again. */
+        for (int k = 0; k < 3; ++k) {
+            color[k] = prim ? (uint8_t)((unsigned)record[12 + k] * prim[k] / 255u) : record[12 + k];
+            normal[k] = 0.0f;
+        }
+        color[3] = prim ? prim[3] : record[15];
+        return;
+    }
+    for (int k = 0; k < 3; ++k) {
+        color[k] = prim ? prim[k] : 255;
+        normal[k] = (float)(int8_t)record[12 + k] / 127.0f;
+    }
+    color[3] = prim ? prim[3] : record[15];
+}
+
 /**
  * Appends one vertex built from a section 0 record.
  * @param m The collection.
@@ -93,15 +114,7 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
     v->uv[0] = tex_w && scale_s ? ((float)s / 32.0f) * ((float)scale_s / 65536.0f) / (float)tex_w : (float)s / 32.0f;
     v->uv[1] = tex_h && scale_t ? ((float)t / 32.0f) * ((float)scale_t / 65536.0f) / (float)tex_h : (float)t / 32.0f;
-    if (prim) {
-        memcpy(v->color, prim, 4);
-    } else {
-        v->color[0] = 255;
-        v->color[1] = 255;
-        v->color[2] = 255;
-        v->color[3] = record[15];
-    }
-    for (int k = 0; k < 3; ++k) v->normal[k] = (float)(int8_t)record[12 + k] / 127.0f;
+    inst_model_vertex_look(record, prim, v->color, v->normal);
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
     return (int32_t)m->vertex_count++;

@@ -399,9 +399,9 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
 static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *primitive, Pack_Model *model)
 {
     const Com_Json *attributes = Com_JsonMember(primitive, "attributes");
-    uint32_t position_index = 0, uv_index = 0, color_index = 0, joints_index = 0, index_index = 0;
+    uint32_t position_index = 0, uv_index = 0, color_index = 0, joints_index = 0, index_index = 0, normal_index = 0;
     uint32_t material = 0, mode = 0, bone = 0;
-    Accessor position, uv = {0}, color = {0}, joints = {0}, indices;
+    Accessor position, uv = {0}, color = {0}, joints = {0}, indices, normal = {0};
     if (!Com_JsonIsObject(primitive) || !get_uint(attributes, "POSITION", &position_index) ||
         !get_uint_or(primitive, "mode", GLTF_TRIANGLES, &mode) || mode != GLTF_TRIANGLES ||
         !get_uint(primitive, "indices", &index_index) || !get_uint(primitive, "material", &material) ||
@@ -415,6 +415,10 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     if (Com_JsonContains(attributes, "TEXCOORD_0") &&
         (!get_uint(attributes, "TEXCOORD_0", &uv_index) || accessor_open(doc, glb, uv_index, &uv) != MOTECH_OK ||
          uv.components != 2 || uv.count != position.count || !float_readable(&uv)))
+        return MOTECH_ERR_FORMAT;
+    if (Com_JsonContains(attributes, "NORMAL") &&
+        (!get_uint(attributes, "NORMAL", &normal_index) || accessor_open(doc, glb, normal_index, &normal) != MOTECH_OK ||
+         normal.components != 3 || normal.type != GLTF_FLOAT || normal.count != position.count))
         return MOTECH_ERR_FORMAT;
     if (Com_JsonContains(attributes, "COLOR_0") &&
         (!get_uint(attributes, "COLOR_0", &color_index) || accessor_open(doc, glb, color_index, &color) != MOTECH_OK ||
@@ -446,6 +450,9 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     R_Vertex *vertices = realloc(model->vertices, (size_t)(model->vertex_count + position.count) * sizeof *vertices);
     if (!vertices) return MOTECH_ERR_NOMEM;
     model->vertices = vertices;
+    float (*normals)[3] = realloc(model->normals, (size_t)(model->vertex_count + position.count) * sizeof *normals);
+    if (!normals) return MOTECH_ERR_NOMEM;
+    model->normals = normals;
     if (joints.data || model->vertex_bones) {
         const bool had_bones = model->vertex_bones != nullptr;
         uint16_t *vertex_bones =
@@ -474,6 +481,8 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
         for (uint32_t c = 0; c < 4; ++c)
             vertex->color[c] = color.data ? (c < color.components ? accessor_float(&color, i, c) : 1.0f) : 1.0f;
         for (uint32_t c = 0; c < 2; ++c) vertex->uv[c] = uv.data ? accessor_float(&uv, i, c) : 0.0f;
+        for (uint32_t c = 0; c < 3; ++c)
+            model->normals[model->vertex_count + i][c] = normal.data ? accessor_float(&normal, i, c) : 0.0f;
         if (model->vertex_bones)
             model->vertex_bones[model->vertex_count + i] =
                 joints.data ? (uint16_t)accessor_joint(&joints, i, 0) : (uint16_t)bone;
@@ -599,6 +608,7 @@ void Pack_ModelFree(Pack_Model *model)
     if (!model) return;
     free(model->vertices);
     free(model->vertex_bones);
+    free(model->normals);
     free(model->indices);
     free(model->parts);
     free(model->materials);

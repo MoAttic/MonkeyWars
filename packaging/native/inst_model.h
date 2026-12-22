@@ -19,6 +19,17 @@
 #define INST_MODEL_GROUP 0u
 
 /**
+ * Reads the colour and normal of one 16 byte vertex record. Bytes 12 to 14 are a colour when flag bit 0x80 of the
+ * record is set (a baked vertex, which has no normal) and a signed normal otherwise (a lit vertex, which starts white).
+ *
+ * @param record The 16 byte record, big endian.
+ * @param prim Untextured material RGBA primary colour that tints the vertex, or nullptr for a textured part.
+ * @param color Receives the RGBA bytes.
+ * @param normal Receives the normal, zero for a baked vertex.
+ */
+void inst_model_vertex_look(const uint8_t *record, const uint8_t *prim, uint8_t color[4], float normal[3]);
+
+/**
  * Counts the objects of the world slice.
  *
  * @param world The world slice, big endian.

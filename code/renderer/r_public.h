@@ -276,6 +276,9 @@ bool R_ValidateViewport(const R_Viewport *viewport);
 bool R_ValidateScissor(const R_Scissor *scissor);
 bool R_ValidateFog(const R_FogState *fog);
 bool R_ValidateLight(const R_LightState *light);
+/* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term for a normal in the space of
+ * diffuse_direction, which points at the light. A normal of zero length gets the ambient term alone. */
+void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]);
 bool R_ValidatePass(const R_Pass *pass);
 bool R_ValidateMesh(const R_Mesh *mesh);
 bool R_Validate(const R_CommandList *list);

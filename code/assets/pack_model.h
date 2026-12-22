@@ -91,6 +91,7 @@ typedef struct Pack_AnimEvent {
  */
 typedef struct Pack_Model {
     R_Vertex *vertices;
+    float (*normals)[3]; /* per-vertex authored normal, zero for a vertex whose colour is baked so no light shades it */
     uint16_t *vertex_bones; /* per-vertex bone index from JOINTS_0 component 0, or nullptr when unskinned */
     uint32_t vertex_count;
     uint16_t *indices;

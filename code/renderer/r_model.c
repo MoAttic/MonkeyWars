@@ -2,9 +2,10 @@
 /**
  * @module Native model, ribbon and sky submission over R_FramePass, with R_Interp owner interpolation.
  *
- * R_ModelRegister copies a Pack_Model into one compact mesh per part, derives smooth normals for the dynamic lights and
- * registers the material images. Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the
- * poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
+ * R_ModelRegister copies a Pack_Model into one compact mesh per part, keeps the authored normals (and derives smooth
+ * ones where a vertex has none) for the dynamic lights and registers the material images. A draw whose state has light
+ * (R_LightState) shades the lit vertices with the ambient and directional term, as the original's vertex lighting did.
+ * Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
  * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
  */
@@ -28,6 +29,7 @@
 typedef struct ModelPart {
     R_Vertex *vertices;
     float (*normals)[3];
+    uint8_t *lit; /* per vertex, 0 for a vertex whose colour is baked, which the directional light leaves alone */
     uint32_t *indices;
     uint16_t *bones; /* per-vertex bone index when a part spans multiple bones, else nullptr */
     uint32_t vertex_count;
@@ -179,6 +181,7 @@ static void model_free(Model *model) {
     for (uint32_t i = 0; i < model->part_count; ++i) {
         free(model->parts[i].vertices);
         free(model->parts[i].normals);
+        free(model->parts[i].lit);
         free(model->parts[i].indices);
         free(model->parts[i].bones);
     }
@@ -361,7 +364,32 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
         }
     }
     derive_normals(vertices, used, indices, source->index_count, normals);
-    *out = (ModelPart){vertices, normals, indices, bones, used, source->index_count, source->material, source->bone};
+    /* An authored normal beats the derived one. A vertex with a zero authored normal has a baked colour and is never
+     * shaded by the directional light, but its derived normal still takes the dynamic point lights. */
+    uint8_t *lit = malloc(used ? used : 1u);
+    if (!lit) {
+        free(vertices);
+        free(normals);
+        free(indices);
+        free(bones);
+        return false;
+    }
+    memset(lit, 1, used);
+    if (model->normals) {
+        for (uint32_t v = 0; v < model->vertex_count; ++v) {
+            if (remap[v] == UINT32_MAX)
+                continue;
+            const float *a = model->normals[v];
+            const float len = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+            if (len > 1e-6f) {
+                for (int axis = 0; axis < 3; ++axis)
+                    normals[remap[v]][axis] = a[axis] / len;
+            } else {
+                lit[remap[v]] = 0;
+            }
+        }
+    }
+    *out = (ModelPart){vertices, normals, lit, indices, bones, used, source->index_count, source->material, source->bone};
     return true;
 }
 
@@ -819,7 +847,24 @@ static bool state_ok(const R_ModelState *state) {
  */
 static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
-    const DrawArgs args = {.vertices = p->vertices,
+    const R_Vertex *vertices = p->vertices;
+    if (state->lights.enabled) {
+        R_Vertex *shaded = arena_alloc((size_t)p->vertex_count * sizeof *shaded);
+        if (!shaded)
+            return fail(MOTECH_ERR_NOMEM, "no memory for the lit vertices");
+        memcpy(shaded, p->vertices, (size_t)p->vertex_count * sizeof *shaded);
+        for (uint32_t v = 0; v < p->vertex_count; ++v) {
+            if (!p->lit[v])
+                continue;
+            const float *n = p->normals[v];
+            const float n_world[3] = {world[0] * n[0] + world[4] * n[1] + world[8] * n[2],
+                                      world[1] * n[0] + world[5] * n[1] + world[9] * n[2],
+                                      world[2] * n[0] + world[6] * n[1] + world[10] * n[2]};
+            R_LightShadeVertex(&state->lights, n_world, shaded[v].color);
+        }
+        vertices = shaded;
+    }
+    const DrawArgs args = {.vertices = vertices,
                            .normals = (const float(*)[3])p->normals,
                            .indices = p->indices,
                            .vertex_count = p->vertex_count,
@@ -891,6 +936,8 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
                 tn[v][1] = 0.0f;
                 tn[v][2] = 1.0f;
             }
+            if (state->lights.enabled && p->lit[v])
+                R_LightShadeVertex(&state->lights, tn[v], dst->color);
         }
     }
     float identity[16];

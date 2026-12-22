@@ -217,6 +217,23 @@ bool R_ValidateLight(const R_LightState *light) {
     return true;
 }
 
+void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]) {
+    const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    float facing = 0.0f;
+    if (length > 1e-12f) {
+        const float *d = light->diffuse_direction;
+        facing = (normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) / length;
+        if (facing < 0.0f)
+            facing = 0.0f;
+    }
+    for (int k = 0; k < 3; ++k) {
+        float shade = light->ambient[k] + light->diffuse_color[k] * facing;
+        if (shade > 1.0f)
+            shade = 1.0f;
+        color[k] *= shade;
+    }
+}
+
 bool R_ValidatePass(const R_Pass *pass) {
     if (!pass)
         return false;

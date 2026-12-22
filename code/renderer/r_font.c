@@ -71,14 +71,6 @@ void R_FontRemember(int language, unsigned code, const uint8_t *texels, int widt
             memcpy(copy, texels, bytes);
             *slot = (Slot){language, code, width, height, copy, 1};
             ++g_count;
-            /* N64C_NATIVE_FONT_TRACE=1 names each glyph the first time the game draws it, for a run to read. */
-            static int trace = -1;
-            if (trace < 0) {
-                const char *env = getenv("N64C_NATIVE_FONT_TRACE");
-                trace = env && env[0] == '1';
-            }
-            if (trace)
-                fprintf(stderr, "native-font: language %d code %u glyph %dx%d\n", language, code, width, height);
         }
     }
     pthread_mutex_unlock(&g_lock);

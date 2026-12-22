@@ -216,6 +216,20 @@ int IN_PakShutdown(void)
     return result;
 }
 
+int IN_PakReload(int player)
+{
+    if (player < 0 || player >= IN_PLAYERS || !fs)
+        return MOTECH_ERR_INVALID;
+    PakSlot *slot = &slots[player];
+    slot->loaded = false;
+    slot->ok = false;
+    slot->dex = false;
+    slot->dirty = false;
+    slot->quiet = 0;
+    slot->path[0] = '\0';
+    return slot_of(player) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
 /**
  * Reads one 32 byte Controller Pak block for the given player slot.
  * @param player Zero based player index.

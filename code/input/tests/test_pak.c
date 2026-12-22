@@ -128,6 +128,31 @@ static void dexdrive_keeps_its_header(void)
 }
 
 /**
+ * Live reload picks up a newly replaced card file at the exact same path with zero restart.
+ */
+static void live_reload_replaces_in_place(void)
+{
+    static uint8_t card_a[IN_CPAK_BYTES];
+    static uint8_t card_b[IN_CPAK_BYTES];
+    uint8_t got[32] = {0};
+    IN_CpakFormat(card_a);
+    IN_CpakFormat(card_b);
+    memset(card_a + 50 * 32, 0x33, 32);
+    memset(card_b + 50 * 32, 0xCC, 32);
+
+    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
+    TEST_CHECK(fs->write(fs->self, "hot.mpk", card_a, sizeof card_a) == MOTECH_OK);
+    set_card(0, "hot.mpk");
+    TEST_CHECK(IN_PakRead(0, 50, got) == MOTECH_OK && got[0] == 0x33);
+
+    /* Replace the exact same file path on disk and live-reload without changing in_pak1 or restarting. */
+    TEST_CHECK(fs->write(fs->self, "hot.mpk", card_b, sizeof card_b) == MOTECH_OK);
+    TEST_CHECK(IN_PakReload(0) == MOTECH_OK);
+    TEST_CHECK(IN_PakRead(0, 50, got) == MOTECH_OK && got[0] == 0xCC);
+    TEST_CHECK(IN_PakReload(-1) == MOTECH_ERR_INVALID);
+}
+
+/**
  * Runs the pak tests in order, since each builds on the cards the one before made.
  * @return Zero when every check held.
  */
@@ -140,6 +165,7 @@ int main(void)
     refusals_are_named();
     notes_round_trip();
     dexdrive_keeps_its_header();
+    live_reload_replaces_in_place();
     IN_Shutdown();
     InTest_Destroy();
     printf("controller pak passed\n");

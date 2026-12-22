@@ -84,6 +84,15 @@ int IN_PakFlush(int force);
  */
 int IN_PakShutdown(void);
 
+/**
+ * Forces a live reload of one player's Controller Pak slot from the path currently in in_pak<n>,
+ * discarding cached RAM so replacing a card file in place takes effect immediately with zero restart.
+ * @param player Zero based player index.
+ * @return MOTECH_OK when a valid card is now loaded, MOTECH_ERR_NOT_FOUND when empty/invalid,
+ *         or MOTECH_ERR_INVALID for a bad player index.
+ */
+int IN_PakReload(int player);
+
 #ifdef __cplusplus
 }
 #endif

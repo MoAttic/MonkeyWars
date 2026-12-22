@@ -207,12 +207,26 @@ static inline SharedPlayer *find_owner(GameplayCamera *entity) {
 }
 
 static int camera_owner_port(const void *owner) {
-    const struct ControllerProfile *controller;
+    SharedPlayer *p;
+    bool taken[CAMERA_VIEW_PLAYERS] = {false};
     int port;
     if (!owner) return 0;
-    controller = ((const struct ControllerProfile *)(((const SharedPlayer *)owner)->controller));
-    port = Port_LocalControllerPort(controller);
-    return port >= 0 && port < 4 ? port : 0;
+    port = Port_LocalControllerPort((const struct ControllerProfile *)(((const SharedPlayer *)owner)->controller));
+    if (port >= 0 && port < CAMERA_VIEW_PLAYERS) return port;
+    for (p = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; p != 0; p = (SharedPlayer *)p->next) {
+        int h = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
+        if (h >= 0 && h < CAMERA_VIEW_PLAYERS) taken[h] = true;
+    }
+    for (p = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; p != 0; p = (SharedPlayer *)p->next) {
+        int h = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
+        int slot = 0;
+        if (h >= 0 && h < CAMERA_VIEW_PLAYERS) continue;
+        while (slot < CAMERA_VIEW_PLAYERS && taken[slot]) slot++;
+        if (slot >= CAMERA_VIEW_PLAYERS) return 0;
+        if (p == owner) return slot;
+        taken[slot] = true;
+    }
+    return 0;
 }
 
 enum { CAMERA_HUD_SLOTS = 8, CAMERA_HUD_BUFFERS = 3 };
@@ -224,6 +238,7 @@ typedef struct CameraHudSlot {
 } CameraHudSlot;
 
 static CameraViewState s_viewStates[CAMERA_VIEW_PLAYERS];
+static int s_activePlayer = -1;
 static CameraHudSlot s_hudSlots[CAMERA_HUD_SLOTS];
 static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
@@ -237,6 +252,10 @@ const CameraViewState *Camera_ViewState(int player) {
         return NULL;
     }
     return &s_viewStates[player];
+}
+
+const CameraViewState *Camera_ActiveViewState(void) {
+    return Camera_ViewState(s_activePlayer);
 }
 
 /**
@@ -1287,23 +1306,47 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     {
         const int player = camera_owner_port(find_owner((GameplayCamera *)view));
         CameraViewState *state = &s_viewStates[player];
+        uint32_t targetW = 0, targetH = 0;
         const int status = R_ViewSet(player, ((const GameplayCamera *)view)->viewProjection, k_identityModelview);
         if (status != MOTECH_OK) {
             G_Fatal("R_ViewSet for player %d failed with status %d", player, status);
         }
-        state->viewport = (R_Viewport){.x = (f32)ulx,
-                                       .y = (f32)uly,
-                                       .width = (f32)(lrx - ulx + 1),
-                                       .height = (f32)(lry - uly + 1),
-                                       .min_depth = 0.0f,
-                                       .max_depth = 1.0f,
-                                       .enabled = true};
-        state->scissor = (R_Scissor){.x = ulx,
-                                     .y = uly,
-                                     .width = (uint32_t)(lrx - ulx + 1),
-                                     .height = (uint32_t)(lry - uly + 1),
-                                     .enabled = true};
-        state->valid = true;
+        Hud_TargetSize(&targetW, &targetH);
+        if (targetW == 0 || targetH == 0) {
+            G_Fatal("Camera_SetupViewportAndFog ran with no open native render target");
+        }
+        const f32 sx = (f32)targetW / (f32)SCREEN_WD;
+        const f32 sy = (f32)targetH / (f32)SCREEN_HT;
+        f32 fx0 = x < 0.0f ? 0.0f : x;
+        f32 fy0 = y < 0.0f ? 0.0f : y;
+        f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
+        f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
+        const f32 vx0 = fx0 * sx;
+        const f32 vy0 = fy0 * sy;
+        const f32 vx1 = fx1 * sx;
+        const f32 vy1 = fy1 * sy;
+        const int32_t sx0 = (int32_t)floorf(vx0 + 0.5f);
+        const int32_t sy0 = (int32_t)floorf(vy0 + 0.5f);
+        const int32_t sx1 = (int32_t)floorf(vx1 + 0.5f);
+        const int32_t sy1 = (int32_t)floorf(vy1 + 0.5f);
+        if (sx1 > sx0 && sy1 > sy0) {
+            state->viewport = (R_Viewport){.x = vx0,
+                                           .y = vy0,
+                                           .width = vx1 - vx0,
+                                           .height = vy1 - vy0,
+                                           .min_depth = 0.0f,
+                                           .max_depth = 1.0f,
+                                           .enabled = true};
+            state->scissor = (R_Scissor){.x = sx0,
+                                         .y = sy0,
+                                         .width = (uint32_t)(sx1 - sx0),
+                                         .height = (uint32_t)(sy1 - sy0),
+                                         .enabled = true};
+            state->valid = true;
+        } else {
+            state->valid = false;
+        }
+        s_activePlayer = player;
     }
     Geometry_SetViewEffect(view->monochrome);
     if (view != (GameplayCamera *)&g_gameSession.players->rendering) {
@@ -1332,12 +1375,17 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             }
         }
         if (view != (GameplayCamera *)&g_gameSession.players->rendering || g_gameSession.mode == 3) {
+            const f32 fx0 = x < 0.0f ? 0.0f : x;
+            const f32 fy0 = y < 0.0f ? 0.0f : y;
+            const f32 fx1 = x + width > (f32)SCREEN_WD ? (f32)SCREEN_WD : x + width;
+            const f32 fy1 = y + height > (f32)SCREEN_HT ? (f32)SCREEN_HT : y + height;
             if (view->monochrome != 0) {
-                camera_fill(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
+                camera_fill(0, 0, 0, 255, fx0, fy0, fx1, fy1);
             } else {
-                camera_fill((u8)(red | (red >> 5)), (u8)(green | (green >> 5)), (u8)(blue | (blue >> 5)), 255, ulx,
-                            uly, lrx + 1, lry + 1);
+                camera_fill((u8)(red | (red >> 5)), (u8)(green | (green >> 5)), (u8)(blue | (blue >> 5)), 255, fx0,
+                            fy0, fx1, fy1);
             }
+            Hud_Flush();
         }
     }
     if (view != (GameplayCamera *)&g_gameSession.players->rendering) {
@@ -1846,19 +1894,21 @@ void Camera_DrawActiveViews(void *owner, void *world)
             racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
             camera_fill(0, 0, 0, 255, 0, 0, (f32)SCREEN_WD, (f32)SCREEN_HT);
+            Hud_Flush();
             Geometry_InvalidateMaterialKeys();
         }
     }
     for (racer = ((GameplayCamera *)(cameras->active.head)); racer != 0;) {
 #line 1686
+        const int player = camera_owner_port(find_owner((GameplayCamera *)racer));
         const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && G_FrontendActive();
         if (is_menu_preview) {
-            s_viewStates[camera_owner_port(find_owner((GameplayCamera *)racer))].preview = true;
+            s_viewStates[player].preview = true;
         }
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((GameplayCamera *)racer)), racer->viewLeft, racer->viewWidth); Camera_SetupViewportAndFog(racer);
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewWidth); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
         if (is_menu_preview) {
-            s_viewStates[camera_owner_port(find_owner((GameplayCamera *)racer))].preview = false;
+            s_viewStates[player].preview = false;
         }
 #line 1829
         if (racer->monochrome != 0) {
@@ -1867,7 +1917,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
         HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(&racer->messageList); /* menus outside the panel */
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((GameplayCamera *)racer)), racer->viewLeft, racer->viewWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
+        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             racer = 0;
         } else {
@@ -1888,6 +1938,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
         }
     }
     HUD_DRAW_FRAME_RATE(cameras->active.count != 0 && g_gameSettings.state != 11 && g_gameSettings.state != 8 && g_gameSettings.counters.state == 0); Menu_DispatchMenuListCallback(&self->messageList);
+    s_activePlayer = -1;
 }
 
 

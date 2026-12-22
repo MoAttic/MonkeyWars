@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "CAMERA/CAMERA_VIEW.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/EFFECT_MATERIAL.H"
 #include "PORT/GAME_FAIL.H"
@@ -255,6 +256,12 @@ static int submit(size_t length) {
     /* Vertices are already transformed into world space by convert(), so pass owner = 0 to R_RibbonDraw
        rather than asking R_RibbonDraw to look up and reapply an R_INTERP_RIBBON pose. */
     R_ModelState state = s_effect.model;
+    const CameraViewState *active = Camera_ActiveViewState();
+    if (active != NULL) {
+        state.view = active->viewport;
+        state.scissor = active->scissor;
+        state.preview = active->preview;
+    }
     state.owner = 0;
     return R_RibbonDraw(s_strip, (uint32_t)length, s_effect.material, &state);
 }

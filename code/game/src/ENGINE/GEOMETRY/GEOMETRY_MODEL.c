@@ -7,8 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "CAMERA/CAMERA_VIEW.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "PORT/GAME_FAIL.H"
+
+extern R_ModelState g_selectPreviewState;
 #include "assets/pack_model.h"
 #include "motech/status.h"
 #include "qcommon/com_threads.h"
@@ -303,6 +306,18 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     }
 
     R_ModelState state = {0};
+    if (g_selectPreviewState.preview) {
+        state.view = g_selectPreviewState.view;
+        state.scissor = g_selectPreviewState.scissor;
+        state.preview = true;
+    } else {
+        const CameraViewState *active = Camera_ActiveViewState();
+        if (active != NULL) {
+            state.view = active->viewport;
+            state.scissor = active->scissor;
+            state.preview = active->preview;
+        }
+    }
     memcpy(state.prim, draw->prim, sizeof state.prim);
     memcpy(state.env, draw->env, sizeof state.env);
     state.zbuffer = draw->zbuffer;

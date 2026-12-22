@@ -58,6 +58,29 @@ void Hud_PanelBegin(int views, int player, float left, float width);
 void Hud_PanelEnd(int views);
 
 /**
+ * Flushes queued HUD quads of the open pass so later 3D passes draw over them.
+ */
+void Hud_Flush(void);
+
+/**
+ * Returns the native render target dimensions of the open frame.
+ * @param width Receives the target width in pixels.
+ * @param height Receives the target height in pixels.
+ */
+void Hud_TargetSize(uint32_t *width, uint32_t *height);
+
+/**
+ * Draws one UTF-8 line of game text mapped from reference coordinates into the open HUD panel.
+ * @param utf8 Null-terminated UTF-8 string.
+ * @param x Left origin in full-screen reference coordinates.
+ * @param y Top origin in reference coordinates.
+ * @param scale Glyph scale in reference units.
+ * @param rgba Text color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]);
+
+/**
  * Checks the edge a HUD element is placed from. The open view is the solved view of the element, so the edge only has to
  * name one of the four sides.
  * @param anchor One of the HUD_ANCHOR_ edges, or 0 to leave the anchored element.

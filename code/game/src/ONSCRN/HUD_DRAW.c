@@ -12,6 +12,7 @@
 #include "renderer/r_draw.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_public.h"
 
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -28,6 +29,31 @@ enum {
 
 static bool s_frameOpen;
 static bool s_passOpen;
+static int s_passPlayer;
+static uint32_t s_targetW;
+static uint32_t s_targetH;
+static float s_panelLeft;
+static float s_panelWidth;
+static float s_scaleX = 1.0f;
+static float s_scaleY = 1.0f;
+
+/**
+ * Converts a full-screen reference X coordinate into open-panel target pixels.
+ * @param x Reference X coordinate.
+ * @return Panel-local target pixel X.
+ */
+static float toViewX(float x) {
+    return (x - s_panelLeft) * s_scaleX;
+}
+
+/**
+ * Converts a reference Y coordinate into target pixels.
+ * @param y Reference Y coordinate.
+ * @return Target pixel Y.
+ */
+static float toViewY(float y) {
+    return y * s_scaleY;
+}
 
 /**
  * Fails the frame on a renderer status that is not OK.
@@ -47,12 +73,15 @@ static void check(int status, const char *what) {
  * @param width Width of the view.
  */
 static void passOpen(int player, float left, float width) {
-    const R_Viewport view = {left, 0.0f, width, (float)g_hudReferenceViewportHeight, 0.0f, 1.0f, true};
+    const R_Viewport view = {left * s_scaleX, 0.0f, width * s_scaleX, (float)s_targetH, 0.0f, 1.0f, true};
     if (s_passOpen) {
         G_Fatal("a HUD pass is opened inside another");
     }
     check(R_HudBegin(player, &view), "R_HudBegin");
     s_passOpen = true;
+    s_passPlayer = player;
+    s_panelLeft = left;
+    s_panelWidth = width;
 }
 
 /**
@@ -67,12 +96,46 @@ static void passClose(void) {
 }
 
 void Hud_FrameOpen(void) {
+    uint32_t targetW = 0;
+    uint32_t targetH = 0;
     if (s_frameOpen) {
         Hud_FrameDiscard();
     }
-    check(R_FrameBegin((uint32_t)g_hudReferenceViewportWidth, (uint32_t)g_hudReferenceViewportHeight), "R_FrameBegin");
+    (void)Sys_SetRenderSize(0, 0);
+    if (!Sys_RenderTargetSize(&targetW, &targetH) || targetW == 0 || targetH == 0) {
+        G_Fatal("Sys_RenderTargetSize refused the native frame target");
+    }
+    if (g_hudReferenceViewportWidth <= 0 || g_hudReferenceViewportHeight <= 0) {
+        G_Fatal("reference viewport size %dx%d is not usable", (int)g_hudReferenceViewportWidth,
+                (int)g_hudReferenceViewportHeight);
+    }
+    check(R_FrameBegin(targetW, targetH), "R_FrameBegin");
     s_frameOpen = true;
+    s_targetW = targetW;
+    s_targetH = targetH;
+    s_scaleX = (float)targetW / (float)g_hudReferenceViewportWidth;
+    s_scaleY = (float)targetH / (float)g_hudReferenceViewportHeight;
     passOpen(0, 0.0f, (float)g_hudReferenceViewportWidth);
+}
+
+void Hud_TargetSize(uint32_t *width, uint32_t *height) {
+    if (width != NULL) {
+        *width = s_targetW;
+    }
+    if (height != NULL) {
+        *height = s_targetH;
+    }
+}
+
+void Hud_Flush(void) {
+    if (!s_passOpen) {
+        return;
+    }
+    const int player = s_passPlayer;
+    const float left = s_panelLeft;
+    const float width = s_panelWidth;
+    passClose();
+    passOpen(player, left, width);
 }
 
 void Hud_FrameClose(void) {
@@ -153,7 +216,11 @@ void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint
     if (a == 0 || !(x1 > x0) || !(y1 > y0)) {
         return;
     }
-    check(R_HudFill(x0, y0, x1, y1, rgba), "R_HudFill");
+    check(R_HudFill(toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), rgba), "R_HudFill");
+}
+
+int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {
+    return R_HudText(utf8, toViewX(x), toViewY(y), scale * s_scaleY, rgba);
 }
 
 /**
@@ -209,7 +276,7 @@ void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int heig
     uint8_t tint[4];
     uint8_t *data;
     size_t i;
-    R_Quad quad = {x, y, x + w, y + h, 0.0f, 0.0f, 1.0f, 1.0f};
+    R_Quad quad = {toViewX(x), toViewY(y), toViewX(x + w), toViewY(y + h), 0.0f, 0.0f, 1.0f, 1.0f};
     if (pixels == NULL || width <= 0 || height <= 0 || !(w > 0.0f) || !(h > 0.0f) || (rgba & 255u) == 0) {
         return;
     }
@@ -272,7 +339,7 @@ void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, floa
         data[4u * i] = data[4u * i + 1u] = data[4u * i + 2u] = 255;
         data[4u * i + 3u] = (uint8_t)((i & 1u ? pair & 15u : pair >> 4u) * 17u);
     }
-    quad = (R_Quad){l, t, r, b, (l - x) / (sx * (float)width), (t - y) / (sy * (float)height),
+    quad = (R_Quad){toViewX(l), toViewY(t), toViewX(r), toViewY(b), (l - x) / (sx * (float)width), (t - y) / (sy * (float)height),
                     (r - x) / (sx * (float)width), (b - y) / (sy * (float)height)};
     tintBytes(tint, tintRgba);
     imageDraw(data, width, height, &quad, tintRgba);
@@ -282,7 +349,7 @@ void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, floa
 void Hud_Image(const uint8_t *rgba, int width, int height, float x0, float y0, float x1, float y1, float u0, float v0,
                float u1, float v1, uint32_t tint) {
     uint8_t tintRgba[4];
-    const R_Quad quad = {x0, y0, x1, y1, u0, v0, u1, v1};
+    const R_Quad quad = {toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), u0, v0, u1, v1};
     if (rgba == NULL || width <= 0 || height <= 0 || !(x1 > x0) || !(y1 > y0)) {
         G_Fatal("a HUD image has no texels or no area");
     }
@@ -295,7 +362,7 @@ void Hud_Gradient(float x0, float y0, float x1, float y1, const uint8_t rgba[4][
      * colors from corner to corner. */
     const uint8_t white[4] = {255, 255, 255, 255};
     uint8_t texels[16];
-    const R_Quad quad = {x0, y0, x1, y1, 0.25f, 0.25f, 0.75f, 0.75f};
+    const R_Quad quad = {toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), 0.25f, 0.25f, 0.75f, 0.75f};
     if (!(x1 > x0) || !(y1 > y0)) {
         return;
     }

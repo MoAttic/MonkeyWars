@@ -13,8 +13,8 @@
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
+#include "ONSCRN/HUD_DRAW.H"
 #include "renderer/r_font.h"
-#include "renderer/r_hud.h"
 
 /* 802A8A94_2.CPP */
 extern void *Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
@@ -138,7 +138,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     if (length == 0)
         return;
     R_FontLanguageSet(language);
-    if (R_HudText(line, x, y, width, rgba) != MOTECH_OK)
+    if (Hud_Text(line, x, y, width, rgba) != MOTECH_OK)
         G_Fatal("R_HudText failed for a line of game text in language %d", (int)language);
 }
 

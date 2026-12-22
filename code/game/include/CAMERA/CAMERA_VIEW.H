@@ -31,6 +31,12 @@ typedef struct CameraViewState {
 const CameraViewState *Camera_ViewState(int player);
 
 /**
+ * Gives the view state of the camera currently drawing world layers, or null outside a camera draw.
+ * @return The active state, or null.
+ */
+const CameraViewState *Camera_ActiveViewState(void);
+
+/**
  * Gives the player index that owns a camera.
  * @param camera The gameplay camera, a view of one player.
  * @return Zero based player index below CAMERA_VIEW_PLAYERS.

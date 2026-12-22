@@ -763,19 +763,25 @@ static void note_on(S_MidiPlayer *p, const Event *ev)
     const BankSound *sound = find_sound(bank, instrument, ev->note, ev->velocity);
     if (!sound)
         return;
-    Voice *pick = &p->voices[0];
+    /* a free voice first, else the quietest voice that is already dying, else the quietest of all */
+    Voice *pick = nullptr;
     for (size_t i = 0; i < S_MIDI_VOICES; i++) {
         Voice *v = &p->voices[i];
         if (!v->on) {
             pick = v;
             break;
         }
-        if (v->env < pick->env)
+        const bool better = !pick || (v->stage == STAGE_RELEASE && pick->stage != STAGE_RELEASE) ||
+                            ((v->stage == STAGE_RELEASE) == (pick->stage == STAGE_RELEASE) && v->env < pick->env);
+        if (better)
             pick = v;
     }
     const int32_t peak = (int32_t)((int64_t)ENV_ONE * sound->attack_vol / 127);
     const int32_t sustain = sound->decay_us >= TIME_FOREVER ? peak : (int32_t)((int64_t)ENV_ONE * sound->decay_vol / 127);
-    const int64_t attack_frames = time_frames(p, sound->attack_us);
+    /* an attack under two milliseconds still ramps, so the first sample of a note never steps from silence */
+    int64_t attack_frames = time_frames(p, sound->attack_us);
+    if (attack_frames < p->rate / 500)
+        attack_frames = p->rate / 500;
     const int64_t decay_frames = time_frames(p, sound->decay_us);
     int64_t decay = (peak > sustain ? peak - sustain : sustain - peak) / decay_frames;
     *pick = (Voice){.on = true,

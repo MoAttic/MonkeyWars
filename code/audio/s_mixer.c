@@ -96,14 +96,66 @@ static int64_t to_q12(float v)
 }
 
 /**
- * Clips a sum to 16 bit.
+ * Limits a sum to 16 bit. A sum under the knee passes unchanged. Above it the excess bends toward full scale along a
+ * curve that is continuous and has the same slope at the knee, so several loud voices at once never hit a hard clip.
  *
  * @param v The sum.
- * @return The clipped sample.
+ * @return The limited sample.
  */
-static int16_t clip16(int32_t v)
+static int16_t limit16(int32_t v)
 {
-    return (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+    constexpr int64_t KNEE = 20000;
+    constexpr int64_t ROOM = 32767 - KNEE;
+    const int64_t mag = v < 0 ? -(int64_t)v : v;
+    if (mag <= KNEE)
+        return (int16_t)v;
+    const int64_t over = mag - KNEE;
+    const int64_t bent = KNEE + over * ROOM / (over + ROOM);
+    return (int16_t)(v < 0 ? -bent : bent);
+}
+
+/**
+ * Reads one source frame of a voice for the interpolator, wrapping a looped voice and holding the end of a one shot.
+ *
+ * @param p The sound.
+ * @param loop True when the voice loops.
+ * @param index The frame, which may lie one before the start or past the end.
+ * @param channel The channel to read.
+ * @return The sample.
+ */
+static int64_t tap(const MoTechPcm *p, bool loop, int64_t index, unsigned channel)
+{
+    const int64_t n = (int64_t)p->frames;
+    if (index < 0)
+        index = loop ? index + n : 0;
+    else if (index >= n)
+        index = loop ? index - n : n - 1;
+    return p->samples[(size_t)index * p->channels + channel];
+}
+
+/**
+ * Interpolates one channel at a fractional source position with a four point Catmull-Rom spline. A zero order hold
+ * would repeat each 22050 Hz sample two or three times at 48000 Hz and leave harsh mirror images above the source band.
+ *
+ * @param p The sound.
+ * @param loop True when the voice loops.
+ * @param index The source frame at or before the position.
+ * @param frac The distance to the next frame in Q16.
+ * @param channel The channel.
+ * @return The sample, clamped to 16 bit.
+ */
+static int64_t spline(const MoTechPcm *p, bool loop, int64_t index, int64_t frac, unsigned channel)
+{
+    const int64_t s0 = tap(p, loop, index - 1, channel);
+    const int64_t s1 = tap(p, loop, index, channel);
+    const int64_t s2 = tap(p, loop, index + 1, channel);
+    const int64_t s3 = tap(p, loop, index + 2, channel);
+    int64_t acc = 3 * (s1 - s2) + s3 - s0;
+    acc = ((acc * frac) >> 16) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
+    acc = ((acc * frac) >> 16) + s2 - s0;
+    acc = (acc * frac) >> 16;
+    acc = s1 + (acc >> 1);
+    return acc > 32767 ? 32767 : (acc < -32768 ? -32768 : acc);
 }
 
 /**
@@ -504,13 +556,14 @@ static void mix_voices(S_Mixer *m, int32_t *acc, size_t frames)
                     break;
                 v->pos %= end;
             }
-            const size_t idx = (size_t)(v->pos >> 32);
+            const int64_t idx = (int64_t)(v->pos >> 32);
+            const int64_t frac = (int64_t)((v->pos >> 16) & 0xffffu);
             int64_t l, r;
             if (p->channels == 1) {
-                l = r = p->samples[idx];
+                l = r = spline(p, v->loop, idx, frac, 0);
             } else {
-                l = p->samples[idx * 2u];
-                r = p->samples[idx * 2u + 1u];
+                l = spline(p, v->loop, idx, frac, 0);
+                r = spline(p, v->loop, idx, frac, 1);
             }
             acc[f * 2u] += (int32_t)(l * wl / UNITY);
             acc[f * 2u + 1u] += (int32_t)(r * wr / UNITY);
@@ -568,7 +621,7 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         const int32_t music_q12 = (int32_t)(to_q12(mixer->music_level) * master / UNITY * music / UNITY);
         S_MidiRender(mixer->player, acc, n, music_q12);
         for (size_t i = 0; i < n * 2u; i++)
-            out[done * 2u + i] = clip16(acc[i]);
+            out[done * 2u + i] = limit16(acc[i]);
         advance_music_gain(mixer, n);
         done += n;
     }

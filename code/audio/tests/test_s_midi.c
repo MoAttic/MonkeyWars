@@ -322,6 +322,29 @@ int main(void)
     S_MidiPlayerDestroy(drummer);
     S_MidiFree(drum);
 
+    /* a sound with no attack time still ramps in over two milliseconds: 20 frames in, the note is far below its peak */
+    uint8_t snap[TEST_BANK_FILE_BYTES];
+    bank_file(snap);
+    bank_put32(snap + 20 + 16, 0);
+    S_MidiBank *snap_bank = nullptr;
+    CHECK(S_MidiBankLoad(snap, sizeof snap, bank_load, nullptr, &snap_bank) == MOTECH_OK);
+    S_MidiSong *snap_song = nullptr;
+    CHECK(S_MidiParse(SONG, sizeof SONG, &snap_song) == MOTECH_OK);
+    S_MidiSongSetBank(snap_song, snap_bank);
+    S_MidiPlayer *snapper = S_MidiPlayerCreate(48000);
+    CHECK(S_MidiPlayerStart(snapper, snap_song, false) == MOTECH_OK);
+    static int32_t onset[2 * BLOCK];
+    S_MidiRender(snapper, onset, BLOCK, 4096);
+    int32_t onset_peak = 0;
+    for (size_t i = 0; i < BLOCK; i++)
+        if (abs(onset[2 * i]) > onset_peak)
+            onset_peak = abs(onset[2 * i]);
+    CHECK(onset_peak > 0);
+    CHECK(abs(onset[2 * 20]) * 4 < onset_peak);
+    S_MidiPlayerDestroy(snapper);
+    S_MidiFree(snap_song);
+    S_MidiBankFree(snap_bank);
+
     S_MidiPlayerDestroy(twin);
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);

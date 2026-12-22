@@ -10,7 +10,7 @@
 
 #include "motech/status.h"
 
-constexpr size_t S_MIDI_VOICES = 16;
+constexpr size_t S_MIDI_VOICES = 32;
 
 /**
  * A parsed song.

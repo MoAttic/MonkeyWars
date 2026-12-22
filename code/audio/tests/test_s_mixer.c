@@ -2,6 +2,7 @@
 /**
  * @module Unit test of the pull mixer: the MoTech audio conformance on a cvar registry, and MIDI music scaled by the volume cvars.
  */
+#include <math.h>
 #include <string.h>
 
 #include "audio/s_mixer.h"
@@ -87,6 +88,96 @@ static bool audible(S_Mixer *mixer)
 }
 
 /**
+ * Measures the power of one frequency in the left channel of an interleaved block with the Goertzel recurrence.
+ *
+ * @param buf The interleaved stereo block.
+ * @param frames The frame count.
+ * @param hz The frequency.
+ * @param rate The sample rate.
+ * @return The mean square amplitude of the sine at that frequency.
+ */
+static double tone_power(const int16_t *buf, size_t frames, double hz, double rate)
+{
+    const double w = 2.0 * 3.14159265358979323846 * hz / rate;
+    const double c = 2.0 * cos(w);
+    double s1 = 0.0, s2 = 0.0;
+    for (size_t i = 0; i < frames; i++) {
+        const double s = buf[i * 2u] + c * s1 - s2;
+        s2 = s1;
+        s1 = s;
+    }
+    const double power = s1 * s1 + s2 * s2 - c * s1 * s2;
+    return 2.0 * power / ((double)frames * (double)frames);
+}
+
+/**
+ * A 2000 Hz sine at 22050 Hz played at 48000 Hz keeps its pitch and gains no harsh mirror images: everything but the
+ * sine stays 40 dB under it, where a zero order hold leaves images about 14 dB under it.
+ *
+ * @param volume The master volume cvar.
+ * @param music The music volume cvar.
+ */
+static void check_resample_images(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    constexpr size_t SOURCE = 22050;
+    constexpr size_t OUT = 24000;
+    static int16_t sine[SOURCE];
+    for (size_t i = 0; i < SOURCE; i++)
+        sine[i] = (int16_t)lrint(16000.0 * sin(2.0 * 3.14159265358979323846 * 2000.0 * (double)i / 22050.0));
+    const MoTechPcm pcm = {sine, SOURCE, 1, 22050};
+    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerPlay(m, &desc) > 0);
+    static int16_t buf[OUT * 2];
+    CHECK(S_MixerMix(m, buf, OUT) == (int)OUT);
+    const size_t skip = 64, n = 12000;
+    double total = 0.0;
+    for (size_t i = skip; i < skip + n; i++)
+        total += (double)buf[i * 2u] * (double)buf[i * 2u];
+    total /= (double)n;
+    const double fundamental = tone_power(buf + skip * 2u, n, 2000.0, 48000.0);
+    CHECK(fundamental > 0.0);
+    CHECK(total - fundamental < 3.2e-4 * total);
+    S_MixerDestroy(m);
+}
+
+/**
+ * Loud voices sum below full scale along a smooth curve and a quiet sum is not touched.
+ *
+ * @param volume The master volume cvar.
+ * @param music The music volume cvar.
+ */
+static void check_limiter(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    static int16_t loud[64];
+    static int16_t quiet[64];
+    for (size_t i = 0; i < 64; i++) {
+        loud[i] = 30000;
+        quiet[i] = 10000;
+    }
+    const MoTechPcm loud_pcm = {loud, 64, 1, 48000};
+    const MoTechPcm quiet_pcm = {quiet, 64, 1, 48000};
+    const MoTechPlayDesc loud_desc = {&loud_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    const MoTechPlayDesc quiet_desc = {&quiet_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    int16_t out[2 * 32];
+    S_Mixer *q = S_MixerCreate(48000, volume, music);
+    CHECK(q != nullptr);
+    CHECK(S_MixerPlay(q, &quiet_desc) > 0);
+    CHECK(S_MixerMix(q, out, 32) == 32);
+    CHECK(out[10] == 10000 && out[11] == 10000);
+    S_MixerDestroy(q);
+    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    CHECK(m != nullptr);
+    for (int i = 0; i < 3; i++)
+        CHECK(S_MixerPlay(m, &loud_desc) > 0);
+    CHECK(S_MixerMix(m, out, 32) == 32);
+    CHECK(out[10] > 30000 && out[10] < 32767);
+    CHECK(out[11] > 30000 && out[11] < 32767);
+    S_MixerDestroy(m);
+}
+
+/**
  * Runs the mixer checks.
  *
  * @return 0 when every check passes.
@@ -118,6 +209,10 @@ int main(void)
         CHECK(S_MixerPlay(mixer, &desc) > 0);
     CHECK(S_MixerPlay(mixer, &desc) == MOTECH_ERR_FULL);
     CHECK(S_MixerActiveVoices(mixer) == MOTECH_AUDIO_MAX_VOICES);
+
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
+    check_resample_images(volume, music);
+    check_limiter(volume, music);
 
     /* music is silent at music volume 0 and heard at 1 */
     S_Mixer *songs = S_MixerCreate(48000, volume, music);

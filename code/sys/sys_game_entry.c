@@ -1014,7 +1014,8 @@ static void menu_poll_inputs(void) {
         }
     }
 
-    bool accept_sent = pointer_sent;
+    const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
+    bool accept_sent = pointer_sent && !on_press_any;
     for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
         const int action = motech_input_find_action(map, menu_pad[i].name);
         if (action < 0)
@@ -1028,8 +1029,8 @@ static void menu_poll_inputs(void) {
             menu_fired[i] = false;
         } else if (edge && !menu_fired[i]) {
             menu_fired[i] = down;
-            /* Left click also binds +menu_confirm; avoid firing accept twice on the same click. */
-            if (pointer_sent && menu_pad[i].input == MWUI_IN_ACCEPT)
+            /* Left click also binds +menu_confirm; avoid firing accept twice on the same click outside Press Any Button. */
+            if (pointer_sent && !on_press_any && menu_pad[i].input == MWUI_IN_ACCEPT)
                 continue;
             menu_send(menu_pad[i].input, 0.0f, 0.0f);
             if (menu_pad[i].input == MWUI_IN_ACCEPT)
@@ -1037,8 +1038,8 @@ static void menu_poll_inputs(void) {
         }
     }
 
-    /* On Press Any Button (owner 24), any keyboard, mouse, or gamepad button press advances the prompt. */
-    if (any_button && !accept_sent && UI_ScreenTop(UI_LAYER_MENU) == 24)
+    /* On Press Any Button (owner 24), any keyboard, mouse click anywhere, or gamepad button press advances the prompt. */
+    if (any_button && !accept_sent && on_press_any)
         menu_send(MWUI_IN_ACCEPT, 0.0f, 0.0f);
 }
 

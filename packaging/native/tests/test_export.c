@@ -1067,20 +1067,26 @@ static void archive_fonts(void)
     uint8_t *menu = header + FONT_DATA, *prompt = header + FONT_DATA + 768;
     put_glyph(menu, 'I', 0, 3, 10, 4, -10);
     put_glyph(menu, 'M', 32, 13, 10, 14, -10);
+    put_glyph(menu, 'L', 300, 8, 11, 8, -11); /* eleven rows, the first two columns of every row clear */
     put_glyph(prompt, 'P', 128, 7, 6, 8, -6);
     memset(header + CHAR_DATA, 0x17, 128);       /* Font 0: nibble 1 (solid core) beside nibble 7 (soft edge) */
     memset(header + CHAR_DATA + 128, 0xF1, 128); /* Font 1: nibble 15 (solid core) beside nibble 1 (soft edge) */
+    memset(header + CHAR_DATA + 300, 0x11, 44);
+    for (int row = 0; row < 11; ++row)
+        header[CHAR_DATA + 300 + row * 4] = 0x00;
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_images_export_archive_fonts("export_work", rom, sizeof rom, capture_write), "both archive fonts export");
     const CapturedFile *png = capture_find("/fonts/font.png");
     const CapturedFile *widths = capture_find("/data/ui_font_widths.bin");
-    Test_Check(png && png->size > 100 && !memcmp(png->bytes, "\x89PNG", 4) && png->bytes[19] == 0 && png->bytes[18] == 1 &&
-                   png->bytes[22] == 0 && png->bytes[23] == 96,
-               "Font 0 is the 256 by 96 menu font atlas");
+    Test_Check(png && png->size > 100 && !memcmp(png->bytes, "\x89PNG", 4) && png->bytes[18] == 0 && png->bytes[19] == 208 &&
+                   png->bytes[22] == 0 && png->bytes[23] == 66,
+               "Font 0 is cropped to a 13 by 11 cell of the widest and tallest ink, so a 208 by 66 menu font atlas");
     Test_Check(widths && widths->size == 96 && widths->bytes['I' - 32] == 3 && widths->bytes['M' - 32] == 13 &&
                    widths->bytes[0] == 0,
                "Font 0 keeps its proportional glyph widths");
+    Test_Check(widths && widths->bytes['L' - 32] == 6,
+               "Font 0 crops the clear columns of a glyph so the width is the ink and not the stored width");
     const CapturedFile *prompt_png = capture_find("/fonts/prompt_font.png");
     const CapturedFile *prompt_widths = capture_find("/data/ui_prompt_font_widths.bin");
     Test_Check(prompt_png && prompt_widths && prompt_widths->size == 96 && prompt_widths->bytes['P' - 32] == 7 &&
@@ -1257,7 +1263,8 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(widths && widths->bytes['I' - 32] > 0 && widths->bytes['I' - 32] < widths->bytes['M' - 32] &&
                    widths->bytes[0] == 0,
                "an I is narrower than an M and the space has no glyph");
-    printf("font widths: %zu of 96 characters have a glyph\n", inked);
+    printf("font widths: %zu of 96 characters have a glyph, H %d O %d I %d M %d\n", inked, widths ? widths->bytes['H' - 32] : 0,
+           widths ? widths->bytes['O' - 32] : 0, widths ? widths->bytes['I' - 32] : 0, widths ? widths->bytes['M' - 32] : 0);
     capture_reset();
     Test_Check(!inst_model_count(world, size, &objects) && objects == 347, "347 objects");
     for (size_t i = 0; i < objects; ++i) {
@@ -1349,6 +1356,10 @@ int main(int argc, char **argv)
                    menu_widths->size == 96 && menu_widths->bytes['I' - 32] > 0 &&
                    menu_widths->bytes['I' - 32] < menu_widths->bytes['M' - 32] && menu_widths->bytes['M' - 32] <= 13,
                "archive menu font 0 and its 96 proportional glyph widths export");
+    if (menu_font && menu_widths)
+        printf("menu font atlas %d by %d, E %d M %d I %d\n",
+               (menu_font->bytes[18] << 8) | menu_font->bytes[19], (menu_font->bytes[22] << 8) | menu_font->bytes[23],
+               menu_widths->bytes['E' - 32], menu_widths->bytes['M' - 32], menu_widths->bytes['I' - 32]);
     const CapturedFile *pfont = capture_find("/fonts/prompt_font.png");
     const CapturedFile *pwidths = capture_find("/data/ui_prompt_font_widths.bin");
     Test_Check(pfont && pfont->size > 500 && !memcmp(pfont->bytes, "\x89PNG", 4) && pwidths && pwidths->size == 96 &&

@@ -132,12 +132,24 @@ static int r_read(void *self, uint8_t *o, size_t c, uint32_t *w, uint32_t *h)
 }
 
 /**
+ * Answers a reload with success.
+ * @param self the self
+ * @return MOTECH_OK
+ */
+static int r_reload(void *self)
+{
+    (void)self;
+    return MOTECH_OK;
+}
+
+/**
  * Api of.
  * @return the value
  */
 static MoTechRendererApi api_of(void)
 {
-    return (MoTechRendererApi){&rec, r_begin, r_clear, r_viewport, r_camera, r_quad, r_slice, r_mesh, r_end, r_read};
+    return (MoTechRendererApi){&rec,   r_begin, r_clear, r_viewport, r_camera, r_quad,
+                               r_slice, r_mesh,  r_end,   r_read,     r_reload};
 }
 
 /**

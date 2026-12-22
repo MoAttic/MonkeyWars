@@ -57,6 +57,7 @@ static int count_slice(void *s, const MoTech9Slice *q)
 }
 OK_CALLBACK(ok_mesh, void *, const MoTechMesh *);
 OK_CALLBACK(ok_end, void *);
+OK_CALLBACK(ok_reload, void *);
 /**
  * Answers a readback with success.
  * @param s the s
@@ -101,7 +102,7 @@ int main(void)
     Test_Check(console != nullptr, "a console");
     Count count = {0, 0};
     const MoTechRendererApi api = {&count, ok_begin, ok_clear, ok_view, ok_cam, count_quad, count_slice, ok_mesh, ok_end,
-                                   ok_read};
+                                   ok_read, ok_reload};
     Test_Check(UI_ConsoleEmit(assets, &api, console, 640, 480, 240) == MOTECH_OK && count.slices == 0 && count.text == 0,
                "a closed console draws nothing");
     motech_console_set_open(console, true);

@@ -49,8 +49,8 @@ static float pair_factor(char c, char next)
 static float advance_of(const UI_Font *font, char c, char next)
 {
     if (c == ' ')
-        return UI_FONT_SPACE;
-    return ((float)font->widths[(unsigned char)c - UI_FONT_FIRST] + UI_FONT_TRACKING) * pair_factor(c, next);
+        return font->space;
+    return ((float)font->widths[(unsigned char)c - UI_FONT_FIRST] + font->tracking) * pair_factor(c, next);
 }
 
 /**
@@ -92,6 +92,24 @@ int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI
     font->cell_w = cell_w;
     font->cell_h = atlas->height / UI_FONT_ROWS;
     memcpy(font->widths, widths, UI_FONT_COUNT);
+    font->tracking = UI_FONT_TRACKING;
+    font->space = UI_FONT_SPACE;
+    return MOTECH_OK;
+}
+
+/**
+ * Sets the spacing of a bound font.
+ * @param font the font
+ * @param tracking the gap after every glyph, in atlas pixels
+ * @param space the advance of a space, in atlas pixels
+ * @return MOTECH_OK or MOTECH_ERR_INVALID
+ */
+int UI_FontSetSpacing(UI_Font *font, float tracking, float space)
+{
+    if (!font || !(tracking >= 0.0f) || !(space > 0.0f))
+        return MOTECH_ERR_INVALID;
+    font->tracking = tracking;
+    font->space = space;
     return MOTECH_OK;
 }
 

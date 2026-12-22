@@ -562,11 +562,67 @@ typedef struct {
     int baseline;          /**< the cell row a glyph's offset is measured from */
     const char *png;       /**< the atlas file below the staging folder */
     const char *widths;    /**< the 96 byte width table below the staging folder */
+    bool tight;            /**< crop every glyph to its inked columns and the atlas cell to the inked rows of the font */
 } ArchiveFont;
 
-/* Font 0 is the menu font: 13 by 10 sharp anti-aliased proportional glyphs. Font 1 is the thin 6 pixel title prompt font. */
-static const ArchiveFont k_menu_font = {0, 16, 12, "fonts/font.png", INST_IMAGES_FONT_WIDTHS};
-static const ArchiveFont k_prompt_font = {1, 12, 8, "fonts/prompt_font.png", "data/ui_prompt_font_widths.bin"};
+/* Font 0 is the menu font: sharp anti-aliased proportional glyphs whose stored cell is far larger than their ink, so its
+ * atlas is cropped to the ink. Font 1 is the thin 6 pixel title prompt font and keeps its stored cell. */
+static const ArchiveFont k_menu_font = {0, 16, 12, "fonts/font.png", INST_IMAGES_FONT_WIDTHS, true};
+static const ArchiveFont k_prompt_font = {1, 12, 8, "fonts/prompt_font.png", "data/ui_prompt_font_widths.bin", false};
+
+/**
+ * Crops a 16 by 6 grid of square cells to the ink: each glyph keeps its inked columns left aligned, and the cell shrinks
+ * to the widest glyph and to the rows between the highest and lowest inked row of any glyph.
+ * @param src The grid, RGBA.
+ * @param cell The side of a source cell.
+ * @param cols The columns of the grid.
+ * @param rows The rows of the grid.
+ * @param widths In the source's inked columns per glyph, out the cropped widths.
+ * @param out_w Receives the cropped cell width.
+ * @param out_h Receives the cropped cell height.
+ * @return The cropped grid, to free, or nullptr with errno set when the grid has no ink.
+ */
+static uint8_t *crop_font_grid(const uint8_t *src, int cell, int cols, int rows, uint8_t *widths, int *out_w, int *out_h)
+{
+    const int stride = cols * cell;
+    int top = cell, bottom = -1, wide = 0;
+    int first[96] = {0};
+    for (int idx = 0; idx < cols * rows; ++idx) {
+        const int cx = (idx % cols) * cell, cy = (idx / cols) * cell;
+        int low = cell, high = -1;
+        for (int y = 0; y < cell; ++y)
+            for (int x = 0; x < cell; ++x)
+                if (src[((size_t)(cy + y) * (size_t)stride + (size_t)(cx + x)) * 4u + 3u]) {
+                    if (y < top) top = y;
+                    if (y > bottom) bottom = y;
+                    if (x < low) low = x;
+                    if (x > high) high = x;
+                }
+        first[idx] = high < 0 ? 0 : low;
+        widths[idx] = (uint8_t)(high < 0 ? 0 : high - low + 1);
+        if (widths[idx] > wide) wide = widths[idx];
+    }
+    if (bottom < 0) {
+        errno = EILSEQ;
+        return nullptr;
+    }
+    const int ch = bottom - top + 1;
+    uint8_t *out = calloc((size_t)cols * (size_t)wide * (size_t)rows * (size_t)ch * 4u, 1u);
+    if (!out) {
+        errno = ENOMEM;
+        return nullptr;
+    }
+    for (int idx = 0; idx < cols * rows; ++idx) {
+        const int cx = (idx % cols) * cell + first[idx], cy = (idx / cols) * cell + top;
+        const int ox = (idx % cols) * wide, oy = (idx / cols) * ch;
+        for (int y = 0; y < ch; ++y)
+            memcpy(out + ((size_t)(oy + y) * (size_t)(cols * wide) + (size_t)ox) * 4u,
+                   src + ((size_t)(cy + y) * (size_t)stride + (size_t)cx) * 4u, (size_t)widths[idx] * 4u);
+    }
+    *out_w = wide;
+    *out_h = ch;
+    return out;
+}
 
 /* Exports one 4bpp anti-aliased font of the menu resource archive as a 16x6 grid of square cells and its 96 glyph widths.
  * A malformed archive is EILSEQ: the game's menu text has no other source. */
@@ -670,16 +726,30 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
         widths[idx] = (uint8_t)draw_w;
     }
 
+    uint8_t *cropped = nullptr;
+    int out_w = ATLAS_W, out_h = ATLAS_H;
+    if (font->tight) {
+        int cell_w = 0, cell_h = 0;
+        cropped = crop_font_grid(atlas, CELL, COLS, ROWS, widths, &cell_w, &cell_h);
+        if (!cropped) {
+            free(atlas);
+            return -1;
+        }
+        out_w = COLS * cell_w;
+        out_h = ROWS * cell_h;
+    }
+
     char fonts_dir[4096], data_dir[4096], path[4096];
     int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
               snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
               make_dir(fonts_dir) || make_dir(data_dir);
     if (!bad)
         bad = snprintf(path, sizeof path, "%s/%s", stage, font->png) >= (int)sizeof path ||
-              write_rgba(path, (uint32_t)ATLAS_W, (uint32_t)ATLAS_H, atlas, write);
+              write_rgba(path, (uint32_t)out_w, (uint32_t)out_h, cropped ? cropped : atlas, write);
     if (!bad)
         bad = snprintf(path, sizeof path, "%s/%s", stage, font->widths) >= (int)sizeof path ||
               write(path, widths, sizeof widths);
+    free(cropped);
     free(atlas);
     return bad ? -1 : 0;
 }

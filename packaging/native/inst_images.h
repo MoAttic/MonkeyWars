@@ -113,8 +113,10 @@ int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *firs
 int inst_images_export_skins(const char *stage, InstWriteFile write);
 
 /**
- * Exports the two fonts of the menu resource archive. Font 0, the 13 by 10 sharp anti-aliased proportional menu font, is
- * stage/fonts/font.png (16 by 6 cells of 16 pixels) with stage/data/ui_font_widths.bin. Font 1, the thin title prompt font,
+ * Exports the two fonts of the menu resource archive. Font 0, the sharp anti-aliased proportional menu font, is
+ * stage/fonts/font.png with stage/data/ui_font_widths.bin. Its 16 by 6 grid is cropped to the ink: every glyph keeps only its
+ * inked columns left aligned, and a cell is as wide as the widest glyph and as tall as the rows between the highest and the
+ * lowest inked row of any glyph. Font 1, the thin title prompt font,
  * is stage/fonts/prompt_font.png (cells of 12 pixels) with stage/data/ui_prompt_font_widths.bin. Each width table holds 96
  * bytes, byte i being the inked columns of character 32 + i.
  * inst_images_export_boot calls this.

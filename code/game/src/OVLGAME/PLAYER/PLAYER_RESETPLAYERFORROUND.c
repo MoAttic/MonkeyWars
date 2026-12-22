@@ -375,13 +375,13 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     Playerai_InitializeMovementAndAim(actor);
     enabled = 0;
     if (Cinema_IsSequenceActive() == 0) {
-        enabled = enabled < (u32)(g_activeActorKind ^ 0x3E7);
+        enabled = enabled < (u32)(g_world.selectionValues[0] ^ 0x3E7);
     }
     if (g_world.visibilityEnabled != 0) {
         enabled = 1;
     }
     if (enabled != 0) {
-        ((SharedPlayer *)actor)->currentItem = g_activeActorKind;
+        ((SharedPlayer *)actor)->currentItem = g_world.selectionValues[0];
     }
     actor->projectiles[1] = 0;
     actor->projectiles[0] = 0;

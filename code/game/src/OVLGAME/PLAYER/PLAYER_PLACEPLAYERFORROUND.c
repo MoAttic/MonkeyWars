@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
@@ -50,7 +51,7 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     player->roundResetWordB = 0;
     Player_ResetRespawnedPlayer(player);
     player->roundResetWordA = 0;
-    if (player->slot == 12 && player->computerControlled != 0 && g_activeLinkSequenceId == 9) {
+    if (player->slot == 12 && player->computerControlled != 0 && g_world.level == 9) {
         Player_PlacePlayerAtSpawnPoint(player, 3101, scale, 1);
     } else {
         Player_PlacePlayerAtSpawnPoint(player, player->currentItem, scale, 1);

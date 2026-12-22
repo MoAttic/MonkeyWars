@@ -61,7 +61,7 @@ void Link_DispatchTrigger(Trigger *trigger) {
             if (trigger->action >= 2) Track_RequestTrackByKey(trigger->action);
         }
         table += trigger->entry;
-        if (trigger->owner == g_activeLinkSequenceId) {
+        if (trigger->owner == g_world.level) {
             NavPrimaryFn fn;
             NavigationPlatform *actor;
             fn = ((NavPrimaryFn)(table->primary));
@@ -316,7 +316,7 @@ s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player) {
     LinkTriggerMessageView *object = trigger;
     NavigationPlatform *platform;
 
-    if (object->sequenceId == g_activeLinkSequenceId) {
+    if (object->sequenceId == g_world.level) {
         if (player != 0) {
             platform = &((struct NavigationPlatform *)(g_navigationPlatformActors))[object->platformIndex];
             if ((object->messageKind == 10) && (object->messageState == 1)) {

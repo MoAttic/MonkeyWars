@@ -126,8 +126,6 @@ struct SharedPlayer;
 
 /* The canonical declaration of every global another unit reads. Each is typed as its definition: no use site
    retypes one. */
-extern s32 g_activeActorKind;
-extern s32 g_activeLinkSequenceId;
 extern const char g_animationText[10];
 extern unsigned int g_arenaCompatibilityTable[192];
 extern void *g_artsendSelectedTextureResource;

@@ -103,12 +103,12 @@ void CCinema_EnterSequenceScene(void) {
     }
     if (target != -1) {
         table = &g_world;
-        if (g_activeLinkSequenceId != target) {
+        if (g_world.level != target) {
             origin.w[0] = 0;
             origin.w[1] = 0;
             origin.w[2] = 0;
             found = Scene_FindNearestPlacedObject(table, &origin, target, &g_nearestPlacedObjectResult);
-            g_activeActorKind = found;
+            g_world.selectionValues[0] = found;
             g_activeSequenceTargetFound.value = found != 0;
             Scene_LoadLevelResources(table, target, found != 0);
         }

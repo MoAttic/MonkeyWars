@@ -86,7 +86,6 @@ s32 g_creditsCurrentLine;
 
 IntrusiveList g_lensFlareSources;
 void *g_particleLinkedAttachmentEffect;
-float g_sceneMinimumActorHeight;
 int g_persistedOptionUnlockFlags;
 #include "COMMON/OBJRECAT18V6.H"
 struct RibbonWorld g_actorParticleScene;

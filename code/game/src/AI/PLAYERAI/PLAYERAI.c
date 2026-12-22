@@ -1171,7 +1171,7 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
         if (Scene_FindPlacedObjectsByKey(world, -1, model, &single, 1) == 0) {
             goto fallback;
         }
-        if (single.kind != g_activeLinkSequenceId) {
+        if (single.kind != g_world.level) {
             Scene_SetSelection(world, model, scale);
             goto done;
         }

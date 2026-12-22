@@ -1254,7 +1254,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((LevelActor *)actor)->position1.y = 0.0f;
   }
   else
-    if (actor->actor.position0.y < (g_sceneMinimumActorHeight - 5120.0f))
+    if (actor->actor.position0.y < (g_world.resources.minimumCollisionY - 5120.0f))
   {
     Player_PlacePlayerAtSpawnPoint(player, ((SharedPlayer *)player)->currentItem, 0, 0);
   }

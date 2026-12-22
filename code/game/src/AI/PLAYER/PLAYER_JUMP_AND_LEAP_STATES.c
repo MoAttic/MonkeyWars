@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -110,7 +111,7 @@ void Player_BeginJump(SharedPlayer *player, void *bodyActor) {
     CGameStatus *audio;
 
     scale = g_playerJumpInitialSpeedScale;
-    if (g_activeActorKind == 7601) {
+    if (g_world.selectionValues[0] == 7601) {
         scale = g_playerJumpInitialSpeedScaleSpecial;
     }
     ((LevelActor *)bodyActor)->position1.y =
@@ -151,7 +152,7 @@ void Player_UpdateJumpAscent(void *player, LevelActor *actor) {
     f32 scale;
 
     scale = g_playerJumpAscentSpeedScale;
-    if (g_activeActorKind == 7601) {
+    if (g_world.selectionValues[0] == 7601) {
         scale = g_playerJumpAscentSpeedScaleSpecial;
     }
     if (((SharedPlayer *)player)->computerControlled != 0) {

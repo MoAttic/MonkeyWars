@@ -1,3 +1,4 @@
+#include "COMMON/WORLD.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -27,7 +28,7 @@ void Playerai_RecoverOutOfBoundsActor(SharedPlayer *player, LevelActor *actor) {
 #line 27
     if ((actorModelEntryResult != 0) && (((Shared_Surface *)actorModelEntryResult)->flags & 0x4000)) {
         actor->position1.y = 0;
-    } else if (actor->position0.y < (g_sceneMinimumActorHeight - g_playerOutOfBoundsAndMarkerHeightConstants)) {
+    } else if (actor->position0.y < (g_world.resources.minimumCollisionY - g_playerOutOfBoundsAndMarkerHeightConstants)) {
         Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 0);
     }
     if (InstHdr_GetActorMotionState(actor) != 0) {

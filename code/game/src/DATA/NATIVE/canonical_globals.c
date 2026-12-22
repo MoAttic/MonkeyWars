@@ -17,8 +17,6 @@ struct CCollisionInfo2_t g_portalNoModelFlagCollisionQuery;
 struct CCollisionInfo2_t g_portalAlternateCollisionQuery;
 CollisionResult g_currentActorInstance;
 SpriteVertex g_particleSpriteVertices[4];
-s32 g_activeLinkSequenceId;
-s32 g_activeActorKind;
 s32 g_menuOptionAvailabilityFlags;
 CVector3 g_particlePrimaryContactPosition;
 CVector3 g_particleSecondaryContactPosition;

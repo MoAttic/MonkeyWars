@@ -60,7 +60,6 @@ extern float g_playerForceMarkerBasisScale;
 
 extern void Playerai_UpdateSequence74RunEndPose(void *);
 
-extern float g_sceneMinimumActorHeight;
 
 struct PlayerRangedPitchLimits;
 typedef struct PlayerRangedPitchLimits PlayerRangedPitchLimits;

@@ -172,13 +172,13 @@ void Control_CycleActorSnapshotMode(void) {
             break;
         }
         Control_SaveActorSnapshot();
-        snapshot->savedActorId = g_activeActorKind;
+        snapshot->savedActorId = g_world.selectionValues[0];
         options = &g_gameSettings;
         if (options->local == 0) {
             player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (player != 0) {
                 if (snapshot->mode == 1 &&
-                    (g_activeActorKind != ((SharedPlayer *)player)->currentItem ||
+                    (g_world.selectionValues[0] != ((SharedPlayer *)player)->currentItem ||
                      (u16)(((SharedPlayer *)player)->actionState - 22) < 12)) {
                     snapshot->mode = 2;
                 }

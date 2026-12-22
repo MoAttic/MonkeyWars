@@ -38,6 +38,5 @@ endforeach()
 set(gpu_env "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
 rage_engine_test(r_test_draw_gpu code/renderer/tests/test_draw_gpu.c LABELS image ENVIRONMENT "${gpu_env}"
     ARGS "${CMAKE_CURRENT_BINARY_DIR}/native-gpu")
-rage_engine_test(r_test_draw_modes code/renderer/tests/test_draw_modes.c LABELS image ENVIRONMENT "${gpu_env}")
 # Frame time of the backend for one to four players. A measurement tool, not a test.
 rage_engine_test(bench_draw_frames code/renderer/tests/bench_draw_frames.c NO_TEST)

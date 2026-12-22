@@ -67,7 +67,7 @@ function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
-        EXCLUDE "code/sys/sys_(video|world_seal|input|audio)[^/]*$" "code/sys/sys_game_entry\\.c$" "${qcommon_assets}"
+        EXCLUDE "code/sys/sys_(video|gpu|world_seal|input|audio)[^/]*$" "code/sys/sys_game_entry\\.c$" "${qcommon_assets}"
         LINK ${sdl_target} shimmy Threads::Threads)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
@@ -92,9 +92,12 @@ function(rage_define_slices sdl_target)
         LINK ${sdl_target} Threads::Threads)
     rage_slice_library(rw_game
         GLOB code/game/src/*.c code/game/*.c
+        EXCLUDE "code/game/src/.*/(tests|TESTS)/"
         RECURSE PLAIN)
     target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
     add_dependencies(rw_renderer rage_shaders)
+    target_include_directories(rw_sys PRIVATE "${CMAKE_BINARY_DIR}/generated")
+    add_dependencies(rw_sys rage_shaders)
     # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
     add_library(rw_engine INTERFACE)
     target_link_libraries(rw_engine INTERFACE

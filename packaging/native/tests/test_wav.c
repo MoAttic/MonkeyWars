@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../../code/audio/s_bank.h"
 #include "../../../tests/test_check.h"
+#include "packaging/native/inst_audio.h"
 #include "packaging/native/inst_wav.h"
 #include <math.h>
 #include <stdint.h>
@@ -90,7 +90,7 @@ int main(void) {
     size_t edit_size = edited_file(wav, pcm, samples, edit);
     Test_Check(!inst_wav_read(edit, edit_size, FRAMES, book, NP, back), "read an edited wav");
     Test_Check(memcmp(frames, back, sizeof frames), "the edit changed the frames");
-    Test_Check(!S_AdpcmDecode(back, FRAMES, book, NP, NULL, decoded),
+    Test_Check(!inst_adpcm_decode(back, FRAMES, book, NP, nullptr, decoded),
                "the encoded frames decode");
     int worst = 0;
     for (size_t i = 0; i < samples; i++) {
@@ -102,7 +102,7 @@ int main(void) {
     /* a shorter wav is padded with silence, a longer one is cut at the sample's length */
     edit_size = edited_file(wav, pcm, samples / 2, edit);
     Test_Check(!inst_wav_read(edit, edit_size, FRAMES, book, NP, back) &&
-                   !S_AdpcmDecode(back, FRAMES, book, NP, NULL, decoded),
+                   !inst_adpcm_decode(back, FRAMES, book, NP, nullptr, decoded),
                "read a short wav");
     for (size_t i = samples / 2; i < samples; i++)
         Test_Check(decoded[i] == 0, "the missing end is silence");

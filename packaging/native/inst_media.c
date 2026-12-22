@@ -2,10 +2,15 @@
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
-#include "../../code/assets/ui_archive.h"
 #include "packaging/native/inst_audio.h"
 #include <stdlib.h>
 #include <string.h>
+
+/* The layout of the cartridge UI archive the importer reads. */
+enum {
+    PACK_UI_HEADER_BYTES = 0x54, /* 21 big endian words */
+    PACK_UI_TEXTURE_BYTES = 28
+};
 
 static uint32_t word(const uint8_t *p) {
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];

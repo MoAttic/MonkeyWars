@@ -95,6 +95,11 @@ option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump r
 include(cmake/motech.cmake)
 include(cmake/install.cmake)
 
+# Every target created from here on is C23, so nullptr and constexpr compile in each test and tool target too.
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
 # The mesh shaders and the world seal's, compiled from shared bodies via cmake/shaders.cmake.
 include(cmake/shaders.cmake)
 
@@ -144,6 +149,8 @@ if(BUILD_TESTING)
     include(cmake/sys_tests.cmake)
     include(cmake/tool_tests.cmake)
     add_subdirectory(packaging/native/tests)
+    add_subdirectory(code/game/src/ENGINE/CACHE/tests)
+    add_subdirectory(code/game/src/WEAPONS/TESTS)
     rw_discover_tests()
     rw_discover_suites()
     rw_discover_loose_tests()

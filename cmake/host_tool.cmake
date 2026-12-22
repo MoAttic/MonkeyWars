@@ -30,7 +30,7 @@ function(rage_host_tool out_var name source)
         endif()
     endforeach()
     if(rebuild)
-        execute_process(COMMAND "${RAGE_HOST_CC}" -O2 -std=c11 -Wall -Wextra -Werror
+        execute_process(COMMAND "${RAGE_HOST_CC}" -O2 -std=c23 -Wall -Wextra -Werror
             "${source}" -o "${tool_bin}.tmp" ${arguments} COMMAND_ERROR_IS_FATAL ANY)
         file(RENAME "${tool_bin}.tmp" "${tool_bin}")
     endif()

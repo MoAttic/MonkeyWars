@@ -47,7 +47,7 @@ rw_warnings(r_test_gpu)
 # Native models, ribbons and sky on a fake platform. Each binary binds the plugin with r_smp 0 and again with r_smp 1.
 # The host on a fake platform: events, lifecycle, display, present and capture.
 # The HUD text path: glyph advances through r_font, r_glyph and r_hud, run at r_smp 0 and 1 inside the binary.
-foreach(module r_model r_host hud_text)
+foreach(module r_model r_host r_smp hud_text)
     add_executable(r_test_${module} test_${module}.c)
     target_link_libraries(r_test_${module} PRIVATE rw_engine)
     target_include_directories(r_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")

@@ -1002,6 +1002,16 @@ static bool live_start(void) {
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     if (!SysLive_Init(&live, cvars, SysLive_Apply, &live_platform))
         return false;
+    /* Startup opened the default GPU backend, audio stream, and unscaled graphics targets before live_start, so seed
+     * the rollback baseline with those live defaults instead of the unapplied startup cvar values. */
+    (void)SysLive_SetGood(&live, SYS_CVAR_RENDERER, "auto");
+    (void)SysLive_SetGood(&live, SYS_CVAR_ADAPTER, "auto");
+    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_DEVICE, "auto");
+    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_CHANNELS, "auto");
+    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_SPATIAL, "off");
+    (void)SysLive_SetGood(&live, "r_brightness", "50");
+    (void)SysLive_SetGood(&live, "r_textureFilter", "0");
+    (void)SysLive_SetGood(&live, "r_msaa", "0");
     SysLive_MarkDirty(&live, SYS_LIVE_GRAPHICS);
     const char *renderer = Sys_CvarText(cvars, SYS_CVAR_RENDERER);
     const char *adapter = Sys_CvarText(cvars, SYS_CVAR_ADAPTER);

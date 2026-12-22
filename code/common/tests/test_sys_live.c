@@ -302,6 +302,27 @@ static void test_domain_lists(void) {
     motech_cvar_registry_destroy(registry);
 }
 
+/** A startup cvar that is refused on the first frame rolls back to the live boot baseline instead of halting. */
+static void test_startup_baseline_rollback(void) {
+    Fake fake;
+    SysLive live;
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "registers");
+    (void)motech_cvar_set(registry, "r_renderer", "opengl");
+    fake = (Fake){0};
+    Test_Check(SysLive_Init(&live, registry, fake_apply, &fake), "initializes");
+    Test_Check(SysLive_SetGood(&live, "r_renderer", "auto"), "seeds live backend baseline");
+    Test_Check(!SysLive_SetGood(&live, "not_a_live_cvar", "x"), "refuses unknown cvar");
+    SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
+    fake.refuse[SYS_LIVE_BACKEND] = true;
+    fake.refuse_times[SYS_LIVE_BACKEND] = 1;
+    snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "opengl unavailable");
+    Test_Check(SysLive_Reconcile(&live) == 1, "refused once and rolled back cleanly");
+    Test_Check(!live.failed, "seam stays healthy");
+    Test_Check(!strcmp(motech_cvar_find(registry, "r_renderer")->string, "auto"), "restored live baseline");
+    motech_cvar_registry_destroy(registry);
+}
+
 int main(void) {
     test_every_cvar_owner();
     test_domain_lists();
@@ -313,5 +334,6 @@ int main(void) {
     test_backend_chain();
     test_rollback_refused();
     test_mark_dirty();
+    test_startup_baseline_rollback();
     return 0;
 }

@@ -104,6 +104,16 @@ size_t SysLive_DomainCvars(SysLiveDomain domain, const char *names[SYS_LIVE_DOMA
 [[nodiscard]] bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply, void *user);
 
 /**
+ * Overrides the last working rollback value of one domain cvar. Use right after SysLive_Init when startup opened a
+ * live default that differs from the cvar's initial requested value.
+ * @param live The seam.
+ * @param name Domain cvar name.
+ * @param value Last working value text.
+ * @return True when the cvar belongs to a domain and its rollback value was updated.
+ */
+bool SysLive_SetGood(SysLive *live, const char *name, const char *value);
+
+/**
  * Marks a domain dirty, for a change that is not a cvar write such as an expansion pack added.
  * @param live The seam.
  * @param domain The domain.

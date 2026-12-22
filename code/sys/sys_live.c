@@ -150,6 +150,31 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
 }
 
 /**
+ * Overrides the last working rollback value of one domain cvar.
+ *
+ * @param live The seam.
+ * @param name Domain cvar name.
+ * @param value Last working value text.
+ * @return True when the cvar belongs to a domain and its rollback value was updated.
+ */
+bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
+    if (!live || !name || !value)
+        return false;
+    SysLiveDomain domain;
+    if (!SysLive_DomainOf(name, &domain))
+        return false;
+    const char *names[SYS_LIVE_DOMAIN_CVARS];
+    const size_t count = SysLive_DomainCvars(domain, names);
+    for (size_t i = 0; i < count; ++i) {
+        if (!strcmp(names[i], name)) {
+            snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Marks a domain dirty.
  *
  * @param live The seam.

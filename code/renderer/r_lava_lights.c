@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The red glow of lava, as a few dynamic lights near the camera (r_lava_lights.h). */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* clock_gettime */
+#endif
 #include "r_lava_lights.h"
 
 #include "r_lights.h"
@@ -261,7 +264,11 @@ float R_LavaClock(void)
     static int started;
     static struct timespec start;
     struct timespec now;
+#ifdef _WIN32
     (void)timespec_get(&now, TIME_UTC);
+#else
+    (void)clock_gettime(CLOCK_MONOTONIC, &now);
+#endif
     if (!started) {
         start = now;
         started = 1;

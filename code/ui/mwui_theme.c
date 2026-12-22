@@ -35,10 +35,10 @@ static const MwuiTheme k_shared = {
         },
     .color =
         {
-            [MWUI_COLOR_TEXT] = 0xFFD08C26u,
+            [MWUI_COLOR_TEXT] = 0xFFA86C1Eu,
             [MWUI_COLOR_TEXT_FOCUS] = 0xFFFFD040u,
             [MWUI_COLOR_TEXT_DISABLED] = 0xFF7A6848u,
-            [MWUI_COLOR_TEXT_SHADOW] = 0xD0000000u,
+            [MWUI_COLOR_TEXT_SHADOW] = 0xA0000000u,
             [MWUI_COLOR_TEXT_SUBTLE] = 0xFFB8B2A6u,
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,

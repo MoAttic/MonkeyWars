@@ -56,7 +56,7 @@ typedef struct UI_Font {
 } UI_Font;
 
 /** The share of the box height a capital takes. */
-constexpr float UI_TEXT_CAPITAL = 0.70f;
+constexpr float UI_TEXT_CAPITAL = 0.62f;
 
 /**
  * Binds a font to an atlas and its glyph widths.

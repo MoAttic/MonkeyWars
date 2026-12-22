@@ -23,6 +23,12 @@ extern "C" {
 #endif
 /* Resolves pass `index` of a frame against a target of width by height pixels. The scissor never leaves the target. */
 void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint32_t height, R_PassTarget *out);
+
+/* The whole pixels a viewport touches. The edges round outward, so every pass that draws, fills or clears the same view
+ * covers the same pixels and two views that share an edge leave no pixel out. The target clamp stays with
+ * R_ResolvePassTarget, which also takes a part outside it. False when the viewport is disabled, not finite, empty or past
+ * the range of a scissor, and *out is then untouched. */
+bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out);
 #ifdef __cplusplus
 }
 #endif

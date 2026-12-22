@@ -92,5 +92,43 @@ int main(void) {
     R_ResolvePassTarget(&quiet, 1, w, h, &t);
     Test_Check(!t.clear_color && !t.clear_depth, "a later pass keeps what the earlier passes drew");
     free(target);
+
+    /* Two stacked panes of one reference surface, mapped the way the game and the HUD map them, on several targets:
+     * both passes of a pane get the same cover, the cover holds the whole pane, the panes leave no row out, and a pane
+     * the full width of the reference covers the full width of the target. */
+    static const uint32_t sizes[][2] = {{640, 480}, {1920, 1080}, {2560, 1080}, {3440, 1440}, {1000, 777}};
+    const float ref_w = 284.0f, ref_h = 222.0f, pane_h = 109.5f;
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const uint32_t tw = sizes[s][0], th = sizes[s][1];
+        const float sx = (float)tw / ref_w, sy = (float)th / ref_h;
+        R_Scissor cover[2];
+        for (int pane = 0; pane < 2; ++pane) {
+            const R_Viewport view = {.x = 0.0f,
+                                     .y = (float)pane * pane_h * sy,
+                                     .width = ref_w * sx,
+                                     .height = pane_h * sy,
+                                     .max_depth = 1.0f,
+                                     .enabled = true};
+            Test_Check(R_ViewportCover(&view, &cover[pane]), "a pane has a cover");
+            Test_Check(cover[pane].enabled, "a cover is an enabled scissor");
+            Test_Check((float)cover[pane].x <= view.x && (float)cover[pane].y <= view.y &&
+                           (float)(cover[pane].x + (int32_t)cover[pane].width) >= view.x + view.width &&
+                           (float)(cover[pane].y + (int32_t)cover[pane].height) >= view.y + view.height,
+                       "the cover holds the whole pane");
+            R_Pass world;
+            R_PassInit(&world);
+            world.viewport = view;
+            world.scissor = cover[pane];
+            R_ResolvePassTarget(&world, 1, tw, th, &t);
+            Test_Check(t.scissor_x == 0 && t.scissor_w == tw, "a full width pane covers the full target width");
+        }
+        Test_Check(cover[0].y + (int32_t)cover[0].height >= cover[1].y, "stacked panes leave no row out");
+    }
+    R_Scissor unchanged = {.x = 7};
+    R_Viewport empty = {.x = 0.0f, .y = 0.0f, .width = 0.0f, .height = 4.0f, .enabled = true};
+    Test_Check(!R_ViewportCover(&empty, &unchanged) && unchanged.x == 7, "an empty viewport has no cover");
+    empty.width = 4.0f;
+    empty.enabled = false;
+    Test_Check(!R_ViewportCover(&empty, &unchanged), "a disabled viewport has no cover");
     return 0;
 }

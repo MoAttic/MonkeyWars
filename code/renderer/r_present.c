@@ -1,11 +1,32 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_present.h"
+#include <math.h>
 #include <string.h>
 
 static int64_t clamp_edge(int64_t edge, uint32_t limit) {
     if (edge < 0)
         return 0;
     return edge > (int64_t)limit ? (int64_t)limit : edge;
+}
+
+bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
+    if (!viewport || !out || !viewport->enabled || !isfinite(viewport->x) || !isfinite(viewport->y) ||
+        !isfinite(viewport->width) || !isfinite(viewport->height) || !(viewport->width > 0.0f) ||
+        !(viewport->height > 0.0f))
+        return false;
+    const double x0 = floor((double)viewport->x), y0 = floor((double)viewport->y);
+    const double x1 = ceil((double)viewport->x + (double)viewport->width);
+    const double y1 = ceil((double)viewport->y + (double)viewport->height);
+    if (x0 < (double)INT32_MIN || y0 < (double)INT32_MIN || x1 > (double)INT32_MAX || y1 > (double)INT32_MAX)
+        return false;
+    if (x1 - x0 > (double)INT32_MAX || y1 - y0 > (double)INT32_MAX)
+        return false;
+    *out = (R_Scissor){.x = (int32_t)x0,
+                       .y = (int32_t)y0,
+                       .width = (uint32_t)(x1 - x0),
+                       .height = (uint32_t)(y1 - y0),
+                       .enabled = true};
+    return true;
 }
 
 void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint32_t height, R_PassTarget *out) {

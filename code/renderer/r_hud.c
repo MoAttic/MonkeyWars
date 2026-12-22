@@ -11,6 +11,7 @@
 #include "renderer/r_font.h"
 #include "renderer/r_glyph.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_present.h"
 #include "sys/sys_engine.h"
 
 #include <math.h>
@@ -264,9 +265,9 @@ static void pass_shell(R_Pass *pass) {
     pass->viewport.enabled = true;
     pass->viewport.min_depth = 0.0f;
     pass->viewport.max_depth = 1.0f;
-    const float x0 = floorf(hud.view.x), y0 = floorf(hud.view.y);
-    const float x1 = ceilf(hud.view.x + hud.view.width), y1 = ceilf(hud.view.y + hud.view.height);
-    pass->scissor = (R_Scissor){(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
+    /* R_HudBegin accepted the view only with a cover. */
+    if (!R_ViewportCover(&pass->viewport, &pass->scissor))
+        abort();
 }
 
 /**
@@ -319,6 +320,13 @@ int R_HudBegin(int player, const R_Viewport *view) {
     if (player < 0 || !view || !isfinite(view->x) || !isfinite(view->y) || !(view->width > 0.0f) ||
         !(view->height > 0.0f) || !isfinite(view->width) || !isfinite(view->height))
         return fail(MOTECH_ERR_INVALID, "the HUD viewport is missing or empty");
+    {
+        R_Viewport enabled = *view;
+        enabled.enabled = true;
+        R_Scissor cover;
+        if (!R_ViewportCover(&enabled, &cover))
+            return fail(MOTECH_ERR_INVALID, "the HUD viewport is past the range of a scissor");
+    }
     const int status = segment_start();
     if (status != MOTECH_OK)
         return status;

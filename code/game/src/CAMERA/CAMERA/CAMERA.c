@@ -53,6 +53,7 @@
 /* The view the native part draws use: the projection goes to R_ViewSet and the viewport state to Camera_ViewState. */
 #include "renderer/r_model.h"
 #include "renderer/r_hud.h"
+#include "renderer/r_present.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "CAMERA/CAMERA_LENS.H"
 #include "PORT/GAME_FAIL.H"
@@ -1406,26 +1407,22 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         const f32 vy0 = fy0 * sy;
         const f32 vx1 = fx1 * sx;
         const f32 vy1 = fy1 * sy;
-        const int32_t sx0 = (int32_t)floorf(vx0 + 0.5f);
-        const int32_t sy0 = (int32_t)floorf(vy0 + 0.5f);
-        const int32_t sx1 = (int32_t)floorf(vx1 + 0.5f);
-        const int32_t sy1 = (int32_t)floorf(vy1 + 0.5f);
-        if (sx1 > sx0 && sy1 > sy0) {
-            state->viewport = (R_Viewport){.x = vx0,
-                                           .y = vy0,
-                                           .width = vx1 - vx0,
-                                           .height = vy1 - vy0,
-                                           .min_depth = 0.0f,
-                                           .max_depth = 1.0f,
-                                           .enabled = true};
-            state->scissor = (R_Scissor){.x = sx0,
-                                         .y = sy0,
-                                         .width = (uint32_t)(sx1 - sx0),
-                                         .height = (uint32_t)(sy1 - sy0),
-                                         .enabled = true};
-            state->valid = true;
-        } else {
-            state->valid = false;
+        /* The scissor is the cover the HUD pass of the same view uses, so both draw the same pixels. */
+        state->valid = false;
+        if (vx1 > vx0 && vy1 > vy0) {
+            const R_Viewport pane = {.x = vx0,
+                                     .y = vy0,
+                                     .width = vx1 - vx0,
+                                     .height = vy1 - vy0,
+                                     .min_depth = 0.0f,
+                                     .max_depth = 1.0f,
+                                     .enabled = true};
+            R_Scissor cover;
+            if (R_ViewportCover(&pane, &cover)) {
+                state->viewport = pane;
+                state->scissor = cover;
+                state->valid = true;
+            }
         }
         s_activePlayer = player;
     }

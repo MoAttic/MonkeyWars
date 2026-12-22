@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 
 /* Runs a computer rider's close attack state: refreshes its view, re-checks line of sight every fourth frame, backs off
    when its target is out of its layer or too close, re-rolls its strafe pattern and steers toward the target. */
@@ -29,8 +29,6 @@ typedef struct Actor {
 
 
 extern s32 g_lightingBufferIndex;
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, char [])
 
 extern void Nav_RunBehaviorHandler(Brain *aiController);
 extern s32 Scaled_HasLineOfSight(Brain *, Actor *);

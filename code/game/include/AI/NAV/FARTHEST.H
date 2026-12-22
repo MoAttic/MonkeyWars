@@ -4,7 +4,7 @@
 extern void Nav_UpdateRetreatMovement(void *actorObject);
 extern void Nav_InitCombatTargetApproach(void *actor);
 extern void Nav_SeekUnclaimedMarker(void *actor);
-extern void Nav_SeekNearbyUnrestrictedGoal(struct Shared_Actor *actor);
+extern void Nav_SeekNearbyUnrestrictedGoal(struct LevelActor *actor);
 extern void Nav_ApproachCombatTargetAlongRoute(CloseAttackActor *actor);
 extern void Nav_InitRetreatMovement(struct LevelActor *actor);
 extern void Nav_InitNearbyUnrestrictedGoal(struct LevelActor *actor);

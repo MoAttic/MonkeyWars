@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Graphu64_NextRandom(void);
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
@@ -32,8 +32,6 @@ extern int Graphu64_NextRandom(void);
 extern const Shared_HeightBonuses g_playerDeathHeightOffsets;
 extern const f32 g_playerDeathMotionCenter;
 extern const f32 g_playerDeathMovingSpeed;
-extern int g_playerDeathEffectModelIds;
-#define g_playerDeathEffectModelIds STORAGE_VIEW(g_playerDeathEffectModelIds, s32 [2])
 
 
 
@@ -63,14 +61,8 @@ void Player_PlacePlayerForRound(void *);
 void Player_ReleaseObjectHandles(void *);
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, s32)
 
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, s32)
-extern void * g_transientPlayerList;
-#define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, struct Shared_GlobalRuntimeState)
 
 
 
@@ -531,8 +523,6 @@ case 7:
 #endif
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
 extern unsigned char * g_playerHealthDropMessage;
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, char [])
 extern s32 Playerai_IsRoundEndState(void *);
 extern s32 Player_GetMaxHealth(void *);
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);

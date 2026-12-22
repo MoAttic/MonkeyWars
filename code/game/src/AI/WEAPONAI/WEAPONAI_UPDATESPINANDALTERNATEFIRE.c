@@ -29,11 +29,7 @@
    from g_weaponActionRecords unless Weaponai_TryRequestFiringState handles the weapon or the actor has flag 0x400, and when
    Weaponai_TryRequestFiringState handles it the barrel spin at 0x128 grows, drives the model's animation speed at 0x168
    (capped at 1), returns the weapon to state 1 and sets the spin step at 0x124. */
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
 
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 
 
 
@@ -60,21 +56,21 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
 static inline s32 can_fire(char *player) {
     s32 ammo;
-    if (((SharedPlayer *)(player))->views5E8.view11D8_147.jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->views1450.view1450_0.computerControlled != 0) {
+    if (((SharedPlayer *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex * 400], ((SharedPlayer *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 71
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
 #line 72
                           1.0f);
         }
@@ -126,25 +122,25 @@ static inline s32 released(void *actor, char *player) {
     return Player_HasAmmoForMode(player, ((Shared_ActorView *)player)->selectedAction) == 0;
 }
 
-void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *fire) {
+void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, WeaponFireState *fire) {
     char *player;
     s32 action;
     char *model;
-    player = ((char *)(actor->entity));
+    player = ((char *)(actor->behavior.animation));
 #line 123
-    action = g_weaponActionRecords[((SharedPlayer *)(player))->views5E8.view650_15.actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->views5E8.view770_91.requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
+    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
+        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
     }
-    if ((((SharedPlayer *)(player))->views5E8.view6B0_46.actionFlags & 0x4000) && can_fire(player) && fire->mode == 1) {
-        if (((SharedPlayer *)(player))->views5E8.chargeView.charge >= 50) {
+    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player) && fire->mode == 1) {
+        if (((SharedPlayer *)(player))->ammo[1] >= 50) {
             Actor_RequestActorState(actor, fire, 5);
             fire->mode = 2;
         } else {
             G_SoundFlat(3405);
-            if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
+            if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 134
-                Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
+                Gsky_PostTargetedScreenMessage((&((Shared_MenuData *)g_playerViewRenderContext)->object), ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText[0], g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)g_playerViewRenderContext[6153]))),
 #line 135
                               Player_GetPlayerIndex(g_playerViewRenderContext, player), 1.0f);
             }
@@ -153,12 +149,12 @@ void Weaponai_UpdateSpinAndAlternateFire(Shared_Actor *actor, WeaponFireState *f
         return;
     }
     if (Weaponai_TryRequestFiringState(actor, fire) == 0) {
-        if (!(actor->weaponFlags & 0x400)) {
+        if (!(actor->flags & 0x400)) {
             Actor_RequestActorState(actor, fire, action);
         }
     } else {
         fire->spin += fire->spin * g_frameElapsedTime * 2.0f;
-        model = ((char *)(((SharedPlayer *)(player))->views5E8.view698_37.emitter));
+        model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 148
         if (!(fire->spin < 0.0f ? 1.0f < -fire->spin * 1.7904929f
                                                      : 1.0f < fire->spin * 1.7904929f)) {

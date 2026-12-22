@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/VECTOR4F.H"
@@ -29,8 +29,6 @@ extern float g_frameElapsedTime;
 
 
 
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, FragTagMatchRulesView)
 
 extern void *g_currentStagePreset;
 
@@ -151,7 +149,7 @@ void Playerai_DrawHudSprite1FC(char *player, char *view) {
 
     t1 = ((Shared_HudView *)view)->x + x;
     t2 = ((Shared_HudView *)view)->y + y;
-    w = ((SharedPlayer *)player)->views5E8.view7BC_101.timer;
+    w = ((SharedPlayer *)player)->targetTimer;
 
     screenX = t1 + bx;
     screenY = t2 + by;
@@ -205,7 +203,7 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
 
     t1 = ((Shared_HudView *)view)->x + x;
     t2 = ((Shared_HudView *)view)->y + y;
-    w = ((SharedPlayer *)player)->views5E8.view7BC_101.timer;
+    w = ((SharedPlayer *)player)->targetTimer;
 
     screenX = t1 + bx;
     screenY = t2 + by;

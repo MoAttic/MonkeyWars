@@ -18,53 +18,53 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     s32 show;
     f32 scale;
 
-    player->views5E8.view7BC_102.timer += g_frameElapsedTime;
-    if (player->views5E8.view788_94.icons == 0) {
+    player->targetTimer += g_frameElapsedTime;
+    if (player->icons == 0) {
         return;
     }
-    if (((struct Shared_Profile *)(player->views5D8.view5D8_9.profile))->remote == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
+    if (((struct Shared_Profile *)(player->record))->remote == 1 && g_gameSettings.counters.m_bFragTagOn != 0) {
 #line 24
         return;
     }
-    if (player->views5E8.view650_17.action == 39) {
+    if (player->actionState == 39) {
         return;
     }
-    if (player->views1C.view594_40.mode == 2 && player->views5E8.view62E_14.weapon == 3) {
+    if (player->weapon.behavior.fireMode == 2 && player->selectedWeapon == 3) {
         return;
     }
     if (G_FrontendActive()) {
         return;
     }
-    if (player->views5E8.view798_96.carried == 730) {
-        if (player->views1C.view594_40.mode == 1) {
-            if (player->views1C.viewE4_7.kind != g_playerSpecialModelIds[0] && player->views1C.viewE4_7.kind != g_playerSpecialModelIds[1]) {
-                player->views5E8.view798_96.carried = 751;
-                if ((u8) player->views1C.view48C_35.state - 2U < 2) {
-                    player->views5E8.view7BC_102.timer = 0.0f;
-                } else if (player->views1C.view523_37.busy != 0) {
-                    player->views5E8.view7BC_102.timer = 0.0f;
+    if (player->carried == 730) {
+        if (player->weapon.behavior.fireMode == 1) {
+            if (player->actor.type != g_playerSpecialModelIds[0] && player->actor.type != g_playerSpecialModelIds[1]) {
+                player->carried = 751;
+                if ((u8) player->weapon.behavior.state - 2U < 2) {
+                    player->targetTimer = 0.0f;
+                } else if (player->weapon.behavior.busy != 0) {
+                    player->targetTimer = 0.0f;
                 } else {
-                    player->views5E8.view7BC_102.timer = 1.0f;
+                    player->targetTimer = 1.0f;
                 }
             }
-        } else if (player->views1C.viewE4_7.kind != g_playerSpecialModelIds[0] && player->views1C.viewE4_7.kind != g_playerSpecialModelIds[1]) {
-            player->views5E8.view798_96.carried = 753;
-            if (player->views5E8.view62E_14.weapon == 9 && player->views1C.view5A0_42.charge > 0.0f) {
-                player->views5E8.view7BC_102.timer = 1.0f;
-            } else if (player->views1C.view48C_35.state == 11 || player->views1C.view48C_35.state == 3 || player->views1C.view48C_35.state == 2) {
-                player->views5E8.view7BC_102.timer = 0.0f;
-            } else if (player->views1C.view523_37.busy != 0) {
-                player->views5E8.view7BC_102.timer = 0.0f;
+        } else if (player->actor.type != g_playerSpecialModelIds[0] && player->actor.type != g_playerSpecialModelIds[1]) {
+            player->carried = 753;
+            if (player->selectedWeapon == 9 && player->weapon.behavior.chargeLevel > 0.0f) {
+                player->targetTimer = 1.0f;
+            } else if (player->weapon.behavior.state == 11 || player->weapon.behavior.state == 3 || player->weapon.behavior.state == 2) {
+                player->targetTimer = 0.0f;
+            } else if (player->weapon.behavior.busy != 0) {
+                player->targetTimer = 0.0f;
             } else {
-                player->views5E8.view7BC_102.timer = 1.0f;
+                player->targetTimer = 1.0f;
             }
         } else {
-            player->views5E8.view798_96.carried = 770;
-            player->views5E8.view7BC_102.timer = 0.0f;
+            player->carried = 770;
+            player->targetTimer = 0.0f;
         }
     }
 
-    icon = player->views5E8.view7B8_100.target;
+    icon = player->target;
     show = 1;
     if (icon == 730 && g_frontendScreenStatus.settings.local != 0) {
         show = g_playerAimHudEnabled;
@@ -93,11 +93,11 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
             break;
         }
         if (show) {
-            Playerai_DrawProjectedAimIcon(view, &player->views5E8.view7C0_104.targetPosition, icon, player->views5E8.view7BC_102.timer, scale, 1.0f);
+            Playerai_DrawProjectedAimIcon(view, &player->targetPosition, icon, player->targetTimer, scale, 1.0f);
         }
     }
 
-    icon = player->views5E8.view798_96.carried;
+    icon = player->carried;
     show = 1;
     if (icon == 730 && g_frontendScreenStatus.settings.local != 0) {
         show = g_playerAimHudEnabled;
@@ -124,7 +124,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
             break;
         }
         if (show) {
-            Playerai_DrawProjectedAimIcon(view, &player->views5E8.view79C_98.carriedPosition, icon, player->views5E8.view7BC_102.timer, scale, 1.0f);
+            Playerai_DrawProjectedAimIcon(view, &player->carriedPosition, icon, player->targetTimer, scale, 1.0f);
         }
     }
 }

@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -17,47 +17,45 @@ typedef struct {
     s32 protect;
 } StunProtectionRules;
 
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, StunProtectionRules [])
 
 extern void Gsky_StartFade(PlayerFlashView *, s32, s32, s32, s32, s32, s32, s32);
 
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;
 
-    if (amount != 0.0f && !(75.0f <= player->views5E8.view11D8_149.stun) && !(player->views5E8.view670_31.shield > 0.0f)
+    if (amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
         && !(g_matchRoundCounters->rule != 0
 #if defined(VERSION_DE) || defined(VERSION_EU_X)
-            && player->views5D8.view5D8_2.controls->team != 0
+            && player->record->team != 0
 #endif
-            && ((struct Controls *)(player->views5D8.view5D8_2.controls))->mode == 11 && g_matchRoundCounters->protect > 0)
+            && ((struct Controls *)(player->record))->mode == 11 && g_matchRoundCounters->protect > 0)
 #line 32
-        && !(player->views122C.view122C_2.options & 0x8000)) {
-        stun = player->views5E8.view11D8_149.stun + amount * 15.0f;
+        && !(player->fxFlags & 0x8000)) {
+        stun = player->jumpCooldown + amount * 15.0f;
         if (75.0f < stun) {
             stun = 75.0f;
         }
-        player->views5E8.view11D8_149.stun = stun;
-        Actor_RequestActorState(player->views1C.view2E8_28.weapon, player->views1C.view458_30.ammo, 2);
-        if (player->views5E8.view1210_153.marker != 0) {
-            if (player->views5E4.view5E4_4.holding != 0) {
+        player->jumpCooldown = stun;
+        Actor_RequestActorState(player->weapon, player->weapon.behavior, 2);
+        if (player->marker != 0) {
+            if (player->health != 0) {
                 Player_SetPlayerState(player, player, 2);
             }
-            player->views5E8.view1210_153.marker = 0;
-            player->views5E8.view1214_156.markerShown = 0;
+            player->marker = 0;
+            player->markerState = 0;
         }
-        player->views1C.view100_9.flags &= ~0x01000000;
-        if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
+        player->actor.flags &= ~0x01000000;
+        if (((uintptr_t)(player->view))!= 0) {
 #line 48
-            if ((((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->flash == 0) {
+            if ((((PlayerFlashView *)(player->view)))->flash == 0) {
 #line 49
-                Gsky_StartFade(((PlayerFlashView *)(player->views5DC.view5DC_2.view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
-                              (u8) (u32) ((player->views5E8.view11D8_149.stun * 0.06666667f - 1.5f) * 15.0f));
+                Gsky_StartFade(((PlayerFlashView *)(player->view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
+                              (u8) (u32) ((player->jumpCooldown * 0.06666667f - 1.5f) * 15.0f));
 #line 51
             } else {
-                (((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->flash = 3;
+                (((PlayerFlashView *)(player->view)))->flash = 3;
 #line 53
-                (((PlayerFlashView *)(player->views5DC.view5DC_2.view)))->level = (u32) player->views5E8.view11D8_149.stun;
+                (((PlayerFlashView *)(player->view)))->level = (u32) player->jumpCooldown;
 #line 54
             }
         }

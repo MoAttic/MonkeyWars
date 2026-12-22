@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -13,8 +13,6 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 extern void Player_ReleaseObjectHandles(ResourceHandleOwner *object);
 
-extern unsigned char g_playerSpecialAnimationTable[];
-#define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, s32)
 
 /* Resets an actor's motion state, advances its wait timer, and fires action 0x13 or 0x14 once the timer passes its limit or the game mode allows it. */
 
@@ -129,7 +127,7 @@ void Playerai_NoopShortSequenceWaitSecond_de(void) {
 
 /** Set bit 0x20 in the word at object offset 0x122C. */
 void Playerai_SetRunEndFlag(struct SharedPlayer *player) {
-    player->views122C.view122C_0.flags |= 0x20;
+    player->fxFlags |= 0x20;
 }
 
 void Playerai_UpdateRunEndTransition(void *runEndPlayer)

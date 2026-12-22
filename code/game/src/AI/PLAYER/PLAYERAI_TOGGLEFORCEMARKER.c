@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "include_asm.h"
 #include "COMMON/INTEGERSTATE1250.H"
@@ -16,8 +16,6 @@
 
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void Particle_ReleaseOwnerEmitters(void *world, s32 owner);
 
@@ -75,12 +73,12 @@ void Player_GetPlayerViewTranslation(void *player, f32 *origin) {
 
 /** Report whether the word at offset 0x5E4 is zero. */
 int Playerai_IsPlayerInactive(struct SharedPlayer *player) {
-    return player->views5E4.view5E4_0.health == 0;
+    return player->health == 0;
 }
 
 /** Return the word at offset 0x1210. */
 int Playerai_IsAlternateFireHeld(struct SharedPlayer *object) {
-    return object->views5E8.view1210_152.marker;
+    return object->marker;
 }
 
 void Player_ReleasePlayerParticleEmitters(s32 actor) {

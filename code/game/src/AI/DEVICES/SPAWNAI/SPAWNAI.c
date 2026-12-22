@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -45,8 +45,6 @@ extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, Eff
 
 extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, s32 effectOwner, f32 initialLifetime);
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char[])
 
 static __inline__ SpawnChoice *spawnTable0(void) {
     extern SpawnChoice g_spawnChoiceTableZero[];

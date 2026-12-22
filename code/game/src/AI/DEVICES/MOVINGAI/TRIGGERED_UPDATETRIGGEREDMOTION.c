@@ -42,12 +42,12 @@ void Triggered_StartTriggerAnimation(void *actor, void *motionState, Trigger *tr
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
-void Triggered_ClearCollisionAndActivate(Shared_Actor *actor) {
+void Triggered_ClearCollisionAndActivate(LevelActor *actor) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
-    s32 v = actor->weaponFlags;
+    s32 v = actor->flags;
     v &= ~0x2000;
     v &= ~0x100;
-    actor->weaponFlags = v;
+    actor->flags = v;
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }
 
@@ -55,9 +55,9 @@ void Triggered_EnableTriggeredActorState(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
-void Triggered_DeactivateForSequence(Shared_Actor *actor, s32 *sequenceFlags) {
+void Triggered_DeactivateForSequence(LevelActor *actor, s32 *sequenceFlags) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
-    actor->weaponFlags |= 0x2100;
+    actor->flags |= 0x2100;
     if (Cinema_IsSequenceInWindow() != 0) {
         *sequenceFlags |= 0x200;
     }
@@ -69,11 +69,11 @@ void Triggered_DisableTriggeredActorState(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
 }
 
-void Triggered_RequestTrackAndDeactivate(struct Shared_Actor *actor, void *unusedContext, void *trackRequest) {
+void Triggered_RequestTrackAndDeactivate(LevelActor *actor, void *unusedContext, void *trackRequest) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     (void)unusedContext;
     Track_RequestTrackByIds((struct SharedTrackObject *)actor, (TrackRequestIds *)trackRequest);
-    actor->weaponFlags |= 0x2100;
+    actor->flags |= 0x2100;
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
@@ -598,7 +598,7 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->openTimer = 0;
     motionState->progress = scaled;
     if (motionResource->motion.flags & 4) {
-        actor->weaponFlags = actor->weaponFlags & ~0x2000;
+        actor->flags = actor->flags & ~0x2000;
     }
 }
 

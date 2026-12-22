@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -41,8 +41,6 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
    through Geometry_DrawOwnerFilteredPass with 255 less twice that alpha, mode 1 draws only the second pass in fading
    yellow starting at alpha 128, and mode 3 draws through Gobjinst_DrawActorPartsWithViewEffects with an alpha rising with the
    time; the override is switched off afterwards. */
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, Shared_MatchRules [])
 extern s32 g_lightingBufferIndex;
 extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, PlayerControllerView *, s32, Draw *);
 
@@ -99,8 +97,6 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
 extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
 extern void Playerai_ApplyDamagePacket(void *attacker, void *damageState, void *packet);
 
-extern float g_frameElapsedTime;
-#define g_frameElapsedTime STORAGE_VIEW(g_frameElapsedTime, ScalarFloatView)
 void Playerai_UpdateDamageTimers(void *actor) {
     Slot damage;
     f32 scaledTotalDamage;
@@ -206,17 +202,17 @@ static inline s32 max_ammo(SharedPlayer *player, s32 type) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {
-        max = ((struct Character *)(player->views18.view18_4.character))->caps[type];
+        max = ((struct Character *)(player->actor.definition))->caps[type];
 #line 207
     } else {
         max = g_baseAmmoCapacities[type];
-        if (player->views1450.view1450_3.unlimited == 0) {
+        if (player->computerControlled == 0) {
             if (type == 0) {
-                max += g_localPlayerProfiles[player->views1C.view5D4_47.profile].bonus0;
+                max += g_localPlayerProfiles[player->playerIndex].bonus0;
             } else if (type == 1) {
-                max += g_localPlayerProfiles[player->views1C.view5D4_47.profile].bonus1;
+                max += g_localPlayerProfiles[player->playerIndex].bonus1;
             } else if (type == 2) {
-                max += g_localPlayerProfiles[player->views1C.view5D4_47.profile].bonus2;
+                max += g_localPlayerProfiles[player->playerIndex].bonus2;
             }
         }
     }
@@ -228,7 +224,7 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
     char message[32];
 
     if (amount != 0) {
-        player->views5E8.view5F4_12.ammo[type] = ((player->views5E8.view5F4_12.ammo[type] + amount) < (max_ammo(player, type)) ? (player->views5E8.view5F4_12.ammo[type] + amount) : (max_ammo(player, type)));
+        player->ammo[type] = ((player->ammo[type] + amount) < (max_ammo(player, type)) ? (player->ammo[type] + amount) : (max_ammo(player, type)));
         snprintf(number, sizeof number, "%d", amount);
         snprintf(message, sizeof message, "%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
                  (const char *)Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");

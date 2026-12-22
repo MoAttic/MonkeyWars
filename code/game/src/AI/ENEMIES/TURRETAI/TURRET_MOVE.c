@@ -92,7 +92,7 @@ void Turret_Move(Owner *owner, Rider *rider, s32 mode, SharedPlayer *target) {
     case 2:
         if (target != 0) {
             if (segment->angle != 0.0f) {
-                Graphu64_SubtractVectors(&offset, &target->views0.view8_3.pos, &rider->base);
+                Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->base);
                 BuildYawMatrix(matrix, -segment->angle);
                 Graphu64_TransformPoint(matrix, &offset, &local);
                 goal = local.z / segment->radius;
@@ -138,31 +138,31 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
 
     nearest = 0.0f;
     best = 0;
-    segment = (CTurretIntelligence *)(&(((struct NavigationTrack *)(player->views18.view18_1.track)))->segment);
+    segment = (CTurretIntelligence *)(&(((struct NavigationTrack *)(player->actor.definition)))->segment);
 #line 138
     other = ((SharedPlayer *)(g_transientPlayerList));
     if (other != 0) {
         lift = (0.5f);
         do {
-            distance = Graphu64_GetSquaredDistance(&player->views0.view8_3.pos, &other->views0.view8_3.pos);
+            distance = Graphu64_GetSquaredDistance(&player->actor.position0, &other->actor.position0);
             if (distance < segment->range * segment->range) {
                 enemy = 0;
-                if (((SharedPlayer *)(player->views1C.view1D8_23.self))!= other && other->views5E4.view5E4_1.active != 0) {
+                if (((SharedPlayer *)(player->actor.behavior.animation))!= other && other->health != 0) {
 #line 146
                     enemy = 1;
                     if (g_gameSettings.counters.teams != 0) {
-                        enemy = ((struct Record *)(((SharedPlayer *)(player->views1C.view1D8_23.self))->views5D8.view5D8_1.record))->team != ((struct Record *)(other->views5D8.view5D8_1.record))->team;
+                        enemy = ((struct Record *)(((SharedPlayer *)(player->actor.behavior.animation))->record))->team != ((struct Record *)(other->record))->team;
 #line 149
                     }
                 }
                 if (enemy) {
-                    Graphu64_SubtractVectors(&to, &other->views0.view8_3.pos, &player->views0.view8_3.pos);
+                    Graphu64_SubtractVectors(&to, &other->actor.position0, &player->actor.position0);
                     from.x = rider->aim.x;
                     from.y = rider->aim.y;
                     from.z = rider->aim.z;
-                    from = player->views0.view8_3.pos;
+                    from = player->actor.position0;
                     from.y += Gobjinst_GetActorHeight(player) * lift;
-                    to = other->views0.view8_3.pos;
+                    to = other->actor.position0;
                     to.y += Gobjinst_GetActorHeight(other) * lift;
                     blocked = CCollision_SweepPoint(player, from, to, g_particleCollisionProbeResult);
                     valid = 1;

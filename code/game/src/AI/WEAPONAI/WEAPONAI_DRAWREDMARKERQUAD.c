@@ -1,6 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
@@ -23,8 +23,6 @@ extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType
 
 
 
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
 
 
 
@@ -334,7 +332,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
         }
         ((WeaponFireState *)body)->spinStep = 0;
         ((WeaponFireState *)body)->spin = 0;
-        ((Shared_Actor *)part)->color = 0;
+        ((LevelActor *)part)->team = 0;
         ((WeaponFireState *)body)->charge = 0;
     }
 }

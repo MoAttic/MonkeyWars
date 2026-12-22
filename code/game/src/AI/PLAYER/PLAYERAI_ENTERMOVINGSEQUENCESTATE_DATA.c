@@ -82,63 +82,63 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,PlayerBodyPositionYawVi
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
     mount=((struct Mount *)(((Shared_ActorView *)player)->mount));
 #line 82
-    wave=cosf(player->views5E8.view838_114.rideTime*g_playerRideWaveFrequency);
+    wave=cosf(player->rideTime*g_playerRideWaveFrequency);
     wave=(((wave+g_playerRideWaveInputOffset)*g_playerRideWaveInputScale+g_playerRideWaveOutputOffset)*g_playerRideWaveOutputScale);
-    time=player->views5E8.view838_114.rideTime;
-    sway=player->views5E8.view69C_40.stick; sway*=wave;
-    time+=g_frameElapsedTime;player->views5E8.view838_114.rideTime=time;
+    time=player->rideTime;
+    sway=player->stick; sway*=wave;
+    time+=g_frameElapsedTime;player->rideTime=time;
     unit=g_playerRideYawScale;
     yaw=body->yaw;
     sway*=unit;force=yaw+sway;
     Graphu64_EaseValueToward(&body->yaw,force,0.9f);
-    yaw=((yaw-body->yaw)+player->views5E8.view69C_40.stick*g_playerRideSteeringScale)*unit;
-    Graphu64_EaseValueToward(&player->views5E8.view72C_76.kickRoll,yaw,0.1f);
+    yaw=((yaw-body->yaw)+player->stick*g_playerRideSteeringScale)*unit;
+    Graphu64_EaseValueToward(&player->strideRoll,yaw,0.1f);
     Player_UpdateViewAngles(player,body,&g_playerRideViewAngleParameters);
     offset=0;
-    if(player->views5E8.view6B8_50.input&8) {
+    if(player->heldInput&8) {
         Actor_RequestActorState(mount,&mount->animation,46);
-        player->views5E8.view704_68.lift=g_playerRideDefaultLift;
-        player->views5E8.view6C0_51.movementSpeed=g_playerRideInitialSpeedHalf+g_playerRideInitialSpeedHalf;
+        player->lift=g_playerRideDefaultLift;
+        player->movementSpeed=g_playerRideInitialSpeedHalf+g_playerRideInitialSpeedHalf;
     }
-    absolute=player->views5E8.view6C0_51.movementSpeed;
-    bump=player->views5E8.view83C_116.bump;
+    absolute=player->movementSpeed;
+    bump=player->bump;
     if(absolute<0.0f)absolute=-absolute;
-    side=2.0f*player->views5E8.view6C4_54.sideSpeed;
+    side=2.0f*player->sideSpeed;
     if(side<0.0f ? -side<absolute : side<absolute) {
-        rawForward=player->views5E8.view6C0_51.movementSpeed;
+        rawForward=player->movementSpeed;
         if(rawForward<0.0f)result=bump-rawForward;
         else result=bump+rawForward;
     } else {
-        rawSide=2.0f*player->views5E8.view6C4_54.sideSpeed;
+        rawSide=2.0f*player->sideSpeed;
         if(rawSide<0.0f)result=bump-rawSide;
         else result=bump+rawSide;
     }
-    player->views5E8.view83C_116.bump=result;
+    player->bump=result;
     if(g_playerRideBumpThreshold<result) {
-        player->views5E8.view83C_116.bump=result-g_playerRideBumpThreshold;
+        player->bump=result-g_playerRideBumpThreshold;
         if(mount->animationId!=46) {
-            player->views5E8.view6C0_51.movementSpeed*=g_playerRideSpeedDamping;
-            player->views5E8.view6C4_54.sideSpeed*=g_playerRideSpeedDamping;
+            player->movementSpeed*=g_playerRideSpeedDamping;
+            player->sideSpeed*=g_playerRideSpeedDamping;
         }
-        forward=player->views5E8.view6C0_51.movementSpeed;
+        forward=player->movementSpeed;
         if(forward<0.0f)force=-forward*g_playerRideReverseShakeScale;
         else force=forward*g_playerRideForwardShakeScale;
         if(g_playerRideShakeMaximum<force)force=g_playerRideShakeMaximum;
-        if(((uintptr_t)(player->views5DC.view5DC_6.storage)))Gsky_StartScaledShake(((char *)(player->views5DC.view5DC_6.storage)),0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position);
+        if(((uintptr_t)(player->view)))Gsky_StartScaledShake(((char *)(player->view)),0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position);
 #line 125
     }
-    if(0.0f<player->views5E8.view6C0_51.movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0]);
+    if(0.0f<player->movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0]);
     else Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[1]);
-    forward=player->views5E8.view6C0_51.movementSpeed;
-    if(forward<0.0f ? g_playerRideReverseLiftThreshold < -forward : g_playerRideForwardLiftThreshold < forward)player->views5E8.view704_68.lift=g_playerRideRaisedLift;
-    if(player->views5E8.view810_110.kind==310) {
+    forward=player->movementSpeed;
+    if(forward<0.0f ? g_playerRideReverseLiftThreshold < -forward : g_playerRideForwardLiftThreshold < forward)player->lift=g_playerRideRaisedLift;
+    if(player->mountKind==310) {
         offset=&g_playerRideOffset;
-        player->views5E8.view814_112.offset=g_playerRideBaseOffset;
+        player->mountOffset=g_playerRideBaseOffset;
     }
     if(offset) {
         BuildYawMatrix(&rotation,body->yaw);
-        Graphu64_TransformPoint(&rotation,offset,&player->views5E8.view73C_82.weapon);
-        Graphu64_ScaleVector(&player->views5E8.view73C_82.weapon,&player->views5E8.view73C_82.weapon,10.24f);
+        Graphu64_TransformPoint(&rotation,offset,&player->weaponOffset);
+        Graphu64_ScaleVector(&player->weaponOffset,&player->weaponOffset,10.24f);
     }
 }
 #if defined(__has_include)

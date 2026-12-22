@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/WEAPON_LOCKED_NOTICE_TEXT_EU.H"
@@ -24,8 +25,6 @@
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
 #endif
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 extern s32 g_weaponLockedNoticeText;
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
@@ -39,37 +38,37 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
 
 static inline s32 can_fire(char *player) {
     s32 ammo;
-    if (((SharedPlayer *)(player))->views5E8.view11D8_147.jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->views1450.view1450_0.computerControlled != 0) {
+    if (((SharedPlayer *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex * 400], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex * 400], ((SharedPlayer *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 51
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(g_playerViewRenderContext, player),
 #line 52
                           1.0f);
         }
     }
     return ammo;
 }
-void Weaponai_DecaySpinAndActivateEffect(Shared_Actor *actor, WeaponFireState *weapon) {
+void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, WeaponFireState *weapon) {
     char *player;
     char *model;
-    player = ((char *)(actor->entity));
+    player = ((char *)(actor->behavior.animation));
 #line 61
     if (weapon->variant != 4) {
         weapon->spin = Graphu64_DecayToZero(weapon->spin, 0.013613569f);
     }
     weapon->spinStep += weapon->spin * g_frameElapsedTime * 2.0f;
-    model = ((char *)(((SharedPlayer *)(player))->views5E8.view698_37.emitter));
+    model = ((char *)(((SharedPlayer *)(player))->controller));
 #line 66
     if (!(weapon->spin < 0.0f ? 1.0f < -weapon->spin * 1.7904929f
                                                    : 1.0f < weapon->spin * 1.7904929f)) {
@@ -81,11 +80,11 @@ void Weaponai_DecaySpinAndActivateEffect(Shared_Actor *actor, WeaponFireState *w
     } else {
         ((WeaponAnimationState *)(model))->speed = 1.0f;
     }
-    if ((((SharedPlayer *)(player))->views5E8.view6AC_45.inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->views5E8.chargeView.charge > 0) {
-        if (!(((SharedPlayer *)(player))->views122C.view122C_2.options & 0x18400)) {
+    if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->ammo[1] > 0) {
+        if (!(((SharedPlayer *)(player))->fxFlags & 0x18400)) {
             G_SoundFlat(1980);
         }
-        ((SharedPlayer *)(player))->views122C.view122C_2.options |= 0x18400;
+        ((SharedPlayer *)(player))->fxFlags |= 0x18400;
         ((SharedPlayer *)(player))->fxTime = 25.0f;
     }
 }

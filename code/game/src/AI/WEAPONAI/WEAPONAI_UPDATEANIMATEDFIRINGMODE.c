@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/WEAPON_LOCKED_NOTICE_TEXT_EU.H"
@@ -59,7 +60,7 @@ static inline s32 released(void *actor, Player *player) {
     if (player->cooldown > g_weaponChargeCooldownLimit) {
         return 1;
     }
-    if ((((Shared_Actor *)actor)->weaponFlags & 0x300000) && player->computer != 0) {
+    if ((((LevelActor *)actor)->flags & 0x300000) && player->computer != 0) {
         control = ((AiController *)(player->controller));
 #line 59
         latch = control->fireRequested;
@@ -75,12 +76,12 @@ static inline s32 released(void *actor, Player *player) {
     return Player_HasAmmoForMode(player, player->selectedAction) == 0;
 }
 
-void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, WeaponFireState *attack) {
     Player *player;
     CVector3 *position;
     PlayerCameraTargetView *target;
 
-    player = ((Player *)(actor->entity));
+    player = ((Player *)(actor->behavior.animation));
 #line 78
     target = ((PlayerCameraTargetView *)(player->camera));
 #line 79
@@ -102,10 +103,10 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
         if (use_hd_actor_weapon_models(player->computer != 0, g_playerWeaponClassMode)) {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->entity)), 1019);
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {
-            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->entity)), 1229);
+            Playerai_DispatchWeaponFireEffect(((struct AimPlayer *)(actor->behavior.animation)), 1229);
 #line 99
         }
     }
@@ -113,14 +114,14 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
 
 
 
-void Weaponai_SettleSpinToThirdTurn(Shared_Actor *actor, WeaponFireState *fireState) {
+void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, WeaponFireState *fireState) {
     f32 spin;
     f32 remainingSpin;
     f32 animationSpin;
     Player *entity;
     void *weaponAnimation;
 
-    entity = ((Player *)(actor->entity));
+    entity = ((Player *)(actor->behavior.animation));
 #line 113
     if (fireState->variant != 4) {
         spin = fireState->spin;
@@ -173,10 +174,6 @@ void Weaponai_SettleSpinToThirdTurn(Shared_Actor *actor, WeaponFireState *fireSt
  * down by 0.5 to 1 while type 1 or up by 0.05 to 2 while type 2 and turns the barrel frame at 0x11F8 (of
  * 8); finally the default action for the player's state starts unless Weaponai_TryRequestFiringState handled the request
  * or the actor is flagged 0x400. Adapted from Weaponai_TryEnterAlternateStateEight with the same static fire check. */
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 
 extern int Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, int);
@@ -209,11 +206,11 @@ static inline s32 can_fire(Player *player) {
     }
     return ammo;
 }
-void Weaponai_UpdateAnimatedFiringMode(Shared_Actor *actor, WeaponFireState *fireState) {
+void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, WeaponFireState *fireState) {
     Player *player;
     s32 action;
     s32 single;
-    player = ((Player *)(actor->entity));
+    player = ((Player *)(actor->behavior.animation));
 #line 200
     action = g_weaponActionRecords[player->pose].action;
     if (Player_HasAmmoForMode(player, player->selectedAction) == 0) {
@@ -264,7 +261,7 @@ spin:
         }
     }
     player->fireFrame = (player->fireFrame + (s32)player->fireSpin) % 8;
-    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->weaponFlags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->flags & 0x400)) {
         Actor_RequestActorState(actor, fireState, action);
     }
 }

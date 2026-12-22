@@ -39,22 +39,22 @@ static CVector3 soundPositionFromWords(const s32 *words) {
 void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingState *body) {
     s32 idle;
 
-    if (player->views5E8.view6C8_57.speed == 0.0f) {
-        player->views5E8.view650_18.mode = 11;
+    if (player->verticalSpeed == 0.0f) {
+        player->actionState = 11;
     } else {
-        player->views5E8.view650_18.mode = 12;
+        player->actionState = 12;
     }
     Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters);
-    player->views5E8.view730_79.sway[0] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.017453294f;
-    player->views5E8.view730_79.sway[1] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.017453294f;
-    player->views5E8.view730_79.sway[2] = 2.0f * sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.017453294f;
+    player->sway[0] = 2.0f * sinf(player->stateTime * 0.06981318f) * 0.017453294f;
+    player->sway[1] = 2.0f * sinf(player->stateTime * 0.08726647496f) * 0.017453294f;
+    player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters);
-    if (!(body->flags & 0x1000) && 2.0f < player->views5E8.view658_24.swimTime) {
+    if (!(body->flags & 0x1000) && 2.0f < player->stateTime) {
         TeamSelect_EmptyWeaponWheelHook();
         body->stroke = 0;
         G_SoundAt(734, soundPositionFromWords(&body->x), -1);
 #line 48
-        player->views5E8.view840_118.surfaced = 0;
+        player->surfaced = 0;
         if (body->flags & 3) {
             Player_SetPlayerState(player, body, 2);
         } else {
@@ -62,23 +62,23 @@ void Player_UpdateFloatingState(SharedPlayer *player, BodyPlayerUpdateFloatingSt
         }
     }
     idle = 0;
-    if (player->views5E8.view86C_127.animation == 4420) {
-        idle = player->views1C.view10E_13.idle == 0;
+    if (player->animationId == 4420) {
+        idle = player->actor.currentTrack.blending == 0;
     }
-    if (player->views1C.viewE4_7.kind == g_fragTagModelId) {
-        player->views5E8.view86C_127.animation = 2210;
+    if (player->actor.type == g_fragTagModelId) {
+        player->animationId = 2210;
     } else if (!idle) {
-        if (1.024f <= player->views5E8.view6C0_52.climb) {
-            player->views5E8.view86C_127.animation = 2210;
-        } else if (player->views5E8.view6C0_52.climb <= -1.024f) {
-            player->views5E8.view86C_127.animation = 2215;
+        if (1.024f <= player->movementSpeed) {
+            player->animationId = 2210;
+        } else if (player->movementSpeed <= -1.024f) {
+            player->animationId = 2215;
         } else {
-            player->views5E8.view86C_127.animation = 20;
+            player->animationId = 20;
         }
     }
-    player->views5E8.view11C4_144.soundTime += g_frameElapsedTime;
-    if (5.12f < player->views5E8.view6C8_57.speed && 45.0f < player->views5E8.view11C4_144.soundTime) {
-        player->views5E8.view11C4_144.soundTime = Graphu64_RandomFloat(15.0f);
+    player->soundTime += g_frameElapsedTime;
+    if (5.12f < player->verticalSpeed && 45.0f < player->soundTime) {
+        player->soundTime = Graphu64_RandomFloat(15.0f);
         G_SoundAt(g_playerSwimMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
         G_SoundAt(736, soundPositionFromWords(&body->x), -1);
 #line 75

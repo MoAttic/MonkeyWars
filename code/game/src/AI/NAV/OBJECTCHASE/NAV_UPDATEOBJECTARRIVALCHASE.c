@@ -1,6 +1,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/SHAREDCALLBACK5.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/ROUTE_CHASE_RECORDS.H"
 #include "COMMON/TRIPLE.H"
@@ -21,8 +21,6 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, RouteChaseGraph)
 
 extern void Scaled_SetBehaviourState(AiController *bot, s32 mode);
 extern void Nav_RunBehaviorHandler(AiController *bot);

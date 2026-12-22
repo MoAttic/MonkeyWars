@@ -951,13 +951,13 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
             special = 0;
             for (i = 0; i < 8; i++) {
                 player = player_at(world, i);
-                if (player != 0 && ((struct Record *)(player->views5D8.view5D8_1.record))->display != 0) {
+                if (player != 0 && ((struct Record *)(player->record))->display != 0) {
 #line 857
                     active++;
-                    if (player->views5E4.view5E4_3.alive == 0) {
+                    if (player->health == 0) {
                         out++;
                     }
-                    if (((struct Record *)(player->views5D8.view5D8_1.record))->characterId == 14) {
+                    if (((struct Record *)(player->record))->characterId == 14) {
 #line 862
                         special = 1;
                     }
@@ -1146,7 +1146,7 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
             }
         }
         if (((FragTagPlayerListView *)(player))->weaponHandle != 0 && ((FragTagPlayerListView *)(player))->alternateFireState != 0 && ((FragTagPlayerListView *)(player))->weaponHandle == ((unsigned int)(view))) {
-            Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->views1C.view2E8_27.weapon, (char *)&((SharedPlayer *)player)->views1C.view458_29.ammo);
+            Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
         if ((g_gameSession.match.rules->teams != 0 || g_gameSession.match.rules->teamRule != 0)
             && (((struct Record *)(((FragTagPlayerListView *) player)->profile)))->team == team && Gsky_FindScreenMessage(view) != player) {

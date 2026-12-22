@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #ifndef WEAPONS_G_PLAYERSWIMCONSTANTS_H
 #define WEAPONS_G_PLAYERSWIMCONSTANTS_H
 #include "COMMON/ITEMRECAT20V1.H"
@@ -10,6 +10,4 @@
 #include "COMMON/SHARED_DEBUGFIELD.H"
 #include "COMMON/MENU_SETUP_VERSIONS.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
-extern const float g_playerSwimConstants[34];
-#define g_playerSwimConstants STORAGE_VIEW(g_playerSwimConstants, float)
 #endif

@@ -1,6 +1,6 @@
 #include <math.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -388,7 +388,7 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
     s8 mode;
     SharedPlayer *player = ((SharedPlayer *)(*(void **)brain));
     if (g_gameSettings.counters.enabled != 0) {
-        mode = ((struct Controls *)(player->views5D8.view5D8_2.controls))->mode;
+        mode = ((struct Controls *)(player->record))->mode;
         if (mode == 12 || mode == 15) {
             limit = 900;
         } else {
@@ -397,13 +397,13 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
     } else {
         limit = 30;
     }
-    if (limit < player->views1340.view1340_2.timer) {
+    if (limit < player->lapTimer) {
         session = &g_gameSettings.counters;
         do {
-            player->views1340.view1340_2.timer = 0;
+            player->lapTimer = 0;
         } while (0);
         if (session->enabled != 0) {
-            controls = ((Controls *)(player->views5D8.view5D8_2.controls));
+            controls = ((Controls *)(player->record));
             if (controls->team == 0) {
                 if (controls->active == 0 || session->m_nTalsetLives == 3) {
                     Player_PlacePlayerForRound(player);

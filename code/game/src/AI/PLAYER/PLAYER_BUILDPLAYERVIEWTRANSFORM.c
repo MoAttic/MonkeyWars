@@ -65,9 +65,6 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
    Player_UpdateFragTagSelection and Player_ReleaseWaitingPlayer run and the frame time is restored. */
 
 extern float g_frameElapsedTime;
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, MenuWeaponsUpdateWorldPlayers)
 extern unsigned char g_gameplayRoundState[];
 #define g_gameplayRoundState STORAGE_VIEW(g_gameplayRoundState, Game)
 extern void Playerai_BuildEyeMarkerTransform(SharedPlayer *);
@@ -109,7 +106,7 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
         }
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(((Shared_ActorView *)player)->next))) {
 #line 97
-            if (Cinema_IsSequenceActive() != 0 && (player->views5E8.view6B0_48.state & 0x8000)) {
+            if (Cinema_IsSequenceActive() != 0 && (player->actionFlags & 0x8000)) {
                 Cinema_RequestSequenceFade();
             } else if (Control_IsStartPressed(((Shared_Effect *)(((Shared_ActorView *)player)->controller))) != 0) {
 #line 100
@@ -121,8 +118,8 @@ void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
                            && ((&g_matchEndingTeamWheelClose.rules)->locked == 0 || g_matchEndingTeamWheelClose.allowed == 0)) {
                     g_matchEndingTeamWheelClose.open = 1;
                     TeamSelect_EmptyWeaponWheelHook();
-                    player->views5E8.viewF54_132.selection = -1;
-                    player->views5E8.viewF90_134.choice = -1;
+                    player->selection = -1;
+                    player->choice = -1;
                     Frontend_OpenGameplayFrontend();
                 }
             }

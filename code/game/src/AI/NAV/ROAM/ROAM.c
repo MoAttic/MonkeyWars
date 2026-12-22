@@ -39,7 +39,7 @@ extern void Nav_UpdatePlayerSteering(void *);
 
 
 
-void Nav_UpdateRoamingWithJumps(Shared_Actor *actorContext) {
+void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
     void *actor = ((Shared_ActorView *)actorContext)->owner;
 #line 44
     void *player;
@@ -119,7 +119,7 @@ store_c:
 
 
 
-void Nav_InitRoamingWithJumps(Shared_Actor *actorStorage)
+void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
 {
     void *actor = ((Shared_ActorView *)actorStorage)->owner;
 #line 124

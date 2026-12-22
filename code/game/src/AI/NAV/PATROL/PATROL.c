@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ROUTE_CHASE_RECORDS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TRIPLE.H"
@@ -25,8 +25,6 @@
 
 
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, RoutePatrolNodes)
 
 
 

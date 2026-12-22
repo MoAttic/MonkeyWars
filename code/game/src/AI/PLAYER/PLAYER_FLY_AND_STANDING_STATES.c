@@ -1,5 +1,5 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -39,16 +39,14 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 
 
-extern unsigned char g_playerSpecialAnimationTable[];
-#define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, char)
 
 extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, BodyPlayerUpdateStandingState *);
 
 extern void Player_UpdateViewAngles(SharedPlayer *, BodyPlayerUpdateStandingState *, char *);
 
 static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateStandingState *body) {
-    if (player->views5E8.view7E8_106.zoomed == 0 && !(11.25f < player->views5E8.view6E4_62.depth) && !(body->flags & 0xC0000)
-        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
+    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->flags & 0xC0000)
+        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
 #line 49
         Player_SetPlayerState(player, body, 5);
         return 1;
@@ -174,7 +172,7 @@ void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingSt
 
     Player_UpdateWeaponSwayAndBob(player, body);
     heading = body->heading;
-    crouching = 5.12f < player->views5E8.view718_70.crouch;
+    crouching = 5.12f < player->crouch;
     if (crouching) {
         Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters);
     } else {
@@ -184,48 +182,48 @@ void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingSt
     heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {
         return;
     }
-    if (player->views5E8.view6A4_42.strafe != 0.0f || (player->views5E8.view7E8_106.zoomed != 2 && player->views5E8.view6A8_44.lift != 0.0f)) {
+    if (player->strafe != 0.0f || (player->zoomed != 2 && player->liftInput != 0.0f)) {
         Player_SetPlayerState(player, body, 3);
     }
     animate = 1;
-    if ((player->views5E8.view86C_127.animation == 4400 || player->views5E8.view86C_127.animation == 4405) && player->views1C.view10E_13.idle == 0) {
+    if ((player->animationId == 4400 || player->animationId == 4405) && player->actor.currentTrack.blending == 0) {
         animate = 0;
     }
-    if ((player->views5E8.view86C_127.animation == 24150 || player->views5E8.view86C_127.animation == 24158) && player->views1C.view10E_13.idle == 0) {
+    if ((player->animationId == 24150 || player->animationId == 24158) && player->actor.currentTrack.blending == 0) {
         animate = 0;
     }
-    if ((player->views5E8.view86C_127.animation == 4000 || player->views5E8.view86C_127.animation == 4100) && player->views1C.view10E_13.idle == 0) {
+    if ((player->animationId == 4000 || player->animationId == 4100) && player->actor.currentTrack.blending == 0) {
         animate = 0;
     }
     if (animate) {
-        if (player->views1C.viewE4_7.kind == g_fragTagModelId) {
-            if (player->views5E8.view86C_127.animation == 1 && 12.0f <= player->views1C.view104_11.idleTime) {
-                player->views5E8.view86C_127.animation = 2;
-            } else if (player->views5E8.view86C_127.animation == 2 && 21.0f <= player->views1C.view104_11.idleTime) {
-                player->views5E8.view86C_127.animation = 1;
-            } else if ((u32) (player->views5E8.view86C_127.animation - 1) >= 2) {
-                player->views5E8.view86C_127.animation = 1;
+        if (player->actor.type == g_fragTagModelId) {
+            if (player->animationId == 1 && 12.0f <= player->actor.currentTrack.time) {
+                player->animationId = 2;
+            } else if (player->animationId == 2 && 21.0f <= player->actor.currentTrack.time) {
+                player->animationId = 1;
+            } else if ((u32) (player->animationId - 1) >= 2) {
+                player->animationId = 1;
             }
-        } else if (((char *)(player->views13B4.view13B4_3.character))== &g_playerSpecialAnimationTable) {
+        } else if (((char *)(player->character))== &g_playerSpecialAnimationTable) {
 #line 199
             if (body->flags & 0xC0000) {
-                player->views5E8.view86C_127.animation = 2600;
+                player->animationId = 2600;
             } else if (0.017453294f < heading) {
-                player->views5E8.view86C_127.animation = 24102;
+                player->animationId = 24102;
             } else if (heading < -0.017453294f) {
-                player->views5E8.view86C_127.animation = 24101;
+                player->animationId = 24101;
             } else {
-                player->views5E8.view86C_127.animation = 24100;
+                player->animationId = 24100;
             }
         } else {
             if (body->flags & 0xC0000) {
-                player->views5E8.view86C_127.animation = 2600;
+                player->animationId = 2600;
             } else if (0.017453294f < heading) {
-                player->views5E8.view86C_127.animation = 2910;
+                player->animationId = 2910;
             } else if (heading < -0.017453294f) {
-                player->views5E8.view86C_127.animation = 2900;
+                player->animationId = 2900;
             } else {
-                player->views5E8.view86C_127.animation = 1;
+                player->animationId = 1;
             }
         }
     }

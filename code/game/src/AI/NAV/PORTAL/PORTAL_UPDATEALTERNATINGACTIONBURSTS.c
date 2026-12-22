@@ -1,5 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -29,8 +29,6 @@ extern f32 Barrel_GetSignedAngleToPoint(Player *, CVector3);
 
 
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern s32 Particle_CountOwnerListOneEffects(char *, void *);
 

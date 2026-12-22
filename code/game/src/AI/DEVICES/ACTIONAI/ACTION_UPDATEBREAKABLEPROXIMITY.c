@@ -263,14 +263,14 @@ void Action_ActivateBreakableState(SharedPlayer *actor, void *state) {
 
     if (Rumble_TestActorStateBit(&g_world, actor) == 1) {
         Actor_RequestActorState(actor, state, 1);
-        switch (actor->views1C.viewE4_7.kind) {
+        switch (actor->actor.type) {
         case 1612:
-            flags = actor->views1C.view100_9.flags & ~0x2000;
-            actor->views1C.view100_9.flags = flags & ~0x100;
+            flags = actor->actor.flags & ~0x2000;
+            actor->actor.flags = flags & ~0x100;
             break;
         case 1611:
         case 1614:
-            actor->views1C.view100_9.flags &= 0xF7FFFFFF;
+            actor->actor.flags &= 0xF7FFFFFF;
             break;
         }
     } else {

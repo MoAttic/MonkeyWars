@@ -390,7 +390,7 @@ void Weapon_InitializeChargeForWeaponEight(Shared_ActorView *actorView, WeaponFi
 void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
     Player *state;
 
-    state = ((Player *)(((Shared_Actor *)actor)->entity));
+    state = ((Player *)(((LevelActor *)actor)->behavior.animation));
 #line 370
     if (((WeaponFireState *)attack)->triggerMode != 0) {
         if (Weaponai_TryRequestFiringState(actor, attack) != 0) {
@@ -428,8 +428,6 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
 
 extern int Weaponai_FindNextUsableWeapon(void *player);
 
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
 
 void Weapon_ReleaseHandlesAndExitState39(void *weaponActor) {
     s32 weaponOwner;
@@ -578,8 +576,6 @@ extern void Playerai_BeginHeldAlternateFire(void *actor);
 
 extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 #line 546

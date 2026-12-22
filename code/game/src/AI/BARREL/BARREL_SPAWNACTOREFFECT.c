@@ -1,5 +1,5 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/FIELD_VEC_B0.H"
@@ -17,8 +17,6 @@
  * pass a fourth incoming slot; the callee never reads it. The signature here
  * is the one those callers and this definition agree on across the ROM. */
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern void InstHdr_CopyActorPositionAndModel(void *actor, Triple input, Triple *output,
                           s32 *actorField, s32 unused0, s32 unused1);

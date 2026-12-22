@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/PTR_OPS.H"
 #line 1
 #ifndef AI_SHARED_PICKUPGOALNODE_H
@@ -20,8 +20,6 @@ struct Shared_PickupGoalNode {
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, PickupGoalNodeList)
 
 extern void Portal_ResetSearchState(struct NavigationSearchGraphView *graph);
 extern void Route_ClearGoalList(PickupGoalNodeList *list);

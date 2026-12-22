@@ -139,8 +139,6 @@ extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, s
     Animpool_SpawnSceneEffect(scene, id, variant, count, owner, *(CVector3 *)&(position), scale, direction, *(CVector3 *)&(color), ref)
 #line 130
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];

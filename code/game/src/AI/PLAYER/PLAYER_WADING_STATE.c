@@ -40,8 +40,8 @@ static CVector3 soundPositionFromWords(const s32 *words) {
 #line 33
 
 static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateWadingState *body) {
-    if (player->views5E8.view7E8_106.zoomed == 0 && !(11.25f < player->views5E8.view6E4_62.depth) && !(body->flags & 0xC0000)
-        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->views5E8.view6B0_47.input & 0x10) && player->views5E8.view11D8_149.stun <= 0.0f) {
+    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->flags & 0xC0000)
+        && (((LinkedWorldFlagsView *)(body->surface))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
 #line 37
         Player_SetPlayerState(player, body, 5);
         return 1;
@@ -52,12 +52,12 @@ static inline s32 try_jump(SharedPlayer *player, BodyPlayerUpdateWadingState *bo
 void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState *body) {
     s32 idle;
 
-    if (player->views5E8.view6C8_57.speed == 0.0f) {
-        player->views5E8.view650_18.mode = 9;
+    if (player->verticalSpeed == 0.0f) {
+        player->actionState = 9;
     } else {
-        player->views5E8.view650_18.mode = 10;
+        player->actionState = 10;
     }
-    Graphu64_EaseValueToward(&player->views5E8.view72C_76.kickRoll, 0.0f, 0.25f);
+    Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters);
     if (!(body->flags & 0x2000)) {
@@ -65,34 +65,34 @@ void Player_UpdateWadingState(SharedPlayer *player, BodyPlayerUpdateWadingState 
         Player_SetPlayerState(player, body, 3);
         return;
     }
-    if (player->views5E8.view724_72.pitch * 57.295776f < -40.0f && player->views5E8.view6A8_44.lift > 0.0f) {
-        player->views5E8.view6EC_65.height -= 10.24f;
+    if (player->pitch * 57.295776f < -40.0f && player->liftInput > 0.0f) {
+        player->movementPosition.y -= 10.24f;
         g_globalGameplayFlags[0] |= 0x100000;
     } else {
         g_globalGameplayFlags[0] &= ~0x100000;
     }
-    player->views5E8.view730_79.sway[0] = sinf(player->views5E8.view658_24.swimTime * 0.06981318f) * 0.043633237f;
-    player->views5E8.view730_79.sway[1] = sinf(player->views5E8.view658_24.swimTime * 0.08726647496f) * 0.043633237f;
-    player->views5E8.view730_79.sway[2] = sinf(player->views5E8.view658_24.swimTime * 0.10471976548f) * 0.043633237f;
+    player->sway[0] = sinf(player->stateTime * 0.06981318f) * 0.043633237f;
+    player->sway[1] = sinf(player->stateTime * 0.08726647496f) * 0.043633237f;
+    player->sway[2] = sinf(player->stateTime * 0.10471976548f) * 0.043633237f;
     if (!try_jump(player, body)) {
         idle = 0;
-        if (player->views5E8.view86C_127.animation == 4420) {
-            idle = player->views1C.view10E_13.idle == 0;
+        if (player->animationId == 4420) {
+            idle = player->actor.currentTrack.blending == 0;
         }
-        if (player->views1C.viewE4_7.kind == g_fragTagModelId) {
-            player->views5E8.view86C_127.animation = 2210;
+        if (player->actor.type == g_fragTagModelId) {
+            player->animationId = 2210;
         } else if (!idle) {
-            if (1.024f <= player->views5E8.view6C0_52.climb) {
-                player->views5E8.view86C_127.animation = 2210;
-            } else if (player->views5E8.view6C0_52.climb <= -1.024f) {
-                player->views5E8.view86C_127.animation = 2215;
+            if (1.024f <= player->movementSpeed) {
+                player->animationId = 2210;
+            } else if (player->movementSpeed <= -1.024f) {
+                player->animationId = 2215;
             } else {
-                player->views5E8.view86C_127.animation = 20;
+                player->animationId = 20;
             }
         }
-        player->views5E8.view11C4_144.soundTime += g_frameElapsedTime;
-        if (5.12f < player->views5E8.view6C8_57.speed && 11.25f < player->views5E8.view11C4_144.soundTime) {
-            player->views5E8.view11C4_144.soundTime = 0.0f;
+        player->soundTime += g_frameElapsedTime;
+        if (5.12f < player->verticalSpeed && 11.25f < player->soundTime) {
+            player->soundTime = 0.0f;
             G_SoundAt(g_playerClimbMovementParameters.strokeSound, soundPositionFromWords(&body->x), -1);
 #line 88
         }

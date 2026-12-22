@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/BRAIN.H"
@@ -20,8 +20,6 @@ unsigned int k_CloseattackEncodedWords[3] = {
 /* Route-following check for a computer driver's brain: when it has a target at 0x64, it calls UpdateCloseAttack if Nav_CheckTarget_de reports the target reached, and again when its route node at 0xC (unless -1) lies closer than 100 to the position Scaled_GetControllerPosition gives; always returns one. */
 
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, char [])
 
 extern s32 Scaled_HasLineOfSight(Brain *, void *);
 extern void UpdateCloseAttack(Brain *brainAddress);

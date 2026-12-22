@@ -217,8 +217,6 @@ extern unsigned char g_portalModeCollisionQuery[];
 #define g_portalModeCollisionQuery STORAGE_VIEW(g_portalModeCollisionQuery, NavigationCollisionQuery)
 extern unsigned char g_portalNoModelFlagCollisionQuery[];
 #define g_portalNoModelFlagCollisionQuery STORAGE_VIEW(g_portalNoModelFlagCollisionQuery, NavigationCollisionQuery)
-extern struct CollisionQuery g_portalAlternateCollisionQuery;
-#define g_portalAlternateCollisionQuery STORAGE_VIEW(g_portalAlternateCollisionQuery, NavigationCollisionQuery)
 s32 InstHdr_GetActorMotionState(Player *);
 s32 Insthdr_GetModelCollisionFlag1(Player *);
 s32 Insthdr_IsInactiveOrCollisionOption4(Player *);

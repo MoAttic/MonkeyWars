@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/SHARED_GAMESLOT.H"

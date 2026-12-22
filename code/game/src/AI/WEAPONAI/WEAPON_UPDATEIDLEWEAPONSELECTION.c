@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -18,8 +18,6 @@ const unsigned int k_WeaponUpdateidleweaponselectionEncodedWordsBlock1[1] = { 0x
 
 /* 8022F3E8_6.CPP */
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
 
 extern int Weaponai_FindNextUsableWeapon(void *player);
 

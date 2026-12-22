@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/NAME.H"
@@ -26,10 +26,6 @@ extern void *g_weaponLockedNoticeTextEuX[];
 
 #else
 #endif
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, WeaponActionRecord [])
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, MatchRewardsRecord [])
 
 extern void *g_weaponLockedNoticeText[];
 
@@ -48,26 +44,26 @@ extern void Playerai_ToggleForceMarkerEuropean(void *, s32);
 static inline s32 can_fire(char *player, f32 *scale) {
     s32 ammo;
 
-    if (((SharedPlayer *)(player))->views5E8.view11D8_147.jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->views1450.view1450_0.computerControlled != 0) {
+    if (((SharedPlayer *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->views1C.view5D4_45.playerIndex], ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex], ((SharedPlayer *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 60
 #if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #else
-            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->views5DC.view5DC_0.messageCamera)), ((u8 *)(g_weaponLockedNoticeText[0])), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
+            Gsky_PostTargetedScreenMessage(&g_frontendScreenStatus, ((void *)(((SharedPlayer *)(player))->view)), ((u8 *)(g_weaponLockedNoticeText[0])), Player_GetPlayerIndex(&g_playerViewRenderContext, player),
 #line 66
 #endif
                           *scale);
@@ -76,19 +72,19 @@ static inline s32 can_fire(char *player, f32 *scale) {
     return ammo;
 }
 
-void Weaponai_UpdateForceMarkerTrigger(Shared_Actor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, WeaponFireState *attack) {
     char *player;
     s32 action;
 
-    player = ((char *)(actor->entity));
+    player = ((char *)(actor->behavior.animation));
 #line 78
-    action = g_weaponActionRecords[((SharedPlayer *)(player))->views5E8.view650_15.actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->views5E8.view62E_13.selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->views5E8.view770_91.requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
+    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
+        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
     }
-    if ((((SharedPlayer *)(player))->views5E8.view6AC_45.inputFlags & 0x4000) && can_fire(player, &k_forceMarkerLockedNoticeScale)) {
+    if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player, &k_forceMarkerLockedNoticeScale)) {
         attack->triggered = 1;
-        if (((SharedPlayer *)(player))->views5E8.view6B0_46.actionFlags & 0x2000) {
+        if (((SharedPlayer *)(player))->actionFlags & 0x2000) {
 
 #if defined(VERSION_EU_X)
             Playerai_ToggleForceMarkerEuropean(player, 0);
@@ -112,7 +108,7 @@ void Weaponai_UpdateForceMarkerTrigger(Shared_Actor *actor, WeaponFireState *att
         }
         attack->triggered = 0;
     }
-    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(actor->weaponFlags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(actor->flags & 0x400)) {
         Actor_RequestActorState(actor, attack, action);
     }
 }
@@ -135,10 +131,10 @@ typedef struct HeldPlayerState {
     s32 handled78C;
 } HeldPlayerState;
 
-void Weaponai_UpdateHeldFire(Shared_Actor *actor, WeaponFireState *attack) {
+void Weaponai_UpdateHeldFire(LevelActor *actor, WeaponFireState *attack) {
     HeldPlayerState *state;
     s32 finished;
-    state = ((HeldPlayerState *)(actor->entity));
+    state = ((HeldPlayerState *)(actor->behavior.animation));
 #line 135
     if (attack->triggerMode != 0) {
         if (state->mode == 4 || state->mode == 14 || state->mode == 15) {

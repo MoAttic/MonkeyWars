@@ -1,5 +1,5 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -130,8 +130,6 @@ void Barrel_FillAnchorTargetInfo(BarrelAnchorActorView *actor, Tracker *tracker,
     targetInfo->m_XZDistFrom = sqrtf((delta.x * delta.x) + (delta.y * delta.y) + (delta.z * delta.z));
 }
 
-extern void * g_currentActorInstance;
-#define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, void *)
 extern s32 Gobjinst_ProbeActorMovement(Actor_u1 *, CVector3, char **);
 
 /* Aim toward a point; when obstructed, try progressively wider left/right

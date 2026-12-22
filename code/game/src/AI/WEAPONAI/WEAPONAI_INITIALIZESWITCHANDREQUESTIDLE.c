@@ -1,5 +1,5 @@
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -51,7 +51,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
         }
         ((WeaponFireState *)weaponFireState)->spinStep = 0;
         ((WeaponFireState *)weaponFireState)->spin = 0;
-        ((Shared_Actor *)actor)->color = 0;
+        ((LevelActor *)actor)->team = 0;
         ((WeaponFireState *)weaponFireState)->charge = 0;
     }
     Actor_RequestActorState(actor, weaponFireState, 0);
@@ -87,7 +87,7 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
         }
         fireState->spinStep = 0;
         fireState->spin = 0;
-        ((Shared_Actor *)actor)->color = 0;
+        ((LevelActor *)actor)->team = 0;
         fireState->charge = 0;
     }
     fireState->mode = 1;
@@ -109,8 +109,6 @@ typedef struct WeaponSlot {
     f32 timer148;
 } WeaponSlot;
 s32 Particle_CountOwnerListOneEffects(s32 *, void *);
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, s32)
 s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     WeaponOwner *weaponOwner = (WeaponOwner *)owner;
     WeaponSlot *weaponSlot = (WeaponSlot *)slot;

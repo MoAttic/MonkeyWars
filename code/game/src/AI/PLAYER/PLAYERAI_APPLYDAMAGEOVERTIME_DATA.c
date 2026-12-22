@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -16,8 +16,6 @@
    only kind 0x20 while the value at 0x670 is positive, and on each wrap takes one from each of the
    three slot counts at 0x5F4 without going below zero. Written from its own assembly with early
    returns and a clamp-at-zero decrement. */
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 
 
 
@@ -44,22 +42,22 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind
     if (g_gameSettings & 1) {
         return;
     }
-    if ((u16)(((SharedPlayer *)(player))->views5E8.view650_15.actionState) < 2) {
+    if ((u16)(((SharedPlayer *)(player))->actionState) < 2) {
         return;
     }
     if (((uintptr_t)(((Shared_ActorView *)player)->mount))!= 0) {
 #line 49
         period /= 5;
     }
-    if (((SharedPlayer *)(player))->views5E8.view670_30.shield > 0.0f && kind != 32) {
+    if (((SharedPlayer *)(player))->shield > 0.0f && kind != 32) {
         return;
     }
-    tick = (((SharedPlayer *)(player))->views5E8.view84C_149.periodicTick + 1) % period;
-    ((SharedPlayer *)(player))->views5E8.view84C_149.periodicTick = tick;
+    tick = (((SharedPlayer *)(player))->periodicTick + 1) % period;
+    ((SharedPlayer *)(player))->periodicTick = tick;
     if (tick != 0) {
         return;
     }
-    ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[0]) = ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[0]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[0]) - 1);
-    ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[1]) = ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[1]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[1]) - 1);
-    ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[2]) = ((((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[2]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->views5E8.view5F4_11.ammo[2]) - 1);
+    ((((SharedPlayer *)(player))->ammo[0]) = ((((SharedPlayer *)(player))->ammo[0]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[0]) - 1);
+    ((((SharedPlayer *)(player))->ammo[1]) = ((((SharedPlayer *)(player))->ammo[1]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[1]) - 1);
+    ((((SharedPlayer *)(player))->ammo[2]) = ((((SharedPlayer *)(player))->ammo[2]) - 1 < 0) ? 0 : (((SharedPlayer *)(player))->ammo[2]) - 1);
 }

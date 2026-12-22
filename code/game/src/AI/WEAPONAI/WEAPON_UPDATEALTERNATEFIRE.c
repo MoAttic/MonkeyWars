@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "include_asm.h"
@@ -133,8 +133,6 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     return 0;
 }
 
-extern unsigned char g_weaponActionRecords[];
-#define g_weaponActionRecords STORAGE_VIEW(g_weaponActionRecords, s16 [])
 /* Updates alternate fire, falling back to another weapon when neither mode has
  * ammunition. Reports unavailable modes, preserves the selected action captured
  * on entry, then processes the attack trigger. */
@@ -216,7 +214,6 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
 #include "WEAPONS/PLAYERRECAT1450V1.H"
 
 
-extern s16 g_weaponActionRecords[];
 extern s16 Weaponai_FindNextUsableWeapon(void *player);
 
 

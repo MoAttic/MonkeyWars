@@ -1,5 +1,5 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/PROBE.H"
@@ -24,8 +24,6 @@
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/PLAYERPROFILES.H"
 
-extern float g_playerDamageAndDistanceConstants;
-#define g_playerDamageAndDistanceConstants STORAGE_VIEW(g_playerDamageAndDistanceConstants, f32 [2])
 
 /** Start the round-end sequence once no menu or transition is active and any player is flagged. */
 extern int Cinema_IsSequenceInWindow(void);
@@ -510,7 +508,7 @@ int Player_GetAmmoCapacity(PlayerWeaponsGetAmmoCapacity *player, int slot) {
 
 /** Report whether the signed word at byte offset 0x5E4 is below 0x6400. */
 int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1) {
-    return object->views5E4.view5E4_0.health < 25600;
+    return object->health < 25600;
 }
 
 f32 Playerai_GetObjectOwnerHeight(void *actorObject) {

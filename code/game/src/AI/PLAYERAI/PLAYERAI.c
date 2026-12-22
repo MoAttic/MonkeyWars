@@ -271,10 +271,6 @@ int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, s32);
 void * Scene_GetModelRecordByIndexPointer(Shared_World *, u16 *);
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, s32)
-extern struct CGameStatus_t g_matchRoundCounters;
-#define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, Shared_MatchRules [])
 
 void Playerai_ApplyDamagePacket(struct Shared_ReactionActor *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
     f32 facingSine;
@@ -800,8 +796,6 @@ weapon:
 }
 
 /* 802192C0_3.CPP */
-extern unsigned char g_controllerProfiles[];
-#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, char[])
 void Playerai_InitializeMovementAndAim(void *playerObject) {
     char *object = playerObject;
     void *attributes;
@@ -1145,9 +1139,6 @@ void Player_ResetPlayerWeapons(struct Player *player) {
     }
 }
 
-#undef g_activeLinkSequenceId
-extern unsigned char g_activeLinkSequenceId[];
-#define g_activeLinkSequenceId STORAGE_VIEW(g_activeLinkSequenceId, s32)
 extern void Player_ReleaseObjectHandles(void *);
 extern void Scene_SetSelection(void *, s32, s32);
 extern f32 Graphu64_GetPointDistance(void *, void *);

@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -22,8 +22,6 @@
 
 extern void *g_weaponInfoByType[];
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char[])
 
 extern void Nav_RequestRandomArmedWeapon(WeaponSelectBrain *);
 
@@ -116,21 +114,21 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
     s32 weapon;
     s32 pick;
 
-    if (((SharedPlayer *)(brain->player))->views1450.view1450_1.computer == 0) {
+    if (((SharedPlayer *)(brain->player))->computerControlled == 0) {
 #line 41
         return;
     }
     if (Nav_HoldPinnedWeapon(brain)) {
         return;
     }
-    if (((SharedPlayer *)(brain->player))->views5DC.view5E0_9.state == 14) {
+    if (((SharedPlayer *)(brain->player))->slot == 14) {
 #line 44
         Nav_RequestRandomArmedWeapon(brain);
         return;
     }
     holding = count = 0;
     for (i = count; i < 8; i++) {
-        weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->views18.view18_2.model))->slots[i];
+        weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->actor.definition))->slots[i];
 #line 50
         weapon -= 1219;
         if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(((SharedPlayer *)(brain->player)), weapon) == 0) {
@@ -138,7 +136,7 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
             continue;
         }
         if ((u32)weapon >= 2) {
-            switch (((struct Record *)(((SharedPlayer *)(brain->player))->views5D8.view5D8_1.record))->difficulty) {
+            switch (((struct Record *)(((SharedPlayer *)(brain->player))->record))->difficulty) {
 #line 56
             case 1:
                 goto second;
@@ -147,7 +145,7 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
             case 2:
                 goto add;
             default:
-                ((struct Record *)(((SharedPlayer *)(brain->player))->views5D8.view5D8_1.record))->difficulty = 0;
+                ((struct Record *)(((SharedPlayer *)(brain->player))->record))->difficulty = 0;
 #line 64
                 break;
             }
@@ -166,13 +164,13 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
         }
     add:
         choices[count++] = weapon;
-        if (weapon == ((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon) {
+        if (weapon == ((SharedPlayer *)(brain->player))->selectedWeapon) {
 #line 80
             holding = 1;
         }
     }
     if (holding) {
-        if (((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon == 4 && ((SharedPlayer *)(brain->player))->views1C.view594_39.gear == 2) {
+        if (((SharedPlayer *)(brain->player))->selectedWeapon == 4 && ((SharedPlayer *)(brain->player))->weapon.behavior.fireMode == 2) {
 #line 85
             return;
         }
@@ -188,9 +186,9 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
         return;
     }
     pick = choices[Graphu64_NextRandom() % count];
-    ((SharedPlayer *)(brain->player))->views5E8.view770_92.nextWeapon = pick;
+    ((SharedPlayer *)(brain->player))->requestedWeapon = pick;
 #line 99
-    if (pick != ((SharedPlayer *)(brain->player))->views5E8.view62E_14.weapon) {
+    if (pick != ((SharedPlayer *)(brain->player))->selectedWeapon) {
 #line 100
         brain->switchTimer = 0;
     }
@@ -198,7 +196,7 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
 
 int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 107
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[0])));
     return 1;
@@ -206,7 +204,7 @@ int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
 
 int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 114
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
@@ -214,7 +212,7 @@ int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
 
 int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
     WeaponSelectBrain *brain = controller;
-    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 121
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[2])));
     return 1;
@@ -222,7 +220,7 @@ int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
 
 int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
     WeaponSelectBrain *brain = controller;
-    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 128
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
@@ -230,7 +228,7 @@ int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
 
 int Nav_SelectSecondAmmoGroupVariantTwo(void *controller) {
     WeaponSelectBrain *brain = controller;
-    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->views18.view18_1.track));
+    char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 135
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;

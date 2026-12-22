@@ -210,7 +210,7 @@ void Nav_InitNearbyUnrestrictedGoal(LevelActor *actor) {
     inner->behaviorResetFlag = 0;
 }
 
-void Nav_SeekNearbyUnrestrictedGoal(Shared_Actor *actor)
+void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
 {
     AiController *state;
     CNavData *table;

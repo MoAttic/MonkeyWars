@@ -143,7 +143,7 @@ void Playerai_EnterMovingSequenceState(void *player, void *body) {
     void *a1 = body;
 
     Playerai_UpdateMountedMovement(player, body);
-    if (a0->views5E8.view6C0_51.movementSpeed != 0.0f) {
+    if (a0->movementSpeed != 0.0f) {
         Player_SetPlayerState(a0, a1, 37);
     }
 }
@@ -159,7 +159,7 @@ void Playerai_EnterStoppedSequenceState(void *player, void *body) {
     void *a1 = body;
 
     Playerai_UpdateMountedMovement(player, body);
-    if (a0->views5E8.view6C0_51.movementSpeed == 0.0f) {
+    if (a0->movementSpeed == 0.0f) {
         Player_SetPlayerState(a0, a1, 36);
     }
 }

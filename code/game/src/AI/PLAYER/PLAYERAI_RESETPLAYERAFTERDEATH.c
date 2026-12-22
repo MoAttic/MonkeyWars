@@ -50,27 +50,27 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
     body->motion[2] = 0;
     Player_ReleaseObjectHandles(player);
     if (g_gameSettings.local != 0) {
-        if (player->views1450.view1450_2.infinite == 0) {
-            switch (player->views1C.view5D4_46.slot) {
+        if (player->computerControlled == 0) {
+            switch (player->playerIndex) {
             case 0:
-                Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 52
                 break;
             case 1:
-                Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 55
                 break;
             case 2:
-                Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 58
                 break;
             case 3:
-                Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+                Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 61
                 break;
             }
         }
-        if (g_gameSettings.counters.enabled != 0 && ((struct Controls *)(player->views5D8.view5D8_2.controls))->team == 0 && ((struct Controls *)(player->views5D8.view5D8_2.controls))->active != 0) {
+        if (g_gameSettings.counters.enabled != 0 && ((struct Controls *)(player->record))->team == 0 && ((struct Controls *)(player->record))->active != 0) {
 #line 65
             active = 0;
             out = 0;
@@ -78,24 +78,24 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
             for (i = 0; i < 8; i++) {
                 other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
                 if (other != 0) {
-                    if (((struct Controls *)(other->views5D8.view5D8_2.controls))->active != 0) {
+                    if (((struct Controls *)(other->record))->active != 0) {
 #line 72
                         active++;
-                        if (other->views5E4.view5E4_3.alive == 0) {
+                        if (other->health == 0) {
                             out++;
                         }
                     }
-                    if (((struct Controls *)(other->views5D8.view5D8_2.controls))->mode == 14) {
+                    if (((struct Controls *)(other->record))->mode == 14) {
 #line 78
                         leader = other;
                     }
                 }
             }
             if (out == active) {
-                if (g_gameSettings.counters.m_nTalsetLives == 2 && leader->views5E4.view5E4_3.alive == 0) {
+                if (g_gameSettings.counters.m_nTalsetLives == 2 && leader->health == 0) {
                     for (i = 0; i < 8; i++) {
                         other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
-                        if (other != 0 && ((struct Controls *)(other->views5D8.view5D8_2.controls))->active != 0) {
+                        if (other != 0 && ((struct Controls *)(other->record))->active != 0) {
 #line 87
                             Player_PlacePlayerForRound(other);
                         }
@@ -106,13 +106,13 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, PlayerRespawnBodyView 
                 }
             }
         }
-    } else if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
+    } else if (((uintptr_t)(player->view))!= 0) {
 #line 97
-        if (player->views5E8.view5EA_3.respawns != 0) {
-            Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+        if (player->runType != 0) {
+            Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 99
         } else {
-            Menu_OpenDialog(((struct View *)(player->views5DC.view5DC_2.view))->menu, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->views5E8.view698_36.controller)), 0);
+            Menu_OpenDialog(((struct View *)(player->view))->menu, &g_playerRespawnDialog, ((intptr_t)(player)), ((uintptr_t)(player->controller)), 0);
 #line 101
         }
     }

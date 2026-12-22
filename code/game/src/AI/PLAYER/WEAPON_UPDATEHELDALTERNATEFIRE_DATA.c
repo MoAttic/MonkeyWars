@@ -7,10 +7,10 @@
 
 /* 8022AE90_10.CPP */
 void Playerai_BeginHeldAlternateFire(struct SharedPlayer *actor) {
-    if (actor->views5E8.view1210_152.marker == 0) {
+    if (actor->marker == 0) {
         Player_SetPlayerState(actor, actor, 39);
-        actor->views5E8.view1210_152.marker = 1;
-        actor->views5E8.view1214_154.markerState = 0;
+        actor->marker = 1;
+        actor->markerState = 0;
     }
 }
 

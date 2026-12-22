@@ -1,5 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
@@ -64,8 +64,6 @@ void Player_IncrementLevelProgress(void *, int);
 
 s32 Track_RequestTrackByKey(s32);
 typedef CPersistentPlayerData PlayerMenuData;
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, PlayerMenuData [])
 typedef Shared_MenuBonusColumn MenuBonusColumn;
 
 
@@ -90,8 +88,6 @@ typedef Shared_MenuAmountColumn MenuAmountColumn;
 extern int Graphu64_NextRandom(void);
 #define g_playerAmmoBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x14))
 
-extern void * g_gamePlayerAndMenuState;
-#define g_gamePlayerAndMenuState STORAGE_VIEW(g_gamePlayerAndMenuState, Shared_FullPlayerMenuGlobals)
 
            /* const */
 
@@ -621,7 +617,7 @@ s32 Pickup_ApplyEuropeanExtendedPowerup(struct Player *player, PowerupEntry *pic
     case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
     case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
-    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
+    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
     case 6:
@@ -660,7 +656,7 @@ s32 Pickup_ApplyEuropeanPowerup(struct Player *player, PowerupEntry *pickup, Lev
     case 1: ((Shared_ActorView *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
     case 2:
     case 3: ((Shared_ActorView *)player)->rangeTimer += data[3]; break;
-    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
+    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
     case 4:
     case 5:
     case 6:

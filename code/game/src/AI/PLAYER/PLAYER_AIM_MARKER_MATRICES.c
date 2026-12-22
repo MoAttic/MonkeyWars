@@ -50,9 +50,9 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     f32 height;
     f32 aimHeight;
 
-    if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
+    if (((uintptr_t)(player->view))!= 0) {
 #line 54
-        origin = ((struct View *)(player->views5DC.view5DC_2.view))->position;
+        origin = ((struct View *)(player->view))->position;
 #line 55
     } else {
         Player_GetPlayerViewTranslation(player, &origin);
@@ -63,37 +63,37 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     Graphu64_NormalizeVec3(&direction);
     Graphu64_IdentityMatrix(&matrix);
     if (0.99999899f <= direction.y) {
-        Graphu64_MatrixFromEulerXYZ(&matrix, -1.57079649f, player->views1C.view6C_5.heading, 0.0f);
+        Graphu64_MatrixFromEulerXYZ(&matrix, -1.57079649f, player->actor.yaw, 0.0f);
     } else if (direction.y <= -0.99999899f) {
-        Graphu64_MatrixFromEulerXYZ(&matrix, 1.57079649f, player->views1C.view6C_5.heading, 0.0f);
+        Graphu64_MatrixFromEulerXYZ(&matrix, 1.57079649f, player->actor.yaw, 0.0f);
     } else {
         BuildDirectionMatrix(&matrix, &direction);
     }
     TranslateMatrix((char *)&matrix, eye.x, eye.y, eye.z);
     TranslateMatrixLocal(&matrix, 0.0f, 0.0f, g_playerAimMarkerDepth);
     ScaleMatrixLocal(&matrix, 0.05f, 1.0f, g_playerAimMarkerDepth - Graphu64_GetPointDistance(&eye, &to));
-    Graphu64_ConvertMatrixToFixed(&matrix, &player->views1480.view1480_1.beams[g_lightingBufferIndex]);
+    Graphu64_ConvertMatrixToFixed(&matrix, &player->beams[g_lightingBufferIndex]);
 
-    aim = player->views1464.view1464_1.aim;
-    if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0) {
+    aim = player->aim;
+    if (((uintptr_t)(player->view))!= 0) {
 #line 77
-        height = ((struct View *)(player->views5DC.view5DC_2.view))->position.y - player->views1C.view260_26.muzzle.y;
+        height = ((struct View *)(player->view))->position.y - player->actor.behavior.muzzle.y;
 #line 78
         aimHeight = aim.y;
         height = height < 0.0f ? aimHeight + height : aimHeight - height;
         aim.y = height;
     }
-    Graphu64_SubtractVectors(&direction, &aim, &player->views1C.view260_26.muzzle);
+    Graphu64_SubtractVectors(&direction, &aim, &player->actor.behavior.muzzle);
     Graphu64_NormalizeVec3(&direction);
     Graphu64_IdentityMatrix(&matrix);
     BuildDirectionMatrix(&matrix, &direction);
     {
-        CVector3 muzzle = player->views1C.view260_26.muzzle;
+        CVector3 muzzle = player->actor.behavior.muzzle;
         TranslateMatrix((char *)&matrix, muzzle.x, muzzle.y, muzzle.z);
     }
     scale = 1.0f;
-    ScaleMatrixLocal(&matrix, scale, scale, -Graphu64_GetPointDistance(&origin, &player->views1464.view1464_1.aim));
-    Graphu64_ConvertMatrixToFixed(&matrix, &player->views1500.view1500_1.lasers[g_lightingBufferIndex]);
+    ScaleMatrixLocal(&matrix, scale, scale, -Graphu64_GetPointDistance(&origin, &player->aim));
+    Graphu64_ConvertMatrixToFixed(&matrix, &player->lasers[g_lightingBufferIndex]);
 
     if (normal != 0) {
         lift = *normal;
@@ -105,7 +105,7 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
         Graphu64_AddVec3(&eye, &eye, &lift);
         TranslateMatrix((char *)&matrix, to.x, to.y, to.z);
         ScaleMatrixLocal(&matrix, 1.536f, scale, 1.536f);
-        Graphu64_ConvertMatrixToFixed(&matrix, &player->views1580.view1580_1.dots[g_lightingBufferIndex]);
+        Graphu64_ConvertMatrixToFixed(&matrix, &player->dots[g_lightingBufferIndex]);
     }
-    player->views5E8.view1214_155.marker = 1;
+    player->markerState = 1;
 }

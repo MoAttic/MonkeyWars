@@ -90,9 +90,9 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
     inFireCone = 0;
     turret = &((struct NavigationTrack *)(actor->player.views18.navigationTrack))->segment;
 #line 92
-    work.heading = actor->player.views1C.view6C_4.heading - riderState->nav.heading;
+    work.heading = actor->player.actor.yaw - riderState->nav.heading;
     Graphu64_WrapPeriodicValue(&work.heading);
-    actorKind = actor->player.views1C.viewE4_6.kind;
+    actorKind = actor->player.actor.type;
     switch (actorKind) {                              /* irregular */
     case 1035:
         Barrel_UpdateTrackGoals(&actor->input, riderState, &work.result.output, 0, 1);
@@ -105,10 +105,10 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
 #line 104
     if ((target != NULL) && (work.result.result.distance <= turret->m_SightRadius)) {
         heightScale = k_turretAimHeightScale;
-        work.origin.v=actor->player.views0.view8_2.position;
+        work.origin.v=actor->player.actor.position0;
         desiredSpeed=Gobjinst_GetActorHeight(&actor->player);
         work.origin.v.y+=desiredSpeed*heightScale;
-        work.destination.v=target->views0.view8_2.position;
+        work.destination.v=target->actor.position0;
         desiredSpeed=Gobjinst_GetActorHeight(target);
         work.destination.v.y+=desiredSpeed*heightScale;
         work.aim.v.x = riderState->nav.aim.x;

@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/TEAMMENU.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
@@ -31,9 +31,6 @@
 #endif
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
-#undef g_matchEndingTeamWheelClose
-extern void * g_matchEndingTeamWheelClose;
-#define g_matchEndingTeamWheelClose STORAGE_VIEW(g_matchEndingTeamWheelClose, void *)
 extern void TeamSelect_CloseTeamWheel(TeamMenu *);
 extern void Cteamselect_InitTeamChoices(TeamMenu *);
 extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);
@@ -52,19 +49,19 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
         TeamSelect_CloseTeamWheel(menu);
         return;
     }
-    held = ((struct Controller *)(player->views5E8.view698_35.controller))->rawButtons & 0x8000;
+    held = ((struct Controller *)(player->controller))->rawButtons & 0x8000;
 #line 53
     if (menu->state == 0 || menu->state == 3) {
-        if (g_gameSettings.counters.teams == 0 || ((struct Record *)(player->views5D8.view5D8_1.record))->team != 0xFF) {
+        if (g_gameSettings.counters.teams == 0 || ((struct Record *)(player->record))->team != 0xFF) {
 #line 55
             goto run;
         }
         Cteamselect_InitTeamChoices(menu);
         menu->state = 1;
     }
-    player->views5E8.view11B4_136.locked = 1;
-    player->views5E8.view11B8_138.frozen = 1;
-    player->views5E8.view670_31.shield = 2.0f;
+    player->locked = 1;
+    player->frozen = 1;
+    player->shield = 2.0f;
     slot = Cteamselect_GetFourWayStickSlot(player);
     if (slot != menu->hover) {
         if (slot != -1) {
@@ -80,7 +77,7 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
             if (slot != menu->cursor) {
                 menu->cursor = slot;
             }
-            ((struct Record *)(player->views5D8.view5D8_1.record))->team = team;
+            ((struct Record *)(player->record))->team = team;
 #line 79
         }
         menu->hover = slot;
@@ -99,50 +96,50 @@ run:
             break;
         }
         menu->state = 3;
-        player->views5E8.view11B4_136.locked = 0;
-        player->views5E8.view11B8_138.frozen = 0;
-        switch (((struct Record *)(player->views5D8.view5D8_1.record))->team) {
+        player->locked = 0;
+        player->frozen = 0;
+        switch (((struct Record *)(player->record))->team) {
 #line 99
         case 0:
 #ifdef VERSION_EU
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team0SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team0SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
 #elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team0SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team0SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team0SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team0SelectedNotice)));
 #line 106
 #endif
             G_SoundFlat(742);
             break;
         case 1:
 #ifdef VERSION_EU
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team1SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team1SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
 #elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team1SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team1SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team1SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team1SelectedNotice)));
 #line 116
 #endif
             G_SoundFlat(740);
             break;
         case 2:
 #ifdef VERSION_EU
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team2SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team2SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
 #elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team2SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team2SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team2SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team2SelectedNotice)));
 #line 126
 #endif
             G_SoundFlat(744);
             break;
         case 3:
 #ifdef VERSION_EU
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team3SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team3SelectedNoticesEu[g_frontendScreenStatus.settings.language]);
 #elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(&g_frontendScreenStatus, player->views5DC.view5DC_1.view, g_team3SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
+            Camera_PostScreenMessage(&g_frontendScreenStatus, player->view, g_team3SelectedNoticesEuX[g_frontendScreenStatus.settings.language]);
 #else
-            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->views5DC.view5DC_1.view)), ((u8 *)(g_team3SelectedNotice)));
+            Camera_PostScreenMessage(&g_frontendScreenStatus, ((struct ScreenMessagePool *)(player->view)), ((u8 *)(g_team3SelectedNotice)));
 #line 136
 #endif
             G_SoundFlat(748);

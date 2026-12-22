@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/VECTOR4F.H"
@@ -25,8 +25,6 @@ extern f32 Graphu64_GetTrianglePlaneHeight(void *node, f32 x, f32 z);
 
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
 
-extern unsigned char g_actorParticleEffectSystem[];
-#define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
 
 extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 
@@ -40,8 +38,6 @@ extern void *g_playerSequenceActor;
 extern void Player_UpdateRunEndPlayer(void *);
 
 
-extern unsigned char g_playerSpecialAnimationTable[];
-#define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, s32)
 
 extern void Cache_DrainAndCompactResources(s32 a);
 

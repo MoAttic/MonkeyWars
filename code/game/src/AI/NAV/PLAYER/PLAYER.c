@@ -1,5 +1,5 @@
 #include <math.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
@@ -81,8 +81,6 @@ void Nav_ResetPlayerState(s32 *state) {
 /* Nav_UpdateComputerPlayerStatus_Player.CPP */
 /* Updates a computer player's brain for the frame: fixes its route start, runs its planner through Scaled_UpdateTargetPitch and its state callback, counts down its cooldown at 0x324, and for a displayed player sets the health meter from its health over the character's maximum (400 for kinds 11 and 12, 300 for 13 and 14, otherwise Player_GetMaxHealth_Player), as a percentage, rescaled for kind 14 by the difficulty g_difficulty; in the tutorial (g_matchRoundCounters) kind 11 also shows the timer and refills its ammunition, then the meter is drawn through OnScreen_SetFirstBarTarget or OnScreen_SetSecondBarTarget; finally it restarts a stalled player (state 0x12) through Scaled_HandlePlayerTimeout. */
 
-extern unsigned char g_tutorialStatusBars[];
-#define g_tutorialStatusBars STORAGE_VIEW(g_tutorialStatusBars, char[])
 
 extern void Scaled_UpdateTargetPitch(Brain *);
 extern s32 Player_GetMaxHealth(SharedPlayer *);

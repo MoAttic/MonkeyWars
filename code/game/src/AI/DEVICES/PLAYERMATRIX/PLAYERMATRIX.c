@@ -251,21 +251,21 @@ void PlayerMatrix_AdvanceClosing(void *object, void *state) {
     }
 }
 
-void PlayerMatrix_RequestOpen(struct Shared_Actor *actor, int *motionFlags) {
-    actor->weaponFlags |= 0x2100;
+void PlayerMatrix_RequestOpen(LevelActor *actor, int *motionFlags) {
+    actor->flags |= 0x2100;
     *motionFlags |= 0x10000;
     Actor_RequestActorState(actor, motionFlags, 1);
 }
 
-void PlayerMatrix_RequestClose(struct Shared_Actor *actor, int *motionFlags) {
-    actor->weaponFlags |= 0x2100;
+void PlayerMatrix_RequestClose(LevelActor *actor, int *motionFlags) {
+    actor->flags |= 0x2100;
     *motionFlags |= 0x20000;
     Actor_RequestActorState(actor, motionFlags, 3);
 }
 
-void PlayerMatrix_ActivateMotion(struct Shared_Actor *actor) {
+void PlayerMatrix_ActivateMotion(LevelActor *actor) {
     Rumble_SetActorStateBit(&g_world, actor, 1);
-    actor->weaponFlags |= 0x100;
+    actor->flags |= 0x100;
 }
 
 void PlayerMatrix_EnableEventActor(void *event) {
@@ -273,9 +273,9 @@ void PlayerMatrix_EnableEventActor(void *event) {
     Scene_SetLevelActorStateBit(&g_world, actorMotionEvent->id, actorMotionEvent->key, 1);
 }
 
-void PlayerMatrix_DeactivateMotion(struct Shared_Actor *actor) {
+void PlayerMatrix_DeactivateMotion(LevelActor *actor) {
     Rumble_SetActorStateBit(&g_world, actor, 0);
-    actor->weaponFlags &= ~0x100;
+    actor->flags &= ~0x100;
 }
 
 void PlayerMatrix_DisableEventActor(void *event) {
@@ -299,7 +299,7 @@ void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, ActorMotionState *mot
 void PlayerMatrix_MarkCloseRequested(char *object, unsigned int *flags) {
     Player *actor = (void *)object;
     *flags |= 0x20000;
-    actor->weaponFlags |= 0x2100;
+    actor->flags |= 0x2100;
 }
 
               /* size 0x0 */
@@ -308,8 +308,8 @@ s32 PlayerMatrix_ClearCollisionBit(void *player) {
     Player *actor = player;
     s32 updatedFlags;
 
-    updatedFlags = actor->weaponFlags & ~0x2000;
-    actor->weaponFlags = updatedFlags;
+    updatedFlags = actor->flags & ~0x2000;
+    actor->flags = updatedFlags;
     return updatedFlags;
 }
 

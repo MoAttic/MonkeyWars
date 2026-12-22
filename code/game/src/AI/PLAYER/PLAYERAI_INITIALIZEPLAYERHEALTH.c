@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -48,35 +47,35 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player) {
     f32 alpha;
     s32 level;
 
-    if (((uintptr_t)(player->views5DC.view5DC_2.view))!= 0 && 80.0f < Graphu64_RandomFloat(100.0f)) {
+    if (((uintptr_t)(player->view))!= 0 && 80.0f < Graphu64_RandomFloat(100.0f)) {
 #line 47
-        view = ((FadeEmitterView *)(player->views5DC.view5DC_2.view));
+        view = ((FadeEmitterView *)(player->view));
 #line 48
         alpha = Graphu64_RandomFloat(7.5f);
         level = (u32) alpha;
         Gsky_StartFade(view, 0xFF, 0xFF, 0, 0, (u8) level, 3, 7);
         Gsky_StartEmitter(&g_frontendScreenStatus, 0.0f, 204.79999f, 0.0f, 512.0f, 0, view->position);
     }
-    player->views1C.view1D4_21.holdTime -= g_frameElapsedTime;
-    if (player->views1C.view1D4_21.holdTime <= 0.0f || player->views5E4.view5E4_4.holding == 0) {
+    player->actor.behavior.cueTimer -= g_frameElapsedTime;
+    if (player->actor.behavior.cueTimer <= 0.0f || player->health == 0) {
         owner = 0;
-        if (((struct Held *)(player->views13D8.view13D8_1.held))->type == 1 && (((struct Held *)(player->views13D8.view13D8_1.held))->flags & 0x300000)) {
+        if (((struct Held *)(player->held))->type == 1 && (((struct Held *)(player->held))->flags & 0x300000)) {
 #line 57
-            owner = ((Held *)(player->views13D8.view13D8_1.held));
+            owner = ((Held *)(player->held));
 #line 58
         }
-        player->views1C.view100_9.flags &= ~0x800000;
+        player->actor.flags &= ~0x800000;
         Player_SetPlayerState(player, player, 2);
         if (owner->options & 0x200) {
-            Barrel_FillDamagePacket(&hit, ((Held *)(player->views13D8.view13D8_1.held)), 0x30200, 25.599998f, 128, 0);
+            Barrel_FillDamagePacket(&hit, ((Held *)(player->held)), 0x30200, 25.599998f, 128, 0);
 #line 63
         } else {
-            Barrel_FillDamagePacket(&hit, ((Held *)(player->views13D8.view13D8_1.held)), 17920, 25.599998f, 128, 0);
+            Barrel_FillDamagePacket(&hit, ((Held *)(player->held)), 17920, 25.599998f, 128, 0);
 #line 65
         }
-        ((player->views13D8.view13D8_1.held) = (void *)(0));
+        ((player->held) = (void *)(0));
 #line 67
-        Playerai_ApplyDamagePacket(player, player->views1C.view170_16.body, &hit);
+        Playerai_ApplyDamagePacket(player, player->actor.behavior, &hit);
     }
 }
 

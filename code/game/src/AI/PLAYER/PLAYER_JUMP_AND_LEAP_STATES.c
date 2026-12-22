@@ -1,5 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -30,12 +30,7 @@ extern void Player_EaseOwnerHeightEffect(void *);
 
 
 
-extern unsigned char g_playerSpecialAnimationTable[];
-#define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, s32)
 
-#undef g_activeActorKind
-extern unsigned char g_activeActorKind[];
-#define g_activeActorKind STORAGE_VIEW(g_activeActorKind, s32)
 
 
 extern u8 *InstHdr_GetEnabledItemValue(void *item);
@@ -56,7 +51,7 @@ extern f32 InstHdr_GetShadowGroundHeight(void *object, s32 mode);
 extern int g_globalGameplayFlags;
 
 void Player_StartMovingOnStickInput(struct SharedPlayer *player, void *bodyActor) {
-    if ((player->views5E8.view6C0_51.movementSpeed != 0.0f) || (player->views5E8.view6C4_54.sideSpeed != 0.0f)) {
+    if ((player->movementSpeed != 0.0f) || (player->sideSpeed != 0.0f)) {
         Player_SetPlayerState(player, bodyActor, 3);
     }
 }
@@ -74,34 +69,34 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, void *bodyActor) 
 
     Player_EaseOwnerHeightEffect(player);
     zero = 0.0f;
-    Graphu64_EaseValueToward(&player->views5E8.view72C_75.strideRoll, zero, 0.25f);
+    Graphu64_EaseValueToward(&player->strideRoll, zero, 0.25f);
     Player_UpdateViewAngles(player, bodyActor, &g_playerGroundViewAngleParameters);
     Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters);
-    if (!(player->views5E8.view6AC_45.inputFlags & 0x10)) {
+    if (!(player->inputFlags & 0x10)) {
         Player_SetPlayerState(player, bodyActor, 2);
-        if (((s32 *)(player->views13B4.view13B4_3.character))== &g_playerSpecialAnimationTable) {
+        if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
 #line 78
-            player->views5E8.view86C_125.animationId = 24100;
+            player->animationId = 24100;
         } else {
-            player->views5E8.view86C_125.animationId = 1;
+            player->animationId = 1;
         }
     } else {
-        x = player->views5E8.view6C0_51.movementSpeed;
-        if (x != zero || player->views5E8.view6C4_54.sideSpeed != zero) {
-            y = player->views5E8.view6C4_54.sideSpeed;
+        x = player->movementSpeed;
+        if (x != zero || player->sideSpeed != zero) {
+            y = player->sideSpeed;
             if (x < y) {
                 if (zero < y) {
-                    player->views5E8.view86C_125.animationId = 2663;
+                    player->animationId = 2663;
                 } else {
-                    player->views5E8.view86C_125.animationId = 2662;
+                    player->animationId = 2662;
                 }
             } else if (zero < x) {
-                player->views5E8.view86C_125.animationId = 2661;
+                player->animationId = 2661;
             } else {
-                player->views5E8.view86C_125.animationId = 2664;
+                player->animationId = 2664;
             }
         } else {
-            player->views5E8.view86C_125.animationId = 2660;
+            player->animationId = 2660;
         }
     }
 }

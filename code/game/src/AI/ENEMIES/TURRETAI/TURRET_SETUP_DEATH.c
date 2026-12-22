@@ -61,8 +61,8 @@ void Turret_Code_DEATH(LevelActor *actor, ActorMotionState *state) {
     }
 }
 
-void Turret_LinkEffect_MakeVisible(Shared_Actor *actor) {
+void Turret_LinkEffect_MakeVisible(LevelActor *actor) {
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
-        actor->weaponFlags |= 0x2100;
+        actor->flags |= 0x2100;
     }
 }

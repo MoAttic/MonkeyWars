@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -24,8 +24,6 @@ extern void Portal_DispatchActorBehavior(void *);
 /* 802106E0_11.CPP */
 /* Drives combat pursuit, retreat and strafing while refreshing target visibility, routes and fire timing. */
 
-extern struct CNavData_t g_navigationGraph;
-#define g_navigationGraph STORAGE_VIEW(g_navigationGraph, char [])
 
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 extern s32 Wheel_GetDirectionSector(f32);

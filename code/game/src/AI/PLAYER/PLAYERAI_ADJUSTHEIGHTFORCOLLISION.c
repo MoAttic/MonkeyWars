@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
@@ -35,8 +35,6 @@ struct CCollisionInfo2_t;
 extern s32 Unicol_SweepActorMotion(void *actor, CVector3 startPosition, CVector3 endPosition, struct CCollisionInfo2_t *collisionInfo,
                          f32 reach, f32 radius, f32 height, f32 baseOffset);
 
-extern void * g_collisionCurrentActor;
-#define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, char [])
 
 /* Updates a player's charge effect: cancels the charge and moves its effect to state 3 when the
    current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or g_resultExitPending is set with

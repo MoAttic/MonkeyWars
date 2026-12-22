@@ -9,7 +9,6 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "AI/NAV/PICKUP.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
-#undef g_navigationGraph
 
 /* 80208000_12.CPP */
 /* Advances a committed selection's stage against the node list g_navigationGraph: finishes through

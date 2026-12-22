@@ -40,8 +40,8 @@ if ! command -v jq > /dev/null 2>&1; then
 else
     compilers=$(jq -r '.configurePresets[].cacheVariables.CMAKE_C_COMPILER // empty' CMakePresets.json | sort -u)
     [ "$compilers" = clang ] || bad "CMakePresets.json: C compilers other than clang: $compilers"
-    for preset in linux-x86_64-release linux-i386-release android-arm64-release android-x86_64-release windows-x86_64-release \
-        windows-i686-release; do
+    for preset in linux-x86_64-release linux-i386-release android-arm64-release android-armv7-release \
+        android-x86_64-release android-x86-release windows-x86_64-release windows-i686-release; do
         jq -e --arg p "$preset" '.configurePresets[] | select(.name == $p)' CMakePresets.json > /dev/null ||
             bad "CMakePresets.json: no preset $preset"
     done
@@ -55,13 +55,13 @@ for f in .github/workflows/ci.yml .github/workflows/release.yml; do
     refuse "$f" '(^|[ ])(gcc|g\+\+|gcc-multilib|g\+\+-multilib|build-essential)([ \\]|$)' 'a GCC compiler install'
     refuse "$f" 'need="\$need g(cc|\+\+)"' 'a GCC compiler install'
 done
-# Only the mingw-w64 runtime packages may carry a gcc name, and only the x86_64 one is installed.
+# Only the mingw-w64 runtime packages (64-bit and 32-bit) may carry a gcc name.
 mingw=$(grep -Eo '(gcc|g\+\+)-mingw-w64[a-z0-9-]*' .github/workflows/release.yml | sort -u | tr '\n' ' ')
-[ "$mingw" = 'g++-mingw-w64-x86-64 gcc-mingw-w64-x86-64 ' ] || bad "release.yml: mingw-w64 packages are: $mingw"
+[ "$mingw" = 'g++-mingw-w64-i686 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 ' ] || bad "release.yml: mingw-w64 packages are: $mingw"
 
 # Every job that builds installs LLVM 23 through the one script, before it builds.
 need .github/workflows/ci.yml 'sh tools/ci/install-llvm\.sh$' 'install-llvm.sh in ci.yml'
-for job in build-linux build-windows build-android-abi package-android; do
+for job in build-linux build-linux-i386 build-windows build-windows-x86 build-android-abi package-android; do
     block=$(awk -v j="  $job:" '$0 == j { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on { print }' .github/workflows/release.yml)
     [ -n "$block" ] || { bad "release.yml: no job $job"; continue; }
     printf '%s\n' "$block" | grep -q 'sh tools/ci/install-llvm\.sh$' || bad "release.yml: job $job does not run tools/ci/install-llvm.sh"

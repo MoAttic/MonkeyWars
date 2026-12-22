@@ -104,6 +104,13 @@
       }
     },
     {
+      "name": "android-armv7-release",
+      "inherits": "android-arm64-release",
+      "cacheVariables": {
+        "ANDROID_ABI": "armeabi-v7a"
+      }
+    },
+    {
       "name": "android-x86_64-release",
       "inherits": "base",
       "cacheVariables": {
@@ -112,6 +119,13 @@
         "RAGE_LINKER": "lld",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/android-ndk.cmake",
         "ANDROID_ABI": "x86_64"
+      }
+    },
+    {
+      "name": "android-x86-release",
+      "inherits": "android-x86_64-release",
+      "cacheVariables": {
+        "ANDROID_ABI": "x86"
       }
     },
     {
@@ -162,8 +176,16 @@
       "configurePreset": "android-arm64-release"
     },
     {
+      "name": "android-armv7-release",
+      "configurePreset": "android-armv7-release"
+    },
+    {
       "name": "android-x86_64-release",
       "configurePreset": "android-x86_64-release"
+    },
+    {
+      "name": "android-x86-release",
+      "configurePreset": "android-x86-release"
     },
     {
       "name": "windows-i686-release",
@@ -217,8 +239,22 @@
       }
     },
     {
+      "name": "android-armv7-release",
+      "configurePreset": "android-armv7-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
       "name": "android-x86_64-release",
       "configurePreset": "android-x86_64-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "android-x86-release",
+      "configurePreset": "android-x86-release",
       "output": {
         "outputOnFailure": true
       }

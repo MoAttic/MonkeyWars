@@ -60,11 +60,17 @@ done
 # 3. A fake cmake records the native builds and the packaging call.
 fixture() {
     case_dir=$1
-    mkdir -p "$case_dir/bin" "$case_dir/sdk/ndk/27.2.0" "$case_dir/sdl/android-project/app/src/main/java" \
+    mkdir -p "$case_dir/bin" "$case_dir/sdk/ndk/29.0.14206865" "$case_dir/sdl/android-project/app/src/main/java" \
         "$case_dir/shimmy/cmake" "$case_dir/shimmy/android" "$case_dir/shimmy/assets"
+    printf 'Pkg.Revision = 29.0.14206865\n' > "$case_dir/sdk/ndk/29.0.14206865/source.properties"
     : > "$case_dir/sdl/android-project/app/src/main/java/SDLActivity.java"
     : > "$case_dir/shimmy/cmake/ShimmyAndroidApk.cmake"
     : > "$case_dir/shimmy/assets/kofi-badge-4x.png"
+    cat > "$case_dir/bin/clang" <<'EOF'
+#!/bin/sh
+echo "clang version 23.0.0"
+EOF
+    chmod +x "$case_dir/bin/clang"
     cat > "$case_dir/bin/cmake" <<'EOF'
 #!/bin/sh
 set -eu
@@ -91,7 +97,7 @@ EOF
 run_build() {
     case_dir=$1
     shift
-    env -u NATIVE_BASE -u RAGE_PROFILE ANDROID_HOME="$case_dir/sdk" ANDROID_NDK_HOME="$case_dir/sdk/ndk/27.2.0" \
+    env -u NATIVE_BASE -u RAGE_PROFILE ANDROID_HOME="$case_dir/sdk" ANDROID_NDK_HOME="$case_dir/sdk/ndk/29.0.14206865" \
         FIXTURE="$case_dir" PATH="$case_dir/bin:$PATH" bash "$BUILD" --out "$case_dir/out" "$@"
 }
 
@@ -99,22 +105,26 @@ c1="$tmp/c1"
 fixture "$c1"
 JOBS=1 run_build "$c1" --native-only
 grep -Fq -- '-DANDROID_ABI=arm64-v8a' "$c1/cmake-args"
+grep -Fq -- '-DANDROID_ABI=armeabi-v7a' "$c1/cmake-args"
 grep -Fq -- '-DANDROID_ABI=x86_64' "$c1/cmake-args"
+grep -Fq -- '-DANDROID_ABI=x86' "$c1/cmake-args"
 grep -Fq -- '--target main mwinstaller' "$c1/cmake-args"
 [ -f "$c1/out/native-arm64-v8a/sdl3-java/SDLActivity.java" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/cmake/ShimmyAndroidApk.cmake" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/assets/kofi-badge-4x.png" ]
 [ -f "$c1/out/native-arm64-v8a/libSDL3.so" ]
+[ -f "$c1/out/native-armeabi-v7a/libSDL3.so" ]
 [ -f "$c1/out/native-x86_64/libSDL3.so" ]
+[ -f "$c1/out/native-x86/libSDL3.so" ]
 ! grep -Fq 'apk.cmake' "$c1/cmake-args"
 
-# 4. --package-only release: one cmake -P call with both ABIs and the key folder, no configure.
+# 4. --package-only release: one cmake -P call with all four ABIs and the key folder, no configure.
 mkdir -p "$c1/key"
 for k in keystore.jks alias storepass keypass; do printf 'fixture' > "$c1/key/$k"; done
 : > "$c1/cmake-args"
 RAGE_ANDROID_KEY_DIR="$c1/key" run_build "$c1" --package-only --sign release --version '1.1.0~beta.2'
 [ "$(grep -c . "$c1/cmake-args")" -eq 1 ]
-grep -Fq -- "-DNATIVE_BASE=$c1/out/native -DABIS=arm64-v8a;x86_64" "$c1/cmake-args"
+grep -Fq -- "-DNATIVE_BASE=$c1/out/native -DABIS=arm64-v8a;armeabi-v7a;x86_64;x86" "$c1/cmake-args"
 grep -Fq -- "-DOUT=$c1/out/MonkeyWars-1.1.0~beta.2-android-universal.apk" "$c1/cmake-args"
 grep -Fq -- "-DSIGN=release -DKEY_DIR=$c1/key" "$c1/cmake-args"
 grep -Fq -- "-P $ANDROID_DIR/apk.cmake" "$c1/cmake-args"

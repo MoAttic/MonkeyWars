@@ -12,7 +12,7 @@
 #   RAGE_DEPS_DIR  shared dependency sources (optional). When set the configure is offline against it.
 #   --out DIR      output directory                                                default <repo>/build/android
 #   NATIVE_BASE    native build trees are <NATIVE_BASE>-<abi>                       default $OUT/native
-#   --abis LIST    the native builds the APK carries, default "arm64-v8a x86_64"
+#   --abis LIST    the native builds the APK carries, default "arm64-v8a armeabi-v7a x86_64 x86"
 #   RAGE_PROFILE   ON builds a Tracy capture library (OFF by default)
 #   --sign MODE    debug (default, a throwaway key) or release
 #   --version V    the package version, required for release
@@ -24,7 +24,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=$root/build/android
-abis="arm64-v8a x86_64"
+abis="arm64-v8a armeabi-v7a x86_64 x86"
 sign=debug
 version=
 mode=full

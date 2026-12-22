@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # android job: SDK/NDK r29 sysroot (installed into ANDROID_HOME when missing) with the Clang 23 and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/build.sh
 # (android/build.sh until the format move), 16 KiB zipalign check, and the signed copy in $CI_OUT/android.
-# CI_ANDROID_ABIS: ABIs to build. Default is the 64-bit game (arm64-v8a, x86_64).
+# CI_ANDROID_ABIS: ABIs to build. Default carries both 64-bit and 32-bit Android (arm64-v8a, armeabi-v7a, x86_64, x86).
 #
 # A release tag build (RAGE_PACKAGE_VERSION set) is signed with the permanent release key, read from Secrets by
 # tools/ci/android_signing.sh into a 0700 directory that a trap wipes and deletes on every exit. It writes
@@ -41,7 +41,7 @@ trap cleanup EXIT
 trap 'exit 143' HUP INT TERM
 
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/android-sdk}
-abis=${CI_ANDROID_ABIS:-arm64-v8a x86_64}
+abis=${CI_ANDROID_ABIS:-arm64-v8a armeabi-v7a x86_64 x86}
 
 install_sdk() {
     if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ] || [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ]; then

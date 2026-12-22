@@ -14,7 +14,7 @@ renders both manifests and builds, aligns and signs the APKs. The port supplies
 `libmwinstaller.so` (the N64 ROM callbacks in `code/sys/android/android_installer_jni.c`
 on `shimmy/android_jni.h`), `libmain.so` (the game) and the brand assets.
 
-The default build carries arm64-v8a and x86_64 in one universal installer APK.
+The default build carries arm64-v8a, armeabi-v7a, x86_64 and x86 in one universal installer APK.
 A debug build signs with a throwaway key; `--sign release` takes the key folder in
 `RAGE_ANDROID_KEY_DIR`.
 

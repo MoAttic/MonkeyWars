@@ -212,6 +212,62 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  build-linux-i386:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install 32-bit Linux build dependencies
+        run: |
+          set -eu
+          dpkg --add-architecture i386
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl gnupg lsb-release git python3 file binutils \
+            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-14-dev lib32gcc-14-dev libstdc++-14-dev lib32stdc++-14-dev \
+            ccache pkg-config jq desktop-file-utils \
+            libgl-dev:i386 libopengl-dev:i386 libegl-dev:i386 libgles-dev:i386 \
+            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 \
+            libwayland-dev:i386 wayland-protocols libxkbcommon-dev:i386 libfreetype-dev:i386 libfontconfig1-dev:i386 \
+            libasound2-dev:i386 libpulse-dev:i386 libdbus-1-dev:i386 libudev-dev:i386 libdrm-dev:i386 libgbm-dev:i386 zlib1g-dev:i386
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
+      - name: Build, test, and pack 32-bit Linux portable archive and setup
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          export PKG_CONFIG_PATH="/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+          export RAGE_DEPS_DIR="$RUNNER_TEMP/mw-deps"
+          export CI_OUT="$RUNNER_TEMP/ci-out"
+          mkdir -p "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          sh tools/ci/linux-i386.sh
+          version="$RELEASE_VERSION"
+          sh tools/ci/pack-portable.sh linux \
+            "$CI_OUT/linux/unpacked/usr/lib/games/monkeywars" \
+            "dist/MonkeyWars-$version-linux-i386.tar.gz"
+          set -- "$CI_OUT"/linux/MonkeyWars-*-linux-i386.run
+          [ "$#" -eq 1 ] && [ -s "$1" ] || { echo "Expected exactly one 32-bit Linux setup" >&2; exit 1; }
+          cp -- "$1" "dist/MonkeyWars-$version-linux-i386.run"
+          chmod 0755 "dist/MonkeyWars-$version-linux-i386.run"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-linux-i386
+          path: |
+            dist/MonkeyWars-*-linux-i386.tar.gz
+            dist/MonkeyWars-*-linux-i386.run
+          retention-days: 1
+          if-no-files-found: error
+
   build-windows:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
@@ -277,6 +333,71 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  build-windows-x86:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-deps
+          key: mw-deps-windows-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'cmake/motech.cmake') }}
+          restore-keys: |
+            mw-deps-windows-v1-
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-cache
+          key: mw-cache-windows-x86-v1-${{ github.sha }}
+          restore-keys: |
+            mw-cache-windows-x86-v1-
+      - name: Install 32-bit Windows cross-build dependencies
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev gcc-mingw-w64-i686 g++-mingw-w64-i686 time ccache \
+            pkg-config jq unzip
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
+      - name: Build and pack 32-bit Windows portable zip and setup
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          export CCACHE_DIR="$HOME/mw-cache/ccache"
+          export CCACHE_MAXSIZE="1G"
+          export CCACHE_COMPRESS="1"
+          export CCACHE_COMPILERCHECK='%compiler% --version'
+          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export RAGE_DEPS_OFFLINE="0"
+          export RAGE_PACKAGE_ONLY="1"
+          export CI_OUT="$RUNNER_TEMP/ci-out"
+          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          sh tools/ci/windows-i686.sh
+          ccache -s -v
+          version="$RELEASE_VERSION"
+          sh tools/ci/pack-portable.sh windows \
+            "build/ci/win32" \
+            "dist/MonkeyWars-$version-windows-x86.zip"
+          set -- "$CI_OUT"/windows-x86/MonkeyWars-*-windows-x86.exe
+          [ "$#" -eq 1 ] && [ -s "$1" ] || { echo "Expected exactly one 32-bit Windows setup" >&2; exit 1; }
+          cp -- "$1" "dist/MonkeyWars-$version-windows-x86.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-windows-x86
+          path: |
+            dist/MonkeyWars-*-windows-x86.zip
+            dist/MonkeyWars-*-windows-x86.exe
+          retention-days: 1
+          if-no-files-found: error
+
   build-android-abi:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
@@ -285,7 +406,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        abi: [arm64-v8a, x86_64]
+        abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
@@ -442,7 +563,7 @@ jobs:
           printf '%s' "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}" > "$KEYDIR/keypass"
           chmod 600 "$KEYDIR/keystore.jks" "$KEYDIR/alias" "$KEYDIR/storepass" "$KEYDIR/keypass"
           export RAGE_ANDROID_KEY_DIR="$KEYDIR"
-          bash packaging/android/build.sh --package-only --abis 'arm64-v8a x86_64' --sign release --version "$RAGE_PACKAGE_VERSION" --out "$out"
+          bash packaging/android/build.sh --package-only --abis 'arm64-v8a armeabi-v7a x86_64 x86' --sign release --version "$RAGE_PACKAGE_VERSION" --out "$out"
           set -- "$out"/MonkeyWars*-"$RAGE_PACKAGE_VERSION"-android-universal.apk
           [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one universal APK in $out" >&2; exit 1; }
           apk="$1"
@@ -456,7 +577,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [prepare, build-linux, build-windows, package-android]
+    needs: [prepare, build-linux, build-linux-i386, build-windows, build-windows-x86, package-android]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -484,8 +605,12 @@ jobs:
             "dist/MonkeyWars-$version-linux-x86_64.tar.gz" \
             "dist/MonkeyWars-$version-linux-x86_64.AppImage" \
             "dist/MonkeyWars-$version-linux-x86_64.run" \
+            "dist/MonkeyWars-$version-linux-i386.tar.gz" \
+            "dist/MonkeyWars-$version-linux-i386.run" \
             "dist/MonkeyWars-$version-windows-x64.zip" \
             "dist/MonkeyWars-$version-windows-x86_64.exe" \
+            "dist/MonkeyWars-$version-windows-x86.zip" \
+            "dist/MonkeyWars-$version-windows-x86.exe" \
             "dist/MonkeyWars-$version-android-universal.apk"; do
             [ -s "$f" ] || { echo "Missing release asset: $f" >&2; exit 1; }
           done

@@ -74,13 +74,13 @@ check_set() {
     printf '%s\n' "$@" | LC_ALL=C sort | awk -v product="$PRODUCT" -v want_ver="$version" '
     function allowed(platform, arch, ext) {
         if (platform == "linux") {
-            return (arch == "x86_64" || arch == "x64" || arch == "arm64") && (ext == "run" || ext == "AppImage" || ext == "tar.gz" || ext == "zip")
+            return (arch == "x86_64" || arch == "x64" || arch == "x86" || arch == "i386" || arch == "i686" || arch == "arm64" || arch == "armv7") && (ext == "run" || ext == "AppImage" || ext == "tar.gz" || ext == "zip")
         }
         if (platform == "windows") {
-            return (arch == "x86_64" || arch == "x64" || arch == "arm64") && (ext == "exe" || ext == "msi" || ext == "zip")
+            return (arch == "x86_64" || arch == "x64" || arch == "x86" || arch == "i386" || arch == "i686" || arch == "arm64") && (ext == "exe" || ext == "msi" || ext == "zip")
         }
         if (platform == "android") {
-            return (arch == "universal" || arch == "arm64" || arch == "x86_64") && (ext == "apk")
+            return (arch == "universal" || arch == "arm64" || arch == "armv7" || arch == "x86_64" || arch == "x86") && (ext == "apk")
         }
         return 0
     }
@@ -152,7 +152,7 @@ check_set() {
             printf "release_names: %s is not version %s\n", name, want_ver > "/dev/stderr"
             exit 2
         }
-        norm_arch = (arch == "x64" ? "x86_64" : arch)
+        norm_arch = (arch == "x64" ? "x86_64" : ((arch == "i386" || arch == "i686") ? "x86" : arch))
         key = platform "\t" norm_arch
         # One asset per slot. A slot is the portable tarball, the AppImage, the portable zip, the standalone setup
         # (.run, .exe or .msi) or the apk, so the portable archives and the standalone setup of a system ship together.

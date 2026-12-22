@@ -2,7 +2,10 @@
 /**
  * @module End to end conformance of the MonkeyWars plugins against the MoTech checks.
  */
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 
 #include "assets/pack_plugin.h"
@@ -14,8 +17,12 @@
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "qcommon/com_threads.h"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "ui/ui_screen.h"
 
 /**
  * Prints one conformance line to standard output.
@@ -42,6 +49,158 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "conformance: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
+}
+
+/** Shape of the pack table tree a world section holds: each table has this many entries and the tree is this deep, so
+ * every nested lookup the game boot makes finds its entry, and the leaves are zeroed blocks that read as empty. The level
+ * sections written are 0 to 10: the nine required ones and the two navigation sections, so no vision or visibility. */
+enum { WORLD_FANOUT = 16, WORLD_DEPTH = 4, WORLD_LEAF_BYTES = 32, WORLD_ZERO_SECTION_BYTES = 4096,
+       LEVEL_SECTIONS_WRITTEN = 11 };
+
+/**
+ * Appends one pack table tree to a buffer: the word count, one offset per entry from the table start, the total size,
+ * then the entries.
+ * @param buffer Growing buffer of the section.
+ * @param size Bytes used in the buffer.
+ * @param depth Levels of tables still to write, 0 for a zeroed leaf.
+ * @return Bytes this node took, or 0 when memory ran out.
+ */
+static size_t append_table(unsigned char **buffer, size_t *size, int depth)
+{
+    const size_t start = *size;
+    const size_t header = depth == 0 ? WORLD_LEAF_BYTES : (2 + WORLD_FANOUT) * sizeof(uint32_t);
+    unsigned char *grown = realloc(*buffer, start + header);
+    if (grown == nullptr) {
+        return 0;
+    }
+    memset(grown + start, 0, header);
+    *buffer = grown;
+    *size = start + header;
+    if (depth == 0) {
+        return header;
+    }
+    uint32_t words[2 + WORLD_FANOUT] = {WORLD_FANOUT};
+    for (int entry = 0; entry < WORLD_FANOUT; ++entry) {
+        words[1 + entry] = (uint32_t)(*size - start);
+        if (append_table(buffer, size, depth - 1) == 0) {
+            return 0;
+        }
+    }
+    words[1 + WORLD_FANOUT] = (uint32_t)(*size - start);
+    memcpy(*buffer + start, words, header);
+    return *size - start;
+}
+
+/**
+ * Writes one section file holding a pack table tree.
+ * @param folder Folder of the file.
+ * @param name Section name without the extension.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
+ */
+static int write_empty_table(const char *folder, const char *name, int depth)
+{
+    unsigned char *tree = nullptr;
+    size_t size = 0;
+    if (append_table(&tree, &size, depth) == 0) {
+        free(tree);
+        return MOTECH_ERR_IO;
+    }
+    char path[1200];
+    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    FILE *file = fopen(path, "wb");
+    if (file == nullptr) {
+        free(tree);
+        return MOTECH_ERR_IO;
+    }
+    const size_t written = fwrite(tree, 1, size, file);
+    free(tree);
+    if (fclose(file) != 0 || written != size) {
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Writes one section file of zero bytes, which every table inside it reads as holding no entry.
+ * @param folder Folder of the file.
+ * @param name Section name without the extension.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
+ */
+static int write_zero_section(const char *folder, const char *name)
+{
+    static const unsigned char zeros[WORLD_ZERO_SECTION_BYTES];
+    char path[1200];
+    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    FILE *file = fopen(path, "wb");
+    if (file == nullptr) {
+        return MOTECH_ERR_IO;
+    }
+    const size_t written = fwrite(zeros, 1, sizeof zeros, file);
+    if (fclose(file) != 0 || written != sizeof zeros) {
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether the game boot reads a level section as a pack table with entries, instead of an empty one.
+ * @param name Level section name.
+ * @return Nonzero when the section is written as a table.
+ */
+static int level_section_is_table(const char *name)
+{
+    return strcmp(name, "collision") == 0 || strcmp(name, "actor_links") == 0;
+}
+
+/**
+ * Writes the world the game boot reads from the pack: every root section and level 0 with its sections, all empty.
+ * @param fs File system of the run.
+ * @param base Folder of the base pack layer.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when a folder or file cannot be written.
+ */
+static int write_world_sections(const MoTechFs *fs, const char *base)
+{
+    char folder[1100];
+    (void)snprintf(folder, sizeof folder, "%s/data/world", base);
+    if (motech_fs_mkdirs(fs, folder) != MOTECH_OK) {
+        return MOTECH_ERR_IO;
+    }
+    /* The root sections 20 to 23 are optional, so the fixture writes the required 20 only and drops any left by an
+     * earlier run in the same work folder. */
+    for (int index = CACHE_ROOT_REQUIRED; Cache_RootSectionName(index) != nullptr; ++index) {
+        char stale[1200];
+        (void)snprintf(stale, sizeof stale, "%s/%s.bin", folder, Cache_RootSectionName(index));
+        if (remove(stale) != 0 && access(stale, F_OK) == 0) {
+            return MOTECH_ERR_IO;
+        }
+    }
+    for (int index = 0; index < CACHE_ROOT_REQUIRED; ++index) {
+        if (write_empty_table(folder, Cache_RootSectionName(index), WORLD_DEPTH) != MOTECH_OK) {
+            return MOTECH_ERR_IO;
+        }
+    }
+    (void)snprintf(folder, sizeof folder, "%s/levels/0000", base);
+    if (motech_fs_mkdirs(fs, folder) != MOTECH_OK) {
+        return MOTECH_ERR_IO;
+    }
+    char manifest[1200];
+    (void)snprintf(manifest, sizeof manifest, "%s/level.json", folder);
+    FILE *json = fopen(manifest, "wb");
+    if (json == nullptr) {
+        return MOTECH_ERR_IO;
+    }
+    (void)fputs("{\"id\":0,\"sections\":[", json);
+    for (int index = 0; index < LEVEL_SECTIONS_WRITTEN; ++index) {
+        (void)fprintf(json, "%s\"%s\"", index == 0 ? "" : ",", Cache_LevelSectionName(index));
+        const char *name = Cache_LevelSectionName(index);
+        const int status = level_section_is_table(name) ? write_empty_table(folder, name, 1) : write_zero_section(folder, name);
+        if (status != MOTECH_OK) {
+            (void)fclose(json);
+            return MOTECH_ERR_IO;
+        }
+    }
+    (void)fputs("]}\n", json);
+    return fclose(json) == 0 ? MOTECH_OK : MOTECH_ERR_IO;
 }
 
 /**
@@ -75,9 +234,21 @@ int main(int argc, char **argv)
         return 1;
     }
     motech_vfs_set_fs(vfs, fs);
-    int status = Pack_Mount(vfs, work, nullptr);
+    int status = write_world_sections(fs, base);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: cannot write the world sections under %s\n", base);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
+    status = Pack_Mount(vfs, work, nullptr);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: Pack_Mount failed with status %d\n", status);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
+    status = Scene_LevelsBind(vfs);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: Scene_LevelsBind failed with status %d\n", status);
         motech_vfs_destroy(vfs);
         return 1;
     }
@@ -89,6 +260,38 @@ int main(int argc, char **argv)
         return 1;
     }
     Sys_EngineBind(engine);
+    status = Sys_CvarsRegister(motech_engine_cvars(engine));
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: Sys_CvarsRegister failed with status %d\n", status);
+        Sys_EngineBind(nullptr);
+        motech_engine_destroy(engine);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
+    UI_ScreensRegisterAll();
+    /* The game draws a frame on every tick, so the run needs the real platform open without a visible window. */
+    const R_HostConfig host_config = {.application_id = "monkeywars-conformance",
+                                      .window_title = "conformance",
+                                      .width = 640,
+                                      .height = 480,
+                                      .headless = true};
+    R_Host *platform = R_HostOpen(R_HostGetSys(), &host_config);
+    if (platform == nullptr) {
+        (void)fprintf(stderr, "conformance: the headless platform did not open\n");
+        Sys_EngineBind(nullptr);
+        motech_engine_destroy(engine);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
+    status = S_Open(Sys_Host());
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: S_Open failed with status %d\n", status);
+        R_HostClose(platform);
+        Sys_EngineBind(nullptr);
+        motech_engine_destroy(engine);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
     MoTechPluginInfo pack = Pack_Plugin(vfs);
     MoTechPluginInfo renderer = R_Plugin();
     MoTechPluginInfo input = IN_Plugin();
@@ -131,6 +334,9 @@ int main(int argc, char **argv)
         motech_engine_shutdown(engine);
     }
     Com_ThreadsShutdown();
+    S_Close();
+    R_HostClose(platform);
+    Scene_LevelsUnbind();
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     motech_vfs_destroy(vfs);

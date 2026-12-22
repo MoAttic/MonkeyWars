@@ -47,6 +47,17 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 
 /**
+ * Stands in for the match setup cue player, since the headless run has no audio device or cue table.
+ * @param cue the cue identifier
+ * @return MOTECH_OK
+ */
+int Match_CuePlay(unsigned cue)
+{
+    (void)cue;
+    return MOTECH_OK;
+}
+
+/**
  * Ignores a screen opening.
  * @param owner the screen owner
  */

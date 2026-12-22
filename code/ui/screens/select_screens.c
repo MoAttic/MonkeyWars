@@ -46,7 +46,7 @@ static const MwuiNode k_character_cells[UI_SELECT_PLAYERS] = {
 
 static const MwuiNode k_character_body[] = {
     {.kind = MWUI_LABEL, .text_key = "select.character.title"},
-    {.kind = MWUI_GRID, .weight = 1.0f, MWUI_CHILDREN(k_character_cells)},
+    {.kind = MWUI_GRID, .weight = 1.0f, .columns = 2, MWUI_CHILDREN(k_character_cells)},
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_BACK, .text_key = "select.back"},
 };
 
@@ -73,7 +73,7 @@ static const MwuiNode k_equip_bars[UI_SELECT_EQUIP_COLUMNS] = {
 
 static const MwuiNode k_equip_left[] = {
     {.kind = MWUI_VBOX, MWUI_CHILDREN(k_equip_rows)},
-    {.kind = MWUI_GRID, MWUI_CHILDREN(k_equip_bars)},
+    {.kind = MWUI_GRID, .columns = UI_SELECT_EQUIP_COLUMNS, MWUI_CHILDREN(k_equip_bars)},
 };
 
 static const MwuiNode k_equip_split[] = {

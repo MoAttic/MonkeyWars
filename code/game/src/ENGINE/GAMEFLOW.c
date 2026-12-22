@@ -21,6 +21,8 @@
 #include "RENDER/ADVANCEDISPLAYFRAME.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
+#include "COMMON/LONE/RUNTIME_HEAP.H"
+#include "UTIL/HEAP.H"
 #include "TYPES.H"
 #include "RESMGR/X_PLUS.H"
 #include "OVLGAME/NOTE_RELEASERENDERBUFFERS.H"
@@ -37,13 +39,36 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
+#include <stdlib.h>
 #include <string.h>
 #include "ONSCRN/HUD_DRAW.H"
 
 enum {
     GAME_VI_HZ = 60,
-    GAME_CLOCK_TICKS_PER_SECOND = 46875000
+    GAME_CLOCK_TICKS_PER_SECOND = 46875000,
+    /** Bytes of the native arena behind the main heap and the resource cache. */
+    GAME_HEAP_BYTES = 256 * 1024 * 1024
 };
+
+extern void Cache_InitializeResourceCache(s32 unused, s32 count);
+
+/** Host memory behind the main heap, claimed by the first boot and kept for the life of the process. */
+static void *s_heapArena;
+
+/**
+ * Brings up the main heap over a native arena and builds the resource cache on it, once per process.
+ */
+static void bootHeapAndCache(void) {
+    if (s_heapArena != NULL) {
+        return;
+    }
+    s_heapArena = calloc(1, GAME_HEAP_BYTES);
+    if (s_heapArena == NULL) {
+        G_Fatal("no memory for the %d byte main heap", (int)GAME_HEAP_BYTES);
+    }
+    Heap_InitializeArena(&g_runtimeHeap, s_heapArena, GAME_HEAP_BYTES);
+    Cache_InitializeResourceCache(0, 0);
+}
 
 extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
 extern void Pools_ResetPlayers(void *players);
@@ -152,6 +177,7 @@ static inline CGameStatus *gameStatus(void) {
 void Game_Boot(GameSession *session) {
     u32 i;
     Game_FormatVersion();
+    bootHeapAndCache();
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
     g_displayedFramebufferAndRefreshRate[1] = (f32)GAME_VI_HZ;

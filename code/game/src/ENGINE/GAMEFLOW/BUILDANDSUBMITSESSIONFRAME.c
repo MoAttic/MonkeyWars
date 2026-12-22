@@ -100,9 +100,6 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
         DrawColorRectangle(world, &color[0], 0, 0, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
     }
     if (g_selectionMessageStage != 0) {
-        if (g_selectionMessageStage == 20) {
-            Frontend_AdvanceVideoMode();
-        }
         ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);
         Hud_Fill(0.0f, 0.0f, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
         g_selectionMessageStage--;

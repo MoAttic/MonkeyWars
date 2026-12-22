@@ -98,7 +98,7 @@ void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32
 f32 Math_Cosf(f32 x) { return cosf(x); }
 
 static CBarrel *barrel_of(void) {
-    return (CBarrel *)(void *)&arena.player.views5E8.view938_162.weaponWheel;
+    return (CBarrel *)(void *)((Shared_ActorView *)&arena.player)->strokes.records;
 }
 
 static void setup_player(unsigned serial) {
@@ -139,7 +139,7 @@ static void setup_player(unsigned serial) {
 
 static void step_frame(void) {
     ContPad_BuildControllerState(&arena.input, (Player *)&arena.player);
-    TeamSelect_UpdateDraftPanel(&arena.player.views5E8.view938_162.weaponWheel, &arena.player, 0);
+    TeamSelect_UpdateDraftPanel(barrel_of(), &arena.player, 0);
 }
 
 static void test_tab_hold_mouse_select_and_release(void) {

@@ -121,60 +121,8 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     mode->fldRegs[1].vStart = ((u32)vFirst[1] << 16) | vLast[1];
 }
 
-/* 8040B45C_22.CPP */
-/* Cycles the video mode within the memory budget and chooses dimensions large enough for both active buffers. */
 extern int g_frontendActiveVideoModeIndex;
 extern int g_frontendKeepCurrentVideoModeOnce;
-void Frontend_AdvanceVideoMode(void)
-{
-  int region = 0;
-  int budget;
-  int memory;
-  int w;
-  int h;
-  int *mode;
-  switch (CONSOLE_TV_TYPE)
-  {
-    case 0:
-    case 2:
-      region = 1;
-      break;
-    case 1:
-      break;
-  }
-  mode = (int *) (&g_frontendRegionVideoModes[region][g_frontendCurrentVideoModeIndex]);
-  memory = Defs_GetMemorySize();
-  budget = 63072;
-  if (memory != 0x400000)
-  {
-    budget = 172800;
-  }
-  if (!g_frontendKeepCurrentVideoModeOnce)
-  {
-    g_frontendCurrentVideoModeIndex = (g_frontendCurrentVideoModeIndex + 1) % g_frontendVideoModeCounts[region];
-    while ((mode[0] * mode[1]) > budget)
-    {
-      g_frontendCurrentVideoModeIndex = (g_frontendCurrentVideoModeIndex + 1) % g_frontendVideoModeCounts[region];
-    }
-  }
-  else
-  {
-    g_frontendKeepCurrentVideoModeOnce = 0;
-  }
-  memory = g_frontendRegionVideoModes[region][g_frontendActiveVideoModeIndex].width;
-  w = g_frontendRegionVideoModes[region][g_frontendCurrentVideoModeIndex].width;
-  if (w < memory)
-  {
-    w = g_frontendRegionVideoModes[region][g_frontendActiveVideoModeIndex].width;
-  }
-  g_hudReferenceViewportWidth = w;
-  h = g_frontendRegionVideoModes[region][g_frontendCurrentVideoModeIndex].height;
-  if (h < g_frontendRegionVideoModes[region][g_frontendActiveVideoModeIndex].height)
-  {
-    h = g_frontendRegionVideoModes[region][g_frontendActiveVideoModeIndex].height;
-  }
-  g_hudReferenceViewportHeight = h;
-}
 /* Stores its argument in g_frontendCurrentVideoModeIndex, which Frontend_GetCurrentVideoModeIndex_de returns, and calls Frontend_ApplyVideoMode. */
 void Frontend_ApplyScreenModeValue(s32 value) {
     g_frontendCurrentVideoModeIndex = value;

@@ -228,8 +228,8 @@ extern char s_audioHeapText[11];    /* "audio heap" */
 /* Rebuilds the render buffers held by the record: releases every handle it holds and clears it, then
    claims the frame buffers at the top of RDRAM (three 0x54600-byte buffers below the 1 MB z-buffer when
    the expansion pak gives 6 MB or more; otherwise the count in g_renderFrameBufferCount plus one 0x1ECC0-byte buffer,
-   the extra one holding the z-buffer, below 4 MB), clears them, allocates the audio heap
-   and the audio heap, publishes their addresses in the render globals and marks the record ready. */
+   the extra one holding the z-buffer, below 4 MB), clears them, publishes their addresses in the render
+   globals and marks the record ready. The audio runtime owns its own memory, so no audio heap is claimed here. */
 int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     u32 megabyte = 0x100000;
     u32 bufferBytes;
@@ -290,13 +290,6 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
         g_colorImageBuffers[i] = colors + i * bufferBytes;
     }
 
-    ((record->audioHeap) = (Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText)));
-#line 302
-    g_audioContextHeapBytes = 0x22000;
-    ((g_audioContextHeapBuffer) = (((u8 *)(((struct CacheResourceBlockView *)(record->audioHeap))->data))));
-#line 310
-    for (i = 0; i < g_renderFrameBufferCount; i++) {
-    }
     record->ready = 1;
     return 1;
 }
